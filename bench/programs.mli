@@ -21,5 +21,6 @@ val constructs : construct list
 (** The constructs whose cost is measured as their number grows. *)
 
 val mixed : int -> t
-(** [mixed n] has [n] functions, locals, enum values and functor applications in
-    one program, and ten modules whatever [n] is. *)
+(** [mixed n] has [n] functions, locals, enum values, modules that are written
+    in the file and functor applications in one program, and ten modules
+    whatever [n] is. *)

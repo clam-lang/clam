@@ -63,8 +63,44 @@ let module_files n = List.init n module_file
 let includes n =
   repeat n @@ fun i -> Format.asprintf {|module m%d = #include "m%d";|} i i
 
-(* All applications have the same argument, as a module for each would cost more
-   than the applications do. *)
+let nested_modules n =
+  repeat n @@ fun i ->
+  Format.asprintf
+    {|module inner%d : Counter {
+    int count = 0;
+
+    int add(int by) {
+        count += by;
+        return count;
+    }
+}|}
+    i
+
+let functor_with_modules n =
+  let module_ i =
+    Format.asprintf
+      {|    module inner%d {
+        type Held = struct { elem::Key key; };
+
+        int add(Held held) {
+            total += %d;
+            return elem::compare(held.key, held.key) + total;
+        }
+    }|}
+      i i
+  in
+  Format.asprintf
+    {|module holds(elem : Ord) {
+    int total = 0;
+
+%s
+}|}
+    (repeat n module_)
+
+let counter = {|module type Counter {
+    int add(int by);
+}|}
+
 let functor_ =
   {|module key = #include "key";
 
@@ -92,6 +128,8 @@ int compare(Key a, Key b) {
 }
 |} )
 
+(* All applications have the same argument, as a module for each would cost more
+   than the applications do. *)
 let applications n =
   repeat n @@ fun i -> Format.asprintf "module down%d = reversed(key);" i
 
@@ -179,6 +217,11 @@ let constructs =
       program = (fun n -> compiles (main ~others:(module_files n) (includes n)));
     };
     {
+      name = "nested-modules";
+      sizes = [ 100; 200; 400 ];
+      program = (fun n -> compiles (main (counter ^ "\n\n" ^ nested_modules n)));
+    };
+    {
       name = "functor-applications";
       sizes = [ 100; 200; 400 ];
       program =
@@ -214,6 +257,16 @@ let constructs =
           |> compiles);
     };
     {
+      name = "modules-in-functor";
+      sizes = [ 100; 200; 400 ];
+      program =
+        (fun n ->
+          [ functor_; functor_with_modules n; "module holder = holds(key);" ]
+          |> String.concat "\n\n"
+          |> main ~others:[ argument_file ]
+          |> compiles);
+    };
+    {
       name = "errors";
       sizes = [ 250; 500; 1000 ];
       program = (fun n -> { files = main (errors n); expected = Errors n });
@@ -224,6 +277,8 @@ let mixed n =
   let modules = 10 in
   [
     includes modules;
+    counter;
+    nested_modules n;
     functor_;
     applications n;
     enum_values n;
