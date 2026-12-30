@@ -125,6 +125,31 @@ let functor_files n = List.init n functor_file
 let applications_of_others n =
   repeat n @@ fun i -> Format.asprintf "module down%d = m%d::reversed(key);" i i
 
+(* The interface of each module only declares its `s`, so its `.clm` is read too, to
+   find out which module that is. *)
+let declaring_files i =
+  [
+    ( Format.asprintf "m%d.clmi" i,
+      {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module s : Ord;
+|}
+    );
+    (Format.asprintf "m%d.clm" i, {|module s = #include "key";
+|});
+  ]
+
+let uses_of_declared n =
+  repeat n @@ fun i ->
+  Format.asprintf
+    {|m%d::s::Key* same_%d(m%d::s::Key* key) {
+    return key;
+}|}
+    i i i
+
 let errors n =
   repeat n @@ fun i ->
   Format.asprintf {|int wrong_%d() {
@@ -174,6 +199,18 @@ let constructs =
           ]
           |> String.concat "\n\n"
           |> main ~others:(argument_file :: functor_files n)
+          |> compiles);
+    };
+    {
+      name = "modules-declared";
+      sizes = [ 50; 100; 200 ];
+      program =
+        (fun n ->
+          [ includes n; uses_of_declared n ]
+          |> String.concat "\n\n"
+          |> main
+               ~others:
+                 (argument_file :: List.concat (List.init n declaring_files))
           |> compiles);
     };
     {

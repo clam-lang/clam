@@ -61,5 +61,5 @@ Some steps are quadratic and are left so for this reason:
 - a diagnostic with a related span far away, as Grace reads all the lines between
 - a C struct with many structs with no tag in it
 - taking a module's own types and structs out of those of all modules (`is_own` in `Interface.read`), which is about 0.2 s for 4000 modules
-- reading the `.clm` of a module that has a `.clmi`, which goes through the types of all modules read so far (`substitute_all` in `Interface.read`). That is once for the module that is compiled, and once for each module whose `.clmi` declares a module by its module type and is used
+- reading the `.clm` of a module that has a `.clmi`, which goes through the types of all modules that it reaches by its includes (`types_reached_from` in the driver). That is once for the module that is compiled, and once for each module whose `.clmi` declares a module or a functor by its module type and is used. It is quadratic only if each of those reaches most of the program
 - a long chain of structs, where each has the one before it in it by value: the check for a type with no end, and `Ty.is_assignable`, go through all that is inside, for each struct and for each argument of a functor
