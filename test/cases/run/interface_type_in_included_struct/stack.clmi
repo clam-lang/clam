@@ -1,0 +1,10 @@
+type Stack;
+type Buffer;
+type Shape;
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module s : Ord;
+Stack* make();
+int depth(Stack* stack);

@@ -1,0 +1,8 @@
+module c = #include "<stdio.h>";
+module stack = #include "stack";
+module log = #include "log";
+
+int main() {
+    log::print(stack::make());
+    return 0;
+}

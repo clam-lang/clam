@@ -220,18 +220,29 @@ type types = {
       (** those of the interface that this file defines. It is [None] until it
           is known which ones, before any type is asked for. *)
   diagnostics : Diagnostics.t;
+  given : Ty.slot Symbol.Map.t;
+      (** by the interface and by the modules that are included *)
   mutable progress : progress Symbol.Map.t;
+      (** of the types that the file defines, and of those of [given] that
+          something has asked for *)
   values : value Symbol.Map.t ref;  (** of the whole file *)
 }
 
 let set types symbol progress =
   types.progress <- Symbol.Map.add symbol progress types.progress
 
+(* How far the definition of [symbol] is, or [None] if it has none yet. What is
+   [given] waits until it is asked for. There can be far more of it than the file
+   uses, so nothing goes through all of it. *)
+let progress_of types symbol =
+  match Symbol.Map.find_opt symbol types.progress with
+  | Some _ as progress -> progress
+  | None ->
+      Symbol.Map.find_opt symbol types.given
+      |> Option.map (fun slot -> Waiting (Given slot))
+
 let stays_abstract symbol (slot : Ty.slot) =
   Option.exists (Symbol.equal symbol) (Ty.abstract slot.ty)
-
-let declares names symbol =
-  Modules.symbol_in names symbol |> Option.exists (Symbol.equal symbol)
 
 (* What the body of a functor has for [slot] of an argument. One that cannot be
    held by value is reported at the argument. *)
@@ -242,7 +253,7 @@ let with_size ~incomplete (slot : Ty.slot) =
    [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
    It leads back to itself, which the type that was asked for first may not. *)
 let rec type_of types ~cyclic symbol =
-  match Symbol.Map.find_opt symbol types.progress with
+  match progress_of types symbol with
   | Some (Defined slot) -> slot
   | Some (Waiting definition) ->
       set types symbol Being_defined;
@@ -460,7 +471,7 @@ and substitution types ~cyclic
    nothing is said of the type again. *)
 and defined_by_body types ~cyclic body symbol =
   match Modules.counterpart body symbol with
-  | Some defined when Symbol.Map.mem defined types.progress ->
+  | Some defined when Option.is_some (progress_of types defined) ->
       type_of types ~cyclic defined
   | Some _ | None -> Ty.mutable_ Error
 
@@ -522,7 +533,7 @@ let add_definition types names within decl =
       let wait role =
         set types symbol (Waiting (Written { name; written; role; within }))
       in
-      match Symbol.Map.find_opt symbol types.progress with
+      match progress_of types symbol with
       | None -> wait New
       | Some (Defined slot | Waiting (Given slot))
         when stays_abstract symbol slot ->
@@ -540,25 +551,22 @@ let add_definition types names within decl =
      lib.clm     module s = int_ord;                 `order` is missing, and `s`
                                                      is not wrong *)
 let give_up_undefined types =
-  let undefined = Modules.pair_with types.module_ types.module_ in
-  let is_undefined symbol =
-    List.exists
-      (fun ({ declared; _ } : Modules.paired) -> declares declared symbol)
-      undefined
+  let give_up ({ symbol; _ } : Modules.entity) =
+    match progress_of types symbol with
+    | Some (Defined slot | Waiting (Given slot)) when stays_abstract symbol slot
+      ->
+        set types symbol (Defined (Ty.mutable_ Error))
+    | Some (Defined _ | Waiting _ | Being_defined) | None -> ()
   in
-  types.progress <-
-    types.progress
-    |> Symbol.Map.mapi (fun symbol -> function
-      | (Defined slot | Waiting (Given slot))
-        when stays_abstract symbol slot && is_undefined symbol ->
-          Defined (Ty.mutable_ Error)
-      | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
+  Modules.pair_with types.module_ types.module_
+  |> List.iter (fun ({ declared; _ } : Modules.paired) ->
+      List.iter give_up (Modules.entities declared))
 
 (* For [~cyclic] when no definition is being read. *)
 let not_cyclic _ = failwith "a definition that is still being read"
 let settled types = type_of types ~cyclic:not_cyclic
 
-(* Reads the definitions that nothing has asked for. *)
+(* Reads the definitions in the file that nothing has asked for. *)
 let define_waiting types =
   types.progress
   |> Symbol.Map.iter (fun symbol -> function
@@ -1148,7 +1156,7 @@ let module_types_of ({ pairs; around; _ } as instance) =
 (* Two applications of a functor to the same argument make the same types. What
    is wrong with one is reported at the first. *)
 let is_instantiated types symbol =
-  match Symbol.Map.find_opt symbol types.progress with
+  match progress_of types symbol with
   | Some (Waiting (Instantiated _)) -> true
   | Some (Waiting (Written _ | Stands_for _ | Given _))
   | Some (Being_defined | Defined _)
@@ -1516,11 +1524,15 @@ let as_declared (types : types) declared (names : Matching.names) :
   { type_of; value }
 
 (* Each application in the files that are included, as this file knows its
-   arguments, with what the names of the parameters are in them. *)
-let applications_in ({ realized; _ } : t) ~defined_as =
-  Symbol.Instance_id.Map.bindings realized.applications
-  |> List.map (fun (_, ({ application_id; arguments; _ } : application)) ->
-      (Defined_modules.application defined_as application_id, arguments))
+   arguments, with what the names of the parameters are in them. Only the functors
+   that the file defines need them. There can be thousands, so without one they are
+   not gone through. *)
+let applications_in ({ realized; _ } : t) ~defined_as = function
+  | [] -> []
+  | _ :: _ ->
+      Symbol.Instance_id.Map.bindings realized.applications
+      |> List.map (fun (_, ({ application_id; arguments; _ } : application)) ->
+          (Defined_modules.application defined_as application_id, arguments))
 
 (* A file is read in this order, as each step needs the ones before it:
 
@@ -1553,8 +1565,13 @@ let applications_in ({ realized; _ } : t) ~defined_as =
 
    What the interface has given is there from the start, as if it had been read
    by this. At the end only what belongs to the module is kept, and an abstract
-   type that is still in a member is replaced by its definition. *)
-let read target module_ origin ~declared ~included ~constant file =
+   type that is still in a member is replaced by its definition.
+
+   [included] is what every module read so far declares, which can be thousands of
+   modules. Only one that has seen the `.clmi` of this module can have something
+   of it. So without an interface, [included] is taken as it is. *)
+let read target module_ origin ~interface ~included ~constant file =
+  let declared = Option.value interface ~default:empty in
   let diagnostics = Diagnostics.create () in
   let values = ref Symbol.Map.empty in
   let decls = File.decls file in
@@ -1566,7 +1583,11 @@ let read target module_ origin ~declared ~included ~constant file =
            Modules.pair_with result implementation)
          defined)
   in
-  let included = with_real_applications defined_as included in
+  let included =
+    match interface with
+    | None -> included
+    | Some _ -> with_real_applications defined_as included
+  in
   let known = union declared included in
   let types : types =
     {
@@ -1574,7 +1595,8 @@ let read target module_ origin ~declared ~included ~constant file =
       defined = defined_as;
       functors = None;
       diagnostics;
-      progress = Symbol.Map.map (fun ty -> Waiting (Given ty)) known.types;
+      given = known.types;
+      progress = Symbol.Map.empty;
       values;
     }
   in
@@ -1627,7 +1649,8 @@ let read target module_ origin ~declared ~included ~constant file =
           Defined_functors.create
             (List.map (fun { functor_; _ } -> functor_) defined_functors)
             ~types:declared.types
-            ~applications:(applications_in included ~defined_as);
+            ~applications:
+              (applications_in included ~defined_as defined_functors);
         made_in = elaborate;
       };
   List.iter (define_as_real types) defined;
@@ -1644,11 +1667,16 @@ let read target module_ origin ~declared ~included ~constant file =
         types_in matched |> List.map (fun (symbol, _) -> (symbol, at)))
       defined
   in
-  List.iter
-    (check_passed_to_c types known)
-    (defined_types types decls @ of_modules);
   let real = real types ~cyclic:not_cyclic in
-  let included = substitute_all real included in
+  let included =
+    match interface with
+    | None -> included
+    | Some _ ->
+        List.iter
+          (check_passed_to_c types known)
+          (defined_types types decls @ of_modules);
+        substitute_all real included
+  in
   let inherited = Symbol.Map.map (Value.substitute real) declared.values in
   values := Symbol.Map.union (fun _ value _ -> Some value) inherited !values;
   let states =
@@ -1679,8 +1707,11 @@ let read target module_ origin ~declared ~included ~constant file =
       found;
       body = real.body;
       structs =
-        Symbol.Body_id.Map.union first included.structs
-          (Elaborate.structs elaborate);
+        (match interface with
+        | None -> Elaborate.structs elaborate
+        | Some _ ->
+            Symbol.Body_id.Map.union first included.structs
+              (Elaborate.structs elaborate));
       enums = Elaborate.enums elaborate;
     }
   in
@@ -1757,11 +1788,14 @@ let read target module_ origin ~declared ~included ~constant file =
   let is_own_body id =
     is_own (Symbol.Body_id.module_id id) (Symbol.Body_id.application id)
   in
-  let types =
-    types.progress
+  let own_types types =
+    types
     |> Symbol.Map.filter (fun symbol _ ->
         is_own (Symbol.module_id symbol) (Symbol.application symbol))
     |> Symbol.Map.mapi (fun symbol _ -> definition symbol)
+  in
+  let types =
+    Symbol.Map.union first (own_types types.progress) (own_types types.given)
   in
   let structs =
     Elaborate.structs elaborate

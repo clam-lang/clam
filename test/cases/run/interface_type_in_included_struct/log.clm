@@ -1,0 +1,7 @@
+module c = #include "<stdio.h>";
+
+void print(stack::Stack* stack) {
+    c::printf(c"depth %d\n", stack::depth(stack));
+}
+
+int first(stack::Buffer* buffer) { return 7; }

@@ -343,6 +343,8 @@ void print(stack::Stack* stack);
 
 So `substitute_all` does the same to everything that was included, and `Interface.read` returns it beside the file's own types. In `stack.clm`, `log::print` takes a pointer to the `Struct`.
 
+Only a module that has seen `stack.clmi` can have something of `stack`. So for a file whose module has no `.clmi`, and for a `.clmi` itself, this is skipped, and what was included stays as it is. It has the types of every module read so far. Going through all of them for each file made a program of 2000 modules take seconds. For the same reason a type of another module gets its place in `progress` only when something asks for it (`progress_of`).
+
 ### So is a module that the interface only declares
 
 ```c
