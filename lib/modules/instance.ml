@@ -21,6 +21,16 @@ type progress = {
   module_types : t Written.t;
 }
 
+(* Which symbols the names of an instance have. In what an application makes, a
+   name of a parameter is the one that is [given] for it in the argument. *)
+type symbols =
+  | New
+  | Kept
+  | Applied of {
+      application : Symbol.Application.t;
+      given : entity entry Symbol.Map.t;
+    }
+
 let follow_alias becomes = function
   | Known (Plain { bodies = Instance { instance; _ }; _ }) as entry ->
       Instance_id.Map.find_opt instance becomes
@@ -119,19 +129,26 @@ let is_made_again { becomes; _ } nested =
    module with a module type in there. Then a type keeps its symbol, which only
    gets the application, as each other application with the same arguments has
    the same type. *)
-let rec instantiate_from (made : progress) base ~whole ~id ~owner ~application =
+let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols =
   let index = made.next_index in
-  let symbol_of { symbol; kind; _ } name ~index =
-    match (application, kind) with
-    | Some application, (Type | Constant) -> Symbol.apply symbol application
-    | Some _, (Function | Variable) | None, _ ->
-        Symbol.make ~owner id ~index name
+  let instantiate_known ({ symbol; kind; _ } as entity) name ~index =
+    let new_symbol () = Symbol.make ~owner id ~index name in
+    match symbols with
+    | New -> Known { entity with symbol = new_symbol () }
+    | Kept -> Known entity
+    | Applied { application; given } -> (
+        match (Symbol.Map.find_opt symbol given, kind) with
+        | Some argument, _ -> argument
+        | None, (Type | Constant) ->
+            Known { entity with symbol = Symbol.apply symbol application }
+        | None, (Function | Variable) ->
+            Known { entity with symbol = new_symbol () })
   in
   let instantiate_entity name entry (entities, index) =
     match entry with
     | Known entity ->
-        let symbol = symbol_of entity name ~index in
-        (Names.add name (Known { entity with symbol }) entities, index + 1)
+        ( Names.add name (instantiate_known entity name ~index) entities,
+          index + 1 )
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in
   let instantiate_nested (modules, module_types, made) (name, kind, nested) =
@@ -139,16 +156,14 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~application =
     | Declared_module ->
         let owner = Symbol.Owner.inside owner name in
         let instance, made =
-          instantiate_from made nested ~whole ~id ~owner ~application
+          instantiate_from made nested ~whole ~id ~owner ~symbols
         in
         (Names.add name (Known (Plain instance)) modules, module_types, made)
     | Module_with_type _ when is_made_again made nested ->
         (modules, module_types, made)
     | Module_with_type { name } ->
         let owner = Symbol.Owner.inside owner name in
-        let _, made =
-          instantiate_from made nested ~whole ~id ~owner ~application
-        in
+        let _, made = instantiate_from made nested ~whole ~id ~owner ~symbols in
         (modules, module_types, made)
     | Nested_module_type ->
         let instance, made = module_type_from made nested ~whole ~id in
@@ -177,10 +192,16 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~application =
           {
             instance = Instance_id.make id ~index;
             owner;
+            names =
+              (match (symbols, base.bodies) with
+              | Kept, _ | Applied _, Instance { names = Of_parameter; _ } ->
+                  Of_parameter
+              | (New | Applied _), _ -> Own);
             applied =
-              Option.map
-                (fun application -> { application; of_ = base.bodies })
-                application;
+              (match symbols with
+              | Applied { application; _ } ->
+                  Some { application; of_ = base.bodies }
+              | New | Kept -> None);
           };
     }
   in
@@ -194,8 +215,7 @@ and module_type_from made base ~whole ~id =
   | Some instance -> (instance, made)
   | None ->
       let instance, made =
-        instantiate_from made base ~whole ~id ~owner:Module_type
-          ~application:None
+        instantiate_from made base ~whole ~id ~owner:Module_type ~symbols:New
       in
       let module_types = Written.add base.bodies instance made.module_types in
       (instance, { made with module_types })
@@ -208,7 +228,7 @@ let make base ~id ~owner ~next_index =
         becomes = Instance_id.Map.empty;
         module_types = Written.empty;
       }
-      base ~whole:base ~id ~owner ~application:None
+      base ~whole:base ~id ~owner ~symbols:New
   in
   { instance; next_index }
 
@@ -231,9 +251,17 @@ let of_parameter parameter ~id ~owner ~next_index =
   let instance, { next_index; _ } =
     instantiate_from
       { next_index; becomes = Instance_id.Map.empty; module_types }
-      parameter ~whole:parameter ~id ~owner ~application:None
+      parameter ~whole:parameter ~id ~owner ~symbols:Kept
   in
   { instance; next_index }
+
+let add_given given ({ declared; other; _ } : paired) =
+  let add name entry given =
+    match (entry, Names.find_opt name other.entities) with
+    | Known { symbol; _ }, Some argument -> Symbol.Map.add symbol argument given
+    | Known _, None | (Unknown | Not_implemented _), _ -> given
+  in
+  Names.fold add declared.entities given
 
 (* A module type can have an alias of a parameter, which is then the argument. A
    module type of a parameter is the one that the argument has for it. *)
@@ -253,9 +281,11 @@ let apply contents ~arguments ~application ~id ~owner ~next_index =
           Written.add declared.bodies other module_types
       | [] -> module_types)
   in
+  let given = List.fold ~init:Symbol.Map.empty add_given pairs in
   let instance, { next_index; _ } =
     instantiate_from
       { next_index; becomes; module_types }
-      contents ~whole:contents ~id ~owner ~application:(Some application)
+      contents ~whole:contents ~id ~owner
+      ~symbols:(Applied { application; given })
   in
   { instance; next_index }

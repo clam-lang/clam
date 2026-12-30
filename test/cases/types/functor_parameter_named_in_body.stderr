@@ -7,8 +7,8 @@ error: cannot find `g` in module `inner`
  14 │      int missing() { return inner::g(); }
     │                                    ^ not found in `inner`
 error: `f` is ambiguous
-    ┌─ functor_parameter_named_in_body.clm:22:47
- 22 │      int twice_there(inner::Key* key) { return f(key); }
-    │                                                ^ ambiguous name
-    = note: it is in both `elem` and `inner`
-    = help: write its path, or choose one with `using elem::f;`
+    ┌─ functor_parameter_named_in_body.clm:31:49
+ 31 │      int two_functions(inner::Key* key) { return f(key); }
+    │                                                  ^ ambiguous name
+    = note: it is in both `inner` and `mixed`
+    = help: write its path, or choose one with `using inner::f;`

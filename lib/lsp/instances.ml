@@ -10,12 +10,12 @@ type t = {
 let of_application (file : Driver.file) name node =
   match Modules.written_application node file.names with
   | None -> []
-  | Some { pairs; at; _ } ->
+  | Some { pairs; named_parameters; at; _ } ->
       List.map
         (fun ({ path; declared = base; other = result } : Modules.paired) ->
           let name = if List.is_empty path then name else None in
           { file; name; made = { base; result; at } })
-        pairs
+        (pairs @ named_parameters)
 
 let rec of_decl (file : Driver.file) = function
   | Decl_module decl ->

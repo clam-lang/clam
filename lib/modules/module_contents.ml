@@ -182,7 +182,8 @@ let pair_module_types pairs =
       |> List.filter_map (fun (name, wanted) -> module_type_of pair name wanted))
 
 (* The modules that have a module type in the body of a functor, each with the one
-   that an application has for it. An alias of one gives the same two. *)
+   that an application has for it. An alias of one gives the same two. The second
+   list has those that are a name for a parameter. *)
 let pairs_of_application contents result =
   let is_made_from bodies made =
     match made.bodies with
@@ -198,13 +199,18 @@ let pairs_of_application contents result =
   in
   pair_with contents result
   @ List.concat_map nested (Names.bindings contents.modules)
+  |> List.partition (fun ({ declared; _ } : paired) ->
+      match declared.bodies with
+      | Instance { names = Of_parameter; _ } -> false
+      | Instance { names = Own; _ } | Of_file | Written_in _ -> true)
 
 let applied_functor : written -> application option = function
   | Applied_functor { arguments; contents; result; at } -> (
       match result.bodies with
       | Instance { applied = Some { application = application_id; _ }; _ } ->
-          let pairs = pairs_of_application contents result in
-          Some { application_id; arguments; result; pairs; at }
+          let pairs, named_parameters = pairs_of_application contents result in
+          Some
+            { application_id; arguments; result; pairs; named_parameters; at }
       | Instance { applied = None; _ } | Of_file | Written_in _ ->
           failwith "an application whose result is of none")
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
@@ -252,7 +258,7 @@ let instance_body m id =
   match m.bodies with
   | Instance { applied = Some { application; _ }; _ } ->
       Body_id.apply id application
-  | Instance { instance; owner; applied = None } ->
+  | Instance { instance; owner; applied = None; names = _ } ->
       Body_id.instantiate id instance ~owner
   | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 

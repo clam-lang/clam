@@ -1094,7 +1094,7 @@ The argument of `y` is `a::order`, which is not the module `int_ord`. So `y::Cel
 
 - The same holds for a module in a parameter, as in `module order = elem::inner;`.
 - A name for `order` is an alias, as `order` is a module of the body.
-- Opening both with `using module elem; using module order;` makes `compare` ambiguous, as for any two modules.
+- Opening both with `using module elem; using module order;` is fine, as for a module and its alias: `compare` is one function in both.
 
 This is OCaml's rule. For a functor argument `E`, `module Order = E` makes a module with the signature and the types of `E`, and `A.Order.secret` is an unbound value. The alternative was to keep the alias and report it as an error, so that one has to write `module order : Ord<Key = elem::Key> = elem;`. That says the same with more to write, and has to list every type.
 
