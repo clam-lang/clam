@@ -1,0 +1,9 @@
+module c = #include "<stdio.h>";
+
+int f() { return 100; }
+
+int m_f() { return 200; }
+
+module m {
+    int f() { return 300; }
+}

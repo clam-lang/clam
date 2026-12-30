@@ -1,0 +1,56 @@
+module c = #include "<stdio.h>";
+
+int limit = 3;
+const int base = 10;
+
+int shown() { return 1; }
+
+module outer {
+    int limit = 30;
+    const int size = 4;
+    type Row = int[4];
+    Row row = { 1, 2, 3, 4 };
+
+    int shown() { return 2; }
+
+    module inner {
+        int shown() { return 3; }
+
+        int all() { return shown() * 100 + limit; }
+
+        int up() { return outer::shown() * 10 + twice(base); }
+    }
+
+    int call() { return shown() * 1000 + inner::all(); }
+
+    int sum() {
+        int total = 0;
+        for (int i = 0; i < size; i++) {
+            total += row[i];
+        }
+        return total;
+    }
+}
+
+module second {
+    module inner {
+        int shown() { return 7; }
+    }
+
+    int limit() { return 5; }
+}
+
+int twice(int n) { return n * 2; }
+
+int main() {
+    c::printf(
+        c"%d %d %d %d\n",
+        shown(),
+        outer::shown(),
+        outer::inner::shown(),
+        second::inner::shown()
+    );
+    c::printf(c"%d %d %d\n", outer::call(), outer::inner::up(), outer::sum());
+    c::printf(c"%d %d %d\n", limit, outer::limit, second::limit());
+    return 0;
+}

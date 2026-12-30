@@ -1,0 +1,54 @@
+error: `late` is used before it is defined
+    ┌─ nested_module_paths.clm:14:20
+ 14 │      module again = late;
+    │                     ^^^^ used before its definition
+    ·  
+ 20 │  module late {
+    │         ---- `late` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `late` above this
+error: cannot find module `late` in this scope
+    ┌─ nested_module_paths.clm:21:21
+ 21 │      module itself = late;
+    │                      ^^^^ not found in this scope
+error: the name `counter` is declared multiple times
+    ┌─ nested_module_paths.clm:28:8
+  3 │  module counter {
+    │         ------- previous declaration of `counter` here
+    ·  
+ 28 │  module counter {
+    │         ^^^^^^^ `counter` redeclared here
+error: module-level variable without an initializer
+    ┌─ nested_module_paths.clm:32:5
+ 32 │  int count_twice;
+    │      ^^^^^^^^^^^ missing an initializer
+error: the name `count_twice` is declared multiple times
+    ┌─ nested_module_paths.clm:33:5
+ 32 │  int count_twice;
+    │      ----------- previous declaration of `count_twice` here
+ 33 │  int count_twice;
+    │      ^^^^^^^^^^^ `count_twice` redeclared here
+error: module-level variable without an initializer
+    ┌─ nested_module_paths.clm:33:5
+ 33 │  int count_twice;
+    │      ^^^^^^^^^^^ missing an initializer
+error: cannot find `count` in this scope
+    ┌─ nested_module_paths.clm:45:12
+ 45 │      return count
+    │             ^^^^^ not found in this scope
+error: cannot find `hidden` in this scope
+    ┌─ nested_module_paths.clm:46:11
+ 46 │          + hidden
+    │            ^^^^^^ not found in this scope
+error: cannot find module `deep` in this scope
+    ┌─ nested_module_paths.clm:47:11
+ 47 │          + deep::hidden
+    │            ^^^^ not found in this scope
+error: cannot find `hidden` in module `counter`
+    ┌─ nested_module_paths.clm:48:20
+ 48 │          + counter::hidden
+    │                     ^^^^^^ not found in `counter`
+error: cannot find `get` in this scope
+    ┌─ nested_module_paths.clm:50:11
+ 50 │          + get();
+    │            ^^^ not found in this scope

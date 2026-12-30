@@ -1,0 +1,22 @@
+module impl {
+    type T = struct { int n; hidden::Extra extra; };
+    T the_only = { 4, { 5 } };
+    int made = 0;
+
+    module hidden {
+        type Extra = struct { int more; };
+    }
+
+    T* get() {
+        made++;
+        return &the_only;
+    }
+}
+
+type Handle = impl::T;
+
+Handle* make() { return impl::get(); }
+
+int read(Handle* handle) { return handle.n + handle.extra.more; }
+
+int count() { return impl::made; }

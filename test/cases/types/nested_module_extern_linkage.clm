@@ -1,0 +1,21 @@
+module first {
+    extern int abs(int n);
+}
+
+module second {
+    module deep {
+        extern long abs(long n);
+    }
+}
+
+extern int labs(int n);
+
+module third {
+    module lib = #include "<stdlib.h>";
+
+    extern long labs(long n);
+
+    long f() { return labs(-1) + lib::labs(-1); }
+}
+
+int main() { return (int)second::deep::abs(-1) + first::abs(-1) + labs(-1); }

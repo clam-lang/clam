@@ -1,0 +1,14 @@
+type A = struct { m::B b; };
+type Alias = m::Back;
+type Deep = struct { m::n::Leaf leaf; };
+
+module m {
+    type B = struct { A a; };
+    type Back = Alias;
+
+    module n {
+        type Leaf = struct { Deep[2] deep; };
+    }
+}
+
+int main() { return 0; }

@@ -1,0 +1,10 @@
+error: `abs` is declared `extern` with different types
+    ┌─ nested_module_extern_linkage.clm:7:21
+  7 │          extern long abs(long n);
+    │                      ^^^ `nested_module_extern_linkage::second::deep` declares it as `long(long)`
+    = note: `nested_module_extern_linkage::first` declares it as `int(int)`
+error: `labs` is declared `extern` with different types
+    ┌─ nested_module_extern_linkage.clm:16:17
+ 16 │      extern long labs(long n);
+    │                  ^^^^ `nested_module_extern_linkage::third` declares it as `long(long)`
+    = note: `nested_module_extern_linkage` declares it as `int(int)`

@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module cell(e : Ord) {
+    type Cell = struct { e::Key*? key; int uses; };
+    Cell the_only = { nullptr, 0 };
+
+    int bigger(e::Key* a, e::Key* b) {
+        the_only.uses += 1;
+        return e::compare(a, b) > 0 ? 1 : 0;
+    }
+}

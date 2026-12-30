@@ -1,0 +1,49 @@
+module c = #include "<stdio.h>";
+
+module a {
+    int f() { return 1; }
+}
+
+module b = a;
+
+module d {
+    module e = a;
+    module again = b;
+
+    int g() { return e::f() + again::f(); }
+}
+
+module h {
+    module a {
+        int f() { return 20; }
+    }
+
+    module inner = a;
+
+    int g() { return a::f() + inner::f(); }
+
+    module deep {
+        module a = a;
+        module top = b;
+
+        int g() { return a::f() + top::f(); }
+    }
+}
+
+module same {
+    module a = a;
+
+    int g() { return a::f(); }
+}
+
+int main() {
+    c::printf(
+        c"%d %d %d %d %d\n",
+        b::f(),
+        d::g(),
+        h::g(),
+        h::deep::g(),
+        same::g()
+    );
+    return 0;
+}

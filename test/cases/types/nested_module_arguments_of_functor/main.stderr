@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:32:27
+ 32 │      a::Cell* alike_cell = &d::the_only;
+    │                            ^^^^^^^^^^^^ expected `coll::cell(main::keys)::Cell*`, found `coll::cell(main::alike)::Cell*`
+error: mismatched types
+    ┌─ main.clm:33:27
+ 33 │      a::Cell* outer_cell = &e::the_only;
+    │                            ^^^^^^^^^^^^ expected `coll::cell(main::keys)::Cell*`, found `coll::cell(main::outer::keys)::Cell*`

@@ -1,0 +1,4 @@
+type Handle;
+Handle* make();
+int read(Handle* handle);
+int count();

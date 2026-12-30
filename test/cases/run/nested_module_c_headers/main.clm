@@ -1,0 +1,36 @@
+module c = #include "<stdio.h>";
+
+module first {
+    module h = #include "state.h";
+
+    extern int abs(int n);
+
+    int next() { return h::header_next() + abs(-10); }
+}
+
+module second {
+    module h = #include "state.h";
+
+    int next() {
+        h::header_count += 100;
+        return h::header_next();
+    }
+
+    module deep {
+        extern int abs(int n);
+        extern long labs(long n);
+
+        long both() { return abs(-1) + labs(-2); }
+    }
+}
+
+int main() {
+    c::printf(
+        c"%d %d %d %ld\n",
+        first::next(),
+        second::next(),
+        first::next(),
+        second::deep::both()
+    );
+    return 0;
+}
