@@ -1,0 +1,34 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module hidden = #include "hidden";
+module index = #include "index";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = index::index(coll, int_ord);
+module b = index::index(coll, long_ord);
+module h = index::index(hidden, int_ord);
+module o = index::outer(int_ord, coll);
+module oh = index::outer(long_ord, hidden);
+module direct = coll::sorted(int_ord);
+module named = a::sorted(int_ord);
+
+direct::Set* direct_from_a(a::keys::Set* set) { return set; }
+
+a::ints::Set* ints_from_b(b::ints::Set* set) { return set; }
+
+named::Set* named_from_o(o::own::Set* set) { return set; }
+
+o::in::keys::Set* inner_from_a(a::again::Set* set) { return set; }
+
+int main() {
+    direct::Set* set = a::of(1);
+    c::printf(
+        c"%d %d %d ",
+        direct::add(set, 2),
+        set.count,
+        a::keys::add(b::ints::only(), 3)
+    );
+    c::printf(c"%d %d ", o::both(4), oh::both(5));
+    c::printf(c"%d %d\n", named::add(set, 6), h::keys::add(h::of(7), 8));
+    return 0;
+}

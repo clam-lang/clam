@@ -1,0 +1,16 @@
+error: mismatched types
+    ┌─ main.clm:13:57
+ 13 │  direct::Set* of_another_key(b::keys::Set* set) { return set; }
+    │                                                          ^^^ expected `coll::sorted(int_ord)::Set*`, found `coll::sorted(long_ord)::Set*`
+error: mismatched types
+    ┌─ main.clm:15:60
+ 15 │  a::keys::Set* of_another_module(o::own::Set* set) { return set; }
+    │                                                             ^^^ expected `coll::sorted(int_ord)::Set*`, found `coll::sorted(main::sealed_ord)::Set*`
+error: mismatched types
+    ┌─ main.clm:17:53
+ 17 │  a::ints::Set* by_the_name(named::Set* set) { return set; }
+    │                                                      ^^^ expected `coll::sorted(int_ord)::Set*`, found `coll::sorted(long_ord)::Set*`
+error: cannot find `made` in module `keys`
+    ┌─ main.clm:19:49
+ 19 │  int hidden(a::keys::Set* set) { return a::keys::made + a::calls; }
+    │                                                  ^^^^ not found in `keys`

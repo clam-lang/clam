@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module set(elem : sigs::Ord) : sigs::SetOf<Key = elem::Key>;

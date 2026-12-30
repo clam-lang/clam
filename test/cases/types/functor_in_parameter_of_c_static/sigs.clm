@@ -1,0 +1,5 @@
+module type Counter { int calls; }
+
+module type Res { int get(); }
+
+module type Uses { module use(counter : Counter) : Res; }

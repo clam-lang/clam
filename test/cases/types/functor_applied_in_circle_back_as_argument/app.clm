@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+module one = #include "one";
+
+module app(h : sigs::Hi, e : sigs::Any) {
+    module r = h::h(one, e);
+
+    int depth() { return r::depth() + 1; }
+}

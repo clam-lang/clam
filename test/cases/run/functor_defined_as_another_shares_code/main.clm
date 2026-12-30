@@ -1,0 +1,24 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = lib::set(int_ord);
+module b = lib::set(int_ord);
+module l = lib::set(long_ord);
+module d = impl::set(int_ord);
+
+a::Set* same(b::Set* set) { return set; }
+
+int main() {
+    c::printf(
+        c"%d %d %d %d %d %d\n",
+        a::add(a::only(), 1),
+        b::add(a::only(), 2),
+        l::add(l::only(), 3),
+        d::add(d::only(), 4),
+        lib::inside(),
+        d::more()
+    );
+    return 0;
+}

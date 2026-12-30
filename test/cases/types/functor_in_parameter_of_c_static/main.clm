@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+module lib = #include "lib";
+module counter = #include "counter.h";
+
+module through(u : sigs::Uses, counter : sigs::Counter) {
+    module r = u::use(counter);
+}
+
+module u : sigs::Uses = lib;
+module a = through(lib, counter);
+module b = u::use(counter);

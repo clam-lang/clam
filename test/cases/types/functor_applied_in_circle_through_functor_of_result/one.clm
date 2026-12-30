@@ -1,0 +1,10 @@
+module two = #include "two";
+module app = #include "app";
+module w = #include "w";
+module wt = w::w(two);
+
+module f(e : sigs::Any) {
+    module r = app::app(wt, e);
+
+    int depth() { return r::depth() + 1; }
+}

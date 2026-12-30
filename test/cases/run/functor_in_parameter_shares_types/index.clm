@@ -1,0 +1,23 @@
+module sigs = #include "sigs";
+module int_ord = #include "int_ord";
+
+module index(c : sigs::Collections, elem : sigs::Ord) {
+    module keys = c::sorted(elem);
+    module ints = c::sorted(int_ord);
+    module again = c::sorted(elem);
+    module sorted = c::sorted;
+    int calls = 0;
+
+    keys::Set* of(elem::Key key) {
+        calls += 1;
+        keys::add(keys::only(), key);
+        return keys::only();
+    }
+}
+
+module outer(elem : sigs::Ord, c : sigs::Collections) {
+    module in = index(c, elem);
+    module own = c::sorted(elem);
+
+    int both(elem::Key key) { return own::add(in::of(key), key); }
+}

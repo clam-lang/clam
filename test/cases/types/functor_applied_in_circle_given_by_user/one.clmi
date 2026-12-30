@@ -1,0 +1,2 @@
+module sigs = #include "sigs";
+module g(s : sigs::Step, e : sigs::Any) : sigs::Res;

@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+module app = #include "app";
+
+module outer(p : sigs::Pack, e : sigs::Any) {
+    module r = app::app(p::inner, e);
+
+    int depth() { return r::depth() + 1; }
+}

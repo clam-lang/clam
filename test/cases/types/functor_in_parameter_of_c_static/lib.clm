@@ -1,0 +1,5 @@
+module sigs = #include "sigs";
+
+module use(counter : sigs::Counter) {
+    int get() { return counter::calls; }
+}

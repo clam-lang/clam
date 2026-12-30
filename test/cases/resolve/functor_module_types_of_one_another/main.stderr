@@ -1,0 +1,5 @@
+error: cycle detected when including a module
+    ┌─ b.clmi:2:12
+  2 │  module a = #include "a";
+    │             ^^^^^^^^^^^^ part of the cycle
+    = note: a includes b includes a

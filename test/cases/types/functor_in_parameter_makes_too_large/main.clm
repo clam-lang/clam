@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+module lib = #include "lib";
+module big = #include "big";
+
+module wide(m : sigs::Makes, elem : sigs::Any) {
+    module r = m::rows(elem);
+}
+
+module m : sigs::Makes = lib;
+module w = wide(lib, big);
+module v = m::rows(big);

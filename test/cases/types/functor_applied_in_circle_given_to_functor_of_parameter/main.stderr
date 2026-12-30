@@ -1,0 +1,8 @@
+error: functor `f` is applied in its own body
+    ┌─ main.clm:3:12
+  3 │  module a = one::f(x);
+    │             ^^^^^^^^^ this leads to `one::f`
+    = note: `one::f` applies `app::app`
+    = note: `app::app` gives `two::f` to `app::h::h`
+    = note: `two::f` applies `one::f`
+    = note: a functor cannot be applied in its own body, also not through others

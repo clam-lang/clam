@@ -1,0 +1,7 @@
+module one = #include "one";
+
+module f(e : sigs::Any) {
+    module r = one::f(e);
+
+    int depth() { return r::depth() + 1; }
+}
