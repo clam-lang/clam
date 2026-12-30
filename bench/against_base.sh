@@ -5,12 +5,16 @@
 #
 # The commit is the last one that this branch has in common with the one given.
 # It is built in a worktree of its own, which is removed again. Each is measured
-# twice, the base first and last, so that a machine that gets slower or faster
-# meanwhile does so for both. That takes about a minute after the builds.
+# twice, in turns, so that a machine that is slow for a while seldom slows only
+# one of them. That takes about a minute after the builds.
 #
 # It exits with 1 if a benchmark allocates too much more (see `compare.ml`).
 set -eu
 cd "$(dirname "$0")/.."
+if [ $# -ne 1 ]; then
+  echo "usage: $0 COMMIT" >&2
+  exit 2
+fi
 base=$(git merge-base HEAD "$1")
 
 dir=$(mktemp -d)

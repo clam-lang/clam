@@ -9,7 +9,7 @@
      exit status 1   a benchmark allocates over 5% more
      exit status 0   anything else, also if one takes over 20% longer
 
-   Allocations are the same in every run, so more of them comes from the change.
+   Allocations are nearly the same in every run, so 5% more is from the change.
    A time can differ by that much for no reason, so it is only shown. *)
 
 open Cmdliner
@@ -30,13 +30,26 @@ let read path =
   | Ok measured -> measured
   | Error message -> failwith (Format.asprintf "%s: %s" path message)
 
+(* In the order of the suite. All runs are of one executable, so the first has
+   the names that all have. *)
 let fastest paths =
-  List.concat_map read paths
-  |> List.fold ~init:Names.empty (fun names (measured : Measured.t) ->
-      Names.update measured.name
-        (function
-          | None -> Some measured | Some before -> Some (least before measured))
-        names)
+  let runs = List.map read paths in
+  let least_of =
+    List.concat runs
+    |> List.fold ~init:Names.empty (fun names (measured : Measured.t) ->
+        Names.update measured.name
+          (function
+            | None -> Some measured
+            | Some before -> Some (least before measured))
+          names)
+  in
+  match runs with
+  | [] -> []
+  | first :: _ ->
+      List.map (fun (m : Measured.t) -> Names.find m.name least_of) first
+
+let by_name measured =
+  List.map (fun (m : Measured.t) -> (m.name, m)) measured |> Names.of_list
 
 type compared = {
   base : Measured.t;
@@ -54,14 +67,20 @@ let compare_one (base : Measured.t) (head : Measured.t) =
     allocation = growth ~from:base.allocated_words head.allocated_words;
   }
 
+(* A change that rounds to nothing is `+0`, and not `-0`. *)
+let percent ~decimals change =
+  let scale = 10. ** float_of_int decimals in
+  let rounded = Float.round (100. *. change *. scale) /. scale in
+  Format.asprintf "%+.*f%%" decimals (rounded +. 0.)
+
 let table rows =
   let row { base; head; time; allocation } =
-    Format.asprintf "| `%s` | %.3f | %.3f | %+.1f%% | %.2f | %.2f | %+.0f%% |"
-      head.name
+    Format.asprintf "| `%s` | %.3f | %.3f | %s | %.2f | %.2f | %s |" head.name
       (base.allocated_words /. 1e6)
       (head.allocated_words /. 1e6)
-      (100. *. allocation) (base.nanoseconds /. 1e6) (head.nanoseconds /. 1e6)
-      (100. *. time)
+      (percent ~decimals:1 allocation)
+      (base.nanoseconds /. 1e6) (head.nanoseconds /. 1e6)
+      (percent ~decimals:0 time)
   in
   {|| Benchmark | Mwords before | after | | ms before | after | |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: ||}
@@ -69,24 +88,24 @@ let table rows =
   |> String.concat "\n"
 
 let names measured =
-  Names.bindings measured
-  |> List.map (fun (name, _) -> Format.asprintf "`%s`" name)
+  List.map (fun (m : Measured.t) -> Format.asprintf "`%s`" m.name) measured
   |> String.concat ", "
 
 (* Whether a benchmark that allocates more fails. *)
 type mode = Fail | Report_only
 
 let report mode ~base ~head =
-  let only_in a b = Names.filter (fun name _ -> not (Names.mem name b)) a in
+  let only_in a b =
+    let others = by_name b in
+    List.filter (fun (m : Measured.t) -> not (Names.mem m.name others)) a
+  in
+  let base_by_name = by_name base in
   let compared =
-    Names.merge
-      (fun _ base head ->
-        match (base, head) with
-        | Some base, Some head -> Some (compare_one base head)
-        | Some _, None | None, Some _ | None, None -> None)
-      base head
-    |> Names.bindings
-    |> List.map (fun (_, compared) -> compared)
+    List.filter_map
+      (fun (head : Measured.t) ->
+        Names.find_opt head.name base_by_name
+        |> Option.map (fun base -> compare_one base head))
+      head
   in
   if List.is_empty compared then
     failwith "no benchmark is in both the base and the head";
@@ -123,10 +142,9 @@ let report mode ~base ~head =
              this does not fail.");
       (if List.is_empty changed then None else Some (table changed));
       (let added = only_in head base in
-       if Names.is_empty added then None else Some ("New: " ^ names added));
+       if List.is_empty added then None else Some ("New: " ^ names added));
       (let removed = only_in base head in
-       if Names.is_empty removed then None
-       else Some ("Removed: " ^ names removed));
+       if List.is_empty removed then None else Some ("Removed: " ^ names removed));
       Some
         (Format.asprintf
            {|<details><summary>All benchmarks</summary>
