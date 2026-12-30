@@ -38,7 +38,7 @@ Compare only runs with the same `--only` and the same `TMPDIR`. What ran before 
 
 `bench/against_base.sh origin/main` compares a branch with the commit that it starts from. CI compares each pull request with its base and leaves the report as a comment. It points out what allocates over 5% more or takes over 20% longer, and a slowdown never fails.
 
-Each push to `main` starts a run in [clam-lang/perf](https://github.com/clam-lang/perf), which keeps the history. Its README says what is in a line. The runners are not all equally fast, so a line has the commit of the line before it too, measured in the same job. Compare the two of one line, and not the times of two lines.
+Each push to `main` starts a run in [clam-lang/perf](https://github.com/clam-lang/perf), which keeps the history as CSV files. Its README has queries for them. The runners are not all equally fast, so each run measures the commit of the run before it too. Compare the two of one run, and not the times of two runs.
 
 A new construct goes into `bench/programs.ml`. `dune runtest` compiles each program once, to see that it still compiles, and measures nothing.
 
