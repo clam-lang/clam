@@ -1,0 +1,9 @@
+module type Counter { int calls; }
+
+module type Limit { const int LIMIT; }
+
+module type Step { int step(); }
+
+module steps(counter : Counter) : Step;
+module limits(limit : Limit) : Step;
+int inside();

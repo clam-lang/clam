@@ -1,0 +1,5 @@
+error: expected a functor, found the module `max`
+    ┌─ main.clm:2:8
+  2 │  module max = int_ord;
+    │         ^^^ not a functor
+    = note: the module's interface declares it as a functor

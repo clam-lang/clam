@@ -1,0 +1,24 @@
+module in_code(elem : Any) : Counts {
+    int count() {
+        elem::Key[2000000000]*? all = nullptr;
+        return all == nullptr ? 0 : 1;
+    }
+}
+
+module in_struct(elem : Any) : CellOf {
+    type Cell = struct { elem::Key[2000000000] all; };
+}
+
+module in_array(elem : Any) : CellOf {
+    type Cell = elem::Key[2000000000];
+}
+
+module shown(elem : Any) {
+    type Cell = elem::Key[2000000000];
+
+    Cell*? none() { return nullptr; }
+}
+
+module fits(elem : Any) : CellOf {
+    type Cell = elem::Key[2];
+}

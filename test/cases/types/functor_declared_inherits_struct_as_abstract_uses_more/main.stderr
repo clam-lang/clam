@@ -1,0 +1,20 @@
+error: type `Point` has no members
+    ┌─ main.clm:10:37
+ 10 │      long first(Line* line) { return line.from.x; }
+    │                                      ^^^^^^^^^ not a struct, a union, or a slice
+error: cannot find `BLUE` in this scope
+    ┌─ main.clm:13:23
+ 13 │          line.colour = BLUE;
+    │                        ^^^^ not found in this scope
+error: mismatched types
+    ┌─ main.clm:14:23
+ 14 │          line.colour = 2;
+    │                        ^ expected `Colour`, found `int`
+error: mismatched types
+    ┌─ main.clm:25:33
+ 25 │  narrow::Line wrong = { { 'a' }, pointed::BLUE };
+    │                                  ^^^^^^^^^^^^^ expected `small::Colour`, found `pointed::Colour`
+error: mismatched types
+    ┌─ main.clm:27:33
+ 27 │  pointed::Point* from() { return &right.from; }
+    │                                  ^^^^^^^^^^^ expected `pointed::Point*`, found `small::Point*`

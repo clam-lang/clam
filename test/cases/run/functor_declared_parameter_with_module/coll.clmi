@@ -1,0 +1,17 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Pair {
+    module left : Ord;
+    module right : Ord<Key = left::Key>;
+    left::Key pick(left::Key a, right::Key b);
+}
+
+module type Best {
+    type Key;
+    Key best(Key a, Key b);
+}
+
+module best(both : Pair) : Best<Key = both::left::Key>;

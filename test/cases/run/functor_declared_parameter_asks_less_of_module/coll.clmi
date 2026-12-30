@@ -1,0 +1,25 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Pair {
+    module left : Ord;
+    module right : Ord<Key = left::Key>;
+    left::Key pick(left::Key a, right::Key b);
+}
+
+module type HashOf {
+    type Key;
+    int hash(Key key);
+}
+
+module type Best {
+    type Key;
+    Key best(Key a, Key b);
+    int slot(Key key);
+}
+
+module best(both : Pair, hash : HashOf<Key = both::left::Key>) : Best<
+    Key = both::right::Key
+>;

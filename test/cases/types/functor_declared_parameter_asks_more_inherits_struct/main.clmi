@@ -1,0 +1,4 @@
+module table(entry : { type Point = struct { int x; }; }) : {
+    type Pair = struct { entry::Point* first; entry::Point* second; };
+    int size();
+};

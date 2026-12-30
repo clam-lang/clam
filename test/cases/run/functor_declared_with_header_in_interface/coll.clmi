@@ -1,0 +1,16 @@
+module h = #include "acc.h";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    struct h::acc* acc();
+    int add(Key key, int n);
+    int shared;
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;

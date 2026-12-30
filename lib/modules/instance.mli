@@ -52,14 +52,19 @@ type made = {
 }
 
 val make :
+  ?arguments:Module_contents.argument list ->
   Module_contents.t ->
   id:Symbol.Module_id.t ->
   owner:Symbol.Owner.t ->
   next_index:int ->
   made
-(** [make base ~id ~owner ~next_index] is an instance of the module type [base],
-    in the file of the module [id]. Its symbols belong to [owner], and are
-    numbered from [next_index]. *)
+(** [make ?arguments base ~id ~owner ~next_index] is an instance of the module
+    type [base], in the file of the module [id]. Its symbols belong to [owner],
+    and are numbered from [next_index].
+
+    [arguments] is for a [base] that can name the parameters of a functor. Where
+    it has a module type of a parameter, the instance has that of the argument.
+*)
 
 val of_parameter :
   Module_contents.t ->

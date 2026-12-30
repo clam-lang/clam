@@ -1,0 +1,36 @@
+module c = #include "<stdio.h>";
+module small = #include "small";
+module pointed = #include "pointed";
+module user = #include "user";
+
+module lines(
+    e : {
+        type Point;
+        type Colour;
+    }
+) {
+    e::Point* from(Line* line) { return &line.from; }
+
+    void set(Line* line, e::Colour colour) {
+        line.colour = colour;
+        line.after++;
+    }
+}
+
+module narrow = lines(small);
+module full = lines(pointed);
+
+int inside() {
+    narrow::Line line = { { 'a' }, small::BLACK, 5 };
+    narrow::set(&line, small::WHITE);
+    c::printf(
+        c"%c %d %ld\n",
+        narrow::from(&line).c,
+        (int)line.colour,
+        line.after
+    );
+    full::Line* theirs = user::get();
+    full::set(theirs, pointed::BLUE);
+    c::printf(c"%ld %d\n", full::from(theirs).y, (int)theirs.colour);
+    return 0;
+}

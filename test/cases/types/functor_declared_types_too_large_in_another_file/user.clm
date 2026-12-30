@@ -1,0 +1,4 @@
+module bytes = #include "bytes";
+module coll = #include "coll";
+
+module a = coll::in_struct(bytes);

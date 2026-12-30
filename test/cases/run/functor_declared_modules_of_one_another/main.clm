@@ -1,0 +1,11 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+module one = #include "one";
+module a = coll::below(one);
+module b = coll::above(one);
+module c = coll::with_module_type(one);
+
+int main() {
+    stdio::printf(c"%d %d %d\n", a::sum(), b::sum(), c::sum());
+    return a::s3::inner::read(a::t::make()) == 3 ? 0 : 1;
+}

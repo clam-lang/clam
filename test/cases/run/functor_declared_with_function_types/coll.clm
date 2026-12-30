@@ -1,0 +1,10 @@
+module r(e : E) {
+    type K = e::K;
+
+    int apply(Fn* f, K* k) { return f(k); }
+
+    U wrap(K* k) {
+        U u = { .key = k };
+        return u;
+    }
+}

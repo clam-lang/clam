@@ -1,0 +1,5 @@
+module set(ord : Ord) {
+    type Key = ord::Key;
+
+    int slot(Key k) { return ord::compare(k, k) + hash::hash(k); }
+}

@@ -1,0 +1,6 @@
+error: type is too large
+    ┌─ main.clm:12:15
+ 12 │  module mine = cell(longs);
+    │                ^^^^^^^^^^^ makes `long[4000000000][1000000000]`, which has too many elements
+    = note: an element has 8000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

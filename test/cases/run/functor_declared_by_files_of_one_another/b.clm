@@ -1,0 +1,21 @@
+module x = #include "x";
+module a = #include "a";
+
+module g(s : t::Step) {
+    type Trail = struct { t::Mark last; };
+    Trail tr = { { 0 } };
+
+    Trail*? trail() { return &tr; }
+
+    int walk(t::Token tok) {
+        tr.last = s::mark(tok);
+        return tr.last.m * 2;
+    }
+}
+
+module mine = a::f(x);
+
+int b_total() {
+    t::Token tok = { 4 };
+    return mine::run(tok) + mine::run(tok);
+}

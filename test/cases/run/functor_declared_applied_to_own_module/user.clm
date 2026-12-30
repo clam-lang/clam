@@ -1,0 +1,7 @@
+module coll = #include "coll";
+module m = coll::cell(coll::a);
+m::Pair* keep(m::Pair* pair) { return pair; }
+m::Kind kind() {
+    m::Pair p = m::pair();
+    return m::kind(keep(&p));
+}

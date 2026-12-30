@@ -1,0 +1,29 @@
+type Stats = struct { int calls; };
+type Hidden;
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+    Stats* stats();
+    Hidden*? hidden();
+}
+
+module type HashOf {
+    type Key;
+    int hash(Key k);
+}
+
+module type SetOf {
+    type Key;
+    int slot(Key k);
+}
+
+module with_aliases(ord : Ord, hash : HashOf<Key = ord::Key>) : SetOf<
+    Key = ord::Key
+>;
+module written_out(ord : Ord, hash : HashOf<Key = ord::Key>) : SetOf<
+    Key = ord::Key
+>;
+module with_result(ord : Ord, hash : HashOf<Key = ord::Key>) : SetOf<
+    Key = ord::Key
+>;

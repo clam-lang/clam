@@ -1,0 +1,20 @@
+module int_ord = #include "int_ord";
+type Node = struct { int size; };
+type Hidden = struct { Node outer; };
+
+module list(e : Ord) {
+    type Hidden = struct { int inner; };
+    type Node = struct { Hidden hidden; int size; };
+    Node node = { { 2 }, 3 };
+
+    Node* first() { return &node; }
+
+    int size(Node* node) { return node.size * node.hidden.inner; }
+}
+
+module mine = list(int_ord);
+Hidden top = { { 5 } };
+
+Node* first() { return &top.outer; }
+
+int size(Node* node) { return node.size * 10 + mine::first().hidden.inner; }

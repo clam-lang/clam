@@ -1,0 +1,18 @@
+module bytes = #include "bytes";
+module coll = #include "coll";
+
+module a1 = coll::in_code(bytes);
+module a2 = coll::in_struct(bytes);
+module a3 = coll::in_array(bytes);
+module a4 = coll::fits(bytes);
+
+// The same types again.
+module b1 = coll::in_code(bytes);
+module b2 = coll::in_struct(bytes);
+
+int main() {
+    a2::Cell*? cell = nullptr;
+    b2::Cell*? same = cell;
+    a3::Cell*? array = nullptr;
+    return same == nullptr && array == nullptr ? a1::count() : 1;
+}

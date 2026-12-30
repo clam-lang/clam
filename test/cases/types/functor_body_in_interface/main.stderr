@@ -1,0 +1,12 @@
+error: functor defined in an interface
+    ┌─ main.clmi:11:49
+ 10 │    
+ 11 │    module max(elem : Ord) : MaxOf<Key = elem::Key> {
+    │ ╭──────────────────────────────────────────────────^
+ 12 │ │      type Key = elem::Key;
+ 13 │ │  
+ 14 │ │      Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+ 15 │ │  }
+    │ ╰──^ defined here
+ 16 │    
+    = help: define it in the `.clm` file, and end the declaration with a `;` after the module type

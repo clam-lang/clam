@@ -1,0 +1,7 @@
+type Hidden = struct { int n; };
+
+Hidden one = { 3 };
+
+Hidden* hidden() { return &one; }
+
+int seen(Hidden* h) { return h.n; }

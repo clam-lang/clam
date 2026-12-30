@@ -57,7 +57,7 @@
 
 (** The file of the module that the body is in. `shape.clmi` and `shape.clm` are
     one module, and both can have a body at offset 13. *)
-type origin = Interface | Implementation
+type origin = Origin.t = Interface | Implementation
 
 (** Where the body is written. A function can only be in the `.clm`, so a
     `struct` in one needs no file. *)

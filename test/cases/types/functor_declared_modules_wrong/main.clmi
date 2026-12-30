@@ -1,0 +1,17 @@
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module type R {
+    module t : Shape;
+    module s : { module inner = t; };
+    module s2 : { module inner = t; };
+    module s3 : { module inner = t; };
+    int sum();
+}
+
+module chain(e : Shape) : R;
+module last(e : Shape) : R;
+module with_module_type(e : Shape) : R;

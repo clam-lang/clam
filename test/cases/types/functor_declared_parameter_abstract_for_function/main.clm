@@ -1,0 +1,3 @@
+module apply(a : { type F; }) {
+    int size() { return 0; }
+}

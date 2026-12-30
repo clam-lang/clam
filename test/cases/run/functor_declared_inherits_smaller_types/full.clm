@@ -1,0 +1,10 @@
+type Key = long;
+type Same = Key;
+type Ref = Key*;
+type Lines = struct { int from; Key* to; }[2];
+type Which = enum union {
+    int number;
+    Key* key;
+};
+type Either = union { int number; char letter; };
+module inner = #include "inner";

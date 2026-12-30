@@ -1,0 +1,9 @@
+module coll = #include "coll";
+module own = coll::cell(coll::ints);
+
+int main() {
+    if (coll::made::count(coll::made::cell(), 1) != 1) {
+        return 1;
+    }
+    return own::count(own::cell(), 1) - 1;
+}

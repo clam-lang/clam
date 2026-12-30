@@ -1,0 +1,14 @@
+module max(elem : Ord) {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}
+
+module largest = greatest;
+
+module int_ord = #include "int_ord";
+module a = largest(int_ord);
+module b = greatest(int_ord);
+module c = max(int_ord);
+
+int sum() { return a::max(1, 2) + b::max(3, 4) + c::max(5, 6); }

@@ -1,0 +1,15 @@
+module reverse(elem : Ord) {
+    type Key = elem::Key;
+    type Count = struct { int n; };
+
+    Count only = {};
+
+    int compare(Key a, Key b) {
+        only.n++;
+        return elem::compare(b, a);
+    }
+
+    Count* count() { return &only; }
+
+    int read(Count* c) { return c.n; }
+}

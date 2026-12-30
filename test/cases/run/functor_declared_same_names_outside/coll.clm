@@ -1,0 +1,39 @@
+module int_ord = #include "int_ord";
+int state = 1000;
+int helper(int n) { return n + state; }
+
+module up(e : Ord) {
+    type Key = e::Key;
+    type State = struct { int n; };
+    State state = { 0 };
+    int helper(int n) { return n + 1; }
+    int total() { return state.n; }
+    int next(Key k) {
+        state.n = helper(state.n);
+        return total();
+    }
+}
+
+module down(e : Ord) {
+    type Key = e::Key;
+    type State = struct { long n; };
+    State state = { 0 };
+    int helper(int n) { return n - 1; }
+    int total() { return (int)state.n; }
+    int next(Key k) {
+        state.n = helper((int)state.n);
+        return total();
+    }
+}
+
+module private(e : Ord) {
+    type State = struct { char n; };
+    State state = { 7 };
+    int total() { return state.n; }
+}
+
+module u = up(int_ord);
+module d = down(int_ord);
+module p = private(int_ord);
+
+int total() { return u::next(1) + d::next(1) + p::total() + helper(0); }

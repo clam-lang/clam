@@ -1,0 +1,10 @@
+module t = #include "t";
+
+module type Walker {
+    type Trail;
+    Trail*? trail();
+    int walk(t::Token t);
+}
+
+module g(step : t::Step) : Walker;
+int b_total();

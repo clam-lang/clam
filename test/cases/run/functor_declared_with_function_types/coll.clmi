@@ -1,0 +1,14 @@
+module type E { type K; }
+
+module type R {
+    type K;
+    type Fn = int(K*);
+    type U = enum union {
+        int number;
+        K* key;
+    };
+    int apply(Fn* f, K* k);
+    U wrap(K* k);
+}
+
+module r(e : E) : R<K = e::K>;

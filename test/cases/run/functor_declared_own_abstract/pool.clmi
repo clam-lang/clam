@@ -1,0 +1,16 @@
+type Pool;
+type Mark = struct { int at; };
+Pool* pool();
+int used(Pool* p);
+
+module type Sized {
+    type T;
+    int size();
+}
+
+module type Alloc {
+    type T;
+    Mark take(Pool* p);
+}
+
+module alloc(item : Sized) : Alloc<T = item::T>;

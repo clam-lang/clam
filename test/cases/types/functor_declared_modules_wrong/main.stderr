@@ -1,0 +1,12 @@
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:6:16
+  6 │      module s = users;
+    │                 ^^^^^ has another one
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:21:17
+ 21 │      module s3 = users;
+    │                  ^^^^^ has another one
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:35:28
+ 35 │      module local : Holds = users;
+    │                             ^^^^^ has another one

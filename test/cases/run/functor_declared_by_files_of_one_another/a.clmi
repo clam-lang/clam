@@ -1,0 +1,10 @@
+module t = #include "t";
+
+module type Runner {
+    type State;
+    State* state();
+    int run(t::Token t);
+}
+
+module f(step : t::Step) : Runner;
+int a_total();

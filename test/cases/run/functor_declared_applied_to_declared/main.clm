@@ -1,0 +1,17 @@
+module lib = #include "lib";
+module coll = #include "coll";
+module own = coll::cell(lib::s);
+module int_ord = #include "int_ord";
+module ints = coll::cell(int_ord);
+
+int main() {
+    lib::made::Cell* c = lib::made::cell();
+    if (own::count(own::cell(), lib::key()) != 1) {
+        return 1;
+    }
+    if (lib::made::count(c, lib::key()) != 1) {
+        return 2;
+    }
+    int three = 3;
+    return ints::count(ints::cell(), &three) - 1;
+}

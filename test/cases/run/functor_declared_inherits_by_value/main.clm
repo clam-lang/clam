@@ -1,0 +1,15 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module user = #include "user";
+module entry = #include "entry";
+module mine = lib::table(entry);
+
+int main() {
+    c::printf(
+        c"%ld %ld %ld\n",
+        lib::inside(),
+        mine::sum(user::t::only()),
+        mine::sum(mine::only())
+    );
+    return 0;
+}

@@ -1,0 +1,15 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type MaxOf {
+    type Key;
+    Key max(Key a, Key b);
+}
+
+module max(elem : Ord) : MaxOf<Key = elem::Key>;
+
+module greatest = max;
+
+int sum();

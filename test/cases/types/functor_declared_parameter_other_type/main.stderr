@@ -1,0 +1,10 @@
+error: `elem::compare` does not have the type that the interface declares
+    ┌─ main.clm:2:12
+  1 │    module max(
+  2 │        elem : {
+    │ ╭─────────────^
+  3 │ │          type Key;
+  4 │ │          bool compare(Key a, Key b);
+  5 │ │      }
+    │ ╰──────^ expected `int(Key, Key)`, found `bool(Key, Key)`
+  6 │    ) {

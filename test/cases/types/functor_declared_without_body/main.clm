@@ -1,0 +1,1 @@
+module max(elem : Ord) : MaxOf<Key = elem::Key>;

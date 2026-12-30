@@ -1,0 +1,10 @@
+module max(
+    elem : {
+        type Key;
+        bool compare(Key a, Key b);
+    }
+) {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::compare(a, b) ? a : b; }
+}

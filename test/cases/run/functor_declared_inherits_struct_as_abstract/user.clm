@@ -1,0 +1,7 @@
+module lib = #include "lib";
+module pointed = #include "pointed";
+module full = lib::lines(pointed);
+
+full::Line line = { { 1, 2 }, pointed::GREEN, 3 };
+
+full::Line* get() { return &line; }

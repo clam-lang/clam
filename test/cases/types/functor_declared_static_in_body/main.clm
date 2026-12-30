@@ -1,0 +1,10 @@
+module coll = #include "coll";
+module key = #include "key";
+module other_key = #include "other_key";
+module user = #include "user";
+
+// The mistake is in `coll.clm`, and there only once.
+module a1 = coll::own(key);
+module a2 = coll::own(other_key);
+
+int main() { return a1::step() + a2::step() + user::a::step(); }

@@ -1,0 +1,7 @@
+module coll = #include "coll";
+module lib = #include "lib";
+module own = coll::cell(lib::s);
+
+type Cell = own::Cell;
+
+own::Cell* get() { return own::cell(); }

@@ -1,0 +1,11 @@
+module type More {
+    type Key;
+    int compare(Key a, Key b);
+    int hash(Key a);
+}
+
+module max(elem : More) {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::hash(a) > 0 ? a : b; }
+}

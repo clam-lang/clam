@@ -1,0 +1,3 @@
+module f(a : {}) {
+    int zero() { return 0; }
+}

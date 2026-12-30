@@ -7,6 +7,12 @@
                  module w1 = s;
                  module t = w1::inner;
 
+   Some have a functor with such modules in its module type, which the `.clm` has
+   in full or the `.clmi` declares:
+
+     lib.clmi    module g(e : Shape) : { module t : Shape; };
+     lib.clm     module g(e : Shape) { module t = one; }
+
    Most are wrong, and in ways that nobody would think of. Which definitions are
    wrong can take several readings of the file, and this looks for a program where
    the readings do not come to an end, or where something else raises. The programs
@@ -116,34 +122,43 @@ let program seed =
       (one_of random [ "t"; "u" ])
   in
   let holders = [ "s"; "r"; "q" ] in
+  let file =
+    definitions random ~mistakes ~above:[]
+      ([ ("t", Shape); ("u", Shape); ("w1", Holder); ("w2", Shape) ]
+      @ List.map (fun name -> (name, Holder)) holders)
+  in
+  let functor_in_interface, functor_ =
+    if happens random ~percent:40 then
+      let ascription =
+        {|: {
+    module t : Shape;
+    module s : { module inner = t; };
+    module r : { module inner = t; };
+}|}
+      in
+      let functor_ ascription =
+        Format.asprintf {|module g(e : Shape) %s {
+%s
+}
+|} ascription
+          (definitions random ~mistakes ~above:[]
+             [ ("t", Shape); ("s", Holder); ("r", Holder) ])
+      in
+      if happens random ~percent:50 then
+        (Format.asprintf "module g(e : Shape) %s;" ascription, functor_ "")
+      else ("", functor_ ascription)
+    else ("", "")
+  in
   let clmi =
     Format.asprintf
       {|module type Shape { type T; T* make(); }
 module t : Shape;
 module u : Shape;
 %s
+%s
 |}
       (String.concat "\n" (List.map holder holders))
-  in
-  let file =
-    definitions random ~mistakes ~above:[]
-      ([ ("t", Shape); ("u", Shape); ("w1", Holder); ("w2", Shape) ]
-      @ List.map (fun name -> (name, Holder)) holders)
-  in
-  let functor_ =
-    if happens random ~percent:30 then
-      Format.asprintf
-        {|module g(e : Shape) : {
-    module t : Shape;
-    module s : { module inner = t; };
-    module r : { module inner = t; };
-} {
-%s
-}
-|}
-        (definitions random ~mistakes ~above:[]
-           [ ("t", Shape); ("s", Holder); ("r", Holder) ])
-    else ""
+      functor_in_interface
   in
   let clm =
     Format.asprintf
@@ -177,4 +192,4 @@ let%expect_test "each program is right or wrong, and none raises" =
   in
   let right, wrong = List.fold ~init:(0, 0) count (List.init 2000 Fun.id) in
   Format.printf "%d right, %d wrong@." right wrong;
-  [%expect {| 507 right, 1493 wrong |}]
+  [%expect {| 427 right, 1573 wrong |}]

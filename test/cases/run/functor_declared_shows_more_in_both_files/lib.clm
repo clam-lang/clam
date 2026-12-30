@@ -1,0 +1,39 @@
+module int_ord = #include "int_ord";
+module user2 = #include "user2";
+
+module type Mid {
+    type Key;
+    type Cell = struct { int count; };
+    Cell* only();
+    int get(Cell* cell);
+    int extra();
+}
+
+module cell(e : Ord) : Mid<Key = e::Key> {
+    type Key = e::Key;
+    Cell the_only = { 3 };
+    int hidden = 100;
+
+    Cell* only() { return &the_only; }
+
+    int get(Cell* cell) { return cell.count + hidden; }
+
+    int extra() { return hidden++; }
+}
+
+module mine = cell(int_ord);
+module other = cell(int_ord);
+
+int count() {
+    mine::Cell* theirs = user2::mine_too();
+    user2::a::Cell* same = other::only();
+    theirs.count += 10;
+    same.count += 1000;
+    mine::extra();
+    return mine::only().count
+        + user2::a::only().count
+        + other::only().count
+        + mine::get(theirs);
+}
+
+mine::Cell* give() { return mine::only(); }

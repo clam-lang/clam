@@ -1,0 +1,8 @@
+error: functor `set` has 1 parameter but its declaration in the interface has 2
+    ┌─ main.clm:1:8
+  1 │  module set(ord : Ord) {
+    │         ^^^ expected 2 parameters, found 1
+error: cannot find module `hash` in this scope
+    ┌─ main.clm:4:51
+  4 │      int slot(Key k) { return ord::compare(k, k) + hash::hash(k); }
+    │                                                    ^^^^ not found in this scope

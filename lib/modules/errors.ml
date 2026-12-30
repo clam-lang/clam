@@ -61,12 +61,14 @@ let interface_not_satisfied name kind =
        "missing definition of `%s`, %a that the module's interface declares"
        name pp_kind kind)
 
-let module_not_defined name =
+let not_defined ~what name =
   Diagnostic.file_error
     (Format.asprintf
-       "missing definition of `%s`, a module that the module's interface \
-        declares"
-       name)
+       "missing definition of `%s`, a %s that the module's interface declares"
+       name what)
+
+let module_not_defined = not_defined ~what:"module"
+let functor_not_defined = not_defined ~what:"functor"
 
 let module_declared_here name span =
   Diagnostic.error span ~label:"missing a definition"
@@ -77,6 +79,25 @@ let module_declared_here name span =
         Note "only an interface can declare a module by its module type alone";
       ]
     (Format.asprintf "module `%s` is declared but not defined" name)
+
+let functor_declared_here name span =
+  Diagnostic.error span ~label:"missing a body"
+    ~notes:
+      [
+        Help "write its body in braces after the module type";
+        Note "only an interface can declare a functor by its module type alone";
+      ]
+    (Format.asprintf "functor `%s` is declared but not defined" name)
+
+let functor_body_in_interface span =
+  Diagnostic.error span ~label:"defined here"
+    ~notes:
+      [
+        Help
+          "define it in the `.clm` file, and end the declaration with a `;` \
+           after the module type";
+      ]
+    "functor defined in an interface"
 
 let initializer_in ~place span =
   Diagnostic.error span ~label:"not allowed here"
@@ -210,17 +231,25 @@ let no_type_to_define name span =
   Diagnostic.error span ~label:"not found in this module type"
     (Format.asprintf "cannot find type `%s` in this module type" name)
 
-let kind_not_as_asked name span ~wanted ~found =
+type asked_by = Module_type | Interface
+
+let pp_asked_by ppf = function
+  | Module_type -> Format.pp_print_string ppf "the module type"
+  | Interface -> Format.pp_print_string ppf "the interface"
+
+let kind_not_as_asked ~asked_by name span ~wanted ~found =
   Diagnostic.error span
     ~label:(Format.asprintf "`%s` is %a here" name pp_kind found)
-    (Format.asprintf "`%s` is %a in the module type" name pp_kind wanted)
+    (Format.asprintf "`%s` is %a in %a" name pp_kind wanted pp_asked_by asked_by)
 
-let not_the_same ?(notes = []) ~what name span =
+let not_the_same ?(notes = []) ~asked_by ~what name span =
   Diagnostic.error span ~label:"has another one"
     ~notes:(List.map (fun note -> Diagnostic.Note note) notes)
-    (Format.asprintf "%s `%s` is not the one in the module type" what name)
+    (Format.asprintf "%s `%s` is not the one in %a" what name pp_asked_by
+       asked_by)
 
-let module_not_the_same name span = not_the_same ~what:"module" name span
+let module_not_the_same ~asked_by name span =
+  not_the_same ~asked_by ~what:"module" name span
 
 type difference =
   | Not_in_module of string
@@ -239,7 +268,37 @@ let inside_module_type outer =
   | Abstract_in_one name -> Abstract_in_one (inside name)
   | Another_module name -> Another_module (inside name)
 
-let module_type_not_the_same name difference span =
+let parameter_asks_for_more name difference span =
+  let note =
+    match difference with
+    | Not_in_module name -> Format.asprintf "`%s` is not in the interface" name
+    | Only_in_module name ->
+        Format.asprintf "`%s` is only in the interface" name
+    | Kind { name; wanted; found } ->
+        Format.asprintf "`%s` is %a in the interface, and %a here" name pp_kind
+          found pp_kind wanted
+    | Abstract_in_one name ->
+        Format.asprintf "the type `%s` is abstract in only one of them" name
+    | Another_module name ->
+        Format.asprintf "the module `%s` is not the same in both" name
+  in
+  Diagnostic.error span ~label:"not every argument has this"
+    ~notes:[ Note note ]
+    (Format.asprintf
+       "parameter `%s` asks for something that the interface does not declare"
+       name)
+
+let wrong_number_of_parameters name span ~declared ~found =
+  let count n =
+    Format.asprintf "%d %s" n (if n = 1 then "parameter" else "parameters")
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "expected %s, found %d" (count declared) found)
+    (Format.asprintf
+       "functor `%s` has %s but its declaration in the interface has %d" name
+       (count found) declared)
+
+let module_type_not_the_same ~asked_by name difference span =
   let note =
     match difference with
     | Not_in_module name ->
@@ -247,14 +306,14 @@ let module_type_not_the_same name difference span =
     | Only_in_module name ->
         Format.asprintf "`%s` is only in the one of the module" name
     | Kind { name; wanted; found } ->
-        Format.asprintf "`%s` is %a in the module type, and %a in the module"
-          name pp_kind wanted pp_kind found
+        Format.asprintf "`%s` is %a in %a, and %a in the module" name pp_kind
+          wanted pp_asked_by asked_by pp_kind found
     | Abstract_in_one name ->
         Format.asprintf "the type `%s` is abstract in only one of them" name
     | Another_module name ->
         Format.asprintf "the module `%s` is not the same in both" name
   in
-  not_the_same ~notes:[ note ] ~what:"module type" name span
+  not_the_same ~notes:[ note ] ~asked_by ~what:"module type" name span
 
 let defined_as_itself name span =
   Diagnostic.error span ~label:"leads back to the module being defined"
@@ -269,6 +328,11 @@ let functor_not_applied name span =
              "`%s` makes a module when it is applied to its arguments" name);
       ]
     (Format.asprintf "expected a module, found the functor `%s`" name)
+
+let defined_as_module name span =
+  Diagnostic.error span ~label:"not a functor"
+    ~notes:[ Note "the module's interface declares it as a functor" ]
+    (Format.asprintf "expected a functor, found the module `%s`" name)
 
 let applied_to_module name span =
   Diagnostic.error span ~label:"not a functor"
@@ -308,11 +372,15 @@ let applied_in_own_body name span =
       ]
     (Format.asprintf "functor `%s` is applied in its own body" name)
 
-let not_all_declared names span =
+let not_all_declared ~asked_by names span =
   let names = List.map (Format.asprintf "`%s`") names in
   Diagnostic.error span
     ~label:(Format.asprintf "missing %s" (String.concat ", " names))
-    "module does not have everything that its module type declares"
+    (match asked_by with
+    | Module_type ->
+        "module does not have everything that its module type declares"
+    | Interface ->
+        "functor does not have everything that the interface declares")
 
 let used_before_declared name span ~declared =
   Diagnostic.error span ~label:"used before its declaration"

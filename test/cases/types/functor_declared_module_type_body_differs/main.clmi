@@ -1,0 +1,3 @@
+module type Point { type T = struct { int x; int y; }; }
+
+module point(p : Point) : Point;

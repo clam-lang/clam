@@ -1,0 +1,14 @@
+module coll = #include "coll";
+module lib = #include "lib";
+module user = #include "user";
+module own = coll::cell(lib::s);
+
+int main() {
+    int three = 3;
+    own::Cell* c = user::get();
+    lib::u::Cell* other = lib::u::get();
+    if (own::count(c, &three) != 1 || own::count(own::cell(), &three) != 1) {
+        return 1;
+    }
+    return 0;
+}

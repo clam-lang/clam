@@ -1,0 +1,7 @@
+error: the name `max` is declared multiple times
+    ┌─ main.clm:7:8
+  1 │  module max(elem : Ord) {
+    │         --- previous declaration of `max` here
+    ·  
+  7 │  module max(elem : Ord) {
+    │         ^^^ `max` redeclared here

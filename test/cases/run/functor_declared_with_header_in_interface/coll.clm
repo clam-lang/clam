@@ -1,0 +1,13 @@
+module cell(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { struct h::acc acc; };
+    Cell the = { { 0 } };
+    int shared = 5;
+
+    struct h::acc* acc() { return &the.acc; }
+
+    int add(Key key, int n) {
+        shared++;
+        return h::acc_add(&the.acc, n + e::compare(key, key));
+    }
+}

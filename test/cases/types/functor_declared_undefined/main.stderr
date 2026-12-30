@@ -1,0 +1,2 @@
+error: missing definition of `max`, a functor that the module's interface declares
+    = in main.clm

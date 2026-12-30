@@ -454,7 +454,7 @@ The body of `cell` is read as a file is, with two things around it:
 - The module type of a parameter sees the parameters before it, as in `module map(elem : Ord, table : Table<Key = elem::Key>)`. Two parameters cannot have one name.
 - What the body declares without a body or a value has to be defined in it, as in a `.clm`.
 
-`written` keeps the parameters and the body (`Functor_body`), and `written_functor` puts the scopes together for the phases that come after.
+`written` keeps the parameters and the body (`Functor_header`), and `written_functor` puts the scopes together for the phases that come after.
 
 ## What a functor makes is an instance of its body
 
@@ -543,6 +543,63 @@ There is one difference. For users of a `.clmi`, its `Cell` and that of the `.cl
 An application makes an instance of `result`, and nothing says that there is a `checks`. `Mono` finds that in the body, when it makes the code ([mono.md](mono.md)).
 
 The alternative was one instance, with a mark on what is hidden. Then `Cell` would have to be a struct or abstract depending on who asks, in every phase that looks at a type.
+
+## A functor of the interface is defined by another functor
+
+```c
+// coll.clmi
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Pair = struct { Cell* first; Cell* second; };
+    Cell* only();
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+```
+```c
+// coll.clm
+module cell(e : { type Key; }) {
+    type Key = e::Key;
+    type Cell = struct { int count; };
+    Cell the_only = {};
+    Cell* only() { return &the_only; }
+}
+```
+
+The interface makes all that a user needs (`functor_without_body`): an instance `elem` of `Ord`, and an instance `declared` of `CellOf<Key = elem::Key>`. An application replaces `elem` in `declared`.
+
+`coll.clm` reads the definition as it reads any functor (`functor_of_interface`), with parameters and a body of its own. It can ask for less in `e`, and show more:
+
+| In `coll.clm` | What it is |
+|---|---|
+| the functor `cell` | one with the id of the interface's, as `cell(int_ord)::Cell` is one type in all files |
+| the parameter `e` | an instance of its own module type |
+| what the body starts from | an instance of `declared`, with `e` in the place of `elem` (`body_from_interface`). So `Pair` is there |
+| what an application shows | the body, or the module type that is written after the parameters |
+| `defines` | what has to be compared, below |
+
+The two are compared as an application would be, in two steps:
+
+```
+ elem  is an argument for  e            compare_parameters
+                                        e::Key is elem::Key from here on
+ the result, for elem,  is a  declared  functor_definition
+```
+
+- The first step is the reason that `e` can ask for less and not for more: `has_all_of` looks for each name of `e` in `elem`.
+- Here only names and kinds are compared. The types are for `Interface`, which gets both steps in a `functor_definition`: `arguments`, `declared` and `shown` ([check.md](check.md)).
+- If a name is missing, `defines` is `None` and the functor stays as it is declared, so its applications are not errors too.
+- With a module type of its own, the body starts from that and not from `declared`, as a body has one module type to inherit from.
+- The id of a functor is the file and the offset of its declaration (`Symbol.Application.functor_`). It says which of the two files, as `coll.clm` can have a functor of its own at the offset that `cell` has in `coll.clmi`.
+- `cell` waits for its definition as `module s : S;` does (`awaited_modules`), and with it each alias of it in the interface.
+
+The alternative was to have one `elem` for both files, and `e` as a name for it. Nothing would have to be translated, but `e` could then not have less than `elem`.
 
 ## A name for a parameter is a module of its own
 
@@ -642,7 +699,7 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
 
-An application in a functor is reported here. One in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
+An application in a functor is reported here, and so is `module max = impl::max;` for a functor that the `.clmi` declares. An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
 
 ## Where to look
 
@@ -653,6 +710,6 @@ An application in a functor is reported here. One in a module type or in a `.clm
 5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
-8. `functor_` in `modules.ml`: the scopes of a functor, with `functor_body` and `inherit_from` for one with a module type.
+8. `functor_` in `modules.ml`: the scopes of a functor, with `functor_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares.
 9. `apply_functor` there, and `apply` in `instance.mli`: what an application makes.
 10. `include_` in `lib/driver/driver.ml`: how the files are found.

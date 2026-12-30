@@ -1,0 +1,10 @@
+module type Same {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module max(elem : Same) {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}

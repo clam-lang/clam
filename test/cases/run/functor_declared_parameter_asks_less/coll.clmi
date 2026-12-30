@@ -1,0 +1,13 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Second {
+    type Key;
+    Key second(Key a, Key b);
+}
+
+module second(elem : Ord) : Second<Key = elem::Key>;
+
+int second_here();

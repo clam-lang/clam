@@ -1,0 +1,12 @@
+module h = #include "state.h";
+
+module own(elem : Any) : Steps {
+    int step() {
+        h::counter += 1;
+        return h::counter;
+    }
+}
+
+module good(elem : Any) : Steps {
+    int step() { return 1; }
+}

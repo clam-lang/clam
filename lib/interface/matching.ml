@@ -38,12 +38,17 @@ let real_type st symbol =
 (* A body of the result stays, so that [same_body] can say what it is. *)
 let of_wanted st : Ty.substitution =
   {
+    whole = Ty.by_parts;
     abstract = real_type st;
     body = (fun id -> if is_of_result st id then id else st.known.body id);
   }
 
 let of_found st : Ty.substitution =
-  { abstract = st.known.found.type_of; body = st.known.body }
+  {
+    whole = Ty.by_parts;
+    abstract = st.known.found.type_of;
+    body = st.known.body;
+  }
 
 let same_enumerator (a : Ty.enumerator) (b : Ty.enumerator) =
   String.equal a.name b.name && Z.equal a.value b.value
@@ -227,6 +232,7 @@ let written_name path symbol = String.concat "::" (path @ [ Symbol.name symbol ]
 (* Each type of the result as the one that the implementation has for it. *)
 let counterparts st bodies : Ty.substitution =
   {
+    whole = Ty.by_parts;
     abstract =
       (fun symbol ->
         Modules.counterpart st.pairs symbol |> Option.value ~default:symbol
@@ -339,18 +345,32 @@ let with_arguments before bodies_before (known : known) =
   let body id =
     Body_id.Map.find_opt id bodies_before |> Option.value ~default:id
   in
-  let given : Ty.substitution = { abstract; body } in
+  let given : Ty.substitution = { whole = Ty.by_parts; abstract; body } in
   let type_of symbol = Ty.substitute given (known.wanted.type_of symbol) in
   let value symbol =
     known.wanted.value symbol |> Option.map (Value.substitute given)
   in
   { known with wanted = { type_of; value } }
 
-let arguments known arguments =
+(* An argument of the definition of a functor is named by the parameter, as
+   `e::Key`. *)
+let compared_argument ~(compared_with : Mismatch.compared_with)
+    ({ parameter; given; at = _ } : Modules.argument) =
+  let pairs = Modules.pair_with parameter given in
+  match compared_with with
+  | Parameter ->
+      let name = Symbol.Owner.path (Modules.owner parameter) in
+      List.map
+        (fun ({ path; _ } as pair : Modules.paired) ->
+          { pair with path = name @ path })
+        pairs
+  | Implementation | Given_type | Definition -> pairs
+
+let arguments ~compared_with known arguments =
   let match_one
       { before; bodies_before; types_before; values_before; found_wrong }
-      ({ parameter; given; at } : Modules.argument) =
-    let compared = Modules.pair_with parameter given in
+      ({ at; _ } as argument : Modules.argument) =
+    let compared = compared_argument ~compared_with argument in
     let pairs = compared @ before in
     let st =
       {
@@ -359,17 +379,14 @@ let arguments known arguments =
         bodies = bodies_before;
       }
     in
-    let types, values, diagnostics =
-      match_pairs st ~at ~compared_with:Implementation
-    in
+    let types, values, diagnostics = match_pairs st ~at ~compared_with in
     {
       before = pairs;
       bodies_before = st.bodies;
       types_before = types @ types_before;
       values_before = values @ values_before;
       found_wrong =
-        found_wrong @ diagnostics
-        @ match_module_types st ~at ~compared_with:Implementation;
+        found_wrong @ diagnostics @ match_module_types st ~at ~compared_with;
     }
   in
   let { types_before; values_before; bodies_before; found_wrong; before = _ } =
@@ -390,3 +407,54 @@ let given_types known ~at pairs =
   let st = start known pairs in
   let _, _, diagnostics = match_pairs st ~at ~compared_with:Given_type in
   (st.bodies, diagnostics)
+
+(* What is found, with each type of a parameter of the definition as the one that
+   the interface has for it. *)
+let with_parameters_of_interface
+    ({ type_of; body_of; symbol_of = _ } : Interface_intf.Types.names)
+    ({ found; body; _ } as known : known) =
+  let abstract symbol =
+    Symbol.Map.find_opt symbol type_of
+    |> Option.value ~default:(Ty.mutable_ (Abstract symbol))
+  in
+  let of_interface id =
+    Body_id.Map.find_opt id body_of |> Option.value ~default:id
+  in
+  let substitution : Ty.substitution =
+    { whole = Ty.by_parts; abstract; body = of_interface }
+  in
+  {
+    known with
+    found =
+      {
+        type_of =
+          (fun symbol -> Ty.substitute substitution (found.type_of symbol));
+        value =
+          (fun symbol ->
+            found.value symbol |> Option.map (Value.substitute substitution));
+      };
+    body = (fun id -> of_interface (body id));
+  }
+
+let functor_definition known ~parameters
+    ({ arguments = _; declared; shown; at } : Modules.functor_definition) =
+  let compared_with = Mismatch.Definition in
+  let st =
+    start
+      (with_parameters_of_interface parameters known)
+      (Modules.pair_with declared shown)
+  in
+  let types, values, diagnostics = match_pairs st ~at ~compared_with in
+  let of_definition =
+    Body_id.Map.fold
+      (fun own of_interface -> Body_id.Map.add of_interface own)
+      parameters.body_of Body_id.Map.empty
+  in
+  let bodies =
+    Body_id.Map.map
+      (fun id ->
+        Body_id.Map.find_opt id of_definition |> Option.value ~default:id)
+      st.bodies
+  in
+  ( real_names known types values bodies,
+    diagnostics @ match_module_types st ~at ~compared_with )

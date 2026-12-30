@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Turned {
+    type Key;
+    type Count;
+    int compare(Key a, Key b);
+    Count* count();
+    int read(Count* c);
+}
+
+module reverse(elem : Ord) : Turned<Key = elem::Key>;

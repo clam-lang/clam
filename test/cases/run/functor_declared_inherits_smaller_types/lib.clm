@@ -1,0 +1,36 @@
+module full = #include "full";
+
+module table(
+    e : {
+        type Same;
+        type Ref;
+        type Lines;
+        type Which;
+        type Either;
+        module inner : { type Deep; };
+    }
+) {
+    e::Lines* lines(Item* item) { return &item.lines; }
+
+    e::inner::Deep deep(Item* item) { return item.deep; }
+
+    e::Same* key(Item* item) { return item.key; }
+}
+
+module mine = table(full);
+
+int inside() {
+    long key = 40;
+    mine::Item item = {
+        &key,
+        { { 1, &key }, { 3, &key } },
+        { .number = 5 },
+        { 6 },
+        { &key }
+    };
+    return (int)(
+        *mine::key(&item)
+        + (*mine::lines(&item))[1].from
+        + *mine::deep(&item).key
+    );
+}

@@ -1,0 +1,3 @@
+module type Narrow { type T = struct { int x; short y; }; }
+
+module point(p : Narrow) : Narrow {}

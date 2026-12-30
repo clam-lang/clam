@@ -1,0 +1,15 @@
+error: parameter `elem` asks for something that the interface does not declare
+    ┌─ main.clm:4:12
+  3 │    module max(
+  4 │        elem : {
+    │ ╭─────────────^
+  5 │ │          type Key;
+  6 │ │          bool other(Key a);
+  7 │ │      }
+    │ ╰──────^ not every argument has this
+  8 │    ) {
+    = note: `other` is not in the interface
+error: cannot find `missing` in module `late`
+    ┌─ main.clm:18:24
+ 18 │  int g() { return late::missing; }
+    │                         ^^^^^^^ not found in `late`

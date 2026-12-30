@@ -1,0 +1,18 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Box {
+    type Key;
+    module order : Ord<Key = Key>;
+    module type Shape { int sides(); }
+    module own : {
+        type T;
+        T* it();
+        int read(T* t);
+    };
+    Key keep(Key k);
+}
+
+module box(elem : Ord) : Box<Key = elem::Key>;

@@ -1,0 +1,6 @@
+// `total` in `coll.clm` is wrong, which is only said for `coll.clm`.
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+
+int main() { return a::bump(a::only(), 5) + coll::total().calls; }

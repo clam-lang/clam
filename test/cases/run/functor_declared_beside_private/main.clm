@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module one = #include "one";
+module high = coll::max(one);
+
+int main() { return high::pick(3, 4) + coll::low() - 25; }

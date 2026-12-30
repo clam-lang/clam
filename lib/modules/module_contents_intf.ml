@@ -170,14 +170,15 @@ module Representation = struct
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
     | Parameter of { before : t; base : t; result : t }
         (** `elem : Ord` of a functor. [before] has the parameters before it. *)
-    | Functor_body of {
+    | Functor_header of {
         functor_id : Symbol.Application.functor_;
         parameters : t;
-        contents : t;
+        contents : t option;
         ascription : functor_ascription option;
+        defines : functor_definition option;
       }
         (** a functor: [parameters] has a module for each, and [contents] is
-            what the body declares *)
+            what the body declares, if it has one *)
     | Applied_functor of {
         arguments : argument list;
         contents : t;  (** what the functor makes *)
@@ -185,10 +186,25 @@ module Representation = struct
         at : Source.Span.t;
       }  (** `cell(int_ord)` *)
 
-  and functor_ascription = {
-    base : t;
-    inherited : t;
-    result : t option;
+  and functor_ascription =
+    | Without_body of { base : t; result : t; at : Source.Span.t }
+    | With_body of {
+        base : t;
+        inherited : t;
+        result : t option;
+        at : Source.Span.t;
+      }
+    | Of_interface of {
+        declared : t;
+        inherited : t;
+        arguments : argument list;
+        at : Source.Span.t;
+      }
+
+  and functor_definition = {
+    arguments : argument list;
+    declared : t;
+    shown : t;
     at : Source.Span.t;
   }
 
@@ -234,14 +250,16 @@ module Representation = struct
     seen : t;
   }
 
+  type functor_body = { names : t; decls : Ast.decl list }
+
   type functor_ = {
     functor_id : Symbol.Application.functor_;
     owner : Symbol.Owner.t;
     parameters : parameter list;
     ascription : functor_ascription option;
     seen_by_ascription : t;
-    names : t;
-    decls : Ast.decl list;
+    body : functor_body option;
+    defines : functor_definition option;
   }
 end
 
@@ -323,17 +341,80 @@ module type Reading = sig
   }
   (** A parameter of a functor. *)
 
-  type functor_ascription = {
-    base : t;  (** `CellOf<Key = elem::Key>` *)
-    inherited : t;
-        (** the instance of [base] for the body. The body has the types,
-            constants, modules and module types of it that [base] defines. *)
-    result : t option;
-        (** the instance of [base] that users of the functor see. It is [None]
-            if the body has not all that [base] lists, which is reported. *)
-    at : Source.Span.t;  (** where the module type is written *)
+  type argument = {
+    parameter : t;  (** the `elem` that the body of the functor uses *)
+    given : t;  (** `int_ord` *)
+    at : Source.Span.t;  (** where `int_ord` is written *)
   }
-  (** The module type of `module cell(elem : Ord) : CellOf<Key = elem::Key>`. *)
+  (** An argument in `cell(int_ord)`. *)
+
+  (** The module type of a functor, where `CellOf<Key = elem::Key>` is that of
+      `cell`:
+
+      {v
+      // coll.clmi
+      module cell(elem : Ord) : CellOf<Key = elem::Key>;            Without_body
+
+      // coll.clm
+      module cell(elem : Ord) { ... }                               Of_interface
+      module other(elem : Ord) : CellOf<Key = elem::Key> { ... }    With_body
+      v}
+
+      A body has an instance of the module type, [inherited]: the types,
+      constants, modules and module types that the module type defines. Another
+      instance is what the users of the functor see.
+
+      [at] is where the module type is written, or the name of the functor if it
+      has none. *)
+  type functor_ascription =
+    | Without_body of { base : t; result : t; at : Source.Span.t }
+        (** [result] is the instance of [base] for the users *)
+    | With_body of {
+        base : t;
+        inherited : t;
+        result : t option;
+            (** the instance for the users, or [None] if the body has not all
+                that [base] lists, which is reported *)
+        at : Source.Span.t;
+      }
+    | Of_interface of {
+        declared : t;  (** the [result] in the `.clmi` *)
+        inherited : t;
+        arguments : argument list;
+            (** each parameter of the `.clmi`, with the one that the body has
+                for it, if that is right *)
+        at : Source.Span.t;
+      }
+        (** The body has no module type of its own, so users in this file see
+            all of it. *)
+
+  type functor_definition = {
+    arguments : argument list;
+        (** each parameter that is written here, with the one of the `.clmi` as
+            what is given for it: `e` with `elem` *)
+    declared : t;  (** what the `.clmi` says that the functor makes *)
+    shown : t;
+        (** what an application in this file has: the module type that is
+            written here, or everything in the body *)
+    at : Source.Span.t;  (** as for {!functor_ascription} *)
+  }
+  (** The definition of a functor that the `.clmi` declares:
+
+      {v
+      // coll.clmi
+      module cell(elem : Ord) : CellOf<Key = elem::Key>;
+
+      // coll.clm
+      module cell(e : HasKey) { ... }
+      v}
+
+      It is right if [cell(elem)], for the `elem` of the `.clmi`, has all that
+      `CellOf<Key = elem::Key>` declares. *)
+
+  type functor_body = {
+    names : t;  (** that the body sees *)
+    decls : Ast.decl list;
+  }
 
   type functor_ = {
     functor_id : Symbol.Application.functor_;  (** which one it is *)
@@ -343,8 +424,10 @@ module type Reading = sig
     seen_by_ascription : t;
         (** the names that its module type sees: the parameters, and around them
             the file *)
-    names : t;  (** that the body sees *)
-    decls : Ast.decl list;  (** of the body *)
+    body : functor_body option;  (** [None] in a `.clmi` *)
+    defines : functor_definition option;
+        (** for one that the `.clmi` declares, if it has the names that are
+            asked for. It is [None] for any other. *)
   }
   (** A functor as it is written:
 
@@ -358,13 +441,6 @@ module type Reading = sig
   (** A module type and a module that has it, or two such modules, one inside
       the other. [path] is where they are: [[]] for the outermost two, and
       [[ "inner" ]] for the `inner` in each. See {!pair_with}. *)
-
-  type argument = {
-    parameter : t;  (** the `elem` that the body of the functor uses *)
-    given : t;  (** `int_ord` *)
-    at : Source.Span.t;  (** where `int_ord` is written *)
-  }
-  (** An argument in `cell(int_ord)`. *)
 
   type application = {
     application_id : Symbol.Application.t;  (** which types it makes *)
@@ -469,8 +545,8 @@ module type Reading = sig
       `.clmi` declares `m` by its module type. *)
 
   val written_functor : Ast.module_decl -> t -> functor_ option
-  (** [written_functor decl m] is the functor that [decl] declares with its
-      body. *)
+  (** [written_functor decl m] is the functor that [decl] declares, with its
+      body or in a `.clmi` without one. *)
 
   val written_application : Ast.me_apply -> t -> application option
   (** [written_application node m] is what the application [node] makes. *)
@@ -478,6 +554,10 @@ module type Reading = sig
   val applications : t -> application list
   (** [applications m] is every application that the file of [m] writes, in
       order. *)
+
+  val known_module_types : t -> (string * t) list
+  (** [known_module_types m] is each module type that [m] declares with the
+      names that it has there, without those that were reported. *)
 
   val pair_with : t -> t -> paired list
   (** [pair_with declared other] is the module type [declared] with [other], a
@@ -561,10 +641,12 @@ module type S = sig
        and type module_with_type := module_with_type
        and type defined_module := defined_module
        and type parameter := parameter
+       and type argument := argument
        and type functor_ascription := functor_ascription
+       and type functor_definition := functor_definition
+       and type functor_body := functor_body
        and type functor_ := functor_
        and type paired := paired
-       and type argument := argument
        and type application := application
 
   val nothing_used : used

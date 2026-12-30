@@ -1,0 +1,42 @@
+module int_ord = #include "int_ord";
+module user = #include "user";
+
+module cell(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { int count; Key*? last; };
+    type Kind = enum {
+        Small,
+        Large,
+    };
+    Cell the_only = {};
+
+    Cell* only() {
+        the_only.count++;
+        return &the_only;
+    }
+
+    Kind kind() { return Large; }
+
+    Pair pair(Key* key) {
+        the_only.last = key;
+        Pair both = { only(), key };
+        return both;
+    }
+}
+
+module mine = cell(int_ord);
+
+int total() {
+    mine::Cell cell = *user::get();
+    mine::Pair pair = user::pair();
+    cell.count += pair.first.count * 10;
+    user::a::Cell* same = &cell;
+    mine::Kind kind = user::a::kind();
+    if (kind != mine::Large) {
+        return 0;
+    }
+    if (pair.first.last != nullptr) {
+        return same.count * 10 + *pair.first.last!;
+    }
+    return 1;
+}

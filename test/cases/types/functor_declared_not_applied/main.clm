@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module order : coll::Ord<Key = int> = #include "int_ord";
+
+int main() { return order::compare(1, 1); }

@@ -1,0 +1,5 @@
+module table(e : { type Key; }) {
+    Pair*? found = nullptr;
+
+    Pair* only() { return found!; }
+}

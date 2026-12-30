@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module pair = #include "pair";
+module ints = coll::best(pair);
+
+int main() { return ints::best(4, 6) - 6; }

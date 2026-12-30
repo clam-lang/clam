@@ -1,0 +1,10 @@
+type Item = struct { int n; };
+
+module type Logger {
+    type Log;
+    Log* log();
+    int add(Log* l);
+}
+
+module log : Logger;
+Item item();

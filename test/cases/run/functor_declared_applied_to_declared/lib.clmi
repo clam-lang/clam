@@ -1,0 +1,5 @@
+module coll = #include "coll";
+
+module s : coll::Ord<Key = int>;
+s::Key* key();
+module made : coll::CellOf<Key = s::Key>;

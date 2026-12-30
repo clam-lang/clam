@@ -1,0 +1,6 @@
+error: functor `same` is declared but not defined
+    ┌─ main.clm:3:8
+  3 │  module same(elem : Ord) : Ord;
+    │         ^^^^ missing a body
+    = help: write its body in braces after the module type
+    = note: only an interface can declare a functor by its module type alone

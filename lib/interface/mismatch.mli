@@ -59,10 +59,18 @@ type t =
           same. *)
 
 (** What the module type was compared with. The errors say "in the module" for
-    the first and "in the type given for it" for the other. *)
+    the first and "in the type given for it" for the second. *)
 type compared_with =
   | Implementation  (** the `a` of `module m : S = a;` *)
   | Given_type  (** the `T` of `S<N = T>`, for an `N` that `S` defines *)
+  | Definition
+      (** what the definition of a functor in a `.clm` shows, for a functor that
+          the `.clmi` declares. The errors say "the interface" where they say
+          "the module type" for those above. *)
+  | Parameter
+      (** the parameter `elem` in the `.clmi`, for the parameter `e` of the
+          definition in the `.clm`, which can ask for less. What `e` asks for is
+          wanted, and yet the interface is right: a label expects its type. *)
 
 val diagnostic :
   name:string ->

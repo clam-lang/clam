@@ -1,4 +1,4 @@
-type origin = Interface | Implementation
+type origin = Origin.t = Interface | Implementation
 type place = Top_level of origin | In_function
 
 type t = {

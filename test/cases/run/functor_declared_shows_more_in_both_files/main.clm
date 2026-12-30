@@ -1,0 +1,18 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module user2 = #include "user2";
+module int_ord = #include "int_ord";
+module a = lib::cell(int_ord);
+
+int main() {
+    a::Cell* cell = user2::a::only();
+    lib::mine::Cell* given = lib::give();
+    c::printf(
+        c"%d %d %d %d\n",
+        lib::count(),
+        a::get(cell),
+        lib::mine::get(given),
+        a::get(a::only())
+    );
+    return 0;
+}

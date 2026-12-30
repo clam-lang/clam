@@ -1,0 +1,5 @@
+module max(elem : Ord) : MaxOf<Key = int> {
+    type Key = int;
+
+    Key max(Key a, Key b) { return a > b ? a : b; }
+}

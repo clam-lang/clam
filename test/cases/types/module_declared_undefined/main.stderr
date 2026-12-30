@@ -1,3 +1,3 @@
 error: cannot find `lib.clm`
     = in main.clm
-    = note: `lib.clmi` declares a module by its module type, and only `lib.clm` says which one it is
+    = note: `lib.clmi` declares a module or a functor by its module type, and only `lib.clm` says what it is

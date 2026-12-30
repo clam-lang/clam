@@ -1,0 +1,43 @@
+module one = #include "one";
+module users = #include "users";
+
+module below(e : Shape) {
+    module s = users;
+    module s2 = s;
+    module local = s2;
+    module s3 = local;
+    module t = one;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module above(e : Shape) {
+    module t = one;
+    module s = users;
+    module s2 = users;
+    module s3 = s;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module with_module_type(e : Shape) {
+    module t = one;
+    module type Holds { module inner = t; }
+    module s : Holds = users;
+    module s2 = s;
+    module s3 = users;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}

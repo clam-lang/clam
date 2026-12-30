@@ -1,4 +1,9 @@
-type functor_ = { module_id : Module_id.t; start : int; name : string }
+type functor_ = {
+  module_id : Module_id.t;
+  origin : Origin.t;
+  start : int;
+  name : string;
+}
 
 type identity =
   | File of Module_id.t
@@ -11,10 +16,19 @@ and segment = Name of string | Applied of t
 
 let compare_functors a b =
   match Module_id.compare a.module_id b.module_id with
-  | 0 -> Int.compare a.start b.start
+  | 0 -> (
+      match Stdlib.compare a.origin b.origin with
+      | 0 -> Int.compare a.start b.start
+      | order -> order)
   | order -> order
 
 let equal_functors a b = compare_functors a b = 0
+
+module Functor_map = Map.Make (struct
+  type t = functor_
+
+  let compare = compare_functors
+end)
 
 let compare_identities a b =
   match (a, b) with

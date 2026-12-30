@@ -244,16 +244,14 @@ let functors st module_ decls =
   |> List.filter_map (function
     | Decl_module decl -> Modules.written_functor decl module_
     | _ -> None)
-  |> List.map
-       (fun
-         ({ functor_id; owner; names; decls; _ } : Modules.functor_)
-         :
-         Typed.functor_
-       ->
-         let variables, functions =
-           owned_by st owner @@ fun () -> definitions st names decls
-         in
-         { functor_id; functions; variables })
+  |> List.filter_map (fun ({ functor_id; owner; body; _ } : Modules.functor_) ->
+      body
+      |> Option.map
+           (fun ({ names; decls } : Modules.functor_body) : Typed.functor_ ->
+             let variables, functions =
+               owned_by st owner @@ fun () -> definitions st names decls
+             in
+             { functor_id; functions; variables }))
 
 (* [definitions] is for what is outside of the functors. *)
 let check_with ~definitions target module_ ~resolved ~interface file =

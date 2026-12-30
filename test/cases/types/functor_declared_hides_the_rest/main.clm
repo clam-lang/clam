@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module ints = coll::max(int_ord);
+
+int f() { return ints::extra; }

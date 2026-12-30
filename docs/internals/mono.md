@@ -166,6 +166,7 @@ So the phases before this one see only what the module type says. The table goes
 | `global_of` | a function or a variable, `s::sum` | `shape::sum`, or something of C's |
 | `argument_of` | a module that a `.clmi` only declares, as the argument of a functor | the module that its `.clm` defines it as |
 | `applications` | `module a = cell(int_ord);` | what `elem` is, and which functions are made for `a` |
+| `declare_functors` | `module cell(elem : Ord) : CellOf;` in a `.clmi` | nothing yet: only the `.clm` of that module says it |
 
 The table can lead back to where it started only if a `.clmi` declares a module by its type, and that is an error (see below).
 
@@ -284,7 +285,7 @@ int main() {
 }
 ```
 
-- It is the driver that reads the file (`realized_by_implementation`), and only the declarations in it, not the bodies of the functions. It does so once for each module, and not at all if no name leads there. The file is then one that `main` depends on ([build.md](build.md)).
+- It is the driver that reads the file (`implementation_behind`), and only the declarations in it, not the bodies of the functions. It does so once for each module, and not at all if no name leads there. The file is then one that `main` depends on ([build.md](build.md)).
 - `main` had no `shape::Point` in its Core, as it does not see `shape`. The table has the members of every struct that was read (`adts`), and `Mono` takes from it what is used now.
 - An error in the declarations of `lib.clm` is reported for `main` too, as `main` cannot be compiled without them.
 
@@ -559,6 +560,16 @@ int main() {
 - The Core of `a` is empty. `Instance.make` gives the struct beside it (`abstract_types`), so the error is at `many::many(bytes)`. The C has only what the code uses, so it does not change.
 - The Core of `main` has the struct, but `main.clm` has no application to report. `Mono` knows the other applications too, and what their abstract types are (`known_abstract_types`). So `clamc main.clm` shows the error of `user.clm` (`check_sizes_of_program`). It does not compile `user.clm`, so it does not find what else is wrong there.
 - A type can be too large with no application that makes it, but only if it is from a C header. A type that is written in Clam was checked when its file was read. C accepts a `struct most { char all[1152921504606846976]; };`, which has 2^60 bytes, and Clam's own struct for an array of that size is an error in C. That is an error about the whole file, "this module uses a type that is too large". A note names the struct and its header.
+
+### The body can be behind an interface
+
+If `coll.clmi` declares `cell` and `coll.clm` has the body, then nothing in the table of `main` says what the `holds` or the `Cell` of `CellOf` is in the body. That is the middle column above. `Lookup` sees that `coll` is in `declare_functors`, and asks for `coll.clm` as it does for a module that a `.clmi` declares. The table then has all of it, and the rest is as before.
+
+- The body has the names of its own parameter, which the application in `main` knows nothing of. With `cell(elem : Ord)` in the `.clmi` and `cell(e : Ord)` in the `.clm`, the table of `coll.clm` also has that `e::Key` is `elem::Key`, and the application has that this is `int`. An application in `coll.clm` has something for `e::Key` itself (`type_in_application`).
+- `main.clm` is checked before that, against `coll.clmi` alone. A change of the body can't give `main.clm` an error, and does not change `main.c`. The exception is a change to the members of a hidden struct, as the C of `main` has its layout.
+- The driver needs `coll.clm` for the body itself too (`implementation_with_functors`). It is read once for both.
+- If there is no `coll.clm`, an application is an error, and only including `coll` is not.
+- What is wrong with the code of an application only for these arguments is found after `Mono`, as for any functor: a type that is too large, or a `static` variable of a C header. It is reported at the application, in `main.clm`. `Interface` reports what `coll.clmi` says already, as with `module many(elem : Any) : CellOf<Cell = elem::Key[2000000000]>;`.
 
 ## Finding, deciding and replacing are three modules
 

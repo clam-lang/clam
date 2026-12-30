@@ -355,4 +355,4 @@ Say `main.clm` includes `counter`. To compile it, the compiler parses `counter.c
 
 - With no `counter.clmi`, the interface is `counter.clm`. The whole file is parsed and its declarations are used, but the bodies of its functions are not checked.
 - An interface is a plain value with no links to a syntax tree. So it can be kept in a file later, if builds turn out to be slow.
-- A module that applies a functor reads its body too. That will be so for generic functions.
+- A module that applies a functor reads its body too, in the `.clm` if the `.clmi` only declares it. That will be so for generic functions.

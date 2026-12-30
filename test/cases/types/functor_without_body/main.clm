@@ -1,0 +1,3 @@
+module type Ord { type Key; }
+
+module same(elem : Ord) : Ord;

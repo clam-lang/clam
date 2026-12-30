@@ -1,0 +1,15 @@
+module type Entry {
+    type Key;
+    type Value;
+    type Lines = struct { int from; int to; }[2];
+    module of_key : { type Hash = struct { int bits; }; };
+}
+
+module table(entry : Entry) : {
+    type Pair = struct { entry::Key* key; entry::Value* value; };
+    type Hashes = entry::of_key::Hash[2];
+    type Drawn = entry::Lines*;
+    type Both = struct { Pair pair; };
+    module type Uses { entry::Value* value(); }
+    Pair* only();
+};

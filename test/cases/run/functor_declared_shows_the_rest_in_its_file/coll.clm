@@ -1,0 +1,31 @@
+module int_ord = #include "int_ord";
+
+module cell(elem : Ord) {
+    type Key = elem::Key;
+    type Step = enum {
+        Start,
+        Two,
+    };
+    type Cell = struct { int count; Step step; };
+    Cell the_only = {};
+    int extra = 5;
+
+    Cell* only() { return &the_only; }
+
+    bool holds(Cell* cell, Key key) {
+        cell.step = Two;
+        cell.count += (int)cell.step;
+        return elem::compare(key, key) == 0;
+    }
+}
+
+module mine = cell(int_ord);
+
+int used() {
+    mine::holds(mine::only(), 3);
+    mine::Cell copy = *mine::only();
+    if (copy.step != mine::Two) {
+        return 0;
+    }
+    return copy.count * 100 + mine::extra;
+}

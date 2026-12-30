@@ -1,0 +1,8 @@
+module ints = #include "ints";
+module coll = #include "coll";
+module a = coll::f(ints);
+
+int main() {
+    a::Cell cell = 0;
+    return cell;
+}

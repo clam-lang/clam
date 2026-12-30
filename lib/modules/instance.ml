@@ -220,14 +220,32 @@ and module_type_from made base ~whole ~id =
       let module_types = Written.add base.bodies instance made.module_types in
       (instance, { made with module_types })
 
-let make base ~id ~owner ~next_index =
+(* A module type can have an alias of a parameter, which is then the argument. A
+   module type of a parameter is the one that the argument has for it. *)
+let with_arguments pairs ~next_index =
+  let becomes =
+    List.fold ~init:Instance_id.Map.empty
+      (fun becomes ({ declared; other; _ } : paired) ->
+        add_becomes ~from:declared ~into:other becomes)
+      pairs
+  in
+  let module_types =
+    pair_module_types pairs
+    |> List.fold ~init:Written.empty (fun module_types -> function
+      | ({ declared; other; _ } : paired) :: _ ->
+          Written.add declared.bodies other module_types
+      | [] -> module_types)
+  in
+  { next_index; becomes; module_types }
+
+let paired_arguments =
+  List.concat_map (fun ({ parameter; given; _ } : argument) ->
+      pair_with parameter given)
+
+let make ?(arguments = []) base ~id ~owner ~next_index =
   let instance, { next_index; _ } =
     instantiate_from
-      {
-        next_index;
-        becomes = Instance_id.Map.empty;
-        module_types = Written.empty;
-      }
+      (with_arguments (paired_arguments arguments) ~next_index)
       base ~whole:base ~id ~owner ~symbols:New
   in
   { instance; next_index }
@@ -236,10 +254,7 @@ let make base ~id ~owner ~next_index =
 let module_types_of base =
   pair_with base base
   |> List.concat_map (fun ({ declared; _ } : paired) ->
-      Names.bindings declared.module_types)
-  |> List.filter_map (function
-    | _, Known module_type -> Some module_type
-    | _, (Unknown | Not_implemented _) -> None)
+      known_module_types declared |> List.map snd)
 
 (* The module types are not made again if they are there from the start. *)
 let of_parameter parameter ~id ~owner ~next_index =
@@ -263,28 +278,12 @@ let add_given given ({ declared; other; _ } : paired) =
   in
   Names.fold add declared.entities given
 
-(* A module type can have an alias of a parameter, which is then the argument. A
-   module type of a parameter is the one that the argument has for it. *)
 let apply contents ~arguments ~application ~id ~owner ~next_index =
-  let given ({ parameter; given; _ } : argument) = pair_with parameter given in
-  let pairs = List.concat_map given arguments in
-  let becomes =
-    List.fold ~init:Instance_id.Map.empty
-      (fun becomes ({ declared; other; _ } : paired) ->
-        add_becomes ~from:declared ~into:other becomes)
-      pairs
-  in
-  let module_types =
-    pair_module_types pairs
-    |> List.fold ~init:Written.empty (fun module_types -> function
-      | ({ declared; other; _ } : paired) :: _ ->
-          Written.add declared.bodies other module_types
-      | [] -> module_types)
-  in
+  let pairs = paired_arguments arguments in
   let given = List.fold ~init:Symbol.Map.empty add_given pairs in
   let instance, { next_index; _ } =
     instantiate_from
-      { next_index; becomes; module_types }
+      (with_arguments pairs ~next_index)
       contents ~whole:contents ~id ~owner
       ~symbols:(Applied { application; given })
   in

@@ -1,0 +1,26 @@
+module user = #include "user";
+module entry = #include "entry";
+
+module table(e : Entry) {
+    type Table = struct { int puts; int pairs; };
+    Table the_only = {};
+
+    Table* only() { return &the_only; }
+
+    void put(Table* table, Pair pair) {
+        table.pairs++;
+        table.puts++;
+    }
+
+    long sum(Table* table) { return table.pairs * 1000 + table.puts; }
+}
+
+module mine = table(entry);
+
+long inside() {
+    mine::Pair made = user::make();
+    user::t::Table* theirs = user::t::only();
+    mine::put(theirs, made);
+    theirs.puts += 100;
+    return mine::sum(theirs) + mine::sum(mine::only());
+}

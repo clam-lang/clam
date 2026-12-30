@@ -1,0 +1,13 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell* cell();
+    int count(Cell* c, Key* k);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;

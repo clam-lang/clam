@@ -1,0 +1,44 @@
+module one = #include "one";
+module users = #include "users";
+module right = #include "right";
+
+module chain(e : Shape) {
+    module s = users;
+    module s2 = s;
+    module s3 = s2;
+    module t = one;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module last(e : Shape) {
+    module s = right;
+    module s2 = right;
+    module s3 = users;
+    module t = one;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module with_module_type(e : Shape) {
+    module t = one;
+    module type Holds { module inner = t; }
+    module s = right;
+    module local : Holds = users;
+    module s2 = right;
+    module s3 = right;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}

@@ -1,0 +1,3 @@
+module max(elem : Ord) {
+    type Key = elem::Key;
+}

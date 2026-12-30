@@ -236,21 +236,31 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 
 (** {1 Bodies} *)
 
+(** The file that has to report a type of an instance that is too large. *)
+type checked_in =
+  | This_file
+  | Another_file
+      (** that of the application that makes the instance, where it is found
+          when that file is compiled *)
+
 val instantiate :
+  ?sizes:checked_in ->
   t ->
   Symbol.Body_id.t ->
   of_:Symbol.Body_id.t ->
   used_at:Source.Span.t ->
   Ty.substitution ->
   unit
-(** [instantiate t id ~of_ ~used_at substitution] makes the struct, union, enum
-    or enum union [id] an instance of [of_]: it has the same members, with the
-    [substitution] applied to the type of each. For [Ord<Key = int>] it turns
-    [Key*] into [int*].
+(** [instantiate ?sizes t id ~of_ ~used_at substitution] makes the struct,
+    union, enum or enum union [id] an instance of [of_]: it has the same
+    members, with the [substitution] applied to the type of each. For
+    [Ord<Key = int>] it turns [Key*] into [int*].
 
     The [substitution] is not used before [finish], when the members of [of_]
     are known. What is wrong with a member then, such as a type that is too
-    large, is reported at [used_at]. Only the first call for an [id] counts. *)
+    large, is reported at [used_at]. The size is not looked at if [sizes] is
+    [Another_file]; it is [This_file] if it is left out. Only the first call for
+    an [id] counts. *)
 
 val check_instantiated :
   t -> Ty.substitution -> used_at:Source.Span.t -> Ty.t -> unit

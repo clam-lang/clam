@@ -38,6 +38,9 @@ let define ~declared ~implementation definitions =
 
 type unmatched = { missing : string list; differing : Diagnostic.t list }
 
+(** Whether one has to have everything that the other has, or be the same. *)
+type strictness = At_least | Exactly
+
 type compared = {
   pairs : paired list;
   of_module_type : paired list;
@@ -48,7 +51,7 @@ type compared = {
 
 let written_path path name = String.concat "::" (path @ [ name ])
 
-let match_entity span ~path implementation unmatched name entry =
+let match_entity ~asked_by span ~path implementation unmatched name entry =
   let found = find name implementation in
   let name = written_path path name in
   match (entry, found) with
@@ -57,7 +60,8 @@ let match_entity span ~path implementation unmatched name entry =
       unmatched
   | Known wanted, Some (Known found) ->
       let diagnostic =
-        kind_not_as_asked name span ~wanted:wanted.kind ~found:found.kind
+        kind_not_as_asked ~asked_by name span ~wanted:wanted.kind
+          ~found:found.kind
       in
       { unmatched with differing = diagnostic :: unmatched.differing }
   | Known _, Some (Not_implemented what) ->
@@ -118,34 +122,35 @@ let same_binding
       | None -> is_declared wanted_module || same_module wanted found)
   | Known (Functor _) | Unknown | Not_implemented _ -> same_module wanted found
 
-let match_binding compared span ~path implementation unmatched name wanted =
+let match_binding ~asked_by compared span ~path implementation unmatched name
+    wanted =
   let found = find_module name implementation in
   let name = written_path path name in
   match found with
   | None -> { unmatched with missing = name :: unmatched.missing }
   | Some found when same_binding compared wanted found -> unmatched
   | Some _ ->
-      let diagnostic = module_not_the_same name span in
+      let diagnostic = module_not_the_same ~asked_by name span in
       { unmatched with differing = diagnostic :: unmatched.differing }
 
-let name_difference path wanted found =
+let name_difference strictness path wanted found =
   let only_in a b =
     Names.bindings a
     |> List.find_opt (fun (name, _) -> not (Names.mem name b))
     |> Option.map (fun (name, _) -> written_path path name)
   in
-  match (only_in wanted found, only_in found wanted) with
-  | Some name, _ -> Some (Not_in_module name)
-  | None, Some name -> Some (Only_in_module name)
-  | None, None -> None
+  match (strictness, only_in wanted found, only_in found wanted) with
+  | _, Some name, _ -> Some (Not_in_module name)
+  | Exactly, None, Some name -> Some (Only_in_module name)
+  | At_least, None, Some _ | _, None, None -> None
 
-let entity_difference path name (wanted : entity entry) found =
+let entity_difference strictness path name (wanted : entity entry) found =
   let name = written_path path name in
   match (wanted, found) with
   | Known wanted, Known found when wanted.kind <> found.kind ->
       Some (Kind { name; wanted = wanted.kind; found = found.kind })
   | Known { kind = Type; completeness = wanted; _ }, Known { completeness; _ }
-    when wanted <> completeness ->
+    when strictness = Exactly && wanted <> completeness ->
       Some (Abstract_in_one name)
   | (Known _ | Unknown | Not_implemented _), _ -> None
 
@@ -155,8 +160,8 @@ let first_difference difference wanted found =
   |> List.find_map (fun (name, wanted) ->
       Names.find_opt name found |> Option.and_then (difference name wanted))
 
-(* How two module types differ, by name. Each has to have all that the other has,
-   as in OCaml. For
+(* How two module types differ, by name. If they have to be the same, each has all
+   that the other has, as in OCaml. For
 
      module type In { int f(); }
      module type In { int f(); int more(); }
@@ -165,7 +170,7 @@ let first_difference difference wanted found =
    neither can stand for the other.
 
    They can use what is declared around them, so [compared] has that too. *)
-let rec module_type_difference compared wanted found =
+let rec module_type_difference strictness compared wanted found =
   let pairs = pair_with wanted found in
   let compared =
     {
@@ -174,15 +179,17 @@ let rec module_type_difference compared wanted found =
       of_module_type = pair_with wanted wanted @ compared.of_module_type;
     }
   in
-  List.find_map (fun pair -> pair_difference compared pair) pairs
+  List.find_map (pair_difference strictness compared) pairs
 
-and pair_difference compared { path; declared = wanted; other = found } =
+and pair_difference strictness compared
+    { path; declared = wanted; other = found } =
   let is_declared module_ name =
     String.Set.mem name module_.undefined_modules
   in
   let module_ name wanted_entry found_entry =
     match (is_declared wanted name, is_declared found name) with
     | true, true -> None
+    | true, false when strictness = At_least -> None
     | false, false when same_binding compared wanted_entry found_entry -> None
     | true, false | false, true | false, false ->
         Some (Another_module (written_path path name))
@@ -190,36 +197,46 @@ and pair_difference compared { path; declared = wanted; other = found } =
   let module_type name wanted found =
     match (wanted, found) with
     | Known a, Known b when a != b ->
-        module_type_difference compared a b
+        module_type_difference Exactly compared a b
         |> Option.map (inside_module_type (written_path path name))
     | (Known _ | Unknown | Not_implemented _), _ -> None
   in
   [
-    (fun () -> name_difference path wanted.entities found.entities);
-    (fun () -> name_difference path wanted.modules found.modules);
-    (fun () -> name_difference path wanted.module_types found.module_types);
+    (fun () -> name_difference strictness path wanted.entities found.entities);
+    (fun () -> name_difference strictness path wanted.modules found.modules);
     (fun () ->
-      first_difference (entity_difference path) wanted.entities found.entities);
+      name_difference strictness path wanted.module_types found.module_types);
+    (fun () ->
+      first_difference
+        (entity_difference strictness path)
+        wanted.entities found.entities);
     (fun () -> first_difference module_ wanted.modules found.modules);
     (fun () ->
       first_difference module_type wanted.module_types found.module_types);
   ]
   |> List.find_map (fun difference -> difference ())
 
-let match_module_type compared span ~path implementation unmatched name wanted =
+let asked_for_more ~definitions ~asked ~declared =
+  let nothing_around = { pairs = []; of_module_type = []; definitions } in
+  module_type_difference At_least nothing_around asked declared
+
+let match_module_type ~asked_by compared span ~path implementation unmatched
+    name wanted =
   let found = find_module_type name implementation in
   let name = written_path path name in
   match (wanted, found) with
   | _, None -> { unmatched with missing = name :: unmatched.missing }
   | Known wanted, Some (Known found) when wanted != found -> (
-      match module_type_difference compared wanted found with
+      match module_type_difference Exactly compared wanted found with
       | None -> unmatched
       | Some difference ->
-          let diagnostic = module_type_not_the_same name difference span in
+          let diagnostic =
+            module_type_not_the_same ~asked_by name difference span
+          in
           { unmatched with differing = diagnostic :: unmatched.differing })
   | (Known _ | Unknown | Not_implemented _), Some _ -> unmatched
 
-let match_names span compared { path; declared; other } unmatched =
+let match_names ~asked_by span compared { path; declared; other } unmatched =
   let each match_ names unmatched =
     Names.fold
       (fun name entry unmatched -> match_ span ~path other unmatched name entry)
@@ -232,12 +249,12 @@ let match_names span compared { path; declared; other } unmatched =
       declared.modules
   in
   unmatched
-  |> each match_entity declared.entities
+  |> each (match_entity ~asked_by) declared.entities
   |> each match_module by_type
-  |> each (match_binding compared) by_binding
-  |> each (match_module_type compared) declared.module_types
+  |> each (match_binding ~asked_by compared) by_binding
+  |> each (match_module_type ~asked_by compared) declared.module_types
 
-let mismatches ~at:span ~definitions ~module_type ~implementation =
+let mismatches ~asked_by ~at:span ~definitions ~module_type ~implementation =
   let { missing; differing } =
     let pairs = pair_with module_type implementation in
     let compared =
@@ -245,13 +262,13 @@ let mismatches ~at:span ~definitions ~module_type ~implementation =
     in
     pairs
     |> List.fold ~init:{ missing = []; differing = [] } (fun unmatched pair ->
-        match_names span compared pair unmatched)
+        match_names ~asked_by span compared pair unmatched)
   in
   match List.rev missing with
   | [] -> differing
-  | missing -> not_all_declared missing span :: differing
+  | missing -> not_all_declared ~asked_by missing span :: differing
 
 let depends_on_awaited ~at ~definitions ~module_type ~implementation =
   let definitions = { definitions with awaited = Instance_id.Set.empty } in
-  mismatches ~at ~definitions ~module_type ~implementation
+  mismatches ~asked_by:Module_type ~at ~definitions ~module_type ~implementation
   |> List.is_empty |> not

@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Counter {
+    type Key;
+    int next(Key k);
+}
+
+module up(elem : Ord) : Counter<Key = elem::Key>;
+module down(elem : Ord) : Counter<Key = elem::Key>;
+int total();
+int helper(int n);

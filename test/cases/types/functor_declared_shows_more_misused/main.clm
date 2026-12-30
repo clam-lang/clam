@@ -1,0 +1,19 @@
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module a = lib::cell(int_ord);
+
+int count(a::Cell* cell) { return cell.count; }
+
+int extra() { return a::extra(); }
+
+int hidden() { return a::hidden; }
+
+a::Cell made = { 3 };
+
+a::Cell* mixed() { return lib::mine::only(); }
+
+lib::mine::Cell* mixed_again() { return a::only(); }
+
+a::Key* key(long* value) { return value; }
+
+module type Same = lib::Mid;

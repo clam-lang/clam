@@ -1,0 +1,10 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+module both = #include "both";
+module hash = #include "hash";
+module ints = coll::best(both, hash);
+
+int main() {
+    stdio::printf(c"%d %d\n", ints::best(3, 2), ints::slot(16));
+    return 0;
+}

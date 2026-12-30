@@ -1,0 +1,38 @@
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Mid {
+    type Key;
+    type Cell = struct { int count; };
+    Cell* only();
+    int get(Cell* cell);
+    int extra();
+}
+
+module cell(e : Ord) : Mid<Key = e::Key> {
+    type Key = e::Key;
+    Cell the_only = { 3 };
+    int hidden = 100;
+
+    Cell* only() { return &the_only; }
+
+    int get(Cell* cell) { return cell.count + hidden; }
+
+    int extra() { return hidden++; }
+}
+
+module mine = cell(int_ord);
+module other = cell(int_ord);
+module longs = cell(long_ord);
+
+mine::Cell* right() { return other::only(); }
+
+int also_right() { return mine::only().count + mine::extra(); }
+
+int hidden() { return mine::hidden; }
+
+int its_cell() { return mine::the_only.count; }
+
+int size() { return mine::only().size; }
+
+mine::Cell* mixed() { return longs::only(); }

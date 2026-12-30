@@ -332,13 +332,20 @@ val body_id : t -> Body_id.t option
     for any other type. *)
 
 type substitution = {
+  whole : t -> slot option;
+      (** what to put for a type with all that is in it. It is asked of each
+          type before its parts are looked at, and of these if it is [None]. *)
   abstract : Symbol.t -> slot;  (** what to put for an abstract type *)
   body : Body_id.t -> Body_id.t;
       (** which struct, union, enum or enum union to put for one *)
 }
 (** What to put in the place of the abstract types and the bodies in a type. For
     one that stays as it is, [body] returns the same id, and [abstract] a place
-    that holds the same [Abstract]. *)
+    that holds the same [Abstract]. Most substitutions have {!by_parts} for
+    [whole]. *)
+
+val by_parts : t -> slot option
+(** [by_parts ty] is [None]: no type is replaced as a whole. *)
 
 val substitute : substitution -> slot -> slot
 (** [substitute substitution slot] is [slot] with [substitution] applied to

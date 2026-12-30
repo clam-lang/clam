@@ -21,7 +21,7 @@ type t =
   | Only_a_value
   | Only_extern_in_module
 
-type compared_with = Implementation | Given_type
+type compared_with = Implementation | Given_type | Definition | Parameter
 
 let member_text (member : Ty.member) =
   match member.name with
@@ -32,9 +32,18 @@ let members_text = function
   | [] -> "no members"
   | _ :: _ as members -> List.map member_text members |> String.concat ", "
 
-let compared_with_text = function
-  | Implementation -> "the module"
-  | Given_type -> "the type given for it"
+type side = Wanted | Found
+
+type sides = {
+  wanted_in : string;
+  found_in : string;
+  right : side;  (** the one that messages take for right *)
+  gives : string;  (** what that does, after "the type that ..." *)
+}
+(** What messages call the two that are compared. *)
+
+let the_right_one { wanted_in; found_in; right; gives = _ } =
+  match right with Wanted -> wanted_in | Found -> found_in
 
 (* What the module type has in common with the module is not what differs, so it
    is written as the module's own. That can give two types of one module type the
@@ -54,57 +63,91 @@ let texts ~counterparts wanted found =
     Ty.distinguishing_texts wanted found
   else (wanted_text, found_text)
 
-let body_text ~compared_with ~counterparts body =
-  let other = compared_with_text compared_with in
+let sides = function
+  | Implementation ->
+      {
+        wanted_in = "the module type";
+        found_in = "the module";
+        right = Wanted;
+        gives = "the module type gives it";
+      }
+  | Given_type ->
+      {
+        wanted_in = "the module type";
+        found_in = "the type given for it";
+        right = Wanted;
+        gives = "the module type gives it";
+      }
+  | Definition ->
+      {
+        wanted_in = "the interface";
+        found_in = "the definition";
+        right = Wanted;
+        gives = "the interface declares";
+      }
+  | Parameter ->
+      {
+        wanted_in = "the definition";
+        found_in = "the interface";
+        right = Found;
+        gives = "the interface declares";
+      }
+
+let body_text { wanted_in; found_in; right = _; gives = _ } ~counterparts body =
   match body with
   | Enumerators -> "the enumerators or their values are different"
   | Only_one_is_an_enum -> "only one of them is an enum"
   | Underlying { wanted; found } ->
-      Format.asprintf "its values are `%a` in the module type, and `%a` in %s"
-        Integer.pp wanted Integer.pp found other
+      Format.asprintf "its values are `%a` in %s, and `%a` in %s" Integer.pp
+        wanted wanted_in Integer.pp found found_in
   | Tags -> "the tags have different types"
   | Kinds -> "one is a `struct` and the other is not"
   | Packing -> "the members are not packed in the same way"
   | Not_in_header -> "its header does not say what is in it"
   | Member_names { wanted; found } ->
-      Format.asprintf "the module type has %s, and %s has %s"
-        (members_text wanted) other (members_text found)
+      Format.asprintf "%s has %s, and %s has %s" wanted_in (members_text wanted)
+        found_in (members_text found)
   | Member_type { member; found } ->
       let wanted, found = texts ~counterparts member.slot found in
-      Format.asprintf "%s is `%s` in the module type, and `%s` in %s"
-        (member_text member) wanted found other
+      Format.asprintf "%s is `%s` in %s, and `%s` in %s" (member_text member)
+        wanted wanted_in found found_in
   | Member_bits member ->
       Format.asprintf "%s does not have the same bits" (member_text member)
 
-let type_differs ~name ~at (wanted, found) =
+let type_differs { gives; right; _ } ~name ~at (wanted, found) =
+  let expected, found =
+    match right with Wanted -> (wanted, found) | Found -> (found, wanted)
+  in
   Diagnostic.error at
-    ~label:(Format.asprintf "expected `%s`, found `%s`" wanted found)
-    (Format.asprintf "`%s` does not have the type that the module type gives it"
-       name)
+    ~label:(Format.asprintf "expected `%s`, found `%s`" expected found)
+    (Format.asprintf "`%s` does not have the type that %s" name gives)
 
-let body_differs ~name ~compared_with ~counterparts ~at body =
+let body_differs sides ~name ~counterparts ~at body =
   Diagnostic.error at ~label:"has another definition"
-    ~notes:[ Note (body_text ~compared_with ~counterparts body) ]
-    (Format.asprintf "`%s` is not defined as in the module type" name)
+    ~notes:[ Note (body_text sides ~counterparts body) ]
+    (Format.asprintf "`%s` is not defined as in %s" name (the_right_one sides))
 
-let not_extern ~name ~at =
+let not_extern { wanted_in; _ } ~name ~at =
   Diagnostic.error at ~label:"not `extern` in this module"
     ~notes:
       [
-        Help "leave `extern` out of the module type, which allows a C function";
+        Help
+          (Format.asprintf "leave `extern` out of %s, which allows a C function"
+             wanted_in);
       ]
-    (Format.asprintf "`%s` is `extern` in the module type" name)
+    (Format.asprintf "`%s` is `extern` in %s" name wanted_in)
 
-let only_a_value ~name ~at =
+let only_a_value { wanted_in; _ } ~name ~at =
   Diagnostic.error at
     ~label:(Format.asprintf "`%s` is a macro that is only a value here" name)
-    (Format.asprintf "`%s` is a variable in the module type" name)
+    (Format.asprintf "`%s` is a variable in %s" name wanted_in)
 
-let only_extern_in_module ~name ~at =
+let only_extern_in_module { wanted_in; _ } ~name ~at =
   Diagnostic.error at ~label:"`extern` in this module"
-    (Format.asprintf "`%s` is not `extern` in the module type" name)
+    (Format.asprintf "`%s` is not `extern` in %s" name wanted_in)
 
-let function_for_abstract ~name ~at abstract signature =
+let function_for_abstract { wanted_in; found_in; _ } ~name ~at abstract
+    signature =
   let text =
     Format.asprintf "%a" Ty.pp_qualified (Ty.mutable_ (Function signature))
   in
@@ -114,22 +157,23 @@ let function_for_abstract ~name ~at abstract signature =
       [
         Help
           (Format.asprintf
-             "write `type %s = %s;` in the module type, or make it a pointer \
-              in the module: `%s*`"
-             (Symbol.name abstract) text text);
+             "write `type %s = %s;` in %s, or make it a pointer in %s: `%s*`"
+             (Symbol.name abstract) text wanted_in found_in text);
       ]
     (Format.asprintf "a function type cannot be the abstract type `%s`" name)
 
-let diagnostic ~name ~compared_with ~counterparts ~at = function
+let diagnostic ~name ~compared_with ~counterparts ~at mismatch =
+  let sides = sides compared_with in
+  match mismatch with
   | Type { wanted; found } ->
-      type_differs ~name ~at (texts ~counterparts wanted found)
+      type_differs sides ~name ~at (texts ~counterparts wanted found)
   | Signature { wanted; found } ->
       let as_slot signature = Ty.mutable_ (Function signature) in
-      type_differs ~name ~at
+      type_differs sides ~name ~at
         (texts ~counterparts (as_slot wanted) (as_slot found))
   | Function_for_abstract { abstract; signature } ->
-      function_for_abstract ~name ~at abstract signature
-  | Body body -> body_differs ~name ~compared_with ~counterparts ~at body
-  | Not_extern -> not_extern ~name ~at
-  | Only_a_value -> only_a_value ~name ~at
-  | Only_extern_in_module -> only_extern_in_module ~name ~at
+      function_for_abstract sides ~name ~at abstract signature
+  | Body body -> body_differs sides ~name ~counterparts ~at body
+  | Not_extern -> not_extern sides ~name ~at
+  | Only_a_value -> only_a_value sides ~name ~at
+  | Only_extern_in_module -> only_extern_in_module sides ~name ~at

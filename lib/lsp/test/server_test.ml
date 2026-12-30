@@ -567,6 +567,117 @@ module cell(elem : Ord) {
     compare(k -> coll.clm:3:9-3:16
     |}]
 
+let%expect_test "a functor that an interface declares" =
+  let files =
+    [
+      ( "main.clm",
+        {|module coll = #include "coll";
+module int_ord = #include "int_ord";
+module b = coll::max(int_ord);
+
+int f(b::Held* h) { return b::max(1, 2); }
+|}
+      );
+      ( "coll.clmi",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type MaxOf {
+    type Key;
+    type Held;
+    Key max(Key a, Key b);
+}
+module max(elem : Ord) : MaxOf<Key = elem::Key>;
+|}
+      );
+      ( "coll.clm",
+        {|module int_ord = #include "int_ord";
+module max(e : Ord) : MaxOf<Key = e::Key> {
+    type Key = e::Key;
+    type Held = struct { int n; };
+    Key max(Key a, Key b) { return e::compare(a, b) > 0 ? a : b; }
+}
+module own = max(int_ord);
+|}
+      );
+      ( "int_ord.clm",
+        "type Key = int;\n\nint compare(int a, int b) { return a - b; }\n" );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "max(int_ord)";
+      place "main.clm" "Held*";
+      place "main.clm" "max(1";
+      place "coll.clmi" "Ord) :";
+      place "coll.clmi" "elem::Key>";
+      place "coll.clmi" "Key>;";
+      place "coll.clm" "Ord) :";
+      place "coll.clm" "e::Key>";
+      place "coll.clm" "Key> {";
+      place "coll.clm" "e::Key;";
+      place "coll.clm" "compare(a";
+      place "coll.clm" "Key a, Key b)";
+      place "coll.clm" "max(Key";
+      place "coll.clm" "max(int_ord)";
+    ]
+  in
+  hover files places;
+  [%expect
+    {|
+    max(int_ord) -> module max(elem : Ord)
+    Held* -> type Held;
+    max(1 -> int max(int, int)
+    Ord) : -> nothing
+    elem::Key> -> module elem
+    Key>; -> type Key;
+    Ord) : -> nothing
+    e::Key> -> module e
+    Key> { -> type Key;
+    e::Key; -> module e
+    compare(a -> int compare(Key, Key)
+    Key a, Key b) -> type Key = coll::e::Key;
+    max(Key -> Key max(Key, Key)
+    max(int_ord) -> module max(e : Ord)
+    |}];
+  declaration files places;
+  [%expect
+    {|
+    max(int_ord) -> coll.clmi:10:8-10:11
+    Held* -> coll.clmi:7:10-7:14
+    max(1 -> coll.clmi:8:9-8:12
+    Ord) : -> nothing
+    elem::Key> -> coll.clmi:10:12-10:16
+    Key>; -> coll.clmi:2:10-2:13
+    Ord) : -> nothing
+    e::Key> -> coll.clm:2:12-2:13
+    Key> { -> coll.clmi:2:10-2:13
+    e::Key; -> coll.clm:2:12-2:13
+    compare(a -> coll.clmi:3:9-3:16
+    Key a, Key b) -> coll.clm:3:10-3:13
+    max(Key -> coll.clm:5:9-5:12
+    max(int_ord) -> coll.clmi:10:8-10:11
+    |}];
+  definition files places;
+  [%expect
+    {|
+    max(int_ord) -> coll.clm:2:8-2:11
+    Held* -> coll.clmi:7:10-7:14
+    max(1 -> coll.clmi:8:9-8:12
+    Ord) : -> nothing
+    elem::Key> -> coll.clmi:10:12-10:16
+    Key>; -> coll.clmi:2:10-2:13
+    Ord) : -> nothing
+    e::Key> -> coll.clm:2:12-2:13
+    Key> { -> coll.clmi:2:10-2:13
+    e::Key; -> coll.clm:2:12-2:13
+    compare(a -> coll.clmi:3:9-3:16
+    Key a, Key b) -> coll.clm:3:10-3:13
+    max(Key -> coll.clm:5:9-5:12
+    max(int_ord) -> coll.clm:2:8-2:11
+    |}]
+
 let%expect_test "a name in a functor hides one of the file" =
   let files =
     [

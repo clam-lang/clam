@@ -1,0 +1,8 @@
+module lib = #include "lib";
+module entry = #include "entry";
+module t = lib::table(entry);
+
+t::Pair make() {
+    t::Pair pair = { 4, 40 };
+    return pair;
+}

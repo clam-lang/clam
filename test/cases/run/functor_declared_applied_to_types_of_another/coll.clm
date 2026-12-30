@@ -1,0 +1,25 @@
+module user = #include "user";
+module keyed = #include "keyed";
+module int_key = #include "int_key";
+module cell(e : Any) {
+    type Cell = struct { int count; };
+    Cell the_only = { 6 };
+    Cell* only() { return &the_only; }
+}
+module nest(e : Any) {
+    type Cell = struct { e::Key*? key; int extra; };
+    Cell the_only = { nullptr, 1 };
+    Cell* only() { return &the_only; }
+}
+module mine = nest(keyed);
+int total() {
+    user::outer::Cell* cell = user::outer::only();
+    mine::Cell* same = cell;
+    keyed::Key key = user::inner::only();
+    same.key = &key;
+    keyed::Table table = { key };
+    if (cell.key != nullptr) {
+        return (*cell.key!).count * 10 + table.cell.count + same.extra;
+    }
+    return 0;
+}

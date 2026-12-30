@@ -1,0 +1,16 @@
+error: cannot find `hidden` in module `mine`
+    ┌─ main.clm:32:29
+ 32 │  int hidden() { return mine::hidden; }
+    │                              ^^^^^^ not found in `mine`
+error: cannot find `the_only` in module `mine`
+    ┌─ main.clm:34:31
+ 34 │  int its_cell() { return mine::the_only.count; }
+    │                                ^^^^^^^^ not found in `mine`
+error: no member `size` on type `Cell`
+    ┌─ main.clm:36:34
+ 36 │  int size() { return mine::only().size; }
+    │                                   ^^^^ unknown member
+error: mismatched types
+    ┌─ main.clm:38:30
+ 38 │  mine::Cell* mixed() { return longs::only(); }
+    │                               ^^^^^^^^^^^^^ expected `main::cell(int_ord)::Cell*`, found `main::cell(long_ord)::Cell*`

@@ -1,0 +1,15 @@
+module coll = #include "coll";
+module o = #include "o";
+module a = coll::with_aliases(o, o);
+module b = coll::written_out(o, o);
+module c = coll::with_result(o, o);
+
+int main() {
+    if (a::slot(4) != 11) {
+        return 1;
+    }
+    if (b::slot(5) != 13) {
+        return 2;
+    }
+    return c::slot(6) == 15 ? 0 : 3;
+}

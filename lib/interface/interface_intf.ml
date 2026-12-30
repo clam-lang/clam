@@ -127,6 +127,9 @@ module Types = struct
             so [int_ord]. *)
     applications : application Symbol.Instance_id.Map.t;
         (** by their [instance_id] *)
+    declare_functors : Symbol.Module_id.Set.t;
+        (** the modules whose `.clmi` declares a functor without its body, which
+            only their `.clm` has *)
   }
   (** What the modules that have a module type, and those that functors make,
       are in the program. `Check` does not look at it, as `m::Item` above is not

@@ -1,0 +1,4 @@
+error: cannot find `missing` in this scope
+    ┌─ coll.clm:4:66
+  4 │      Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : missing; }
+    │                                                                   ^^^^^^^ not found in this scope

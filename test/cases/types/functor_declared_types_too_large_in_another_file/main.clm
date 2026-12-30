@@ -1,0 +1,6 @@
+module user = #include "user";
+
+int main() {
+    user::a::Cell*? none = nullptr;
+    return none == nullptr ? 0 : 1;
+}

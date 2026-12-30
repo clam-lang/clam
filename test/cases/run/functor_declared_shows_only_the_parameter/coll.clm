@@ -1,0 +1,5 @@
+module ints = #include "ints";
+module f(e : P) {
+    type Cell = e::Key;
+    int put(e::Key* p0) { return 0; }
+}

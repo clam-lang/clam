@@ -1,0 +1,8 @@
+error: cannot find module `min` in module `coll`
+    ┌─ main.clm:3:18
+  3 │  module a = coll::min(int_ord);
+    │                   ^^^ not found in `coll`
+error: cannot find `extra` in module `b`
+    ┌─ main.clm:6:39
+  6 │  int main() { return b::max(1, 2) + b::extra; }
+    │                                        ^^^^^ not found in `b`

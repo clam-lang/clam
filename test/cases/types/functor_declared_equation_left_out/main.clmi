@@ -1,0 +1,16 @@
+module type Entry {
+    type Key;
+    type Value;
+}
+
+module table(
+    first : Entry,
+    second : {
+        type Key = first::Key;
+        type Value;
+    }
+) : {
+    type Pair = struct { second::Key* key; int after; };
+    first::Key* key(Pair* p);
+};
+int inside();

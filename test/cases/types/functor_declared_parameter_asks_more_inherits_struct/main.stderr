@@ -1,0 +1,11 @@
+error: parameter `e` asks for something that the interface does not declare
+    ┌─ main.clm:2:9
+  1 │    module table(
+  2 │        e : {
+    │ ╭──────────^
+  3 │ │          type Point = struct { int x; };
+  4 │ │          int more();
+  5 │ │      }
+    │ ╰──────^ not every argument has this
+  6 │    ) {
+    = note: `more` is not in the interface

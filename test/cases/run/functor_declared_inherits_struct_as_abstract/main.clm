@@ -1,0 +1,12 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module pointed = #include "pointed";
+module full = lib::lines(pointed);
+
+int main() {
+    pointed::Point p = { 7, 8 };
+    full::Line two = { p, pointed::BLUE, 5 };
+    full::set(&two, pointed::GREEN);
+    c::printf(c"%ld %d %ld\n", full::from(&two).y, (int)two.colour, two.after);
+    return lib::inside();
+}

@@ -26,6 +26,7 @@ let empty =
         names = no_names;
         argument_of = Symbol.Instance_id.Map.empty;
         applications = Symbol.Instance_id.Map.empty;
+        declare_functors = Symbol.Module_id.Set.empty;
       };
   }
 
@@ -63,6 +64,8 @@ let union_realized a b =
         a.argument_of b.argument_of;
     applications =
       Symbol.Instance_id.Map.union first a.applications b.applications;
+    declare_functors =
+      Symbol.Module_id.Set.union a.declare_functors b.declare_functors;
   }
 
 let union a b =
@@ -135,6 +138,13 @@ let leads_back_to_itself symbol =
 (** What a definition is to the module's interface. *)
 type role = New | Completes_abstract
 
+(** Whose parameters the types of a base can name. *)
+type parameters =
+  | Of_this_file
+  | Of_interface
+      (** those of the `.clmi`, for the body of a functor in the `.clm`. That
+          can have fewer types in them. *)
+
 type instance = {
   pairs : Modules.paired list;  (** of the base with the result *)
   around : Modules.paired list;
@@ -143,7 +153,10 @@ type instance = {
       (** the types of the base that it defines, and that are given all the same
       *)
   arguments : Modules.paired list;
-      (** for a module that a functor makes: each parameter with its argument *)
+      (** For a module that a functor makes: each parameter with its argument.
+          For what the body of a functor inherits from the interface: each
+          parameter there with the one of the body. *)
+  parameters : parameters;
   inherited_by : Modules.paired list option;
       (** for what the body of a functor inherits from its module type: that
           with what the body has, and each module in the one with that in the
@@ -198,9 +211,14 @@ type definition =
     itself is found. *)
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
 
+type functors = { made : Defined_functors.t; made_in : Elaborate.t }
+
 type types = {
   module_ : Modules.t;
   defined : Defined_modules.t;
+  mutable functors : functors option;
+      (** those of the interface that this file defines. It is [None] until it
+          is known which ones, before any type is asked for. *)
   diagnostics : Diagnostics.t;
   mutable progress : progress Symbol.Map.t;
   values : value Symbol.Map.t ref;  (** of the whole file *)
@@ -214,6 +232,11 @@ let stays_abstract symbol (slot : Ty.slot) =
 
 let declares names symbol =
   Modules.symbol_in names symbol |> Option.exists (Symbol.equal symbol)
+
+(* What the body of a functor has for [slot] of an argument. One that cannot be
+   held by value is reported at the argument. *)
+let with_size ~incomplete (slot : Ty.slot) =
+  if Argument_type.has_size ~incomplete slot.ty then slot else Ty.mutable_ Error
 
 (* The type that [symbol] stands for, whose definition is read now if it is
    [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
@@ -251,7 +274,7 @@ and body_of_argument types ~cyclic ~incomplete arguments id =
   let real_body other ({ kind; symbol; _ } : Modules.entity) =
     match (kind, Modules.symbol_in other symbol) with
     | Type, Some real ->
-        Defined_modules.paired_bodies
+        Counterparts.paired_bodies
           (type_of types ~cyclic symbol)
           (type_of types ~cyclic real)
         |> List.find_map (fun (declared, real) ->
@@ -270,18 +293,53 @@ and body_of_argument types ~cyclic ~incomplete arguments id =
         | None -> List.find_map (real_body other) (Modules.entities declared)
       else None)
 
+(* For [Parameter_types]: [parameters] are those of the interface, each with the
+   one of the definition. *)
+and parameter_types types ~cyclic ~incomplete parameters : Parameter_types.t =
+  {
+    pairs = parameters;
+    type_of = type_of types ~cyclic;
+    body_of = body_of_argument types ~cyclic ~incomplete parameters;
+  }
+
 (* Puts what this file defines in the types that its interface gave: an abstract
    type, and the types of a module. *)
 and real types ~cyclic : Ty.substitution =
   let type_of = type_of types ~cyclic in
-  { abstract = type_of; body = Defined_modules.body types.defined ~type_of }
+  let body id =
+    match
+      Option.and_then
+        (fun ({ made; _ } as functors) ->
+          Defined_modules.applied_body types.defined id
+          |> Defined_functors.body made (in_file types ~cyclic functors))
+        types.functors
+    with
+    | Some body -> body
+    | None -> Defined_modules.body types.defined ~type_of id
+  in
+  { whole = Ty.by_parts; abstract = type_of; body }
+
+(* What [Defined_functors] asks of this file. *)
+and in_file types ~cyclic { made_in; made = _ } : Defined_functors.in_file =
+  let incomplete = Elaborate.incomplete made_in in
+  {
+    type_of = type_of types ~cyclic;
+    body_of_argument = body_of_argument types ~cyclic ~incomplete;
+    instantiate = Elaborate.instantiate ~sizes:Another_file made_in;
+    real = real types ~cyclic;
+  }
 
 and define types ~cyclic symbol = function
   | Stands_for real -> type_of types ~cyclic real
-  | Given slot when stays_abstract symbol slot ->
+  | Given slot when stays_abstract symbol slot -> (
       let applied = Defined_modules.applied_symbol types.defined symbol in
-      if Symbol.equal applied symbol then slot
-      else type_of types ~cyclic applied
+      let made_here ({ made; _ } as functors) =
+        Defined_functors.type_of made (in_file types ~cyclic functors) applied
+      in
+      match Option.and_then made_here types.functors with
+      | Some slot -> slot
+      | None when Symbol.equal applied symbol -> slot
+      | None -> type_of types ~cyclic applied)
   | Given slot -> Ty.substitute (real types ~cyclic) slot
   | Written { name; written; role = New; within } ->
       Elaborate.definition within ~name written
@@ -318,24 +376,37 @@ and define types ~cyclic symbol = function
    that the body cannot hold by value, such as `void`, becomes [Error], as it is
    reported at the argument (`check_arguments`).
 
+   For what the body of a functor inherits from the interface, the arguments are
+   its own parameters, which can have other types for the same names: see
+   [Parameter_types]. What they do not ask for is an [Error] too, and
+   [Inherited_parts] reports it.
+
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
-    ({ pairs; around; arguments; inherited_by; same_bodies; used_at; within; _ }
-     as instance) : Ty.substitution =
+    ({
+       pairs;
+       around;
+       arguments;
+       parameters;
+       inherited_by;
+       same_bodies;
+       used_at;
+       within;
+       _;
+     } as instance) : Ty.substitution =
   let pairs = pairs @ around in
   let incomplete = Elaborate.incomplete within in
   let of_argument symbol =
-    let slot = type_of types ~cyclic symbol in
-    if Argument_type.has_size ~incomplete slot.ty then slot
-    else Ty.mutable_ Error
+    type_of types ~cyclic symbol |> with_size ~incomplete
   in
   let abstract symbol =
     match (Modules.counterpart pairs symbol, inherited_by) with
     | Some instantiated, None -> type_of types ~cyclic instantiated
     | Some _, Some body -> defined_by_body types ~cyclic body symbol
-    | None, _ ->
-        Modules.counterpart arguments symbol
-        |> Option.fold ~none:(Ty.mutable_ (Abstract symbol)) ~some:of_argument
+    | None, _ -> (
+        match Modules.counterpart arguments symbol with
+        | Some argument -> of_argument argument
+        | None -> Ty.mutable_ (Abstract symbol))
   in
   let own_instance id =
     match
@@ -369,7 +440,20 @@ and substitution types ~cyclic
         given_body types ~cyclic instance id
         |> Option.fold ~none:(own_instance id) ~some:Fun.id
   in
-  { abstract; body }
+  let whole =
+    match parameters with
+    | Of_this_file -> Ty.by_parts
+    | Of_interface -> (
+        let of_definition =
+          parameter_types types ~cyclic ~incomplete arguments
+        in
+        fun ty ->
+          match Parameter_types.find of_definition ty with
+          | Same_parts -> None
+          | Type slot -> Some (with_size ~incomplete slot)
+          | Missing _ -> Some (Ty.mutable_ Error))
+  in
+  { whole; abstract; body }
 
 (* What the [body] of a functor defines the abstract type [symbol] of its module
    type as. If it does not, or has a function of that name, that is reported, and
@@ -715,10 +799,18 @@ type matched = {
 }
 (** A module that is given a module type, which the result is an instance of. *)
 
+type defined_functor = {
+  functor_ : Defined_functors.defined;
+  inherited : Modules.t option;
+      (** what the body starts with, if that is from the interface *)
+}
+(** The definition of a functor that the interface declares. *)
+
 type part =
   | Scope of scope
   | Instantiated of instantiated
   | Matched of matched
+  | Defined_functor of defined_functor
   | Applied of Modules.application
 
 (* The modules that the interface declares, where this file defines them. *)
@@ -789,7 +881,7 @@ let check_real_names (types : types) ({ type_of; _ } : names) matched =
         Ty.mutable_ Error
     | Some slot ->
         let abstract = follow ~first ~at ~seen:(Symbol.Set.add symbol seen) in
-        Ty.substitute { abstract; body = Fun.id } slot
+        Ty.substitute { whole = Ty.by_parts; abstract; body = Fun.id } slot
   in
   matched
   |> List.iter (fun ({ at; _ } as matched) ->
@@ -797,12 +889,13 @@ let check_real_names (types : types) ({ type_of; _ } : names) matched =
       |> List.iter (fun (first, _) ->
           ignore (follow ~first ~at ~seen:Symbol.Set.empty first)))
 
-let instance_of ?(given = []) ?inherited_by
-    ({ base; result; at } : Modules.instantiated) within =
+let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
+    ?inherited_by ({ base; result; at } : Modules.instantiated) within =
   {
     pairs = Modules.pair_with base result;
     around = [];
-    arguments = [];
+    arguments;
+    parameters;
     inherited_by;
     given;
     same_bodies = Symbol.Body_id.Map.empty;
@@ -923,6 +1016,7 @@ and applied types elaborate decl =
           pairs;
           around = [];
           arguments = List.concat_map paired_argument arguments;
+          parameters = Of_this_file;
           inherited_by = None;
           given = [];
           same_bodies = Symbol.Body_id.Map.empty;
@@ -938,15 +1032,42 @@ and in_functor types elaborate decl
        parameters;
        ascription;
        seen_by_ascription;
-       names;
-       decls;
-       functor_id = _;
+       body;
+       functor_id;
+       defines;
      } :
       Modules.functor_) =
+  let of_module_type =
+    Module_decl.ascription decl
+    |> Option.and_then Module_ascription.module_type
+    |> Option.fold ~none:[]
+         ~some:
+           (parts_of_module_type types seen_by_ascription
+              (elaborate_inside types seen_by_ascription elaborate
+                 (Parameter [])))
+  in
+  let of_body ({ names; decls } : Modules.functor_body) =
+    parts types names (elaborate_inside types names elaborate owner) decls
+  in
+  let of_ascription =
+    functor_ascription
+      (elaborate_inside types seen_by_ascription elaborate (Parameter []))
+      ~body:
+        (Option.map (fun ({ names; _ } : Modules.functor_body) -> names) body)
+  in
+  let of_definition definition =
+    let inherited =
+      match ascription with
+      | Some (Of_interface { inherited; _ }) -> Some inherited
+      | Some (Without_body _ | With_body _) | None -> None
+    in
+    [ Defined_functor { functor_ = { functor_id; definition }; inherited } ]
+  in
   List.concat_map (parameter types elaborate) parameters
-  @ functor_ascription types seen_by_ascription elaborate decl ~body:names
-      ascription
-  @ parts types names (elaborate_inside types names elaborate owner) decls
+  @ of_module_type
+  @ Option.fold ~none:[] ~some:of_ascription ascription
+  @ Option.fold ~none:[] ~some:of_body body
+  @ Option.fold ~none:[] ~some:of_definition defines
 
 (* The module type of a parameter sees the parameters before it. *)
 and parameter types elaborate
@@ -960,32 +1081,37 @@ and parameter types elaborate
 
 (* For `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, there are two
    instances of the module type: what the body inherits, and what a user of the
-   functor sees, which is compared with the [body]. *)
-and functor_ascription types names elaborate decl ~body ascription =
-  let elaborate = elaborate_inside types names elaborate (Parameter []) in
-  let of_module_type =
-    Module_decl.ascription decl
-    |> Option.and_then Module_ascription.module_type
-    |> Option.fold ~none:[] ~some:(parts_of_module_type types names elaborate)
-  in
-  let instantiated ?inherited_by base result at =
-    let instance = instance_of ?inherited_by { base; result; at } elaborate in
+   functor sees, which is compared with the [body]. If only the interface has a
+   module type, the first is an instance of that, and [Defined_functor] is for the
+   second. *)
+and functor_ascription elaborate ~body (ascription : Modules.functor_ascription)
+    =
+  let instantiated ?arguments ?parameters ?inherited_by base result at =
+    let instance =
+      instance_of ?arguments ?parameters ?inherited_by { base; result; at }
+        elaborate
+    in
     Instantiated { instance; bindings = [] }
   in
-  match (ascription : Modules.functor_ascription option) with
-  | None -> of_module_type
-  | Some { base; inherited; result; at } ->
-      let inherited_by = Modules.pair_with base body in
-      let visible =
-        Option.fold ~none:[]
-          ~some:(fun result ->
-            [
-              instantiated base result at;
-              Matched { result; implementation = body; at };
-            ])
-          result
-      in
-      of_module_type @ (instantiated ~inherited_by base inherited at :: visible)
+  let for_body ?arguments ?parameters base inherited at =
+    let inherited_by =
+      Option.map (fun body -> Modules.pair_with base body) body
+    in
+    instantiated ?arguments ?parameters ?inherited_by base inherited at
+  in
+  let compared result at =
+    Option.fold ~none:[]
+      ~some:(fun implementation -> [ Matched { result; implementation; at } ])
+      body
+  in
+  match ascription with
+  | Without_body { base; result; at } -> [ instantiated base result at ]
+  | With_body { base; inherited; result; at } ->
+      let visible result = instantiated base result at :: compared result at in
+      for_body base inherited at :: Option.fold ~none:[] ~some:visible result
+  | Of_interface { declared; inherited; arguments; at } ->
+      let arguments = List.concat_map paired_argument arguments in
+      [ for_body ~arguments ~parameters:Of_interface declared inherited at ]
 
 let add_definitions (types : types) { names; elaborate; decls } =
   decls
@@ -1132,7 +1258,9 @@ let substitute_names (substitution : Ty.substitution) (names : names) : names =
     body_of = Symbol.Body_id.Map.map substitution.body names.body_of;
   }
 
-let substitute_realized substitution { names; argument_of; applications } =
+let substitute_realized substitution
+    ({ names; argument_of = _; applications; declare_functors = _ } as realized)
+    =
   let in_application (application : application) =
     {
       application with
@@ -1140,8 +1268,8 @@ let substitute_realized substitution { names; argument_of; applications } =
     }
   in
   {
+    realized with
     names = substitute_names substitution names;
-    argument_of;
     applications = Symbol.Instance_id.Map.map in_application applications;
   }
 
@@ -1167,7 +1295,7 @@ let match_all (types : types) known matched =
 (* The arguments of an application. An abstract type in the module type of a
    parameter is one that the body of the functor holds and assigns by value. *)
 let check_arguments (types : types) (known : Matching.known) ~incomplete
-    ({ arguments; _ } : Modules.application) =
+    ~compared_with arguments =
   let given_type at (({ kind; symbol; _ } : Modules.entity), real) =
     match kind with
     | Type when stays_abstract symbol (settled types symbol) ->
@@ -1183,10 +1311,44 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
             Modules.symbol_in other entity.symbol
             |> Option.and_then (fun real -> given_type at (entity, real))))
   in
-  let names, diagnostics = Matching.arguments known arguments in
+  let names, diagnostics = Matching.arguments ~compared_with known arguments in
   Diagnostics.report_all types.diagnostics
     (diagnostics @ List.concat_map given_types arguments);
   names
+
+(* That the definition of a functor is right for what the interface says of it:
+
+     coll.clmi   module cell(elem : Ord) : CellOf<Key = elem::Key>;
+     coll.clm    module cell(e : Any) { ... }
+
+   `elem` has to be right as an argument for `e`, and what the functor makes of it
+   has to be a `CellOf<Key = elem::Key>`. It gives what each name of the interface
+   is in the definition, and what each of `e` is in `elem`. *)
+let check_functor (types : types) (known : Matching.known) ~incomplete
+    { functor_ = { definition; functor_id = _ }; inherited } =
+  let parameters =
+    check_arguments types known ~incomplete ~compared_with:Parameter
+      definition.arguments
+  in
+  let names, diagnostics =
+    Matching.functor_definition known ~parameters definition
+  in
+  let known_parts : Inherited_parts.known =
+    {
+      type_of = known.wanted.type_of;
+      value = known.wanted.value;
+      structs = known.structs;
+      types_of_definition = parameter_types types ~cyclic:not_cyclic ~incomplete;
+    }
+  in
+  let not_inherited =
+    Option.fold ~none:[]
+      ~some:(fun inherited ->
+        Inherited_parts.check known_parts ~inherited definition)
+      inherited
+  in
+  Diagnostics.report_all types.diagnostics (diagnostics @ not_inherited);
+  union_names names parameters
 
 (* Reports what the functor would have another copy of than this module, for each
    variable of an argument that the module type names. [values] are those of the
@@ -1254,7 +1416,9 @@ let applied types known ~incomplete ~symbol_of
         application_id;
         owner = Modules.owner result;
         at;
-        arguments = check_arguments types known ~incomplete application;
+        arguments =
+          check_arguments types known ~incomplete ~compared_with:Implementation
+            application.arguments;
         made = made_values pairs;
         abstract_types = abstract_types types pairs;
       }
@@ -1322,6 +1486,18 @@ let declared_modules module_ decls =
           [])
     decls
 
+let declares_functor module_ decls =
+  let is_without_body ({ body; _ } : Modules.functor_) = Option.is_none body in
+  List.exists
+    (function
+      | Decl_module decl ->
+          Modules.written_functor decl module_ |> Option.exists is_without_body
+      | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _
+      | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
+      | Decl_error _ ->
+          false)
+    decls
+
 (* What the interface says of the modules that this file defines, and [names] for
    everything else. *)
 let as_declared (types : types) declared (names : Matching.names) :
@@ -1338,6 +1514,13 @@ let as_declared (types : types) declared (names : Matching.names) :
     else names.value symbol
   in
   { type_of; value }
+
+(* Each application in the files that are included, as this file knows its
+   arguments, with what the names of the parameters are in them. *)
+let applications_in ({ realized; _ } : t) ~defined_as =
+  Symbol.Instance_id.Map.bindings realized.applications
+  |> List.map (fun (_, ({ application_id; arguments; _ } : application)) ->
+      (Defined_modules.application defined_as application_id, arguments))
 
 (* A file is read in this order, as each step needs the ones before it:
 
@@ -1389,6 +1572,7 @@ let read target module_ origin ~declared ~included ~constant file =
     {
       module_;
       defined = defined_as;
+      functors = None;
       diagnostics;
       progress = Symbol.Map.map (fun ty -> Waiting (Given ty)) known.types;
       values;
@@ -1405,30 +1589,47 @@ let read target module_ origin ~declared ~included ~constant file =
     List.filter_map
       (function
         | Scope scope -> Some scope
-        | Instantiated _ | Matched _ | Applied _ -> None)
+        | Instantiated _ | Matched _ | Defined_functor _ | Applied _ -> None)
       parts
   in
   let instantiated =
     List.filter_map
       (function
         | Instantiated instantiated -> Some instantiated
-        | Scope _ | Matched _ | Applied _ -> None)
+        | Scope _ | Matched _ | Defined_functor _ | Applied _ -> None)
       parts
   in
   let matched =
     List.filter_map
       (function
         | Matched matched -> Some matched
-        | Scope _ | Instantiated _ | Applied _ -> None)
+        | Scope _ | Instantiated _ | Defined_functor _ | Applied _ -> None)
       parts
   in
   let applications =
     List.filter_map
       (function
         | Applied application -> Some application
-        | Scope _ | Instantiated _ | Matched _ -> None)
+        | Scope _ | Instantiated _ | Matched _ | Defined_functor _ -> None)
       parts
   in
+  let defined_functors =
+    List.filter_map
+      (function
+        | Defined_functor defined -> Some defined
+        | Scope _ | Instantiated _ | Matched _ | Applied _ -> None)
+      parts
+  in
+  types.functors <-
+    Some
+      {
+        made =
+          Defined_functors.create
+            (List.map (fun { functor_; _ } -> functor_) defined_functors)
+            ~types:declared.types
+            ~applications:(applications_in included ~defined_as);
+        made_in = elaborate;
+      };
   List.iter (define_as_real types) defined;
   List.iter (add_definitions types) scopes;
   List.iter (add_instance types) instantiated;
@@ -1489,18 +1690,25 @@ let read target module_ origin ~declared ~included ~constant file =
     | Instantiated ({ instance = _; bindings } as instantiated) ->
         Instantiated
           { instance = match_given types known instantiated; bindings }
-    | (Scope _ | Matched _ | Applied _) as part -> part
+    | (Scope _ | Matched _ | Defined_functor _ | Applied _) as part -> part
   in
   let add_values = function
     | Instantiated { instance; _ } ->
         add_instance_values types values ~included instance;
         check_sizes types values ~included instance
-    | Scope _ | Matched _ | Applied _ -> ()
+    | Scope _ | Matched _ | Defined_functor _ | Applied _ -> ()
   in
   List.map given_bodies parts |> List.iter add_values;
   Elaborate.finish elaborate;
   List.iter check_shared states;
-  let names = match_all types (known ()) (defined @ matched) in
+  let names =
+    let known = known () and incomplete = Elaborate.incomplete elaborate in
+    defined_functors
+    |> List.fold
+         ~init:(match_all types known (defined @ matched))
+         (fun names functor_ ->
+           union_names (check_functor types known ~incomplete functor_) names)
+  in
   let applied =
     let known = known () and incomplete = Elaborate.incomplete elaborate in
     let { symbol_of; _ } =
@@ -1524,8 +1732,13 @@ let read target module_ origin ~declared ~included ~constant file =
       List.map (fun ({ instance_id; _ } as made) -> (instance_id, made)) applied
       |> List.to_seq |> Symbol.Instance_id.Map.of_seq
     in
+    let declare_functors =
+      if declares_functor module_ decls then
+        Symbol.Module_id.Set.singleton (Modules.id module_)
+      else Symbol.Module_id.Set.empty
+    in
     union_realized
-      { names; argument_of; applications }
+      { names; argument_of; applications; declare_functors }
       (substitute_realized real declared.realized)
   in
   check_real_names types realized.names matched;

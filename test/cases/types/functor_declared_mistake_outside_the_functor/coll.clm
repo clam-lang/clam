@@ -1,0 +1,22 @@
+module int_ord = #include "int_ord";
+type Opaque = struct { int secret; };
+Stats all = { 0 };
+
+module cell(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { int count; };
+    Cell kept = { 0 };
+    Stats own = { 0 };
+    Opaque hidden = { 7 };
+
+    Cell* only() { return &kept; }
+
+    Stats* stats() { return &own; }
+
+    Opaque*? opaque() { return &hidden; }
+
+    int bump(Cell* cell, Key key) { return e::compare(key, key); }
+}
+
+Stats* total() { return all; }
+module mine = cell(int_ord);
