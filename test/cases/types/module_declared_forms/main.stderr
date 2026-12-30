@@ -20,7 +20,7 @@ error: missing definition of `type_`, a module that the module's interface decla
     = in main.clm
 error: missing definition of `variable`, a module that the module's interface declares
     = in main.clm
-error: nested modules are not implemented yet
+error: a nested module that the interface declares is not implemented yet
     ┌─ main.clm:3:1
   2 │    
   3 │ ╭  module body {

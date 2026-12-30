@@ -217,19 +217,19 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
       let found = integer_constant st use e in
       { found; diagnostics = diagnostics @ (finish st).diagnostics }
 
-(* The variables and the functions among [decls], whose names are looked up in
-   [module_]. *)
-let definitions st module_ decls =
+(* The variables and the functions that [body] declares. *)
+let definitions_in st ({ names; owner; decls } : Modules.body) =
+  owned_by st owner @@ fun () ->
   let variables =
     decls
     |> List.concat_map (function
-      | Decl_var decl -> variables st module_ decl
+      | Decl_var decl -> variables st names decl
       | _ -> [])
   in
   let functions =
     decls
     |> List.filter_map (function
-      | Decl_fn decl -> function_ st module_ decl
+      | Decl_fn decl -> function_ st names decl
       | _ -> None)
   in
   functions
@@ -238,17 +238,21 @@ let definitions st module_ decls =
       report st (Errors.always_fails at undefined));
   (variables, functions)
 
+let definitions st bodies =
+  let variables, functions =
+    List.map (definitions_in st) bodies |> List.split
+  in
+  (List.concat variables, List.concat functions)
+
 (* The body of a functor is checked where it is written, as a file of its own. *)
 let functors st module_ decls =
   Modules.written_functors decls module_
-  |> List.filter_map (fun ({ functor_id; body; _ } : Modules.functor_) ->
-      body
-      |> Option.map
-           (fun ({ names; owner; decls } : Modules.body) : Typed.functor_ ->
-             let variables, functions =
-               owned_by st owner @@ fun () -> definitions st names decls
-             in
-             { functor_id; functions; variables }))
+  |> List.filter_map (fun ({ functor_id; _ } as functor_ : Modules.functor_) ->
+      match Modules.bodies_of_functor functor_ module_ with
+      | [] -> None
+      | bodies ->
+          let variables, functions = definitions st bodies in
+          Some ({ functor_id; functions; variables } : Typed.functor_))
 
 (* [definitions] is for what is outside of the functors. *)
 let check_with ~definitions target module_ ~resolved ~interface file =
@@ -258,7 +262,9 @@ let check_with ~definitions target module_ ~resolved ~interface file =
       ~addressed:(Uses.addressed resolved (syntax file))
   in
   let decls = File.decls file in
-  let variables, functions = definitions st module_ decls in
+  let variables, functions =
+    definitions st (Modules.bodies_of_file decls module_)
+  in
   let functors = functors st module_ decls in
   let { structs; diagnostics } = finish st in
   let typed : Typed.t =
@@ -274,4 +280,4 @@ let check_with ~definitions target module_ ~resolved ~interface file =
   (typed, diagnostics)
 
 let run = check_with ~definitions
-let functors_of = check_with ~definitions:(fun _ _ _ -> ([], []))
+let functors_of = check_with ~definitions:(fun _ _ -> ([], []))

@@ -1172,6 +1172,9 @@ let defined_by_another elaborate
      }
      module type Ints = Ord<Key = Id>;    Instantiated: Ord, with Key = Id
      module ids : Ord = other;            Instantiated: Ord, compared with other
+     module counter {                     Scope: count, and around it those of
+         int count = 0;                        the file
+     }
      module cell(elem : Ord) {            Instantiated: Ord, for elem
          type Cell = elem::Key*;          Scope: Cell, around it elem, and
      }                                         around that those of the file
@@ -1192,9 +1195,13 @@ let rec parts ?applied_by (types : types) names elaborate decls =
           Module_decl.ascription decl
           |> Option.and_then Module_ascription.module_type
         in
-        match Modules.written_functor decl ~seen:names types.module_ with
-        | Some functor_ -> in_functor types elaborate decl functor_
-        | None ->
+        match
+          ( Modules.written_functor decl ~seen:names types.module_,
+            Modules.written_module decl ~seen:names types.module_ )
+        with
+        | Some functor_, _ -> in_functor types elaborate decl functor_
+        | None, Some body -> parts_of_body ?applied_by types elaborate body
+        | None, None ->
             of_module_type module_type
             @ applied ?applied_by types elaborate decl
             @ ascribed types elaborate decl)
@@ -1203,6 +1210,12 @@ let rec parts ?applied_by (types : types) names elaborate decls =
         []
   in
   Scope { names; elaborate; decls } :: List.concat_map inside decls
+
+and parts_of_body ?applied_by types elaborate
+    ({ names; owner; decls } : Modules.body) =
+  parts ?applied_by types names
+    (elaborate_inside types names elaborate owner)
+    decls
 
 and parts_of_module_type types names elaborate = function
   | Mt_body body -> (
@@ -1280,11 +1293,6 @@ and in_functor types elaborate decl
               (elaborate_inside types seen_by_ascription elaborate
                  (Parameter [])))
   in
-  let of_body ({ names; owner; decls } : Modules.body) =
-    parts ~applied_by:(Symbol.Application.Body_of functor_id) types names
-      (elaborate_inside types names elaborate owner)
-      decls
-  in
   let of_ascription =
     functor_ascription
       (elaborate_inside types seen_by_ascription elaborate (Parameter []))
@@ -1311,7 +1319,11 @@ and in_functor types elaborate decl
   List.concat_map (parameter types elaborate) parameters
   @ of_module_type
   @ Option.fold ~none:[] ~some:of_ascription ascription
-  @ Option.fold ~none:[] ~some:of_body body
+  @ Option.fold ~none:[]
+      ~some:
+        (parts_of_body ~applied_by:(Symbol.Application.Body_of functor_id) types
+           elaborate)
+      body
   @ Option.fold ~none:[] ~some:of_definition defines
 
 (* The module type of a parameter sees the parameters before it. *)

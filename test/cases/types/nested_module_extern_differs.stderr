@@ -1,0 +1,5 @@
+error: `abs` is declared `extern` with different types
+    ┌─ nested_module_extern_differs.clm:8:17
+  8 │      extern long abs(long n);
+    │                  ^^^ `nested_module_extern_differs::different` declares it as `long(long)`
+    = note: `nested_module_extern_differs` declares it as `int(int)`

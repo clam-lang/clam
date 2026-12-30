@@ -1,0 +1,26 @@
+error: abstract type outside of an interface or a module type
+    ┌─ nested_module_mistakes.clm:2:5
+  2 │      type Hidden;
+    │      ^^^^^^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: `declared` is declared but not defined
+    ┌─ nested_module_mistakes.clm:3:9
+  3 │      int declared();
+    │          ^^^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: the name `twice` is declared multiple times
+    ┌─ nested_module_mistakes.clm:5:9
+  4 │      int twice() { return 1; }
+    │          ----- previous declaration of `twice` here
+  5 │      int twice() { return 2; }
+    │          ^^^^^ `twice` redeclared here
+error: missing `return` in a function that returns `int`
+    ┌─ nested_module_mistakes.clm:6:20
+  6 │      int nothing() {}
+    │                     ^ the end of the function can be reached
+error: module `n` is declared but not defined
+    ┌─ nested_module_mistakes.clm:10:8
+ 10 │  module n : { int f(); };
+    │         ^ missing a definition
+    = help: say which module it is: `module n : S = a;`
+    = note: only an interface can declare a module by its module type alone

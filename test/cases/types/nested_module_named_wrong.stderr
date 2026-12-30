@@ -1,0 +1,30 @@
+error: cannot find `only_here` in module `a`
+    ┌─ nested_module_named_wrong.clm:11:29
+ 11 │      int wrong() { return a::only_here(); }
+    │                              ^^^^^^^^^ not found in `a`
+error: cannot find `f` in module `opens`
+    ┌─ nested_module_named_wrong.clm:18:35
+ 18 │  int not_its_own() { return opens::f(); }
+    │                                    ^ not found in `opens`
+error: the name `f` is declared multiple times
+    ┌─ nested_module_named_wrong.clm:21:14
+ 21 │      using a::f;
+    │               ^ `f` redeclared here
+ 22 │      int f() { return 1; }
+    │          - previous declaration of `f` here
+error: cannot find `a` in this scope
+    ┌─ nested_module_named_wrong.clm:25:28
+ 25 │  int not_a_value() { return a; }
+    │                             ^ not found in this scope
+error: cannot find `a` in this scope
+    ┌─ nested_module_named_wrong.clm:27:1
+ 27 │  a not_a_type;
+    │  ^ not found in this scope
+error: module-level variable without an initializer
+    ┌─ nested_module_named_wrong.clm:27:3
+ 27 │  a not_a_type;
+    │    ^^^^^^^^^^ missing an initializer
+error: cannot find module `no_such_module` in this scope
+    ┌─ nested_module_named_wrong.clm:30:16
+ 30 │      module b = no_such_module;
+    │                 ^^^^^^^^^^^^^^ not found in this scope

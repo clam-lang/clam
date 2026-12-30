@@ -75,6 +75,14 @@ val inside : t -> string -> t
     the owner of that module: [Module [ "s"; "inner" ]] for `inner` in
     [Module [ "s" ]]. In a module type it is [Module_type]. *)
 
+val with_body : t -> string -> t
+(** [with_body t name] is the owner of what `module name` declares in its body,
+    where [t] is the owner of that module: [In_file [ "outer"; "counter" ]] for
+    a `counter` in [In_file [ "outer" ]]. It raises if [t] is neither an
+    [In_file] nor a [Functor], as no other can have a module with a body.
+
+    What users of `module name : S` see has the owner {!inside} instead. *)
+
 val in_application : t -> made:t -> t
 (** [in_application t ~made] is the owner of the functions and variables that
     [t], a [Functor], has in it, in an application that makes the module [made].

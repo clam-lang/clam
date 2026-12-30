@@ -127,7 +127,7 @@ let add_becomes ({ declared = from; other = into; _ } as pair : paired) becomes
           becomes with
           instances = Instance_id.Map.add instance into becomes.instances;
         }
-    | Of_file | Written_in _ -> becomes
+    | Of_file | Written_in _ | Module_body _ -> becomes
   in
   paired_functors pair
   |> List.fold ~init:becomes
@@ -163,7 +163,7 @@ let name_in_functor made =
   match made.bodies with
   | Instance { owner = Functor { path; _ }; _ } -> (
       match List.rev path with [] -> None | name :: _ -> Some name)
-  | Instance _ | Of_file | Written_in _ -> None
+  | Instance _ | Of_file | Written_in _ | Module_body _ -> None
 
 (* The modules and the module types in [base] that are made again, in the order in
    which they are written: each starts with the first index that was free there.
@@ -174,7 +174,9 @@ let nested_in_order (made : progress) whole (base : t) =
     match Names.find_opt name base.modules with
     | Some (Known (Plain ({ bodies = Instance _; _ } as nested))) ->
         Some (name, Declared_module, nested)
-    | Some (Known (Plain { bodies = Of_file | Written_in _; _ })) ->
+    | Some
+        (Known (Plain { bodies = Of_file | Written_in _ | Module_body _; _ }))
+      ->
         failwith "a declared module that is not an instance"
     | Some (Known (Functor functor_)) ->
         Some (name, Declared_functor functor_, functor_.makes)
@@ -203,7 +205,7 @@ let nested_in_order (made : progress) whole (base : t) =
   let place (_, _, { first_index; bodies; _ }) =
     match bodies with
     | Written_in { span; _ } -> (first_index, span.start)
-    | Of_file | Instance _ -> (first_index, Int.max_int)
+    | Of_file | Module_body _ | Instance _ -> (first_index, Int.max_int)
   in
   let compare a b =
     let index, start = place a and other_index, other_start = place b in
@@ -219,13 +221,13 @@ let nested_in_order (made : progress) whole (base : t) =
 let is_made_again { becomes; _ } nested =
   match nested.bodies with
   | Instance { instance; _ } -> Instance_id.Map.mem instance becomes.instances
-  | Of_file | Written_in _ -> false
+  | Of_file | Written_in _ | Module_body _ -> false
 
 let made_from becomes module_ =
   match module_.bodies with
   | Instance { instance; _ } ->
       Instance_id.Map.find_opt instance becomes.instances
-  | Of_file | Written_in _ -> None
+  | Of_file | Written_in _ | Module_body _ -> None
 
 (* What an alias stands for in the instance of a module type. With
 
@@ -253,7 +255,7 @@ let rec follow becomes ({ module_; start } : alias) =
    those. It is so for a file, and for all that is no part of a module type. *)
 let shares_modules module_ =
   match module_.bodies with
-  | Of_file
+  | Of_file | Module_body _
   | Instance { owner = In_file _ | Module _ | Functor _ | Application _; _ } ->
       true
   | Instance { owner = Parameter _ | Module_type; _ } | Written_in _ -> false
@@ -434,7 +436,7 @@ let applied_with becomes ~application base =
   match base.bodies with
   | Instance { applied = Some { application = inner; of_ }; _ } ->
       { application = application_inside becomes ~outer:application inner; of_ }
-  | Instance { applied = None; _ } | Of_file | Written_in _ ->
+  | Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _ ->
       { application; of_ = base.bodies }
 
 (* What the module [instance] of a body is in the instance. *)

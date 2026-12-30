@@ -1,0 +1,9 @@
+error: module defined in an interface
+    ┌─ main.clmi:1:13
+  1 │    module body {
+    │ ╭──────────────^
+  2 │ │      int f();
+  3 │ │  }
+    │ ╰──^ defined here
+  4 │    
+    = help: declare it by its module type, as `module body : S;`, and define it in the `.clm` file

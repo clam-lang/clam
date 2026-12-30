@@ -16,7 +16,7 @@ let await declared definitions =
   |> List.fold ~init:definitions (fun definitions (pair : paired) ->
       let definitions =
         match pair.declared.bodies with
-        | Of_file | Written_in _ -> definitions
+        | Of_file | Written_in _ | Module_body _ -> definitions
         | Instance { instance; _ } ->
             let { defined_as; awaited } = definitions in
             {
@@ -59,7 +59,7 @@ let define_pairs pairs definitions =
       instances =
         (match pair.declared.bodies with
         | Instance { instance; _ } -> Instance_id.Set.remove instance instances
-        | Of_file | Written_in _ -> instances);
+        | Of_file | Written_in _ | Module_body _ -> instances);
       functors =
         paired_functors pair
         |> List.fold ~init:functors
@@ -242,7 +242,8 @@ let same_binding
 let is_own_in_parameter wanted found =
   let is_in_module_type = function
     | { bodies = Instance { owner = Module_type; _ }; _ } -> true
-    | { bodies = Instance _ | Of_file | Written_in _; _ } -> false
+    | { bodies = Instance _ | Of_file | Written_in _ | Module_body _; _ } ->
+        false
   in
   match (wanted, found) with
   | ( Known (Plain { alias_of = Some { module_; start }; _ }),

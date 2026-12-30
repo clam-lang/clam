@@ -1,0 +1,28 @@
+error: cannot find `count` in this scope
+    ┌─ nested_module_names.clm:5:22
+  5 │  int wrong() { return count; }
+    │                       ^^^^^ not found in this scope
+error: `late` is used before it is defined
+    ┌─ nested_module_names.clm:8:20
+  8 │      module again = late;
+    │                     ^^^^ used before its definition
+    ·  
+ 11 │  module late {
+    │         ---- `late` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `late` above this
+error: cannot find module `late` in this scope
+    ┌─ nested_module_names.clm:12:21
+ 12 │      module itself = late;
+    │                      ^^^^ not found in this scope
+error: the name `counter` is declared multiple times
+    ┌─ nested_module_names.clm:15:8
+  1 │  module counter {
+    │         ------- previous declaration of `counter` here
+    ·  
+ 15 │  module counter {
+    │         ^^^^^^^ `counter` redeclared here
+error: cannot find `other` in module `counter`
+    ┌─ nested_module_names.clm:19:36
+ 19 │  int also_wrong() { return counter::other; }
+    │                                     ^^^^^ not found in `counter`

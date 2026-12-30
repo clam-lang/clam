@@ -1,0 +1,13 @@
+type Outside = struct { m::Inside inside; };
+
+module m {
+    type Inside = struct { Outside outside; };
+}
+
+module alias {
+    type T = other::T;
+}
+
+module other {
+    type T = alias::T;
+}

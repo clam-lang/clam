@@ -1,0 +1,22 @@
+module lights {
+    type Light = enum { Red, Green };
+
+    Light next(Light light) {
+        switch (light) {
+            case Red: return Green;
+            case Green: return Red;
+        }
+    }
+}
+
+type Paint = enum { Red = 7 };
+
+using lights::{Light, Green};
+
+int main() {
+    Light light = lights::next(lights::Red);
+    if (light != Green) {
+        return 1;
+    }
+    return (int)Red - 7;
+}

@@ -1,0 +1,10 @@
+module m {
+    type Hidden;
+    int declared();
+    int twice() { return 1; }
+    int twice() { return 2; }
+    int nothing() {}
+    bool number = 3;
+}
+
+module n : { int f(); };

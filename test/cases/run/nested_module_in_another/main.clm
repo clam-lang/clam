@@ -1,0 +1,13 @@
+module outer {
+    module stdlib = #include "<stdlib.h>";
+
+    module inner {
+        module shape = #include "shape";
+
+        extern int abs(int n);
+
+        int main() { return abs(-shape::sides()) + stdlib::abs(-1); }
+    }
+}
+
+int main() { return outer::inner::main() - 5; }

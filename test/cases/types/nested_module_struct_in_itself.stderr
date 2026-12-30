@@ -1,0 +1,9 @@
+error: recursive type has infinite size
+    ┌─ nested_module_struct_in_itself.clm:4:36
+  4 │      type Inside = struct { Outside outside; };
+    │                                     ^^^^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: type is defined as itself
+    ┌─ nested_module_struct_in_itself.clm:12:14
+ 12 │      type T = alias::T;
+    │               ^^^^^^^^ refers to the type being defined

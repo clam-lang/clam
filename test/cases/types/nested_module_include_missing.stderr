@@ -1,0 +1,4 @@
+error: cannot find `no_such_file.clmi` or `no_such_file.clm`
+    ┌─ nested_module_include_missing.clm:3:24
+  3 │          module shape = #include "no_such_file";
+    │                         ^^^^^^^^^^^^^^^^^^^^^^^ module not found

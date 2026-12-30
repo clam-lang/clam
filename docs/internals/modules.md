@@ -347,7 +347,7 @@ Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 - `read_until_right` raises if a reading confirms none of those that it was given.
 - A module can be defined as another one of the interface: `module t = a::lib::v;` with `module v = shape;`. So a comparison follows both sides to the end (`Name_matching.follow`), and `t` is `shape`.
 - What only `user` has is `Unknown` in a wrong `b` (`Unknown_names`), so `b::extra` is not reported either. If nothing is known of what `b` is defined as, as for `module b = #include "missing";`, that goes for every name that the interface does not declare (`Not_known`).
-- Any other `module s` in the `.clm` counts as the definition too, such as `module s { ... }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
+- Any other `module s` in the `.clm` counts as the definition too, such as `module s { int x; }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
 - What is still in `awaited_modules` at the end of the `.clm` has no definition:
 
 ```
@@ -634,6 +634,39 @@ There is one difference. For users of a `.clmi`, its `Cell` and that of the `.cl
 An application makes an instance of `result`, and nothing says that there is a `checks`. `Mono` finds that in the body, when it makes the code ([mono.md](mono.md)).
 
 The alternative was one instance, with a mark on what is hidden. Then `Cell` would have to be a struct or abstract depending on who asks, in every phase that looks at a type.
+
+## A module that is written in a file is read as the body of a functor is
+
+```c
+// main.clm
+int limit = 3;
+
+module counter {
+    type Step = struct { int by; };
+    int count = 0;
+
+    bool full() { return count >= limit; }
+}
+
+int main() { return counter::full() ? 1 : 0; }
+```
+
+`counter` is like the body of a functor that has no parameters and is applied once, where it is written. So `read_body` reads both, and all that is said above of a body holds for this one: the names around it, the two times that its declarations are gone through, and what has to be defined in it.
+
+| | the body of a functor | the body of a module |
+|---|---|---|
+| around it | the parameters, and around those the file | the file |
+| owner of what it declares | `Functor cell` | `In_file ["counter"]` |
+| what its name is | a functor, which makes modules | this module, with an instance of its own (`Module_body`) |
+| what is written down | `Functor_header` | `Module_header` |
+| its code | in each application | once, with the code of the file |
+
+- The symbols are numbered with those of the file, so `count` and a `count` of the file are two. The owner is only for messages, for names in the C and for what an `extern` is.
+- A module has its name from its `}` on, for the paths that are read in order. So `module again = counter;` inside `counter` finds nothing, and no module can contain itself. A function in there can say `counter::full`, as it sees the finished file.
+- `bodies_of_file` gives the file and then each module in it, at any depth. `Resolve` and `Check` go through that list, and see no difference between a function of the file and one of `counter`. A module in a functor is in the list of the functor (`bodies_of_functor`).
+- `included_modules` goes into the body, so an `#include` there is one of the file.
+
+The alternative was to have it as a file of its own, with an id like that of `counter.clm`. Then each phase would need the file and its modules at once, as a type of either can use the other.
 
 ## A functor of the interface is defined by another functor
 

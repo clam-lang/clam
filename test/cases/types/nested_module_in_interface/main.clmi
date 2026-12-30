@@ -1,0 +1,5 @@
+module body {
+    int f();
+}
+
+int g();

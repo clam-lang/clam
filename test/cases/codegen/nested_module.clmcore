@@ -1,0 +1,33 @@
+type nested_module::Cell@12 = struct { char; };
+type nested_module::Cell@79 = struct { int; };
+type nested_module::Cell@162 = struct { long; };
+type nested_module::Cell@399 = struct { short; };
+
+int count = 1;
+int m::count = 2;
+int m::inner::count = 3;
+
+int sum(nested_module::Cell@12 cell, nested_module::Cell@79 first, nested_module::Cell@162 second) {
+  nested_module::Cell@399 local;
+  local = (nested_module::Cell@399){4};
+  int %4 = (int)cell.only;
+  int %5 = m::value(first);
+  int %6 = %4 + %5;
+  long %7 = m::inner::value(second);
+  int %8 = (int)%7;
+  int %9 = %6 + %8;
+  int %10 = (int)local.local;
+  int %11 = %9 + %10;
+  int %12 = %11 + count;
+  int %13 = %12 + m::count;
+  int %14 = %13 + m::inner::count;
+  return %14;
+}
+
+int m::value(nested_module::Cell@79 cell) {
+  return cell.first;
+}
+
+long m::inner::value(nested_module::Cell@162 cell) {
+  return cell.second;
+}
