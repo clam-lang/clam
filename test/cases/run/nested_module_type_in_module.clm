@@ -1,0 +1,23 @@
+module outer {
+    module type Shape { int sides(); }
+
+    module square : Shape {
+        int sides() { return four(); }
+        int four() { return 4; }
+    }
+
+    module copy : Shape = square;
+}
+
+module inherits : outer::Shape {
+    using outer::square;
+
+    int sides() { return square::sides(); }
+}
+
+int main() {
+    return outer::square::sides()
+        + outer::copy::sides()
+        + inherits::sides()
+        - 12;
+}

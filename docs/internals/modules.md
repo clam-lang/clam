@@ -664,6 +664,9 @@ int main() { return counter::full() ? 1 : 0; }
 - The symbols are numbered with those of the file, so `count` and a `count` of the file are two. The owner is only for messages, for names in the C and for what an `extern` is.
 - A module has its name from its `}` on, for the paths that are read in order. So `module again = counter;` inside `counter` finds nothing, and no module can contain itself. A function in there can say `counter::full`, as it sees the finished file.
 - `bodies_of_file` gives the file and then each module in it, at any depth. `Resolve` and `Check` go through that list, and see no difference between a function of the file and one of `counter`. A module in a functor is in the list of the functor (`bodies_of_functor`).
+- With a module type, as in `module counter : Counter { ... }`, there are the same two instances as for a functor (`inherited` and `result`, above). The body is compared with `result`, and `counter` is bound to that. Its owner is `Module ["counter"]`, as for `module counter : Counter = a;`, so `Mono` replaces `counter::full` with the function of the body, which is of `In_file ["counter"]`.
+- A module type can declare a module: `module inner : Sized;`. The body then has it among its `awaited_modules`, and `module inner { ... }` in it starts from `Sized` (`body_from_interface`), and is what `inner` is defined as (`define_module`).
+- A path in the body that goes through `counter` finds the finished `counter` of the file. So it is what the users see, and its `Step` is another type than that of the body.
 - `included_modules` goes into the body, so an `#include` there is one of the file.
 
 The alternative was to have it as a file of its own, with an id like that of `counter.clm`. Then each phase would need the file and its modules at once, as a type of either can use the other.

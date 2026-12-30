@@ -617,29 +617,60 @@ let pp_qualified ppf (slot : slot) =
   let { pp_slot; _ } = pp_with (pp_with_module ~file_name) in
   pp_slot ppf slot
 
-(* The names that stand for more than one type in [named], as `Node` for
-   `one::Node` and `two::Node`. The whole path of a module tells it from any
-   other. *)
-let ambiguous_names named =
-  let add names ({ short; _ } as named) =
-    let with_module =
-      Format.asprintf "%a"
-        (pp_with_module ~file_name:Symbol.Named_file.text)
-        named
-    in
+type types_of_name = {
+  in_own_body : String.Set.t;  (** those that a body in braces has for itself *)
+  others : String.Set.t;
+}
+(** The types with one name, such as `Node`, each written with its module. The
+    whole path of a module tells it from any other. *)
+
+let is_in_own_body { owner; _ } =
+  match owner with
+  | In_file (_ :: _) -> true
+  | In_file []
+  | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
+      false
+
+let text_with_whole_path =
+  Format.asprintf "%a" (pp_with_module ~file_name:Symbol.Named_file.text)
+
+let types_by_name named =
+  let add types ({ short; _ } as named) =
+    let text = String.Set.add (text_with_whole_path named) in
     String.Map.update short
-      (fun others ->
-        Option.value others ~default:String.Set.empty
-        |> String.Set.add with_module |> Option.some)
-      names
+      (fun known ->
+        let { in_own_body; others } =
+          Option.value known
+            ~default:
+              { in_own_body = String.Set.empty; others = String.Set.empty }
+        in
+        Some
+          (if is_in_own_body named then
+             { in_own_body = text in_own_body; others }
+           else { in_own_body; others = text others }))
+      types
   in
   List.fold ~init:String.Map.empty add named
-  |> String.Map.filter (fun _ types -> String.Set.cardinal types > 1)
+
+(* Whether [named] is the type that the body of a module has for itself, and the
+   message is also about the one that the module type of that module shows. Both
+   have the same path, and in the body the first is written without it. *)
+let is_own_version types named =
+  is_in_own_body named
+  && String.Map.find_opt named.short types
+     |> Option.exists (fun { others; _ } ->
+         String.Set.mem (text_with_whole_path named) others)
+
+let stands_for_several { in_own_body; others } =
+  String.Set.cardinal in_own_body + String.Set.cardinal others > 1
 
 let distinguishing_texts (a : slot) (b : slot) =
   let named = named_in a.ty @ named_in b.ty in
-  let ambiguous = ambiguous_names named in
-  let is_ambiguous { short; _ } = String.Map.mem short ambiguous in
+  let types = types_by_name named in
+  let is_ambiguous ({ short; _ } as named) =
+    String.Map.find_opt short types |> Option.exists stands_for_several
+    && not (is_own_version types named)
+  in
   let file_name = file_names (List.filter is_ambiguous named) in
   let { pp_slot; _ } =
     pp_with (fun ppf named ->

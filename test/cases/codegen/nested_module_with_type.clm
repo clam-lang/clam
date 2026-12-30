@@ -1,0 +1,19 @@
+module type Counter {
+    type Step = struct { int by; };
+
+    int add(Step step);
+}
+
+module counter : Counter {
+    int count = 0;
+
+    int add(Step step) {
+        count += step.by;
+        return count;
+    }
+}
+
+int twice() {
+    counter::Step step = { 2 };
+    return counter::add(step);
+}

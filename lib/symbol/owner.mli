@@ -81,7 +81,21 @@ val with_body : t -> string -> t
     a `counter` in [In_file [ "outer" ]]. It raises if [t] is neither an
     [In_file] nor a [Functor], as no other can have a module with a body.
 
-    What users of `module name : S` see has the owner {!inside} instead. *)
+    See {!seen_from_outside} for what the users of `module name : S` see. *)
+
+val seen_from_outside : t -> t
+(** [seen_from_outside t] is the owner of what a module type shows of a body
+    whose own names have the owner [t]:
+
+    {v
+    module counter : { void add(); } {      the add of users    Module ["counter"]
+        int count = 0;                      count and this add  In_file ["counter"]
+        void add() { count++; }
+    }
+    v}
+
+    It is [t] itself for the body of a functor, where both are [Functor]. It
+    raises if [t] is of no body in braces. *)
 
 val in_application : t -> made:t -> t
 (** [in_application t ~made] is the owner of the functions and variables that

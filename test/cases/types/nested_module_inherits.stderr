@@ -1,0 +1,20 @@
+error: `Pair` is already defined by the module type of the module
+    ┌─ nested_module_inherits.clm:8:10
+  8 │      type Pair = struct { int a; };
+    │           ^^^^ defined again here
+error: `Key` does not have the type that the module type gives it
+    ┌─ nested_module_inherits.clm:18:20
+ 18 │  module other_key : Ord<Key = int> {
+    │                     ^^^^^^^^^^^^^^ expected `int`, found `long`
+error: `compare` does not have the type that the module type gives it
+    ┌─ nested_module_inherits.clm:18:20
+ 18 │  module other_key : Ord<Key = int> {
+    │                     ^^^^^^^^^^^^^^ expected `int(int, int)`, found `int(long, long)`
+error: module does not have everything that its module type declares
+    ┌─ nested_module_inherits.clm:24:17
+ 24 │  module no_key : Ord<Key = int> {
+    │                  ^^^^^^^^^^^^^^ missing `Key`
+error: module does not have everything that its module type declares
+    ┌─ nested_module_inherits.clm:32:19
+ 32 │  module by_using : S {
+    │                    ^ missing `first`

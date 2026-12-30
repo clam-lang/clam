@@ -636,7 +636,20 @@ val distinguishing_texts : slot -> slot -> string * string
                                          a/node::Node* b/node::Node*?
     v}
 
-    The first two columns say which types they are. *)
+    The first two columns say which types they are.
+
+    A module that is written in a file can have two types of one path: the
+    `Item` of its body, and the `stack::Item` that its module type shows. Then
+    the one of the body stays short:
+
+    {v
+    module stack : Stack {
+        type Item = struct { int value; };
+        int value(Item* item) { return item.value; }
+        int again(Item* item) { return stack::value(item); }
+    }                                                         main::stack::Item*
+                                                              Item*
+    v} *)
 
 val pp_signature : Format.formatter -> signature -> unit
 (** [pp_signature ppf signature] writes a function type: [int(int, bool)]. *)

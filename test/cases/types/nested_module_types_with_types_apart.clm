@@ -1,0 +1,33 @@
+module type S {
+    type T;
+    type Pair = struct { int a; };
+
+    T* get();
+    int put(T* t, Pair pair);
+}
+
+module a : S {
+    type T = int;
+
+    T kept = 1;
+
+    T* get() { return &kept; }
+
+    int put(T* t, Pair pair) { return *t + pair.a; }
+}
+
+module b : S {
+    type T = int;
+
+    T kept = 1;
+
+    T* get() { return &kept; }
+
+    int put(T* t, Pair pair) { return *t + pair.a; }
+}
+
+int sum(a::Pair pair) {
+    return a::put(a::get(), pair)
+        + a::put(b::get(), pair)
+        + b::put(b::get(), pair);
+}

@@ -512,6 +512,57 @@ int main() { return counter::count; }
 
 `counter.clm` is compiled once, by itself, however many modules include it, and each of them could have another `limit`. In C a header does see what is above its `#include`, so what it means depends on who includes it.
 
+#### Inside, a module has everything, and outside only its module type
+
+```c
+module type Stack {
+    type Item;
+    void push(int value);
+    Item* top();
+}
+
+module stack : Stack {
+    type Item = struct { int value; };
+
+    Item kept = { 0 };
+    int pushed = 0;
+
+    void push(int value) {
+        kept = { value };
+        pushed++;
+    }
+
+    Item* top() { return &kept; }
+}
+
+int pushed() { return stack::pushed; }         // error: cannot find `pushed` in module `stack`
+int value() { return stack::top().value; }     // error: the size of `Item` is not known
+```
+
+This is what a `.clmi` does for a file, and OCaml has the same rule. A module can be hidden from the rest of its own file that way, and not only from other files.
+
+Provisional: in the body too, a path through the name of the module gives what the users of the module see:
+
+```c
+module type Stack {
+    type Item;
+    int value(Item* item);
+}
+
+module stack : Stack {
+    type Item = struct { int value; };
+
+    int value(Item* item) { return item.value; }
+
+    int twice(Item* item) { return 2 * value(item); }          // fine
+    int again(Item* item) { return 2 * stack::value(item); }   // error: expected `main::stack::Item*`, found `Item*`
+}
+```
+
+`stack::value` takes a `stack::Item`, of which nobody knows here that it is the `Item` of the body. A name means the same wherever it is written, so `stack::value` is not special in the body. OCaml does not have the question, as `stack` can't be named in its own body unless it is a `module rec`, and there it has its module type too. The alternative was to have the name of a module stand for its body inside it. Then `stack::Item` would be two types in one file.
+
+Provisional: nothing is said of a function or a type in a nested module that is neither used nor shown. OCaml has warnings for these, which can be turned off. Clam has none for a file either, so both would come together.
+
 ### Naming
 
 By convention, modules are lower case, including functors and their parameters. Types are capitalised, and module types are in PascalCase, as `CellOf`. Functions and variables are lower case. Built-in types and names imported from C keep their own spelling.

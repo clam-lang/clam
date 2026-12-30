@@ -897,7 +897,7 @@ In a module type:
 
 `module m : S { ... }` and `module m : S = ...;` check the module against the module type `S` and give `m` that type.
 
-- Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
+- Outside `m`, only what `S` declares can be named. Everything else in the module is hidden. A path `m::x` in the body of `m` is one from outside too. (Provisional.)
 - A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
 - Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined, called or declared `extern` where the type is incomplete (section 9). The same holds for a type that a `.clmi` declares abstract, outside its module, and in the `.clmi` itself.
 - A module can define an abstract type as one that another module declares abstract, as in OCaml. It is then incomplete inside the module too.

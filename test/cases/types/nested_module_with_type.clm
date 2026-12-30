@@ -1,0 +1,47 @@
+module type Has {
+    type Item;
+    Item* get();
+}
+
+module m : Has {
+    type Item = int;
+
+    Item kept = 3;
+
+    Item* get() { return &kept; }
+
+    Item* own() { return get(); }
+
+    // From here too, `m::get` is what the users of `m` see.
+    Item* same() { return m::get(); }
+}
+
+int hidden() { return m::kept; }
+
+int abstract() { return *m::get(); }
+
+module half : Has {
+    type Item = int;
+}
+
+int already_reported() { return *half::get(); }
+
+module other_type : Has {
+    type Item = int;
+
+    int* get(int n) { return m::own(); }
+}
+
+module other_kinds : Has {
+    int Item() { return 1; }
+
+    int get = 2;
+}
+
+module no_type : NoSuchType {
+    int f() { return 1; }
+
+    int g() { return undefined; }
+}
+
+int not_known() { return no_type::f(); }

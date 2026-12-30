@@ -153,18 +153,20 @@ let parameter m ~seen syntax =
 
 let written_module decl ~seen m =
   match (Module_decl.form decl, written_at (span decl) m) with
-  | Some (Module_with_body body), Some (Module_header { contents }, _) ->
-      Some
-        {
-          names = within ~around:seen contents;
-          owner = owner contents;
-          decls = Module_body.decls body;
-        }
+  | ( Some (Module_with_body body),
+      Some (Module_header { contents; ascription }, _) ) ->
+      let names = within ~around:seen contents in
+      let decls = Module_body.decls body in
+      Some { ascription; body = { names; owner = owner contents; decls } }
   | _, (Some _ | None) -> None
+
+let written_module_body decl ~seen m =
+  written_module decl ~seen m
+  |> Option.map (fun ({ body; _ } : module_with_body) -> body)
 
 let rec with_modules_inside m ({ names; decls; owner = _ } as body) =
   let written_in = function
-    | Decl_module decl -> written_module decl ~seen:names m
+    | Decl_module decl -> written_module_body decl ~seen:names m
     | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
     | Decl_attr _ | Decl_using _ | Decl_module_type _ | Decl_error _ ->
         None
@@ -248,7 +250,7 @@ let rec functors_in ~seen decls m =
     match written_functor decl ~seen m with
     | None ->
         in_module_type ~seen ascription
-        @ Option.fold ~none:[] ~some:in_body (written_module decl ~seen m)
+        @ Option.fold ~none:[] ~some:in_body (written_module_body decl ~seen m)
     | Some ({ parameters; seen_by_ascription; body; _ } as functor_) ->
         (functor_ :: List.concat_map in_parameter parameters)
         @ in_module_type ~seen:seen_by_ascription ascription

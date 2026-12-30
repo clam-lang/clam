@@ -11,12 +11,14 @@ let pp_kind ppf = function
 let declared_twice name span ~earlier =
   Diagnostic.redeclared ~what:"name" name span ~earlier
 
-type declared_by = Interface | Module_type_of_functor
+type declared_by = Interface | Module_type_of_functor | Module_type_of_module
 
 let pp_declared_by ppf = function
   | Interface -> Format.pp_print_string ppf "the module's interface"
   | Module_type_of_functor ->
       Format.pp_print_string ppf "the module type of the functor"
+  | Module_type_of_module ->
+      Format.pp_print_string ppf "the module type of the module"
 
 let already_defined ~declared_by name span =
   Diagnostic.error span ~label:"defined again here"

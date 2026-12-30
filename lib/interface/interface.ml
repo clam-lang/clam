@@ -291,6 +291,13 @@ let body_in_outer outer id =
 let with_size ~incomplete (slot : Ty.slot) =
   if Argument_type.has_size ~incomplete slot.ty then slot else Ty.mutable_ Error
 
+(* The path of the module in the [instance] that has its type [symbol]. *)
+let path_in { pairs; _ } symbol =
+  pairs
+  |> List.find_map (fun ({ path; other; _ } : Modules.paired) ->
+      let found = Modules.symbol_in other symbol in
+      if Option.exists (Symbol.equal symbol) found then Some path else None)
+
 (* The type that [symbol] stands for, whose definition is read now if it is
    [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
    It leads back to itself, which the type that was asked for first may not. *)
@@ -405,7 +412,9 @@ and define types ~cyclic symbol = function
   | Instantiated { instance; from } ->
       let slot = type_of types ~cyclic from in
       if stays_abstract from slot then Ty.mutable_ (Abstract symbol)
-      else Ty.substitute (substitution types ~cyclic instance) slot
+      else
+        let to_define = path_in instance symbol in
+        Ty.substitute (substitution ?to_define types ~cyclic instance) slot
 
 (* What to put in the types of a module type to get those of an instance of it.
    With
@@ -449,8 +458,24 @@ and define types ~cyclic symbol = function
 
    the `Id` in `Pair` is that of `outer(int_ord)`, which `a` has made already.
 
+   A module can be written in the body for one of the module type:
+
+     module type S {
+         module inner : { type Pair = struct { int a; }; };
+         int first(inner::Pair pair);
+     }
+     module m : S {
+         module inner { ... }
+         int first(inner::Pair pair) { return pair.a; }
+     }
+
+   The body of `m` inherits an `inner::Pair`, and that of `inner` makes its own from
+   it. The `Pair` of `first` is the second one. [to_define] is the path of the
+   module whose type is asked for, here `inner` for the first one, which cannot be
+   made from the second.
+
    [cyclic] is for a type that turns out to be defined as itself. *)
-and substitution types ~cyclic
+and substitution ?to_define types ~cyclic
     ({
        pairs = _;
        around = _;
@@ -496,7 +521,7 @@ and substitution types ~cyclic
         let instantiated = Modules.instance_body other id in
         if not (Symbol.Body_id.equal instantiated id) then
           Elaborate.instantiate within instantiated ~of_:id ~used_at
-            (substitution types ~cyclic instance);
+            (substitution ?to_define types ~cyclic instance);
         instantiated
     | None -> (
         match
@@ -517,7 +542,12 @@ and substitution types ~cyclic
   in
   let modules_of_body =
     List.filter
-      (fun ({ path; _ } : Modules.paired) -> path <> [])
+      (fun ({ path; _ } : Modules.paired) ->
+        path <> []
+        && not
+             (Option.exists
+                (fun own -> List.equal String.equal own path)
+                to_define))
       (Option.value inherited_by ~default:[])
   in
   let same_body id =
@@ -1200,7 +1230,10 @@ let rec parts ?applied_by (types : types) names elaborate decls =
             Modules.written_module decl ~seen:names types.module_ )
         with
         | Some functor_, _ -> in_functor types elaborate decl functor_
-        | None, Some body -> parts_of_body ?applied_by types elaborate body
+        | None, Some { ascription; body } ->
+            parts_of_ascription types ~seen:names elaborate decl ascription
+              ~body:(Some body)
+            @ parts_of_body ?applied_by types elaborate body
         | None, None ->
             of_module_type module_type
             @ applied ?applied_by types elaborate decl
@@ -1284,20 +1317,6 @@ and in_functor types elaborate decl
        syntax = _;
      } :
       Modules.functor_) =
-  let of_module_type =
-    Module_decl.ascription decl
-    |> Option.and_then Module_ascription.module_type
-    |> Option.fold ~none:[]
-         ~some:
-           (parts_of_module_type types seen_by_ascription
-              (elaborate_inside types seen_by_ascription elaborate
-                 (Parameter [])))
-  in
-  let of_ascription =
-    functor_ascription
-      (elaborate_inside types seen_by_ascription elaborate (Parameter []))
-      ~body:(Option.map (fun ({ names; _ } : Modules.body) -> names) body)
-  in
   let of_definition definition =
     let inherited =
       match ascription with
@@ -1317,14 +1336,29 @@ and in_functor types elaborate decl
       ]
   in
   List.concat_map (parameter types elaborate) parameters
-  @ of_module_type
-  @ Option.fold ~none:[] ~some:of_ascription ascription
+  @ parts_of_ascription types ~seen:seen_by_ascription
+      (elaborate_inside types seen_by_ascription elaborate (Parameter []))
+      decl ascription ~body
   @ Option.fold ~none:[]
       ~some:
         (parts_of_body ~applied_by:(Symbol.Application.Body_of functor_id) types
            elaborate)
       body
   @ Option.fold ~none:[] ~some:of_definition defines
+
+(* The module type of a functor or of a module with a body, which sees [seen]:
+   what is written in it, and its instances. *)
+and parts_of_ascription types ~seen elaborate decl ascription ~body =
+  let of_module_type =
+    Module_decl.ascription decl
+    |> Option.and_then Module_ascription.module_type
+    |> Option.fold ~none:[] ~some:(parts_of_module_type types seen elaborate)
+  in
+  let body = Option.map (fun ({ names; _ } : Modules.body) -> names) body in
+  of_module_type
+  @ Option.fold ~none:[]
+      ~some:(instances_of_ascription elaborate ~body)
+      ascription
 
 (* The module type of a parameter sees the parameters before it. *)
 and parameter types elaborate
@@ -1338,10 +1372,11 @@ and parameter types elaborate
 
 (* For `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, there are two
    instances of the module type: what the body inherits, and what a user of the
-   functor sees, which is compared with the [body]. If only the interface has a
+   functor sees, which is compared with the [body]. So it is for a module with a
+   body, `module counter : S { ... }`. If only the interface has a
    module type, the first is an instance of that, and [Defined_functor] is for the
    second. *)
-and functor_ascription elaborate ~body (ascription : Modules.ascription) =
+and instances_of_ascription elaborate ~body (ascription : Modules.ascription) =
   let instantiated ?arguments ?parameters ?inherited_by base result at =
     let instance =
       instance_of ?arguments ?parameters ?inherited_by { base; result; at }

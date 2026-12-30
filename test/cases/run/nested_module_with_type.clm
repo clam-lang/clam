@@ -1,0 +1,28 @@
+module type Stack {
+    type Item;
+    void push(int value);
+    Item* top();
+    int value(Item* item);
+}
+
+module stack : Stack {
+    type Item = struct { int value; };
+
+    Item kept = { 0 };
+    int pushed = 0;
+
+    void push(int value) {
+        kept = { value };
+        pushed++;
+    }
+
+    Item* top() { return &kept; }
+
+    int value(Item* item) { return item.value; }
+}
+
+int main() {
+    stack::push(3);
+    stack::Item* top = stack::top();
+    return stack::value(top) - 3;
+}

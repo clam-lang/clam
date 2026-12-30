@@ -1,0 +1,36 @@
+module type Outer {
+    type Pair = struct { int a; };
+
+    module inner : {
+        type Deep = struct { int d; };
+        int sum(Deep deep, Pair pair);
+
+        module last : { int one(); };
+    };
+}
+
+module m : Outer {
+    module inner : {
+        type Deep = struct { int d; };
+        int sum(Deep deep, Pair pair);
+        int more();
+
+        module last : { int one(); };
+    } {
+        int sum(Deep deep, Pair pair) { return deep.d + pair.a; }
+
+        int more() { return 1; }
+
+        module last {
+            int one() { return more(); }
+        }
+    }
+
+    int uses_more() { return inner::more(); }
+}
+
+int main() {
+    m::Pair pair = { 1 };
+    m::inner::Deep deep = { 2 };
+    return m::inner::sum(deep, pair) + m::inner::last::one() - 4;
+}
