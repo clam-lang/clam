@@ -1,9 +1,9 @@
-error: `max` is used before it is declared
+error: `max` is used before it is defined
     ┌─ main.clm:2:16
   2 │  module early = max(int_ord);
-    │                 ^^^ used before its declaration
+    │                 ^^^ used before its definition
     ·  
   6 │  module max(elem : Ord) {
-    │         --- `max` declared here
+    │         --- `max` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `max` above this
+    = help: move the definition of `max` above this

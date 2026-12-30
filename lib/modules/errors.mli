@@ -424,32 +424,23 @@ val no_tag :
 
 (** {1 Names that are found and cannot be used} *)
 
-val used_before_declared :
-  string -> Source.Span.t -> declared:Source.Span.t -> Diagnostic.t
-(** [used_before_declared name span ~declared] is for the module or module type
-    [name] at [span], in a path that sees only what is above it. It is
-    [declared] further down.
-
-    {v
-    module v = vec;
-    module vec = #include "shape";
-
-    error: `vec` is used before it is declared
-    v} *)
-
-val alias_used_before_defined :
+val used_before_defined :
   string -> Source.Span.t -> of_:string -> defined:Source.Span.t -> Diagnostic.t
-(** [alias_used_before_defined name span ~of_ ~defined] is for the alias [name]
-    that the interface has of its module [of_]. It is used at [span], above
-    where the file has [defined] that module.
+(** [used_before_defined name span ~of_ ~defined] is for the module or module
+    type [name] at [span], in a path that sees only what is above it. The file
+    has [defined] the module [of_] further down. That is [name] itself, or what
+    [name] is an alias of in the interface.
 
     {v
     lib.clmi    module s : Shape;
                 module again = s;
     lib.clm     module t = again;
+                module v = vec;
                 module s = #include "shape";
+                module vec = #include "vec";
 
     error: `again` is used before `s` is defined
+    error: `vec` is used before it is defined
     v} *)
 
 val ambiguous : string -> Source.Span.t -> string -> string -> Diagnostic.t

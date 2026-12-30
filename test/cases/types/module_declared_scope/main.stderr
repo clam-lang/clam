@@ -1,21 +1,21 @@
-error: `s` is used before it is declared
+error: `s` is used before it is defined
     ┌─ main.clm:1:16
   1 │  module early = s;
-    │                 ^ used before its declaration
+    │                 ^ used before its definition
     ·  
   4 │  module s = shape;
-    │         - `s` declared here
+    │         - `s` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `s` above this
-error: `again` is used before it is declared
+    = help: move the definition of `s` above this
+error: `again` is used before it is defined
     ┌─ main.clm:2:7
   2 │  using again::sum;
-    │        ^^^^^ used before its declaration
+    │        ^^^^^ used before its definition
     ·  
   5 │  module again = shape;
-    │         ----- `again` declared here
+    │         ----- `again` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `again` above this
+    = help: move the definition of `again` above this
 error: `again` is already defined by the module's interface
     ┌─ main.clm:5:8
   5 │  module again = shape;

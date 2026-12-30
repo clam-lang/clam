@@ -1,17 +1,17 @@
-error: `std` is used before it is declared
+error: `std` is used before it is defined
     ┌─ main.clm:1:14
   1 │  using module std;
-    │               ^^^ used before its declaration
+    │               ^^^ used before its definition
   2 │  using std::vec;
   3 │  module std = #include "std";
-    │         --- `std` declared here
+    │         --- `std` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `std` above this
-error: `std` is used before it is declared
+    = help: move the definition of `std` above this
+error: `std` is used before it is defined
     ┌─ main.clm:2:7
   2 │  using std::vec;
-    │        ^^^ used before its declaration
+    │        ^^^ used before its definition
   3 │  module std = #include "std";
-    │         --- `std` declared here
+    │         --- `std` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `std` above this
+    = help: move the definition of `std` above this

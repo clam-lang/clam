@@ -1,8 +1,8 @@
-error: `inner` is used before it is declared
+error: `inner` is used before it is defined
     ┌─ main.clm:23:16
  23 │      module y = inner;
-    │                 ^^^^^ used before its declaration
+    │                 ^^^^^ used before its definition
  24 │      module inner = #include "other";
-    │             ----- `inner` declared here
+    │             ----- `inner` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `inner` above this
+    = help: move the definition of `inner` above this

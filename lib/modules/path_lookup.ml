@@ -255,7 +255,7 @@ let opens_name namespace name m =
 
 (* The error for a name that the file gives only further down:
 
-     module v = vec;                  error: `vec` is used before it is declared
+     module v = vec;                  error: `vec` is used before it is defined
      module vec = #include "vec";
 
    It is an error too if there is a `vec` in a module that is opened whole
@@ -276,10 +276,7 @@ let rec declared_below namespace (token : Token.t) name
   match Names.find_opt name (namespace.first_named first_named) with
   | Some { by; at } ->
       if at.start > token.span.start && not (has_name namespace name m) then
-        if String.equal by name then
-          Some (used_before_declared name token.span ~declared:at)
-        else
-          Some (alias_used_before_defined name token.span ~of_:by ~defined:at)
+        Some (used_before_defined name token.span ~of_:by ~defined:at)
       else None
   | None when has_name namespace name m || opens_name namespace name m -> None
   | None -> (

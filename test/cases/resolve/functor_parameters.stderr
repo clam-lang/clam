@@ -16,14 +16,14 @@ error: cannot find module type `Nope` in this scope
     ┌─ functor_parameters.clm:26:20
  26 │  module missing(a : Nope) {
     │                     ^^^^ not found in this scope
-error: `Later` is used before it is declared
+error: `Later` is used before it is defined
     ┌─ functor_parameters.clm:29:18
  29 │  module later(a : Later) {}
-    │                   ^^^^^ used before its declaration
+    │                   ^^^^^ used before its definition
  30 │  module type Later { type T; }
-    │              ----- `Later` declared here
+    │              ----- `Later` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `Later` above this
+    = help: move the definition of `Later` above this
 error: cannot find module `a` in this scope
     ┌─ functor_parameters.clm:32:7
  32 │  int f(a::Key* key) { return 0; }

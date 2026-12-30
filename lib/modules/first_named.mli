@@ -6,7 +6,7 @@
     only that it is not there:
 
     {v
-    module v = vec;                 error: `vec` is used before it is declared
+    module v = vec;                 error: `vec` is used before it is defined
     module vec = #include "vec";
     v}
 
