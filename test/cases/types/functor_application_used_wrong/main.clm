@@ -1,0 +1,24 @@
+// What an application has is checked as what a file has, and the types in the
+// messages are those of the argument.
+module coll = #include "coll";
+module ints = #include "ints";
+module points = #include "points";
+module a = coll::cell(ints);
+module b = coll::cell(points);
+
+int main() {
+    a::Cell cell = a::make(1);
+    b::Cell point = b::make({ 1, 2 });
+    a::Cell of_text = a::make("one");
+    a::Cell of_two = a::make(1, 2);
+    a::Cell of_point = b::make({ 1, 2 });
+    b::Cell of_number = b::make(1);
+    a::LIMIT = 4;
+    a::count = "one";
+    point.key.z = 1;
+    cell.missing = 1;
+    a::missing();
+    a::elem::Key key = 1;
+    a::Kind kind = b::SOME;
+    return cell.key + point.key.x;
+}

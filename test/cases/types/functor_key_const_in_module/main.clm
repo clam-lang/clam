@@ -1,0 +1,23 @@
+// What is wrong with the type is in a module of the argument, or in the first of
+// two arguments.
+module holds = #include "holds";
+module holds_hidden = #include "holds_hidden";
+module constant = #include "constant";
+
+module type Any { type Key; }
+
+module type Holds { module inner : Any; }
+
+module nested(elem : Holds) {
+    void copy(elem::inner::Key* to, elem::inner::Key* from) { *to = *from; }
+}
+
+module two(a : Any, b : Any<Key = a::Key>) {
+    void copy(a::Key* to, b::Key* from) { *to = *from; }
+}
+
+module of_constant = nested(holds);
+module of_hidden = nested(holds_hidden);
+module of_both = two(constant, constant);
+
+int main() { return 0; }

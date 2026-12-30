@@ -1,0 +1,45 @@
+error: mismatched types
+    ┌─ main.clm:12:31
+ 12 │      a::Cell of_text = a::make("one");
+    │                                ^^^^^ expected `int`, found `const char[]`
+error: this function takes 1 argument but 2 arguments were supplied
+    ┌─ main.clm:13:22
+ 13 │      a::Cell of_two = a::make(1, 2);
+    │                       ^^^^^^^^^^^^^ expected 1, found 2
+    = note: the function has type `Cell(int)`
+error: mismatched types
+    ┌─ main.clm:14:24
+ 14 │      a::Cell of_point = b::make({ 1, 2 });
+    │                         ^^^^^^^^^^^^^^^^^ expected `coll::cell(ints)::Cell`, found `coll::cell(points)::Cell`
+error: mismatched types
+    ┌─ main.clm:15:33
+ 15 │      b::Cell of_number = b::make(1);
+    │                                  ^ expected `Key`, found `int`
+error: cannot assign to a `const` value
+    ┌─ main.clm:16:5
+ 16 │      a::LIMIT = 4;
+    │      ^^^^^^^^ has type `const int`
+error: mismatched types
+    ┌─ main.clm:17:16
+ 17 │      a::count = "one";
+    │                 ^^^^^ expected `int`, found `const char[]`
+error: no member `z` on type `Key`
+    ┌─ main.clm:18:15
+ 18 │      point.key.z = 1;
+    │                ^ unknown member
+error: no member `missing` on type `Cell`
+    ┌─ main.clm:19:10
+ 19 │      cell.missing = 1;
+    │           ^^^^^^^ unknown member
+error: cannot find `missing` in module `a`
+    ┌─ main.clm:20:8
+ 20 │      a::missing();
+    │         ^^^^^^^ not found in `a`
+error: cannot find module `elem` in module `a`
+    ┌─ main.clm:21:8
+ 21 │      a::elem::Key key = 1;
+    │         ^^^^ not found in `a`
+error: mismatched types
+    ┌─ main.clm:22:20
+ 22 │      a::Kind kind = b::SOME;
+    │                     ^^^^^^^ expected `coll::cell(ints)::Kind`, found `coll::cell(points)::Kind`

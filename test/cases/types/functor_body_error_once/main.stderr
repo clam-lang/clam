@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ lib.clm:8:41
+  8 │      int* wrong(elem::Key* key) { return key; }
+    │                                          ^^^ expected `int*`, found `Key*`

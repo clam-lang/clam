@@ -1,0 +1,15 @@
+error: `Key` in this argument cannot be assigned
+    ┌─ main.clm:19:29
+ 19 │  module of_constant = nested(holds);
+    │                              ^^^^^ its `Key` is `constant::Key`, which has something `const` in it
+    = note: the body of the functor can assign to a `Key`
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:20:27
+ 20 │  module of_hidden = nested(holds_hidden);
+    │                            ^^^^^^^^^^^^ its `Key` is `hidden::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+error: `Key` in this argument cannot be assigned
+    ┌─ main.clm:21:22
+ 21 │  module of_both = two(constant, constant);
+    │                       ^^^^^^^^ its `Key` is `constant::Key`, which has something `const` in it
+    = note: the body of the functor can assign to a `Key`

@@ -1,0 +1,14 @@
+// `T` is hidden by the interface of `main`. Its size is known here and not in
+// `other`, so only that file cannot apply the functor to it.
+module coll = #include "coll";
+module of_t = #include "of_t";
+module other = #include "other";
+module a = coll::cell(of_t);
+
+type T = struct { int x; };
+
+int main() {
+    a::Cell cell = { { 1 } };
+    T t = cell.key;
+    return t.x;
+}

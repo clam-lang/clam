@@ -1,0 +1,7 @@
+// Through the interface and the functor, `Key` of `shape` would be a pointer to
+// itself.
+module lib = #include "lib";
+
+int size(lib::s::Key* key) { return 0; }
+
+int main() { return 0; }
