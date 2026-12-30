@@ -1,0 +1,10 @@
+module coll = #include "coll";
+module big = #include "big";
+module index(key : coll::Any) {
+    module keys = coll::sorted(key);
+    type Set = keys::Set;
+    Set*? get() { return keys::only(); }
+}
+module a = index(big);
+module b = index(big);
+int main() { return a::get() == b::get() ? 0 : 1; }
