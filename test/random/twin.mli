@@ -70,6 +70,9 @@ type declaration =
   | Converts of { name : string; from : path; into : path }
       (** A function that takes an `a::T*` and returns it as a `b::T*`, so it is
           an error unless the two types are the same. *)
+  | Function of { name : string; gives : int; adds : path list }
+      (** [int name() { return gives + a::f() + g(); }] *)
+  | Using of path  (** `using module a::inner;` *)
 
 type file = {
   name : string;
