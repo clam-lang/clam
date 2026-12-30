@@ -400,10 +400,16 @@ module wrap(elem : Shape) { module inner = elem; }
 end
 
 (* A definition that is reported has to be wrong when the others that are
-   reported are what the interface declares. The first one that a reading finds
-   wrong again is not looked at once more ([look_at_found_again]), so it can be
-   right. Here that is always the first one in the file. It is not in 13 of the
-   first 20000 programs, where an earlier one is only found by a later reading. *)
+   reported are what the interface declares. But what a reading confirms as wrong
+   is never looked at again, so it can turn out to be right:
+
+   - The first that a reading finds wrong again is confirmed without another look
+     ([look_at_found_again]), as that is what makes the readings end.
+   - Any other can be wrong in that look, and right once a later reading has found
+     one more that is wrong.
+
+   Here it is always the first one in the file. In 13 of the first 20000 programs
+   it is another one. *)
 let%expect_test "each definition that is reported is wrong" =
   let count (agree, first) seed =
     let definitions = Judged.make seed in
