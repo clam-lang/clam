@@ -1,0 +1,12 @@
+// Only `s` is wrong: once it is what the interface declares, `u` is `one` and `q`
+// is right. But `q` is the first definition that is found to be wrong again, and
+// that one is not looked at once more, as it is what makes the readings end. It
+// would be better to have no error for `q`.
+module one = #include "one";
+module users = #include "users";
+module users2 = #include "users2";
+
+module q = users;
+module s = users2;
+module u = s::inner;
+module t = one;
