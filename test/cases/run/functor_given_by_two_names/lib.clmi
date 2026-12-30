@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+
+module c : sigs::Pairs;
+module twice(m : sigs::Pairs) : { int count(int* key); };

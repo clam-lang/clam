@@ -1,0 +1,32 @@
+module coll = #include "coll";
+module ints = #include "ints";
+
+module c = coll;
+
+module twice(n : sigs::Pairs) {
+    module again : sigs::Pairs = n;
+    module first = again::by_first(ints);
+    module direct = first::pair(ints);
+
+    module inner(p : sigs::Any) {
+        module by_key = n::by_first(p);
+        module keys = by_key::pair(p);
+
+        type Pair = keys::Pair;
+
+        Pair* put(p::Key* key) {
+            keys::put(key, key);
+            return keys::put(key, key);
+        }
+
+        int count() { return keys::count(); }
+    }
+
+    module used = inner(ints);
+
+    int count(int* key) {
+        used::put(key);
+        direct::put(key, key);
+        return used::count() * 100 + direct::count();
+    }
+}

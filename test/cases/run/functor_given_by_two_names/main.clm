@@ -1,0 +1,14 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+module lib = #include "lib";
+
+module by_file = lib::twice(coll);
+module by_name = lib::twice(lib::c);
+
+int main() {
+    int three = 3;
+    auto first = by_file::count(&three);
+    auto second = by_name::count(&three);
+    stdio::printf(c"%d %d\n", first, second);
+    return 0;
+}
