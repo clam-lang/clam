@@ -1756,6 +1756,26 @@ type Handler = void(Request* req, Response* res)*;    // named
 - A function's name used as a value is a pointer to it, and `&f` and `*f` are the same pointer, as in C.
 - A function pointer does not convert to `void*`, as in C.
 - A function type without the `*` is not a value type, as in C. It has no size and cannot be the type of a variable, parameter, member or return value. It only appears as what a function pointer points to.
+- An abstract type cannot be a function type. Code that knows only `type T;` can do what every pointer to a value allows, and a function pointer does not allow it:
+
+  ```c
+  module type Any {
+      type T;
+      T* get();
+  }
+
+  module keep(elem : Any) {
+      const elem::T* view(elem::T* p) {
+          return p;                      // a function type cannot be `const`
+      }
+
+      void* opaque(elem::T* p) {
+          return p;                      // a function pointer does not become a `void*`
+      }
+  }
+  ```
+
+  `keep` is right for every `T` that is a type of values, and it is checked once, with no `T` known. With `int(int)` for `T` both functions would be wrong. The alternative was to forbid both for every abstract type, which takes them from all code for a rare case. A module type can define the type, as `type Fn = int(int);`, or the module can make `T` the pointer, `int(int)*`. In OCaml there is no such rule, as a function is a value like any other.
 - `foo(a, b) * c;` is a declaration under the declaration-wins rule.
 
 ### Slices and strings

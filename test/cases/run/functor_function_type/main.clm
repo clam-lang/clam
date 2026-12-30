@@ -1,0 +1,21 @@
+module x = #include "x";
+
+module type Any {
+    type Key;
+    type Fn = int(Key*);
+    Fn* get();
+}
+
+module calls(elem : Any) {
+    int run(elem::Key* k) {
+        elem::Fn* f = elem::get();
+        return f(k);
+    }
+}
+
+module a = calls(x);
+
+int main() {
+    int n = 4;
+    return a::run(&n) - 4;
+}

@@ -1910,7 +1910,7 @@ and call_value st c =
           call_sized st c written callee signature
       | Optional (Pointer { pointee = Function _; _ }) as ty ->
           rejected (fun span -> Errors.optional_function span ty)
-      | Error ->
+      | Error | Pointer { pointee = Error; _ } ->
           arguments_alone st c;
           invalid (node_span c)
       | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
