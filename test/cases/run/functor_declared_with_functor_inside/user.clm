@@ -1,0 +1,6 @@
+module coll = #include "coll";
+module x = #include "x";
+module wrap(k : coll::Any) {
+    module o = coll::outer(k);
+}
+module t = wrap(x);

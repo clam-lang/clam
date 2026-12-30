@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module g(k : coll::Any) {
+    module o = coll::f(k);
+}

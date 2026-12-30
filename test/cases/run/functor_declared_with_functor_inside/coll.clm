@@ -1,0 +1,28 @@
+module x = #include "x";
+module user = #include "user";
+module outer(e : Any) {
+    module inner(f : Any) {
+        type Set = struct { int count; e::Key*? a; f::Key*? b; };
+        Set the_only = {};
+        Set* only() {
+            the_only.count++;
+            return &the_only;
+        }
+    }
+    module own = inner(e);
+    module other = inner(x);
+    int total() {
+        return own::only().count * 10
+            + other::only().count
+            + other::the_only.count;
+    }
+}
+module mine = outer(x);
+int check() {
+    mine::own::Set* a = user::t::o::own::only();
+    mine::other::Set* b = a;
+    b.count = 5;
+    if (user::t::o::total() != 62) return 1;
+    if (mine::total() != 12) return 2;
+    return a.count - 6;
+}
