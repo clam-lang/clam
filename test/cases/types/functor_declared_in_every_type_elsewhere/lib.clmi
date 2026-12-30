@@ -1,0 +1,16 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    Cell* only();
+}
+
+module type PairOf {
+    type Pair;
+    type Left;
+    Pair* pair();
+}
+
+module cell(elem : Any) : CellOf;
+module pair(left : Any, right : Any) : PairOf<Left = left::Key>;
+int check();

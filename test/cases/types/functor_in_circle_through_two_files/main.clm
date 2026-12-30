@@ -1,0 +1,6 @@
+module coll = #include "coll";
+module x = #include "x";
+module a = coll::f(x);
+module b = coll::h(x);
+
+int main() { return a::only() == nullptr && b::only() == nullptr ? 0 : 1; }

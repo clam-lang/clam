@@ -1,0 +1,50 @@
+module c = #include "<stdio.h>";
+module ints = #include "ints";
+module longs = #include "longs";
+
+module cell(e : Any) {
+    Cell the_only = {};
+    int hidden = 7;
+
+    Cell* only() {
+        the_only.count += 1;
+        return &the_only;
+    }
+}
+
+module index(k : Any) {
+    module cells = cell(k);
+    Row the_row = {};
+
+    Row* row() {
+        the_row.first = cells::only();
+        the_row.last = the_row.first!.key;
+        cells::hidden += 1;
+        return &the_row;
+    }
+}
+
+module direct = cell(ints);
+module by_index = index(ints);
+module of_longs = index(longs);
+
+int check() {
+    direct::Cell* a = by_index::row().first!;
+    by_index::cells::Cell* b = direct::only();
+    int k = 4;
+    a.key = &k;
+    by_index::Row* row = by_index::row();
+    c::printf(
+        c"%d %d %d %d\n",
+        a.count,
+        b.count,
+        *row.last!,
+        by_index::cells::hidden
+    );
+    c::printf(
+        c"%d %d\n",
+        of_longs::row().first!.count,
+        of_longs::cells::hidden + direct::hidden
+    );
+    return 0;
+}

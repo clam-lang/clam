@@ -1,0 +1,40 @@
+error: mismatched types
+    ┌─ main.clm:19:26
+ 19 │      mine::Cell* sealed = other::s::only();
+    │                           ^^^^^^^^^^^^^^^^ expected `main::cell(ints)::Cell*`, found `other::sealed(ints)::Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:20:24
+ 20 │      int sealed_count = other::s::only().count;
+    │                         ^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `sealed(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: mismatched types
+    ┌─ main.clm:21:26
+ 21 │      mine::Cell* handle = user::handle();
+    │                           ^^^^^^^^^^^^^^ expected `Cell*`, found `Handle*`
+error: the size of `Handle` is not known
+    ┌─ main.clm:22:24
+ 22 │      int handle_count = user::handle().count;
+    │                         ^^^^^^^^^^^^^^ abstract type
+    = note: only `user.clm` knows its definition
+    = help: use it behind a pointer: `Handle*`
+error: mismatched types
+    ┌─ main.clm:23:29
+ 23 │      mine::Cell* of_hidden = hidden::only();
+    │                              ^^^^^^^^^^^^^^ expected `main::cell(ints)::Cell*`, found `user::hidden(ints)::Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:24:24
+ 24 │      int hidden_count = hidden::only().count;
+    │                         ^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `hidden(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: mismatched types
+    ┌─ main.clm:25:28
+ 25 │      mine::Cell* of_shown = shown::cells::only();
+    │                             ^^^^^^^^^^^^^^^^^^^^ expected `main::cell(ints)::Cell*`, found `user::shown(ints)::cells::Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:26:23
+ 26 │      int shown_count = shown::cells::only().count;
+    │                        ^^^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `shown(ints)::cells` does not say what it is
+    = help: use it behind a pointer: `Cell*`

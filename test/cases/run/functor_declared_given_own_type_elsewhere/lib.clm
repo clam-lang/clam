@@ -1,0 +1,39 @@
+module c = #include "<stdio.h>";
+module user = #include "user";
+module handles = #include "handles";
+
+type Handle = struct { int n; };
+Handle the_handle = { 42 };
+
+Handle* handle() { return &the_handle; }
+
+module cell(e : Any) {
+    type Item = e::Key;
+    type Cell = struct { int count; Item*? item; };
+    Cell the_only = {};
+
+    Cell* only() { return &the_only; }
+
+    Item*? item() { return the_only.item; }
+
+    void set(Item* item) { the_only.item = item; }
+}
+
+module mine = cell(handles);
+
+int check() {
+    mine::Cell* cell = user::by_handles::cells::only();
+    Handle*? key = handle();
+    user::by_handles::cells::set(&key);
+    int n = (*cell.item!)!.n;
+    user::by_handles::Pair* pair = user::by_handles::fill();
+    Handle*?* item = pair.item!;
+    pair.key = item;
+    c::printf(
+        c"%d %d %d\n",
+        (*pair.item!)!.n,
+        (*pair.key!)!.n,
+        (*user::by_handles::cells::item()!)!.n + n
+    );
+    return 0;
+}

@@ -1,0 +1,9 @@
+module lib = #include "lib";
+
+module f0(k : lib::Any) {
+    module m = lib::cell(k);
+}
+
+module f1(k : lib::Any) {
+    module m = f0(k);
+}

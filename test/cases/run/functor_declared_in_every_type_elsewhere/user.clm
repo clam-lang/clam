@@ -1,0 +1,46 @@
+module lib = #include "lib";
+module ints = #include "ints";
+module longs = #include "longs";
+
+module type HasInner { module inner : lib::Any; }
+
+module nested = #include "nested";
+
+module index(key : lib::Any) {
+    module cells = lib::cell(key);
+    type Cell = cells::Cell;
+    type Row = struct { cells::Cell*? cell; Cell*?[2] both; };
+    type Getter = Cell*();
+    type Table = Row[3];
+    Row the_row = { nullptr, { nullptr, nullptr } };
+    Table*? tables = nullptr;
+
+    Cell*?* address() {
+        the_row.both[1] = cells::only();
+        return &the_row.both[1];
+    }
+
+    Row* row() {
+        the_row.cell = cells::only();
+        return &the_row;
+    }
+
+    Getter* getter() { return cells::only; }
+}
+
+module swapped(two : lib::Any, one : lib::Any) {
+    module made = lib::pair(one, two);
+    module other = lib::pair(two, one);
+}
+
+module deep(holder : HasInner) {
+    module of_inner = index(holder::inner);
+    module again(k : lib::Any) {
+        module both = swapped(k, holder::inner);
+    }
+    module own = again(ints);
+}
+
+module a = index(ints);
+module s = swapped(ints, longs);
+module d = deep(nested);

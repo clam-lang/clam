@@ -1,0 +1,19 @@
+module lib = #include "main";
+module ints = #include "ints";
+
+module sealed(key : lib::Any) : lib::CellOf {
+    module cells = lib::cell(key);
+    type Cell = cells::Cell;
+
+    Cell* only() { return cells::only(); }
+}
+
+module open(key : lib::Any) {
+    module cells = lib::cell(key);
+    type Cell = cells::Cell;
+
+    Cell* only() { return cells::only(); }
+}
+
+module s = sealed(ints);
+module o = open(ints);

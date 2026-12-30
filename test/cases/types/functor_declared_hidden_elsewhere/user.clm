@@ -1,0 +1,24 @@
+module ints = #include "ints";
+
+module sealed(key : lib::Any) : lib::CellOf {
+    module cells = lib::cell(key);
+    type Cell = cells::Cell;
+
+    Cell* only() { return cells::only(); }
+}
+
+module hidden(key : lib::Any) {
+    module cells = lib::cell(key);
+    type Cell = cells::Cell;
+
+    Cell* only() { return cells::only(); }
+}
+
+module shown(key : lib::Any) {
+    module cells = lib::cell(key);
+}
+
+module made = lib::cell(ints);
+type Handle = made::Cell;
+
+Handle* handle() { return made::only(); }

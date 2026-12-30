@@ -1,0 +1,18 @@
+error: the size of `Cell` is not known
+    ┌─ main.clm:6:17
+  6 │      int count = cell.count;
+    │                  ^^^^ abstract type
+    = note: the module type of `cell(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Pair` is not known
+    ┌─ main.clm:8:18
+  8 │      long right = pair.right;
+    │                   ^^^^ abstract type
+    = note: the module type of `pair(longs, ints)` does not say what it is
+    = help: use it behind a pointer: `Pair*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:11:16
+ 11 │      int also = row.cell!.count;
+    │                 ^^^^^^^^^ abstract type
+    = note: the module type of `cell(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`

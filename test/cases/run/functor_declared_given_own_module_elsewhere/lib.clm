@@ -1,0 +1,36 @@
+module c = #include "<stdio.h>";
+module user = #include "user";
+module ints = #include "ints";
+
+module keys = #include "ints";
+type Handle = struct { int n; };
+
+module cell(e : Any) {
+    type Item = e::Key;
+    type Later = Handle;
+    type Cell = struct { int count; Item*? item; Later later; };
+    Cell the_only = { 0, nullptr, { 5 } };
+
+    Cell* only() { return &the_only; }
+
+    Item*? item() { return the_only.item; }
+}
+
+module mine = cell(keys);
+module of_ints = cell(ints);
+
+int check() {
+    int seven = 7;
+    mine::Cell* cell = user::by_keys::cells::only();
+    cell.item = &seven;
+    int* item = user::by_keys::fill().item!;
+    Handle* later = &user::direct::only().later;
+    user::by_keys::Pair* pair = user::by_keys::fill();
+    pair.later = later;
+    of_ints::Cell* other = user::by_ints::cells::only();
+    mine::Cell* same = other;
+    other.item = item;
+    int* again = user::by_ints::fill().item!;
+    c::printf(c"%d %d %d %d\n", *item, pair.later!.n, *again, same.later.n);
+    return 0;
+}

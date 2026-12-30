@@ -1,0 +1,40 @@
+error: mismatched types
+    ┌─ main.clm:9:21
+  9 │      mine::Cell* a = theirs::cells::only();
+    │                      ^^^^^^^^^^^^^^^^^^^^^ expected `lib::cell(ints)::Cell*`, found `lib::index(ints)::cells::Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:11:13
+ 11 │      int n = b.count;
+    │              ^ abstract type
+    = note: the module type of `index(ints)::cells` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:12:13
+ 12 │      int m = mine::only().count;
+    │              ^^^^^^^^^^^^ abstract type
+    = note: the module type of `cell(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: cannot find `extra` in module `mine`
+    ┌─ main.clm:13:19
+ 13 │      int e = mine::extra + theirs::cells::extra + theirs::through::peek();
+    │                    ^^^^^ not found in `mine`
+error: cannot find `extra` in module `cells`
+    ┌─ main.clm:13:42
+ 13 │      int e = mine::extra + theirs::cells::extra + theirs::through::peek();
+    │                                           ^^^^^ not found in `cells`
+error: cannot find module `through` in module `theirs`
+    ┌─ main.clm:13:58
+ 13 │      int e = mine::extra + theirs::cells::extra + theirs::through::peek();
+    │                                                           ^^^^^^^ not found in `theirs`
+error: the size of `Cell` is not known
+    ┌─ main.clm:14:5
+ 14 │      mine::Cell by_value = *mine::only();
+    │      ^^^^^^^^^^ abstract type
+    = note: the module type of `cell(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:14:27
+ 14 │      mine::Cell by_value = *mine::only();
+    │                            ^^^^^^^^^^^^^ abstract type
+    = note: the module type of `cell(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`

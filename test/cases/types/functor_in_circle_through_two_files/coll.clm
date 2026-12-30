@@ -1,0 +1,21 @@
+module user = #include "user";
+module third = #include "third";
+module x = #include "x";
+
+module f(e : Any) {
+    module back = user::g(e);
+    type Set = struct { back::Set*? next; };
+
+    Set*? only() { return nullptr; }
+}
+
+module h(e : Any) {
+    module helper(z : Any) {
+        module back = third::wrap(z);
+    }
+
+    module made = helper(e);
+    type Set = struct { made::back::Set*? next; };
+
+    Set*? only() { return nullptr; }
+}

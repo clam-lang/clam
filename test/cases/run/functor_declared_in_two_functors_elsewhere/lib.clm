@@ -1,0 +1,24 @@
+module c = #include "<stdio.h>";
+module user = #include "user";
+module ints = #include "ints";
+
+module cell(e : Any) {
+    type Cell = struct { int count; };
+    Cell the_only = { 0 };
+
+    Cell* only() {
+        the_only.count += 1;
+        return &the_only;
+    }
+}
+
+module mine = cell(ints);
+module a = user::f1(ints);
+
+int check() {
+    mine::Cell* cell = a::m::m::only();
+    a::m::m::only();
+    mine::only();
+    c::printf(c"%d %d\n", cell.count, mine::the_only.count);
+    return 0;
+}

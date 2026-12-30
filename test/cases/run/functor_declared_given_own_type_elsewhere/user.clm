@@ -1,0 +1,16 @@
+module lib = #include "lib";
+module handles = #include "handles";
+
+module index(key : lib::Any) {
+    module cells = lib::cell(key);
+    type Pair = struct { cells::Item*? item; key::Key*? key; };
+    Pair pair = {};
+
+    Pair* fill() {
+        pair.item = cells::item();
+        pair.key = nullptr;
+        return &pair;
+    }
+}
+
+module by_handles = index(handles);
