@@ -1,0 +1,22 @@
+module plain {
+    int f() { return 1; }
+}
+
+module sealed : Any {
+    int f() { return 1; }
+}
+
+module declared {
+    int f() { return 1; }
+}
+
+module functor(a : Any) {
+    module inside {
+        int g() { return a::f(); }
+    }
+}
+
+module holds {
+    module functor(a : Any) {}
+    module applied = functor(plain);
+}

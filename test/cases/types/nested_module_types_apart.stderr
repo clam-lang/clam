@@ -1,0 +1,12 @@
+error: mismatched types
+    ┌─ nested_module_types_apart.clm:21:14
+ 21 │      return f(other) + f(own) + f(outer::a::origin);
+    │               ^^^^^ expected `nested_module_types_apart::a::Point`, found `nested_module_types_apart::b::Point`
+error: mismatched types
+    ┌─ nested_module_types_apart.clm:21:25
+ 21 │      return f(other) + f(own) + f(outer::a::origin);
+    │                          ^^^ expected `nested_module_types_apart::a::Point`, found `nested_module_types_apart::Point`
+error: mismatched types
+    ┌─ nested_module_types_apart.clm:21:34
+ 21 │      return f(other) + f(own) + f(outer::a::origin);
+    │                                   ^^^^^^^^^^^^^^^^ expected `nested_module_types_apart::a::Point`, found `nested_module_types_apart::outer::a::Point`

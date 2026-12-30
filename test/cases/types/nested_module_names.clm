@@ -1,0 +1,19 @@
+module counter {
+    int count = 0;
+}
+
+int wrong() { return count; }
+
+module early {
+    module again = late;
+}
+
+module late {
+    module itself = late;
+}
+
+module counter {
+    int other = 0;
+}
+
+int also_wrong() { return counter::other; }

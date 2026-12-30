@@ -26,6 +26,13 @@ let inside t name =
   | Application { application; path } ->
       Application { application; path = path @ [ name ] }
 
+let with_body t name =
+  match t with
+  | In_file path -> In_file (path @ [ name ])
+  | Functor _ -> inside t name
+  | Module _ | Module_type | Parameter _ | Application _ ->
+      failwith "a module that is written in neither a file nor a functor"
+
 let in_application t ~made =
   match t with
   | Functor { path; _ } -> List.fold ~init:made inside path

@@ -1,0 +1,21 @@
+type Node = struct { int value; edges::Edge*? first; };
+
+module edges {
+    type Edge = struct { Node* to; Edge*? next; };
+
+    int sum(Edge*? edge) {
+        if (edge) {
+            return total(edge.to) + edges::sum(edge.next);
+        }
+        return 0;
+    }
+}
+
+int total(Node* node) { return node.value + edges::sum(node.first); }
+
+int main() {
+    Node leaf = { 2, nullptr };
+    edges::Edge edge = { &leaf, nullptr };
+    Node root = { 1, &edge };
+    return total(&root) - 3;
+}

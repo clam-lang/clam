@@ -1,10 +1,3 @@
-error: nested modules are not implemented yet
-    ┌─ not_implemented_modules.clm:1:1
-  1 │ ╭  module nested {
-  2 │ │      int f();
-  3 │ │  }
-    │ ╰──^ 
-  4 │    module type S { int f(); }
 error: module switches are not implemented yet
     ┌─ not_implemented_modules.clm:7:1
   6 │    module applied = functor(nested);

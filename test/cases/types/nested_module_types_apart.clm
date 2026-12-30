@@ -1,0 +1,22 @@
+module a {
+    type Point = struct { int x; };
+}
+
+module b {
+    type Point = struct { int x; };
+}
+
+type Point = struct { int x; };
+
+module outer {
+    module a {
+        type Point = struct { int x; };
+        Point origin = { 0 };
+    }
+}
+
+int f(a::Point point) { return point.x; }
+
+int g(b::Point other, Point own) {
+    return f(other) + f(own) + f(outer::a::origin);
+}

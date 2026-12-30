@@ -1,0 +1,28 @@
+int limit = 3;
+
+module counter {
+    int count = 0;
+
+    bool full() { return count >= limit; }
+
+    int add() {
+        count++;
+        return twice(count);
+    }
+}
+
+module strict {
+    int limit = 1;
+
+    bool full() { return counter::count >= limit; }
+}
+
+int twice(int n) { return n * 2; }
+
+int main() {
+    int added = counter::add();
+    if (counter::full() || !strict::full()) {
+        return 1;
+    }
+    return added - 2;
+}

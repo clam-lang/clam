@@ -88,14 +88,16 @@ module Representation = struct
   (** Which bodies of structs and enums are its own, which [has_body] asks. *)
   type bodies =
     | Of_file  (** a file: all that have the id of the module *)
-    | Written_in of {
-        origin : Symbol.Body_id.origin;
-        span : Source.Span.t;
-        inherited : Symbol.Instance_id.t option;
+    | Written_in of braces
+        (** a module type that is written, or the body of a functor, which are
+            no modules *)
+    | Module_body of {
+        instance : Symbol.Instance_id.t;
+        owner : Symbol.Owner.t;
+        braces : braces;
       }
-        (** a module type that is written, or the body of a functor: those that
-            start in its span. A functor with a module type also has those that
-            its body inherits, which are of the instance [inherited]. *)
+        (** [module counter { int count = 0; }]. The [instance] is the module's
+            own, as it is a module that can be given to a functor. *)
     | Instance of {
         instance : Symbol.Instance_id.t;
         owner : Symbol.Owner.t;
@@ -105,6 +107,15 @@ module Representation = struct
         (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
             instance, which belong to [owner]. With [applied], it is what an
             application of a functor makes, or a module in that. *)
+
+  and braces = {
+    origin : Symbol.Body_id.origin;
+    span : Source.Span.t;
+    inherited : Symbol.Instance_id.t option;
+  }
+  (** What is written in braces: the bodies that start in the span. A functor
+      with a module type also has those that its body inherits, which are of the
+      instance [inherited]. *)
 
   and names =
     | Own
@@ -246,6 +257,7 @@ module Representation = struct
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
     | Parameter of { before : t; base : t; result : t }
         (** `elem : Ord` of a functor. [before] has the parameters before it. *)
+    | Module_header of { contents : t }  (** [module counter { ... }] *)
     | Functor_header of {
         functor_id : Symbol.Application.functor_;
         parameters : t;
@@ -542,7 +554,14 @@ module type Reading = sig
     owner : Symbol.Owner.t;  (** of what they declare *)
     decls : Ast.decl list;
   }
-  (** What a file declares, or a functor in its braces. *)
+  (** What a file declares, or a module or a functor in its braces:
+
+      {v
+      int limit = 3;
+      module counter {                    the names of the body: count
+          int count = 0;                    around them, the file: limit and
+      }                                       counter
+      v} *)
 
   type paired_functor = {
     path : string list;
@@ -796,6 +815,22 @@ module type Reading = sig
   (** [written_definition decl m] is for `module m = a;` in a `.clm` whose
       `.clmi` declares `m` by its module type. *)
 
+  val written_module : Ast.module_decl -> seen:t -> t -> body option
+  (** [written_module decl ~seen m] is the body of the module that [decl]
+      writes, as [module counter { ... }] does. [seen] is the names that it
+      sees: those of the file, or of the body that [decl] is in. *)
+
+  val bodies_of_file : Ast.decl list -> t -> body list
+  (** [bodies_of_file decls m] is what is defined once in the file with [decls]:
+      the file itself, and then the body of each module that is written in it,
+      at any depth, in order. The bodies of functors are not there, as what they
+      define is there once for each application. *)
+
+  val bodies_of_functor : functor_ -> t -> body list
+  (** [bodies_of_functor functor_ m] is the body of [functor_], if it has one,
+      and then that of each module that is written in it, as for
+      {!bodies_of_file}. What is in a functor in there is left out. *)
+
   val written_functor : Ast.module_decl -> seen:t -> t -> functor_ option
   (** [written_functor decl ~seen m] is the functor that [decl] declares, with
       its body, or in a `.clmi` or a module type without one. [seen] is the
@@ -804,9 +839,10 @@ module type Reading = sig
 
   val written_functors : Ast.decl list -> t -> functor_ list
   (** [written_functors decls m] is each functor that the file with [decls]
-      declares, in order, also one that a module type declares. After one come
-      those in its parameters, in its module type and in its body, at any depth.
-      One that has been reported is not there, and neither is what is in it. *)
+      declares, in order, also one in a module that is written there or in a
+      module type. After one come those in its parameters, in its module type
+      and in its body, at any depth. One that has been reported is not there,
+      and neither is what is in it. *)
 
   type application_around = {
     application_id : Symbol.Application.t;

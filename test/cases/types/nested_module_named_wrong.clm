@@ -1,0 +1,33 @@
+module a {
+    int f() { return 1; }
+    int only_here() { return 1; }
+}
+
+module hides {
+    module a {
+        int f() { return 2; }
+    }
+
+    int wrong() { return a::only_here(); }
+}
+
+module opens {
+    using a::f;
+}
+
+int not_its_own() { return opens::f(); }
+
+module twice {
+    using a::f;
+    int f() { return 1; }
+}
+
+int not_a_value() { return a; }
+
+a not_a_type;
+
+module missing {
+    module b = no_such_module;
+}
+
+int already_reported() { return missing::b::f(); }

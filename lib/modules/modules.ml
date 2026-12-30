@@ -492,13 +492,16 @@ let rec included_modules = function
       match Module_decl.form decl with
       | Some (Module_bound expr) ->
           by_module_type @ Option.to_list (included_module expr)
+      | Some (Module_with_body body) ->
+          by_module_type
+          @ List.concat_map included_modules (Module_body.decls body)
       | Some (Functor_with_body { params; body }) ->
           by_module_type
           @ List.concat_map included_by_parameter params
           @ List.concat_map included_modules (Module_body.decls body)
       | Some (Functor_declared params) ->
           by_module_type @ List.concat_map included_by_parameter params
-      | Some (Module_with_body _ | Module_declared) | None -> by_module_type)
+      | Some Module_declared | None -> by_module_type)
   | Decl_module_type decl ->
       included_by_module_type (Module_type_decl.module_type decl)
   | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
@@ -595,7 +598,12 @@ let definition_below { awaited_modules; first_named; _ } id =
 let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
     =
   let rec is_or_has = function
-    | Known (Plain ({ bodies = Instance { instance; _ }; _ } as declared)) ->
+    | Known
+        (Plain
+           ({
+              bodies = Instance { instance; _ } | Module_body { instance; _ };
+              _;
+            } as declared)) ->
         Instance_id.equal instance id
         || Names.exists (fun _ -> is_or_has) declared.modules
     | Known (Plain { bodies = Of_file | Written_in _; _ } | Functor _)
@@ -610,8 +618,9 @@ let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
    functor another one. *)
 let is_made_in_functor module_ =
   match module_.bodies with
-  | Instance { owner = Functor _; _ } -> true
-  | Instance _ | Of_file | Written_in _ -> false
+  | Instance { owner = Functor _; _ } | Module_body { owner = Functor _; _ } ->
+      true
+  | Instance _ | Module_body _ | Of_file | Written_in _ -> false
 
 (* The module that [path] names as an argument. *)
 let argument_module path st =
@@ -875,7 +884,11 @@ let application decl node st =
               (Unknown, report (applied_in ~place:"an interface" ~name at) st)
           | Module_type, _ ->
               (Unknown, report (applied_in ~place:"a module type" ~name at) st)
-          | Implementation, (In_file _ | Functor _) ->
+          | Implementation, In_file (_ :: _) ->
+              ( Unknown,
+                not_implemented at "applying a functor in a nested module is" st
+              )
+          | Implementation, (In_file [] | Functor _) ->
               apply_functor node ~at ~name applicable st
           | ( Implementation,
               (Parameter _ | Module _ | Module_type | Application _) ) ->
@@ -1214,8 +1227,11 @@ let found_again ~declared earlier now =
         && Option.equal Symbol.Application.equal
              (Symbol.Owner.application a_owner)
              (Symbol.Owner.application b_owner)
-    | Instance _, (Of_file | Written_in _)
-    | (Of_file | Written_in _), Instance _ ->
+    | Module_body { instance = a; _ }, Module_body { instance = b; _ } ->
+        Instance_id.equal a b
+    | Instance _, (Of_file | Written_in _ | Module_body _)
+    | Module_body _, (Of_file | Written_in _ | Instance _)
+    | (Of_file | Written_in _), (Instance _ | Module_body _) ->
         false
     | (Of_file | Written_in _), (Of_file | Written_in _) ->
         Module_id.equal a.id b.id
@@ -1285,7 +1301,7 @@ let leads_back_to ({ defined_as; _ } : Name_matching.definitions) ~declared
     ~implementation =
   let rec follow ~seen m =
     match m.bodies with
-    | Of_file | Written_in _ -> false
+    | Of_file | Written_in _ | Module_body _ -> false
     | Instance { instance; _ } -> (
         match declared.bodies with
         | Instance { instance = first; _ } when Instance_id.equal instance first
@@ -1940,9 +1956,13 @@ type read_body = {
    file's goes on from there.
 
      [inside]       a new module, with the file around it
+     [inside_body]  the same, for a body that belongs to [owner]. If that has
+                    the path of a module in it, this is the body of the module
      [after]        the file again, once [inner] has been read
      [contents]     what was read, without a link to the file. [Interface] puts
                     it back with [within] *)
+
+let braces span st = { origin = st.origin; span; inherited = None }
 
 let inside span st =
   let { id; next_index; written; defined_by_others; _ } = st.module_ in
@@ -1952,9 +1972,23 @@ let inside span st =
     next_index;
     written;
     defined_by_others;
-    bodies = Written_in { origin = st.origin; span; inherited = None };
+    bodies = Written_in (braces span st);
     around = Some st.module_;
   }
+
+let inside_body ~(owner : Symbol.Owner.t) span st =
+  let ({ id; next_index; _ } as contents) = inside span st in
+  match owner with
+  | Functor { path = []; _ } -> contents
+  | In_file (_ :: _) | Functor { path = _ :: _; _ } ->
+      let instance = Instance_id.make id ~index:next_index in
+      {
+        contents with
+        next_index = next_index + 1;
+        bodies = Module_body { instance; owner; braces = braces span st };
+      }
+  | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
+      failwith "a body in braces that is of neither a module nor a functor"
 
 let after inner st =
   let { next_index; written; defined_by_others; _ } = inner.module_ in
@@ -2021,7 +2055,7 @@ let awaited_modules declared_in =
                 match declared.bodies with
                 | Instance { instance; _ } ->
                     Instance_id.Map.add instance name names
-                | Of_file | Written_in _ -> names)
+                | Of_file | Written_in _ | Module_body _ -> names)
         | Known (Functor _) | Unknown | Not_implemented _ -> names)
       declared Instance_id.Map.empty
   in
@@ -2121,7 +2155,7 @@ let inherit_from inherited st =
     match st.module_.bodies with
     | Written_in written ->
         Written_in { written with inherited = instance_id inherited }
-    | (Of_file | Instance _) as bodies -> bodies
+    | (Of_file | Module_body _ | Instance _) as bodies -> bodies
   in
   let entities = Names.filter is_inherited inherited.entities in
   let module_types = inherited.module_types in
@@ -2228,7 +2262,8 @@ and module_ include_ decl st =
         (span body) )
   in
   match (Module_decl.ascription decl, Module_decl.form decl) with
-  | _, Some (Module_with_body _) -> not_implemented "nested modules are"
+  | ascription, Some (Module_with_body body) ->
+      module_with_body include_ decl ~ascription body st
   | ascription, Some (Functor_declared params) -> (
       match (st.place, declared_name (Module_decl.name decl)) with
       | Implementation, Some (name, span) ->
@@ -2251,7 +2286,9 @@ and module_ include_ decl st =
              definition) ) ->
           functor_of_interface include_ decl definition declared ~params
             ~ascription ~body st
-      | Implementation, (In_file _ | Functor _), (Some _ | None) -> (
+      | Implementation, In_file (_ :: _), (Some _ | None) ->
+          not_implemented "functors in a nested module are"
+      | Implementation, (In_file [] | Functor _), (Some _ | None) -> (
           match declared_name (Module_decl.name decl) with
           | Some (name, _) ->
               functor_ include_ decl ~name ~params ~ascription ~body st
@@ -2278,6 +2315,34 @@ and module_ include_ decl st =
       | Known base, Some (name, span) -> declare_module decl ~name ~span base st
       | _ -> (Unknown, st))
   | None, Some Module_declared | _, None -> (Unknown, st)
+
+and module_with_body include_ decl ~ascription body st =
+  let not_implemented what = (Unknown, not_implemented_node decl what st) in
+  match
+    ( st.place,
+      ascription,
+      declared_name (Module_decl.name decl),
+      span body,
+      awaited_definition decl st )
+  with
+  | Interface, _, Some (name, _), Some span, _ ->
+      (Unknown, report (module_body_in_interface name span) st)
+  | Module_type, _, Some (name, _), Some span, _ ->
+      (Unknown, report (module_body_in_module_type name span) st)
+  | Implementation, Some _, _, _, _ ->
+      not_implemented "a nested module with a module type is"
+  | Implementation, None, _, _, Some _ ->
+      not_implemented "a nested module that the interface declares is"
+  | Implementation, None, Some (name, _), Some span, None
+    when Option.is_none (functor_around st) ->
+      let owner = Symbol.Owner.with_body st.owner name in
+      let { body = contents; _ }, st =
+        read_body include_ ~owner ~ascription ~span body st
+      in
+      (Known (Plain contents), write_down decl (Module_header { contents }) st)
+  | Implementation, None, Some _, Some _, None ->
+      not_implemented "a nested module in a functor is"
+  | _, _, None, _, _ | _, _, _, None, _ -> (Unknown, st)
 
 and ascribed decl expr base implementation st =
   match
@@ -2493,7 +2558,7 @@ and body_declarations include_ ~owner ~span ~first body around =
     First_named.within ~around:around.first_named
       (First_named.of_declarations decls)
   in
-  inside span around
+  inside_body ~owner span around
   |> start ~place:Implementation ~owner ~origin:around.origin ~first_named
        ~definitions:around.definitions
   |> first |> read include_ decls

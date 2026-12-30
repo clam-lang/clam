@@ -112,6 +112,28 @@ let functor_body_in ~declared_in span =
       ]
     (Format.asprintf "functor defined in %s" place)
 
+let module_body_in_interface name span =
+  Diagnostic.error span ~label:"defined here"
+    ~notes:
+      [
+        Help
+          (Format.asprintf
+             "declare it by its module type, as `module %s : S;`, and define \
+              it in the `.clm` file"
+             name);
+      ]
+    "module defined in an interface"
+
+let module_body_in_module_type name span =
+  Diagnostic.error span ~label:"defined here"
+    ~notes:
+      [
+        Help
+          (Format.asprintf "declare it by its module type, as `module %s : S;`"
+             name);
+      ]
+    "module defined in a module type"
+
 let initializer_in ~place span =
   Diagnostic.error span ~label:"not allowed here"
     ~notes:[ Help "give the variable its value where the module defines it" ]

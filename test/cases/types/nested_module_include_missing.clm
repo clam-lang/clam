@@ -1,0 +1,7 @@
+module outer {
+    module inner {
+        module shape = #include "no_such_file";
+    }
+}
+
+int f() { return outer::inner::shape::sides(); }

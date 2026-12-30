@@ -1,5 +1,5 @@
 module nested {
-    int f();
+    int f() { return 1; }
 }
 module type S { int f(); }
 module functor(p : S) {}

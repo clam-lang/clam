@@ -1,0 +1,7 @@
+module type Outer {
+    module body {
+        int f();
+    }
+
+    int g();
+}

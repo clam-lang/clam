@@ -44,8 +44,8 @@ let pp_module ppf id =
     (C_name.replace_invalid_chars (Symbol.Module_id.name id))
     pp_hash (Symbol.Module_id.text id)
 
-(* What an application of a functor makes is in a module inside the file. The
-   number says how long the name of that module is, and as no name in Clam starts
+(* What is in a module inside the file, which can also be one that an application
+   of a functor makes, has the name of that module. The number says how long the name of that module is, and as no name in Clam starts
    with a digit, `a::b_c` and `a_b::c` have other names than each other, and than
    an `a_b_c` of the file:
 
@@ -73,12 +73,23 @@ let pp_application ppf ({ functor_; _ } as application : Symbol.Application.t) =
   Format.fprintf ppf "%a%a_" pp_inside functor_.name pp_hash
     (Symbol.Application.arguments_text application)
 
+let pp_segment ppf : Symbol.Application.segment -> unit = function
+  | Name name -> pp_inside ppf name
+  | Applied application -> pp_application ppf application
+
+(* `Tags` only numbers the structs of one name in one module, so the path to the
+   module is a part of the name:
+
+   {v
+   Cell            struct clam_main_fad58de7_Cell
+   counter::Cell   struct clam_main_fad58de7_7counter_Cell
+   v} *)
 let pp_adt_name tags ppf id =
   let { Tags.name; _ } = Tags.find id tags in
   Format.fprintf ppf "%a_%a%s" pp_module
     (Symbol.Body_id.module_id id)
-    (Format.pp_print_option pp_application)
-    (Symbol.Body_id.application id)
+    (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_segment)
+    (Symbol.Owner.segments (Symbol.Body_id.owner id))
     name
 
 let kind_text tags id =

@@ -45,9 +45,9 @@ let id m = m.id
 let pp_name ppf m =
   match m.bodies with
   | Instance { owner = Module path | Parameter path | Functor { path; _ }; _ }
-    ->
+  | Module_body { owner = In_file path | Functor { path; _ }; _ } ->
       Format.pp_print_string ppf (String.concat "::" path)
-  | Instance _ | Of_file | Written_in _ ->
+  | Instance _ | Module_body _ | Of_file | Written_in _ ->
       Format.pp_print_string ppf (Module_id.name m.id)
 
 let header_files m = m.header_files
@@ -66,12 +66,12 @@ let next_index m = m.next_index
 
 let instance_id m =
   match m.bodies with
-  | Instance { instance; _ } -> Some instance
+  | Instance { instance; _ } | Module_body { instance; _ } -> Some instance
   | Of_file | Written_in _ -> None
 
 let owner m : Symbol.Owner.t =
   match m.bodies with
-  | Instance { owner; _ } -> owner
+  | Instance { owner; _ } | Module_body { owner; _ } -> owner
   | Of_file -> In_file []
   | Written_in _ -> Module_type
 
@@ -88,7 +88,8 @@ let written_body node m =
   | Some (Body contents, _) -> Some contents
   | Some
       ( ( Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-        | Parameter _ | Functor_header _ | Applied_functor _ ),
+        | Parameter _ | Module_header _ | Functor_header _ | Applied_functor _
+          ),
         _ )
   | None ->
       None
@@ -98,7 +99,8 @@ let written_refinement node m =
   | Some (Refined { base; result }, at) -> Some { base; result; at }
   | Some
       ( ( Body _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-        | Parameter _ | Functor_header _ | Applied_functor _ ),
+        | Parameter _ | Module_header _ | Functor_header _ | Applied_functor _
+          ),
         _ )
   | None ->
       None
@@ -111,8 +113,8 @@ let written_module_with_type decl m : module_with_type option =
       Some (Named_parameter { parameter; result; at })
   | Some (Declared { base; result }, at) -> Some (Declared { base; result; at })
   | Some
-      ( ( Body _ | Refined _ | Defined _ | Parameter _ | Functor_header _
-        | Applied_functor _ ),
+      ( ( Body _ | Refined _ | Defined _ | Parameter _ | Module_header _
+        | Functor_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -127,7 +129,8 @@ let written_definition decl m =
       Some { declared; implementation; at }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
-        | Parameter _ | Functor_header _ | Applied_functor _ ),
+        | Parameter _ | Module_header _ | Functor_header _ | Applied_functor _
+          ),
         _ )
   | None ->
       None
@@ -143,10 +146,35 @@ let parameter m ~seen syntax =
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
-        | Defined _ | Functor_header _ | Applied_functor _ ),
+        | Defined _ | Module_header _ | Functor_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
+
+let written_module decl ~seen m =
+  match (Module_decl.form decl, written_at (span decl) m) with
+  | Some (Module_with_body body), Some (Module_header { contents }, _) ->
+      Some
+        {
+          names = within ~around:seen contents;
+          owner = owner contents;
+          decls = Module_body.decls body;
+        }
+  | _, (Some _ | None) -> None
+
+let rec with_modules_inside m ({ names; decls; owner = _ } as body) =
+  let written_in = function
+    | Decl_module decl -> written_module decl ~seen:names m
+    | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
+    | Decl_attr _ | Decl_using _ | Decl_module_type _ | Decl_error _ ->
+        None
+  in
+  body
+  :: (List.filter_map written_in decls
+     |> List.concat_map (with_modules_inside m))
+
+let bodies_of_file decls m =
+  { names = m; owner = In_file []; decls } |> with_modules_inside m
 
 let functor_parts decl =
   match Module_decl.form decl with
@@ -193,7 +221,7 @@ let written_functor decl ~seen m =
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
-        | Defined _ | Parameter _ | Applied_functor _ ),
+        | Defined _ | Parameter _ | Module_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -218,7 +246,9 @@ let rec functors_in ~seen decls m =
       |> Option.and_then Module_ascription.module_type
     in
     match written_functor decl ~seen m with
-    | None -> in_module_type ~seen ascription
+    | None ->
+        in_module_type ~seen ascription
+        @ Option.fold ~none:[] ~some:in_body (written_module decl ~seen m)
     | Some ({ parameters; seen_by_ascription; body; _ } as functor_) ->
         (functor_ :: List.concat_map in_parameter parameters)
         @ in_module_type ~seen:seen_by_ascription ascription
@@ -235,6 +265,9 @@ let rec functors_in ~seen decls m =
     decls
 
 let written_functors decls m = functors_in ~seen:m decls m
+
+let bodies_of_functor ({ body; _ } : functor_) m =
+  Option.fold body ~none:[] ~some:(with_modules_inside m)
 
 let entities m =
   Names.bindings m.entities
@@ -323,7 +356,8 @@ let is_made_by_functor_of_parameter m =
   match m.bodies with
   | Instance { applied = Some { application = { functor_; _ }; _ }; _ } ->
       Symbol.Application.is_of_parameter functor_
-  | Instance { applied = None; _ } | Of_file | Written_in _ -> false
+  | Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _ ->
+      false
 
 type made_by_body = Made of paired | By_functor_of_parameter of paired
 
@@ -345,7 +379,7 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
             In_file _ | Module _ | Module_type | Parameter _ | Application _;
           _;
         }
-    | Of_file | Written_in _ ->
+    | Of_file | Written_in _ | Module_body _ ->
         false
   in
   let is_made_from declared made =
@@ -355,7 +389,10 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
       ->
         of_ = made_of && not (Instance_id.equal instance made)
     | _, Instance { applied = Some { of_; _ }; _ } -> of_ = declared.bodies
-    | _, (Instance { applied = None; _ } | Of_file | Written_in _) -> false
+    | ( _,
+        (Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _)
+      ) ->
+        false
   in
   let rec pairs path contents result =
     nested_pairs path contents result
@@ -386,12 +423,14 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
 let is_name_of_parameter m =
   match m.bodies with
   | Instance { names = Of_parameter; _ } -> true
-  | Instance { names = Own; _ } | Of_file | Written_in _ -> false
+  | Instance { names = Own; _ } | Of_file | Written_in _ | Module_body _ ->
+      false
 
 let made_by_application m =
   match m.bodies with
   | Instance { applied = Some { application; _ }; _ } -> Some application
-  | Instance { applied = None; _ } | Of_file | Written_in _ -> None
+  | Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _ ->
+      None
 
 let application (application_id : Symbol.Application.t) ~contents ~around
     ~arguments ~result ~applied_again ~shown_functors ~given_functors ~at =
@@ -432,7 +471,7 @@ let shown_functors ({ result; _ } : application) = result.shown_functors
 let applied_functor : written -> application option = function
   | Applied_functor application -> Some application
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-  | Parameter _ | Functor_header _ ->
+  | Parameter _ | Module_header _ | Functor_header _ ->
       None
 
 let written_application node m =
@@ -474,22 +513,30 @@ let rec bodies_have ~module_id bodies id =
       && bodies_have ~module_id:application.functor_.module_id of_ id
   | _, _ when not (Module_id.equal module_id (Body_id.module_id id)) -> false
   | Of_file, _ -> true
-  | Written_in { origin; span; inherited = _ }, None ->
+  | ( ( Written_in { origin; span; inherited = _ }
+      | Module_body { braces = { origin; span; inherited = _ }; _ } ),
+      None ) ->
       let start = Body_id.start id in
       Body_id.place id = Top_level origin
       && span.start <= start && start < span.stop
-  | Instance { instance; _ }, Some other
-  | Written_in { inherited = Some instance; _ }, Some other ->
+  | ( ( Instance { instance; _ }
+      | Written_in { inherited = Some instance; _ }
+      | Module_body { braces = { inherited = Some instance; _ }; _ } ),
+      Some other ) ->
       Instance_id.equal instance other
-  | Written_in { inherited = None; _ }, Some _ | Instance _, None -> false
+  | ( ( Written_in { inherited = None; _ }
+      | Module_body { braces = { inherited = None; _ }; _ } ),
+      Some _ )
+  | Instance _, None ->
+      false
 
 (* The body of `outer` can have the application `inner(elem)`, where `inner` is
    written in it too. A struct of `inner` belongs to that application, though it
    is in the span of `outer`. *)
 let has_body m id =
   match (m.bodies, Body_id.application id) with
-  | Written_in _, Some _ -> false
-  | (Written_in _ | Of_file | Instance _), _ ->
+  | (Written_in _ | Module_body _), Some _ -> false
+  | (Written_in _ | Module_body _ | Of_file | Instance _), _ ->
       bodies_have ~module_id:m.id m.bodies id
 
 let instance_body m id =
@@ -498,7 +545,8 @@ let instance_body m id =
       Body_id.apply id application
   | Instance { instance; owner; applied = None; names = _ } ->
       Body_id.instantiate id instance ~owner
-  | Of_file | Written_in _ -> failwith "a module type that is not an instance"
+  | Of_file | Written_in _ | Module_body _ ->
+      failwith "a module type that is not an instance"
 
 let rec aliased m =
   match m.alias_of with None -> m | Some { module_; _ } -> aliased module_
@@ -533,7 +581,9 @@ let same_module a b =
       match (a.bodies, b.bodies) with
       | Of_file, Of_file ->
           Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c)
-      | (Of_file | Instance _ | Written_in _), _ -> false)
+      | Module_body { instance = a; _ }, Module_body { instance = b; _ } ->
+          Instance_id.equal a b
+      | (Of_file | Instance _ | Written_in _ | Module_body _), _ -> false)
   | Known (Functor a), Known (Functor b) -> same_functor a b
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
       false

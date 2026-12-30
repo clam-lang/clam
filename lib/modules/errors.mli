@@ -273,6 +273,29 @@ val functor_body_in : declared_in:asked_by -> Source.Span.t -> Diagnostic.t
     error: functor defined in an interface
     v} *)
 
+val module_body_in_interface : string -> Source.Span.t -> Diagnostic.t
+(** [module_body_in_interface name span] is for the body at [span] of the module
+    [name] in a `.clmi`.
+
+    {v
+    // main.clmi
+    module counter { int add(int n); }
+
+    error: module defined in an interface
+    v} *)
+
+val module_body_in_module_type : string -> Source.Span.t -> Diagnostic.t
+(** [module_body_in_module_type name span] is for the body at [span] of the
+    module [name] in a module type.
+
+    {v
+    module type S {
+        module counter { int add(int n); }
+    }
+
+    error: module defined in a module type
+    v} *)
+
 (** {1 Includes} *)
 
 val module_not_found : string -> Source.Span.t -> Diagnostic.t

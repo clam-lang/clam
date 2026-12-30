@@ -1,0 +1,3 @@
+module type Any { int f(); }
+
+module declared : Any;

@@ -1,0 +1,10 @@
+error: module defined in a module type
+    ┌─ nested_module_in_module_type.clm:2:17
+  1 │    module type Outer {
+  2 │        module body {
+    │ ╭──────────────────^
+  3 │ │          int f();
+  4 │ │      }
+    │ ╰──────^ defined here
+  5 │    
+    = help: declare it by its module type, as `module body : S;`

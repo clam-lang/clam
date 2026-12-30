@@ -1,0 +1,31 @@
+type Cell = struct { char only; };
+
+int count = 1;
+
+module m {
+    type Cell = struct { int first; };
+
+    int count = 2;
+
+    module inner {
+        type Cell = struct { long second; };
+
+        int count = 3;
+
+        long value(Cell cell) { return cell.second; }
+    }
+
+    int value(Cell cell) { return cell.first; }
+}
+
+int sum(Cell cell, m::Cell first, m::inner::Cell second) {
+    type Cell = struct { short local; };
+    Cell local = { 4 };
+    return (int)cell.only
+        + m::value(first)
+        + (int)m::inner::value(second)
+        + local.local
+        + count
+        + m::count
+        + m::inner::count;
+}

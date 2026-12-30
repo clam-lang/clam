@@ -214,7 +214,9 @@ let start segments module_ =
 let starts_at_parameter segments module_ =
   match start segments module_ with
   | Some { bodies = Instance { owner = Parameter [ _ ]; _ }; _ } -> true
-  | Some { bodies = Instance _ | Of_file | Written_in _; _ } | None -> false
+  | Some { bodies = Instance _ | Of_file | Written_in _ | Module_body _; _ }
+  | None ->
+      false
 
 let is_declared_there segments module_ =
   let rec follow container = function

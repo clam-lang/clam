@@ -1,0 +1,38 @@
+module a {
+    int f() { return 1; }
+}
+
+module same {
+    // The one of the file, as the new name is not there yet.
+    module a = a;
+
+    int g() { return a::f(); }
+}
+
+module other {
+    module a {
+        int f() { return 2; }
+    }
+
+    int g() { return a::f(); }
+}
+
+module opens {
+    using module a;
+
+    int g() { return f(); }
+}
+
+int f() { return 4; }
+
+using module other::a;
+
+int main() {
+    if (same::g() != 1 || same::a::f() != 1) {
+        return 1;
+    }
+    if (other::g() != 2 || opens::g() != 1 || f() != 4) {
+        return 2;
+    }
+    return 0;
+}

@@ -1,0 +1,9 @@
+extern int abs(int n);
+
+module same {
+    extern int abs(int n);
+}
+
+module different {
+    extern long abs(long n);
+}

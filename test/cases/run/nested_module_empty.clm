@@ -1,0 +1,6 @@
+module empty {}
+
+module again = empty;
+using module again;
+
+int main() { return 0; }

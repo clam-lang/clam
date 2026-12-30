@@ -1,0 +1,14 @@
+module shapes {
+    module type Shape { int sides(); }
+
+    module square {
+        int sides() { return 4; }
+        int hidden() { return 1; }
+    }
+
+    module shape : Shape = square;
+}
+
+module outside : shapes::Shape = shapes::square;
+
+int main() { return shapes::shape::sides() + outside::sides() - 8; }

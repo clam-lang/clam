@@ -469,13 +469,13 @@ let declaration st = function
   | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       ()
 
-let functor_body st ({ body; _ } : Modules.functor_) =
-  body
-  |> Option.iter (fun ({ names; decls; owner = _ } : Modules.body) ->
-      List.iter (declaration { st with module_ = names }) decls)
+let body st ({ names; decls; owner = _ } : Modules.body) =
+  List.iter (declaration { st with module_ = names }) decls
 
 let functors st decls =
-  Modules.written_functors decls st.module_ |> List.iter (functor_body st)
+  Modules.written_functors decls st.module_
+  |> List.iter (fun functor_ ->
+      Modules.bodies_of_functor functor_ st.module_ |> List.iter (body st))
 
 let start module_ =
   {
@@ -489,7 +489,7 @@ let finish st = (!(st.resolved), Diagnostics.to_list st.diagnostics)
 let run module_ file =
   let st = start module_ in
   let decls = File.decls file in
-  List.iter (declaration st) decls;
+  Modules.bodies_of_file decls module_ |> List.iter (body st);
   functors st decls;
   finish st
 
