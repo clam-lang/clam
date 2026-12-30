@@ -61,6 +61,11 @@ let ask t module_id =
       index_applications t realized
   | None -> raise (Failed (Not_available module_id))
 
+let of_what_was_read t = { t with implementation = Fun.const None }
+
+let application t instance_id =
+  Instance_id.Map.find_opt instance_id t.known.applications
+
 (* The next step from something of [module_id], or [None] at the end. Every part
    of a module that was given a module type stands for something, which its
    implementation says if its interface does not. A parameter of a functor stands

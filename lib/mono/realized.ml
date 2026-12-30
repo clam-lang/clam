@@ -44,6 +44,9 @@ type application = {
   made : Symbol.t Symbol.Map.t;
       (** the function or variable that it makes for each that the functor
           shows: `a::holds` for the `holds` of `cell` *)
+  abstract_types : Symbol.t list;
+      (** the types that the functor shows with no definition, by their names in
+          the functor *)
 }
 (** An application of a functor, as `module a = cell(int_ord);`. What the names
     of `a` stand for is found from what those of `cell` do. *)

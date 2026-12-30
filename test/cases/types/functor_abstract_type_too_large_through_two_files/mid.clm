@@ -1,0 +1,2 @@
+module deeper = #include "deeper";
+module a = deeper::a;

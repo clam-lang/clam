@@ -1,0 +1,3 @@
+module user = #include "user";
+
+int main() { return user::get() == nullptr ? 0 : 1; }

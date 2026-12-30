@@ -1,0 +1,3 @@
+module mid = #include "mid";
+
+int main() { return mid::a::none() == nullptr ? 0 : 1; }

@@ -1,0 +1,6 @@
+// What is wrong in a function of another file is not said here.
+module user = #include "user";
+module warn = #include "warn";
+module bad = #include "bad";
+
+int main() { return user::get() == nullptr ? bad::broken() : warn::warned(); }

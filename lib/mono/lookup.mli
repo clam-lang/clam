@@ -54,6 +54,14 @@ val create :
     [implementation] for another module than [own], at most once for each, when
     a name of a module in it is not in [realized]. *)
 
+val of_what_was_read : t -> t
+(** [of_what_was_read t] knows what [t] knows now, and asks for no other
+    implementation. {!Not_available} is raised where [t] would ask for one. *)
+
+val application : t -> Symbol.Instance_id.t -> Realized.application option
+(** [application t instance_id] is the application that makes the module
+    [instance_id], in any module that was read. *)
+
 type global = {
   global : Core.global;
   header : C_include.entity option;  (** the one that has it, if it is C's *)

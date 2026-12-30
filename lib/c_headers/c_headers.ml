@@ -60,6 +60,8 @@ type t = {
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
+  mutable struct_headers : Symbol.Header_id.t Body_id.Map.t;
+      (** the header that each struct with a body is defined in *)
   mutable imported : imported C_include.Map.t;
       (** for each list of headers, as they were written *)
   mutable modules : (Path.t list * imported) Header_lists.t;
@@ -88,6 +90,7 @@ let create ~project_root =
     interface = Interface.empty;
     files = [];
     places = Symbol.Map.empty;
+    struct_headers = Body_id.Map.empty;
     imported = C_include.Map.empty;
     modules = Header_lists.empty;
     compiled_wrote = C_include.Map.empty;
@@ -97,6 +100,7 @@ let create ~project_root =
 let types t = t.interface
 let files t = List.sort_uniq Path.compare t.files
 let places t = t.places
+let header_of_struct t id = Body_id.Map.find_opt id t.struct_headers
 
 (* One import *)
 
@@ -361,11 +365,20 @@ let rec record_key import cursor : Key.t =
       let file = Option.map (same_for_every_path import.shared) file in
       Untagged { file; offset; name = written_name cursor }
 
+let header_of { shared; headers; _ } cursor =
+  (Clang.place cursor).file |> Option.map (header_id shared headers)
+
 (* The header that a message about a struct can name. One with a tag is the same
    type in every header. *)
-let naming_header { shared; headers; _ } cursor =
-  if has_tag cursor then None
-  else (Clang.place cursor).file |> Option.map (header_id shared headers)
+let naming_header import cursor =
+  if has_tag cursor then None else header_of import cursor
+
+(* The first definition counts, as in [record_place]. *)
+let record_header ({ shared; _ } as import) id definition =
+  if not (Body_id.Map.mem id shared.struct_headers) then
+    header_of import definition
+    |> Option.iter (fun header ->
+        shared.struct_headers <- Body_id.Map.add id header shared.struct_headers)
 
 let same_bits (a : Ty.bits) (b : Ty.bits) =
   a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
@@ -460,6 +473,7 @@ and record import cursor : Ty.t =
     complete cursor
     |> Option.iter (fun members ->
         import.structs <- Body_id.Set.add id import.structs;
+        record_header import id definition;
         define import id (Clang.kind definition) members);
   match Clang.kind definition with Union -> Union id | _ -> Struct id
 

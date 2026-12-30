@@ -1232,6 +1232,16 @@ let made_values pairs =
   in
   List.concat_map in_pair pairs |> Symbol.Map.of_list
 
+let abstract_types types pairs =
+  let in_pair ({ declared; _ } : Modules.paired) =
+    Modules.entities declared
+    |> List.filter_map (fun ({ symbol; kind; _ } : Modules.entity) ->
+        match kind with
+        | Type when stays_abstract symbol (settled types symbol) -> Some symbol
+        | Type | Function | Variable | Constant -> None)
+  in
+  List.concat_map in_pair pairs
+
 let applied types known ~incomplete ~symbol_of
     ({ application_id; result; pairs; at; _ } as application :
       Modules.application) : application =
@@ -1246,6 +1256,7 @@ let applied types known ~incomplete ~symbol_of
         at;
         arguments = check_arguments types known ~incomplete application;
         made = made_values pairs;
+        abstract_types = abstract_types types pairs;
       }
 
 (* Adds what the types that another file made with a module of this file's interface

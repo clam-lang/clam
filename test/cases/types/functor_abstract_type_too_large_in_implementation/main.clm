@@ -1,0 +1,6 @@
+module lib = #include "lib";
+
+int main() {
+    lib::a::Cell*? none = nullptr;
+    return none == nullptr ? 0 : 1;
+}

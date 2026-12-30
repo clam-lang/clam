@@ -2,12 +2,12 @@ module Diagnostic = Source.Diagnostic
 
 type reason = Elements of Layout.t | Members of Layout.t
 
+let limit : Diagnostic.note =
+  Note
+    "a type must be smaller than 2^60 bytes, as some C compilers accept \
+     nothing larger"
+
 let error ~label ~notes span =
-  let limit : Diagnostic.note =
-    Note
-      "a type must be smaller than 2^60 bytes, as some C compilers accept \
-       nothing larger"
-  in
   Diagnostic.error span ~label ~notes:(notes @ [ limit ]) "type is too large"
 
 let too_many_elements = error ~label:"too many elements" ~notes:[]
@@ -15,6 +15,24 @@ let too_many_elements = error ~label:"too many elements" ~notes:[]
 let largest_member ({ size; _ } : Layout.t) =
   error ~notes:[]
     ~label:(Format.asprintf "the largest member, of %a bytes" Z.pp_print size)
+
+type header_struct = { name : string option; header : string }
+
+let member_of { name; header } =
+  let struct_ =
+    match name with
+    | Some name -> Format.asprintf "`%s`" name
+    | None -> "an unnamed struct"
+  in
+  Diagnostic.Note
+    (Format.asprintf "it is the type of a member of %s in `%s`" struct_ header)
+
+let used_by_file ?in_struct pp ty =
+  let type_ = Diagnostic.Note (Format.asprintf "the type is `%a`" pp ty) in
+  let struct_ = Option.map member_of in_struct |> Option.to_list in
+  Diagnostic.file_error
+    ~notes:((type_ :: struct_) @ [ limit ])
+    "this module uses a type that is too large"
 
 let made_by_application ?only_in_code_of pp ty reason =
   let why, part, ({ size; _ } : Layout.t) =

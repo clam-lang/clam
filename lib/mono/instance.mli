@@ -36,16 +36,33 @@
     `int_ord::compare` can stand for something else again, if `int_ord` was
     given a module type. {!Lookup} follows it to the end. *)
 
+type abstract_type = {
+  ty : Core.ty;
+  adts : Core.adt Symbol.Body_id.Map.t;  (** the structs that [ty] uses *)
+}
+(** What a type is that the functor shows with no definition. With `cell :
+    CellOf`, where `CellOf` has `type Cell;`, that is the `Cell` of `a`, and the
+    struct that it is. *)
+
+type t = {
+  code : Core.t;  (** It has only the structs that it uses. *)
+  abstract_types : abstract_type list;
+      (** These can be types that the code does not use, but another module can:
+          `a::Cell*? none = nullptr;`. *)
+}
+
 val make :
-  Lookup.t ->
-  Realized.application ->
-  symbols:Symbol.Supply.t ->
-  Core.t ->
-  Core.t
-(** [make lookup application ~symbols body] is the Core of [body], a functor's,
-    for [application]. It has only the structs that it uses.
+  Lookup.t -> Realized.application -> symbols:Symbol.Supply.t -> Core.t -> t
+(** [make lookup application ~symbols body] is what [application] makes from the
+    Core [body] of its functor.
 
     A function or a variable that the functor shows gets the symbol that the
     module with the application has for it. Any other gets a new one from
     [symbols]: one that the module type of the functor does not list, and the
     elements of [int[] all = { 4, 5 };], which have no name in the source. *)
+
+val known_abstract_types :
+  Lookup.t -> Realized.application -> abstract_type list
+(** [known_abstract_types lookup application] is the [abstract_types] of
+    [application], without those that depend on a `.clm` that was not read. It
+    reads nothing, so it cannot fail. *)

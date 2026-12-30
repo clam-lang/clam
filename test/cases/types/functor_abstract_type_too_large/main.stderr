@@ -1,0 +1,28 @@
+error: type is too large
+    ┌─ main.clm:38:13
+ 38 │  module a1 = in_struct(bytes);
+    │              ^^^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `in_struct` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:39:13
+ 39 │  module a2 = in_array(bytes);
+    │              ^^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `in_array` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:40:13
+ 40 │  module a3 = behind_pointer(bytes);
+    │              ^^^^^^^^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `behind_pointer` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:41:13
+ 41 │  module a4 = used(bytes);
+    │              ^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `used` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

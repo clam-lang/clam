@@ -214,6 +214,13 @@ val places : t -> places Symbol.Map.t
     to go to. If a macro of the header writes the declaration, that is where the
     macro is used. *)
 
+val header_of_struct : t -> Symbol.Body_id.t -> Symbol.Header_id.t option
+(** [header_of_struct t id] is the header that has the definition of [id], a
+    struct or a union. If several have it, that is the first one that was read.
+    It is [None] for a struct of Clam, and for one whose members are not known.
+    {!Symbol.Body_id.file} is not enough for a message about the definition: a
+    struct with a tag is one type for all headers, so it names none there. *)
+
 val types : t -> Interface.t
 (** [types t] is the types of everything in the modules given so far, and the
     values of the constants. A {!Modules.t} only has the names. *)

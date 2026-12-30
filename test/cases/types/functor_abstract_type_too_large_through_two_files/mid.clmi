@@ -1,0 +1,5 @@
+module type CellOf {
+    type Cell;
+    Cell*? none();
+}
+module a : CellOf;

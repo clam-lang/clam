@@ -1,0 +1,5 @@
+module bytes = #include "bytes";
+module many = #include "many";
+module a = many::many(bytes);
+
+a::Cell*? get() { return a::none(); }

@@ -1,5 +1,6 @@
 open Core
 module Realized = Realized
+module Instance = Instance
 module Body_id = Symbol.Body_id
 
 type error = Lookup.error =
@@ -41,7 +42,12 @@ let core lookup (core : Core.t) =
     core
 
 type application = { instance_id : Symbol.Instance_id.t; body : Core.t }
-type monomorphised = { program : Core.t; instances : Core.t list }
+
+type monomorphised = {
+  program : Core.t;
+  instances : Instance.t list;
+  known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
+}
 
 let instance lookup ({ applications; _ } : Realized.t) ~symbols
     { instance_id; body } =
@@ -57,6 +63,10 @@ let run realized ~implementation ~own ~symbols ~applications program =
     {
       program = core lookup program;
       instances = List.map (instance lookup realized ~symbols) applications;
+      known_abstract_types =
+        (fun instance_id ->
+          Lookup.application lookup instance_id
+          |> Option.fold ~none:[] ~some:(Instance.known_abstract_types lookup));
     }
   with
   | monomorphised -> Ok monomorphised

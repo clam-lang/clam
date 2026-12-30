@@ -21,10 +21,13 @@
     there is only the `int()` of `none`, as the interface of a functor does not
     say what is in its functions. The array is there once [Mono.Instance] has
     made the code of `large`, and that is what the driver gives to {!too_large}.
-*)
+
+    The interface does not say either what an abstract type of `large` is. The
+    code need not use it, so the driver gives these types too. *)
 
 type too_large = { ty : Core.ty; reason : Size_errors.reason }
 
-val too_large : Core.t -> too_large list
-(** [too_large core] is each type in the module [core] that is too large, once.
-    A type that has another one of these in it by value is not among them. *)
+val too_large : ?also:Core.ty list -> Core.t -> too_large list
+(** [too_large ~also core] is each type in the module [core] or in [also] that
+    is too large, once. [core] has the structs of [also] among its [adts]. A
+    type that has another one of these in it by value is not among them. *)

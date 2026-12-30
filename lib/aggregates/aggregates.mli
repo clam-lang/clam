@@ -41,6 +41,12 @@ type t =
   | Slice of Core.slot
       (** a struct of a pointer to such a place and a length *)
 
-val in_definition_order : Core.t -> t list
+val in_definition_order : ?also:Core.ty list -> Core.t -> t list
 (** [in_definition_order core] is every such type in the module [core], once,
-    each after the ones it has in it by value. *)
+    each after the ones it has in it by value. The types in [also] are added to
+    those that [core] names. *)
+
+val having_member : Core.ty -> Core.t -> Symbol.Body_id.t list
+(** [having_member ty core] is each struct, union and enum union in [core] with
+    a member that has the type [ty], as {!in_definition_order} gives it. For
+    `Line[2]` above it is `Path`. *)

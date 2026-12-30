@@ -137,7 +137,7 @@ end)
    one struct in C. *)
 type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 
-let in_definition_order ({ adts; _ } as core) =
+let in_definition_order ?(also = []) ({ adts; _ } as core) =
   let rec by_value progress held =
     let ty = Core_type.drop_outer_restrict held in
     match ty with
@@ -172,6 +172,15 @@ let in_definition_order ({ adts; _ } as core) =
         all progress ty
   in
   let { defined; _ } =
-    written core |> List.fold ~init:{ seen = Types.empty; defined = [] } all
+    written core @ also
+    |> List.fold ~init:{ seen = Types.empty; defined = [] } all
   in
   List.rev defined
+
+let having_member ty ({ adts; _ } : Core.t) =
+  let is_the_type member =
+    Stdlib.compare (Core_type.drop_outer_restrict member) ty = 0
+  in
+  Body_id.Map.bindings adts
+  |> List.filter_map (fun (id, adt) ->
+      if List.exists is_the_type (members_of adt) then Some id else None)
