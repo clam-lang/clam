@@ -1,0 +1,13 @@
+// `deep::same` is `t`, and that is `u`, only because `deep` is wrong. So nothing is
+// said of `u`, which is defined below `made`.
+module one = #include "one";
+module a = #include "a";
+
+module wrap(elem : Shape) {
+    module inner = elem;
+}
+
+module deep = a::main::deep;
+module t = a::main::u;
+module made = wrap(deep::same);
+module u = one;
