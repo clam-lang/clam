@@ -13,7 +13,9 @@
      stages/resolve   and the names and the types of what is declared
      stages/check     and the types in functions
      stages/lower     and Core, with `Mono`
-     stages/compile   and the C, with what clang says about it
+     stages/print     and the text of Core, as `--emit-core` prints it
+     stages/compile   and the C, with what clang says about it, but no text of
+                      Core
 
    `scaling` compiles programs with more and more of one construct, to find a
    cost that grows faster than the program:
@@ -83,6 +85,19 @@ let analyse () =
   |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->
       { diagnostics; has_output = true })
 
+let print_core () =
+  let print core =
+    ignore (Sys.opaque_identity (Format.asprintf "%a" Core_text.pp core))
+  in
+  Driver.lower options main
+  |> Result.map (fun outcome ->
+      Option.iter
+        (fun ({ core; functors; files = _ } : Driver.lowered) ->
+          print core;
+          Option.iter print functors)
+        outcome.Driver.output;
+      render_outcome outcome)
+
 (* Writes the files of a program to a directory of its own in [directory], and
    gives that. *)
 let write_program directory name (program : Programs.t) =
@@ -103,6 +118,7 @@ let stages directory size =
     stage "resolve" (up_to Driver.resolve);
     stage "check" analyse;
     stage "lower" (up_to Driver.lower);
+    stage "print" print_core;
     stage "compile" compile;
   ]
 
