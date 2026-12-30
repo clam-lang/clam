@@ -11,7 +11,7 @@ type found = Same_parts | Type of Ty.slot | Missing of part
 
 let is_parameter : Symbol.Owner.t -> bool = function
   | Parameter _ -> true
-  | File | Module _ | Module_type | Functor _ | Application _ -> false
+  | In_file _ | Module _ | Module_type | Functor _ | Application _ -> false
 
 (* What [ty] is itself, and not what is in it: nothing for a `Key*`. *)
 let part_of (ty : Ty.t) =

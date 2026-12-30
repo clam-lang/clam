@@ -104,7 +104,7 @@ let rec next : type a.
  fun t module_id owner find ->
   match (find t.known, owner) with
   | (Some _ as next), _ -> next
-  | None, (File | Module_type) -> None
+  | None, (In_file _ | Module_type) -> None
   | None, (Parameter _ | Functor { path = []; _ })
     when Ids.mem module_id t.asked
          || not (Ids.mem module_id t.known.declare_functors) ->
@@ -346,7 +346,7 @@ let rec in_made_module t made symbol =
 
 and find_in_made_module t made symbol =
   match (Symbol.owner symbol, Symbols.find_opt symbol t.made) with
-  | (File | Module _ | Module_type | Application _), _ ->
+  | (In_file _ | Module _ | Module_type | Application _), _ ->
       Is (Clam_symbol symbol)
   | Parameter _, _ -> (
       match in_or_around (fun made -> argument t made symbol) made with
@@ -520,7 +520,7 @@ and shown_by t ({ written; _ } as made) =
 let hidden_name { instance_id; owner = made; _ } symbol =
   let owner : Symbol.Owner.t =
     match Symbol.owner symbol with
-    | File -> made
+    | In_file _ -> made
     | (Module _ | Module_type | Parameter _ | Functor _ | Application _) as
       owner ->
         Symbol.Owner.in_application owner ~made
@@ -599,7 +599,7 @@ let rec body_from t ~seen id =
    application. *)
 and body_in_application t ~seen application_id id =
   match Body_id.owner id with
-  | File | Module _ | Module_type -> body_from t ~seen id
+  | In_file _ | Module _ | Module_type -> body_from t ~seen id
   | Application _ | Parameter _ ->
       body_from t ~seen ((step_inside t application_id).body id)
   | Functor { functor_; _ } when Symbol.Application.is_of_parameter functor_ ->
@@ -649,7 +649,7 @@ let rec mapper_from t ~seen : Core_map.mapper =
    application. *)
 and type_in_application t ~seen application_id symbol =
   match Symbol.owner symbol with
-  | File | Module _ | Module_type -> (mapper_from t ~seen).abstract symbol
+  | In_file _ | Module _ | Module_type -> (mapper_from t ~seen).abstract symbol
   | Application _ | Parameter _ ->
       (step_inside t application_id).abstract symbol
       |> Core_map.ty (mapper_from t ~seen)

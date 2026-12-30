@@ -72,7 +72,7 @@ let instance_id m =
 let owner m : Symbol.Owner.t =
   match m.bodies with
   | Instance { owner; _ } -> owner
-  | Of_file -> File
+  | Of_file -> In_file []
   | Written_in _ -> Module_type
 
 (* What was made of the declaration at [span], and that span. Each function
@@ -295,7 +295,7 @@ let paired_functors ({ path; declared; other } : paired) =
 let parameter_name module_ =
   match owner module_ with
   | Parameter path -> String.concat "::" path
-  | File | Module _ | Module_type | Functor _ | Application _ ->
+  | In_file _ | Module _ | Module_type | Functor _ | Application _ ->
       failwith "a parameter that is not one"
 
 let pair_parameters ({ path; declared; other } : paired_functor) =
@@ -340,7 +340,8 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
         Symbol.Application.equal_functors functor_ of_
     | Instance
         {
-          owner = File | Module _ | Module_type | Parameter _ | Application _;
+          owner =
+            In_file _ | Module _ | Module_type | Parameter _ | Application _;
           _;
         }
     | Of_file | Written_in _ ->

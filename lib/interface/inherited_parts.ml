@@ -50,7 +50,7 @@ let iter_missing known ~of_definition ~missing slot =
         (fun id ->
           (match Body_id.owner id with
           | Module_type | Functor _ -> members id
-          | File | Module _ | Parameter _ | Application _ -> ());
+          | In_file _ | Module _ | Parameter _ | Application _ -> ());
           id);
     }
   and members id =

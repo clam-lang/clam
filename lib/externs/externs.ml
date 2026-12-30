@@ -23,8 +23,9 @@ let stands_for_another id =
   | Functor { path = _ :: _; _ }
   | Application { path = _ :: _; _ } ->
       true
-  | File | Module_type | Functor { path = []; _ } | Application { path = []; _ }
-    ->
+  | In_file _ | Module_type
+  | Functor { path = []; _ }
+  | Application { path = []; _ } ->
       false
 
 let same_body a b =

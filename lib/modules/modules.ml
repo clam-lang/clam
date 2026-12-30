@@ -134,7 +134,8 @@ let complete name (entity : entity) =
 let declared_by st : declared_by =
   match st.owner with
   | Functor _ -> Module_type_of_functor
-  | File | Module _ | Module_type | Parameter _ | Application _ -> Interface
+  | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
+      Interface
 
 (* A function or a variable is complete in an interface only if it is
    `extern`. *)
@@ -280,7 +281,7 @@ let extern_in_functor decl ~extern st =
   match (extern, st.owner, span decl) with
   | true, Functor _, Some span -> report (extern_in_functor span) st
   | true, Functor _, None
-  | true, (File | Module _ | Module_type | Parameter _ | Application _), _
+  | true, (In_file _ | Module _ | Module_type | Parameter _ | Application _), _
   | false, _, _ ->
       st
 
@@ -870,7 +871,7 @@ let application decl node st =
               (Unknown, report (applied_in ~place:"an interface" ~name at) st)
           | Module_type, _ ->
               (Unknown, report (applied_in ~place:"a module type" ~name at) st)
-          | Implementation, (File | Functor _) ->
+          | Implementation, (In_file _ | Functor _) ->
               apply_functor node ~at ~name applicable st
           | ( Implementation,
               (Parameter _ | Module _ | Module_type | Application _) ) ->
@@ -1098,7 +1099,8 @@ let bound_to_path decl path (entry, st) =
     match st.owner with
     | Module_type ->
         named_alias module_ ~start:(Path_lookup.start segments st.module_) st
-    | File | Module _ | Functor _ | Parameter _ | Application _ -> (entry, st)
+    | In_file _ | Module _ | Functor _ | Parameter _ | Application _ ->
+        (entry, st)
   in
   match (entry, declared_name (Module_decl.name decl), span path) with
   | ( Known
@@ -1115,7 +1117,7 @@ let bound_to_path decl path (entry, st) =
       | Module_type when Path_lookup.starts_at_parameter segments st.module_ ->
           alias_in_module_type path ~name ~at module_ st
       | Functor _ | Module_type -> alias_in_scope module_ st
-      | File | Module _ | Parameter _ | Application _ ->
+      | In_file _ | Module _ | Parameter _ | Application _ ->
           failwith "a parameter that is named outside its functor")
   | Known (Plain module_), _, _ -> alias_in_scope module_ st
   | (Known (Functor _) | Unknown | Not_implemented _), _, _ -> (entry, st)
@@ -1187,7 +1189,7 @@ let leave_undefined name awaited ~found st =
       st
       |> bind_unknown_modules
            (Names.add name awaited.declared_as awaited.aliases)
-  | File | Module _ | Module_type | Parameter _ | Application _ ->
+  | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
       let undefined_modules =
         String.Set.add name st.module_.undefined_modules
       in
@@ -1556,7 +1558,7 @@ let define_functor { name; span; awaited } ~declared decl entry st =
   | Known (Functor _), _, Functor _ -> bind st
   | ( Known (Functor found),
       form,
-      (File | Module _ | Module_type | Parameter _ | Application _) ) -> (
+      (In_file _ | Module _ | Module_type | Parameter _ | Application _) ) -> (
       let at =
         match form with
         | Some (Module_bound expr) -> module_expr_span expr
@@ -2239,13 +2241,13 @@ and module_ include_ decl st =
           _ ) ->
           failwith "a functor in neither a file nor a functor"
       | ( Implementation,
-          File,
+          In_file _,
           Some
             ({ awaited = { declared_as = Known (Functor declared); _ }; _ } as
              definition) ) ->
           functor_of_interface include_ decl definition declared ~params
             ~ascription ~body st
-      | Implementation, (File | Functor _), (Some _ | None) -> (
+      | Implementation, (In_file _ | Functor _), (Some _ | None) -> (
           match declared_name (Module_decl.name decl) with
           | Some (name, _) ->
               functor_ include_ decl ~name ~params ~ascription ~body st
@@ -2590,7 +2592,7 @@ let result st = (st.module_, List.rev st.diagnostics)
 
 let of_interface id ~include_ file =
   let decls = File.decls file in
-  declarations include_ ~place:Interface ~owner:File ~origin:Interface
+  declarations include_ ~place:Interface ~owner:(In_file []) ~origin:Interface
     ~first_named:(First_named.of_declarations decls)
     ~definitions:Name_matching.nothing_declared (empty id) decls
   |> result
@@ -2606,7 +2608,7 @@ let of_implementation id ~interface ~include_ file =
   let decls = File.decls file in
   let interface = Option.value interface ~default:(empty id) in
   let before =
-    start ~place:Implementation ~owner:File ~origin:Implementation
+    start ~place:Implementation ~owner:(In_file []) ~origin:Implementation
       ~first_named:(First_named.of_declarations decls)
       ~definitions:Name_matching.nothing_declared
       {

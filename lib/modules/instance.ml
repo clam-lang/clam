@@ -86,7 +86,7 @@ type aliases =
 let aliases_with_owner : Symbol.Owner.t -> aliases = function
   | Module_type -> Another_name
   | Parameter _ -> Own_module
-  | File | Module _ | Functor _ | Application _ -> Same_module
+  | In_file _ | Module _ | Functor _ | Application _ -> Same_module
 
 (* What [functor_] has become. The `a::inner` and `b::inner` of two applications are
    one declaration, and are not in there: what they become is worked out from
@@ -254,7 +254,7 @@ let rec follow becomes ({ module_; start } : alias) =
 let shares_modules module_ =
   match module_.bodies with
   | Of_file
-  | Instance { owner = File | Module _ | Functor _ | Application _; _ } ->
+  | Instance { owner = In_file _ | Module _ | Functor _ | Application _; _ } ->
       true
   | Instance { owner = Parameter _ | Module_type; _ } | Written_in _ -> false
 
@@ -822,7 +822,7 @@ and declare_functor made functor_ ~id ~inside_of =
   let inside =
     match inside_of with
     | Functor { path; _ } -> path
-    | File | Module _ | Module_type | Parameter _ | Application _ ->
+    | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
         Symbol.Owner.path inside_of
   in
   let place : Symbol.Application.functor_place =
@@ -831,13 +831,14 @@ and declare_functor made functor_ ~id ~inside_of =
     | Functor { functor_; _ } when Symbol.Application.is_of_parameter functor_
       ->
         Declared_in_parameter { index; inside }
-    | File | Module _ | Module_type | Functor _ | Application _ ->
+    | In_file _ | Module _ | Module_type | Functor _ | Application _ ->
         Declared_in_instance { index; inside }
   in
   let written_in : Symbol.Application.written_in =
     match inside_of with
     | Functor { functor_; _ } -> Body_of functor_
-    | File | Module _ | Module_type | Parameter _ | Application _ -> File_top
+    | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
+        File_top
   in
   ( ({ functor_ with module_id = id; place; written_in }
       : Symbol.Application.functor_),
@@ -1092,7 +1093,8 @@ and apply ?made_as contents ~around ~arguments ~application ~at ~id ~owner
       made_in =
         (match (owner : Symbol.Owner.t) with
         | Functor { functor_; _ } -> Some functor_
-        | File | Module _ | Module_type | Parameter _ | Application _ -> None);
+        | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
+            None);
       arguments;
       around;
     }
