@@ -1,0 +1,13 @@
+module coll = #include "coll";
+module empty = #include "empty";
+
+module twice(elem : coll::types::Any) : coll::types::Log {
+    module log = coll::log(elem);
+
+    void add() {
+        log::add();
+        log::add();
+    }
+}
+
+module log = twice(empty);

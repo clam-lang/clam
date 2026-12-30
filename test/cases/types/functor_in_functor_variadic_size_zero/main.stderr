@@ -1,0 +1,7 @@
+error: cannot pass `coll::log(empty)::Entry` to a variadic function
+    ┌─ main.clm:13:14
+ 13 │  module log = twice(empty);
+    │               ^^^^^^^^^^^^ makes `coll::log(empty)::Entry`, which has size 0
+    = note: the code of `log` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = note: `main::twice` applies `coll::log`
