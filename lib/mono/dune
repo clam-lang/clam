@@ -2,4 +2,13 @@
  (name mono)
  (flags
   (:standard -open Stdx))
- (libraries fs symbol core core_map core_type used_adts c_include stdx))
+ (libraries
+  fs
+  symbol
+  nested_applications
+  core
+  core_map
+  core_type
+  used_adts
+  c_include
+  stdx))
