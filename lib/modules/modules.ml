@@ -662,16 +662,27 @@ let argument_module path st =
               | _ -> (Unknown, st))))
 
 (* Whether something is not known of [given] that its parameter, a [wanted], has as
-   a module, as after `module inner = no_such_module;` in a file that is given for
-   `{ module inner : Shape; }`. The mistake is reported there. *)
+   a module or a functor. The mistake is reported where [given] is written, as for
+   these two:
+
+     wanted                       given
+     module inner : Shape;        module inner = no_such_module;
+     module f(e : Any) : Shape;   module f(e : no_such::Any) { ... } *)
 let rec has_unknown_module ~(wanted : t) given =
   wanted.undefined_modules
   |> String.Set.exists (fun name ->
       match (find_module name wanted, find_module name given) with
       | Some (Known (Plain wanted)), Some (Known (Plain given)) ->
           has_unknown_module ~wanted given
-      | Some (Known (Plain _)), Some (Unknown | Not_implemented _) -> true
+      | Some (Known (Functor wanted)), Some (Known (Functor given)) ->
+          has_reported_parameter wanted
+          || has_reported_parameter given
+          || has_unknown_module ~wanted:wanted.makes given.makes
+      | Some (Known _), Some (Unknown | Not_implemented _) -> true
       | _, _ -> false)
+
+and has_reported_parameter { takes; _ } =
+  List.exists (function Reported -> true | Module_of _ -> false) takes
 
 (* Compares the arguments with the module types of the parameters, one after the
    other, as in

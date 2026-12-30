@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+
+module app(s : sigs::Deep, e : sigs::Any) {
+    module m = s::outer(e);
+    module r = m::inner(e);
+
+    type Key = e::Key;
+
+    int depth() { return r::depth() + 1; }
+}

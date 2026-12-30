@@ -1,0 +1,3 @@
+module f(e : missing::Any) {
+    int get() { return 1; }
+}
