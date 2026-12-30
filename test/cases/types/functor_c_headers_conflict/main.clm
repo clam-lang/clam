@@ -1,0 +1,8 @@
+module u = #include "u";
+module t = #include "t";
+module one = #include "one";
+module a = u::u(one);
+module b = u::u(one);
+module c = t::t(one);
+
+int main() { return a::g() + b::g() + c::g(); }

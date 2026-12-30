@@ -47,6 +47,10 @@ val symbol : t -> Symbol.t -> Symbol.t option
     `shape::Point` for `s::Point`. It is [None] for what is not of a declared
     module. *)
 
+val arguments : t -> Symbol.Application.argument Symbol.Instance_id.Map.t
+(** [arguments t] is what each declared module is as the argument of a functor:
+    `shape` for `s`. *)
+
 val applied_symbol : t -> Symbol.t -> Symbol.t
 (** [applied_symbol t symbol] is [symbol] with the modules that define the
     arguments of its application in their place. It is [symbol] if that has no

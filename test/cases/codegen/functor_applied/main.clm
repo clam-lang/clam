@@ -1,0 +1,17 @@
+// The code of `a`, `b` and `c` is in a second file. `a` and `b` have one `Cell`,
+// and each its own variables and functions.
+module coll = #include "coll";
+module ints = #include "ints";
+module longs = #include "longs";
+module a = coll::cell(ints);
+module b = coll::cell(ints);
+module c = coll::cell(longs);
+
+int main() {
+    a::Cell x = { 5 };
+    c::Cell y = { 5L };
+    a::holds(&x, 5);
+    b::holds(&x, 5);
+    c::holds(&y, 5L);
+    return a::checks + b::checks - 2;
+}

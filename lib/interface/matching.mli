@@ -58,10 +58,14 @@ val run :
     [result] must be an instance of the module type, with symbols and bodies of
     its own. *)
 
-val arguments : known -> Modules.argument list -> Source.Diagnostic.t list
+val arguments :
+  known ->
+  Modules.argument list ->
+  Interface_intf.Types.realized * Source.Diagnostic.t list
 (** [arguments known arguments] compares each argument of a functor with the
-    module type of its parameter, and is the errors for those that differ. A
-    module type can use the parameters before it:
+    module type of its parameter. It gives what each name of the parameters is
+    in the arguments, and the errors for those that differ. A module type can
+    use the parameters before it:
 
     {v
     module type Any {

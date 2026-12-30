@@ -1,0 +1,4 @@
+module f(x : {}) {
+    type C = struct { int a; };
+    int g(C* c) { return c.a; }
+}

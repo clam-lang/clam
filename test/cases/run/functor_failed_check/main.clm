@@ -1,0 +1,6 @@
+// The message has the file and the line of the functor.
+module list = #include "list";
+module ints = #include "ints";
+module a = list::list(ints);
+
+int main() { return a::nth(3); }

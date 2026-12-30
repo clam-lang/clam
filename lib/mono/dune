@@ -2,4 +2,4 @@
  (name mono)
  (flags
   (:standard -open Stdx))
- (libraries symbol core core_map core_type c_include stdx))
+ (libraries fs symbol core core_map core_type used_adts c_include stdx))

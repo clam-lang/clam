@@ -473,7 +473,7 @@ let rec declaration st = function
   | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       ()
 
-let run module_ file =
+let run_on decls module_ =
   let st =
     {
       module_;
@@ -481,8 +481,19 @@ let run module_ file =
       diagnostics = Diagnostics.create ();
     }
   in
-  List.iter (declaration st) (File.decls file);
+  List.iter (declaration st) decls;
   (!(st.resolved), Diagnostics.to_list st.diagnostics)
+
+let run module_ file = run_on (File.decls file) module_
+
+let in_functors module_ file =
+  let is_functor = function
+    | Decl_module decl -> Option.is_some (Modules.written_functor decl module_)
+    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
+    | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_error _ ->
+        false
+  in
+  run_on (List.filter is_functor (File.decls file)) module_
 
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions

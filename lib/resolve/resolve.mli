@@ -72,6 +72,10 @@ val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
     [file], the `.clm` of the module [m], and gives what there is to report. [m]
     is as {!Modules.of_implementation} gives it for the same [file]. *)
 
+val in_functors : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
+(** [in_functors m file] is what {!run} gives, but only for the bodies of the
+    functors in [file]. *)
+
 val in_expression : Symbol.t list -> Ast.expr -> t * Source.Diagnostic.t list
 (** [in_expression symbols e] looks up the names in [e], an expression that is
     in no function, as the `ZERO + 1` of an enumerator. Only [symbols] can be

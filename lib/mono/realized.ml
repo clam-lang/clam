@@ -1,4 +1,16 @@
-type t = {
+(** What a function or a variable stands for. *)
+type real_global =
+  | Clam_symbol of Symbol.t
+      (** One that is written in Clam: for `s::sum` it is `shape::sum`. It can
+          be of a module like `s` too, and then stands for another one. *)
+  | C_global of { global : Core.global; header : C_include.entity option }
+      (** One of C's, where the way ends. Say `s` is made from a module of
+          `<stdio.h>`, and its module type has `puts`. Then `s::puts` is the
+          `puts` of C, and [header] is what the generated C has to include for
+          it. [header] is [None] for a function that Clam declares with
+          `extern`. *)
+
+type names = {
   type_of : Core.ty Symbol.Map.t;
       (** For an abstract type. If a module type has only `type Item;` and the
           module has `type Item = int;`, it is [int] here. *)
@@ -7,15 +19,12 @@ type t = {
           that of `s::Point` *)
   global_of : real_global Symbol.Map.t;
       (** for a function or a variable: `shape::sum` for `s::sum` *)
-  adts : Core.adt Symbol.Body_id.Map.t;
-      (** The members of every struct that was read. A module can use one that
-          it does not see, as {!Mono} shows for `s : Shape;`. *)
 }
 (** What each thing that a module type gives a module is in the module that it
-    is made from. What is not in it stands for itself.
+    is made from.
 
-    Each of the first three has only the next step, as in this program, where
-    `shape` and `Shape` are those of {!Mono}:
+    Each has only the next step, as in this program, where `shape` and `Shape`
+    are those of {!Mono}:
 
     {v
     module s : Shape = shape;
@@ -27,14 +36,39 @@ type t = {
 
     {!Lookup} follows a name to the end. *)
 
-(** What a function or a variable stands for. *)
-and real_global =
-  | Clam_symbol of Symbol.t
-      (** One that is written in Clam: for `s::sum` it is `shape::sum`. It can
-          be of a module like `s` too, and then stands for another one. *)
-  | C_global of { global : Core.global; header : C_include.entity option }
-      (** One of C's, where the way ends. Say `s` is made from a module of
-          `<stdio.h>`, and its module type has `puts`. Then `s::puts` is the
-          `puts` of C, and [header] is what the generated C has to include for
-          it. [header] is [None] for a function that Clam declares with
-          `extern`. *)
+type t = {
+  names : names;  (** What is not in it stands for itself. *)
+  made : Symbol.Set.t;
+      (** The functions and variables that an application of a functor makes, as
+          `a::checks` for `module a = cell(int_ord);`. They stand for
+          themselves, though they are in a module inside the file. *)
+  argument_of : Symbol.Application.argument option Symbol.Instance_id.Map.t;
+      (** For a module that a `.clmi` only declares, which module it is as the
+          argument of a functor. It is [None] until the `.clm` has been read. *)
+  adts : Core.adt Symbol.Body_id.Map.t;
+      (** The members of every struct that was read. A module can use one that
+          it does not see, as {!Mono} shows for `s : Shape;`. *)
+}
+(** What is known of the modules that have been read. *)
+
+let first _ a _ = Some a
+
+let union_names a b =
+  {
+    type_of = Symbol.Map.union first a.type_of b.type_of;
+    body_of = Symbol.Body_id.Map.union first a.body_of b.body_of;
+    global_of = Symbol.Map.union first a.global_of b.global_of;
+  }
+
+(** [union a b] is what [a] and [b] know. Where both have something, that of [a]
+    counts. *)
+let union a b =
+  {
+    names = union_names a.names b.names;
+    made = Symbol.Set.union a.made b.made;
+    argument_of =
+      Symbol.Instance_id.Map.union
+        (fun _ a b -> Some (if Option.is_some a then a else b))
+        a.argument_of b.argument_of;
+    adts = Symbol.Body_id.Map.union first a.adts b.adts;
+  }

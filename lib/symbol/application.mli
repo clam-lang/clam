@@ -52,6 +52,7 @@ type identity =
 type argument = { identity : identity; name : string  (** for messages *) }
 type t = { functor_ : functor_; arguments : argument list }
 
+val compare_functors : functor_ -> functor_ -> int
 val equal_functors : functor_ -> functor_ -> bool
 
 val equal : t -> t -> bool
@@ -61,6 +62,12 @@ val equal : t -> t -> bool
 val compare : t -> t -> int
 
 module Set : Set.S with type elt = t
+
+val arguments_text : t -> string
+(** [arguments_text t] is a text for the arguments of [t] that is another one
+    for other arguments. It has the paths of files in it and nothing that
+    depends on where something is written, so a new line in a file does not
+    change it. *)
 
 val text : t -> string
 (** [text t] is the application for a message, as `cell(int_ord)`. *)

@@ -1,0 +1,6 @@
+type Key = int;
+type Pair = struct { Key* first; Key* second; };
+
+int compare(Pair* pair) {
+    return *pair.first < *pair.second ? -1 : *pair.first > *pair.second ? 1 : 0;
+}

@@ -1,0 +1,35 @@
+// What the body of a functor can have in it, run for two arguments.
+module table = #include "table";
+module ints = #include "ints";
+module points = #include "points";
+module a = table::table(ints);
+module b = table::table(points);
+module c = table::table(points);
+
+int main() {
+    a::Entry first = { 4, nullptr };
+    a::Entry second = { 5, nullptr };
+    b::Entry point = { { 1, 2 }, nullptr };
+    a::add(&first);
+    a::add(&second);
+    b::add(&point);
+    if (a::total() != 9 || b::total() != 3 || c::total() != 0) {
+        return 1;
+    }
+    if (a::count != 2 || b::count != 1 || c::count != 0 || table::used != 3) {
+        return 2;
+    }
+    if (a::even(10) != true || b::even(7) != false) {
+        return 3;
+    }
+    a::name[0] = 'A';
+    if (a::name[0] != 'A' || b::name[0] != 't' || c::name[0] != 't') {
+        return 4;
+    }
+    *b::corner = 7;
+    b::rows[1][0] = 8;
+    if (b::row[1] != 7 || c::row[1] != 6 || c::rows[1][0] != 3) {
+        return 5;
+    }
+    return a::step(1) + b::steps[0](1) - 4;
+}

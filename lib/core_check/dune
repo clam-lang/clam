@@ -10,5 +10,6 @@
   floating
   operator
   core
+  core_map
   core_type
   core_text))

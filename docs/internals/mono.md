@@ -61,7 +61,7 @@ int main() {
 
 This is the Core of `main.clm` after `Mono`. The `Point` and the `sum` in it are those of `shape`, and it is the same Core as if `main` had used `shape` itself.
 
-Code for functors and generic functions will be made in this phase too. It is the only one that may look at the implementation of another module, as it needs the body of a generic function.
+The code of functors is made in this phase too (see below), and that of generic functions will be. It is the only one that may look at the implementation of another module, as it needs their bodies.
 
 ## One program on its way through
 
@@ -87,13 +87,13 @@ int main() {
 **1. The Core from `Lower`.** There are three structs and three functions, as for any three modules:
 
 ```
-type main::Point@70 = struct { int; int; };
-type main::Point@70 = struct { int; int; };
 type shape::Point@13 = struct { int; int; };
+type main::Point@70 = struct { int; int; };
+type main::Point@70 = struct { int; int; };
 
-import int main::sum#5(main::Point@70*);
-import int main::sum#8(main::Point@70*);
-import int shape::sum#1(shape::Point@13*);
+import int sum(shape::Point@13*);
+import int s::sum(main::Point@70*);
+import int t::sum(main::Point@70*);
 
 int main() {
   shape::Point@13 p;
@@ -103,18 +103,18 @@ int main() {
   main::Point@70 r;
   r = (main::Point@70){5, 6};
   shape::Point@13* %3 = &p;
-  int %4 = shape::sum#1(%3);
+  int %4 = sum(%3);
   main::Point@70* %5 = &q;
-  int %6 = main::sum#5(%5);
+  int %6 = s::sum(%5);
   int %7 = %4 + %6;
   main::Point@70* %8 = &r;
-  int %9 = main::sum#8(%8);
+  int %9 = t::sum(%8);
   int %10 = %7 + %9;
   return %10;
 }
 ```
 
-The names in this text come from the file, and `s` and `t` are both in `main.clm`. So it does not show which is which: `sum#5` is `s::sum` and `sum#8` is `t::sum`. The `main::Point@70` of `q` is `s::Point`, and that of `r` is `t::Point`.
+A struct is named after the file, and `s` and `t` are both in `main.clm`. So the text does not show which is which: the `main::Point@70` of `q` is `s::Point`, and that of `r` is `t::Point`.
 
 **2. The table.** It has one step for each thing that a module type gave a module:
 
@@ -164,6 +164,7 @@ So the phases before this one see only what the module type says. The table goes
 | `type_of` | an abstract type, `s::Item` | a type, as `int` |
 | `body_of` | a struct, a union or an enum union, `s::Point` | another one, `shape::Point` |
 | `global_of` | a function or a variable, `s::sum` | `shape::sum`, or something of C's |
+| `argument_of` | a module that a `.clmi` only declares, as the argument of a functor | the module that its `.clm` defines it as |
 
 The table can lead back to where it started only if a `.clmi` declares a module by its type, and that is an error (see below).
 
@@ -194,7 +195,7 @@ int main() {
 }
 ```
 
-`Lower` gives the Core of `main` every struct that `main` sees, so also `Cache`. `Mono` goes through what `main` declares and does, and keeps `Point`, with the structs that are inside it (`used_adts`).
+`Lower` gives the Core of `main` every struct that `main` sees, so also `Cache`. `Mono` goes through what `main` declares and does, and keeps `Point`, with the structs that are inside it (`Used_adts`).
 
 If `Cache` stayed, then each change to it would change the C of `main`, and `cc` would compile `main` again for nothing ([build.md](build.md)).
 
@@ -301,6 +302,132 @@ The types of modules can go round without the modules doing so, as when `a::s::Q
 
 If all of the circle can be seen from the file that is compiled, `Modules` has reported it before ([modules.md](modules.md)).
 
+### An argument of a functor can be such a module
+
+A type that a functor makes is known by the functor and the arguments ([modules.md](modules.md)). With `module s = int_ord;` in `lib.clm`, the `Cell` of `cell(lib::s)` is that of `cell(int_ord)`, and `lib.clm` takes it for that. A file that sees only `lib.clmi` can't.
+
+`main` below sees one function in two ways, and its type has to be the same in both:
+
+```c
+// lib.clmi
+module coll = #include "coll";
+module s : coll::Ord<Key = int>;
+module u : {
+    type C;
+    C* get();
+};
+```
+
+```c
+// lib.clm
+module int_ord = #include "int_ord";
+module user = #include "user";
+module s = int_ord;
+module u = user;
+```
+
+| In `main` | What it stands for | What it returns, by who says so |
+|---|---|---|
+| `user::get` | itself | a `Cell` of `cell(lib::s)`, says `user.clm` |
+| `lib::u::get` | `user::get` | a `Cell` of `cell(int_ord)`, says `lib.clm` |
+
+So `Lookup` follows the arguments of an application too, with `argument_of` in the table, and both are of `cell(int_ord)` in the end. The whole program is `test/cases/run/functor_applied_to_declared`.
+
+## The code of a functor is made for each application
+
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+
+```c
+// coll.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+
+    bool holds(Cell* c, elem::Key k) {
+        checks++;
+        return elem::compare(c.key, k) == 0;
+    }
+}
+```
+
+```c
+// main.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+
+int main() {
+    a::Cell x = { 5 };
+    return a::holds(&x, 5) - 1;
+}
+```
+
+**1. The Core of `main`** calls `a::holds`, and has only an import for it:
+
+```
+import bool a::holds(Cell*, int);
+```
+
+**2. The Core of the body.** The driver has `coll.clm` checked, and `Lower.functors` makes Core of the body of `cell`, as of a module. `coll::Key` is the `elem::Key` of the source:
+
+```
+type coll::Cell@108 = struct { coll::Key; };
+
+import int elem::compare(coll::Key, coll::Key);
+
+int cell::checks = 0;
+
+bool cell::holds(coll::Cell@108* c, coll::Key k) {
+  cell::checks = cell::checks + 1;
+  int %2 = elem::compare(c->key, k);
+  bool %3 = %2 == 0;
+  return %3;
+}
+```
+
+This text is shortened: it also has the `Cell` of `cell(int_ord)`, which nothing in the body uses.
+
+**3. The names of the application.** `Interface` has found what each name of the body is in `a` (`applied.mli`), and `Instance.make` puts it in its place:
+
+| In the body | In `a` |
+|---|---|
+| `elem::Key` | `int` |
+| `elem::compare` | `int_ord::compare` |
+| `Cell` | the `Cell` of `cell(int_ord)` |
+| `checks`, `holds` | `a::checks`, `a::holds` |
+
+**4. The rest of `Mono`.** The argument could be an ascribed module too, or one that only a `.clm` says. So the result goes through `Mono` as `main` does:
+
+```
+type Cell = struct { int; };
+
+import int compare(int, int);
+
+int a::checks = 0;
+
+bool a::holds(Cell* c, int k) {
+  a::checks = a::checks + 1;
+  int %2 = compare(c->key, k);
+  bool %3 = %2 == 0;
+  return %3;
+}
+```
+
+- The code of all the applications in `main.clm` is put together (`Mono.together`), and becomes a second C file, `main.functors.c` ([build.md](build.md)). `clamc --emit-core` prints it after the Core of `main`.
+- The body of a functor is lowered once, however many applications there are.
+- A variable that has no name in the source, as the array of `char[] name = { 'a', 'b' };`, gets a new symbol for each application (`Symbol.Supply`).
+- An application is code of the module that writes it, also if nothing uses it. Whoever uses `a::holds` through `main` has an import of it.
+- `Core_check` looks at the Core of steps 2, 3 and 4. In step 2 it is told that this is a `Functor_body`, in which an `elem::Key` is a value. The other two are a `Module`, and there it is an error if anything of a parameter or of the body of a functor is left, also behind a pointer.
+
 ## Finding, deciding and replacing are three modules
 
 `Lookup` follows a name through the table to what it really is. `Mono` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:
@@ -326,7 +453,8 @@ With `-fverify-intermediate-code`, the types in the Core are compared twice. If 
 ## Where to look
 
 1. [mono.mli](../../lib/mono/mono.mli), for what goes in and what comes out, and `lib/mono/realized.ml` for the table.
-2. `core` in `lib/mono/mono.ml`, and [lookup.mli](../../lib/mono/lookup.mli), which follows a name.
-3. [core_map.mli](../../lib/core_map/core_map.mli), for what is asked about each part of Core.
-4. `realized` in `lib/interface/interface_intf.ml`, and `Lower.realized` in `lib/lower/lower.ml`, for where the table comes from.
-5. `generate` in `lib/driver/driver.ml`, which runs `Lower`, `Mono` and the checks.
+2. [instance.mli](../../lib/mono/instance.mli), for the code of an application.
+3. `core` in `lib/mono/mono.ml`, and [lookup.mli](../../lib/mono/lookup.mli), which follows a name.
+4. [core_map.mli](../../lib/core_map/core_map.mli), for what is asked about each part of Core.
+5. `realized` in `lib/interface/interface_intf.ml`, and `Lower.realized` in `lib/lower/lower.ml`, for where the table comes from.
+6. `generate` in `lib/driver/driver.ml`, which runs `Lower`, `Mono` and the checks, and `functor_bodies` there.

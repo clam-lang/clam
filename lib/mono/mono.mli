@@ -44,11 +44,11 @@
     with. {!run} gets
 
     {v
-    type main::Point@70 = struct { int; int; };
     type shape::Point@13 = struct { int; int; };
+    type main::Point@70 = struct { int; int; };
 
-    import int main::sum#5(main::Point@70* );
-    import int shape::sum#1(shape::Point@13* );
+    import int sum(shape::Point@13* );
+    import int s::sum(main::Point@70* );
 
     int main() {
       main::Point@70 own;
@@ -56,9 +56,9 @@
       shape::Point@13 other;
       other = (shape::Point@13){5, 6};
       main::Point@70* %2 = &own;
-      int %3 = main::sum#5(%2);
+      int %3 = s::sum(%2);
       shape::Point@13* %4 = &other;
-      int %5 = shape::sum#1(%4);
+      int %5 = sum(%4);
       int %6 = %3 - %5;
       return %6;
     }
@@ -87,12 +87,12 @@
 
     One struct and one import are left, both of `shape`. Nothing is called
     through anything else, so a module type costs nothing when the program runs.
-    The numbers after the names are gone because each name now stands for only
-    one thing.
+    The numbers after `Point` are gone because the name now stands for only one
+    thing.
 
     This is as [Core_text] prints it, except that a comment in OCaml needs the
-    space in [* )]. It names a definition by its file, so `s::sum` is
-    [main::sum#5] in the first one.
+    space in [* )]. It names a struct by its file, so `s::Point` is
+    [main::Point@70] in the first one.
 
     {1 A module that only its own file says}
 
@@ -101,10 +101,14 @@
     asks for that file when the Core uses a name of `s`, or when a module of the
     file itself is made from `s`.
 
-    Making code for each use of a functor or a generic function will be the work
-    of this phase too. *)
+    {1 The code of functors}
+
+    The code of a functor is made here too, once for each application.
+    {!Instance} puts the names of an application in the body of the functor, and
+    {!run} then goes through the result as through the module itself. *)
 
 module Realized = Realized
+module Instance = Instance
 
 type error = Lookup.error =
   | Defined_as_itself of Symbol.Module_id.t * string list
@@ -114,20 +118,30 @@ type error = Lookup.error =
       (** This type of a module is made from itself, as `a::s::Q` is when it is
           a `b::t::Q*` and `b::t::Q` is `a::s::Q`. It can be that the module is
           made from itself too. *)
+  | Argument_defined_as_itself of Symbol.Application.argument
+      (** So is this module, which a functor is applied to. If it has any types,
+          functions or variables, it is one of the two above. *)
   | Not_available of Symbol.Module_id.t
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)
+
+type monomorphised = {
+  program : Core.t;  (** what is written in the module *)
+  instances : Core.t list;  (** the applications in it, as they were given *)
+}
 
 val run :
   Realized.t ->
   implementation:(Symbol.Module_id.t -> Realized.t option) ->
   own:Symbol.Module_id.t ->
+  instances:Core.t list ->
   Core.t ->
-  (Core.t, error) result
-(** [run realized ~implementation ~own core] is the module [core], whose id is
-    [own], with what each thing in [realized] stands for in its place, wherever
-    one is used: in types, in calls and in what variables start as. [realized]
-    is from the module and the interfaces that it sees.
+  (monomorphised, error) result
+(** [run realized ~implementation ~own ~instances core] is the module [core],
+    whose id is [own], and what {!Instance.make} gave for each application in
+    it, with what each thing in [realized] stands for in its place, wherever one
+    is used: in types, in calls and in what variables start as. [realized] is
+    from the module and the interfaces that it sees.
 
     - The [adts] are the structs that the module uses, and those inside them.
       One that stands for another is not among them, and neither is one that
@@ -151,3 +165,8 @@ val run :
     if there is no answer. It is called at most once for each module, and only
     if a name leads there. Every name of [own] is followed, also one that [core]
     does not use. *)
+
+val together : Path.t -> Core.t list -> Core.t
+(** [together file instances] is all of [instances] as one module, for one C
+    file. [file] is the `.clm` with the applications. A struct or an import that
+    several of them have is there once. *)

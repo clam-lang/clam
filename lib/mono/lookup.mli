@@ -13,13 +13,33 @@
     v}
 
     The first step is known from the module itself. The second is only in
-    `lib.clm`, which is asked for when a name leads there and not before. *)
+    `lib.clm`, which is asked for when a name leads there and not before.
+
+    {1 The arguments of an application}
+
+    A type in the body of a functor is known by the arguments, and these can
+    also be modules that stand for others. If `lib.clm` has `module s =
+    int_ord;`, then the `Cell` of [cell(lib::s)] is that of [cell(int_ord)]:
+
+    {v
+    // user.clm                          // main.clm
+    module own = cell(lib::s);           own::Cell* a = user::get();
+    own::Cell* get();                    lib::u::C* b = lib::u::get();
+    // lib.clm
+    module s = int_ord;
+    module u = user;
+    v}
+
+    Here `lib::u::get` is `user::get`. `lib.clm` knows what `s` is, so there it
+    gives a pointer to the `Cell` of [cell(int_ord)], and in `user.clm` one to
+    that of [cell(lib::s)]. For `main` they have to be one type. *)
 
 type t
 
 type error =
   | Defined_as_itself of Symbol.Module_id.t * string list
   | Type_defined_as_itself of Symbol.t
+  | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Symbol.Module_id.t
 
 exception Failed of error
@@ -44,6 +64,12 @@ val mapper : t -> Core_map.mapper
 val adt : t -> Symbol.Body_id.t -> Core.adt option
 (** [adt t id] is what is in the struct [id], as far as it has been read. It is
     [None] for a struct that its C header does not define. *)
+
+val with_real_arguments :
+  t -> Core.adt Symbol.Body_id.Map.t -> Core.adt Symbol.Body_id.Map.t
+(** [with_real_arguments t adts] is [adts] with each struct that a functor made
+    under the id that {!mapper} gives it: what is there for the `Cell` of
+    [cell(lib::s)] is that of [cell(int_ord)] after it. *)
 
 val follow_all_of : t -> Symbol.Module_id.t -> unit
 (** [follow_all_of t module_id] follows every name of [module_id] to its end,

@@ -1,0 +1,9 @@
+// Only the second file includes the headers that the bodies use.
+module out = #include "out";
+module c = #include "<stdlib.h>";
+module a = out::out(c);
+
+int main() {
+    a::show(-1);
+    return 0;
+}

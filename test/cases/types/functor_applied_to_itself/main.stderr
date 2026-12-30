@@ -1,0 +1,2 @@
+error: module `p::s` is defined as itself
+    = in main.clm

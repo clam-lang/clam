@@ -1,0 +1,7 @@
+module p = #include "p";
+module f = #include "f";
+module a = f::f(p::s);
+int main() {
+    a::C c = { 0 };
+    return a::g(&c);
+}

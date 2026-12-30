@@ -1,0 +1,5 @@
+(library
+ (name used_adts)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol core core_map))

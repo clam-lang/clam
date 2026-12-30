@@ -33,23 +33,53 @@ open Core
    Array and slice types have no module in their names, as they are the same
    types in every module. *)
 
+let pp_hash ppf text =
+  Digest.string text |> Digest.to_hex |> String.take 8
+  |> Format.pp_print_string ppf
+
 (* The module's path tells apart two modules whose files have one name:
    `a/m.clm` gives `m_2f7768fd`, and `b/m.clm` gives `m_9c1a54d8`. *)
 let pp_module ppf id =
-  let hash = Symbol.Module_id.text id |> Digest.string |> Digest.to_hex in
-  Format.fprintf ppf "%s_%s"
+  Format.fprintf ppf "%s_%a"
     (C_name.replace_invalid_chars (Symbol.Module_id.name id))
-    (String.take 8 hash)
+    pp_hash (Symbol.Module_id.text id)
+
+(* What an application of a functor makes is in a module inside the file. The
+   number says how long the name of that module is, and as no name in Clam starts
+   with a digit, `a::b_c` and `a_b::c` have other names than each other, and than
+   an `a_b_c` of the file:
+
+   {v
+   a::checks          clam_main_fad58de7_1a_checks
+   sorted::checks     clam_main_fad58de7_6sorted_checks
+   v} *)
+let pp_inside ppf name = Format.fprintf ppf "%d%s_" (String.length name) name
 
 let pp_symbol_name ppf symbol =
-  Format.fprintf ppf "%a_%s" pp_module (Symbol.module_id symbol)
+  Format.fprintf ppf "%a_%a%s" pp_module (Symbol.module_id symbol)
+    (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_inside)
+    (Symbol.Owner.path (Symbol.owner symbol))
     (Symbol.name symbol)
 
 let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
+(* A struct in the body of a functor is another one for other arguments, so it has
+   the functor's name and a hash of the arguments:
+
+   {v
+   the Cell of cell(int_ord)     struct clam_coll_9c1a54d8_4cell_5d41402a_Cell
+   v} *)
+let pp_application ppf ({ functor_; _ } as application : Symbol.Application.t) =
+  Format.fprintf ppf "%a%a_" pp_inside functor_.name pp_hash
+    (Symbol.Application.arguments_text application)
+
 let pp_adt_name tags ppf id =
   let { Tags.name; _ } = Tags.find id tags in
-  Format.fprintf ppf "%a_%s" pp_module (Symbol.Body_id.module_id id) name
+  Format.fprintf ppf "%a_%a%s" pp_module
+    (Symbol.Body_id.module_id id)
+    (Format.pp_print_option pp_application)
+    (Symbol.Body_id.application id)
+    name
 
 let kind_text tags id =
   let { Tags.kind; _ } = Tags.find id tags in

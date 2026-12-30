@@ -1,0 +1,50 @@
+// An argument can be what another application makes, and a functor can have
+// several parameters. All of it is in one file but the arguments.
+module ints = #include "ints";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    int calls = 0;
+
+    int compare(Key a, Key b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+}
+
+module pair(left : Ord, right : Ord) {
+    type Key = struct { left::Key first; right::Key second; };
+
+    int compare(Key a, Key b) {
+        int order = left::compare(a.first, b.first);
+        return order != 0 ? order : right::compare(a.second, b.second);
+    }
+}
+
+module down = reversed(ints);
+module up = reversed(down);
+module both = pair(ints, down);
+module deep = pair(both, up);
+
+int main() {
+    if (down::compare(1, 2) <= 0 || up::compare(1, 2) >= 0) {
+        return 1;
+    }
+    if (down::calls != 2 || up::calls != 1) {
+        return 2;
+    }
+    if (both::compare({ 1, 2 }, { 1, 3 }) <= 0) {
+        return 3;
+    }
+    deep::Key x = { { 1, 2 }, 3 };
+    deep::Key y = { { 1, 2 }, 4 };
+    if (deep::compare(x, y) >= 0) {
+        return 4;
+    }
+    return up::calls - 2;
+}

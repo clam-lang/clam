@@ -1,0 +1,14 @@
+type Point = struct { int x; int y; };
+type Ref = Point*;
+type Anon = struct { int v; }*;
+type Kind = enum { ONE, TWO };
+module type Sized {
+    Point* where();
+    int size;
+}
+module deep = #include "deep";
+int norm(Point p) { return p.x + p.y; }
+int total = 0;
+Point origin = { 0, 0 };
+Point* where() { return &origin; }
+Kind kind() { return ONE; }

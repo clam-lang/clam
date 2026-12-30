@@ -1,0 +1,5 @@
+module tools = #include "tools.h";
+module type S { int f(); }
+module t(x : S) {
+    int g() { return tools::tool() + x::f(); }
+}

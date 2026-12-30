@@ -354,3 +354,42 @@ import int;
 --------------------------------------------------------------------------------
 
 
+
+================================================================================
+A struct of a functor
+================================================================================
+
+type coll::Cell@30<ints,<stdio.h>> = struct { int; };
+
+import bool a::holds(coll::Cell@30<ints,<stdio.h>>*, int);
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (path
+      (identifier)
+      (identifier))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic)))))))
+  (import_decl
+    (type
+      (ty_basic))
+    (path
+      (identifier)
+      (identifier))
+    (param_list
+      (param
+        (type
+          (ty_name
+            (path
+              (identifier)
+              (identifier)))
+          (pointer_suffix)))
+      (param
+        (type
+          (ty_basic))))))

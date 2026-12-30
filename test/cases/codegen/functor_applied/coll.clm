@@ -1,0 +1,15 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    char[] name = { 'c', '\0' };
+    int checks = 0;
+
+    bool holds(Cell* c, elem::Key k) {
+        checks++;
+        return elem::compare(c.key, k) == 0;
+    }
+}

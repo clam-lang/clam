@@ -49,9 +49,10 @@ let remove path = if Fs.exists path then Fs.remove path
      errors                all of them    is removed               2
      an output             nothing        gets the warnings        0
 
-   With no file [warnings], they are printed also when there is an output. The
+   [others] gives more files with warnings, which are shown whatever [reported]
+   is. With no file [warnings], they are printed also when there is an output. The
    file is removed as one from an earlier time would be wrong. *)
-let finish ?warnings reported path ~f result =
+let finish ?warnings ?(others = fun _ -> []) reported path ~f result =
   let without_result () =
     Option.iter remove warnings;
     failed
@@ -67,6 +68,7 @@ let finish ?warnings reported path ~f result =
           print found;
           without_result ()
       | Some output ->
+          let found = found @ others output in
           (match warnings with
           | None -> print found
           | Some path -> Warnings_file.write path (List.concat_map render found));
@@ -103,8 +105,34 @@ let write_output { path; _ } text =
   | None -> print_string text
   | Some path -> Fs.write_if_changed path text
 
-let write_compiled output text files =
-  write_output output text;
+(* What is made of a module. *)
+type made = {
+  text : string;
+  functors : string option;  (** the text of the second file, if there is one *)
+  extension : string;  (** that the files have: `c` *)
+}
+
+(* The two files of `main.clm` are `main.c` and `main.functors.c`. Without `-o`
+   they are printed one after the other, each after its name. *)
+let write_made { path = output; _ } ~module_ { text; functors; extension } =
+  let beside path = Path.with_extension ("functors." ^ extension) path in
+  match (output, functors) with
+  | None, None -> print_string text
+  | None, Some functors ->
+      let print path text =
+        Path.file_name path
+        |> Option.iter (fun name ->
+            print_string (Format.asprintf "// %s\n%s" name text))
+      in
+      print (Path.with_extension extension module_) text;
+      print_newline ();
+      print (beside module_) functors
+  | Some output, functors ->
+      Fs.write_if_changed output text;
+      Option.iter (Fs.write_if_changed (beside output)) functors
+
+let write_compiled output ~module_ made files =
+  write_made output ~module_ made;
   match output with
   | { path = Some output; depfile = Some depfile; _ } ->
       write_depfile ~output files depfile
@@ -114,16 +142,33 @@ let write_compiled output text files =
 type emitted = C | Core
 
 let compile options emitted reported role output path =
-  let finish ~f = finish ?warnings:output.warnings reported path ~f in
+  let finish ?others ~f =
+    finish ?warnings:output.warnings ?others reported path ~f
+  in
   match emitted with
   | C ->
       Driver.compile options role path
-      |> finish ~f:(fun ({ c; files } : Driver.compiled) ->
-          write_compiled output c files)
+      |> finish
+           ~others:(fun ({ warnings_in_functors; _ } : Driver.compiled) ->
+             warnings_in_functors)
+           ~f:(fun
+               ({ c; functors; warnings_in_functors = _; files } :
+                 Driver.compiled)
+             ->
+             write_compiled output ~module_:path
+               { text = c; functors; extension = "c" }
+               files)
   | Core ->
       Driver.lower options path
-      |> finish ~f:(fun ({ core; files } : Driver.lowered) ->
-          write_compiled output (Format.asprintf "%a@." Core_text.pp core) files)
+      |> finish ~f:(fun ({ core; functors; files } : Driver.lowered) ->
+          let text = Format.asprintf "%a@." Core_text.pp in
+          write_compiled output ~module_:path
+            {
+              text = text core;
+              functors = Option.map text functors;
+              extension = "clmcore";
+            }
+            files)
 
 (* What every program needs, whatever its modules. *)
 type shared = Runtime | Header

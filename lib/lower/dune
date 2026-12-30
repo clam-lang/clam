@@ -19,4 +19,5 @@
   core
   core_build
   core_type
-  mono))
+  mono
+  used_adts))

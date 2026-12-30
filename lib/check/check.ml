@@ -238,20 +238,25 @@ let definitions st module_ decls =
       report st (Errors.always_fails at undefined));
   (variables, functions)
 
-(* The body of a functor is checked where it is written, as a file of its own.
-   Nothing is made of its variables before it is applied. *)
-let in_functors st module_ decls =
+(* The body of a functor is checked where it is written, as a file of its own. *)
+let functors st module_ decls =
   decls
   |> List.filter_map (function
     | Decl_module decl -> Modules.written_functor decl module_
     | _ -> None)
-  |> List.concat_map (fun ({ owner; names; decls; _ } : Modules.functor_) ->
-      let _, functions =
-        owned_by st owner @@ fun () -> definitions st names decls
-      in
-      functions)
+  |> List.map
+       (fun
+         ({ functor_id; owner; names; decls; _ } : Modules.functor_)
+         :
+         Typed.functor_
+       ->
+         let variables, functions =
+           owned_by st owner @@ fun () -> definitions st names decls
+         in
+         { functor_id; functions; variables })
 
-let run target module_ ~resolved ~interface file =
+(* [definitions] is for what is outside of the functors. *)
+let check_with ~definitions target module_ ~resolved ~interface file =
   let st =
     create target (Modules.id module_) ~resolved ~interface
       ~constant:(constant target)
@@ -259,7 +264,7 @@ let run target module_ ~resolved ~interface file =
   in
   let decls = File.decls file in
   let variables, functions = definitions st module_ decls in
-  let in_functors = in_functors st module_ decls in
+  let functors = functors st module_ decls in
   let { structs; diagnostics } = finish st in
   let typed : Typed.t =
     {
@@ -267,8 +272,11 @@ let run target module_ ~resolved ~interface file =
       next_index = Resolve.next_index resolved;
       functions;
       variables;
-      in_functors;
+      functors;
       structs;
     }
   in
   (typed, diagnostics)
+
+let run = check_with ~definitions
+let functors_of = check_with ~definitions:(fun _ _ _ -> ([], []))

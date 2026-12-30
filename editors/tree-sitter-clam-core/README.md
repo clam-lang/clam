@@ -4,7 +4,7 @@ A tree-sitter grammar for the text of Core, as `clamc --emit-core` and the `.clm
 
 Only these are not in Clam:
 
-- `%4`, `x%1`, `f#0` and `Pair@46` are names. In `a % 4` there are spaces around the operator.
+- `%4`, `x%1`, `f#0`, `Pair@46` and `Cell@30<ints>` are names. In `a % 4` there are spaces around the operator.
 - `import int extern::putchar(int);`. `extern::` is a C symbol, `header::` is something from a C header.
 - `l1: { ... }`, a block that `break l1;` leaves.
 - `p->a`, which is exactly `(*p).a`.

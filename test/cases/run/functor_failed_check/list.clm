@@ -1,0 +1,8 @@
+module type Item { int first(); }
+
+module list(item : Item) {
+    int nth(int n) {
+        int[3] all = { item::first(), 2, 3 };
+        return all[n];
+    }
+}

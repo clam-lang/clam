@@ -93,6 +93,10 @@ val owner : t -> Owner.t
 (** [owner t] is what the definition is in, inside its module. For the [Key] of
     [module type Ord { type Key; }] it is [Module_type]. *)
 
+val index : t -> int
+(** [index t] is its index in the module, for text that tells two definitions
+    with one name apart. *)
+
 val name : t -> string
 (** [name t] is the name as it was written, for messages. *)
 
@@ -102,6 +106,23 @@ val compare : t -> t -> int
 val pp : Format.formatter -> t -> unit
 (** [pp ppf t] writes the name and the index, as [add#0]. The module is left
     out. *)
+
+type symbol := t
+
+(** New symbols of a module, for what the compiler makes: the elements of
+    [int[] all = { 4, 5 };] are an array that no name in the source stands for.
+*)
+module Supply : sig
+  type t
+
+  val create : Module_id.t -> next_index:int -> t
+  (** [create module_id ~next_index] is for the module [module_id], in which no
+      definition has the index [next_index] or one after it. *)
+
+  val make : ?owner:Owner.t -> t -> string -> symbol
+  (** [make ?owner supply name] is a definition that is no other one. [owner] is
+      [File] if it is left out. *)
+end
 
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t

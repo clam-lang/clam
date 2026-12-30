@@ -52,6 +52,13 @@ let c_file t base = Path.(t.build_dir / (base ^ ".c"))
 let warnings_file t base = Path.(t.build_dir / (base ^ ".warnings"))
 let object_file t base = Path.(t.build_dir / (base ^ ".o"))
 
+(* What the names of the C files of a module start with: `main`, and also
+   `main.functors` if it applies a functor. *)
+let functors_base ({ applies_functors; _ } as scanned : Driver.scanned) =
+  if applies_functors then [ base scanned ^ ".functors" ] else []
+
+let c_bases scanned = base scanned :: functors_base scanned
+
 (* The step from the C of a module to its object. After `||` is what has to be
    there first and does not count as an input:
 
@@ -73,6 +80,13 @@ let compile_c t base =
        warnings = 'main.warnings'
      build main.o: cc main.c || clam.h
 
+   If `main.clm` applies a functor, the first step also makes
+   `main.functors.c`, and there is a third step:
+
+     build main.c | main.warnings main.functors.c: clamc main.clm | ...
+     build main.o: cc main.c || clam.h
+     build main.functors.o: cc main.functors.c || clam.h
+
    Before the colon is what the step makes, and after it what it reads. What is
    after a `|` is not on the command line.
 
@@ -81,18 +95,19 @@ let compile_c t base =
    new since then. *)
 let compile t ~role (scanned : Driver.scanned) =
   let base = base scanned in
+  let functors = functors_base scanned |> List.map (c_file t) in
   Format.asprintf
     {|build %s | %s: clamc %s | %s
   role = %s
   warnings = %s
 %s|}
     (path (c_file t base))
-    (path (warnings_file t base))
+    (paths (warnings_file t base :: functors))
     (path scanned.implementation)
     (paths (scanned.interfaces @ [ t.compiler ]))
     role
     (word (Path.to_string (warnings_file t base)))
-    (compile_c t base)
+    (List.map (compile_c t) (c_bases scanned) |> String.concat "")
 
 let compile_runtime t =
   let write file ~option =
@@ -175,7 +190,7 @@ let check t =
 
 (* The last step. Its output is what ninja makes if it is given no target. *)
 let link t =
-  let bases = List.map base (modules t) @ [ runtime ] in
+  let bases = List.concat_map c_bases (modules t) @ [ runtime ] in
   let objects = List.map (object_file t) bases |> paths in
   Format.asprintf {|build %s: link %s
 default %s

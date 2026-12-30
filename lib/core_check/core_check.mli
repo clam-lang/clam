@@ -49,6 +49,10 @@
                                             `const int`
       int %9 = a;  for a volatile a         a plain read of what is `volatile`
 
+    What only the body of a functor has
+      int elem::compare(int, int);          `compare#3` is only in the body of a
+        in a module                         functor
+
     An address that there is none of
       &s.b       for a bit-field b          a bit-field has no address
       &%8[0]                                a temporary has no address
@@ -67,7 +71,27 @@
     It does not check that the label of a [Break] is in scope, or that the
     constants of a [Switch] are different. *)
 
-val run : Core.t -> (unit, string) result
-(** [run core] is [Ok ()] if the types in [core] agree, each local is in scope
-    where it is used, and each temporary gets its value once, before it is read.
-    Otherwise it is the first mistake, as text for people. *)
+(** What the Core is of. In
+
+    {v
+    module cell(elem : Ord) {
+        elem::Key kept(elem::Key k) { return k; }
+    }
+    module a = cell(int_ord);
+    v}
+
+    [Lower] makes a [Functor_body] of `cell`, and [Mono] the code of `a` from
+    it, which is a [Module].
+
+    - In a [Functor_body], an `elem::Key` is a value. It will have a size,
+      though it is not known yet which.
+    - In a [Module], nothing is left of a parameter or of the body of a functor
+      that is not applied: no type, also behind a pointer, no struct and no
+      function or variable. One that is left is a mistake in [Mono]. *)
+type subject = Module | Functor_body
+
+val run : subject -> Core.t -> (unit, string) result
+(** [run subject core] checks [core], which is a [subject]. It is [Ok ()] if the
+    types in [core] agree, each local is in scope where it is used, and each
+    temporary gets its value once, before it is read. Otherwise it is the first
+    mistake, as text for people. *)

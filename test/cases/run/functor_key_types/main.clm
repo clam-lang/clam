@@ -1,0 +1,32 @@
+// `elem::Key` can be any type that has a size.
+module box = #include "box";
+module arrays = #include "arrays";
+module pointers = #include "pointers";
+module enums = #include "enums";
+module slices = #include "slices";
+module functions = #include "functions";
+module of_array = box::box(arrays);
+module of_pointer = box::box(pointers);
+module of_enum = box::box(enums);
+module of_slice = box::box(slices);
+module of_function = box::box(functions);
+
+int main() {
+    if (of_array::kept({ 1, 2, 3 })[2] != 3) {
+        return 1;
+    }
+    int n = 4;
+    if (*of_pointer::kept(&n) != 4) {
+        return 2;
+    }
+    if (of_enum::kept(enums::GREEN) != enums::GREEN) {
+        return 3;
+    }
+    if (of_slice::kept("four").len != 4) {
+        return 4;
+    }
+    if (of_function::kept(functions::next)(1) != 2) {
+        return 5;
+    }
+    return of_array::all.len + of_enum::all.len - 2;
+}

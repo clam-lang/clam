@@ -1,0 +1,3 @@
+// The bodies use what the interface of `lib` hides.
+module lib = #include "lib";
+int main() { return lib::go() - 9; }

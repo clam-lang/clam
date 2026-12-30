@@ -1,0 +1,13 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    int made = 0;
+    Cell make(elem::Key k) {
+        made++;
+        return { k };
+    }
+    int same(Cell* a, Cell* b) { return elem::compare(a.key, b.key); }
+}

@@ -1,0 +1,6 @@
+module base = #include "base";
+
+module cell(elem : { type Key; }) {
+    type Cell = struct { elem::Key key; };
+    int one(Cell* c) { return 1; }
+}

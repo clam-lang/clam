@@ -21,11 +21,19 @@ let pp_commas pp =
 
 (* Types *)
 
-(* The number is where the body is in its file. *)
+let pp_arguments ppf ({ arguments; _ } : Symbol.Application.t) =
+  arguments
+  |> List.map (fun ({ name; _ } : Symbol.Application.argument) -> name)
+  |> String.concat "," |> Format.fprintf ppf "<%s>"
+
+(* The number is where the body is in its file. If that is in a functor, the
+   arguments are needed too. *)
 let pp_numbered_adt ppf id =
-  Format.fprintf ppf "%s@%d"
+  Format.fprintf ppf "%s@%d%a"
     (Symbol.Body_id.name id |> Option.value ~default:"struct")
     (Symbol.Body_id.start id)
+    (Format.pp_print_option pp_arguments)
+    (Symbol.Body_id.application id)
 
 (* One with no name in the source always has the number. *)
 let adt_name id =
@@ -119,17 +127,29 @@ and pp_params naming ppf { params; is_variadic; result = _ } =
 let pp_mark ppf name =
   match name.[0] with '0' .. '9' -> Format.pp_print_char ppf '%' | _ -> ()
 
-(* The number is that in the module, so another module can have the same one. *)
-let pp_symbol naming ppf symbol =
+(* What is in a module inside the file has the name of that before it, as
+   `a::checks` after `module a = cell(int_ord);`. *)
+let pp_symbol_name ppf symbol =
+  Symbol.Owner.path (Symbol.owner symbol)
+  |> List.iter (Format.fprintf ppf "%s::");
   let name = Symbol.name symbol in
   pp_mark ppf name;
+  Format.pp_print_string ppf name
+
+let symbol_name = Format.asprintf "%a" pp_symbol_name
+
+(* The number is that in the module, so another module can have the same one. *)
+let pp_numbered_symbol ppf symbol =
+  Format.fprintf ppf "%a#%d" pp_symbol_name symbol (Symbol.index symbol)
+
+let pp_symbol naming ppf symbol =
   match naming with
-  | Numbered -> Symbol.pp ppf symbol
-  | Repeated { globals; _ } when Names.mem name globals ->
+  | Numbered -> pp_numbered_symbol ppf symbol
+  | Repeated { globals; _ } when Names.mem (symbol_name symbol) globals ->
       Format.fprintf ppf "%s::%a"
         (Symbol.Module_id.name (Symbol.module_id symbol))
-        Symbol.pp symbol
-  | Repeated _ -> Format.pp_print_string ppf name
+        pp_numbered_symbol symbol
+  | Repeated _ -> pp_symbol_name ppf symbol
 
 let pp_global naming ppf = function
   | Native symbol -> pp_symbol naming ppf symbol
@@ -480,7 +500,7 @@ let native = function
 let global_names imports =
   imports
   |> List.filter_map (fun import -> native (Core_type.imported import))
-  |> List.map Symbol.name
+  |> List.map symbol_name
 
 let pp_import naming ppf = function
   | Import_function (global, signature) ->

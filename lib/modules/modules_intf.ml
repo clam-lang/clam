@@ -111,6 +111,11 @@ module type S = sig
     at : Source.Span.t;  (** the `#include "name"` *)
   }
 
+  val is_application : Ast.decl -> bool
+  (** [is_application decl] is whether [decl] applies a functor, as `module a =
+      cell(int_ord);` does. `clam` asks this of the declarations of a file to
+      know which files `clamc` makes. *)
+
   val included_modules : Ast.decl -> included_module list
   (** [included_modules decl] is each `module m = #include "name";` in [decl],
       also inside a module type. C headers are left out. `clam` finds the files

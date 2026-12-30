@@ -58,7 +58,7 @@ and in_functor file decl =
     in_module_type file (Functor_param.module_type syntax)
   in
   match Modules.written_functor decl file with
-  | Some { parameters; names; decls; owner = _ } ->
+  | Some { parameters; names; decls; owner = _; functor_id = _ } ->
       List.concat_map in_parameter parameters @ declared file names decls
   | None -> []
 

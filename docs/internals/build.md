@@ -1,6 +1,6 @@
 # Building a program
 
-`clamc` compiles one module to one C file. `clam` builds a whole program: it finds the modules, writes down the steps of the build in a file, and has ninja run them. Ninja is a build tool like `make`, and runs only the steps whose inputs have changed.
+`clamc` compiles one module to C. `clam` builds a whole program: it finds the modules, writes down the steps of the build in a file, and has ninja run them. Ninja is a build tool like `make`, and runs only the steps whose inputs have changed.
 
 ```
 clam build main.clm
@@ -96,6 +96,8 @@ build main.c | main.warnings: clamc main.clm | counter.clmi clamc
 build main.o: cc main.c || clam.h
 ```
 
+A module that applies a functor has a third step, as in "The code of functors has a C file of its own" below.
+
 Before the colon is what a step makes, and after it what it reads. `clamc` itself is an input, so a new compiler compiles everything again.
 
 ### 3. Run them
@@ -150,6 +152,58 @@ A change to a body compiles only its own module if the module has a `.clmi`. If 
 `clamc` does not touch a C file that already has the right text. Its step has `restat`, which makes ninja look at the file again after the step. If the file has not changed, `cc` is not run.
 
 This is why a comment in `counter.clmi` runs `clamc` twice and `cc` never.
+
+### The code of functors has a C file of its own
+
+```c
+// coll.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    bool holds(Cell* c, elem::Key k) { return elem::compare(c.key, k) == 0; }
+}
+```
+
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+
+```c
+// main.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+
+int main() {
+    a::Cell c = { 5 };
+    return a::holds(&c, 5) ? 0 : 1;
+}
+```
+
+There is no code for `cell` in the C of `coll`, as nothing is known of `Key` there. The code of `a::holds` is made when `main` is compiled, and `clamc` writes it to `main.functors.c`:
+
+```
+build main.c | main.warnings main.functors.c: clamc main.clm | ...
+build main.o: cc main.c || clam.h
+build main.functors.o: cc main.functors.c || clam.h
+```
+
+The C has the lines of `coll.clm` in it, for failed checks and for the debugger. So a new comment at the top of `coll.clm` changes that file, but not `main.c`:
+
+| Change | `clamc` | `cc` | link |
+|---|---|---|---|
+| a comment at the top of `coll.clm` | `coll`, `main` | `main.functors.c` | yes |
+| the body of `holds` | `coll`, `main` | `main.functors.c` | yes |
+| the body of `compare` | `int_ord`, `main` | `int_ord` | yes |
+
+- The ninja file is written before anything is compiled, and has to list `main.functors.c`. `clam` parses each `.clm` for its includes in any case, and sees there whether it has a `module a = f(b);` (`Modules.is_application`).
+- There is one such file for a module, with all its applications. A file for each would need to know those inside the bodies of functors, which can be in other modules.
+- `coll.clm` is in the depfile of `main`.
 
 ### The files that were read are listed by the compilers
 
@@ -227,7 +281,7 @@ A module that is not compiled again would say nothing, and its warnings would be
 1. `clamc --warnings` writes a module's warnings to a file beside its C. The file is an output of the step.
 2. When ninja is done, `clam` prints the files of all the modules.
 
-The file keeps the warnings apart (`Warnings_file`), and `clam` prints one that it has printed already only once.
+The same warning can be in the files of two modules, if it is about the C of a functor that both apply. The file keeps the warnings apart (`Warnings_file`), and `clam` prints one that it has printed already only once.
 
 A module with an error has no such file. Its step prints the warnings with the errors.
 

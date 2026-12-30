@@ -11,7 +11,9 @@ int f(int int_, bool b) {
   in
   let { Front_end.interface; typed } = Front_end.check src in
   let core =
-    Lower.run ~interface ~file:(Path.of_string "a\\\"b.clm") ~text:src typed
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface
+      ~file:(Path.of_string "a\\\"b.clm")
+      ~text:src typed
   in
   let { C_backend.text; _ } = C_backend.emit ~root:(Path.of_string "/") core in
   print_string text;
@@ -80,8 +82,11 @@ int f(int int_, bool b) {
 let emit ?source_lines ?entry_point src =
   let { Front_end.interface; typed } = Front_end.check src in
   let file = Path.of_string "main.clm" in
-  let core = Lower.run ~interface ~file ~text:src typed in
-  Core_check.run core |> Result.iter_error print_endline;
+  let core =
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
+      typed
+  in
+  Core_check.run Module core |> Result.iter_error print_endline;
   C_backend.emit ?source_lines ?entry_point ~root:(Path.of_string "/") core
 
 let show src = print_string (emit src).text

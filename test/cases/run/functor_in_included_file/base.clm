@@ -1,0 +1,3 @@
+module pair(elem : { type Key; }) {
+    type Pair = struct { elem::Key a; elem::Key b; };
+}

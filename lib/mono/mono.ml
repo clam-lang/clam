@@ -1,73 +1,13 @@
 open Core
 module Realized = Realized
+module Instance = Instance
 module Body_id = Symbol.Body_id
 
 type error = Lookup.error =
   | Defined_as_itself of Symbol.Module_id.t * string list
   | Type_defined_as_itself of Symbol.t
+  | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Symbol.Module_id.t
-
-type t = {
-  lookup : Lookup.t;
-  mutable adts_used : Body_id.Set.t;
-      (** the structs that the types in the Core turned out to be *)
-}
-
-(* That of [lookup], which also calls [note] with each struct that it puts
-   somewhere. What [abstract] finds has its structs in it already, so it is only
-   gone through for them. *)
-let mapper_noting t note : Core_map.mapper =
-  let real = Lookup.mapper t.lookup in
-  let body id =
-    let id = real.body id in
-    note id;
-    id
-  in
-  let noted = { real with abstract = (fun symbol -> Abstract symbol); body } in
-  {
-    real with
-    abstract = (fun symbol -> Core_map.ty noted (real.abstract symbol));
-    body;
-  }
-
-let mapper t =
-  mapper_noting t (fun id -> t.adts_used <- Body_id.Set.add id t.adts_used)
-
-let adt_with_bodies t adt =
-  let bodies = ref Body_id.Set.empty in
-  let note id = bodies := Body_id.Set.add id !bodies in
-  let adt = Core_map.adt (mapper_noting t note) adt in
-  (adt, !bodies)
-
-(* The structs that the module uses, and those that are in them:
-
-     type Point = struct { int x; int y; };
-     type Line = struct { Point from; Point to; };
-     type Unused = struct { long z; };
-
-   A module with a `Line` in one of its functions gets `Line` and `Point`. If it
-   got `Unused` as well, it would be compiled again when that changes.
-
-   [seen] is what the module knew before this phase. If `lib.clmi` has
-   `module s : Shape;`, whoever uses `s::Point` gets `shape::Point` here, which
-   can be new to it. One that is not found is a struct that a C header only
-   declares. *)
-let used_adts t ~seen =
-  let find id =
-    match Body_id.Map.find_opt id seen with
-    | Some _ as adt -> adt
-    | None -> Lookup.adt t.lookup id
-  in
-  let rec add id adts =
-    if Body_id.Map.mem id adts then adts
-    else
-      match find id with
-      | None -> adts
-      | Some adt ->
-          let adt, inside = adt_with_bodies t adt in
-          Body_id.Map.add id adt adts |> Body_id.Set.fold add inside
-  in
-  Body_id.Set.fold add t.adts_used Body_id.Map.empty
 
 (* The declarations that are still needed. Of `shape`, from which both `s` and
    `t` are made, and a `puts` of a header:
@@ -80,7 +20,7 @@ let used_adts t ~seen =
    A [C_symbol] can be there twice, and with two types if one of them has an
    abstract type in it. Two modules that declare the same `extern` function give
    that without [Mono] too, and the C backend names them. *)
-let imports t imports =
+let once imports =
   let add (declared, imports) import =
     match Core_type.imported import with
     | Native symbol when Symbol.Set.mem symbol declared -> (declared, imports)
@@ -89,16 +29,13 @@ let imports t imports =
     | Header_function _ | Header_variable _ | Header_macro _ ->
         (declared, imports)
   in
-  let _, imports =
-    List.map (Core_map.import (mapper t)) imports
-    |> List.fold ~init:(Symbol.Set.empty, []) add
-  in
+  let _, imports = List.fold ~init:(Symbol.Set.empty, []) add imports in
   List.rev imports
 
-let header t import =
+let header lookup import =
   match Core_type.imported import with
   | Native symbol ->
-      let _, header = Lookup.global t.lookup symbol in
+      let _, header = Lookup.global lookup symbol in
       header
   | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> None
 
@@ -119,29 +56,69 @@ let header t import =
      is kept.
    - The struct [shape::Point] is kept, as [main] uses it now. [s::Point] is not,
      as nothing names it any more, and neither is any other that is not used.
+   - A struct can be new to the module: with `module s : Shape;` in `lib.clmi`,
+     whoever uses `s::Point` gets `shape::Point` here.
    - If [shape::sum] was a function of a C header, there would be no import, and
      the header would be added. *)
-let core t (core : Core.t) =
-  let imports = imports t core.imports in
-  let headers = core.headers @ List.filter_map (header t) core.imports in
-  let variables = List.map (Core_map.variable (mapper t)) core.variables in
-  let functions = List.map (Core_map.fn (mapper t)) core.functions in
-  {
-    core with
-    adts = used_adts t ~seen:core.adts;
-    imports;
-    headers;
-    variables;
-    functions;
-  }
+let core lookup (core : Core.t) =
+  let mapper = Lookup.mapper lookup in
+  let seen = Lookup.with_real_arguments lookup core.adts in
+  let find id =
+    (match Body_id.Map.find_opt id seen with
+      | Some _ as adt -> adt
+      | None -> Lookup.adt lookup id)
+    |> Option.map (Core_map.adt mapper)
+  in
+  let real =
+    {
+      core with
+      imports = List.map (Core_map.import mapper) core.imports |> once;
+      headers = core.headers @ List.filter_map (header lookup) core.imports;
+      variables = List.map (Core_map.variable mapper) core.variables;
+      functions = List.map (Core_map.fn mapper) core.functions;
+    }
+  in
+  { real with adts = Used_adts.in_core ~find real }
+
+type monomorphised = { program : Core.t; instances : Core.t list }
+
+(* [Lower] makes a variable for the elements of `char[] name = { 't', 'a' };`,
+   which no name in the source stands for. An application has one of its own, so
+   that is not in [realized]. *)
+let with_definitions_of instances (realized : Realized.t) =
+  let add made ({ variables; functions; _ } : Core.t) =
+    List.map (fun ({ symbol; _ } : variable) -> symbol) variables
+    @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
+    |> List.fold ~init:made (fun made symbol -> Symbol.Set.add symbol made)
+  in
+  { realized with made = List.fold ~init:realized.made add instances }
 
 (* The names of [own] are followed first, so that a module which is defined as
    itself is an error also if nothing uses it. *)
-let run realized ~implementation ~own program =
-  let lookup = Lookup.create realized ~implementation ~own in
+let run realized ~implementation ~own ~instances program =
+  let known = with_definitions_of instances realized in
+  let lookup = Lookup.create known ~implementation ~own in
+  let core = core lookup in
   match
     Lookup.follow_all_of lookup own;
-    core { lookup; adts_used = Body_id.Set.empty } program
+    { program = core program; instances = List.map core instances }
   with
-  | core -> Ok core
+  | monomorphised -> Ok monomorphised
   | exception Lookup.Failed error -> Error error
+
+(* Each application has the structs and the imports that it needs, which others
+   can have too. *)
+let together file cores =
+  let all part = List.concat_map part cores in
+  let first _ a _ = Some a in
+  {
+    file;
+    adts =
+      List.fold ~init:Body_id.Map.empty
+        (fun adts (core : Core.t) -> Body_id.Map.union first adts core.adts)
+        cores;
+    imports = all (fun core -> core.imports) |> once;
+    headers = all (fun core -> core.headers);
+    variables = all (fun core -> core.variables);
+    functions = all (fun core -> core.functions);
+  }

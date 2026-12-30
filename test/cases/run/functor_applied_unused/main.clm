@@ -1,0 +1,4 @@
+// Nothing uses `own` of `lib`, and it still has its code.
+module lib = #include "lib";
+
+int main() { return lib::zero(); }

@@ -1,0 +1,6 @@
+type Key = enum {
+    RED,
+    GREEN,
+};
+
+Key first() { return RED; }
