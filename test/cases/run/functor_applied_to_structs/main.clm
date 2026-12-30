@@ -1,0 +1,28 @@
+module square = #include "square";
+module draw = #include "draw";
+module d = draw::draw;
+module a = d(square);
+module b : {
+    type Line;
+    int len(Line l);
+} = d(square);
+using module a;
+
+int main() {
+    square::Point p = { 1, 2 };
+    a::Line l = { p, &p, nullptr };
+    a::line = &l;
+    Line m = l;
+    a::D dd = { 1 };
+    a::D2 d2 = dd;
+    square::deep::D d3 = d2;
+    int v = a::inner::depth(&d3, true);
+    a::A? anon = nullptr;
+    square::Anon? an = anon;
+    a::K k = square::TWO;
+    a::E e = true;
+    a::copy::Point*? cp = a::copy_point();
+    a::copied::D*? cd = nullptr;
+    a::copy::deep::D*? ce = cd;
+    return a::len(m) - 3 + (int)a::kind();
+}

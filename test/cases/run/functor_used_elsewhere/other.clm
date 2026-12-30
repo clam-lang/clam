@@ -1,0 +1,3 @@
+module count = #include "count";
+
+int next() { return count::ones::next(); }

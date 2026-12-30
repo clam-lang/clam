@@ -44,15 +44,45 @@ let is_hex = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
 (* A part of a name, between two `_`. *)
 let is_hash part = String.length part = 8 && String.for_all is_hex part
 
-(* The C as it is compared: without the hash of a module's path that each name
-   has, which says nothing to a reader, as in `clam_main_f`, and with the paths
-   of headers relative to the module's directory, so that it is the same in every
+module Hashes = Map.Make (String)
+
+(* A name has the hash of its module's path, which says nothing to a reader and
+   is left out. If it is of a type in a functor, a second hash is for the
+   arguments. That is replaced by a letter, another one for each:
+
+     clam_main_fad58de7_f                       clam_main_f
+     clam_coll_36d72e22_4cell_16980910_Cell     clam_coll_4cell_A_Cell
+     clam_coll_36d72e22_4cell_0ed7101a_Cell     clam_coll_4cell_B_Cell *)
+let without_hashes c =
+  let is_in_name = function
+    | '0' .. '9' | 'a' .. 'z' | 'A' .. 'Z' -> true
+    | _ -> false
+  in
+  let letter_of hash letters =
+    match Hashes.find_opt hash letters with
+    | Some letter -> (letter, letters)
+    | None ->
+        let letter =
+          Char.chr (Char.code 'A' + Hashes.cardinal letters) |> String.make 1
+        in
+        (letter, Hashes.add hash letter letters)
+  in
+  let add (parts, in_functor, letters) part =
+    if is_hash part && in_functor then
+      let letter, letters = letter_of part letters in
+      (letter :: parts, in_functor, letters)
+    else if is_hash part then (parts, true, letters)
+    else (part :: parts, in_functor && String.for_all is_in_name part, letters)
+  in
+  let parts, _, _ =
+    String.split_on_char '_' c |> List.fold_left add ([], false, Hashes.empty)
+  in
+  List.rev parts |> String.concat "_"
+
+(* The C as it is compared: without the hashes, and with the paths of headers relative to the module's directory, so that it is the same in every
    checkout. *)
 let portable ~directory c =
-  String.replace_all ~sub:(directory ^ "/") ~by:"" c
-  |> String.split_on_char '_'
-  |> List.filter (fun part -> not (is_hash part))
-  |> String.concat "_"
+  String.replace_all ~sub:(directory ^ "/") ~by:"" c |> without_hashes
 
 let make_portable ~directory path =
   let c = In_channel.with_open_bin path In_channel.input_all in

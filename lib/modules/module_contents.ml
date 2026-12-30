@@ -52,6 +52,12 @@ let instance_id m =
   | Instance { instance; _ } -> Some instance
   | Of_file | Written_in _ -> None
 
+let owner m : Symbol.Owner.t =
+  match m.bodies with
+  | Instance { owner; _ } -> owner
+  | Of_file -> File
+  | Written_in _ -> Module_type
+
 (* What was made of the declaration at [span], and that span. Each function
    below takes it for the one kind of declaration that it is for. *)
 let written_at span m =
@@ -126,11 +132,12 @@ let parameter m syntax =
 let written_functor decl m =
   match (Module_decl.form decl, written_at (span decl) m) with
   | ( Some (Functor_with_body { params; body }),
-      Some (Functor_body { owner; parameters; contents }, _) ) ->
+      Some (Functor_body { functor_id; parameters; contents }, _) ) ->
       let around = within ~around:m parameters in
       Some
         {
-          owner;
+          functor_id;
+          owner = Functor { name = functor_id.name; path = [] };
           parameters = List.filter_map (parameter m) params;
           names = within ~around contents;
           decls = Module_body.decls body;

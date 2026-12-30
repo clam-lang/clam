@@ -16,6 +16,7 @@ let make ?(owner = Owner.File) module_id ~index name =
 
 let module_id s = s.module_id
 let owner s = s.owner
+let index s = s.index
 let name s = s.name
 let application s = Owner.application s.owner
 let apply s application = { s with owner = Owner.apply s.owner application }
@@ -33,6 +34,17 @@ let compare a b =
 
 let equal a b = compare a b = 0
 let pp ppf s = Format.fprintf ppf "%s#%d" s.name s.index
+
+module Supply = struct
+  type t = { module_id : Module_id.t; mutable next_index : int }
+
+  let create module_id ~next_index = { module_id; next_index }
+
+  let make ?owner t name =
+    let index = t.next_index in
+    t.next_index <- index + 1;
+    make ?owner t.module_id ~index name
+end
 
 module Ordered = struct
   type nonrec t = t

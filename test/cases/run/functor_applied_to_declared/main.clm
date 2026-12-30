@@ -1,0 +1,7 @@
+module user = #include "user";
+module lib = #include "lib";
+int main() {
+    user::own::Cell* a = user::get();
+    lib::u::C* b = lib::u::get();
+    return user::read(a) + lib::u::read(b) - 8;
+}

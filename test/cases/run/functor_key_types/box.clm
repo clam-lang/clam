@@ -1,0 +1,24 @@
+module type Any {
+    type Key;
+    Key first();
+}
+
+module box(elem : Any) {
+    type Box = struct { elem::Key key; elem::Key[2] pair; };
+    elem::Key[] all = {};
+
+    void swap(elem::Key* a, elem::Key* b) {
+        elem::Key old = *a;
+        *a = *b;
+        *b = old;
+    }
+
+    elem::Key kept(elem::Key key) {
+        Box box = { elem::first(), { key, elem::first() } };
+        swap(&box.key, &box.pair[0]);
+        swap(&box.pair[0], &box.pair[1]);
+        elem::Key[] held = { box.key };
+        all = held;
+        return all[0];
+    }
+}

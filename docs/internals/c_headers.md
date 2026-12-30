@@ -415,10 +415,22 @@ In the C, an `Expression` is written as the macro's name.
 
 ### Headers that are fine alone can conflict
 
-Each import is read alone, but a module becomes one C file, where all of them meet. When a module uses more than one import, `C_headers.check_compatible` reads their headers together. These are errors of the module:
+Each import is read alone, but the code of a module becomes one C file, where all of them meet. When a module uses more than one import, `C_headers.check_compatible` reads their headers together. These are errors of the module:
 
 - an error that clang finds there
 - a name that then means something else
+
+The functors that a module applies are together in another C file, so their headers meet there. The module names none of them itself, so the error is about the applications (`check_headers_of_instances` in the driver). This is `test/cases/types/functor_c_headers_conflict`:
+
+```
+error: the C headers that functor applications use conflict
+    ┌─ main.clm:6:12
+  5 │  module b = u::u(one);
+    │             --------- used by this one
+  6 │  module c = t::t(one);
+    │             ^^^^^^^^^ uses a header that conflicts
+    = note: tools.h:2: "UNIT is already defined"
+```
 
 For the second, `Header_conflicts` (`lib/c_headers/header_conflicts.ml`) also reads the headers of each import by themselves once more. Both times a value probe of each name that the module uses comes after them. Our C names what it uses in the same way, so what clang finds for the probe is what the C gets:
 

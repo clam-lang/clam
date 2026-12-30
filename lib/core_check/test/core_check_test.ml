@@ -2,10 +2,12 @@ open Core
 
 let lowered src =
   let { Front_end.interface; typed } = Front_end.check src in
-  Lower.run ~interface ~file:(Path.of_string "main.clm") ~text:src typed
+  Lower.run ~symbols:(Front_end.symbols typed) ~interface
+    ~file:(Path.of_string "main.clm")
+    ~text:src typed
 
-let show core =
-  match Core_check.run core with
+let show ?(subject = Core_check.Module) core =
+  match Core_check.run subject core with
   | Ok () -> print_endline "ok"
   | Error reason -> print_endline reason
 
@@ -628,3 +630,102 @@ let%expect_test "a pointer to a temporary, and a part of one" =
   with_locals (fun ~condition:_ ->
       [ Declare (at, Some zero); set at ~projections ]);
   [%expect {| f#0: an assignment to a part of a temporary in `%8[0] = 1;` |}]
+
+let functor_source =
+  {|module type Ord {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+
+    elem::Key kept(Cell* c) {
+        elem::Key key = c.key;
+        checks += elem::compare(key, key);
+        return key;
+    }
+}
+
+int main() {
+    return 0;
+}|}
+
+(* The Core of the functor in [functor_source]. *)
+let functor_body () =
+  let { Front_end.interface; typed } = Front_end.check functor_source in
+  match
+    Lower.functors ~symbols:(Front_end.symbols typed) ~interface
+      ~file:(Path.of_string "main.clm") ~text:functor_source typed
+      ~is_applied:(fun _ -> true)
+  with
+  | [ (_, body) ] -> body
+  | _ -> failwith "a source with one functor"
+
+let%expect_test "the body of a functor is not a module" =
+  show ~subject:Functor_body (functor_body ());
+  [%expect {| ok |}];
+  show ~subject:Module (functor_body ());
+  [%expect {| Cell@161: `Cell@161` is only in the body of a functor |}]
+
+(* The `elem::Key` of [functor_source]. *)
+let parameter_key () =
+  let ({ imports; _ } : t) = functor_body () in
+  List.find_map
+    (function
+      | Import_function (_, { params = (Abstract _ as key) :: _; _ }) ->
+          Some key
+      | Import_function _ | Import_variable _ -> None)
+    imports
+  |> Option.get
+
+let%expect_test "what Mono could leave of a functor in a module" =
+  let key = parameter_key () in
+  let in_function kind =
+    with_body "int f() { return 1; }" (fun _ -> [ kind ])
+  in
+  let null ty =
+    computed
+      (pointer_to (unqualified ty))
+      (Use (Constant (Null (pointer_to (unqualified ty)))))
+  in
+  in_function (Declare (nine (unqualified key), None));
+  [%expect {| f#0: `Key#5` is only in the body of a functor |}];
+  in_function (null key);
+  [%expect {| f#0: `Key#5` is only in the body of a functor |}];
+  let ({ adts; imports; variables; functions; _ } : t) = functor_body () in
+  let core = lowered "int f() { return 1; }" in
+  show { core with adts };
+  [%expect {| Cell@161: `Cell@161` is only in the body of a functor |}];
+  show { core with imports };
+  [%expect {| an import: `Key#5` is only in the body of a functor |}];
+  show { core with variables };
+  [%expect {| checks#9: `checks#9` is only in the body of a functor |}];
+  show { core with functions };
+  [%expect {| kept#10: `kept#10` is only in the body of a functor |}]
+
+let%expect_test "a type with no size that is of no functor" =
+  let hidden =
+    Symbol.make ~owner:(Module [ "s" ])
+      (Symbol.Module_id.of_path (Path.of_string "main"))
+      ~index:50 "Hidden"
+  in
+  let core = functor_body () in
+  let body (f : fn) : stmt list =
+    [
+      {
+        kind = Declare (nine (unqualified (Abstract hidden)), None);
+        span = f.span;
+      };
+    ]
+  in
+  show ~subject:Functor_body
+    {
+      core with
+      functions =
+        List.map (fun (f : fn) -> { f with body = body f }) core.functions;
+    };
+  [%expect
+    {| kept#10: expected a type whose size is known, found `main::Hidden#50` in `main::Hidden#50 %9;` |}]

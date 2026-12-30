@@ -49,6 +49,10 @@
     `target/main`, and have longer names than here: `main-3c4f3b90.c`, with a
     part made from the path of the `.clm`, as two modules can have one name.
 
+    If `main.clm` had a `module a = cell(int_ord);`, its `clamc` would make
+    `main.functors.c` too, with the code of the functor, and there would be one
+    more `cc`.
+
     {1 What is built again}
 
     This is what runs for some changes to the program:

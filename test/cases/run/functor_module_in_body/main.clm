@@ -1,0 +1,19 @@
+// A module in the body has types and functions of its own in each application.
+module sort = #include "sort";
+module ints = #include "ints";
+module longs = #include "longs";
+module a = sort::sort(ints);
+module b = sort::sort(longs);
+
+int main() {
+    ints::Key x = 1;
+    a::order::Pair p = { &x, &x };
+    if (a::order::compare(&p) != 0 || a::biggest(1, 5) != 5) {
+        return 1;
+    }
+    if (b::biggest(7L, 5L) != 7L || a::inner::compare(&p) != 0) {
+        return 2;
+    }
+    a::kept::Pair*? none = a::nothing();
+    return none == nullptr ? 0 : 3;
+}

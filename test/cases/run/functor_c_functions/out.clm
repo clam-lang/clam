@@ -1,0 +1,13 @@
+module c = #include "<stdio.h>";
+
+extern int putchar(int c);
+
+module type Abs { int abs(int n); }
+
+module out(of : Abs) {
+    void show(int n) {
+        c::printf(c"%d", of::abs(n));
+        putchar('\n');
+        c::fflush(c::stdout);
+    }
+}

@@ -640,7 +640,9 @@ error: `Key` in this argument cannot be assigned
 
 A struct or an enum that is written in a function of the body belongs to the functor, as those at the top of the body do (`State.owned_by`). It can have a member of a type of a parameter, whose size is not known yet.
 
-The functions are kept apart in the result (`Typed.in_functors`). The language server uses them. `Lower` leaves them out, as there is no code for a functor by itself.
+The functions and variables are kept apart in the result (`Typed.functors`), as there is no code for a functor by itself. The language server uses them, and `Lower.functor_` makes the Core of a body for `Mono`.
+
+A module that applies the functor of another file needs its body, but not the other functions there. `Check.functors_of` checks only the bodies of functors.
 
 ### A mistake is reported once
 

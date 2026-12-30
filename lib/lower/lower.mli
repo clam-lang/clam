@@ -42,7 +42,10 @@
     After `module s : Shape = shape;`, `s::sum` is really `shape::sum`. {!run}
     does not look at that: it uses the symbol of `s::sum` like that of any other
     function of a Clam module. {!Mono} puts `shape::sum` in its place, and gets
-    from {!realized} what to put where. *)
+    from {!realized} what to put where.
+
+    The body of a functor is Core of its own ({!functors}), as there is only
+    code for it where the functor is applied. *)
 
 val realized : Interface.t -> Mono.Realized.t
 (** [realized interface] is what each thing that a module type gives a module
@@ -60,12 +63,40 @@ val realized : Interface.t -> Mono.Realized.t
     It raises if [interface] has no declaration for a function or a variable
     that another one stands for. *)
 
+val application :
+  Interface.t -> Interface.application -> Mono.Instance.application
+(** [application interface applied] is what {!Mono} needs to know of [applied],
+    with the types and names of Core. [interface] has the declarations of what
+    the arguments of [applied] have. *)
+
 val run :
-  interface:Interface.t -> file:Path.t -> text:string -> Typed.t -> Core.t
-(** [run ~interface ~file ~text typed] is the module [typed] in Core.
-    [interface] has the declarations that the module sees, its own and those it
-    includes. A struct in a module type is not in the result, as no value has it
-    for a type: only a module of that module type has values. [file] and [text]
-    are the source, which the message of a failed check gives a position in.
+  symbols:Symbol.Supply.t ->
+  interface:Interface.t ->
+  file:Path.t ->
+  text:string ->
+  Typed.t ->
+  Core.t
+(** [run ~symbols ~interface ~file ~text typed] is the module [typed] in Core,
+    without the bodies of its functors. [symbols] gives new symbols of the
+    module. [interface] has the declarations that the module sees, its own and
+    those it includes. A struct in a module type is not in the result, as no
+    value has it for a type: only a module of that module type has values.
+    [file] and [text] are the source, which the message of a failed check gives
+    a position in.
 
     The module must have no errors: this raises on [Typed.Invalid]. *)
+
+val functors :
+  symbols:Symbol.Supply.t ->
+  interface:Interface.t ->
+  file:Path.t ->
+  text:string ->
+  Typed.t ->
+  is_applied:(Symbol.Application.functor_ -> bool) ->
+  (Symbol.Application.functor_ * Core.t) list
+(** [functors ~symbols ~interface ~file ~text typed ~is_applied] is the body of
+    each functor of the module [typed] that [is_applied] is true for, as the
+    Core of a module. The other arguments are as for {!run}. What a body has of
+    a parameter is in it by its name there, as an [Abstract] `elem::Key` and a
+    call of `elem::compare`. {!Mono.Instance} makes the code of an application
+    from it. *)

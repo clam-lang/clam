@@ -1,0 +1,10 @@
+// `count` applies a functor. Other modules use what that makes: `other` by the
+// name in `count`, and `main` by a module that the interface of `lib` declares.
+module lib = #include "lib";
+module other = #include "other";
+
+int main() {
+    lib::own::next();
+    other::next();
+    return lib::own::next() - 3;
+}

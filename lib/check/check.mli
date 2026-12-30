@@ -74,3 +74,14 @@ val run :
 
     The result has [Typed.Invalid] in it only where something was reported, by
     this phase or an earlier one. *)
+
+val functors_of :
+  Target.t ->
+  Modules.t ->
+  resolved:Resolve.t ->
+  interface:Interface.t ->
+  Ast.file ->
+  Typed.t * Source.Diagnostic.t list
+(** [functors_of target module_ ~resolved ~interface file] is what {!run} gives,
+    without what is outside of the functors of [file]. Only their bodies are
+    checked. It is for the code of an application in another module. *)

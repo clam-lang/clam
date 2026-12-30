@@ -306,7 +306,8 @@ and read_interface st ~including id path =
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
   let known_by_others = included_types st ~by:id in
-  let { Interface.own = types; included; externs }, type_diagnostics =
+  let ( { Interface.own = types; included; externs; applications = _ },
+        type_diagnostics ) =
     Interface.read target names (origin_of path) ~declared:Interface.empty
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
   in
@@ -335,6 +336,7 @@ type resolved = {
   names : Modules.t;
   uses : Resolve.t;
   types : Interface.t;  (** its own and those of the modules read so far *)
+  applications : Interface.application list;
   diagnostics : Source.Diagnostic.t list;
 }
 
@@ -349,6 +351,7 @@ type declared = {
   parsed : parsed;
   names : Modules.t;
   types : Interface.t;  (** its own and those of the modules read so far *)
+  applications : Interface.application list;  (** those in the file *)
   externs : Externs.seen;
   diagnostics : Source.Diagnostic.t list;
 }
@@ -370,7 +373,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
       interface
   in
   let known_by_others = included_types st ~by:id in
-  let { Interface.own; included; externs }, type_diagnostics =
+  let { Interface.own; included; applications; externs }, type_diagnostics =
     Interface.read target names Implementation ~declared
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
   in
@@ -385,6 +388,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
     parsed;
     names;
     types;
+    applications;
     externs = Externs.seen sources;
     diagnostics = name_diagnostics @ type_diagnostics @ extern_diagnostics;
   }
@@ -395,7 +399,7 @@ let resolve_module st path =
   require_implementation path;
   let id = id_of st path in
   let interface = own_interface st id path in
-  let { parsed; names; types; externs; diagnostics } =
+  let { parsed; names; types; applications; externs; diagnostics } =
     read_implementation st id path ~interface
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
@@ -403,7 +407,14 @@ let resolve_module st path =
      what is found in its functions would be lost. *)
   if Option.is_none interface then
     st.interfaces <- Ids.add id { names; types; externs } st.interfaces;
-  { parsed; names; uses; types; diagnostics = diagnostics @ use_diagnostics }
+  {
+    parsed;
+    names;
+    uses;
+    types;
+    applications;
+    diagnostics = diagnostics @ use_diagnostics;
+  }
 
 type checked = { module_ : resolved; typed : Typed.t }
 
@@ -484,7 +495,9 @@ let analyse_implementation st path =
     diagnostics = diagnostics_of st path;
     uses;
     types;
-    functions = typed.functions @ typed.in_functors;
+    functions =
+      typed.functions
+      @ List.concat_map (fun (f : Typed.functor_) -> f.functions) typed.functors;
     header_places = C_headers.places st.headers;
   }
 
@@ -532,28 +545,6 @@ let add_diagnostics_at st path diagnostics =
 let add_diagnostics st ({ path; _ } : parsed) diagnostics =
   add_diagnostics_at st path diagnostics
 
-(* There is no code yet for what a functor makes. *)
-let report_applications st path names =
-  Modules.applications names
-  |> List.map (fun ({ at; _ } : Modules.application) ->
-      Source.Diagnostic.not_implemented at
-        "generating code for a functor application is")
-  |> add_diagnostics_at st path
-
-(* The files that were read since [before], which was [st.trees] then. *)
-let read_since before st =
-  let rec added files =
-    match files with
-    | file :: rest when files != before -> file :: added rest
-    | _ :: _ | [] -> []
-  in
-  added st.trees
-
-let report_applications_since before st =
-  read_since before st
-  |> List.iter (fun ({ path; names; _ } : file) ->
-      report_applications st path names)
-
 let file_error ?notes st parsed message =
   add_diagnostics st parsed [ Source.Diagnostic.file_error ?notes message ];
   None
@@ -574,8 +565,56 @@ let checked_headers st { module_; _ } (core : Core.t) =
               (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
             "the C headers that this module uses conflict")
 
-let check_core core =
-  match Core_check.run core with
+(* All that the applications of a module use of C is included in one C file too.
+   If that cannot be, there is a first application that does not go with those
+   before it. Most often it is one of those that it does not go with. *)
+let check_headers_of_instances st parsed instances =
+  let compatible cores =
+    List.concat_map (fun ({ headers; _ } : Core.t) -> headers) cores
+    |> C_headers.check_compatible (header_configuration st)
+         ~root:(Fs.working_directory ())
+  in
+  let report reasons (at : Interface.application) ~conflicting =
+    let related ({ at; _ } : Interface.application) =
+      (at, "used by this one")
+    in
+    let notes =
+      List.map (fun reason -> Source.Diagnostic.Note reason) reasons
+    in
+    add_diagnostics st parsed
+      [
+        Source.Diagnostic.error at.at ~notes
+          ~label:"uses a header that conflicts"
+          ~related:(List.map related conflicting)
+          "the C headers that functor applications use conflict";
+      ]
+  in
+  let rec find_conflict before = function
+    | [] -> failwith "headers that conflict only together"
+    | ((application, core) as instance) :: rest -> (
+        let upto = List.rev (instance :: before) in
+        match compatible (List.map (fun (_, core) -> core) upto) with
+        | Ok () -> find_conflict (instance :: before) rest
+        | Error reasons ->
+            let conflicts (_, other) =
+              Result.is_error (compatible [ other; core ])
+            in
+            let conflicting =
+              match List.find_opt conflicts before with
+              | Some instance -> [ instance ]
+              | None when Result.is_error (compatible [ core ]) -> []
+              | None -> before
+            in
+            report reasons application
+              ~conflicting:
+                (List.map (fun (application, _) -> application) conflicting))
+  in
+  match compatible (List.map (fun (_, core) -> core) instances) with
+  | Ok () -> ()
+  | Error _ -> find_conflict [] instances
+
+let check_core subject core =
+  match Core_check.run subject core with
   | Ok () -> ()
   | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
 
@@ -596,30 +635,29 @@ let realized_by_implementation st id =
   match implementation_path st id with
   | Some path when exists st path ->
       let interface = Ids.find_opt id st.interfaces in
-      let read_before = st.trees in
-      let { parsed; names; types; diagnostics; _ } =
+      let { parsed; types; diagnostics; _ } =
         read_implementation st id path ~interface
       in
       record_diagnostics st parsed diagnostics;
-      report_applications st path names;
-      report_applications_since read_before st;
       if has_errors st then None else Some (Lower.realized types)
   | Some _ | None -> None
 
 let not_monomorphised st parsed : Mono.error -> unit =
-  let defined_as_itself what id path =
-    let name = String.concat "::" (Module_id.name id :: path) in
+  let defined_as_itself what name =
     add_diagnostics st parsed
       [
         Source.Diagnostic.file_error
           (Format.asprintf "%s `%s` is defined as itself" what name);
       ]
   in
+  let inside id path = String.concat "::" (Module_id.name id :: path) in
   function
-  | Defined_as_itself (id, path) -> defined_as_itself "module" id path
+  | Defined_as_itself (id, path) -> defined_as_itself "module" (inside id path)
+  | Argument_defined_as_itself { name; _ } -> defined_as_itself "module" name
   | Type_defined_as_itself symbol ->
-      defined_as_itself "type" (Symbol.module_id symbol)
-        (Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ])
+      Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
+      |> inside (Symbol.module_id symbol)
+      |> defined_as_itself "type"
   | Not_available _ when has_errors st -> ()
   | Not_available id ->
       let name = Module_id.name id in
@@ -637,35 +675,147 @@ let not_monomorphised st parsed : Mono.error -> unit =
             (Format.asprintf "cannot find `%s.clm`" name);
         ]
 
-(* From a file to the Core that the C is made of, or [None] if there is an error.
-   The Core is checked after each phase that makes it, so that a mistake is found
-   in the one that made it. *)
-let generate st path =
-  let checked = check_module st path in
-  if not (has_errors st) then (
-    report_applications st path checked.module_.names;
-    report_applications_since [] st);
+(* A module with functors that are applied, checked as far as they need it. *)
+type with_functors = {
+  file : Path.t;
+  text : string;
+  types : Interface.t;
+  typed : Typed.t;
+}
+
+(* The bodies of the functors in another module. An error in one is found again
+   when that module is compiled, and so is a warning, which is left to that. *)
+let check_functors_of st id =
+  let is_it (file : file) =
+    Module_id.equal id (Modules.id file.names) && file.origin = Implementation
+  in
+  match (List.find_opt is_it st.trees, Ids.find_opt id st.interfaces) with
+  | None, _ | _, None -> failwith "a functor of a module that was not read"
+  | Some { path; text; tree; names; _ }, Some interface ->
+      let types = Interface.union interface.types (included_types st ~by:id) in
+      let resolved, name_diagnostics = Resolve.in_functors names tree in
+      let typed, diagnostics =
+        Check.functors_of target names ~resolved ~interface:types tree
+      in
+      name_diagnostics @ diagnostics
+      |> List.filter Source.Diagnostic.is_error
+      |> add_diagnostics_at st path;
+      { file = path; text; types; typed }
+
+module Functors = Map.Make (struct
+  type t = Symbol.Application.functor_
+
+  let compare = Symbol.Application.compare_functors
+end)
+
+(* The Core of the body of each functor that is applied. *)
+let functor_bodies st { module_; typed } applications =
+  let own = Modules.id module_.names in
+  let modules =
+    applications
+    |> List.fold ~init:Ids.empty
+         (fun modules ({ functor_id; _ } : Interface.application) ->
+           let { Symbol.Application.module_id; _ } = functor_id in
+           if Ids.mem module_id modules then modules
+           else
+             let checked =
+               if Module_id.equal module_id own then
+                 let { path; text; _ } = module_.parsed in
+                 { file = path; text; types = module_.types; typed }
+               else check_functors_of st module_id
+             in
+             Ids.add module_id checked modules)
+  in
+  let applied =
+    List.map
+      (fun ({ functor_id; _ } : Interface.application) -> (functor_id, ()))
+      applications
+    |> List.to_seq |> Functors.of_seq
+  in
+  let is_applied functor_id = Functors.mem functor_id applied in
+  let bodies { file; text; types; typed } =
+    let symbols =
+      Symbol.Supply.create typed.module_id ~next_index:typed.next_index
+    in
+    Lower.functors ~symbols ~interface:types ~file ~text typed ~is_applied
+  in
   if has_errors st then None
   else
-    let { path; text; _ } = checked.module_.parsed in
-    let core =
-      Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
+    Ids.to_seq modules
+    |> Seq.flat_map (fun (_, checked) -> List.to_seq (bodies checked))
+    |> Functors.of_seq |> Option.some
+
+(* Core is checked after each phase that makes it, so that a mistake is found in
+   the one that made it. *)
+let checked_core st subject core =
+  if st.options.verify then check_core subject core;
+  core
+
+type generated = {
+  checked : checked;
+  program : Core.t;
+  instances : Core.t option;
+      (** the code of all applications in the module, if it has any *)
+}
+
+let instances st checked ~symbols applications =
+  let types = checked.module_.types in
+  let known = Lower.realized types in
+  functor_bodies st checked applications
+  |> Option.map (fun bodies ->
+      List.map
+        (fun (application : Interface.application) ->
+          let body = Functors.find application.functor_id bodies in
+          Mono.Instance.make
+            (Lower.application types application)
+            ~symbols ~known
+            ~body:(checked_core st Core_check.Functor_body body)
+          |> checked_core st Core_check.Module)
+        applications)
+
+(* From a file to the Core that the C is made of, or [None] if there is an
+   error. *)
+let generate st path =
+  let checked = check_module st path in
+  let ({ parsed; names; types; applications; _ } : resolved) =
+    checked.module_
+  in
+  if has_errors st then None
+  else
+    let { typed; module_ = _ } : checked = checked in
+    let symbols =
+      Symbol.Supply.create typed.module_id ~next_index:typed.next_index
     in
-    if st.options.verify then check_core core;
-    match
-      Mono.run
-        (Lower.realized checked.module_.types)
-        ~implementation:(realized_by_implementation st)
-        ~own:(Modules.id checked.module_.names)
-        core
-    with
-    | Error error ->
-        not_monomorphised st checked.module_.parsed error;
-        None
-    | Ok core ->
-        if st.options.verify then check_core core;
-        checked_headers st checked core
-        |> Option.map (fun core -> (checked, core))
+    let { path; text; _ } = parsed in
+    let core =
+      Lower.run ~symbols ~interface:types ~file:path ~text typed
+      |> checked_core st Module
+    in
+    instances st checked ~symbols applications
+    |> Option.and_then (fun instances ->
+        match
+          Mono.run (Lower.realized types)
+            ~implementation:(realized_by_implementation st)
+            ~own:(Modules.id names) ~instances core
+        with
+        | Error error ->
+            not_monomorphised st parsed error;
+            None
+        | Ok { program; instances } ->
+            let program = checked_core st Module program in
+            let instances = List.map (checked_core st Module) instances in
+            check_headers_of_instances st parsed
+              (List.combine applications instances);
+            checked_headers st checked program
+            |> Option.and_then (fun program ->
+                if has_errors st then None
+                else
+                  let instances =
+                    match instances with
+                    | [] -> None
+                    | _ :: _ -> Some (Mono.together path instances)
+                  in
+                  Some { checked; program; instances }))
 
 let check options path =
   start options @@ fun st -> generate st path |> Option.map ignore
@@ -720,8 +870,14 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } :
 (* One module compiled *)
 
 type role = Module | Root
-type lowered = { core : Core.t; files : Path.t list }
-type compiled = { c : string; files : Path.t list }
+type lowered = { core : Core.t; functors : Core.t option; files : Path.t list }
+
+type compiled = {
+  c : string;
+  functors : string option;
+  warnings_in_functors : source list;
+  files : Path.t list;
+}
 
 let files_read st =
   List.map (fun (s : source) -> s.path) st.read @ C_headers.files st.headers
@@ -734,7 +890,8 @@ let entry_point_of_role st checked = function
 let lower options path =
   start options @@ fun st ->
   generate st path
-  |> Option.map (fun (_, core) -> { core; files = files_read st })
+  |> Option.map (fun { program; instances; checked = _ } : lowered ->
+      { core = program; functors = instances; files = files_read st })
 
 (* Asking the C compiler for its directories takes longer than the rest, so it is
    only done for C that includes headers. *)
@@ -755,8 +912,13 @@ let source_lines st (core : Core.t) =
   |> List.map (fun (s : source) -> (s.path, Source.Lines.of_text s.text))
   |> Path.Map.of_list
 
+type emitted = {
+  c : string;
+  warnings : Source.Diagnostic.t list Path.Map.t;  (** by the file *)
+}
+
 (* The C is made here, so what clang finds in it is about the program. *)
-let emit st core ~entry_point =
+let emit ?entry_point st core =
   let root = Fs.working_directory () in
   let source_lines =
     if st.options.line_directives then Some (source_lines st core) else None
@@ -764,31 +926,62 @@ let emit st core ~entry_point =
   let { C_backend.text; source_map } =
     C_backend.emit ?source_lines ?entry_point ~root core
   in
-  C_warnings.diagnostics
-    (configuration_for st core)
-    ~root ~header:C_backend.header source_map text
-  |> Path.Map.iter (add_diagnostics_at st);
-  text
+  let warnings =
+    C_warnings.diagnostics
+      (configuration_for st core)
+      ~root ~header:C_backend.header source_map text
+  in
+  { c = text; warnings }
+
+(* A warning about the C of a functor's body is found where it is applied, also
+   if the functor is in another file. The compilation of that file has no C to
+   find it in. *)
+let warnings_in_functors st { path = own; _ } { warnings; _ } =
+  Path.Map.find_opt own warnings |> Option.iter (add_diagnostics_at st own);
+  st.read
+  |> List.filter_map (fun (s : source) ->
+      match Path.Map.find_opt s.path warnings with
+      | Some diagnostics when not (Path.equal s.path own) ->
+          Some { s with diagnostics }
+      | Some _ | None -> None)
 
 let compile options role path =
   start options @@ fun st ->
   generate st path
-  |> Option.and_then (fun (checked, core) ->
+  |> Option.and_then (fun { checked; program; instances } ->
       entry_point_of_role st checked role
       |> Option.map (fun entry_point ->
-          { c = emit st core ~entry_point; files = files_read st }))
+          let { module_ = { parsed; _ }; _ } = checked in
+          let { c; warnings } = emit st program ?entry_point in
+          Path.Map.iter (add_diagnostics_at st) warnings;
+          let functors = Option.map (emit st) instances in
+          {
+            c;
+            functors = Option.map (fun ({ c; _ } : emitted) -> c) functors;
+            warnings_in_functors =
+              Option.fold ~none:[]
+                ~some:(warnings_in_functors st parsed)
+                functors;
+            files = files_read st;
+          }))
 
 let runtime = C_backend.runtime target
 let header = C_backend.header
 
 (* The modules of a program *)
 
-type scanned = { implementation : Path.t; interfaces : Path.t list }
+type scanned = {
+  implementation : Path.t;
+  interfaces : Path.t list;
+  applies_functors : bool;
+}
 
 (* A module is known here by the path of its [.clm], which may not be there. *)
 
-let included_by st path =
-  Ast.File.decls (parse_file st path).file
+let declarations st path = Ast.File.decls (parse_file st path).file
+
+let included_by path decls =
+  decls
   |> List.concat_map Modules.included_modules
   |> List.map (fun ({ name; _ } : Modules.included_module) ->
       included_module ~from:path name)
@@ -805,16 +998,20 @@ let require_code implementation =
    is left out: it is an error for the compiler to report. *)
 let scan_module st implementation =
   let own_interface = List.filter Fs.exists [ interface_of implementation ] in
+  let decls = declarations st implementation in
   let included =
-    own_interface @ [ implementation ]
-    |> List.concat_map (included_by st)
+    List.concat_map
+      (fun path -> included_by path (declarations st path))
+      own_interface
+    @ included_by implementation decls
     |> List.filter (fun included -> Option.is_some (interface_file st included))
   in
   let interfaces =
     own_interface @ List.filter_map (interface_file st) included
     |> List.sort_uniq Path.compare
   in
-  ({ implementation; interfaces }, included)
+  let applies_functors = List.exists Modules.is_application decls in
+  ({ implementation; interfaces; applies_functors }, included)
 
 let modules_of_program path =
   with_state

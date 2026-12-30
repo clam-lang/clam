@@ -71,21 +71,27 @@ let adt ~number id (body : Ty.body) : Core.adt =
   in
   { id; number; body; packing }
 
-(* No value has a type of a module type itself, only of a module of it. In the
-   same way, none has a type of a functor before that is applied. *)
-let has_no_values id =
+(* No value has a type of a module type itself, only of a module of it. *)
+let is_of_module_type id =
   match Body_id.owner id with
-  | Module_type | Parameter _ | Functor _ -> true
-  | File | Module _ | Application _ -> false
+  | Module_type -> true
+  | File | Module _ | Parameter _ | Functor _ | Application _ -> false
 
-let adts structs =
-  let structs =
-    Body_id.Map.filter (fun id _ -> not (has_no_values id)) structs
-  in
+(* Nor has one a type of a functor before that is applied. *)
+let is_of_functor id =
+  match Body_id.owner id with
+  | Parameter _ | Functor _ -> true
+  | File | Module _ | Module_type | Application _ -> false
+
+let adts_without left_out structs =
+  let structs = Body_id.Map.filter (fun id _ -> not (left_out id)) structs in
   let numbers = Struct_numbers.of_structs structs in
   Body_id.Map.mapi
     (fun id body -> adt ~number:(Struct_numbers.find id numbers) id body)
     structs
+
+let adts_of_module =
+  adts_without (fun id -> is_of_module_type id || is_of_functor id)
 
 let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
@@ -112,8 +118,9 @@ let header (value : Interface.value) =
 (* The types and globals of Core for those of [Interface]. [global] is asked for
    the function or variable that another one stands for, and its declaration
    says whether it is C's. *)
-let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
-    =
+let real_names (values : Interface.value Symbols.t)
+    ({ type_of; symbol_of; body_of; made = _; argument_of = _ } :
+      Interface.realized) : Mono.Realized.names =
   let global symbol : Mono.Realized.real_global =
     match Symbols.find_opt symbol values with
     | None -> failwith "a symbol with no declaration"
@@ -125,21 +132,36 @@ let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
             C_global { global; header = header value })
   in
   {
-    type_of = Symbols.map (fun (slot : Ty.slot) -> ty slot.ty) realized.type_of;
-    body_of = realized.body_of;
-    global_of = Symbols.map global realized.symbol_of;
-    adts = adts structs;
+    type_of = Symbols.map (fun (slot : Ty.slot) -> ty slot.ty) type_of;
+    body_of;
+    global_of = Symbols.map global symbol_of;
   }
+
+let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
+    =
+  {
+    names = real_names values realized;
+    made = realized.made;
+    argument_of = realized.argument_of;
+    adts = adts_of_module structs;
+  }
+
+let application ({ values; _ } : Interface.t)
+    ({ application_id; owner; becomes; _ } : Interface.application) :
+    Mono.Instance.application =
+  { application_id; owner; becomes = real_names values becomes }
+
+type definitions = {
+  variables : Typed.variable list;
+  functions : Typed.fn list;
+  adts : Core.adt Body_id.Map.t;
+}
+(** What is lowered together: a module, or the body of a functor. *)
 
 (* The variables come before the functions, so that all the arrays of slices in
    them are there when the variables of the module are put together. What is
    imported is only known at the end, when everything has been lowered. *)
-let run ~(interface : Interface.t) ~file ~text
-    ({ module_id; next_index; functions; variables; in_functors = _; structs } :
-      Typed.t) : Core.t =
-  let shared =
-    State.create module_id ~interface ~structs ~file ~text ~next_index
-  in
+let core shared ~file { variables; functions; adts } : Core.t =
   let variables =
     List.map
       (fun (v : Typed.variable) -> variable (start shared v.span) v)
@@ -156,11 +178,27 @@ let run ~(interface : Interface.t) ~file ~text
     |> List.append (List.map import_array arrays)
   in
   let headers = List.filter_map (fun (_, value) -> header value) used in
-  {
-    file;
-    adts = adts structs;
-    imports;
-    headers;
-    variables = arrays @ variables;
-    functions;
-  }
+  { file; adts; imports; headers; variables = arrays @ variables; functions }
+
+let run ~symbols ~interface ~file ~text
+    ({ functions; variables; structs; _ } : Typed.t) =
+  let lines = Source.Lines.of_text text in
+  let shared = State.create ~symbols ~interface ~structs ~file ~lines in
+  core shared ~file { variables; functions; adts = adts_of_module structs }
+
+(* The file knows the structs of every module that has been read. The body has
+   only those that it uses, as this is done for each functor. *)
+let functors ~symbols ~interface ~file ~text
+    ({ structs; functors; _ } : Typed.t) ~is_applied =
+  let lines = Source.Lines.of_text text in
+  let adts = adts_without is_of_module_type structs in
+  let functor_ ({ variables; functions; functor_id } : Typed.functor_) =
+    let shared = State.create ~symbols ~interface ~structs ~file ~lines in
+    let body = core shared ~file { variables; functions; adts } in
+    let find id = Body_id.Map.find_opt id adts in
+    (functor_id, { body with adts = Used_adts.in_core ~find body })
+  in
+  functors
+  |> List.filter (fun ({ functor_id; _ } : Typed.functor_) ->
+      is_applied functor_id)
+  |> List.map functor_

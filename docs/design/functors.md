@@ -1,6 +1,6 @@
 # Compiling functors
 
-Status: step 1 is done. Of step 2, applications are checked, and there is no code for them yet.
+Status: steps 1 and 2 are done.
 
 What a functor means is in [DESIGN.md](../../DESIGN.md), "Functors". This is how to compile one, and in which steps to build it.
 
@@ -76,7 +76,7 @@ They are apart because of what has to be compiled again. The C has the lines of 
 ```c
 // main.functors.c, a sketch
 #line 9 "coll.clm"
-bool main_a_holds(...)       // a comment at the top of coll.clm makes this line 10
+bool main_a_holds(Cell* c, int k)       // a comment at the top of coll.clm makes this line 10
 ```
 
 So a new comment in `coll.clm` changes the C of `holds`. In `main.c`, it would have `cc` compile all of `main` again, and every other module that applies `cell`. Now `cc` compiles only `main.functors.c`. `clamc` runs again for `main` in any case, as it reads the body of `cell`, but it writes the same `main.c`, and the build stops there.
@@ -129,7 +129,7 @@ If `cell` calls `stdio::printf`, the C of `a::holds` needs `<stdio.h>`. So `main
 
 Each is a review that works on its own.
 
-1. **Check the body.** A functor can be declared, and mistakes in its body are reported. An application was still "not implemented".
+1. **Check the body.** A functor can be declared, and mistakes in its body are reported.
 2. **Apply a functor**, in the same file or another, with the ids above and the second C file.
 3. **A module type for what it makes**, `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, and a functor that a `.clmi` declares.
 4. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor.

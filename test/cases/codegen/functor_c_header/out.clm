@@ -1,0 +1,7 @@
+module c = #include "<stdio.h>";
+
+module type Abs { int abs(int n); }
+
+module out(of : Abs) {
+    void show(int n) { c::printf(c"%d\n", of::abs(n)); }
+}

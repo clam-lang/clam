@@ -63,7 +63,7 @@ and of_functor (file : Driver.file) decl =
     @ [ { file; name = Functor_param.name syntax; made = module_type } ]
   in
   match Modules.written_functor decl file.names with
-  | Some { parameters; decls; names = _; owner = _ } ->
+  | Some { parameters; decls; names = _; owner = _; functor_id = _ } ->
       List.concat_map of_parameter parameters
       @ List.concat_map (of_decl file) decls
   | None -> []

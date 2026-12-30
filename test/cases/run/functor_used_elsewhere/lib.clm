@@ -1,0 +1,2 @@
+module count = #include "count";
+module own = count::ones;

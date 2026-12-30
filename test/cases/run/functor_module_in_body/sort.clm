@@ -1,0 +1,22 @@
+module type Ord {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    int compare(Pair* pair);
+}
+
+module sort(elem : Ord) {
+    module order : Ord<Key = elem::Key> = elem;
+    module inner = order;
+    module kept : Ord = order;
+
+    kept::Pair*? nothing() { return nullptr; }
+
+    elem::Key biggest(elem::Key a, elem::Key b) {
+        elem::Pair pair = { &a, &b };
+        order::Pair other = { &b, &a };
+        if (elem::compare(&pair) > 0 && order::compare(&other) < 0) {
+            return a;
+        }
+        return b;
+    }
+}

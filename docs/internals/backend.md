@@ -145,6 +145,27 @@ in `names.clm` gives these names:
 - The rest of the C is the same in every checkout too, but for the `#include` of a C header that is given by a relative path. It has the absolute path, as the C is in another directory than the module.
 - What the program declares `extern` is linked to its symbol by an `__asm__` label: `extern int clam_extern_abs(int) CLAM_SYMBOL("abs");`. It can't have the name `abs` in the C, as a header in the same file can declare that too.
 
+### What a functor makes has a longer name
+
+```c
+// main.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+```
+
+`cell` is the functor of [mono.md](mono.md), with a struct, a variable and a function:
+
+| Clam | C |
+|---|---|
+| `a::checks` | `clam_main_fad58de7_1a_checks` |
+| `a::holds` | `clam_main_fad58de7_1a_holds` |
+| `a::Cell` | `struct clam_coll_36d72e22_4cell_16980910_Cell` |
+
+- `1a` is the module `a`, whose name has one character. No name in Clam starts with a digit, so no name of the file can be the same as one of `a`. The length tells `a::b_c` from `a_b::c`.
+- The struct is that of `cell(int_ord)`, whichever module applies it. So its name has the module and the name of the functor, and `16980910` is a hash of the arguments.
+- No name depends on a line or an offset, so `main.c` stays as it is if `coll.clm` gets a new line.
+
 ### A C symbol with two types has two names
 
 `lib.clmi` declares `extern long time(Time* now);` with an abstract `Time`, and `raw.clm` declares `extern long time(long* now);`. A module that includes both does not know whether they agree, so this is no error (`DESIGN.md`, "Two modules can declare one C symbol, with one type"). To C they are two types, which it does not accept for one name:
@@ -590,7 +611,7 @@ Every phase is a function from values to values. The driver does what is left: i
 - `Driver.compile` checks one module and gives its C. That of the program's root ends with C's `main`.
 - `Driver.runtime` is the C that a program needs once, and `Driver.header` is `clam.h`, which both include.
 - Nothing here runs the C compiler, except to ask where it looks for headers: `cc -E -v`, when a module has to do with C headers. [architecture.md](architecture.md) says why.
-- `-fverify-intermediate-code` runs `Core_check` two times, after `Lower` and after `Mono`. So it says which of the two made a mistake.
+- `-fverify-intermediate-code` runs `Core_check` after `Lower` and after `Mono`. So it says which of the two made a mistake.
 
 ## Clang's warnings are shown in the module
 

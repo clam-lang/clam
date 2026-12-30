@@ -1,0 +1,21 @@
+module ints = #include "ints";
+module type Item {
+    type Key;
+    int number(Key key);
+}
+int calls = 0;
+int count(int n) {
+    calls++;
+    return n;
+}
+module f(item : Item) {
+    type Node = struct { item::Key key; Node*? next; };
+    int go(item::Key k) {
+        Node a = { k, nullptr };
+        Node b = { k, &a };
+        return count(item::number(b.key)) + (b.next == nullptr ? 100 : 0);
+    }
+}
+module x = f(ints);
+module y = f(ints);
+int go() { return x::go(3) + y::go(4) + calls; }

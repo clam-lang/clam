@@ -1,0 +1,68 @@
+module c = #include "<stdlib.h>";
+
+module type Item {
+    type Key;
+    type Pair = struct { Key* first; int n; };
+    extern int abs(int n);
+    int LIMIT;
+    int number(Key key);
+    int of_pair(Pair p);
+}
+
+int hidden = 5;
+
+int private_twice(int n) {
+    type Pair = struct { int a; };
+    Pair p = { n };
+    return p.a * 2;
+}
+
+module box(item : Item) {
+    using item::Key;
+    using item::Pair;
+    type Color = enum { RED, GREEN = 4 };
+    type Shape = enum union {
+        int side;
+        Key key;
+        void none;
+    };
+    int* watched = &hidden;
+    int(int)* chosen = private_twice;
+    int[3] table = { 1, 2, 3 };
+    const char[] text = "abc";
+    const char* ctext = c"xyz";
+
+    int one(Key key) {
+        type Pair = struct { int a; Key b; };
+        Pair[1] p = { { 0, key } };
+        return p[0].a + 1;
+    }
+
+    int two(Key key) {
+        type Pair = struct { long a; Key[2] b; };
+        Pair p = { 2, { key, key } };
+        return (int)p.a + item::number(p.b[1]);
+    }
+
+    int pick(Shape s) {
+        defer hidden++;
+        switch (s) {
+            case .side(n): return n;
+            case .key(k): return item::number(k);
+            case .none: return 0;
+        }
+    }
+
+    int all(Key key) {
+        Pair pair = { &key, 1 };
+        int sum = one(key)
+            + two(key)
+            + pick({ .key = key })
+            + pick({ .side = 3 });
+        sum += item::of_pair(pair) + item::abs(-1) + item::LIMIT;
+        sum += (int)GREEN + chosen(1) + table[2] + (int)text.len + *watched;
+        void*? p = c::malloc(4);
+        defer c::free(p);
+        return sum;
+    }
+}

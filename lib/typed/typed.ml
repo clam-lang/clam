@@ -378,14 +378,21 @@ type fn = {
 
 type variable = { symbol : Symbol.t; value : constant; span : Span.t }
 
+type functor_ = {
+  functor_id : Symbol.Application.functor_;
+  functions : fn list;
+  variables : variable list;
+}
+(** What the body of a functor defines. *)
+
 type t = {
   module_id : Symbol.Module_id.t;
   next_index : int;  (** the first that no symbol of the module has *)
   functions : fn list;
   variables : variable list;
-  in_functors : fn list;
-      (** the functions in the bodies of functors. [Lower] leaves them out, as
-          there is no code for a functor that is not applied. *)
+  functors : functor_ list;
+      (** What they define is not in [functions] and [variables]. There is only
+          code for it where a functor is applied. *)
   structs : Ty.structs;
       (** every struct, union and enum union a type here can name *)
 }

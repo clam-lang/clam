@@ -1,0 +1,6 @@
+type Key = int;
+type Pair = struct { Key* first; int n; };
+extern int abs(int n);
+int LIMIT = 10;
+int number(int key) { return key; }
+int of_pair(Pair p) { return *p.first + p.n; }

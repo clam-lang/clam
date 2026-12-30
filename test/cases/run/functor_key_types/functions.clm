@@ -1,0 +1,5 @@
+type Key = int(int)*;
+
+int next(int n) { return n + 1; }
+
+Key first() { return next; }

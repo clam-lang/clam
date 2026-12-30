@@ -264,6 +264,18 @@ let rec match_module_types st ~at ~compared_with =
       let _, _, diagnostics = match_pairs st ~at ~compared_with in
       diagnostics @ match_module_types st ~at ~compared_with)
 
+(* What each name of the result that was compared stands for. *)
+let realized (known : known) types values bodies =
+  let type_of { wanted; found; _ } = (wanted, known.found.type_of found) in
+  let symbol_of { wanted; found; _ } = (wanted, found) in
+  {
+    type_of = List.map type_of types |> Symbol.Map.of_list;
+    symbol_of = List.map symbol_of values |> Symbol.Map.of_list;
+    body_of = bodies;
+    made = Symbol.Set.empty;
+    argument_of = Symbol.Instance_id.Map.empty;
+  }
+
 let start known pairs =
   {
     known;
@@ -278,18 +290,14 @@ let run known ~at ~result ~implementation =
   let types, values, diagnostics =
     match_pairs st ~at ~compared_with:Implementation
   in
-  let type_of { wanted; found; _ } = (wanted, known.found.type_of found) in
-  let symbol_of { wanted; found; _ } = (wanted, found) in
-  ( {
-      type_of = List.map type_of types |> Symbol.Map.of_list;
-      symbol_of = List.map symbol_of values |> Symbol.Map.of_list;
-      body_of = st.bodies;
-    },
+  ( realized known types values st.bodies,
     diagnostics @ match_module_types st ~at ~compared_with:Implementation )
 
 type argued = {
   before : Modules.paired list;
   bodies_before : Body_id.t Body_id.Map.t;
+  types_before : compared list;
+  values_before : compared list;
   found_wrong : Source.Diagnostic.t list;
 }
 
@@ -313,7 +321,8 @@ let with_arguments before bodies_before (known : known) =
   { known with wanted = { type_of; value } }
 
 let arguments known arguments =
-  let match_one { before; bodies_before; found_wrong }
+  let match_one
+      { before; bodies_before; types_before; values_before; found_wrong }
       ({ parameter; given; at } : Modules.argument) =
     let compared = Modules.pair_with parameter given in
     let pairs = compared @ before in
@@ -324,21 +333,32 @@ let arguments known arguments =
         bodies = bodies_before;
       }
     in
-    let _, _, diagnostics = match_pairs st ~at ~compared_with:Implementation in
+    let types, values, diagnostics =
+      match_pairs st ~at ~compared_with:Implementation
+    in
     {
       before = pairs;
       bodies_before = st.bodies;
+      types_before = types @ types_before;
+      values_before = values @ values_before;
       found_wrong =
         found_wrong @ diagnostics
         @ match_module_types st ~at ~compared_with:Implementation;
     }
   in
-  let { found_wrong; _ } =
+  let { types_before; values_before; bodies_before; found_wrong; before = _ } =
     List.fold
-      ~init:{ before = []; bodies_before = Body_id.Map.empty; found_wrong = [] }
+      ~init:
+        {
+          before = [];
+          bodies_before = Body_id.Map.empty;
+          types_before = [];
+          values_before = [];
+          found_wrong = [];
+        }
       match_one arguments
   in
-  found_wrong
+  (realized known types_before values_before bodies_before, found_wrong)
 
 let given_types known ~at pairs =
   let st = start known pairs in

@@ -5,13 +5,12 @@ open Lower_type
 type values = Interface.value Symbols.t
 
 type shared = {
-  module_id : Symbol.Module_id.t;
   values : values;
   structs : Ty.structs;
   file : Path.t;
   lines : Source.Lines.t;
   counter : Build.counter;
-  mutable next_index : int;  (** of the next symbol that [new_array] makes *)
+  symbols : Symbol.Supply.t;  (** for the ones that [new_array] makes *)
   mutable locals : Core.local Symbols.t;
       (** of every function lowered so far, as no two locals share a symbol *)
   mutable used : values;  (** as {!used} gives it *)
@@ -20,16 +19,14 @@ type shared = {
 
 type t = { shared : shared; supply : Build.supply }
 
-let create module_id ~(interface : Interface.t) ~structs ~file ~text ~next_index
-    =
+let create ~symbols ~(interface : Interface.t) ~structs ~file ~lines =
   {
-    module_id;
+    symbols;
     values = interface.values;
     structs;
     file;
-    lines = Source.Lines.of_text text;
+    lines;
     counter = Build.counter ();
-    next_index;
     locals = Symbols.empty;
     used = Symbols.empty;
     arrays = [];
@@ -104,15 +101,9 @@ let variable_place st symbol : Core.place =
       let global, slot = global_variable st symbol in
       { root = Global { global; slot }; projections = [] }
 
-(* A symbol that is not in the source. *)
-let new_symbol shared name =
-  let index = shared.next_index in
-  shared.next_index <- index + 1;
-  Symbol.make shared.module_id ~index name
-
 let new_array { shared; supply } slot value : Core.global =
   let name = string_of_int (Build.fresh supply) in
-  let symbol = new_symbol shared name in
+  let symbol = Symbol.Supply.make shared.symbols name in
   let array : Core.variable =
     { symbol; slot; value; span = Build.span supply; file = shared.file }
   in

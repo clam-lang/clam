@@ -142,7 +142,11 @@ module Representation = struct
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
     | Parameter of { before : t; base : t; result : t }
         (** `elem : Ord` of a functor. [before] has the parameters before it. *)
-    | Functor_body of { owner : Symbol.Owner.t; parameters : t; contents : t }
+    | Functor_body of {
+        functor_id : Symbol.Application.functor_;
+        parameters : t;
+        contents : t;
+      }
         (** a functor: [parameters] has a module for each, and [contents] is
             what the body declares *)
     | Applied_functor of {
@@ -193,6 +197,7 @@ module Representation = struct
   }
 
   type functor_ = {
+    functor_id : Symbol.Application.functor_;
     owner : Symbol.Owner.t;
     parameters : parameter list;
     names : t;
@@ -273,6 +278,7 @@ module type Reading = sig
   (** A parameter of a functor. *)
 
   type functor_ = {
+    functor_id : Symbol.Application.functor_;  (** which one it is *)
     owner : Symbol.Owner.t;  (** of what the body declares *)
     parameters : parameter list;  (** without those that were reported *)
     names : t;  (** that the body sees *)
@@ -317,6 +323,10 @@ module type Reading = sig
 
   val id : t -> Symbol.Module_id.t
   (** Of the file it is from. *)
+
+  val owner : t -> Symbol.Owner.t
+  (** [owner m] is what the names that [m] declares belong to. For the `a` of
+      `module a = cell(int_ord);` it is [Module [ "a" ]]. *)
 
   val pp_name : Format.formatter -> t -> unit
   (** Its file's name, or its own for one that is in a file, for people. *)

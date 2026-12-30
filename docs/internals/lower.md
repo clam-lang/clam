@@ -14,6 +14,8 @@
 
 It is given only modules with no errors, and raises on `Typed.Invalid`, which stands for something that was reported.
 
+The body of a functor is Core of its own, from `Lower.functors`. `Mono` makes the code of each application from it.
+
 The Core goes to [Mono](mono.md) next, and from there to the [backend](backend.md).
 
 ## A program on its way through

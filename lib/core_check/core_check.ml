@@ -1,6 +1,8 @@
 open Core
 module Body_id = Symbol.Body_id
 
+type subject = Module | Functor_body
+
 (* What is wrong, before and after it is known where.
 
    In Core with the mistake `bool %9 = !*a;`, where `a` is an `int`, the calls are
@@ -42,12 +44,18 @@ module Indices = Map.Make (Int)
 type unset = No_value | Maybe_value
 
 type env = {
+  subject : subject;
   adts : adt Body_id.Map.t;
   imports : imports;
   result : ty;  (** of the function *)
   locals : local Indices.t;  (** those in scope *)
   unset : unset Indices.t;  (** the temporaries that can have no value here *)
 }
+
+(* Whether something is there only until a functor is applied. *)
+let is_in_functor : Symbol.Owner.t -> bool = function
+  | Parameter _ | Functor _ -> true
+  | File | Module _ | Module_type | Application _ -> false
 
 let expect expected found =
   if found <> expected then
@@ -102,10 +110,16 @@ let expect_pointee = function
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a value" ty
 
-(* What is abstract has no size here. *)
-let rec expect_value = function
+let has_size_once_applied symbol = function
+  | Module -> false
+  | Functor_body -> is_in_functor (Symbol.owner symbol)
+
+(* What is abstract has no size here. But in the body of a functor, a type of a
+   parameter gets one that has a size, once the functor is applied. *)
+let rec expect_value subject = function
+  | Abstract symbol when has_size_once_applied symbol subject -> ()
   | Abstract _ as ty -> expect_kind "a type whose size is known" ty
-  | Array { element; _ } -> expect_value element
+  | Array { element; _ } -> expect_value subject element
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
   | Adt _ | Slice _ ->
       ()
@@ -307,7 +321,7 @@ let projection env outer = function
   | Deref -> expect_pointee outer
   | Deref_element index ->
       expect_pointee outer;
-      expect_value (Core_type.pointee outer).ty;
+      expect_value env.subject (Core_type.pointee outer).ty;
       expect_index env expect_integer index
   | Member { member; slot } -> expect_member env outer member slot
   | Tag ty ->
@@ -357,7 +371,7 @@ let address_of env ({ projections; _ } as p) =
 
 let constant env = function
   | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
-  | Align_of ty -> expect_value ty
+  | Align_of ty -> expect_value env.subject ty
   | Function { global = (Native _ | C_symbol _) as global; signature } ->
       expect_function env global signature
   | Function { global = Header_function { param_types_in_c; _ }; signature } ->
@@ -387,8 +401,8 @@ let cast ~from ~into =
       into
 
 (* What has a value has a size. *)
-let sized ty =
-  expect_value ty;
+let sized { subject; _ } ty =
+  expect_value subject ty;
   ty
 
 let operand env e : ty =
@@ -396,12 +410,12 @@ let operand env e : ty =
       match e with
       | Constant value ->
           constant env value;
-          sized (Core_type.of_operand e)
+          sized env (Core_type.of_operand e)
       | Load from ->
           (match (place env from).access.volatility with
           | Stable -> ()
           | Volatile -> disagrees "a plain read of what is `volatile`");
-          sized (Core_type.of_operand e))
+          sized env (Core_type.of_operand e))
 
 (* The count of a shift can have any integer type. *)
 let arith env op ty lhs rhs =
@@ -444,7 +458,7 @@ let parts_of_rvalue env = function
 let rvalue env e : ty =
   within Core_text.pp_rvalue e (fun () ->
       parts_of_rvalue env e;
-      sized (Core_type.of_rvalue e))
+      sized env (Core_type.of_rvalue e))
 
 (* The values of variables *)
 
@@ -481,7 +495,7 @@ let rec static env (e : static) : ty =
           if not (is_pointer into) then disagrees "expected a cast to a pointer";
           cast ~from ~into
       | Aggregate parts -> aggregate env (static env) parts);
-      sized (Core_type.of_static e))
+      sized env (Core_type.of_static e))
 
 and static_root env = function
   | Variable { global; slot } ->
@@ -509,14 +523,14 @@ let rec arguments params args ~extra =
   | _ :: _, [] -> disagrees "too few arguments"
 
 (* The type of the value that it is given. *)
-let parameter ({ slot = { ty; _ }; _ } : local) =
-  sized (Core_type.drop_outer_restrict ty)
+let parameter env ({ slot = { ty; _ }; _ } : local) =
+  sized env (Core_type.drop_outer_restrict ty)
 
-let declared ({ slot = { access; _ }; _ } as local : local) =
+let declared env ({ slot = { access; _ }; _ } as local : local) =
   (match access.constness with
   | Mutable -> ()
   | Const -> disagrees "a local that is `const` and not a parameter");
-  parameter local
+  parameter env local
 
 (* A local can get its first value from an assignment, also if its type has a
    `const` member. *)
@@ -553,8 +567,8 @@ let read_volatile env source =
   | Volatile -> Core_type.drop_outer_restrict ty
   | Stable -> disagrees "expected a `volatile` place"
 
-let expect_result ty =
-  match declared ty with
+let expect_result env ty =
+  match declared env ty with
   | Void -> disagrees "the result is a `void`"
   | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
@@ -570,7 +584,7 @@ let called env = function
   | (Constant _ | Load _) as pointer -> operand env pointer
 
 let call env result callee args =
-  let result = Option.map expect_result result in
+  let result = Option.map (expect_result env) result in
   let args = List.map (operand env) args in
   match called env callee with
   | Function_pointer { params; result = gives; is_variadic } ->
@@ -692,15 +706,15 @@ let rec stmt env ({ kind; _ } as s) =
   match kind with
   | Declare (local, None) ->
       within_stmt s (fun () ->
-          ignore (declared local);
+          ignore (declared env local);
           goes_on (declare_unset env local))
   | Declare (local, Some value) ->
       within_stmt s (fun () ->
-          expect (declared local) (rvalue env value);
+          expect (declared env local) (rvalue env value);
           goes_on (declare env local))
   | Read_volatile (local, source) ->
       within_stmt s (fun () ->
-          expect (declared local) (read_volatile env source);
+          expect (declared env local) (read_volatile env source);
           goes_on (declare env local))
   | Assign (target, value) ->
       within_stmt s (fun () ->
@@ -752,7 +766,7 @@ and scope env body =
 (* The types of the function must be those that it is imported with, as every
    other module calls it with those. *)
 let function_ env ({ symbol; params; result; body; _ } : fn) =
-  let types = List.map parameter params in
+  let types = List.map (parameter env) params in
   (match Symbol.Map.find_opt symbol env.imports.native with
   | Some (Import_function (_, signature)) ->
       arguments signature.params types ~extra:Not_allowed;
@@ -765,18 +779,78 @@ let variable env ({ symbol; slot; value; _ } : variable) =
   expect_variable env (Native symbol) slot;
   expect (Core_type.drop_outer_restrict slot.ty) (static env value)
 
-(* Puts the name of the function or variable in front of the error, as `f#0`. *)
-let definition symbol check =
+(* Puts the name of what is checked in front of the error, as `f#0`. *)
+let definition pp name check =
   let located reason =
-    raise (Found (Format.asprintf "%a: %s" Symbol.pp symbol reason))
+    raise (Found (Format.asprintf "%a: %s" pp name reason))
   in
   match check () with
   | () -> ()
   | exception (Disagrees reason | Found reason) -> located reason
 
-let run ({ adts; imports; variables; functions; _ } : t) =
+(* What a functor's body has of its own and of its parameters is in no module.
+   After `module a = cell(int_ord);`, [Mono.Instance] has put something in the
+   place of each `elem::Key` and `elem::compare`, and one that it forgot is found
+   here, wherever it is: also behind a pointer, where no size is needed. *)
+let expect_outside_functor pp name owner =
+  if is_in_functor owner then
+    disagrees "`%a` is only in the body of a functor" pp name
+
+let expect_global_outside_functor = function
+  | Native symbol ->
+      expect_outside_functor Symbol.pp symbol (Symbol.owner symbol)
+  | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> ()
+
+let expect_adt_outside_functor id =
+  expect_outside_functor Core_text.pp_ty (Adt id) (Body_id.owner id)
+
+(* It changes nothing. [Core_map] asks it about each name in what it goes
+   through, and it raises for one of a functor. *)
+let outside_functor : Core_map.mapper =
+  {
+    abstract =
+      (fun symbol ->
+        expect_outside_functor Symbol.pp symbol (Symbol.owner symbol);
+        Abstract symbol);
+    body =
+      (fun id ->
+        expect_adt_outside_functor id;
+        id);
+    global =
+      (fun global ->
+        expect_global_outside_functor global;
+        global);
+  }
+
+let all_outside_functor { adts; imports; variables; functions; _ } =
+  Body_id.Map.iter
+    (fun id adt ->
+      definition Core_text.pp_ty (Adt id) (fun () ->
+          expect_adt_outside_functor id;
+          ignore (Core_map.adt outside_functor adt)))
+    adts;
+  List.iter
+    (fun import ->
+      definition Format.pp_print_string "an import" (fun () ->
+          ignore (Core_map.import outside_functor import)))
+    imports;
+  List.iter
+    (fun (v : variable) ->
+      definition Symbol.pp v.symbol (fun () ->
+          expect_global_outside_functor (Native v.symbol);
+          ignore (Core_map.variable outside_functor v)))
+    variables;
+  List.iter
+    (fun (f : fn) ->
+      definition Symbol.pp f.symbol (fun () ->
+          expect_global_outside_functor (Native f.symbol);
+          ignore (Core_map.fn outside_functor f)))
+    functions
+
+let run subject ({ adts; imports; variables; functions; _ } as core) =
   let env =
     {
+      subject;
       adts;
       imports = by_global imports;
       result = Void;
@@ -785,11 +859,16 @@ let run ({ adts; imports; variables; functions; _ } : t) =
     }
   in
   match
+    (match subject with
+    | Module -> all_outside_functor core
+    | Functor_body -> ());
     List.iter
-      (fun (v : variable) -> definition v.symbol (fun () -> variable env v))
+      (fun (v : variable) ->
+        definition Symbol.pp v.symbol (fun () -> variable env v))
       variables;
     List.iter
-      (fun (f : fn) -> definition f.symbol (fun () -> function_ env f))
+      (fun (f : fn) ->
+        definition Symbol.pp f.symbol (fun () -> function_ env f))
       functions
   with
   | () -> Ok ()

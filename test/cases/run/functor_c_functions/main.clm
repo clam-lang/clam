@@ -1,0 +1,16 @@
+// The body calls C: by a header of its file, by an `extern` declaration, and by
+// what the argument has, which is a header, a declaration or Clam.
+module out = #include "out";
+module c = #include "<stdlib.h>";
+module own = #include "own";
+module clam = #include "clam";
+module with_header = out::out(c);
+module with_extern = out::out(own);
+module with_clam = out::out(clam);
+
+int main() {
+    with_header::show(-1);
+    with_extern::show(-2);
+    with_clam::show(-3);
+    return 0;
+}

@@ -28,7 +28,10 @@ let is_in node (token : Token.t) =
 let names_in_functor file decl token =
   Modules.written_functor decl file
   |> Option.and_then
-       (fun ({ parameters; names; decls = _; owner = _ } : Modules.functor_) ->
+       (fun
+         ({ parameters; names; decls = _; owner = _; functor_id = _ } :
+           Modules.functor_)
+       ->
          let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
            if is_in syntax token then Some seen else None
          in

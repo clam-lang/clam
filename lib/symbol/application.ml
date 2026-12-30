@@ -39,6 +39,21 @@ module Set = Set.Make (struct
   let compare = compare
 end)
 
+let identity_text { identity; name } =
+  match identity with
+  | File module_id -> Format.asprintf "file %s" (Module_id.text module_id)
+  | C_headers paths ->
+      List.map Path.to_string paths
+      |> String.concat "\n"
+      |> Format.asprintf "headers %s"
+  | Module instance ->
+      Instance_id.module_id instance
+      |> Module_id.text
+      |> Format.asprintf "module %s in %s" name
+
+let arguments_text { arguments; _ } =
+  List.map identity_text arguments |> String.concat "\n"
+
 let text { functor_; arguments } =
   Format.asprintf "%s(%s)" functor_.name
     (String.concat ", " (List.map (fun { name; _ } -> name) arguments))

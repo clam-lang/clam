@@ -1,0 +1,50 @@
+module type Item {
+    type Key;
+    int number(Key key);
+}
+
+int used = 0;
+
+int note(int n) {
+    used++;
+    return n;
+}
+
+module table(item : Item) {
+    type Entry = struct { item::Key key; Entry*? next; };
+
+    Entry*? newest = nullptr;
+    int count = 0;
+    int* counter = &count;
+    char[] name = { 't', 'a' };
+    int[2][] rows = { { 1, 2 }, { 3, 4 } };
+    int[2] row = { 5, 6 };
+    int* corner = &row[1];
+    int(int)* step = twice;
+    int(int)*[2] steps = { twice, note };
+
+    int twice(int n) { return n * 2; }
+
+    void add(Entry* entry) {
+        entry.next = newest;
+        newest = entry;
+        *counter += note(1);
+    }
+
+    int total() {
+        type Sum = struct { int value; item::Key last; };
+        if (newest == nullptr) {
+            return 0;
+        }
+        Sum sum = { 0, newest!.key };
+        for (Entry*? entry = newest; entry != nullptr; entry = entry.next) {
+            sum.last = entry.key;
+            sum.value += item::number(sum.last);
+        }
+        return sum.value;
+    }
+
+    bool even(int n) { return n == 0 ? true : odd(n - 1); }
+
+    bool odd(int n) { return n == 0 ? false : even(n - 1); }
+}

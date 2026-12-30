@@ -32,7 +32,8 @@
           |
       Core_check                 only if asked for: a mistake in the compiler
           |
-      Mono                       puts what a module is made from in its place
+      Mono                       puts what a module is made from in its place,
+          |                      and makes the code of the functors it applies
           |
       Core_check                 once more, only if asked for
           |
@@ -46,7 +47,7 @@
       C_warnings                 what clang finds suspicious in the C
           |                                           ... [compile] ends here
           v
-      the text of main.c
+      the text of main.c, and of main.functors.c if there are functors
     v}
 
     An error does not stop the phases down to the check: each goes on with what
@@ -201,6 +202,9 @@ val check : options -> Path.t -> (unit outcome, failure) result
 
 type lowered = {
   core : Core.t;
+  functors : Core.t option;
+      (** what is made for the functors that the module applies, or [None] if it
+          applies none *)
   files : Path.t list;  (** every file that was read, C headers too *)
 }
 
@@ -213,7 +217,14 @@ val lower : options -> Path.t -> (lowered outcome, failure) result
 type role = Module | Root
 
 type compiled = {
-  c : string;  (** the text of the C file *)
+  c : string;  (** the text of the C file, `main.c` *)
+  functors : string option;
+      (** the text of `main.functors.c`, which has the code of the functors that
+          the module applies. It is [None] if it applies none. *)
+  warnings_in_functors : source list;
+      (** what clang finds suspicious in the bodies of the functors that are
+          from other files. It is not found when those files are compiled, as
+          there is no C for a functor there. *)
   files : Path.t list;  (** as in {!lowered} *)
 }
 
@@ -237,6 +248,9 @@ type scanned = {
   interfaces : Path.t list;
       (** the files that compiling it reads for the module's own interface and
           for each module it includes itself *)
+  applies_functors : bool;
+      (** whether there is a `main.functors.c` ({!compiled}), as `main.clm` has
+          a `module a = cell(int_ord);` *)
 }
 (** A module of a program, with what a build has to know to compile it. For
     `main.clm` above, the interfaces are `counter.clmi` alone, or `counter.clm`

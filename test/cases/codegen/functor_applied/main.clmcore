@@ -1,0 +1,63 @@
+// main.clmcore
+type coll::Cell@108<ints> = struct { int; };
+type coll::Cell@108<longs> = struct { long; };
+
+import int a::checks;
+import bool a::holds(coll::Cell@108<ints>*, int);
+import int b::checks;
+import bool b::holds(coll::Cell@108<ints>*, int);
+import bool c::holds(coll::Cell@108<longs>*, long);
+
+int main() {
+  coll::Cell@108<ints> x;
+  x = (coll::Cell@108<ints>){5};
+  coll::Cell@108<longs> y;
+  y = (coll::Cell@108<longs>){5};
+  coll::Cell@108<ints>* %2 = &x;
+  a::holds(%2, 5);
+  coll::Cell@108<ints>* %3 = &x;
+  b::holds(%3, 5);
+  coll::Cell@108<longs>* %4 = &y;
+  c::holds(%4, 5);
+  int %5 = a::checks + b::checks;
+  int %6 = %5 - 2;
+  return %6;
+}
+
+// main.functors.clmcore
+type coll::Cell@108<ints> = struct { int; };
+type coll::Cell@108<longs> = struct { long; };
+
+import int ints::compare#1(int, int);
+import int longs::compare#1(long, long);
+
+char[2] a::%0 = (char[2]){99, 0};
+char[] a::name = (char[]){.ptr = &a::%0[0], .len = 2};
+int a::checks = 0;
+char[2] b::%0 = (char[2]){99, 0};
+char[] b::name = (char[]){.ptr = &b::%0[0], .len = 2};
+int b::checks = 0;
+char[2] c::%0 = (char[2]){99, 0};
+char[] c::name = (char[]){.ptr = &c::%0[0], .len = 2};
+int c::checks = 0;
+
+bool a::holds(coll::Cell@108<ints>* c, int k) {
+  a::checks = a::checks + 1;
+  int %3 = ints::compare#1(c->key, k);
+  bool %4 = %3 == 0;
+  return %4;
+}
+
+bool b::holds(coll::Cell@108<ints>* c, int k) {
+  b::checks = b::checks + 1;
+  int %3 = ints::compare#1(c->key, k);
+  bool %4 = %3 == 0;
+  return %4;
+}
+
+bool c::holds(coll::Cell@108<longs>* c, long k) {
+  c::checks = c::checks + 1;
+  int %3 = longs::compare#1(c->key, k);
+  bool %4 = %3 == 0;
+  return %4;
+}

@@ -1,0 +1,12 @@
+// Statements, enums and structs of a function in a body, and what is around it.
+module c = #include "<stdio.h>";
+module box = #include "box";
+module ints = #include "ints";
+module a = box::box(ints);
+
+int main() {
+    a::Shape s = { .side = 4 };
+    a::Color color = a::GREEN;
+    c::printf(c"%d %d %d\n", a::all(7), a::pick(s), (int)color);
+    return 0;
+}

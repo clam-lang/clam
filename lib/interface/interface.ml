@@ -5,11 +5,13 @@ module Annotation = Annotation
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 
-let nothing_realized =
+let nothing_realized : realized =
   {
     type_of = Symbol.Map.empty;
     symbol_of = Symbol.Map.empty;
     body_of = Symbol.Body_id.Map.empty;
+    made = Symbol.Set.empty;
+    argument_of = Symbol.Instance_id.Map.empty;
   }
 
 let empty =
@@ -44,6 +46,11 @@ let union_realized a b =
     type_of = Symbol.Map.union first a.type_of b.type_of;
     symbol_of = Symbol.Map.union first a.symbol_of b.symbol_of;
     body_of = Symbol.Body_id.Map.union first a.body_of b.body_of;
+    made = Symbol.Set.union a.made b.made;
+    argument_of =
+      Symbol.Instance_id.Map.union
+        (fun _ a b -> Some (if Option.is_some a then a else b))
+        a.argument_of b.argument_of;
   }
 
 let union a b =
@@ -874,7 +881,7 @@ and applied types elaborate decl =
 and in_functor types names elaborate decl =
   match Modules.written_functor decl names with
   | None -> []
-  | Some { owner; parameters; names = seen; decls } ->
+  | Some { owner; parameters; names = seen; decls; functor_id = _ } ->
       List.concat_map (parameter types elaborate) parameters
       @ parts types seen (elaborate_inside types seen elaborate owner) decls
 
@@ -1039,8 +1046,39 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
             Modules.symbol_in other entity.symbol
             |> Option.and_then (fun real -> given_type at (entity, real))))
   in
+  let realized, diagnostics = Matching.arguments known arguments in
   Diagnostics.report_all types.diagnostics
-    (Matching.arguments known arguments @ List.concat_map given_types arguments)
+    (diagnostics @ List.concat_map given_types arguments);
+  realized
+
+type applied = { application : Modules.application; becomes : realized }
+
+let applied types known ~incomplete application =
+  let abstract symbol = stays_abstract symbol (settled types symbol) in
+  let arguments = check_arguments types known ~incomplete application in
+  { application; becomes = Applied.becomes ~abstract ~arguments application }
+
+(* Each application is after those that its arguments are from, and does not need
+   what they stand for: `Mono` goes from one to the next. *)
+let realized_applications known = function
+  | [] -> nothing_realized
+  | applied ->
+      let in_functors = Applied.in_functors known in
+      applied
+      |> List.fold ~init:nothing_realized
+           (fun realized { application; becomes } ->
+             Applied.realized in_functors ~becomes application
+             |> union_realized realized)
+
+let application_for_mono { application; becomes } : application =
+  let ({ application_id; result; at; _ } : Modules.application) = application in
+  {
+    functor_id = application_id.functor_;
+    application_id;
+    owner = Modules.owner result;
+    at;
+    becomes;
+  }
 
 (* Adds what the types that another file made with a module of this file's interface
    are here:
@@ -1064,12 +1102,41 @@ let with_real_applications defined (t : t) : t =
     if Symbol.Body_id.equal real id then bodies
     else Symbol.Body_id.Map.add real body bodies
   in
+  let add_real symbol slot types =
+    Symbol.Map.add (symbol_of symbol) slot types
+  in
+  let { type_of; body_of = real_bodies; _ } = t.realized in
   {
     t with
     types = Symbol.Map.fold add_type t.types t.types;
     structs = Symbol.Body_id.Map.fold add_body t.structs t.structs;
     enums = Symbol.Body_id.Map.fold add_body t.enums t.enums;
+    realized =
+      {
+        t.realized with
+        type_of = Symbol.Map.fold add_real type_of type_of;
+        body_of = Symbol.Body_id.Map.fold add_body real_bodies real_bodies;
+      };
   }
+
+(* The modules that the interface [decls] only declares, also those in them. *)
+let declared_modules module_ decls =
+  let declared decl =
+    match Modules.written_module_with_type decl module_ with
+    | Some (Declared { result; _ }) ->
+        Modules.pair_with result result
+        |> List.filter_map (fun ({ declared; _ } : Modules.paired) ->
+            Modules.instance_id declared)
+    | Some (Ascribed _) | None -> []
+  in
+  List.concat_map
+    (function
+      | Decl_module decl -> declared decl
+      | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _
+      | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
+      | Decl_error _ ->
+          [])
+    decls
 
 (* What the interface says of the modules that this file defines, and [names] for
    everything else. *)
@@ -1110,7 +1177,7 @@ let as_declared (types : types) declared (names : Matching.names) :
        |
      check_shared              arrays in what is shared with C, which can be in
        |                       a member
-     check_arguments           each argument of a functor is compared with the
+     applied                   each argument of a functor is compared with the
        |                       module type of its parameter
      match_all                 each `module m : S = a;` is compared with `a`
        |
@@ -1235,13 +1302,30 @@ let read target module_ origin ~declared ~included ~constant file =
   |> List.iter (add_instance_values types values ~included);
   Elaborate.finish elaborate;
   List.iter check_shared states;
-  List.iter
-    (check_arguments types (known ())
-       ~incomplete:(Elaborate.incomplete elaborate))
-    applications;
+  let applied =
+    let known = known () and incomplete = Elaborate.incomplete elaborate in
+    List.map (applied types known ~incomplete) applications
+  in
   let realized =
     match_all types (known ()) (defined @ matched)
     |> union_realized (substitute_realized real declared.realized)
+  in
+  let realized =
+    realized_applications (union_realized realized included.realized) applied
+    |> union_realized realized
+  in
+  let argument_of =
+    match origin with
+    | Interface ->
+        declared_modules module_ decls
+        |> List.map (fun instance -> (instance, None))
+        |> List.to_seq |> Symbol.Instance_id.Map.of_seq
+    | Implementation ->
+        Defined_modules.arguments defined_as
+        |> Symbol.Instance_id.Map.map Option.some
+  in
+  let realized =
+    union_realized { nothing_realized with argument_of } realized
   in
   check_realized types realized matched;
   let applied_here =
@@ -1276,4 +1360,5 @@ let read target module_ origin ~declared ~included ~constant file =
   in
   let own = { values = !values; types; structs; enums; realized } in
   let externs = List.concat_map (fun st -> List.rev st.externs) states in
-  ({ own; included; externs }, Diagnostics.to_list diagnostics)
+  let applications = List.map application_for_mono applied in
+  ({ own; included; applications; externs }, Diagnostics.to_list diagnostics)

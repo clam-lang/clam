@@ -532,7 +532,7 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
 
-An application in a functor is reported here. One in a module type or in a `.clmi` is an error. All others are checked. If there is no other error, `Driver` reports that there is no code for them: for the files that were read to check the module, and for those that only `Mono` needs, such as the `.clm` of an included module and what that includes.
+An application in a functor is reported here. One in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
 
 ## Where to look
 

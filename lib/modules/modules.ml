@@ -421,6 +421,20 @@ let included_module = function
           None)
   | Me_macro _ | Me_path _ | Me_apply _ | Me_switch _ | Me_error _ -> None
 
+let is_application = function
+  | Decl_module decl -> (
+      match Module_decl.form decl with
+      | Some (Module_bound (Me_apply _)) -> true
+      | Some
+          ( Module_bound (Me_path _ | Me_macro _ | Me_switch _ | Me_error _)
+          | Module_with_body _ | Functor_with_body _ | Functor_declared _
+          | Module_declared )
+      | None ->
+          false)
+  | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
+  | Decl_attr _ | Decl_using _ | Decl_module_type _ | Decl_error _ ->
+      false
+
 let rec included_modules = function
   | Decl_module decl -> (
       let by_module_type =
@@ -1257,12 +1271,16 @@ and functor_ include_ decl ~name ~params ~body st =
         |> definitions_owed
       in
       let result = contents inner in
-      let written =
-        Functor_body
-          { owner; parameters = contents parameters; contents = result }
-      in
       let functor_ : Symbol.Application.functor_ =
         { module_id = st.module_.id; start = whole.start; name }
+      in
+      let written =
+        Functor_body
+          {
+            functor_id = functor_;
+            parameters = contents parameters;
+            contents = result;
+          }
       in
       ( Known (Functor { functor_; takes = List.rev takes; makes = result }),
         after (after inner parameters) st |> write_down decl written )

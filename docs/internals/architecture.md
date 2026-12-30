@@ -166,14 +166,15 @@ source -> lex -> parse -> CST/AST
   -> lower      to Core, a small typed IR, still generic
   -> mono       ascribed modules replaced by what they are made from,
                 generics and functors instantiated
-  -> backend    one C file for each module
+  -> backend    one C file for each module, and a second one if it applies
+                functors
   -> link       cc compiles each C file, and links them
 ```
 
 - `modules` comes before `resolve` because resolving `counts::Map` will need the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
-- The body of a functor and its applications are checked. The driver reports that there is no code for an application yet, and `modules` that a module switch is not implemented.
-- `mono` replaces ascribed modules. It does nothing for generics and functors so far.
-- The backend writes one C file for each module, and the files are compiled together.
+- `modules` reports that a module switch is not implemented.
+- `mono` replaces ascribed modules, and makes the code of functors ([mono.md](mono.md)). It does nothing for generics so far.
+- The backend writes a C file for each module. The code of the functors that a module applies is in another one, as it changes with the files of the functors ([build.md](build.md)).
 
 ## Backends can be exchanged
 
@@ -314,7 +315,7 @@ A thin slice goes through every phase to a running program first. Features are t
 | 10 | Enums and enum unions | done |
 | 11 | Module aliases | done |
 | 12 | Module types and ascription | done |
-| 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. The steps are in [functors.md](../design/functors.md). | the body and the applications are checked |
+| 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. The steps are in [functors.md](../design/functors.md). | functors can be applied, but not inside others |
 | 14 | Generics | |
 | 15 | Modules written inside a file, such as `module m { int x = 1; }` | |
 
@@ -324,7 +325,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 | Program | What it does | What it starts |
 |---|---|---|
-| `clamc` | turns one module into one C file | `cc -E -v`, and only for a module that has to do with C headers |
+| `clamc` | turns one module into C: `main.c`, and `main.functors.c` if it applies functors | `cc -E -v`, and only for a module that has to do with C headers |
 | `clam` | finds the modules of a program, and has ninja run `clamc` and `cc` on each. It creates packages too. See [build.md](build.md). | ninja, git, and the program for `clam run` |
 | `clam-lsp` | answers an editor's questions. See [lsp.md](lsp.md). | the same as `clamc` |
 | `clam-fmt` | formats files. See [formatter.md](formatter.md). | nothing |
@@ -354,4 +355,4 @@ Say `main.clm` includes `counter`. To compile it, the compiler parses `counter.c
 
 - With no `counter.clmi`, the interface is `counter.clm`. The whole file is parsed and its declarations are used, but the bodies of its functions are not checked.
 - An interface is a plain value with no links to a syntax tree. So it can be kept in a file later, if builds turn out to be slow.
-- When there are generic functions and functors, a module that uses one will read its body too.
+- A module that applies a functor reads its body too. That will be so for generic functions.

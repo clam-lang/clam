@@ -55,6 +55,7 @@ let create modules ~types =
   }
 
 let symbol t declared = Symbol.Map.find_opt declared t.symbols
+let arguments t = t.arguments
 
 let rec argument t (written : Symbol.Application.argument) =
   match written.identity with

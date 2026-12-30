@@ -1,0 +1,8 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+
+int main() {
+    a::Cell c = { 5 };
+    return a::one(&c) - 1;
+}

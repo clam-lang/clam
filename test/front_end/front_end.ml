@@ -33,3 +33,6 @@ let check src =
     Check.run Target.host names ~resolved ~interface file |> printed
   in
   { interface; typed }
+
+let symbols ({ module_id; next_index; _ } : Typed.t) =
+  Symbol.Supply.create module_id ~next_index

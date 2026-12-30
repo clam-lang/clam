@@ -13,19 +13,18 @@ type t = {
 }
 
 val create :
-  Symbol.Module_id.t ->
+  symbols:Symbol.Supply.t ->
   interface:Interface.t ->
   structs:Ty.structs ->
   file:Path.t ->
-  text:string ->
-  next_index:int ->
+  lines:Source.Lines.t ->
   shared
-(** [create module_id ~interface ~structs ~file ~text ~next_index] is for the
-    module [module_id], before anything of it is lowered. [interface] has the
-    declarations that it sees, and [structs] every struct, union and enum union
-    that its types name. [file] is its `.clm` and [text] what is in it.
-    [next_index] is the first index that none of its symbols has, for the ones
-    that {!new_array} makes. *)
+(** [create ~symbols ~interface ~structs ~file ~lines] is for a module, or for
+    the body of a functor in it, before anything of it is lowered. [interface]
+    has the declarations that it sees, and [structs] every struct, union and
+    enum union that its types name. [file] is the `.clm` of the module and
+    [lines] those of its text. [symbols] gives new symbols of the module, for
+    the arrays that {!new_array} makes. *)
 
 val start : shared -> Source.Span.t -> t
 (** [start shared span] is the state for the function or variable at [span]. *)
