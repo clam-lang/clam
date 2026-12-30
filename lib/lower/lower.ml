@@ -213,16 +213,15 @@ let run ~symbols ~interface ~file ~text
 (* The file knows the structs of every module that has been read. The body has
    only those that it uses, as this is done for each functor. *)
 let functors ~symbols ~interface ~file ~text
-    ({ structs; functors; _ } : Typed.t) ~is_applied =
+    ({ structs; functors; _ } : Typed.t) =
   let lines = Source.Lines.of_text text in
   let adts = adts_without is_of_module_type structs in
-  let functor_ ({ variables; functions; functor_id } : Typed.functor_) =
+  let body ({ variables; functions; _ } : Typed.functor_) =
     let shared = State.create ~symbols ~interface ~structs ~file ~lines in
     let body = core shared ~file { variables; functions; adts } in
     let find id = Body_id.Map.find_opt id adts in
-    (functor_id, { body with adts = Used_adts.in_core ~find body })
+    { body with adts = Used_adts.in_core ~find body }
   in
   functors
-  |> List.filter (fun ({ functor_id; _ } : Typed.functor_) ->
-      is_applied functor_id)
-  |> List.map functor_
+  |> List.map (fun (functor_ : Typed.functor_) ->
+      (functor_.functor_id, lazy (body functor_)))

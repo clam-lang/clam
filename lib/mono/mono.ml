@@ -41,27 +41,31 @@ let core lookup (core : Core.t) =
     { mapper; global = Lookup.global lookup; adt; definition = Fun.id }
     core
 
-type application = { instance_id : Symbol.Instance_id.t; body : Core.t }
-
 type monomorphised = {
   program : Core.t;
   instances : Instance.t list;
   known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
 }
 
-let instance lookup ({ applications; _ } : Realized.t) { instance_id; body } =
+let instance lookup ({ applications; _ } : Realized.t) ~body_of instance_id =
   let application = Symbol.Instance_id.Map.find instance_id applications in
-  Instance.make lookup instance_id application body
+  match body_of application.application_id.functor_ with
+  | Some body -> Instance.make lookup instance_id application body
+  | None ->
+      let { Symbol.Application.module_id; _ } =
+        application.application_id.functor_
+      in
+      raise (Lookup.Failed (Not_available module_id))
 
 (* The names of [own] are followed first, so that a module which is defined as
    itself is an error also if nothing uses it. *)
-let run realized ~implementation ~own ~applications program =
+let run realized ~implementation ~own ~body_of ~applications program =
   match
     let lookup = Lookup.create realized ~implementation ~own in
     Lookup.follow_all_of lookup own;
     {
       program = core lookup program;
-      instances = List.map (instance lookup realized) applications;
+      instances = List.map (instance lookup realized ~body_of) applications;
       known_abstract_types =
         (fun instance_id ->
           Lookup.application lookup instance_id

@@ -1,0 +1,8 @@
+// The mistakes in the bodies of all functors that are applied are shown at once.
+module x = #include "x";
+module one = #include "one";
+module two = #include "two";
+module a = one::f(x);
+module b = two::f(x);
+
+int main() { return 0; }

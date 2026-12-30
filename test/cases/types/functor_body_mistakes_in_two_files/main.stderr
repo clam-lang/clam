@@ -1,0 +1,8 @@
+error: cannot find `one_missing` in this scope
+    ┌─ one.clm:4:26
+  4 │      int wrong() { return one_missing; }
+    │                           ^^^^^^^^^^^ not found in this scope
+error: cannot find `two_missing` in this scope
+    ┌─ two.clm:4:26
+  4 │      int wrong() { return two_missing; }
+    │                           ^^^^^^^^^^^ not found in this scope

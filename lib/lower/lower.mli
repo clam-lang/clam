@@ -86,11 +86,10 @@ val functors :
   file:Path.t ->
   text:string ->
   Typed.t ->
-  is_applied:(Symbol.Application.functor_ -> bool) ->
-  (Symbol.Application.functor_ * Core.t) list
-(** [functors ~symbols ~interface ~file ~text typed ~is_applied] is the body of
-    each functor of the module [typed] that [is_applied] is true for, as the
-    Core of a module. The other arguments are as for {!run}. What a body has of
-    a parameter is in it by its name there, as an [Abstract] `elem::Key` and a
+  (Symbol.Application.functor_ * Core.t Lazy.t) list
+(** [functors ~symbols ~interface ~file ~text typed] is the body of each functor
+    of the module [typed], as the Core of a module. It is lazy, as most programs
+    apply few of them. The arguments are as for {!run}. What a body has of a
+    parameter is in it by its name there, as an [Abstract] `elem::Key` and a
     call of `elem::compare`. {!Mono.run} makes the code of an application from
     it. *)
