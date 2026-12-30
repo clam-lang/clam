@@ -1,0 +1,11 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module pointed = #include "pointed";
+module a = lib::f(pointed);
+int main() {
+    a::Line line = { { { 1, 2 }, 3 } };
+    return a::zero()
+        + (int)a::px(&line)
+        - (int)line.outer.p.x
+        - (int)line.outer.p.y;
+}

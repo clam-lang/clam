@@ -1,0 +1,18 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module pointed = #include "pointed";
+module user = #include "user";
+module mine = lib::lines(pointed);
+
+int main() {
+    lib::inside();
+    mine::Line line = user::make();
+    mine::At* at = mine::at(&line);
+    c::printf(
+        c"%ld %ld %d\n",
+        at.x + line.from.y,
+        mine::copy(line).after,
+        line.colour == pointed::BLUE ? 1 : 0
+    );
+    return 0;
+}

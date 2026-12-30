@@ -32,11 +32,17 @@ module Program = struct
         (** `elem::Key` in the `.clmi`, `e::Key` here *)
     | Own of string  (** `Cell`, a type of the same module type or body *)
 
+  type 'type_ member = Pointer_to of 'type_ | Value_of of 'type_
+
+  let map_member f = function
+    | Pointer_to ty -> Pointer_to (f ty)
+    | Value_of ty -> Value_of (f ty)
+
   type definition =
     | Alias of ty
-    | Struct of ty list
-        (** [struct { int count; T* m0; U* m1; }], and no type of the same
-            module type but in a parameter *)
+    | Struct of ty member list
+        (** [struct { int count; T* m0; U m1; }], and no type of the same module
+            type but in a parameter *)
 
   (** The name of an item in a module of a parameter is as `inner::T`. *)
   type item =
@@ -81,7 +87,7 @@ module Rules = struct
     | Int
     | Bool
     | Opaque of string
-    | Struct of { name : string; members : real list }
+    | Struct of { name : string; members : real member list }
 
   type view = { types : real String.Map.t; functions : real list String.Map.t }
 
@@ -114,7 +120,8 @@ module Rules = struct
       | Own name -> (
           match get name own with
           | Some (Alias ty) -> real ty
-          | Some (Struct members) -> struct_ name (List.map real members)
+          | Some (Struct members) ->
+              struct_ name (List.map (map_member real) members)
           | None -> opaque name)
     in
     {
@@ -229,7 +236,7 @@ module Rules = struct
               Option.map
                 (function
                   | Alias of_ -> Alias (ty of_)
-                  | Struct members -> Struct (List.map ty members))
+                  | Struct members -> Struct (List.map (map_member ty) members))
                 definition
             in
             Type { name; definition }
@@ -286,7 +293,8 @@ module Rules = struct
       [
         ("Key", key);
         ("Extra", extra);
-        ("Point", Struct { name = name ^ "::Point"; members = [ key ] });
+        ( "Point",
+          Struct { name = name ^ "::Point"; members = [ Pointer_to key ] } );
         ("inner::T", Bool);
       ]
 
@@ -389,7 +397,8 @@ module Random_program = struct
             {
               name = "Point";
               definition =
-                (if happens random ~percent:60 then Some (Struct [ Own "Key" ])
+                (if happens random ~percent:60 then
+                   Some (Struct [ Pointer_to (Own "Key") ])
                  else None);
             };
         ]
@@ -430,7 +439,9 @@ module Random_program = struct
       (function
         | Type { definition = Some (Alias ty); _ } -> is_there ty
         | Type { definition = Some (Struct members); _ } ->
-            List.for_all is_there members
+            List.for_all
+              (function Pointer_to ty | Value_of ty -> is_there ty)
+              members
         | Type { definition = None; _ } -> true
         | Function { params; _ } -> List.for_all is_there params)
       items
@@ -444,7 +455,11 @@ module Random_program = struct
             else if happens random ~percent:6 then
               Some
                 (one_of random
-                   [ Alias (Int : ty); Alias Bool; Struct [ (Bool : ty) ] ])
+                   [
+                     Alias (Int : ty);
+                     Alias Bool;
+                     Struct [ Pointer_to (Bool : ty) ];
+                   ])
             else definition
           in
           Type { name; definition }
@@ -505,9 +520,11 @@ module Random_program = struct
   (* The body has three types, and functions with one parameter. *)
   let body random ~of_parameters =
     let of_parameter () = one_of random (first "Key" :: of_parameters) in
-    let struct_ () =
-      Struct (List.init (Random.State.int random 3) (fun _ -> of_parameter ()))
+    let member _ =
+      if happens random ~percent:40 then Value_of (of_parameter ())
+      else Pointer_to (of_parameter ())
     in
+    let struct_ () = Struct (List.init (Random.State.int random 3) member) in
     let definition name =
       match name with
       | "Key" ->
@@ -681,7 +698,10 @@ module Text = struct
       (String.concat ", " (List.mapi param params))
 
   let struct_ ~ty members =
-    let member index member = Format.asprintf " %s* m%d;" (ty member) index in
+    let member index = function
+      | Pointer_to pointee -> Format.asprintf " %s* m%d;" (ty pointee) index
+      | Value_of held -> Format.asprintf " %s m%d;" (ty held) index
+    in
     Format.asprintf "struct { int count;%s }"
       (String.concat "" (List.mapi member members))
 
@@ -1003,4 +1023,4 @@ let%expect_test "the definition of a declared functor is right by the rules" =
   Sys.rmdir (Path.to_string directory);
   Format.printf "%d right, %d wrong definitions, %d wrong uses@." right
     wrong_definition wrong_use;
-  [%expect {| 283 right, 435 wrong definitions, 82 wrong uses |}]
+  [%expect {| 289 right, 441 wrong definitions, 70 wrong uses |}]

@@ -1,0 +1,8 @@
+module type Pointed { type Point = struct { long x; long y; }; }
+
+module f(first : Pointed, second : { type Point = first::Point; }) : {
+    type Pair = struct { second::Point p; first::Point q; };
+    int zero();
+    void swap(Pair* pair);
+};
+long inside();

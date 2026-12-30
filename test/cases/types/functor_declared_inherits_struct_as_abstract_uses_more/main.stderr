@@ -10,11 +10,27 @@ error: mismatched types
     ┌─ main.clm:14:23
  14 │          line.colour = 2;
     │                        ^ expected `Colour`, found `int`
+error: casting `int` to `Colour` is invalid
+    ┌─ main.clm:15:23
+ 15 │          line.colour = (e::Colour)2;
+    │                        ^^^^^^^^^^^^ invalid cast
+error: cannot index into a value of type `Point`
+    ┌─ main.clm:16:22
+ 16 │          long third = line.from[0];
+    │                       ^^^^^^^^^ expected an array, a slice, or a pointer
+error: cannot initialize a `Point` with braces
+    ┌─ main.clm:17:21
+ 17 │          line.from = { 1, 2 };
+    │                      ^^^^^^^^ it is not known what is in a `Point`
+error: cannot apply `==` to `Colour`
+    ┌─ main.clm:18:21
+ 18 │          bool same = line.colour == line.colour;
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected numbers, `bool`s, or pointers
 error: mismatched types
-    ┌─ main.clm:25:33
- 25 │  narrow::Line wrong = { { 'a' }, pointed::BLUE };
+    ┌─ main.clm:29:33
+ 29 │  narrow::Line wrong = { { 'a' }, pointed::BLUE };
     │                                  ^^^^^^^^^^^^^ expected `small::Colour`, found `pointed::Colour`
 error: mismatched types
-    ┌─ main.clm:27:33
- 27 │  pointed::Point* from() { return &right.from; }
+    ┌─ main.clm:31:33
+ 31 │  pointed::Point* from() { return &right.from; }
     │                                  ^^^^^^^^^^^ expected `pointed::Point*`, found `small::Point*`

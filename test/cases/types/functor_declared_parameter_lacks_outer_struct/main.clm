@@ -1,0 +1,3 @@
+module f(e : { type Point; }) {
+    int zero() { return 0; }
+}
