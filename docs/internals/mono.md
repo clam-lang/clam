@@ -161,7 +161,7 @@ So the phases before this one see only what the module type says. The table goes
 
 | In the table | Example | What it stands for |
 |---|---|---|
-| `type_of` | an abstract type, `s::Item` | a type, as `int` |
+| `type_of` | an abstract type, `s::Item` or the `Item` of a `.clmi` | a type, as `int` |
 | `body_of` | a struct, a union or an enum union, `s::Point` | another one, `shape::Point` |
 | `global_of` | a function or a variable, `s::sum` | `shape::sum`, or something of C's |
 | `argument_of` | a module that a `.clmi` only declares, as the argument of a functor | the module that its `.clm` defines it as |
@@ -286,6 +286,8 @@ int main() {
 ```
 
 - It is the driver that reads the file (`implementation_behind`), and only the declarations in it, not the bodies of the functions. It does so once for each module, and not at all if no name leads there. The file is then one that `main` depends on ([build.md](build.md)).
+- An abstract type of the interface itself, `type Total;`, is no reason to read `lib.clm`. A file that has only a `lib::Total*` compiles without it, and has `struct clam_lib_…_Total*` in its C, with no definition. So it is not compiled again when a member of `Total` changes.
+- `lib.clm` can be read for something else, and then it also says what `Total` is. That matters if `lib::s` has a struct with a `Total*` in it: `lib::s::Pair` is `shape::Pair`, and that has the real type, so `lib::total()` has to give the same one. If `main` had a `Total` before that, all of its names are followed again, with what is known by then (`Lookup.is_out_of_date`). The two can't meet in a file for which `lib.clm` was not read, as nothing else says that they are one type.
 - `main` had no `shape::Point` in its Core, as it does not see `shape`. The table has the members of every struct that was read (`adts`), and `Mono` takes from it what is used now.
 - An error in the declarations of `lib.clm` is reported for `main` too, as `main` cannot be compiled without them.
 

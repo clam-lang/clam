@@ -82,6 +82,8 @@ type t = {
       (** each application by the module that it makes *)
   mutable made_modules : made_module Instance_id.Map.t;
       (** those that were asked for *)
+  mutable left_abstract : Symbol.Set.t;
+      (** the types that stood for nothing when they were asked for *)
 }
 
 (* Whether the body of [functor_] has the application, and not that of a functor in
@@ -182,9 +184,17 @@ let next_global t symbol =
   next_of_symbol t symbol (fun { names; _ } ->
       Symbols.find_opt symbol names.global_of)
 
+(* An abstract type of a `.clmi`, as `lib::Total`, stands for nothing as long as the
+   `.clm` was not read. It is no reason to read that. But the `.clm` can be read for
+   something else later, and then says what it is: see [is_out_of_date]. *)
 let next_type t symbol =
-  next_of_symbol t symbol (fun { names; _ } ->
-      Symbols.find_opt symbol names.type_of)
+  let next =
+    next_of_symbol t symbol (fun { names; _ } ->
+        Symbols.find_opt symbol names.type_of)
+  in
+  if Option.is_none next then
+    t.left_abstract <- Symbol.Set.add symbol t.left_abstract;
+  next
 
 let next_body t id =
   next t (Body_id.module_id id) (Body_id.owner id) (fun { names; _ } ->
@@ -196,21 +206,33 @@ let next_functor t (functor_ : Symbol.Application.functor_) =
   next t functor_.module_id (Parameter []) (fun { functors; _ } ->
       Functors.find_opt functor_ functors)
 
-let create known ~implementation ~own =
+let start known ~implementation ~asked =
   let t =
     {
       implementation;
       known;
-      asked = Ids.singleton own;
+      asked;
       made = Symbols.empty;
       applications = Nested_applications.create ();
       in_bodies = Functors.empty;
       by_module = Instance_id.Map.empty;
       made_modules = Instance_id.Map.empty;
+      left_abstract = Symbol.Set.empty;
     }
   in
   index t ~applications:known.applications ~functors:known.functors;
   t
+
+let create known ~implementation ~own =
+  start known ~implementation ~asked:(Ids.singleton own)
+
+let is_out_of_date { left_abstract; known; _ } =
+  Symbol.Set.exists
+    (fun symbol -> Symbols.mem symbol known.names.type_of)
+    left_abstract
+
+let again { known; implementation; asked; _ } =
+  start known ~implementation ~asked
 
 let of_what_was_read t = { t with implementation = Fun.const None }
 

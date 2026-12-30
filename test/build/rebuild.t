@@ -178,3 +178,55 @@ A build of a file can go on from another directory:
   $ (cd one && clam run "$project/main.clm" --build-dir "$project/out")
   $ echo 'module m = #include "lib/m"; int main() { return 1 - m::f(); }' > project/main.clm
   $ (cd two/deep && clam run "$project/main.clm" --build-dir "$project/out")
+
+A file that has only a pointer to an abstract type does not need to know what it
+is, also if the interface declares a functor or a module. So neither `user` nor
+`main` is compiled again when the function in the functor changes, nor when the
+struct has another member:
+
+  $ mkdir hidden && cd hidden
+  $ cat > lib.clmi <<EOF
+  > type Total;
+  > module type Any { type Key; }
+  > module f(elem : Any) : { int get(); };
+  > module s : { type Pair = struct { Total* total; }; };
+  > Total* total();
+  > int read(Total* total);
+  > EOF
+  $ cat > lib.clm <<EOF
+  > type Total = struct { int n; };
+  > module f(elem : Any) { int get() { return 1; } }
+  > module s = #include "s";
+  > Total kept = { 5 };
+  > Total* total() { return &kept; }
+  > int read(Total* total) { return total.n; }
+  > EOF
+  $ cat > s.clm <<EOF
+  > module lib = #include "lib";
+  > type Pair = struct { lib::Total* total; };
+  > EOF
+  $ cat > user.clmi <<EOF
+  > module lib = #include "lib";
+  > type Holder = struct { lib::Total* total; };
+  > Holder hold();
+  > EOF
+  $ echo 'Holder hold() { return { lib::total() }; }' > user.clm
+  $ cat > main.clm <<EOF
+  > module lib = #include "lib";
+  > module user = #include "user";
+  > int main() { return lib::read(user::hold().total) - 5; }
+  > EOF
+  $ build >/dev/null
+  $ sed 's/return 1;/return 2;/' lib.clm > new && mv new lib.clm
+  $ build
+  [1/3] clamc lib.clm
+  $ sed 's/{ int n; }/{ int n; int more; }/; s/{ 5 }/{ 5, 0 }/' lib.clm > new && mv new lib.clm
+  $ build
+  [1/3] clamc lib.clm
+  [2/3] cc target/main/lib-831a67ba.c
+  [3/3] link target/main/main
+  $ ./target/main/main
+  $ mv lib.clm away && clamc user.clm -o user.c && grep -c 'Total {' user.c
+  0
+  [1]
+  $ cd ..

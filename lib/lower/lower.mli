@@ -49,8 +49,9 @@
 
 val realized : Interface.t -> Mono.Realized.t
 (** [realized interface] is what each thing that a module type gives a module
-    stands for, for {!Mono.run}. It is the [realized] of [interface], with types
-    and names of Core for those of the program:
+    stands for, for {!Mono.run}, and each abstract type of a `.clmi`. It is the
+    [realized] of [interface], with types and names of Core for those of the
+    program:
 
     {v
     in the Interface.t                   for Mono

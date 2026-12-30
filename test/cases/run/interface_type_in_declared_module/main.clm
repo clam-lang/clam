@@ -1,0 +1,14 @@
+module lib = #include "lib";
+
+module ints {
+    type Key = int;
+}
+
+module a = lib::cell(ints);
+
+int main() {
+    lib::Total* total = lib::total();
+    lib::s::Pair pair = { total };
+    a::Cell cell = { 1, lib::id() };
+    return lib::of_total(pair.total) + a::id(cell) - 12;
+}

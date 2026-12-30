@@ -1,0 +1,17 @@
+module shape = #include "shape";
+
+type Total = shape::Sum;
+type Id = struct { int n; };
+
+module s = shape;
+
+Total kept = { 5 };
+Id first = { 7 };
+
+Total* total() { return &kept; }
+int of_total(Total* total) { return total.n; }
+Id* id() { return &first; }
+
+module cell(elem : Any) {
+    int id(Cell cell) { return cell.id.n; }
+}

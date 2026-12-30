@@ -1,0 +1,2 @@
+type Sum = struct { int n; };
+type Pair = struct { Sum* total; };

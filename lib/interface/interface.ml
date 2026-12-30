@@ -2036,6 +2036,19 @@ let is_defined_in_implementation module_ decls =
     | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
         Symbol.Set.mem symbol in_modules
 
+(* What the file defines the abstract types of its interface as. *)
+let completed_types types module_id (declared : t) =
+  declared.types
+  |> Symbol.Map.filter_map (fun symbol slot ->
+      if
+        Symbol.Module_id.equal (Symbol.module_id symbol) module_id
+        && Symbol.owner symbol = In_file []
+        && stays_abstract symbol slot
+      then
+        let real = settled types symbol in
+        if stays_abstract symbol real then None else Some real
+      else None)
+
 (* Whether the interface [module_] declares a functor, or a module with one. *)
 let declares_functor module_ =
   Modules.pair_with module_ module_
@@ -2370,6 +2383,18 @@ let read target module_ origin ~interface ~included ~constant file =
       if declares_functor module_ then
         Symbol.Module_id.Set.singleton (Modules.id module_)
       else Symbol.Module_id.Set.empty
+    in
+    let names =
+      match origin with
+      | Interface -> names
+      | Implementation ->
+          let abstract_types =
+            completed_types types (Modules.id module_) declared
+          in
+          {
+            names with
+            type_of = Symbol.Map.union first abstract_types names.type_of;
+          }
     in
     union_realized
       { names; argument_of; functors; applications; declare_functors }
