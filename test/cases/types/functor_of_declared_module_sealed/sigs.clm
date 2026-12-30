@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type Makes {
+    module outer(elem : Any) : {
+        type Id;
+        module inner(other : Any) : { type Pair; };
+    };
+}

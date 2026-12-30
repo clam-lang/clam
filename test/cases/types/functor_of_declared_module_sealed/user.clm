@@ -1,0 +1,4 @@
+module lib = #include "main";
+module int_key = #include "int_key";
+module a = lib::c::outer(int_key);
+module b = a::inner(int_key);

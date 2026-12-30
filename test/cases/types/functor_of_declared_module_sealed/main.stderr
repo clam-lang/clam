@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:8:49
+  8 │  direct::Id* sealed_id(user::a::Id* id) { return id; }
+    │                                                  ^^ expected `coll::outer(int_key)::Id*`, found `main::c::outer(int_key)::Id*`
+error: mismatched types
+    ┌─ main.clm:9:56
+  9 │  pairs::Pair* sealed_pair(user::b::Pair* pair) { return pair; }
+    │                                                         ^^^^ expected `coll::outer(int_key)::inner(int_key)::Pair*`, found `main::c::outer(int_key)::inner(int_key)::Pair*`

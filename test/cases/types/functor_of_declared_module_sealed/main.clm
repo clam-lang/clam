@@ -1,0 +1,9 @@
+module user = #include "user";
+module coll = #include "coll";
+module int_key = #include "int_key";
+module c : sigs::Makes = coll;
+module direct = coll::outer(int_key);
+module pairs = direct::inner(int_key);
+
+direct::Id* sealed_id(user::a::Id* id) { return id; }
+pairs::Pair* sealed_pair(user::b::Pair* pair) { return pair; }

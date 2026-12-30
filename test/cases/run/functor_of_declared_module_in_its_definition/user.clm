@@ -1,0 +1,16 @@
+module lib = #include "lib";
+module sigs = #include "sigs";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = lib::c::outer(int_ord);
+module b = a::inner(long_ord);
+module k = lib::h::inside::outer(int_ord);
+module l = k::inner(long_ord);
+module over(m : sigs::Makes, o : sigs::Ord) {
+    module x = m::outer(o);
+    module y = x::inner(long_ord);
+    module z = lib::c::outer(o);
+    module w = z::inner(long_ord);
+}
+module v = over(lib::c, int_ord);
+b::Pair* get(int* p, long* q) { return b::pair(p, q); }

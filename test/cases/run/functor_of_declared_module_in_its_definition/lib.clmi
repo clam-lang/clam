@@ -1,0 +1,5 @@
+module sigs = #include "sigs";
+module type HasMakes { module inside : sigs::Makes; }
+module c : sigs::Makes;
+module h : HasMakes;
+int count();

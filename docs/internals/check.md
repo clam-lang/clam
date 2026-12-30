@@ -801,6 +801,8 @@ int count() { return theirs::cells::only().count; }
 
 [Nested_applications](../../lib/nested_applications/nested_applications.mli) does the middle step, also through several functors, and `Defined_functors.in_application` puts the last one after it. `Mono` has the same question for the types of Core, and uses the same library ([mono.md](mono.md)). If the file defines no functor of its interface, all this is left out, as the abstract type is then all that it knows. Only for what a functor of a parameter makes in the body of the functor around, as `c::sorted(elem)` for the `c` of `outer`, does `Interface` always ask it: the application of `a::inner` alone does not say what `c::sorted` is in `a`.
 
+A functor of a module that has a module type in the `.clm` itself, as `c::sorted` after `module c : Collections = coll;`, is compared with its definition too, but is no translation (`is_sealed`). Its types are its own in this file as well. If the `.clmi` has `module c : Collections;`, then that line in the `.clm` makes `lib::c::sorted(int_key)::Set` of another file the `Set` of this `c`, and not the one of `coll::sorted(int_key)`. With `module c = coll;` it is that of `coll`.
+
 The body also inherits types that name something of `elem`, and there they need what `e` has. An abstract `elem::Key` becomes `e::Key`. But `e` can have an abstract type where `elem` has a struct, so not only the parts of a type are replaced. [Parameter_types](../../lib/interface/parameter_types.mli) also finds a name that stands for a whole type:
 
 | The parameter `elem` | The parameter `e` | `elem::T*` in what is inherited |

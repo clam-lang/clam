@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    type Id = struct { e::Key key; };
+    module inner(o : sigs::Any) {
+        type Pair = struct { Id first; o::Key second; };
+    }
+}
