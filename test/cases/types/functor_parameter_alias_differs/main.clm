@@ -1,0 +1,31 @@
+// `again::Key` is `order::Key` in the body, so it has to be in the argument. A struct
+// has to be the same struct in both.
+module type Any {
+    type Key;
+    type Pair = struct { int a; };
+    type Color = enum : int { RED };
+    int count;
+}
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+module use(e : Holds) {
+    int same(e::order::Pair p) {
+        e::again::Pair q = p;
+        return q.a;
+    }
+}
+module a = #include "a";
+module key = #include "key";
+module pair = #include "pair";
+module inc = #include "inc";
+module missing = #include "missing";
+module none = #include "none";
+module p = use(a);
+module q = use(key);
+module r = use(pair);
+module s = use(inc);
+module t = use(missing);
+module u = use(none);
+int main() { return 0; }

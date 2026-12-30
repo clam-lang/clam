@@ -1,0 +1,4 @@
+module order = #include "a";
+module again = #include "b";
+module inner = again::deep;
+module type In { module o = again::deep; }

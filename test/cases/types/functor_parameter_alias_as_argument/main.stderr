@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:26:40
+ 26 │  q::Cell* other(p::Cell* cell) { return cell; }
+    │                                         ^^^^ expected `main::cell(main::n::whole::again)::Cell*`, found `main::cell(main::n::whole::order)::Cell*`

@@ -132,10 +132,25 @@ let same_binding { pairs; of_module_type; definitions } wanted found =
   in
   match wanted with
   | Known (Plain wanted_module) -> (
+      let wanted_module = aliased wanted_module in
       match matched_with wanted_module with
       | Some other -> same_module (Known (Plain other)) found
       | None -> is_declared wanted_module || same_module wanted found)
   | Known (Functor _) | Unknown | Not_implemented _ -> same_module wanted found
+
+let is_own_in_parameter wanted found =
+  match (wanted, found) with
+  | ( Known (Plain { alias_of = Some _; _ }),
+      Known
+        (Plain
+           {
+             bodies =
+               ( Instance { owner = Parameter _; _ }
+               | Instance { names = Of_parameter; _ } );
+             _;
+           }) ) ->
+      true
+  | (Known _ | Unknown | Not_implemented _), _ -> false
 
 let match_binding ~asked_by compared span ~path implementation unmatched name
     wanted =
@@ -144,8 +159,12 @@ let match_binding ~asked_by compared span ~path implementation unmatched name
   match found with
   | None -> { unmatched with missing = name :: unmatched.missing }
   | Some found when same_binding compared wanted found -> unmatched
-  | Some _ ->
-      let diagnostic = module_not_the_same ~asked_by name span in
+  | Some found ->
+      let diagnostic =
+        if is_own_in_parameter wanted found then
+          alias_is_own_in_parameter ~asked_by name span
+        else module_not_the_same ~asked_by name span
+      in
       { unmatched with differing = diagnostic :: unmatched.differing }
 
 let name_difference strictness path wanted found =

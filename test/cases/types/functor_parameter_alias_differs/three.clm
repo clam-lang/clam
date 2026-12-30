@@ -1,0 +1,5 @@
+module one = #include "one";
+type Key = int;
+type Pair = one::Pair;
+type Color = enum : int { RED };
+int count;

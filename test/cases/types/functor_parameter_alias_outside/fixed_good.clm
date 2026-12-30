@@ -1,0 +1,3 @@
+module order = #include "x";
+module fixed = #include "x";
+module same = fixed;

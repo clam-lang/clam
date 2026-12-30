@@ -1,0 +1,8 @@
+type Id = int;
+module order = #include "x";
+module again = #include "z";
+module type In {
+    module o = again;
+    module t = o;
+    int* id(int* k);
+}

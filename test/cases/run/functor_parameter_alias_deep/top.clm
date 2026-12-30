@@ -1,0 +1,15 @@
+module a = #include "h";
+module b = #include "h2";
+module c = b::again;
+module type W = b::In;
+module type Any {
+    type Key;
+    int n;
+    int rank(Key key);
+}
+module type V {
+    module q = c;
+    module inner : Any;
+    module twin = inner;
+}
+int all(int* k, int* l, int* m) { return 0; }

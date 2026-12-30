@@ -1,0 +1,3 @@
+module q = #include "z";
+module inner = #include "x";
+module twin = #include "y";

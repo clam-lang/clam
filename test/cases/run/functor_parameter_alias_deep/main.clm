@@ -1,0 +1,69 @@
+// Aliases of aliases, of modules in aliased modules and in refined module types, and
+// module types that are named through an alias. `x`, `y` and `z` add 0, 10 and 100,
+// so the sums say which module was used.
+module type Any {
+    type Key;
+    int n;
+    int rank(Key key);
+}
+module type Holds {
+    type Id;
+    module order : Any;
+    module again = order;
+    module type In {
+        module o = again;
+        module t = o;
+        Id* id(order::Key* k);
+    }
+}
+module type Ints = Holds<Id = int>;
+module type Top {
+    module a : Ints;
+    module b = a;
+    module c = b::again;
+    module type W = b::In;
+    module type V {
+        module q = c;
+        module inner : Any;
+        module twin = inner;
+    }
+    using module a::order;
+    int all(Key* k, c::Key* l, b::order::Key* m);
+}
+module type Low = {
+    module one : Top;
+    module two : Top;
+    module both = two::b;
+};
+module f(t : Top, w : t::W, v : t::V) {
+    module m = v::twin;
+    module r = t::b;
+    module s = r::again;
+    int go(t::a::order::Key key) {
+        t::b::again::Key same = key;
+        return t::b::again::rank(same)
+            + t::c::rank(key)
+            + w::t::rank(key)
+            + v::q::rank(key)
+            + s::rank(key)
+            + t::b::again::n;
+    }
+    int more(v::inner::Key key) { return v::twin::rank(key) * m::rank(key); }
+}
+module g(l : Low, e : Ints) {
+    int z(l::both::order::Key k) {
+        return l::two::a::again::rank(k) + l::both::again::rank(k);
+    }
+}
+module top = #include "top";
+module w = #include "w";
+module v = #include "v";
+module h = #include "h";
+module low = #include "low";
+module a = f(top, w, v);
+module b = g(low, h);
+module c = #include "<stdio.h>";
+int main() {
+    c::printf(c"%d %d %d\n", a::go(1), a::more(1), b::z(1));
+    return 0;
+}

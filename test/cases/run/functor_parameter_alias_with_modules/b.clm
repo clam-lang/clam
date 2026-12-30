@@ -1,0 +1,5 @@
+module pairs = #include "pairs";
+type Pair = pairs::Pair;
+module deep = #include "deepb";
+int sum(Pair p) { return p.a + p.at.d + 100; }
+module type Uses { module d = deep; }

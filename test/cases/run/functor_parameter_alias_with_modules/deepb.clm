@@ -1,0 +1,6 @@
+int seen = 100;
+type T = int;
+int get(T* t) {
+    seen++;
+    return *t + 100;
+}

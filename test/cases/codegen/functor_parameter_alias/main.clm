@@ -1,0 +1,20 @@
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module use(e : Holds) {
+    int difference(e::order::Key key) {
+        return e::again::rank(key) - e::order::rank(key);
+    }
+}
+
+module h = #include "h";
+module u = use(h);
+
+int main() { return u::difference(3) - 1; }

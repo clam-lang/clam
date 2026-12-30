@@ -251,6 +251,14 @@ let not_the_same ?(notes = []) ~asked_by ~what name span =
 let module_not_the_same ~asked_by name span =
   not_the_same ~asked_by ~what:"module" name span
 
+let alias_is_own_in_parameter ~asked_by name span =
+  not_the_same ~asked_by ~what:"module" name span
+    ~notes:
+      [
+        "in a functor parameter, an alias in the module type is a module of \
+         its own";
+      ]
+
 type difference =
   | Not_in_module of string
   | Only_in_module of string

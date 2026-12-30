@@ -1,0 +1,29 @@
+// `again::deep` is another module than `order::deep`, with the same types. So is
+// what the module types in the parameter say of it: `b::o` is `e::again::deep`.
+module types = #include "types";
+module h = #include "h";
+module g = #include "g";
+module use(e : types::Holds, b : e::In, c : e::again::Uses) {
+    int run(e::order::Pair p, e::again::deep::T* t) {
+        e::again::Pair q = p;
+        return e::order::sum(q)
+            + 10 * e::again::sum(p)
+            + 10000
+                * (
+                    e::inner::get(t)
+                    + b::o::get(t)
+                    + c::d::get(t)
+                    + e::order::deep::get(t)
+                );
+    }
+    int seen() { return e::order::deep::seen * 1000 + e::again::deep::seen; }
+}
+module u = use(h, g, g);
+module c = #include "<stdio.h>";
+int main() {
+    int t = 5;
+    h::order::Pair p = { 1, { 2 } };
+    int r = u::run(p, &t);
+    c::printf(c"%d %d\n", r, u::seen());
+    return 0;
+}

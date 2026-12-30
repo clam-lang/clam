@@ -587,6 +587,21 @@ val module_not_the_same :
     error: module `inner` is not the one in the module type
     v} *)
 
+val alias_is_own_in_parameter :
+  asked_by:asked_by -> string -> Source.Span.t -> Diagnostic.t
+(** [alias_is_own_in_parameter ~asked_by name span] is {!module_not_the_same}
+    with a note, for a module [name] of a functor parameter. Here `elem::again`
+    has the types of `elem::order`, and is another module.
+
+    {v
+    module type Holds { module order : Any; module again = order; }
+    module keep(elem : Holds) { module s : Holds = elem; }
+
+    error: module `again` is not the one in the module type
+    note: in a functor parameter, an alias in the module type is a module of
+    its own
+    v} *)
+
 (** How a module type in a module differs from the one of its name in the module
     type that the module is given. *)
 type difference =

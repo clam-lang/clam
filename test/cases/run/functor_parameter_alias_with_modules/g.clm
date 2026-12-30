@@ -1,0 +1,2 @@
+module o = #include "deepb";
+module d = o;

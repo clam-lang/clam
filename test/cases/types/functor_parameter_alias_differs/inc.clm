@@ -1,0 +1,2 @@
+module order = #include "opaque";
+module again = order;

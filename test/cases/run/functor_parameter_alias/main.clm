@@ -1,0 +1,51 @@
+// In a parameter, `again` has the types of `order`, and is a module of its own.
+// So the argument can have another module there, and the `o` of an `e::In` is
+// `e::again`. `third` is one more, which has to be there in the argument too.
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+    module type In { module o = again; }
+}
+
+module type Chain {
+    module order : Any;
+    module again = order;
+    module third = again;
+}
+
+module use(e : Holds, b : e::In) {
+    int difference(e::order::Key key) {
+        return e::again::rank(key) - e::order::rank(key);
+    }
+
+    int other(e::again::Key key) {
+        return b::o::rank(key) - e::order::rank(key);
+    }
+}
+
+module chained(e : Chain) {
+    int sum(e::third::Key key) {
+        return e::order::rank(key)
+            + 10 * e::again::rank(key)
+            + 100 * e::third::rank(key);
+    }
+}
+
+module x = #include "x";
+module h = #include "h";
+module b = #include "b";
+module three = #include "three";
+module u = use(h, b);
+module c = chained(three);
+
+int main() {
+    if (u::difference(3) != 1 || u::other(3) != 1) {
+        return 1;
+    }
+    return c::sum(1) - 121;
+}

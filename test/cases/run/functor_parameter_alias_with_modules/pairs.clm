@@ -1,0 +1,1 @@
+type Pair = struct { int a; struct { int d; } at; };

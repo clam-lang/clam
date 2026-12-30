@@ -850,7 +850,7 @@ let check_real_names (types : types) ({ type_of; _ } : names) matched =
 let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
     ?inherited_by ({ base; result; at } : Modules.instantiated) within =
   {
-    pairs = Modules.pair_with base result;
+    pairs = Modules.pair_instance base result;
     around = [];
     arguments;
     parameters;
@@ -1252,7 +1252,9 @@ let match_all (types : types) known matched =
       union_names found names)
 
 (* The arguments of an application. An abstract type in the module type of a
-   parameter is one that the body of the functor holds and assigns by value. *)
+   parameter is one that the body of the functor holds and assigns by value. With
+   `module again = order;` in the module type, `again::Key` is `order::Key`, and
+   is reported once. *)
 let check_arguments (types : types) (known : Matching.known) ~incomplete
     ~compared_with arguments =
   let given_type at (({ kind; symbol; _ } : Modules.entity), real) =
@@ -1263,12 +1265,18 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
     | Type | Function | Variable | Constant -> None
   in
   let given_types ({ at; _ } as argument : Modules.argument) =
+    let add_type other checked (entity : Modules.entity) =
+      match Modules.symbol_in other entity.symbol with
+      | Some real when not (Symbol.Map.mem entity.symbol checked) ->
+          Symbol.Map.add entity.symbol (given_type at (entity, real)) checked
+      | Some _ | None -> checked
+    in
     paired_argument argument
-    |> List.concat_map (fun ({ declared; other; _ } : Modules.paired) ->
-        Modules.entities declared
-        |> List.filter_map (fun (entity : Modules.entity) ->
-            Modules.symbol_in other entity.symbol
-            |> Option.and_then (fun real -> given_type at (entity, real))))
+    |> List.fold ~init:Symbol.Map.empty
+         (fun checked ({ declared; other; _ } : Modules.paired) ->
+           Modules.entities declared |> List.fold ~init:checked (add_type other))
+    |> Symbol.Map.bindings
+    |> List.filter_map (fun (_, diagnostic) -> diagnostic)
   in
   let names, diagnostics = Matching.arguments ~compared_with known arguments in
   Diagnostics.report_all types.diagnostics

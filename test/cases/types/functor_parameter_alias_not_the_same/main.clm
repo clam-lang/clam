@@ -1,0 +1,38 @@
+// Only a parameter has another module for each name. A module that is given the
+// module type, and what a functor makes, has the one of `order` for `again`.
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module type Both {
+    module order : Any;
+    module again : Any;
+}
+
+module h = #include "h";
+module sealed : Holds = h;
+
+module keep(e : Holds) {
+    module second = e;
+    module from_parameter : Holds = e;
+    module from_name : Holds = second;
+    module both : Both = e;
+}
+
+module y = #include "y";
+
+module make(e : Any) : Holds {
+    module order = e;
+}
+
+module made = make(y);
+module again : Holds = made;
+module one = #include "one";
+module kept = keep(one);
+module not_kept : Holds = kept::second;

@@ -1,0 +1,17 @@
+module type Deep {
+    type T;
+    int seen;
+    int get(T* t);
+}
+module type Any {
+    type Pair = struct { int a; struct { int d; } at; };
+    module deep : Deep;
+    int sum(Pair p);
+    module type Uses { module d = deep; }
+}
+module type Holds {
+    module order : Any;
+    module again = order;
+    module inner = again::deep;
+    module type In { module o = again::deep; }
+}
