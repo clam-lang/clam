@@ -1,0 +1,19 @@
+module type Any { type Key; }
+
+module type Has {
+    module m {
+        int x = 1;
+    }
+
+    module f(elem : Any) {
+        int y = 2;
+    }
+
+    module typed(elem : Any) : { int get(); } {
+        int get() { return 1; }
+    }
+
+    module n : Any;
+}
+
+int main() { return 0; }

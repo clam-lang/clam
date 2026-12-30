@@ -7,7 +7,7 @@ error: functor defined in a module type
  15 │ │      }
     │ ╰──────^ defined here
  16 │    }
-    = help: define it in a module that has the module type, and end the declaration with a `;` after the module type
+    = help: declare it by its module type, as `module outer(elem : S) : T;`
 error: module does not have everything that its module type declares
     ┌─ main.clm:23:16
  23 │  module a : S = outer(int_ord);

@@ -269,19 +269,6 @@ val functor_body_in_interface : Source.Span.t -> Diagnostic.t
     error: functor defined in an interface
     v} *)
 
-val functor_body_in_module_type : Source.Span.t -> Diagnostic.t
-(** [functor_body_in_module_type span] is for the body at [span] of a functor in
-    a module type.
-
-    {v
-    module type S { int f(); }
-    module type Makes {
-        module same(m : S) : S { int f() { return m::f(); } }
-    }
-
-    error: functor defined in a module type
-    v} *)
-
 val module_body_in_interface : string -> Source.Span.t -> Diagnostic.t
 (** [module_body_in_interface name span] is for the body at [span] of the module
     [name] in a `.clmi`.
@@ -303,6 +290,18 @@ val module_body_in_module_type : string -> Source.Span.t -> Diagnostic.t
     }
 
     error: module defined in a module type
+    v} *)
+
+val functor_body_in_module_type : string -> Source.Span.t -> Diagnostic.t
+(** [functor_body_in_module_type name span] is for the body at [span] of the
+    functor [name] in a module type.
+
+    {v
+    module type S {
+        module cell(elem : Any) { int count = 0; }
+    }
+
+    error: functor defined in a module type
     v} *)
 
 (** {1 Includes} *)

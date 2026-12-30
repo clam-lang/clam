@@ -7,7 +7,7 @@ error: functor defined in a module type
   8 │ │      }
     │ ╰──────^ defined here
   9 │    
-    = help: define it in a module that has the module type, and end the declaration with a `;` after the module type
+    = help: declare it by its module type, as `module defined(elem : S) : T;`
 error: the name `twice` is declared multiple times
     ┌─ main.clm:11:12
  10 │      module twice(elem : sigs::Any) : sigs::Any;

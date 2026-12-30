@@ -91,23 +91,15 @@ let functor_declared_here name span =
       ]
     (Format.asprintf "functor `%s` is declared but not defined" name)
 
-let functor_body_in place ~define_in span =
+let functor_body_in_interface span =
   Diagnostic.error span ~label:"defined here"
     ~notes:
       [
         Help
-          (Format.asprintf
-             "define it in %s, and end the declaration with a `;` after the \
-              module type"
-             define_in);
+          "define it in the `.clm` file, and end the declaration with a `;` \
+           after the module type";
       ]
-    (Format.asprintf "functor defined in %s" place)
-
-let functor_body_in_interface =
-  functor_body_in "an interface" ~define_in:"the `.clm` file"
-
-let functor_body_in_module_type =
-  functor_body_in "a module type" ~define_in:"a module that has the module type"
+    "functor defined in an interface"
 
 let module_body_in_interface name span =
   Diagnostic.error span ~label:"defined here"
@@ -130,6 +122,16 @@ let module_body_in_module_type name span =
              name);
       ]
     "module defined in a module type"
+
+let functor_body_in_module_type name span =
+  Diagnostic.error span ~label:"defined here"
+    ~notes:
+      [
+        Help
+          (Format.asprintf
+             "declare it by its module type, as `module %s(elem : S) : T;`" name);
+      ]
+    "functor defined in a module type"
 
 let initializer_in ~place span =
   Diagnostic.error span ~label:"not allowed here"
