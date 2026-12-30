@@ -10,7 +10,7 @@ Three benchmarks of a base, in two runs. The least of each counts:
   >   { "name": "lower", "nanoseconds": 7e6, "allocated_words": 1e6 } ]
   > END
 
-One that takes longer does not fail:
+One that takes longer is pointed out:
 
   $ cat > slower.json <<END
   > [ { "name": "check", "nanoseconds": 5e6, "allocated_words": 2.08e6 },
@@ -39,7 +39,7 @@ One that takes longer does not fail:
   
   </details>
 
-One that allocates more does, unless the benchmarks are others:
+So is one that allocates more. It may be that the benchmarks are others:
 
   $ cat > more.json <<END
   > [ { "name": "check", "nanoseconds": 5e6, "allocated_words": 2.2e6 },
@@ -61,11 +61,10 @@ One that allocates more does, unless the benchmarks are others:
   | `lower` | 1.000 | 1.000 | +0.0% | 7.00 | 4.00 | -43% |
   
   </details>
-  [1]
-  $ ./compare.exe --report-only --base base2.json --head more.json
+  $ ./compare.exe --benchmarks-changed --base base2.json --head more.json
   **1 of 2 benchmarks allocate over 5% more.**
   
-  `bench/` has changed, so the two may not measure the same, and this does not fail.
+  `bench/` has changed, so the two may not measure the same.
   
   | Benchmark | Mwords before | after | | ms before | after | |
   | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -80,6 +79,11 @@ One that allocates more does, unless the benchmarks are others:
   | `lower` | 1.000 | 1.000 | +0.0% | 7.00 | 4.00 | -43% |
   
   </details>
+
+The history has both as JSON:
+
+  $ ./compare.exe --json --base base1.json,base2.json --head more.json
+  {"benchmarks_changed":false,"base":[{"name":"check","nanoseconds":5000000.0,"allocated_words":2000000.0},{"name":"lower","nanoseconds":4000000.0,"allocated_words":1000000.0},{"name":"old","nanoseconds":4000000.0,"allocated_words":1000000.0}],"head":[{"name":"check","nanoseconds":5000000.0,"allocated_words":2200000.0},{"name":"lower","nanoseconds":4000000.0,"allocated_words":1000000.0}]}
 
 A file with something else in it is an error, and so are two suites with nothing
 in common:

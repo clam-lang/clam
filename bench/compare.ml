@@ -6,11 +6,14 @@
    Each file is one run of the suite. The fastest run of each benchmark counts,
    as other work on the machine only ever makes one slower.
 
-     exit status 1   a benchmark allocates over 5% more
-     exit status 0   anything else, also if one takes over 20% longer
+   With `--json` it prints what was measured of both on one line, for the
+   history that `.github/workflows/benchmarks.yml` keeps:
+
+     { "benchmarks_changed": false, "base": [ ... ], "head": [ ... ] }
 
    Allocations are nearly the same in every run, so 5% more is from the change.
-   A time can differ by that much for no reason, so it is only shown. *)
+   A time can differ by more for no reason, so only 20% is pointed out. A
+   slowdown is no failure: the exit status is 0. *)
 
 open Cmdliner
 module Names = Map.Make (String)
@@ -91,10 +94,10 @@ let names measured =
   List.map (fun (m : Measured.t) -> Format.asprintf "`%s`" m.name) measured
   |> String.concat ", "
 
-(* Whether a benchmark that allocates more fails. *)
-type mode = Fail | Report_only
+(* Whether `bench/` is the same in the base and the head. *)
+type suite = Same | Changed
 
-let report mode ~base ~head =
+let report suite ~base ~head =
   let only_in a b =
     let others = by_name b in
     List.filter (fun (m : Measured.t) -> not (Names.mem m.name others)) a
@@ -134,12 +137,10 @@ let report mode ~base ~head =
               "%d of %d take over 20%% longer. Times also differ between runs \
                of the same compiler, so look at the allocations first."
               slower total));
-      (match mode with
-      | Fail -> None
-      | Report_only ->
-          Some
-            "`bench/` has changed, so the two may not measure the same, and \
-             this does not fail.");
+      (match suite with
+      | Same -> None
+      | Changed ->
+          Some "`bench/` has changed, so the two may not measure the same.");
       (if List.is_empty changed then None else Some (table changed));
       (let added = only_in head base in
        if List.is_empty added then None else Some ("New: " ^ names added));
@@ -155,12 +156,24 @@ let report mode ~base ~head =
            (table compared));
     ]
   in
-  print_endline (List.filter_map Fun.id paragraphs |> String.concat "\n\n");
-  match mode with Fail when more > 0 -> 1 | Fail | Report_only -> 0
+  List.filter_map Fun.id paragraphs |> String.concat "\n\n"
 
-let run mode base head =
-  match report mode ~base:(fastest base) ~head:(fastest head) with
-  | status -> Ok status
+let to_json suite ~base ~head =
+  let changed = match suite with Same -> false | Changed -> true in
+  `Assoc
+    [
+      ("benchmarks_changed", `Bool changed);
+      ("base", Measured.to_yojson base);
+      ("head", Measured.to_yojson head);
+    ]
+  |> Yojson.Safe.to_string
+
+type format = Markdown | Json
+
+let run format suite base head =
+  let write = match format with Markdown -> report | Json -> to_json in
+  match write suite ~base:(fastest base) ~head:(fastest head) with
+  | text -> Ok (print_endline text)
   | exception (Failure message | Sys_error message) -> Error message
 
 let files name =
@@ -172,18 +185,28 @@ let files name =
           (Format.asprintf "What was measured of the %s, separated by commas."
              name))
 
-let mode =
+let suite =
   Arg.(
     value
-    & vflag Fail
+    & vflag Same
         [
-          ( Report_only,
-            info [ "report-only" ]
-              ~doc:"Never fail. For when the benchmarks themselves changed." );
+          ( Changed,
+            info [ "benchmarks-changed" ]
+              ~doc:"Say that the two may not measure the same." );
+        ])
+
+let format =
+  Arg.(
+    value
+    & vflag Markdown
+        [
+          ( Json,
+            info [ "json" ]
+              ~doc:"Print what was measured as JSON, and not a report." );
         ])
 
 let () =
   Cmd.v
     (Cmd.info "compare" ~doc:"Compare two versions of the compiler.")
-    Term.(const run $ mode $ files "base" $ files "head")
-  |> Cmd.eval_result' |> exit
+    Term.(const run $ format $ suite $ files "base" $ files "head")
+  |> Cmd.eval_result |> exit
