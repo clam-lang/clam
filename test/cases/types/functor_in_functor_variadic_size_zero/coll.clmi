@@ -1,0 +1,3 @@
+module types = #include "types";
+
+module log(elem : types::Any) : types::Log;
