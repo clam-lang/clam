@@ -1,0 +1,59 @@
+error: module does not have everything that its module type declares
+    ┌─ nested_modules_with_types.clm:53:18
+ 53 │  module missing : Outer {
+    │                   ^^^^^ missing `inner`
+error: `make` does not have the type that the module type gives it
+    ┌─ nested_modules_with_types.clm:61:16
+ 61 │  module wrong : Counter {
+    │                 ^^^^^^^ expected `T*()`, found `int*(int)`
+error: `next` does not have the type that the module type gives it
+    ┌─ nested_modules_with_types.clm:61:16
+ 61 │  module wrong : Counter {
+    │                 ^^^^^^^ expected `int(T*)`, found `long(int*)`
+error: mismatched types
+    ┌─ nested_modules_with_types.clm:64:29
+ 64 │      T* make(int n) { return nullptr; }
+    │                              ^^^^^^^ expected `int*`, found `nullptr_t`
+    = note: only a `T*?` can be null
+error: `Size` is already defined by the module type of the module
+    ┌─ nested_modules_with_types.clm:70:10
+ 70 │      type Size = struct { int bytes; };
+    │           ^^^^ defined again here
+error: module does not have everything that its module type declares
+    ┌─ nested_modules_with_types.clm:78:12
+ 78 │      module inner {
+    │             ^^^^^ missing `size`
+error: cannot find `shown` in module `one`
+    ┌─ nested_modules_with_types.clm:87:23
+ 87 │  int a() { return one::shown; }
+    │                        ^^^^^ not found in `one`
+error: cannot find `kept` in module `one`
+    ┌─ nested_modules_with_types.clm:88:23
+ 88 │  int b() { return one::kept.n; }
+    │                        ^^^^ not found in `one`
+error: the size of `T` is not known
+    ┌─ nested_modules_with_types.clm:89:18
+ 89 │  int c() { return one::make().n; }
+    │                   ^^^^^^^^^^^ abstract type
+    = note: the module type of `one` does not say what it is
+    = help: use it behind a pointer: `T*`
+error: mismatched types
+    ┌─ nested_modules_with_types.clm:90:28
+ 90 │  int d() { return two::next(one::make()); }
+    │                             ^^^^^^^^^^^ expected `nested_modules_with_types::two::T*`, found `nested_modules_with_types::one::T*`
+error: cannot find `hidden` in module `inner`
+    ┌─ nested_modules_with_types.clm:91:32
+ 91 │  int e() { return outer::inner::hidden; }
+    │                                 ^^^^^^ not found in `inner`
+error: the size of `T` is not known
+    ┌─ nested_modules_with_types.clm:92:18
+ 92 │  int f() { return *outer::get(); }
+    │                   ^^^^^^^^^^^^^ abstract type
+    = note: the module type of `outer` does not say what it is
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
+    ┌─ nested_modules_with_types.clm:93:1
+ 93 │  one::T g = { 1 };
+    │  ^^^^^^ abstract type
+    = note: the module type of `one` does not say what it is
+    = help: use it behind a pointer: `T*`

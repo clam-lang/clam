@@ -1,0 +1,153 @@
+module c = #include "<stdio.h>";
+
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module type Count {
+    type Seen;
+    Seen* seen();
+    int times(Seen* seen);
+}
+
+module sorted(elem : Ord) {
+    type Pair = struct { elem::Key low; elem::Key high; };
+
+    int sorts = 0;
+
+    Pair sort(elem::Key a, elem::Key b) {
+        sorts++;
+        if (elem::compare(&a, &b) > 0) {
+            return { b, a };
+        }
+        return { a, b };
+    }
+}
+
+int file_total = 0;
+
+module box(elem : Ord) {
+    int total = 0;
+
+    module up = sorted(elem);
+
+    module outer {
+        int total = 10;
+
+        type Held = struct { elem::Key key; int tag; };
+
+        module deep {
+            type Two = struct { Held first; Held second; };
+
+            int total = 100;
+
+            Two two(elem::Key a, elem::Key b) {
+                total++;
+                outer::total += 2;
+                box_total();
+                up::Pair pair = up::sort(a, b);
+                return { { pair.low, total }, { pair.high, outer::total } };
+            }
+        }
+
+        int deep_total() { return deep::total + total; }
+    }
+
+    void box_total() {
+        total += 3;
+        file_total++;
+    }
+
+    module count : Count {
+        type Seen = struct { int times; };
+
+        Seen kept = { 0 };
+        int total = 1000;
+
+        Seen* seen() {
+            kept.times++;
+            return &kept;
+        }
+
+        int times(Seen* seen) { return seen.times + total; }
+    }
+
+    module inner {
+        module down = sorted(elem);
+    }
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module more {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *b - *a; }
+}
+
+module a = box(ints);
+module b = box(ints);
+module d = box(more);
+module out = sorted(ints);
+
+int main() {
+    a::outer::deep::Two two = a::outer::deep::two(5, 3);
+    b::outer::deep::Two same = two;
+    same = b::outer::deep::two(9, 8);
+    same = b::outer::deep::two(1, 2);
+    d::outer::deep::Two other = d::outer::deep::two(5, 3);
+    c::printf(
+        c"%d %d %d %d\n",
+        two.first.key,
+        two.first.tag,
+        two.second.key,
+        two.second.tag
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        same.first.key,
+        same.first.tag,
+        same.second.key,
+        same.second.tag
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        other.first.key,
+        other.first.tag,
+        other.second.key,
+        other.second.tag
+    );
+    c::printf(
+        c"%d %d %d %d %d\n",
+        a::total,
+        b::total,
+        d::total,
+        a::outer::deep_total(),
+        b::outer::deep_total()
+    );
+    c::printf(
+        c"%d %d %d %d %d\n",
+        a::up::sorts,
+        b::up::sorts,
+        d::up::sorts,
+        out::sorts,
+        file_total
+    );
+    a::count::Seen* seen = b::count::seen();
+    seen = b::count::seen();
+    a::inner::down::Pair pair = out::sort(4, 2);
+    b::up::Pair again = pair;
+    c::printf(
+        c"%d %d %d %d\n",
+        a::count::times(seen),
+        a::count::times(a::count::seen()),
+        again.low,
+        a::inner::down::sorts
+    );
+    return 0;
+}

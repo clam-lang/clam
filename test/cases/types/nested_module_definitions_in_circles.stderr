@@ -1,0 +1,77 @@
+error: `late` is used before it is defined
+    ┌─ nested_module_definitions_in_circles.clm:11:25
+ 11 │          module a = cell(late);
+    │                          ^^^^ used before its definition
+    ·  
+ 14 │      module late {
+    │             ---- `late` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `late` above this
+error: `below` is used before it is defined
+    ┌─ nested_module_definitions_in_circles.clm:25:25
+ 25 │          module a = cell(below);
+    │                          ^^^^^ used before its definition
+    ·  
+ 32 │  module below {
+    │         ----- `below` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `below` above this
+error: `after` is used before it is defined
+    ┌─ nested_module_definitions_in_circles.clm:37:21
+ 37 │      module x = cell(after);
+    │                      ^^^^^ used before its definition
+    ·  
+ 50 │  module after {
+    │         ----- `after` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `after` above this
+error: `after` is used before it is defined
+    ┌─ nested_module_definitions_in_circles.clm:38:20
+ 38 │      module alias = after;
+    │                     ^^^^^ used before its definition
+    ·  
+ 50 │  module after {
+    │         ----- `after` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `after` above this
+error: cannot find module `m` in this scope
+    ┌─ nested_module_definitions_in_circles.clm:41:25
+ 41 │          module y = cell(m::last);
+    │                          ^ not found in this scope
+error: `last` is used before it is defined
+    ┌─ nested_module_definitions_in_circles.clm:42:25
+ 42 │          module z = cell(last);
+    │                          ^^^^ used before its definition
+    ·  
+ 45 │      module last {
+    │             ---- `last` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `last` above this
+error: `two` is used before it is defined
+    ┌─ nested_module_definitions_in_circles.clm:60:20
+ 60 │          module r = two::g(elem);
+    │                     ^^^ used before its definition
+    ·  
+ 64 │  module two {
+    │         --- `two` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `two` above this
+error: functor `h` is applied in its own body
+    ┌─ nested_module_definitions_in_circles.clm:70:20
+ 70 │          module r = h(elem);
+    │                     ^ this is the body of `h`
+    = note: each application is compiled separately, and these would never come to an end
+error: cannot find module `two` in this scope
+    ┌─ nested_module_definitions_in_circles.clm:71:20
+ 71 │          module s = two::h(elem);
+    │                     ^^^ not found in this scope
+error: recursive type has infinite size
+    ┌─ nested_module_definitions_in_circles.clm:76:31
+ 76 │      type A = struct { x::Cell cell; };
+    │                                ^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: recursive type has infinite size
+    ┌─ nested_module_definitions_in_circles.clm:102:34
+102 │      type Worse = struct { Bad[2] bad; };
+    │                                   ^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle

@@ -1,0 +1,23 @@
+error: `Step` is not defined as in the interface
+    ┌─ main.clm:19:12
+ 19 │  module a : Named {
+    │             ^^^^^ has another definition
+    = note: the interface has `by`, and the definition has `other`
+error: `Step` is not defined as in the interface
+    ┌─ main.clm:23:12
+ 23 │  module b : Longer {
+    │             ^^^^^^ has another definition
+    = note: `by` is `int` in the interface, and `long` in the definition
+error: `Step` is not defined as in the interface
+    ┌─ main.clm:27:12
+ 27 │  module d : Adds<Step = Wrong> {
+    │             ^^^^^^^^^^^^^^^^^^ has another definition
+    = note: the interface has `by`, `more`, and the definition has `more`, `by`
+error: `Step` does not have the type that the interface declares
+    ┌─ main.clm:33:12
+ 33 │  module e : Adds<Step = int> {
+    │             ^^^^^^^^^^^^^^^^ expected `Step`, found `int`
+error: `add` does not have the type that the interface declares
+    ┌─ main.clm:33:12
+ 33 │  module e : Adds<Step = int> {
+    │             ^^^^^^^^^^^^^^^^ expected `int(Step)`, found `int(int)`

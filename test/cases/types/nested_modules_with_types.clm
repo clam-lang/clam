@@ -1,0 +1,94 @@
+module type Counter {
+    type T;
+    T* make();
+    int next(T* t);
+}
+
+module type Sized {
+    type Size = struct { int bytes; };
+    Size size();
+}
+
+module type Outer {
+    type T;
+    module inner : Sized;
+    T* get();
+}
+
+module one : Counter {
+    type T = struct { int n; };
+
+    T kept = { 10 };
+    int shown = 2;
+
+    T* make() { return &kept; }
+
+    int next(T* t) { return t.n; }
+}
+
+module two : Counter {
+    type T = struct { int n; };
+
+    T kept = { 10 };
+
+    T* make() { return &kept; }
+
+    int next(T* t) { return t.n; }
+}
+
+module outer : Outer {
+    type T = int;
+
+    module inner {
+        int hidden = 40;
+
+        Size size() { return { hidden }; }
+    }
+
+    int kept = 0;
+
+    T* get() { return &kept; }
+}
+
+module missing : Outer {
+    type T = int;
+
+    int kept = 0;
+
+    T* get() { return &kept; }
+}
+
+module wrong : Counter {
+    type T = int;
+
+    T* make(int n) { return nullptr; }
+
+    long next(T* t) { return 0; }
+}
+
+module again : Sized {
+    type Size = struct { int bytes; };
+
+    Size size() { return { 1 }; }
+}
+
+module lacks : Outer {
+    type T = int;
+
+    module inner {
+        int hidden = 40;
+    }
+
+    int kept = 0;
+
+    T* get() { return &kept; }
+}
+
+int a() { return one::shown; }
+int b() { return one::kept.n; }
+int c() { return one::make().n; }
+int d() { return two::next(one::make()); }
+int e() { return outer::inner::hidden; }
+int f() { return *outer::get(); }
+one::T g = { 1 };
+int h() { return one::next(one::make()) + outer::inner::size().bytes; }

@@ -1,0 +1,31 @@
+module count(elem : Ord) {
+    int own = 0;
+
+    module hidden {
+        int twice(int n) { return 2 * n; }
+    }
+
+    int bigger(elem::Key a, elem::Key b) {
+        own++;
+        tools::bump();
+        return hidden::twice(elem::compare(a, b) > 0 ? 1 : 0);
+    }
+}
+
+module tools {
+    int total = 0;
+
+    module ints {
+        type Key = int;
+
+        int compare(Key a, Key b) { return a - b; }
+
+        int extra = 1;
+    }
+
+    module own = count(ints);
+
+    void bump() { total++; }
+
+    int calls() { return total * 10 + own::own; }
+}

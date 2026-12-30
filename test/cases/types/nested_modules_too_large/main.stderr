@@ -1,0 +1,25 @@
+error: type is too large
+    ┌─ main.clm:20:20
+ 20 │  module too_large = many(thrice::wide);
+    │                     ^^^^^^^^^^^^^^^^^^ makes `main::many(main::twice::wide)::wide::Key[1000000]`, which has too many elements
+    = note: an element has 1000000000000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:26:28
+ 26 │          int get() { return h::header_count; }
+    │                             ^^^^^^^^^^^^^^^ `header_count`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `header_count` as `extern` in the header, and define it in one C file
+error: `extern` declaration in a functor
+    ┌─ main.clm:34:13
+ 34 │              extern int puts(const char* text);
+    │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
+    = note: each application of a functor has functions and variables of its own, and C has only one of this name
+    = help: declare it outside of the functor
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:49:22
+ 49 │  module wrong = sized(hidden);
+    │                       ^^^^^^ its `Key` is `main::hidden::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+    = help: say what it is in the module type of the argument, as `S<Key = int>` does

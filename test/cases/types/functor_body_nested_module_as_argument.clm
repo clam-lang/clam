@@ -1,0 +1,143 @@
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module sorted(elem : Ord) {
+    int count = 0;
+}
+
+module one(elem : Ord) {
+    module down {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) { return elem::compare(b, a); }
+    }
+
+    module s = sorted(down);
+}
+
+module two(elem : Ord) {
+    module down {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) { return elem::compare(b, a); }
+    }
+
+    module alias = down;
+    module s = sorted(alias);
+}
+
+module three(elem : Ord) {
+    module outer {
+        module down {
+            type Key = int;
+
+            int compare(Key* a, Key* b) { return *a - *b; }
+        }
+    }
+
+    module s = sorted(outer::down);
+}
+
+module four(elem : Ord) {
+    module down : Ord {
+        type Key = int;
+
+        int compare(Key* a, Key* b) { return *a - *b; }
+    }
+
+    module inner {
+        module s = sorted(down);
+    }
+}
+
+module five(elem : Ord) {
+    module down : Ord<Key = elem::Key> {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) { return elem::compare(b, a); }
+    }
+
+    module inner {
+        module again = down;
+    }
+
+    module s = sorted(inner::again);
+}
+
+module wrap {
+    module six(elem : Ord) {
+        module down {
+            type Key = elem::Key;
+
+            int compare(Key* a, Key* b) { return elem::compare(b, a); }
+        }
+
+        module s = sorted(down);
+    }
+}
+
+module seven(elem : Ord) {
+    module down {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) { return elem::compare(b, a); }
+
+        module s = sorted(down);
+    }
+}
+
+module eight(elem : Ord) {
+    module s = sorted(down);
+
+    module down {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) { return elem::compare(b, a); }
+    }
+}
+
+module type Has { module down : Ord; }
+
+module nine(elem : Ord) : Has {
+    module down {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) { return elem::compare(b, a); }
+    }
+
+    module s = sorted(down);
+}
+
+module ten(elem : Ord, has : Has) {
+    module fine = sorted(has::down);
+    module also = sorted(elem);
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module a1 = one(ints);
+module a2 = two(ints);
+module a3 = three(ints);
+module a4 = four(ints);
+module a5 = five(ints);
+module a6 = wrap::six(ints);
+module a7 = seven(ints);
+module a9 = nine(ints);
+module b = sorted(a1::down);
+
+int main() {
+    return a1::s::count
+        + a2::s::count
+        + a3::s::count
+        + a4::inner::s::count
+        + a5::s::count
+        + a6::s::count
+        + a9::s::count
+        + b::count;
+}

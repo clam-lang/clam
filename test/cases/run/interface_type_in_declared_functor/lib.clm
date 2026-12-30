@@ -1,0 +1,13 @@
+module shape = #include "shape";
+type Total = shape::Sum;
+type Num = int;
+Total kept = { 5 };
+Num number = 7;
+Total* total() { return &kept; }
+Num* num() { return &number; }
+int read(Total* total) { return total.n; }
+module f(elem : Any) {
+    int go() { return elem::get().n + *elem::num() + read(elem::get()); }
+    Total* same() { return elem::get(); }
+    Num* number() { return elem::num(); }
+}

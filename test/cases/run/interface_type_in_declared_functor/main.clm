@@ -1,0 +1,11 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module user = #include "user";
+module a = lib::f(user);
+int main() {
+    user::Holder h = user::hold();
+    h.total = a::same();
+    h.num = a::number();
+    c::printf(c"%d %d\n", a::go(), lib::read(h.total));
+    return 0;
+}

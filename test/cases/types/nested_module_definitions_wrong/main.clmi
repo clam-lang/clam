@@ -1,0 +1,9 @@
+module type Counter {
+    type T;
+    int next(T* t);
+}
+
+module m : Counter;
+module n : Counter<T = int>;
+module o : { int get(); };
+module p : { module deep : { int get(); }; };

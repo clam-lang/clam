@@ -1,0 +1,5 @@
+module lib = #include "lib";
+type Holder = struct { lib::Total* total; lib::Num* num; };
+lib::Total* get();
+lib::Num* num();
+Holder hold();

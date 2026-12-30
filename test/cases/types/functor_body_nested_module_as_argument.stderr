@@ -1,0 +1,52 @@
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:17:23
+ 17 │      module s = sorted(down);
+    │                        ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:28:23
+ 28 │      module s = sorted(alias);
+    │                        ^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:40:23
+ 40 │      module s = sorted(outer::down);
+    │                        ^^^^^^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:51:27
+ 51 │          module s = sorted(down);
+    │                            ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:66:23
+ 66 │      module s = sorted(inner::again);
+    │                        ^^^^^^^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:77:27
+ 77 │          module s = sorted(down);
+    │                            ^^^^ 
+    = note: the language has not decided this yet
+error: cannot find module `down` in this scope
+    ┌─ functor_body_nested_module_as_argument.clm:87:27
+ 87 │          module s = sorted(down);
+    │                            ^^^^ not found in this scope
+error: `down` is used before it is defined
+    ┌─ functor_body_nested_module_as_argument.clm:92:23
+ 92 │      module s = sorted(down);
+    │                        ^^^^ used before its definition
+ 93 │  
+ 94 │      module down {
+    │             ---- `down` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `down` above this
+error: a module of the functor's own body as an argument is not supported
+    ┌─ functor_body_nested_module_as_argument.clm:110:23
+110 │      module s = sorted(down);
+    │                        ^^^^ 
+    = note: the language has not decided this yet
+error: cannot find module `s` in module `a9`
+    ┌─ functor_body_nested_module_as_argument.clm:141:15
+141 │          + a9::s::count
+    │                ^ not found in `a9`

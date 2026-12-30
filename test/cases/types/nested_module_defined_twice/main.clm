@@ -1,0 +1,9 @@
+int m = 3;
+
+module m {
+    int add(int n) { return n; }
+}
+
+module m {
+    int add(int n) { return n + 1; }
+}

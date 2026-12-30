@@ -1,0 +1,14 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+int main() {
+    lib::counter::Step step = { 2 };
+    lib::Shared shared = { 7 };
+    int first = lib::counter::add(step);
+    lib::counter::Open* open = lib::counter::open(shared);
+    c::printf(c"%d %d\n", first, lib::counter::read(open));
+    lib::other::Step mine = { 5 };
+    c::printf(c"%d\n", lib::other::add(mine));
+    lib::third::Open* third = lib::third::open();
+    return third == lib::third::open() ? 0 : 1;
+}

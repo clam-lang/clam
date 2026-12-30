@@ -1,0 +1,31 @@
+module c = #include "<stdio.h>";
+module user = #include "user";
+
+module w = lib::written;
+module third = lib::twice(lib::known);
+
+int offset(lib::written::Step step) { return step.by * 100; }
+
+int main() {
+    w::Step one = { 1 };
+    lib::written::Step two = { 2 };
+    w::deep::Pair pair = { one, two };
+    int added = lib::written::add(one);
+    int stepped = user::step(two);
+    c::printf(c"%d %d %d\n", added, stepped, lib::written::deep::get(pair));
+    lib::named::T* a = lib::named::make();
+    int first = lib::named::next(a);
+    c::printf(c"%d %d\n", first, lib::named::next(a));
+    int* k = lib::known::make();
+    *k += 1;
+    int known = lib::known::next(k);
+    int third = third::next(k);
+    c::printf(c"%d %d %d\n", known, third, third::calls);
+    lib::sealed::T* s = lib::sealed::make();
+    int sealed = lib::sealed::next(s);
+    int alias = lib::alias::next(lib::alias::make());
+    c::printf(c"%d %d %d\n", sealed, alias, lib::seen());
+    lib::Total* total = lib::total();
+    c::printf(c"%d\n", lib::alias::next(lib::alias::make()));
+    return 0;
+}

@@ -1,0 +1,8 @@
+error: `add` does not have the type that the module type gives it
+    ┌─ main.clm:1:8
+  1 │  module m {
+    │         ^ expected `int(Step)`, found `long(Step)`
+error: `Step` is already defined by the module type of the module
+    ┌─ main.clm:2:10
+  2 │      type Step = struct { int by; };
+    │           ^^^^ defined again here

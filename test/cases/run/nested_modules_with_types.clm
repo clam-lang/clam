@@ -1,0 +1,102 @@
+module c = #include "<stdio.h>";
+
+module type Counter {
+    type T;
+    T* make();
+    int next(T* t);
+}
+
+module type Sized {
+    type Size = struct { int bytes; };
+    Size size();
+}
+
+module type Outer {
+    type T;
+    module inner : Sized;
+    T* get();
+    int read(T* t);
+}
+
+int shown = 1;
+
+module one : Counter {
+    type T = struct { int n; };
+
+    T kept = { 10 };
+    int shown = 2;
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        t.n += shown;
+        return t.n;
+    }
+}
+
+module two : Counter {
+    type T = struct { int n; int step; };
+
+    T kept = { 100, 5 };
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        t.n += t.step + shown;
+        return t.n;
+    }
+}
+
+module known : Counter<T = int> {
+    type T = int;
+
+    int kept = 7;
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        *t += 1;
+        return *t;
+    }
+}
+
+module outer : Outer {
+    type T = struct { inner::Size size; int extra; };
+
+    module inner {
+        int hidden = 40;
+
+        Size size() { return { hidden + more() }; }
+
+        int more() { return 2; }
+    }
+
+    T kept = { { 0 }, 3 };
+
+    T* get() {
+        kept.size = inner::size();
+        kept.extra += inner::hidden;
+        return &kept;
+    }
+
+    int read(T* t) { return t.size.bytes + t.extra; }
+}
+
+int main() {
+    one::T* a = one::make();
+    two::T* b = two::make();
+    int first = one::next(a);
+    int second = one::next(a);
+    c::printf(c"%d %d %d %d\n", first, second, two::next(b), shown);
+    int* k = known::make();
+    *k += 10;
+    c::printf(c"%d %d\n", known::next(k), *known::make());
+    outer::inner::Size s = outer::inner::size();
+    c::printf(
+        c"%d %d %d\n",
+        s.bytes,
+        outer::read(outer::get()),
+        outer::read(outer::get())
+    );
+    return 0;
+}

@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module count(elem : Ord) : {
+    int own;
+    int bigger(elem::Key a, elem::Key b);
+};
+
+module tools : {
+    module ints : Ord<Key = int>;
+    int calls();
+};
