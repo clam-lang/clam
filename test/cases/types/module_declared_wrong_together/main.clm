@@ -1,0 +1,27 @@
+// Two definitions are wrong: `s` and `other`, whose `inner` is not `t`. Others are
+// only wrong because of these, and are not reported: `again` and `chained` are `s`,
+// and `deep` and `both` have to have the right `s` and `other`.
+module one = #include "one";
+module users = #include "users";
+module deep_users = #include "deep";
+module both_users = #include "both";
+module s = users;
+module again = s;
+module local = again;
+module chained = local;
+module other = users;
+module deep = deep_users;
+module both = both_users;
+
+// This is a mistake whatever `s` is.
+module lacks = s::inner;
+
+module t = one;
+
+int uses() {
+    return chained::inner::read(t::make())
+        + deep::inner::inner::read(s::inner::make())
+        + both::b::inner::read(both::a::inner::make())
+        + deep::deep()
+        + again::extra();
+}

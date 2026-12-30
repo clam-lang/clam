@@ -1,0 +1,13 @@
+// Only `q` is wrong. After that `q::inner` is the `u` of the interface, and so are
+// `t`, `s::inner`, and `u` itself. That circle comes from the mistake.
+module one = #include "one";
+
+module wrap(elem : Shape) {
+    module inner = elem;
+}
+
+module q = wrap(one);
+module t = q::inner;
+module s = wrap(t);
+module u = s::inner;
+module r = wrap(s::inner);

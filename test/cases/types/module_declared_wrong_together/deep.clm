@@ -1,0 +1,2 @@
+module inner = #include "users";
+int deep() { return 2; }

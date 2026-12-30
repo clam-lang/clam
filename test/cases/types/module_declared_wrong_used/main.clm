@@ -1,0 +1,48 @@
+// `s` is wrong, as its `inner` is not `t`. That is only known once `t` is
+// defined, below. What is made from `s` until then is not wrong too.
+module one = #include "one";
+module users = #include "users";
+module s = users;
+module c = s;
+module local = s;
+module lacks = users;
+
+module holder(elem : Shape) {
+    type Holder = struct { elem::T* item; };
+}
+
+module from_s = holder(s::inner);
+module from_local = holder(local::inner);
+module given : Holds = local;
+
+using s::extra;
+
+module t = one;
+module from_t = holder(t);
+
+int uses() {
+    from_s::Holder held = { local::inner::make() };
+    from_local::Holder same = held;
+    from_t::Holder also_same = same;
+
+    // `users` has an `extra`, and nothing says that `s` will not have it.
+    return c::inner::read(s::inner::make())
+        + extra()
+        + s::extra()
+        + local::extra()
+        + lacks::extra()
+        + *also_same.item;
+}
+
+// These are mistakes whatever `s` is.
+module not_from_s : Holds = users;
+
+int mistakes() {
+    s::inner::make(1);
+    c::inner::make(2);
+    s::nothing();
+    local::nothing();
+    c::inner::nothing();
+    int* n = 1.5;
+    return c::inner::read(n, 3);
+}

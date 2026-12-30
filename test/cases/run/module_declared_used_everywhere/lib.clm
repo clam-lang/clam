@@ -1,0 +1,67 @@
+module stdio = #include "<stdio.h>";
+module h = #include "values.h";
+module one = #include "one";
+module users = #include "users";
+module s = users;
+module c = s;
+module local = s;
+using module h;
+using one::make;
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Shape) : {
+    type Cell;
+    Cell*? find();
+    int count;
+} {
+    type Cell = struct { elem::T*? item; int n; };
+    type Hidden = enum { A, B };
+    Cell*? the = nullptr;
+    int count = 0;
+    Cell*? find() {
+        count += 1;
+        return the;
+    }
+}
+
+module pair(elem : Shape) {
+    type Pair = struct { elem::T*? a; elem::T*? b; };
+    module inner = elem;
+    int size() { return 2; }
+}
+
+module from_s = cell(s::inner);
+module from_local = cell(local::inner);
+module p1 = pair(s::inner);
+module sealed : Shape = one;
+module u = local::inner;
+
+type Tree = struct { Tree*? left; Point at; Mood mood; struct h::Acc acc; };
+int hidden = LIMIT;
+
+module t = one;
+module from_t = cell(t);
+module p2 = pair(t);
+
+int g(Point* p) { return p.x + p.y + twice(hidden); }
+
+int f() {
+    Tree tree = { nullptr, { 1, 2 }, GLAD, { 4 } };
+    p1::Pair pr = { nullptr, nullptr };
+    p2::Pair same = pr;
+    from_s::Cell*? a = from_s::find();
+    from_t::Cell*? b = a;
+    stdio::printf(
+        c"%d\n",
+        g(&tree.at) + from_local::count + p1::size() + (int)RED + *make()
+    );
+    return c::inner::read(s::inner::make())
+        + u::read(t::make())
+        + p2::inner::read(make())
+        + (same.a == nullptr ? 0 : 1)
+        + (b == nullptr ? 0 : 1);
+}

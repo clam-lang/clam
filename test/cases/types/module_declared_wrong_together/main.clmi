@@ -1,0 +1,25 @@
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module t : Shape;
+
+module type Holds { module inner = t; }
+
+module s : Holds;
+module again : Holds;
+module chained : Holds;
+module other : Holds;
+
+module type Deep { module inner = s; }
+
+module type Both {
+    module a = s;
+    module b = other;
+}
+
+module deep : Deep;
+module both : Both;
+module lacks : { int absent; };

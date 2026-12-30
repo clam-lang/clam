@@ -1,0 +1,4 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:10:17
+ 10 │  module u = wrap(s);
+    │                  ^ missing `T`, `make`, `read`

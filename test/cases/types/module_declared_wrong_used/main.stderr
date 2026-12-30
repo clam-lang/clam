@@ -1,0 +1,43 @@
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:5:12
+  5 │  module s = users;
+    │             ^^^^^ has another one
+error: module does not have everything that its module type declares
+    ┌─ main.clm:8:16
+  8 │  module lacks = users;
+    │                 ^^^^^ missing `T`, `make`, `read`
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:38:29
+ 38 │  module not_from_s : Holds = users;
+    │                              ^^^^^ has another one
+error: this function takes 0 arguments but 1 argument was supplied
+    ┌─ main.clm:41:5
+ 41 │      s::inner::make(1);
+    │      ^^^^^^^^^^^^^^^^^ expected 0, found 1
+    = note: the function has type `int*()`
+error: this function takes 0 arguments but 1 argument was supplied
+    ┌─ main.clm:42:5
+ 42 │      c::inner::make(2);
+    │      ^^^^^^^^^^^^^^^^^ expected 0, found 1
+    = note: the function has type `int*()`
+error: cannot find `nothing` in module `s`
+    ┌─ main.clm:43:8
+ 43 │      s::nothing();
+    │         ^^^^^^^ not found in `s`
+error: cannot find `nothing` in module `local`
+    ┌─ main.clm:44:12
+ 44 │      local::nothing();
+    │             ^^^^^^^ not found in `local`
+error: cannot find `nothing` in module `inner`
+    ┌─ main.clm:45:15
+ 45 │      c::inner::nothing();
+    │                ^^^^^^^ not found in `inner`
+error: mismatched types
+    ┌─ main.clm:46:14
+ 46 │      int* n = 1.5;
+    │               ^^^ expected `int*`, found `double`
+error: this function takes 1 argument but 2 arguments were supplied
+    ┌─ main.clm:47:12
+ 47 │      return c::inner::read(n, 3);
+    │             ^^^^^^^^^^^^^^^^^^^^ expected 1, found 2
+    = note: the function has type `int(int*)`
