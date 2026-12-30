@@ -1,0 +1,11 @@
+module type Any { type Key; }
+
+module type Counts { int count(); }
+
+module hidden(elem : Any) : Counts {
+    type Keys = struct { elem::Key[2000000000] all; };
+
+    Keys*? first = nullptr;
+
+    int count() { return first == nullptr ? 0 : 1; }
+}

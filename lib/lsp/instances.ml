@@ -24,8 +24,8 @@ let with_modules_inside file name ({ base; result; at } : Modules.instantiated)
 let of_application (file : Driver.file) name node =
   match Modules.written_application node file.names with
   | None -> []
-  | Some { pairs; named_parameters; at; _ } ->
-      of_pairs file name at (pairs @ named_parameters)
+  | Some { visible; hidden; named_parameters; at; _ } ->
+      of_pairs file name at (visible @ hidden @ named_parameters)
 
 let rec of_decl (file : Driver.file) = function
   | Decl_module decl ->

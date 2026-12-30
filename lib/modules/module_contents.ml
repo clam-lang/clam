@@ -217,17 +217,18 @@ let applied_functor : written -> application option = function
           let pairs, named_parameters =
             pairs_of_application made.declared made.other
           in
-          let visible =
-            if Option.is_some hidden then pair_with contents result else []
+          let visible, hidden =
+            if Option.is_some hidden then (pair_with contents result, pairs)
+            else (pairs, [])
           in
-          let pairs = visible @ pairs in
           Some
             {
               application_id;
               arguments;
               result;
               made;
-              pairs;
+              visible;
+              hidden;
               named_parameters;
               at;
             }

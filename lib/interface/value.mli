@@ -6,3 +6,7 @@ val substitute :
     its type. With `int` for `Key`, this is what `compare` becomes:
 
     {v int(Key a, Key b)   ->   int(int a, int b) v} *)
+
+val ty : Interface_intf.Types.value -> Ty.t option
+(** [ty value] is the type of a function or a variable, or of a macro of a C
+    header that is not a constant. It is [None] for a constant. *)

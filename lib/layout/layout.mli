@@ -87,3 +87,41 @@ val of_type : Ty.structs -> Ty.t -> t
 
     It raises [Invalid_argument] for a function, which has no size and cannot be
     the type of a member or an element. *)
+
+(** {1 The layout of a type from those of its parts}
+
+    {!of_type} is made of these, and so is [Core_layout], for the types of Core.
+*)
+
+val nothing : t
+(** [nothing] is what takes no room, as a value of `void`. *)
+
+val pointer : t
+(** [pointer] is any pointer, and [nullptr] too. *)
+
+val slice : t
+(** [slice] is `T[]` for any `T`. *)
+
+val of_integer : Integer.t -> t
+val of_floating : Floating.t -> t
+
+val bool : t
+(** [bool] is one byte. *)
+
+val array : length:int -> t -> t
+(** [array ~length element] is [length] of [element] in a row. *)
+
+val in_order : t list -> t
+(** [in_order members] is a struct of [members], with the padding between them
+    and at the end. *)
+
+val in_one_place : t list -> t
+(** [in_one_place members] is a union of [members]. *)
+
+val enum_union : tag:Integer.t -> t list -> t
+(** [enum_union ~tag payloads] is an enum union whose cases have [payloads], and
+    whose tag has the type [tag]. *)
+
+val packed : int option -> t -> t
+(** [packed packing member] is [member] as it is in a struct whose members are
+    aligned to at most [packing] bytes. With [None] it stays as it is. *)

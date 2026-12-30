@@ -571,7 +571,7 @@ error: cannot apply `==` to `Key`
 ```
 
 - `module hidden : Ord = elem;` in the body makes another type, `hidden::Key`, which is only behind a pointer.
-- The check that a type is not too large counts nothing for an `elem::Key`, so it finds only what is too large for every argument.
+- The check that a type is not too large counts nothing for an `elem::Key`, so it finds only what is too large for every argument. The rest is checked at each application, below.
 - The body cannot declare anything `extern` (`Modules` reports it). An `extern` function in a module type can take one by value. The type could turn out to be an array, which C does not pass, but the module that has the function declares it `extern` itself, and is checked there.
 
 ### An application gets its types from the functor and the arguments
@@ -605,6 +605,45 @@ module a = cell(int_ord);
 - A module type can define a struct for the parameter. In the body that is a struct of its own, and in `a` it is the one of the argument. `body_of_argument` finds that by comparing the types of the two modules.
 - The interface of `main` has the types of `cell(int_ord)`, though `Cell` is written in the functor. A module that includes only `main` needs them.
 - If the `.clmi` declares `module s : Ord;` and the `.clm` defines it as `int_ord`, `cell(s)` is `cell(int_ord)` there. What other files made with `s` is added under both ids (`with_real_applications`).
+
+### A type that an application makes can be too large
+
+```c
+// bytes.clm
+type Key = struct { char[1000000000] all; };
+```
+
+```c
+// main.clm
+module bytes = #include "bytes";
+
+module type Any {
+    type Key;
+}
+
+module many(elem : Any) {
+    type Keys = struct { elem::Key[2000000000] all; };
+}
+
+module large = many(bytes);
+```
+
+Nothing is wrong with `Keys` in the body, as an `elem::Key` can be small. So the error is at the application:
+
+```
+error: type is too large
+    ┌─ main.clm:12:16
+ 12 │  module large = many(bytes);
+    │                 ^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+```
+
+- `Interface.check_sizes` goes through the types, functions and variables that the functor shows, and gives each array in them to `Elaborate.check_instantiated`. The members of a struct are looked at when the instance of it is made.
+- An array is compared with the one in the functor. If that is too large already, it was reported there.
+- One mistake is reported once: at the first of two applications to the same argument, and not again for a type that has the one that is too large in it.
+- Only a functor application needs this. In a module type, an abstract type has no size and cannot be in an array, so neither `S<Key = T>` nor `module m : S = a;` makes a larger type than the ones that are written.
+- What is in the functions of the functor, or is not shown by its module type, is not looked at here. A change there would then be an error in a module that sees only the interface. It is found when the code of the application is made ([mono.md](mono.md), "A type that only the code has can be too large").
 
 ### What the body of a functor inherits has the types of the body
 

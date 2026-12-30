@@ -674,7 +674,7 @@ They are `C_backend.compiler_flags`:
 1. [c_backend.mli](../../lib/c_backend/c_backend.mli), for the parts of a file, and then `emit` in `c_backend.ml`, which writes them in order.
 2. `write_stmt` in `c_backend.ml`, with an arm for each statement of Core, and `rvalue`, with one for each step.
 3. [clam.h](../../lib/c_backend/clam.h), for the checks.
-4. [aggregates.mli](../../lib/c_backend/aggregates.mli) and [tags.mli](../../lib/c_backend/tags.mli), for the types and their names.
+4. [aggregates.mli](../../lib/aggregates/aggregates.mli) and [tags.mli](../../lib/c_backend/tags.mli), for the types and their names.
 5. [writer.mli](../../lib/c_backend/writer.mli) and [c_warnings.mli](../../lib/c_warnings/c_warnings.mli), for the way back to the source.
 
 `test/cases/codegen/` has a small module for each feature, with the Core and the C that it becomes beside it.

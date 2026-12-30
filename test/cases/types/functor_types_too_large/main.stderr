@@ -1,0 +1,48 @@
+error: type is too large
+    ┌─ main.clm:51:13
+ 51 │  module a1 = member(bytes);
+    │              ^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:52:13
+ 52 │  module a2 = definition(bytes);
+    │              ^^^^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:53:13
+ 53 │  module a3 = parameter(bytes);
+    │              ^^^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:54:13
+ 54 │  module a4 = variable(bytes);
+    │              ^^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:55:13
+ 55 │  module a5 = together(bytes);
+    │              ^^^^^^^^^^^^^^^ makes `main::together(bytes)::Two`, whose members are too large together
+    = note: the largest member has 1000000000000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:56:13
+ 56 │  module a6 = cases(bytes);
+    │              ^^^^^^^^^^^^ makes `main::cases(bytes)::Shape[2]`, which has too many elements
+    = note: an element has 1000000000000000004 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:57:13
+ 57 │  module a7 = shown(bytes);
+    │              ^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:58:13
+ 58 │  module a8 = several(bytes);
+    │              ^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

@@ -1,0 +1,5 @@
+(library
+ (name size_errors)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source zarith layout))

@@ -1,0 +1,27 @@
+module big = #include "big";
+
+module type Any { type Key; }
+
+module local(elem : Any) {
+    void run() {
+        elem::Key[2000000000] keys;
+    }
+}
+
+module local_slice(elem : Any) {
+    bool run() {
+        elem::Key[][2000000000]*? rows = nullptr;
+        return rows == nullptr;
+    }
+}
+
+module local_function_pointer(elem : Any) {
+    bool run() {
+        int(elem::Key[2000000000]*)*? count = nullptr;
+        return count == nullptr;
+    }
+}
+
+module a1 = local(big);
+module a2 = local_slice(big);
+module a3 = local_function_pointer(big);

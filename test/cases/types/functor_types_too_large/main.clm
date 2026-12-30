@@ -1,0 +1,69 @@
+module bytes = #include "bytes";
+module small = #include "small";
+
+module type Any { type Key; }
+
+module member(elem : Any) {
+    type Key = struct { elem::Key[2000000000] all; };
+    type Pair = struct { Key a; Key b; };
+}
+
+module definition(elem : Any) {
+    type Key = elem::Key[2000000000];
+}
+
+module parameter(elem : Any) {
+    int count(elem::Key[2000000000]*? keys) { return keys == nullptr ? 0 : 1; }
+}
+
+module variable(elem : Any) {
+    elem::Key[2000000000]*? keys = nullptr;
+}
+
+module together(elem : Any) {
+    type Half = struct { elem::Key[1000000000] all; };
+    type Two = struct { Half a; Half b; };
+    type Either = union { Half a; Half b; };
+}
+
+module cases(elem : Any) {
+    type Shape = enum union {
+        elem::Key[1000000000] all;
+        int none;
+    };
+
+    Shape[2]*? shapes() { return nullptr; }
+}
+
+module shown(elem : Any) : {
+    type Items = struct { elem::Key[2000000000] all; };
+} {}
+
+// The same type is in several places here, and that is one mistake.
+module several(elem : Any) {
+    type Keys = struct { elem::Key[2000000000] all; };
+
+    elem::Key[2000000000]*? first() { return nullptr; }
+
+    elem::Key[2000000000]*? second() { return nullptr; }
+}
+
+module a1 = member(bytes);
+module a2 = definition(bytes);
+module a3 = parameter(bytes);
+module a4 = variable(bytes);
+module a5 = together(bytes);
+module a6 = cases(bytes);
+module a7 = shown(bytes);
+module a8 = several(bytes);
+module a9 = several(bytes);
+
+// None of these is too large.
+module b1 = member(small);
+module b2 = definition(small);
+module b3 = parameter(small);
+module b4 = variable(small);
+module b5 = together(small);
+module b6 = cases(small);
+module b7 = shown(small);
+module b8 = several(small);

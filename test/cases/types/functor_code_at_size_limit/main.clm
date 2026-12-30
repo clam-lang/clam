@@ -1,0 +1,27 @@
+// A type has to be smaller than 2^60 bytes. 1073741824 is 2^30.
+
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module giga(elem : Any) {
+    type Key = struct { elem::Key[1073741824] all; };
+}
+
+module local_giga(elem : Any) {
+    int count() {
+        elem::Key[1073741824]*? all = nullptr;
+        return all == nullptr ? 0 : 1;
+    }
+}
+
+module local_giga_but_one(elem : Any) {
+    int count() {
+        elem::Key[1073741823]*? all = nullptr;
+        return all == nullptr ? 0 : 1;
+    }
+}
+
+module gigabyte = giga(bytes);
+module exact = local_giga(gigabyte);
+module below = local_giga_but_one(gigabyte);

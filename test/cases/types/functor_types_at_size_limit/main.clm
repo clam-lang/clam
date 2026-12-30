@@ -1,0 +1,45 @@
+// A type has to be smaller than 2^60 bytes. 1073741824 is 2^30.
+
+module bytes = #include "bytes";
+module longs = #include "longs";
+
+module type Any { type Key; }
+
+module giga(elem : Any) {
+    type Key = struct { elem::Key[1073741824] all; };
+}
+
+module giga_but_one(elem : Any) {
+    type Key = struct { elem::Key[1073741823] all; };
+}
+
+module gigabyte = giga(bytes);
+module exact = giga(gigabyte);
+module below = giga_but_one(gigabyte);
+
+// 144115188075855871 is 2^57 - 1, so the array has 2^60 - 8 bytes. The `char`
+// before it takes the last 8, of which 7 are padding.
+module after_char(elem : Any) {
+    type Key = struct { char first; elem::Key[144115188075855871] rest; };
+}
+
+module alone(elem : Any) {
+    type Key = struct { elem::Key[144115188075855871] rest; };
+}
+
+module padded = after_char(longs);
+module unpadded = alone(longs);
+
+// From 2^58 bytes to 2^59, to 2^60, where the only error is, and to 2^61.
+module quarter(elem : Any) {
+    type Key = struct { elem::Key[268435456] all; };
+}
+
+module two(elem : Any) {
+    type Key = struct { elem::Key a; elem::Key b; };
+}
+
+module chain1 = quarter(gigabyte);
+module chain2 = two(chain1);
+module chain3 = two(chain2);
+module chain4 = two(chain3);

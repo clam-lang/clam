@@ -7,6 +7,7 @@ let is_too_large { size; _ } = Z.geq size limit
 let scalar bytes = { size = Z.of_int bytes; alignment = bytes }
 let nothing = { size = Z.zero; alignment = 1 }
 let pointer = scalar 8
+let bool = scalar 1
 
 let round_up size ~multiple =
   let multiple = Z.of_int multiple in
@@ -43,6 +44,13 @@ let beside other member =
 
 let in_order members = List.fold ~init:nothing after members |> whole
 let in_one_place members = List.fold ~init:nothing beside members |> whole
+let slice = in_order [ pointer; pointer ]
+
+let enum_union ~tag payloads =
+  in_order [ of_integer tag; in_one_place payloads ]
+
+let array ~length element =
+  { element with size = Z.mul element.size (Z.of_int length) }
 
 (* [packing] is the largest alignment that a member can have, as C's
    `#pragma pack` gives it. It is [None] where nothing is packed. With 1, no
@@ -60,12 +68,10 @@ let of_type structs =
   let rec of_type : Ty.t -> t = function
     | Integer ty | Enum { underlying = ty; _ } -> of_integer ty
     | Floating ty -> of_floating ty
-    | Bool -> scalar 1
+    | Bool -> bool
     | Pointer _ | Optional _ | Nullptr -> pointer
-    | Slice _ -> in_order [ pointer; pointer ]
-    | Array { element; length } ->
-        let element = of_type element in
-        { element with size = Z.mul element.size (Z.of_int length) }
+    | Slice _ -> slice
+    | Array { element; length } -> of_type element |> array ~length
     | Struct id | Union id | Enum_union id -> of_known_body id
     (* A case with no payload is [Void]. *)
     | Void | Error | Abstract _ -> nothing
@@ -83,9 +89,7 @@ let of_type structs =
         List.map (member packing) members |> in_order
     | Alternatives { members; packing } ->
         List.map (member packing) members |> in_one_place
-    | Cases { tag; cases } ->
-        in_order
-          [ of_integer tag; List.map (member None) cases |> in_one_place ]
+    | Cases { tag; cases } -> List.map (member None) cases |> enum_union ~tag
   and member packing ({ slot; bits; _ } : Ty.member) =
     let ty =
       Option.fold ~none:slot.ty ~some:(fun (b : Ty.bits) -> b.laid_out_as) bits

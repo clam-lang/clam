@@ -6,12 +6,14 @@ module Names = Set.Make (String)
    and there is another `y`. *)
 type naming =
   | Numbered  (** every one: what else has the name is not known *)
+  | Qualified  (** none, but with its module, as the errors of Clam do *)
   | Repeated of repeated
 
 and repeated = { types : Names.t; globals : Names.t; locals : Names.t }
 
 let is_repeated name = function
   | Numbered -> true
+  | Qualified -> false
   | Repeated { locals; _ } -> Names.mem name locals
 
 let pp_commas pp =
@@ -41,10 +43,17 @@ let adt_name id =
   | Some name -> name
   | None -> Format.asprintf "%a" pp_numbered_adt id
 
+let pp_qualified_adt ppf id =
+  Symbol.Module_id.name (Symbol.Body_id.module_id id)
+  :: Symbol.Owner.path (Symbol.Body_id.owner id)
+  @ [ Symbol.Body_id.name id |> Option.value ~default:"(unnamed)" ]
+  |> String.concat "::" |> Format.pp_print_string ppf
+
 let pp_adt naming ppf id =
   let name = adt_name id in
   match naming with
   | Numbered -> pp_numbered_adt ppf id
+  | Qualified -> pp_qualified_adt ppf id
   | Repeated { types; _ } when Names.mem name types ->
       Format.fprintf ppf "%s::%a"
         (Symbol.Module_id.name (Symbol.Body_id.module_id id))
@@ -56,7 +65,7 @@ let pp_abstract naming ppf symbol =
   let pp_name ppf =
     match naming with
     | Numbered -> Symbol.pp ppf symbol
-    | Repeated _ -> Format.pp_print_string ppf (Symbol.name symbol)
+    | Qualified | Repeated _ -> Format.pp_print_string ppf (Symbol.name symbol)
   in
   Format.fprintf ppf "%s::%t"
     (Symbol.Module_id.name (Symbol.module_id symbol))
@@ -149,7 +158,7 @@ let pp_symbol naming ppf symbol =
       Format.fprintf ppf "%s::%a"
         (Symbol.Module_id.name (Symbol.module_id symbol))
         pp_numbered_symbol symbol
-  | Repeated _ -> pp_symbol_name ppf symbol
+  | Qualified | Repeated _ -> pp_symbol_name ppf symbol
 
 let pp_global naming ppf = function
   | Native symbol -> pp_symbol naming ppf symbol
@@ -593,6 +602,7 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     (Format.pp_print_list ~pp_sep (fun ppf group -> group ppf))
     groups
 
+let pp_qualified_ty = pp_ty Qualified
 let pp_ty = pp_ty Numbered
 let pp_slot = pp_slot Numbered
 let pp_place = pp_place Numbered
