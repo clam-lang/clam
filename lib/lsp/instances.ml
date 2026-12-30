@@ -6,16 +6,26 @@ type t = {
   made : Modules.instantiated;
 }
 
+(* The instance called [name], and each module in it, which has no name of its
+   own here. *)
+let of_pairs file name at pairs =
+  pairs
+  |> List.map
+       (fun ({ path; declared = base; other = result } : Modules.paired) ->
+         let name = if List.is_empty path then name else None in
+         { file; name; made = { base; result; at } })
+
+(* `s` and `s::order` for `module s : S = a;`, where `S` declares `order`. *)
+let with_modules_inside file name ({ base; result; at } : Modules.instantiated)
+    =
+  Modules.pair_with base result |> of_pairs file name at
+
 (* What a functor makes, and each module in that which has a module type. *)
 let of_application (file : Driver.file) name node =
   match Modules.written_application node file.names with
   | None -> []
   | Some { pairs; named_parameters; at; _ } ->
-      List.map
-        (fun ({ path; declared = base; other = result } : Modules.paired) ->
-          let name = if List.is_empty path then name else None in
-          { file; name; made = { base; result; at } })
-        (pairs @ named_parameters)
+      of_pairs file name at (pairs @ named_parameters)
 
 let rec of_decl (file : Driver.file) = function
   | Decl_module decl ->
@@ -23,10 +33,10 @@ let rec of_decl (file : Driver.file) = function
       let with_type =
         match Modules.written_module_with_type decl file.names with
         | Some (Ascribed { base; result; at; implementation = _ }) ->
-            [ { file; name; made = { base; result; at } } ]
+            with_modules_inside file name { base; result; at }
         | Some (Named_parameter { parameter = base; result; at }) ->
-            [ { file; name; made = { base; result; at } } ]
-        | Some (Declared made) -> [ { file; name; made } ]
+            with_modules_inside file name { base; result; at }
+        | Some (Declared made) -> with_modules_inside file name made
         | None -> []
       in
       let applied =
@@ -54,15 +64,14 @@ let rec of_decl (file : Driver.file) = function
 and of_module_type (file : Driver.file) = function
   | Some (Mt_with node) ->
       Modules.written_refinement node file.names
-      |> Option.map (fun made -> { file; name = None; made })
-      |> Option.to_list
+      |> Option.fold ~none:[] ~some:(with_modules_inside file None)
   | Some (Mt_body body) -> List.concat_map (of_decl file) (Mt_body.decls body)
   | Some (Mt_path _ | Mt_error _) | None -> []
 
 and of_functor (file : Driver.file) decl =
   let of_parameter ({ syntax; module_type; seen = _ } : Modules.parameter) =
     of_module_type file (Functor_param.module_type syntax)
-    @ [ { file; name = Functor_param.name syntax; made = module_type } ]
+    @ with_modules_inside file (Functor_param.name syntax) module_type
   in
   match Modules.written_functor decl file.names with
   | Some { parameters; decls; names = _; owner = _; functor_id = _ } ->

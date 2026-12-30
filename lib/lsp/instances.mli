@@ -18,7 +18,7 @@ type t = {
   file : Driver.file;  (** where it is written *)
   name : Token.t option;
       (** of the module or the parameter, and [None] for `S<N = T>`, which makes
-          a module type, and for a module inside what a functor makes *)
+          a module type, and for a module inside an instance *)
   made : Modules.instantiated;
 }
 
@@ -33,13 +33,12 @@ val declared_as : t list -> Symbol.t -> Symbol.t
 (** [declared_as instances symbol] is what a module type declares, of which
     [symbol] is the copy in one of [instances]: the `Key` of `Ord` for `s::Key`.
     It goes through an instance of an instance, as for `module s : Ord<Key =
-    int> = a;`. It is [symbol] itself if that is no such copy, or is one of a
-    module inside an instance. *)
+    int> = a;`. It is [symbol] itself if that is no such copy. *)
 
 val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
 (** [place_of instances m] is where the name of [m] is declared, if [m] is one
-    of [instances]. For a module inside what a functor makes, it is in the body
-    of the functor:
+    of [instances]. For a module inside another, it is in the module type, or in
+    the body of the functor that makes it:
 
     {v
     // coll.clm
