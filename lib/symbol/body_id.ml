@@ -11,7 +11,7 @@ type t = {
   header : Header_id.t option;
 }
 
-let make ?(owner = Owner.File) ?header module_id place ~start ~name =
+let make ?(owner = Owner.In_file []) ?header module_id place ~start ~name =
   { module_id; place; start; name; instance = None; owner; header }
 
 let instantiate t instance ~owner =

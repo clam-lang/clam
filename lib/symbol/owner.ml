@@ -1,5 +1,5 @@
 type t =
-  | File
+  | In_file of string list
   | Module of string list
   | Module_type
   | Parameter of string list
@@ -9,8 +9,8 @@ type t =
 let segments t : Application.segment list =
   let names = List.map (fun name -> Application.Name name) in
   match t with
-  | File | Module_type -> []
-  | Module path | Parameter path -> names path
+  | Module_type -> []
+  | In_file path | Module path | Parameter path -> names path
   | Functor { functor_; path } -> names (Application.path functor_ @ path)
   | Application { application; path } -> Applied application :: names path
 
@@ -19,8 +19,7 @@ let path t =
 
 let inside t name =
   match t with
-  | File -> Module [ name ]
-  | Module path -> Module (path @ [ name ])
+  | In_file path | Module path -> Module (path @ [ name ])
   | Module_type -> Module_type
   | Parameter path -> Parameter (path @ [ name ])
   | Functor { functor_; path } -> Functor { functor_; path = path @ [ name ] }
@@ -30,17 +29,17 @@ let inside t name =
 let in_application t ~made =
   match t with
   | Functor { path; _ } -> List.fold ~init:made inside path
-  | File | Module _ | Module_type | Parameter _ | Application _ ->
+  | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
       failwith "a name that is not from the body of a functor"
 
 let application = function
   | Application { application; _ } -> Some application
-  | File | Module _ | Module_type | Parameter _ | Functor _ -> None
+  | In_file _ | Module _ | Module_type | Parameter _ | Functor _ -> None
 
 let unapply = function
   | Application { application; path } ->
       Some (application, Functor { functor_ = application.functor_; path })
-  | File | Module _ | Module_type | Parameter _ | Functor _ -> None
+  | In_file _ | Module _ | Module_type | Parameter _ | Functor _ -> None
 
 let apply t application =
   match t with
@@ -49,5 +48,5 @@ let apply t application =
       |> Option.fold ~none:t ~some:(fun application ->
           Application { application; path })
   | Application { path; _ } -> Application { application; path }
-  | File | Module _ | Module_type | Parameter _ ->
+  | In_file _ | Module _ | Module_type | Parameter _ ->
       failwith "a type that is not from the body of a functor"

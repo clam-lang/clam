@@ -76,8 +76,9 @@ val make :
 (** [make ?owner ?header module_id place ~start ~name] is the body whose first
     token, such as `struct`, is at the offset [start] of the file of [module_id]
     that [place] is in. [name] is the one that a `type` gives it. [owner] is
-    [Module_type] for a body in a module type, and [File] if it is left out.
-    [header] is the C header that the body is in, if a message is to name it. *)
+    [Module_type] for a body in a module type, and [In_file []] if it is left
+    out. [header] is the C header that the body is in, if a message is to name
+    it. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** [instantiate t instance ~owner] is the type that [instance] has for [t], a

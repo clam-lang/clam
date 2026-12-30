@@ -55,7 +55,7 @@ type env = {
 (* Whether something is there only until a functor is applied. *)
 let is_in_functor : Symbol.Owner.t -> bool = function
   | Parameter _ | Functor _ -> true
-  | File | Module _ | Module_type | Application _ -> false
+  | In_file _ | Module _ | Module_type | Application _ -> false
 
 let expect expected found =
   if found <> expected then

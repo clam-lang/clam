@@ -4,7 +4,7 @@
     {v
     // main.clm
     module shape = #include "shape";     owner of what is declared
-    int limit = 3;                       limit                      File
+    int limit = 3;                       limit                      In_file []
     module type Ord {
         type Key;                        Key                        Module_type
         int compare(Key* a, Key* b);     compare                    Module_type
@@ -15,6 +15,9 @@
         type Cell = struct {             Cell                       Functor, `cell`
             elem::Key key;
         };
+    }
+    module counter {
+        int value;                   value                      In_file ["counter"]
     }
     v}
 
@@ -34,7 +37,11 @@
     {!Body_id.equal} do not look at it, but for an [Application]. *)
 
 type t =
-  | File  (** the top level of the file, or a function in it *)
+  | In_file of string list
+      (** the file itself, or a module that is written in it with a body, by its
+          path from there: [[]] for what is at the top level, and
+          [[ "counter" ]] for what `module counter` has in its body. What is
+          declared in a function has the owner [[]]. *)
   | Module of string list
       (** a module in the file that has a module type, by its path from there:
           [[ "s" ]]. A symbol of it stands for one of the module that it is made
@@ -53,10 +60,11 @@ type t =
           the module that has the functor. [path] is as for a [Functor]. *)
 
 val path : t -> string list
-(** [path t] is the path from the file to [t], or [[]] for the file and for a
-    module type. In a message that has to tell two types with one name apart, it
-    comes after the name of the file: `main::s::Point`. For an application it is
-    the application itself, as in `coll::cell(int_ord)::Cell`. *)
+(** [path t] is the path from the file to [t], or [[]] for what is at the top
+    level of the file and for a module type. In a message that has to tell two
+    types with one name apart, it comes after the name of the file:
+    `main::s::Point`. For an application it is the application itself, as in
+    `coll::cell(int_ord)::Cell`. *)
 
 val segments : t -> Application.segment list
 (** [segments t] is {!path} before it is text, for a message that chooses how it

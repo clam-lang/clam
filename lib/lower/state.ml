@@ -61,7 +61,8 @@ let global_of symbol (value : Interface.value) : Core.global =
   | Native, _ | C_symbol, (Module _ | Parameter _ | Functor { path = _ :: _; _ })
     ->
       Native symbol
-  | C_symbol, (File | Module_type | Functor { path = []; _ } | Application _) ->
+  | ( C_symbol,
+      (In_file _ | Module_type | Functor { path = []; _ } | Application _) ) ->
       C_symbol (Symbol.name symbol)
   | C_header { name; params; _ }, _ -> (
       match value.kind with

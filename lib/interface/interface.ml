@@ -762,7 +762,7 @@ let add_symbol st symbol span value =
 let is_in_module_type symbol =
   match Symbol.owner symbol with
   | Module_type -> true
-  | File | Module _ | Parameter _ | Functor _ | Application _ -> false
+  | In_file _ | Module _ | Parameter _ | Functor _ | Application _ -> false
 
 let add_extern st symbol span = function
   | { linkage = C_symbol; _ } when not (is_in_module_type symbol) ->
@@ -780,7 +780,7 @@ let add st (token : Token.t option) value =
    any other declaration there, so that nothing more is said of it. *)
 let linkage st ~extern =
   match (extern, Elaborate.owner st.elaborate) with
-  | true, (File | Module _ | Module_type | Parameter _ | Application _) ->
+  | true, (In_file _ | Module _ | Module_type | Parameter _ | Application _) ->
       C_symbol
   | true, Functor _ | false, _ -> Native
 
@@ -791,8 +791,8 @@ let has_unknown_size st ty =
   match (Elaborate.owner st.elaborate, Ty.abstract ty) with
   | (Module _ | Module_type | Parameter _ | Functor _ | Application _), _ ->
       None
-  | File, Some symbol when st.is_defined_later symbol -> None
-  | File, (Some _ | None) -> Elaborate.incomplete st.elaborate ty
+  | In_file _, Some symbol when st.is_defined_later symbol -> None
+  | In_file _, (Some _ | None) -> Elaborate.incomplete st.elaborate ty
 
 let share st linkage node ty use =
   match (linkage, Option.bind node span) with
@@ -1987,7 +1987,7 @@ let is_defined_in_implementation module_ decls =
   in
   fun symbol ->
     match Symbol.owner symbol with
-    | File ->
+    | In_file _ ->
         Symbol.Module_id.equal (Symbol.module_id symbol) (Modules.id module_)
     | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
         Symbol.Set.mem symbol in_modules

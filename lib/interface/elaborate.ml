@@ -78,7 +78,7 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
     target;
     module_id;
     place;
-    owner = File;
+    owner = In_file [];
     name;
     tag;
     constant;
@@ -275,7 +275,7 @@ let abstract_in path symbol =
 let incomplete_in_module symbol =
   match Symbol.owner symbol with
   | Parameter _ -> None
-  | File ->
+  | In_file _ ->
       let note =
         Format.asprintf "only `%s.clm` knows its definition"
           (Symbol.Module_id.name (Symbol.module_id symbol))

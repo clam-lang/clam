@@ -81,7 +81,7 @@ val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
 (** [make ?owner module_id ~index name] is the definition with this [index] in
     [module_id]. No other definition of [module_id] can have the same index,
     also if it has another [owner], as neither [owner] nor [name] is looked at
-    when two symbols are compared. [owner] is [File] if it is left out. *)
+    when two symbols are compared. [owner] is [In_file []] if it is left out. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** [instantiate t instance ~owner] is what [t], a function or a variable that

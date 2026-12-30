@@ -93,7 +93,7 @@ let owned_by st owner f =
 let is_in_functor st =
   match Elaborate.owner st.elaborate with
   | Functor _ -> true
-  | File | Module _ | Module_type | Parameter _ | Application _ -> false
+  | In_file _ | Module _ | Module_type | Parameter _ | Application _ -> false
 
 let elaborated st f =
   let result = f st.elaborate in

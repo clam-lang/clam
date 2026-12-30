@@ -14,7 +14,7 @@ type t = {
   instance : Instance_id.t option;
 }
 
-let make ?(owner = Owner.File) module_id ~index name =
+let make ?(owner = Owner.In_file []) module_id ~index name =
   { module_id; owner; index; name; instance = None }
 
 let instantiate s instance ~owner =

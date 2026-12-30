@@ -9,7 +9,7 @@ let own_adts (mapper : Core_map.mapper) adts =
     | Functor _ ->
         let id = mapper.body id in
         Body_id.Map.add id { (Core_map.adt mapper adt) with id } own
-    | File | Module _ | Module_type | Parameter _ | Application _ -> own
+    | In_file _ | Module _ | Module_type | Parameter _ | Application _ -> own
   in
   Body_id.Map.fold add adts Body_id.Map.empty
 

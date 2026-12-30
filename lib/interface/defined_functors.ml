@@ -231,12 +231,12 @@ let in_application t ({ real; _ } as in_file) outer : Ty.substitution =
     match Symbol.owner symbol with
     | Functor _ -> step.abstract symbol
     | Parameter _ | Application _ -> step.abstract symbol |> Ty.substitute real
-    | File | Module _ | Module_type -> opaque symbol
+    | In_file _ | Module _ | Module_type -> opaque symbol
   in
   let body id =
     match Body_id.owner id with
     | Functor _ | Parameter _ | Application _ -> step.body id |> real.body
-    | File | Module _ | Module_type -> id
+    | In_file _ | Module _ | Module_type -> id
   in
   { whole = Ty.by_parts; abstract; body }
 

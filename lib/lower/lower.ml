@@ -75,7 +75,7 @@ let adt ~number id (body : Ty.body) : Core.adt =
 let is_of_module_type id =
   match Body_id.owner id with
   | Module_type -> true
-  | File | Module _ | Parameter _ | Functor _ | Application _ -> false
+  | In_file _ | Module _ | Parameter _ | Functor _ | Application _ -> false
 
 (* Nor has one a type of a functor before that is applied. *)
 let is_of_functor id =
@@ -83,7 +83,7 @@ let is_of_functor id =
   | Parameter _ | Functor _ -> true
   | Application { application; _ } ->
       Symbol.Application.is_in_functor application
-  | File | Module _ | Module_type -> false
+  | In_file _ | Module _ | Module_type -> false
 
 let adts_without left_out structs =
   let structs = Body_id.Map.filter (fun id _ -> not (left_out id)) structs in

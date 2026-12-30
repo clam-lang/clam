@@ -123,7 +123,7 @@ val inside :
     of both.
 
     A struct or an enum that is written there gets the [owner], where one that
-    [t] reads gets [File]. *)
+    [t] reads gets [In_file []]. *)
 
 val owner : t -> Symbol.Owner.t
 (** [owner t] is what a struct or an enum that [t] reads belongs to: the file,

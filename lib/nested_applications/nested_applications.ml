@@ -320,7 +320,7 @@ and step language t place ~unknown =
           ~find:(type_in language t symbol) ~other_name:(fun () ->
             language.other_names.type_of symbol)
     | None, Functor _, In_given _
-    | None, (File | Module _ | Module_type | Application _), _ ->
+    | None, (In_file _ | Module _ | Module_type | Application _), _ ->
         language.opaque symbol
   in
   let body id =
@@ -346,7 +346,7 @@ and step language t place ~unknown =
           ~step:(body_in_place language t) ~find:(body_in language t id)
           ~other_name:(fun () -> language.other_names.body_of id)
     | None, Functor _, In_given _
-    | None, (File | Module _ | Module_type | Application _), _ ->
+    | None, (In_file _ | Module _ | Module_type | Application _), _ ->
         id
   in
   { abstract; body }

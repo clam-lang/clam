@@ -152,7 +152,7 @@ let is_written_in module_id id =
   &&
   match Body_id.owner id with
   | Application _ -> false
-  | File | Module _ | Module_type | Parameter _ | Functor _ -> true
+  | In_file _ | Module _ | Module_type | Parameter _ | Functor _ -> true
 
 (* A member that is written somewhere else has its types with their modules, and
    no help, as this file cannot change it. *)
