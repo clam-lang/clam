@@ -1,0 +1,10 @@
+module ints = #include "ints";
+module ord = coll::reversed(ints);
+int one = 1;
+int two = 2;
+
+int calls() { return ord::calls; }
+
+ord::Key* small() { return &one; }
+
+ord::Key* large() { return &two; }

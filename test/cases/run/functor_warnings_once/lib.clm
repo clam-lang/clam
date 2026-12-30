@@ -1,0 +1,8 @@
+module type Any { int next(int n); }
+
+module keep(elem : Any) {
+    int next(int n) {
+        int* place = &n;
+        return elem::next(*place!);
+    }
+}

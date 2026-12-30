@@ -1,0 +1,9 @@
+module lib = #include "lib";
+type Node = struct { int value; lib::s::Node*? next; };
+
+int value(Node* node) { return node.value; }
+
+int rest(Node* node) {
+    lib::s::Node*? next = node.next;
+    return next == nullptr ? 0 : lib::s::value(next) + lib::s::rest(next);
+}

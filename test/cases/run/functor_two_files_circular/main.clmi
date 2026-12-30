@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module s : coll::Any<Key = int>;
+module own : coll::CellOf<Key = int>;
+own::Cell*? make(int key);

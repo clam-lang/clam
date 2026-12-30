@@ -1,0 +1,9 @@
+// The body has a warning. It is reported once, for the functor, and not again
+// for each application.
+module lib = #include "lib";
+module ints = #include "ints";
+module other = #include "other";
+module a = lib::keep(ints);
+module b = lib::keep(ints);
+
+int main() { return a::next(1) + b::next(1) + other::a::next(1) - 6; }

@@ -1,0 +1,7 @@
+module type Any {
+    type Node;
+    int value(Node* node);
+    int rest(Node* node);
+}
+module s : Any;
+int sum();

@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    int calls = 0;
+
+    int compare(Key* a, Key* b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+}

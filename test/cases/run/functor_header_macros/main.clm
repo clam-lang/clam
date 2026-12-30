@@ -1,0 +1,14 @@
+// The function that the module type asks for is a macro in C.
+module h = #include "h.h";
+
+module type Scale { int next(int n); }
+
+module scale(by : Scale) {
+    module inner = by;
+
+    int up(int n) { return by::next(n) * 10 + inner::next(n); }
+}
+
+module a = scale(h);
+
+int main() { return a::up(1) + a::inner::next(2) - 22 - 3; }

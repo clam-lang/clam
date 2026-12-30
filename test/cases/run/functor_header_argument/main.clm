@@ -1,0 +1,26 @@
+// A C header is the argument, and so is what applications make of it. The body
+// calls and changes what the header has, by each name for the parameter.
+module keep = #include "keep";
+module h = #include "h.h";
+module a = keep::keep(h);
+module doubled = keep::doubled(h);
+module b = keep::keep(doubled);
+module c = keep::keep(a::inner);
+module d = keep::keep(b::inner);
+
+int main() {
+    if (a::call(1) != 11 + 6 || c::call(1) != 11 + 7) {
+        return 1;
+    }
+    if (b::call(1) != 22 + 101 || d::call(1) != 22 + 102) {
+        return 2;
+    }
+    if (doubled::counter != 102 || d::again::counter != 102) {
+        return 3;
+    }
+    if (*a::watched != 7 || *c::watched != 7 || *d::watched != 102) {
+        return 4;
+    }
+    a::inner::Key key = 3;
+    return c::chosen(key) + d::chosen(key) - 13 - 26;
+}

@@ -1,0 +1,5 @@
+// `Node` has a pointer to `s::Node`, which is `Node` again, by the interface of
+// `lib` and through what an application makes of it.
+module lib = #include "lib";
+
+int main() { return lib::sum() - 1 - 2; }

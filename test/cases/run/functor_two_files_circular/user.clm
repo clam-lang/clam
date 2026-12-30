@@ -1,0 +1,7 @@
+module coll = #include "coll";
+module lib = #include "main";
+module own = coll::cell(lib::s);
+
+int twice(int key) {
+    return own::keep(key)!.key + lib::own::read(lib::make(key)!);
+}
