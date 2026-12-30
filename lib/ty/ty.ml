@@ -626,7 +626,10 @@ type types_of_name = {
 
 let is_in_own_body { owner; _ } =
   match owner with
-  | In_file (_ :: _) -> true
+  | In_file (_ :: _)
+  | Functor { path = _ :: _; declared = By_body; _ }
+  | Application { path = _ :: _; declared = By_body; _ } ->
+      true
   | In_file []
   | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
       false

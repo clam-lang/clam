@@ -1,0 +1,83 @@
+module type Any { type Key; }
+
+module type Has {
+    type Item;
+    Item* get();
+}
+
+module cell(elem : Any) {}
+
+module f(elem : Any) {
+    module m {
+        extern int abs(int n);
+
+        type Key = elem::Key;
+
+        int by_functor() { return f::m::number(); }
+
+        int number() { return undefined; }
+
+        module again = f(elem);
+    }
+
+    module as_argument = cell(m);
+    module above = below;
+
+    module below {
+        module itself = below;
+    }
+
+    module sealed : Has {
+        type Item = int;
+
+        Item kept = 1;
+
+        Item* get() { return &kept; }
+
+        int* same() { return sealed::get(); }
+    }
+
+    module lacks : Has {
+        type Item = elem::Key;
+    }
+
+    int hidden() { return sealed::kept; }
+}
+
+module g(elem : Any) {
+    module m {
+        type Pair = struct { elem::Key a; };
+
+        module inner(other : Any) {}
+    }
+
+    module sealed : Has {
+        type Item = int;
+
+        Item kept = 1;
+
+        Item* get() { return &kept; }
+    }
+
+    int number() { return m::nothing; }
+}
+
+module ints {
+    type Key = int;
+}
+
+module longs {
+    type Key = long;
+}
+
+module a = g(ints);
+module b = g(ints);
+module c = g(longs);
+
+void types(a::m::Pair one, b::m::Pair same, c::m::Pair other) {
+    one = same;
+    one = other;
+    int* item = a::sealed::get();
+}
+
+int names() { return a::m::nothing + a::sealed::kept + g::m::number(); }

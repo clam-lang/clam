@@ -1,0 +1,13 @@
+module lib = #include "lib";
+
+module x {
+    type Key = int;
+}
+
+module a = lib::f(x);
+module b = lib::f(x);
+
+int main() {
+    a::m::Shown shown = { nullptr };
+    return a::m::size(b::m::get(), shown) + a::sum() - 11;
+}

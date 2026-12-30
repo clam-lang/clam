@@ -4,7 +4,8 @@ module Module_id = Symbol.Module_id
 module Instance_id = Symbol.Instance_id
 module Body_id = Symbol.Body_id
 
-let owner_in_functor functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
+let owner_in_functor functor_ : Symbol.Owner.t =
+  Functor { functor_; path = []; declared = By_body }
 
 let nothing_used =
   {
@@ -363,8 +364,8 @@ let is_made_by_functor_of_parameter m =
 
 type made_by_body = Made of paired | By_functor_of_parameter of paired
 
-(* The modules that the body of a functor makes, with a module type or by an
-   application, each with the one that an application of the functor has for it.
+(* The modules that the body of a functor makes, in braces, with a module type or by
+   an application, each with the one that an application of the functor has for it.
    Those can have such modules in them. An alias of one gives the same two.
    [inside_of] says whether what a module hides is a part of it.
 
@@ -373,7 +374,8 @@ type made_by_body = Made of paired | By_functor_of_parameter of paired
 let made_by_body functor_ ~inside_of contents result : made_by_body list =
   let is_of_functor { bodies; _ } =
     match bodies with
-    | Instance { owner = Functor { functor_ = of_; _ }; _ } ->
+    | Instance { owner = Functor { functor_ = of_; _ }; _ }
+    | Module_body { owner = Functor { functor_ = of_; _ }; _ } ->
         Symbol.Application.equal_functors functor_ of_
     | Instance
         {
@@ -381,7 +383,13 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
             In_file _ | Module _ | Module_type | Parameter _ | Application _;
           _;
         }
-    | Of_file | Written_in _ | Module_body _ ->
+    | Module_body
+        {
+          owner =
+            In_file _ | Module _ | Module_type | Parameter _ | Application _;
+          _;
+        }
+    | Of_file | Written_in _ ->
         false
   in
   let is_made_from declared made =

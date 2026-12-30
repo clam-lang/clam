@@ -286,6 +286,7 @@ module Representation = struct
         arguments : argument list;
         at : Source.Span.t;
       }
+    | Of_declaration of { declared : t; inherited : t; at : Source.Span.t }
 
   and functor_definition = {
     arguments : argument list;
@@ -495,10 +496,12 @@ module type Reading = sig
       {v
       // coll.clmi
       module cell(elem : Ord) : CellOf<Key = elem::Key>;            Without_body
+      module declared : Ord;
 
       // coll.clm
       module cell(elem : Ord) { ... }                               Of_interface
       module other(elem : Ord) : CellOf<Key = elem::Key> { ... }    With_body
+      module declared { ... }                                       Of_declaration
       module counter : { int add(int n); } { ... }                  With_body
       v}
 
@@ -529,6 +532,11 @@ module type Reading = sig
       }
         (** The body has no module type of its own, so users in this file see
             all of it. *)
+    | Of_declaration of { declared : t; inherited : t; at : Source.Span.t }
+        (** The same for `module counter { ... }`, where `module counter : S;` in
+            the `.clmi`, or in the module type of the module around it, is the
+            [declared] one. What that says can name the parameters of a functor
+            around the module, and it has none itself. *)
 
   type functor_definition = {
     arguments : argument list;

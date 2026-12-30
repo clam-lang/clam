@@ -1,0 +1,13 @@
+module type Any { type Key; }
+
+module f(elem : Any) : {
+    module m : {
+        type T;
+        type Shown = struct { elem::Key*? key; };
+
+        T* get();
+        int size(T* t, Shown shown);
+    };
+
+    int sum();
+};

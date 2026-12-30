@@ -2342,7 +2342,6 @@ and module_ include_ decl st =
   | None, Some Module_declared | _, None -> (Unknown, st)
 
 and module_with_body include_ decl ~ascription body st =
-  let not_implemented what = (Unknown, not_implemented_node decl what st) in
   match
     ( st.place,
       ascription,
@@ -2354,16 +2353,15 @@ and module_with_body include_ decl ~ascription body st =
       (Unknown, report (module_body_in_interface name span) st)
   | Module_type, _, Some (name, _), Some span, _ ->
       (Unknown, report (module_body_in_module_type name span) st)
-  | Implementation, _, Some (name, name_span), Some span, awaited
-    when Option.is_none (functor_around st) ->
+  | Implementation, _, Some (name, name_span), Some span, awaited ->
       let owner = Symbol.Owner.with_body st.owner name in
       let { body = contents; shown; ascription }, st =
         match (ascription, awaited) with
         | ( None,
             Some { awaited = { declared_as = Known (Plain declared); _ }; _ } )
           ->
-            body_from_interface include_ ~owner ~at:name_span ~span body
-              ~declared ~arguments:[] st
+            body_of_declared include_ ~owner ~at:name_span ~span body ~declared
+              st
         | Some _, _
         | ( None,
             ( None
@@ -2381,8 +2379,6 @@ and module_with_body include_ decl ~ascription body st =
       in
       ( Option.fold shown ~none:Unknown ~some:(fun shown -> Known (Plain shown)),
         write_down decl (Module_header { contents; ascription }) st )
-  | Implementation, _, Some _, Some _, _ ->
-      not_implemented "a nested module in a functor is"
   | _, _, None, _, _ | _, _, _, None, _ -> (Unknown, st)
 
 and ascribed decl expr base implementation st =
@@ -2562,9 +2558,22 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
       (Known (Functor applicable), after inner st |> write_down decl written)
   | _ -> (Unknown, st)
 
-(* What the body of a functor or a module declares that has no module type but the
-   one in the interface, which is [declared]. For a module it can also be the one
-   in the module type of the module around it. *)
+(* What the body of a module declares that only something else gives a module type,
+   as `module counter : S;` in the interface or in the module type of the module
+   around it does. That is [declared]. *)
+and body_of_declared include_ ~owner ~at ~span body ~declared st =
+  let inherited, body, st =
+    inheriting_body include_ ~owner ~span body declared st
+  in
+  ( {
+      body = without_undefined ~inherited body;
+      shown = Some body;
+      ascription = Some (Of_declaration { declared; inherited; at });
+    },
+    st )
+
+(* What the body of a functor declares that has no module type but the one in the
+   interface, which is [declared]. *)
 and body_from_interface include_ ~owner ~at ~span body ~declared ~arguments st =
   let arguments = as_parameters_of_definition arguments in
   let inherited, body, inner =
