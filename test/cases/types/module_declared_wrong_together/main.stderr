@@ -1,0 +1,12 @@
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:8:12
+  8 │  module s = users;
+    │             ^^^^^ has another one
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:12:16
+ 12 │  module other = users;
+    │                 ^^^^^ has another one
+error: module does not have everything that its module type declares
+    ┌─ main.clm:17:16
+ 17 │  module lacks = s::inner;
+    │                 ^^^^^^^^ missing `absent`

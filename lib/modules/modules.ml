@@ -48,6 +48,18 @@ type comparison = {
     could tell when it came to it. A definition below can show that it has not.
 *)
 
+(** What is reported of a definition that is wrong. That is nothing if it only
+    depends on another one. *)
+type wrong_definition =
+  | Found_once of { defined_as : t; diagnostics : Diagnostic.t list }
+      (** by the last reading, which can have found others that it is wrong
+          because of *)
+  | Confirmed of Diagnostic.t list
+
+type wrong_definitions = wrong_definition Names.t
+(** The modules that the interface declares and that this file does not define
+    rightly. *)
+
 type state = {
   module_ : t;
   place : place;
@@ -61,6 +73,8 @@ type state = {
           file has not defined so far. No path finds them. *)
   definitions : Name_matching.definitions;
   comparisons : comparison list;  (** the last one first *)
+  wrong_definitions : wrong_definitions;
+      (** that earlier readings of the file have found *)
   owner : Symbol.Owner.t;  (** of what is declared *)
   first_named : First_named.t;
   diagnostics : Diagnostic.t list;  (** the last one first *)
@@ -600,7 +614,8 @@ let argument_module path st =
           let module_ = defined_as st.definitions module_ in
           match awaited_instance st.definitions module_ with
           | None -> (Known module_, st)
-          | Some id when is_defined_below st id ->
+          | Some id
+            when is_defined_below st id && not (is_in_undefined_module st id) ->
               ( Unknown,
                 not_implemented_node path
                   "a module that is defined further down as an argument is" st
@@ -964,6 +979,28 @@ let bind_awaited name { declared_as; aliases } =
 let bind_unknown_modules names =
   bind_modules (Names.map (fun _ -> Unknown) names)
 
+(* An alias can be of a module inside the one that is declared, and gets the names
+   of what was found for that. *)
+let with_unknown_names ~found { declared_as; aliases } =
+  let found_for =
+    match (declared_as, found) with
+    | Known (Plain declared), Known found ->
+        pair_with declared found
+        |> List.filter_map (fun ({ declared; other; _ } : paired) ->
+            instance_id declared |> Option.map (fun id -> (id, other)))
+        |> Instance_id.Map.of_list
+    | (Known _ | Unknown | Not_implemented _), _ -> Instance_id.Map.empty
+  in
+  let add = function
+    | Known (Plain declared) as entry ->
+        instance_id declared
+        |> Option.and_then (fun id -> Instance_id.Map.find_opt id found_for)
+        |> Option.fold ~none:entry ~some:(fun found ->
+            Known (Plain (Unknown_names.add_from found declared)))
+    | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
+  in
+  { declared_as = add declared_as; aliases = Names.map add aliases }
+
 (* For a module that the file does not define, or not rightly, which is reported. It
    is there as the interface declares it, and which types it has is not known.
 
@@ -973,17 +1010,63 @@ let bind_unknown_modules names =
      module cell(order : Ord) : S<Key = order::Key> {
          module order = no_such_module;
          type Key = order::Key;               not another type than in `S<...>`
-     } *)
-let leave_undefined name ({ aliases; _ } as awaited) st =
+     }
+
+   A name that only [found] has, which it was defined as, is unknown. *)
+let leave_undefined name awaited ~found st =
   match st.owner with
   | Functor _ ->
-      st |> bind_unknown_modules (Names.add name awaited.declared_as aliases)
+      st
+      |> bind_unknown_modules
+           (Names.add name awaited.declared_as awaited.aliases)
   | File | Module _ | Module_type | Parameter _ | Application _ ->
       let undefined_modules =
         String.Set.add name st.module_.undefined_modules
       in
       { st with module_ = { st.module_ with undefined_modules } }
-      |> bind_awaited name awaited
+      |> bind_awaited name (with_unknown_names ~found awaited)
+
+(* Whether two readings of the file, or of the body of a functor, found one module
+   for a definition of what is [declared], with the same modules in it. *)
+let found_again ~declared earlier now =
+  let is_same ({ other = a; _ } : paired) ({ other = b; _ } : paired) =
+    match (a.bodies, b.bodies) with
+    | ( Instance { instance = a; owner = a_owner; _ },
+        Instance { instance = b; owner = b_owner; _ } ) ->
+        Instance_id.equal a b
+        && Option.equal Symbol.Application.equal
+             (Symbol.Owner.application a_owner)
+             (Symbol.Owner.application b_owner)
+    | Instance _, (Of_file | Written_in _)
+    | (Of_file | Written_in _), Instance _ ->
+        false
+    | (Of_file | Written_in _), (Of_file | Written_in _) ->
+        Module_id.equal a.id b.id
+  in
+  List.equal is_same (pair_with declared earlier) (pair_with declared now)
+
+(* What earlier readings found wrong in the definition of [name] as [entry]. It is
+   forgotten if the module is another one now:
+
+     module s = users;       wrong, and so what the interface declares from now on
+     module s2 = s;          was `users` too, and is that one now *)
+let confirm_wrong name ~declared_as entry st =
+  let confirmed =
+    match (Names.find_opt name st.wrong_definitions, declared_as, entry) with
+    | Some (Confirmed diagnostics), _, _ -> Some diagnostics
+    | ( Some (Found_once { defined_as; diagnostics }),
+        Known (Plain declared),
+        Known now )
+      when found_again ~declared defined_as now ->
+        Some diagnostics
+    | (Some (Found_once _) | None), _, _ -> None
+  in
+  let wrong_definitions =
+    Names.update name
+      (fun _ -> Option.map (fun diagnostics -> Confirmed diagnostics) confirmed)
+      st.wrong_definitions
+  in
+  (confirmed, { st with wrong_definitions })
 
 (* Whether [implementation] leads back to [declared], as each does in
 
@@ -1017,6 +1100,14 @@ let find_defined_as_itself definitions name ~declared ~implementation =
   |> Option.map (fun ({ path; declared; _ } : paired) ->
       (String.concat "::" (name :: path), declared))
 
+(* Later readings do not look at the definition of [name] again. *)
+let remember_wrong name diagnostics st =
+  {
+    st with
+    wrong_definitions =
+      Names.add name (Confirmed diagnostics) st.wrong_definitions;
+  }
+
 (* In the `.clm`, the name is the module that it is defined as, and an alias of it
    in the interface is too:
 
@@ -1034,8 +1125,17 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
       declared_modules = Names.add name span st.declared_modules;
     }
   in
-  match (awaited.declared_as, entry, at) with
-  | Known (Plain declared), Known implementation, Some at -> (
+  let known_to_be_wrong, st =
+    confirm_wrong name ~declared_as:awaited.declared_as entry st
+  in
+  let leave_wrong diagnostics =
+    List.fold
+      ~init:(leave_undefined name awaited ~found:entry st)
+      (Fun.flip report) diagnostics
+  in
+  match (known_to_be_wrong, awaited.declared_as, entry, at) with
+  | Some diagnostics, _, _, _ -> leave_wrong diagnostics
+  | None, Known (Plain declared), Known implementation, Some at -> (
       let definitions =
         Name_matching.define ~declared ~implementation st.definitions
       in
@@ -1044,12 +1144,13 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
           Name_matching.mismatches ~at ~definitions ~module_type:declared
             ~implementation )
       with
-      | Some (itself, declared), _ ->
-          let is_by_mistake =
-            instance_id declared |> Option.exists (is_in_undefined_module st)
-          in
-          let st = leave_undefined name awaited st in
-          if is_by_mistake then st else report (defined_as_itself itself at) st
+      | Some (_, declared), _
+        when instance_id declared |> Option.exists (is_in_undefined_module st)
+        ->
+          leave_wrong []
+      | Some (itself, _), _ ->
+          let diagnostics = [ defined_as_itself itself at ] in
+          leave_wrong diagnostics |> remember_wrong name diagnostics
       | None, [] ->
           let aliases =
             Names.map
@@ -1067,11 +1168,8 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
                  defines = Some definition;
                  before = [];
                }
-      | None, unmatched ->
-          List.fold
-            ~init:(leave_undefined name awaited st)
-            (Fun.flip report) unmatched)
-  | _ -> leave_undefined name awaited st
+      | None, unmatched -> leave_wrong unmatched)
+  | None, _, _, _ -> leave_wrong []
 
 let write_down_definition { module_type; implementation; at; defines; _ } st =
   match defines with
@@ -1096,18 +1194,14 @@ let compare_again_with definitions
       Depends_on_awaited
   | [] -> Right
 
-(* The definition is no longer one: the module is what the interface declares. *)
-let take_back { module_type; defines; _ } st =
-  match defines with
-  | None -> st
-  | Some { name; awaited; _ } ->
-      let definitions = Name_matching.await module_type st.definitions in
-      leave_undefined name awaited { st with definitions }
+type suspect = {
+  name : string;
+  comparison : comparison;
+  diagnostics : Diagnostic.t list;
+}
 
-type suspect = { comparison : comparison; diagnostics : Diagnostic.t list }
-
-(* The one to report first of the [suspects], which are all those that are wrong
-   as the file is. One can be wrong only because of another:
+(* The definitions to report first of the [suspects], which are all those that are
+   wrong as the file is. One can be wrong only because of another:
 
      lib.clmi    module t : Shape;
                  module s : { module inner = t; };
@@ -1117,8 +1211,12 @@ type suspect = { comparison : comparison; diagnostics : Diagnostic.t list }
                  module t = shape;
 
    `b` and `s` are suspects. If nothing was known of `s`, then `b` could be right.
-   But `s` is wrong also if nothing is known of `b`, so it is the culprit. *)
-let culprit definitions suspects =
+   But `s` is wrong also if nothing is known of `b`, so it is a culprit. All that
+   are wrong like that are culprits, as none is wrong because of another.
+
+   If there is none, each could be right if another was not wrong. Then one is
+   taken. *)
+let culprits definitions suspects =
   let nothing_known =
     List.fold ~init:definitions
       (fun definitions { comparison = { module_type; _ }; _ } ->
@@ -1134,9 +1232,14 @@ let culprit definitions suspects =
     | Wrong _ -> true
     | Right | Depends_on_awaited -> false
   in
-  match List.find_opt is_wrong_alone suspects with
-  | Some _ as found -> found
-  | None -> List.nth_opt suspects 0
+  match List.filter is_wrong_alone suspects with
+  | _ :: _ as wrong_alone -> wrong_alone
+  | [] -> List.take 1 suspects
+
+type compared =
+  | All_right of state
+  | Found_wrong of wrong_definitions
+      (** these, and those that were found before *)
 
 (* Makes each comparison again, now that the file has defined all that it will:
 
@@ -1146,48 +1249,122 @@ let culprit definitions suspects =
                  module s = shape;
 
    If the definition of `s` is wrong or missing, nobody can say whether `b` is
-   right. That is the one error, and `b` stays what the interface declares, so
-   that its uses fit those of `s`. Another module can depend on `b` in turn. So
-   each round takes back one that is wrong, or else those that depend on what was
-   taken back, until all that are left are right. *)
-let rec compare_with_definitions st =
+   right. That is the one error, and `b` is taken for wrong too, with nothing to
+   report.
+
+   A comparison that defines nothing, as for `module local : Has = user;`, is only
+   looked at once every definition is right. No other depends on it, so all of
+   these that are wrong are reported at once. *)
+let compare_with_definitions st =
   let compared =
-    List.map
+    List.rev_map
       (fun comparison ->
         (comparison, compare_again_with st.definitions comparison))
       st.comparisons
   in
-  let suspect (comparison, outcome) =
+  let suspect (({ defines; _ } as comparison), outcome) =
+    match (defines, outcome) with
+    | Some ({ name; _ } : definition), Wrong diagnostics ->
+        Some { name; comparison; diagnostics }
+    | Some _, (Right | Depends_on_awaited) | None, _ -> None
+  in
+  let undecided (({ defines; _ } as comparison), outcome) =
     match outcome with
-    | Wrong diagnostics -> Some { comparison; diagnostics }
-    | Right | Depends_on_awaited -> None
+    | Depends_on_awaited ->
+        Option.map
+          (fun ({ name; _ } : definition) ->
+            { name; comparison; diagnostics = [] })
+          defines
+    | Right | Wrong _ -> None
   in
   match
-    culprit st.definitions (List.rev (List.filter_map suspect compared))
+    ( culprits st.definitions (List.filter_map suspect compared),
+      List.filter_map undecided compared )
   with
-  | Some { comparison = wrong; diagnostics; _ } ->
-      let comparisons =
-        List.filter (fun comparison -> comparison != wrong) st.comparisons
+  | (_ :: _ as wrong), _ | [], (_ :: _ as wrong) ->
+      Found_wrong
+        (List.fold ~init:st.wrong_definitions
+           (fun found
+                { name; comparison = { implementation; _ }; diagnostics; _ } ->
+             Names.add name
+               (Found_once { defined_as = implementation; diagnostics })
+               found)
+           wrong)
+  | [], [] ->
+      let finish st (comparison, outcome) =
+        match outcome with
+        | Right ->
+            { st with comparisons = comparison :: st.comparisons }
+            |> write_down_definition comparison
+        | Wrong diagnostics -> List.fold ~init:st (Fun.flip report) diagnostics
+        | Depends_on_awaited -> st
       in
-      List.fold ~init:{ st with comparisons } (Fun.flip report) diagnostics
-      |> take_back wrong |> compare_with_definitions
-  | None -> (
-      let depends, right =
-        List.partition_map
-          (fun (comparison, outcome) ->
-            match outcome with
-            | Depends_on_awaited -> Left comparison
-            | Right | Wrong _ -> Right comparison)
-          compared
-      in
-      match depends with
-      | [] ->
-          List.fold ~init:st (Fun.flip write_down_definition) (List.rev right)
-      | _ :: _ ->
-          List.fold
-            ~init:{ st with comparisons = right }
-            (Fun.flip take_back) depends
-          |> compare_with_definitions)
+      All_right (List.fold ~init:{ st with comparisons = [] } finish compared)
+
+(* Reads a file, or the body of a functor, as often as it takes to know which of
+   its definitions are wrong:
+
+     lib.clmi    module t : Shape;
+                 module s : { module inner = t; };
+     lib.clm     module s = users;       its `inner` is not `shape`
+                 module local = s;
+                 module t = shape;
+
+   That `s` is wrong is only known at the end, and by then `local` is `users`. So
+   `local::inner` and `s::inner` would be two modules, and their types would not
+   fit. In the second reading `s` is what the interface declares from the start,
+   and so `local` is too.
+
+   A reading finds all that are wrong whatever the others are. One of them can be
+   the same module as another, as after `module s2 = s;` in the file above. So the
+   next reading keeps it as wrong only if it finds the same module for it, and
+   looks at it again otherwise.
+
+   This ends, as each reading after the first has more [Confirmed] definitions than
+   the one before it, and none is ever taken out again:
+
+   - A definition only names what is above it. What is above the first of those
+     that were [Found_once] is read as it was before, so that one is the same
+     module again and is confirmed.
+   - There are only as many as the interface declares.
+
+   So the number of readings follows how many depend on each other in a row, and
+   not how many are wrong.
+
+   What is not known can hide the mistake that it is not known because of:
+
+     lib.clmi    module u : Shape;
+                 module s : { module inner = u; };
+     lib.clm     module s = wrap(shape);
+                 module u = wrap(s);         `s` is no `Shape`
+
+   There is no `u` after that mistake, so nobody knows whether `s` is right. In the
+   second reading nothing is known of `s`, and `wrap(s)` could be right. So if the
+   last reading finds nothing to report, what an earlier one has found is. *)
+let read_until_right read =
+  let confirmed definitions =
+    Names.fold
+      (fun _ definition count ->
+        match definition with Confirmed _ -> count + 1 | Found_once _ -> count)
+      definitions 0
+  in
+  let rec with_ wrong_definitions ~reported =
+    let st : state = read wrong_definitions in
+    if
+      (not (Names.is_empty wrong_definitions))
+      && confirmed st.wrong_definitions <= confirmed wrong_definitions
+    then failwith "a reading that confirms no definition as wrong";
+    let reported =
+      match st.diagnostics with [] -> reported | _ :: _ as found -> found
+    in
+    match (compare_with_definitions st, reported) with
+    | Found_wrong wrong_definitions, _ -> with_ wrong_definitions ~reported
+    | All_right ({ diagnostics = []; _ } as st), _ :: _
+      when not (Names.is_empty st.wrong_definitions) ->
+        { st with diagnostics = reported }
+    | All_right st, _ -> st
+  in
+  with_ Names.empty ~reported:[]
 
 let completeness_of_module entry decl =
   match (entry, Module_decl.form decl) with
@@ -1229,6 +1406,7 @@ let start ~place ~owner ~origin ~first_named ~definitions module_ =
     awaited_modules = Names.empty;
     definitions;
     comparisons = [];
+    wrong_definitions = Names.empty;
     first_named;
     diagnostics = [];
   }
@@ -1286,7 +1464,8 @@ let definitions_owed st =
   let st =
     Names.fold
       (fun name awaited st ->
-        report (module_not_defined name) st |> leave_undefined name awaited)
+        report (module_not_defined name) st
+        |> leave_undefined name awaited ~found:Unknown)
       st.awaited_modules st
   in
   Names.fold
@@ -1631,9 +1810,14 @@ and functor_body include_ ~name ~ascription ~span body parameters =
       with
       | (Known base, st), Some at ->
           let inherited, st = instantiate base ~owner st in
+          let read wrong_definitions =
+            read_body
+              ~first:(fun st ->
+                inherit_from inherited { st with wrong_definitions })
+              st
+          in
           let inner =
-            read_body ~first:(inherit_from inherited) st
-            |> compare_with_definitions |> give_up_awaited |> definitions_owed
+            read_until_right read |> give_up_awaited |> definitions_owed
           in
           let body = contents inner in
           let result, st =
@@ -1701,9 +1885,13 @@ let of_interface id ~include_ file =
 let of_implementation id ~interface ~include_ file =
   let decls = File.decls file in
   let interface = Option.value interface ~default:(empty id) in
-  start ~place:Implementation ~owner:File ~origin:Implementation
-    ~first_named:(First_named.of_declarations decls)
-    ~definitions:Name_matching.nothing_declared
-    { interface with used = nothing_used; written = Offsets.empty }
-  |> with_modules_of interface |> read include_ decls
-  |> compare_with_definitions |> definitions_owed |> result
+  let before =
+    start ~place:Implementation ~owner:File ~origin:Implementation
+      ~first_named:(First_named.of_declarations decls)
+      ~definitions:Name_matching.nothing_declared
+      { interface with used = nothing_used; written = Offsets.empty }
+    |> with_modules_of interface
+  in
+  read_until_right (fun wrong_definitions ->
+      read include_ decls { before with wrong_definitions })
+  |> definitions_owed |> result

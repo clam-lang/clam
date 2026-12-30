@@ -1,0 +1,14 @@
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+module t : Shape;
+module type Holds { module inner = t; }
+module type Has { module inner : Shape; }
+module s : Holds;
+module c : Has;
+module u : Shape;
+type Point = struct { int x; int y; };
+type Mood = enum { SAD, GLAD };
+int f();

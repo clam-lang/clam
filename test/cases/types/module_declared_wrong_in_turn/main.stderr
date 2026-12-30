@@ -1,0 +1,4 @@
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:9:12
+  9 │  module q = wrap(one);
+    │             ^^^^^^^^^ has another one

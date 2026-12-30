@@ -1,0 +1,10 @@
+// `s` is no `Shape`, so there is no `u`. That is the mistake to report, though
+// nobody knows whether the `inner` of `s` is `u` then.
+module one = #include "one";
+
+module wrap(elem : Shape) {
+    module inner = elem;
+}
+
+module s = wrap(one);
+module u = wrap(s);
