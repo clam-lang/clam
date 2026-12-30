@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ main.clm:5:12
+  5 │  type Two = same::Cell;
+    │             ^^^^^^^^^^ refers to the type being defined

@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module type CellOf { type Cell; }
+
+module cell(elem : Any) : CellOf;

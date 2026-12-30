@@ -1,0 +1,11 @@
+module other = #include "other";
+module ints = #include "ints";
+
+module cell(e : Any) {
+    type Cell = other::Row;
+}
+
+module made = cell(ints);
+
+made::Cell*? made_cell = nullptr;
+other::ints::Key*? key = nullptr;

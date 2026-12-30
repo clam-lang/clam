@@ -7,7 +7,7 @@ module Instance_id = Symbol.Instance_id
 
 type error =
   | Defined_as_itself of Module_id.t * string list
-  | Type_defined_as_itself of Symbol.t
+  | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
   | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Module_id.t
   | Applied_in_own_body of {
@@ -577,6 +577,11 @@ let add_symbol symbol seen =
     raise (defined_as_itself (Symbol.module_id symbol) (Symbol.owner symbol))
   else Symbol.Set.add symbol seen
 
+let add_type followed symbol =
+  match Followed.add followed symbol with
+  | Ok followed -> followed
+  | Error through -> raise (Failed (Type_defined_as_itself { symbol; through }))
+
 let add_body id seen =
   if Body_id.Set.mem id seen then
     raise (defined_as_itself (Body_id.module_id id) (Body_id.owner id))
@@ -648,11 +653,7 @@ let mapped_global global = function
    If `s::Item` led back to `t::Item`, the type would be defined as itself. That
    can be so without the modules being each other, so the error names the type. *)
 let rec mapper_from t ~seen : Core_map.mapper =
-  let followed symbol =
-    if Symbol.Set.mem symbol seen then
-      raise (Failed (Type_defined_as_itself symbol))
-    else Symbol.Set.add symbol seen
-  in
+  let followed = add_type seen in
   let abstract symbol =
     match Symbol.unapply symbol with
     | Some (application_id, written) ->
@@ -690,11 +691,11 @@ and types_in_application t ~seen application_id : Core_map.mapper =
     global = Fun.id;
   }
 
-let mapper t = mapper_from t ~seen:Symbol.Set.empty
+let mapper t = mapper_from t ~seen:Followed.none
 
 let mapper_of_application t application_id ~global =
   {
-    (types_in_application t ~seen:Symbol.Set.empty application_id) with
+    (types_in_application t ~seen:Followed.none application_id) with
     global = mapped_global global;
   }
 
@@ -706,7 +707,7 @@ let adt t id =
   match Body_id.unapply id with
   | None -> members id (mapper t)
   | Some (application_id, written) ->
-      types_in_application t ~seen:Symbol.Set.empty application_id
+      types_in_application t ~seen:Followed.none application_id
       |> members written
       |> Option.map (fun (adt : adt) -> { adt with id })
 

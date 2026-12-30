@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ main.clm:5:17
+  5 │      type Cell = other::Row;
+    │                  ^^^^^^^^^^ refers to the type being defined

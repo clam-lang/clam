@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module ints = #include "ints";
+module same = coll::same(ints);
+
+type Two = same::Cell;

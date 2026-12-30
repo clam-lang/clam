@@ -330,4 +330,10 @@ module type S = sig
   val defined_as_itself : Source.Span.t -> Source.Diagnostic.t
   (** [defined_as_itself span] is the error for `type T = T*;`, at the `T` on
       the right. *)
+
+  val leads_back_to_itself : Symbol.t -> Source.Span.t -> Source.Diagnostic.t
+  (** [leads_back_to_itself symbol span] is the error for a module that makes
+      one of its types stand for itself. It is for `module s = shape;`, at
+      `shape`, where [symbol] is `s::Q` and `shape.clm` has `type Q =
+      lib::s::Q*;`. *)
 end

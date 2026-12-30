@@ -1,0 +1,5 @@
+module main = #include "main";
+module ints = #include "ints";
+module made = main::cell(ints);
+
+type Row = made::Cell;
