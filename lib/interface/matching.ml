@@ -126,6 +126,7 @@ let own_body st ty =
 
 type compared = {
   name : string;  (** from the outermost module type: `inner::Key` *)
+  kind : Modules.entity_kind;  (** of [wanted] *)
   declared : Modules.t;  (** the module type that [wanted] is in *)
   wanted : Symbol.t;
   found : Symbol.t;
@@ -235,9 +236,9 @@ let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
                let name = written_name path wanted in
                Modules.symbol_in other wanted
                |> Option.map (fun found ->
-                   (kind, { name; declared; wanted; found }))))
-    |> List.partition_map (fun ((kind : Modules.entity_kind), pair) ->
-        match kind with
+                   { name; kind; declared; wanted; found })))
+    |> List.partition_map (fun (pair : compared) ->
+        match pair.kind with
         | Type -> Left pair
         | Function | Variable | Constant -> Right pair)
   in
@@ -271,13 +272,19 @@ let rec match_module_types st ~at ~compared_with =
       let _, _, diagnostics = match_pairs st ~at ~compared_with in
       diagnostics @ match_module_types st ~at ~compared_with)
 
-(* What each name of the result that was compared stands for. *)
+(* What each name of the result that was compared stands for. An enumerator is only
+   its value, and stands for nothing. *)
 let realized (known : known) types values bodies =
   let type_of { wanted; found; _ } = (wanted, known.found.type_of found) in
-  let symbol_of { wanted; found; _ } = (wanted, found) in
+  let symbol_of { kind; wanted; found; _ } =
+    match (kind : Modules.entity_kind) with
+    | Function | Variable -> Some (wanted, found)
+    | Constant -> None
+    | Type -> failwith "a type among the values"
+  in
   {
     type_of = List.map type_of types |> Symbol.Map.of_list;
-    symbol_of = List.map symbol_of values |> Symbol.Map.of_list;
+    symbol_of = List.filter_map symbol_of values |> Symbol.Map.of_list;
     body_of = bodies;
     made = Symbol.Set.empty;
     argument_of = Symbol.Instance_id.Map.empty;

@@ -1,0 +1,2 @@
+type Key = long;
+module deep = #include "deep";

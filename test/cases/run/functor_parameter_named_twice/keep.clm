@@ -1,0 +1,10 @@
+module types = #include "types";
+
+module keep(elem : types::Holds) {
+    module inner = elem;
+}
+
+module two(left : types::Holds, right : types::Holds<Key = left::Key>) {
+    module first = left;
+    module levels = first::deep;
+}

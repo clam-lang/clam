@@ -1,0 +1,10 @@
+module types = #include "types";
+module keep = #include "keep";
+module x = #include "x";
+
+module a = keep::keep(x);
+module b = keep::keep(a::inner);
+module t = keep::two(b::inner, x);
+module levels : types::Inner = t::levels;
+
+int main() { return (int)levels::HIGH - (int)x::deep::HIGH; }
