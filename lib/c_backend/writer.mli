@@ -29,7 +29,7 @@
     from one write to the same text:
 
     {v
-    let w = Writer.within w span in               for a statement
+    let w = Writer.within_part w span in          for a statement
     Writer.line w "{";
     Writer.line (Writer.indented w) "return 0;";  the same part, further in
     Writer.line w "}"
@@ -40,7 +40,7 @@
     A debugger has only the line numbers that the C compiler gives it. `#line 2`
     says that the next line of C is line 2 of the source, and the C compiler
     counts on from there by itself. So a directive is written only where that
-    count would be wrong:
+    count would be wrong, and has the file only where that changes:
 
     {v
     #line 1 "add.clm"
@@ -55,16 +55,18 @@
 type t
 (** Where to write, how far in, and the part of the source that it is for. *)
 
-type line_directives = { file : Path.t; lines : Source.Lines.t }
-(** The path and the lines of the module that the text is made from. *)
+val create : Source.Lines.t Path.Map.t option -> t
+(** [create source_lines] is a writer of a new text, for no part of the source.
+    With [source_lines], which has the lines of each file that the text is made
+    from, it writes the `#line` directives. *)
 
-val create : line_directives option -> t
-(** [create line_directives] is a writer of a new text, for no part of the
-    source. With [line_directives], it writes the `#line` directives. *)
+val within : t -> Source_map.place -> t
+(** [within w place] writes to the same text what is made from [place] in the
+    source. *)
 
-val within : t -> Source.Span.t -> t
-(** [within w span] writes to the same text what is made from the part [span] of
-    the source. *)
+val within_part : t -> Source.Span.t -> t
+(** [within_part w span] writes to the same text what is made from [span] of the
+    file that [w] is for. It raises if [w] is for no part of the source. *)
 
 val indented : t -> t
 (** [indented w] writes to the same text, four spaces further in. *)

@@ -18,7 +18,7 @@ int clam_main_main()
 # 1 "clam-headers" 1 3
     int* clam_0_tmp = (&(*((int*)(&(LEVEL)))));
 # 21 "" 2
-    (*clam_0_tmp) = clam_add_int((*clam_0_tmp), 2, 4, 16);
+    (*clam_0_tmp) = clam_add_int((*clam_0_tmp), 2, clam_file, 4, 16);
 # 1 "clam-headers" 1 3
     (NEXT);
 # 25 "" 2
@@ -29,7 +29,7 @@ int clam_main_main()
 # 1 "clam-headers" 1 3
     int clam_2_tmp = (NEXT);
 # 32 "" 2
-    int clam_4_tmp = clam_add_int(clam_3_tmp, clam_2_tmp, 6, 23);
-    int clam_5_tmp = clam_sub_int(clam_4_tmp, 4, 6, 35);
+    int clam_4_tmp = clam_add_int(clam_3_tmp, clam_2_tmp, clam_file, 6, 23);
+    int clam_5_tmp = clam_sub_int(clam_4_tmp, 4, clam_file, 6, 35);
     return clam_5_tmp;
 }

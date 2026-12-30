@@ -37,9 +37,9 @@ int clam_switch_falls(int clam_5_n)
         default: goto clam_end_7;
     }
     clam_end_8:;
-    clam_6_total = clam_add_int(clam_6_total, 1, 16, 19);
+    clam_6_total = clam_add_int(clam_6_total, 1, clam_file, 16, 19);
     clam_end_9:;
-    clam_6_total = clam_add_int(clam_6_total, 2, 18, 23);
+    clam_6_total = clam_add_int(clam_6_total, 2, clam_file, 18, 23);
     clam_end_7:;
     return clam_6_total;
 }

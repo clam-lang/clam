@@ -70,15 +70,15 @@ int clam_first_8b04d5e3_first_over(struct clam_slice_int clam_0_xs, int clam_1_l
             {
                 goto clam_end_3;
             }
-            unsigned long clam_7_tmp = clam_index_unsigned(clam_2_i, clam_0_xs.clam_1, 3, 15);
+            unsigned long clam_7_tmp = clam_index_unsigned(clam_2_i, clam_0_xs.clam_1, clam_file, 3, 15);
             bool clam_8_tmp = (clam_0_xs.clam_0[clam_7_tmp] > clam_1_limit);
             if (clam_8_tmp)
             {
-                unsigned long clam_9_tmp = clam_index_unsigned(clam_2_i, clam_0_xs.clam_1, 4, 22);
-                int clam_10_tmp = clam_sub_int(clam_0_xs.clam_0[clam_9_tmp], clam_1_limit, 4, 26);
+                unsigned long clam_9_tmp = clam_index_unsigned(clam_2_i, clam_0_xs.clam_1, clam_file, 4, 22);
+                int clam_10_tmp = clam_sub_int(clam_0_xs.clam_0[clam_9_tmp], clam_1_limit, clam_file, 4, 26);
                 return clam_10_tmp;
             }
-            clam_2_i = clam_add_ulong(clam_2_i, 1UL, 2, 37);
+            clam_2_i = clam_add_ulong(clam_2_i, 1UL, clam_file, 2, 37);
         }
         clam_end_3:;
     }
@@ -235,7 +235,7 @@ Core has neither. It has only two things to say about layout:
 What C leaves undefined for some values is not left to it. There is one function for each operator and integer type, such as `clam_add_int`:
 
 ```
-    the module's C      clam_index_unsigned(clam_2_i, len, 3, 15)
+    the module's C      clam_index_unsigned(clam_2_i, len, clam_file, 3, 15)
                                     |
     clam.h                is the index less than the length?
                                     | no
@@ -245,7 +245,7 @@ What C leaves undefined for some values is not left to it. There is one function
 ```
 
 - `clam.h` (`Prelude.header`) is included by every file. `clam_fail` is in a file of its own, `runtime.c` (`Prelude.runtime`).
-- `clam_file` is the name of the source. `clam.h` declares it, and each file gives it a value.
+- `clam_file` is a variable of the C with the name of the `.clm` that the function is from. It is given to each check, and is not one variable that `clam.h` reads, as the functions of a C file can be from several `.clm` files. The second of those is `clam_file_2` (`File_names`).
 - An index calls `clam_index_signed` or `clam_index_unsigned`. A bound of a slice calls one of `clam_slice_end_signed`, `clam_slice_start_signed` and the two for unsigned.
 
 ### Which operators are functions
@@ -259,8 +259,8 @@ unsigned f(unsigned a, unsigned b) {
 ```c
 unsigned int clam_wrap_ccfc59a5_f(unsigned int clam_0_a, unsigned int clam_1_b)
 {
-    unsigned int clam_2_tmp = clam_add_uint(clam_0_a, clam_1_b, 2, 15);
-    unsigned int clam_3_tmp = clam_shr_uint(clam_0_a, ((unsigned long long)3), 2, 25);
+    unsigned int clam_2_tmp = clam_add_uint(clam_0_a, clam_1_b, clam_file, 2, 15);
+    unsigned int clam_3_tmp = clam_shr_uint(clam_0_a, ((unsigned long long)3), clam_file, 2, 25);
     unsigned int clam_4_tmp = (clam_2_tmp ^ clam_3_tmp);
     return clam_4_tmp;
 }
@@ -283,7 +283,7 @@ long f(double x, float y) {
 In the C, `(int)y` is
 
 ```c
-    int clam_3_tmp = ((int)clam_to_integer_signed(clam_1_y, (-0x1.00000002p+31), (0x1p+31), 2, 22));
+    int clam_3_tmp = ((int)clam_to_integer_signed(clam_1_y, (-0x1.00000002p+31), (0x1p+31), clam_file, 2, 22));
 ```
 
 The value must be between the two numbers. They are the nearest ones on each side that do not fit: -2147483649 and 2147483648. The largest `long` is not a `double`, so a comparison with what still fits would not work. For a `long double` the two are `long double`s. `Floating.truncatable` gives them.
@@ -333,7 +333,7 @@ int clam_sw_43b36d42_weight(int clam_0_n)
     clam_end_3:;
     clam_1_total = 1;
     clam_end_4:;
-    clam_1_total = clam_add_int(clam_1_total, 2, 8, 19);
+    clam_1_total = clam_add_int(clam_1_total, 2, clam_file, 8, 19);
     goto clam_end_2;
     clam_end_5:;
     clam_1_total = 9;
@@ -406,7 +406,7 @@ int clam_quals_6d727f10_read(const struct clam_quals_6d727f10_Point* clam_0_p, i
     clam_2_x = (&(*clam_0_p).clam_0);
     int* clam_3_r;
     clam_3_r = clam_1_q;
-    int clam_4_tmp = clam_add_int((*clam_2_x), (*clam_3_r), 5, 15);
+    int clam_4_tmp = clam_add_int((*clam_2_x), (*clam_3_r), clam_file, 5, 15);
     return clam_4_tmp;
 }
 ```
@@ -546,7 +546,7 @@ int clam_hstruct_32b25726_f(struct clam__C__b9566085_struct_point* clam_0_p, str
 
 This is needed twice: for a warning that clang has about the C, and for a debugger.
 
-`Writer.within` gives a writer for a part of the module, as `write_stmt` does for each statement. `Writer.line` then notes the number of the line and that part in a [Source_map](../../lib/source_map/source_map.mli), which `emit` returns with the text. A brace belongs to the statement that it is a part of. The one at the end of a function belongs to the one there (`closing_brace`).
+`Writer.within` gives a writer for a part of a source file, and `Writer.within_part` for another part of the same file, as `write_stmt` asks for with each statement. `Writer.line` then notes the number of the line and that part in a [Source_map](../../lib/source_map/source_map.mli), which `emit` returns with the text. A brace belongs to the statement that it is a part of. The one at the end of a function belongs to the one there (`closing_brace`).
 
 ### `-g` tells the debugger with `#line`
 
@@ -557,9 +557,9 @@ With `clamc -g`, the same lines are said in the C. This is the end of the C for 
 int clam_dbg_b1da4861_add(struct clam_slice_int clam_0_a, int clam_1_i)
 #line 1
 {
-    unsigned long clam_2_tmp = clam_index_signed(clam_1_i, clam_0_a.clam_1, 2, 13);
+    unsigned long clam_2_tmp = clam_index_signed(clam_1_i, clam_0_a.clam_1, clam_file, 2, 13);
 #line 2
-    int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, 2, 17);
+    int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, clam_file, 2, 17);
 #line 2
     return clam_3_tmp;
 }

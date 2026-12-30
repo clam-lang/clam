@@ -25,6 +25,7 @@ val equal : t -> t -> bool
 val compare : t -> t -> int
 
 module Map : Map.S with type key = t
+module Set : Set.S with type elt = t
 
 val join : t -> t -> t
 (** [join directory path] is [path], taken from [directory]: [lib/a.clm] from

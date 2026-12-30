@@ -14,6 +14,6 @@ int clam_main_twice(struct clam_counter_Pair clam_0_p)
 {
     int clam_1_tmp = clam_counter_next(clam_0_p.clam_0);
     int clam_2_tmp = clam_counter_next(clam_counter_start);
-    int clam_3_tmp = clam_add_int(clam_1_tmp, clam_2_tmp, 4, 35);
+    int clam_3_tmp = clam_add_int(clam_1_tmp, clam_2_tmp, clam_file, 4, 35);
     return clam_3_tmp;
 }

@@ -21,7 +21,7 @@ void clam_else_if_chain(int clam_1_n)
         goto clam_end_2;
     }
     int clam_4_m;
-    clam_4_m = clam_add_int(clam_1_n, 1, 6, 24);
+    clam_4_m = clam_add_int(clam_1_n, 1, clam_file, 6, 24);
     bool clam_5_tmp = (clam_4_m == 3);
     if (clam_5_tmp)
     {

@@ -54,6 +54,7 @@ let%expect_test "functions of two modules with one name" =
             body = List.map call called;
             span;
             closing_brace = span;
+            file = Path.of_string "main.clm";
           };
         ];
     };

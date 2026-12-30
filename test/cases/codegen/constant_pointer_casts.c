@@ -34,6 +34,6 @@ clam_function clam_constant_pointer_casts_function = ((clam_function)((clam_func
 
 int clam_constant_pointer_casts_twice(int clam_0_x)
 {
-    int clam_1_tmp = clam_mul_int(2, clam_0_x, 13, 29);
+    int clam_1_tmp = clam_mul_int(2, clam_0_x, clam_file, 13, 29);
     return clam_1_tmp;
 }

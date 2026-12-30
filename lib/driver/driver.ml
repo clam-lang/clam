@@ -743,20 +743,31 @@ let configuration_for st (core : Core.t) : C_headers.configuration =
   | [] -> { include_paths = []; system_paths = []; defines = [] }
   | _ :: _ -> header_configuration st
 
+(* Of every file that something in [core] is from. *)
+let source_lines st (core : Core.t) =
+  let files =
+    List.map (fun (v : Core.variable) -> v.file) core.variables
+    @ List.map (fun (f : Core.fn) -> f.file) core.functions
+    |> Path.Set.of_list
+  in
+  st.read
+  |> List.filter (fun (s : source) -> Path.Set.mem s.path files)
+  |> List.map (fun (s : source) -> (s.path, Source.Lines.of_text s.text))
+  |> Path.Map.of_list
+
 (* The C is made here, so what clang finds in it is about the program. *)
-let emit st { module_ = { parsed; _ }; _ } core ~entry_point =
+let emit st core ~entry_point =
   let root = Fs.working_directory () in
-  let module_lines =
-    if st.options.line_directives then Some (Source.Lines.of_text parsed.text)
-    else None
+  let source_lines =
+    if st.options.line_directives then Some (source_lines st core) else None
   in
   let { C_backend.text; source_map } =
-    C_backend.emit ?module_lines ?entry_point ~root core
+    C_backend.emit ?source_lines ?entry_point ~root core
   in
   C_warnings.diagnostics
     (configuration_for st core)
     ~root ~header:C_backend.header source_map text
-  |> add_diagnostics st parsed;
+  |> Path.Map.iter (add_diagnostics_at st);
   text
 
 let compile options role path =
@@ -765,7 +776,7 @@ let compile options role path =
   |> Option.and_then (fun (checked, core) ->
       entry_point_of_role st checked role
       |> Option.map (fun entry_point ->
-          { c = emit st checked core ~entry_point; files = files_read st }))
+          { c = emit st core ~entry_point; files = files_read st }))
 
 let runtime = C_backend.runtime target
 let header = C_backend.header

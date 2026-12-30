@@ -1,5 +1,5 @@
 (** Shows what clang finds suspicious in the C of a module as warnings about the
-    module itself.
+    source that it is made from.
 
     Clang knows much that we don't check, such as whether a format string of
     `printf` fits its arguments. It says so about lines of the C, which the user
@@ -67,9 +67,9 @@ val diagnostics :
   header:string ->
   Source_map.t ->
   string ->
-  Source.Diagnostic.t list
+  Source.Diagnostic.t list Path.Map.t
 (** [diagnostics configuration ~root ~header source_map c] is the warnings about
-    the module that [c] was generated from, sorted by position. [source_map] is
+    each file that [c] was generated from, sorted by position. [source_map] is
     the one that came with [c].
 
     [header] is the text of `clam.h`, which [c] includes. No file with that name
@@ -77,4 +77,4 @@ val diagnostics :
     looked up from, and [configuration] says where else to look.
 
     This raises if clang finds an error in [c], or warns about a line that comes
-    from no part of the module. Either is a mistake in the compiler. *)
+    from no part of the source. Either is a mistake in the compiler. *)

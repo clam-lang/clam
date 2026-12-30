@@ -22,13 +22,13 @@
 
     {v
     unsigned long clam_2_tmp =
-        clam_index_signed(clam_1_i, clam_0_a.clam_1, 2, 13);
-    int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, 2, 17);
+        clam_index_signed(clam_1_i, clam_0_a.clam_1, clam_file, 2, 13);
+    int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, clam_file, 2, 17);
     return clam_3_tmp;
     v}
 
-    What Core checks is a call of a function in `clam.h`, with the line and the
-    column for the message.
+    What Core checks is a call of a function in `clam.h`, with the file, the
+    line and the column for the message.
 
     The names of members are not kept. `clam_0` is the first member of a struct
     and `clam_1` the second, which for a slice are its pointer and its length. A
@@ -113,22 +113,22 @@ type entry_point = { main : Symbol.t; parameters : parameters }
 type emitted = {
   text : string;  (** the C *)
   source_map : Source_map.t;
-      (** the part of the module that each line of [text] was made from *)
+      (** the part of the source that each line of [text] was made from *)
 }
 
 val emit :
-  ?module_lines:Source.Lines.t ->
+  ?source_lines:Source.Lines.t Path.Map.t ->
   ?entry_point:entry_point ->
   root:Path.t ->
   Core.t ->
   emitted
-(** [emit ?module_lines ?entry_point ~root core] is the C source of the module
+(** [emit ?source_lines ?entry_point ~root core] is the C source of the module
     [core], which includes {!header}.
 
-    [root] is what the directories of its C headers are relative to. With the
-    [module_lines] of the module, there is a `#line` wherever it is needed, so
-    that a debugger shows the module and not the C. With an [entry_point], C's
-    `main` is at the end.
+    [root] is what the directories of its C headers are relative to. With
+    [source_lines], which has the lines of each file that something in [core] is
+    from, there is a `#line` wherever it is needed, so that a debugger shows
+    those files and not the C. With an [entry_point], C's `main` is at the end.
 
     It raises if [core] is not what [Lower] and [Mono] make. *)
 

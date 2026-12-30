@@ -34,8 +34,8 @@
     int clam_add_34ec78fc_add(struct clam_slice_int clam_0_a, int clam_1_i)
     {
         unsigned long clam_2_tmp =
-            clam_index_signed(clam_1_i, clam_0_a.clam_1, 2, 13);
-        int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, 2, 17);
+            clam_index_signed(clam_1_i, clam_0_a.clam_1, clam_file, 2, 13);
+        int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, clam_file, 2, 17);
         return clam_3_tmp;
     }
     v}
@@ -560,6 +560,9 @@ type fn = {
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
   span : Source.Span.t;  (** of its name *)
   closing_brace : Source.Span.t;
+  file : Path.t;
+      (** that the spans and the positions in it are of, as a failed check names
+          it *)
 }
 (** A function that the module defines. *)
 
@@ -568,6 +571,7 @@ type variable = {
   slot : slot;
   value : static;
   span : Source.Span.t;
+  file : Path.t;  (** that [span] is of *)
 }
 (** A variable that the module defines. *)
 
@@ -612,7 +616,7 @@ type import =
   | Import_variable of global * slot
 
 type t = {
-  file : Path.t;  (** that the positions are in, as a failed check names it *)
+  file : Path.t;  (** the `.clm` of the module *)
   adts : adt Symbol.Body_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared.

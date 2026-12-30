@@ -4,37 +4,43 @@ type output = {
   buffer : Buffer.t;
   mutable next_line : int;
   mutable source_map : Source_map.t;
-  mutable line_expected_by_cc : int option;
-      (** the line of the module that the C compiler takes the next one for, if
+  mutable expected_by_cc : line option;
+      (** the line of the source that the C compiler takes the next one for, if
           a directive has said so *)
 }
 
-type line_directives = { file : Path.t; lines : Source.Lines.t }
+and line = { file : Path.t; number : int }
 
 type t = {
   output : output;
-  line_directives : line_directives option;
+  source_lines : Source.Lines.t Path.Map.t option;
   depth : int;
-  span : Source.Span.t option;
+  place : Source_map.place option;
 }
 
-let create line_directives =
+let create source_lines =
   let output =
     {
       buffer = Buffer.create 1024;
       next_line = 1;
       source_map = Source_map.empty;
-      line_expected_by_cc = None;
+      expected_by_cc = None;
     }
   in
-  { output; line_directives; depth = 0; span = None }
+  { output; source_lines; depth = 0; place = None }
 
-let within t span = { t with span = Some span }
+let within t place = { t with place = Some place }
+
+let within_part t span =
+  match t.place with
+  | Some place -> within t { place with span }
+  | None -> failwith "a part of no file"
+
 let indented t = { t with depth = t.depth + 1 }
 
-let record output span =
+let record output place =
   output.source_map <-
-    Source_map.add ~line:output.next_line span output.source_map
+    Source_map.add ~line:output.next_line place output.source_map
 
 let write_line output ~depth text =
   if String.contains text '\n' then failwith ("more than one line of C: " ^ text);
@@ -43,64 +49,69 @@ let write_line output ~depth text =
   Buffer.add_string output.buffer text;
   Buffer.add_char output.buffer '\n';
   output.next_line <- output.next_line + 1;
-  output.line_expected_by_cc <- Option.map succ output.line_expected_by_cc
+  output.expected_by_cc <-
+    Option.map
+      (fun { file; number } -> { file; number = number + 1 })
+      output.expected_by_cc
 
-let source_line { lines; _ } (span : Source.Span.t) =
+let source_line source_lines ({ file; span } : Source_map.place) =
+  let lines = Path.Map.find file source_lines in
   let { Source.Lines.line; _ } = Source.Lines.position lines span.start in
-  line
+  { file; number = line }
 
 let write_directive output ~next directive =
   write_line output ~depth:0 directive;
-  output.line_expected_by_cc <- Some next
+  output.expected_by_cc <- Some next
 
-(* Only where the C compiler would count to another line by itself. The first one
-   names the file too, and those after it are still about that file. *)
-let write_line_directive_if_needed output directives span =
-  let line = source_line directives span in
-  match output.line_expected_by_cc with
-  | Some expected when Int.equal expected line -> ()
-  | Some _ ->
-      Format.asprintf "#line %d" line |> write_directive output ~next:line
-  | None ->
-      Path.to_string directives.file
-      |> Format.asprintf "#line %d %a" line C_print.pp_string
-      |> write_directive output ~next:line
+let pp_file ppf file = C_print.pp_string ppf (Path.to_string file)
+
+(* Only where the C compiler would count to another line by itself. A directive
+   that does not name a file is about the one that was named last. *)
+let write_line_directive_if_needed output ({ file; number } as next) =
+  let write = write_directive output ~next in
+  match output.expected_by_cc with
+  | Some expected when Path.equal expected.file file ->
+      if not (Int.equal expected.number number) then
+        write (Format.asprintf "#line %d" number)
+  | Some _ | None -> write (Format.asprintf "#line %d %a" number pp_file file)
 
 let write_text t text =
-  Option.iter (record t.output) t.span;
+  Option.iter (record t.output) t.place;
   write_line t.output ~depth:t.depth text
+
+(* The line of the source that the next line of C is made from, if the C is to
+   say so. *)
+let line_to_tell t =
+  match (t.source_lines, t.place) with
+  | Some source_lines, Some place -> Some (source_line source_lines place)
+  | None, _ | _, None -> None
 
 (* The directive comes first, as it is a line of the C itself: [record] then has
    the number of the line that is written after it. *)
 let line t format =
   let write text =
-    (match (t.line_directives, t.span) with
-    | Some directives, Some span ->
-        write_line_directive_if_needed t.output directives span
-    | None, _ | _, None -> ());
+    Option.iter (write_line_directive_if_needed t.output) (line_to_tell t);
     write_text t text
   in
   Format.kasprintf write format
 
 (* The 3 in `# 7 "main.clm" 3` says that what follows is of a system header, until
-   the next such marker. The line and the file are still those of the module, for
+   the next such marker. The line and the file are still those of the source, for
    a debugger.
 
    Without them there is no name to give. Then 1 enters another file, and 2 goes
    back to this one, at the line after the marker. *)
 let header_lines t lines =
   let write () = List.iter (write_text t) lines in
-  match (t.line_directives, t.span) with
-  | Some directives, Some span ->
-      let line = source_line directives span in
-      let file = Path.to_string directives.file in
-      Format.asprintf "# %d %a 3" line C_print.pp_string file
-      |> write_directive t.output ~next:line;
+  match line_to_tell t with
+  | Some ({ file; number } as next) ->
+      Format.asprintf "# %d %a 3" number pp_file file
+      |> write_directive t.output ~next;
       write ();
-      let next = line + List.length lines in
-      Format.asprintf "# %d %a" next C_print.pp_string file
-      |> write_directive t.output ~next
-  | None, _ | _, None ->
+      let number = number + List.length lines in
+      Format.asprintf "# %d %a" number pp_file file
+      |> write_directive t.output ~next:{ file; number }
+  | None ->
       write_line t.output ~depth:0 {|# 1 "clam-headers" 1 3|};
       write ();
       Format.asprintf {|# %d "" 2|} (t.output.next_line + 1)

@@ -132,9 +132,9 @@ long clam_add_34ec78fc_add(long clam_0_total, struct clam_slice_int clam_1_xs,
                            int clam_2_i)
 {
     unsigned long clam_3_tmp =
-        clam_index_signed(clam_2_i, clam_1_xs.clam_1, 2, 22);
+        clam_index_signed(clam_2_i, clam_1_xs.clam_1, clam_file, 2, 22);
     long clam_4_tmp = ((long)clam_1_xs.clam_0[clam_3_tmp]);
-    long clam_5_tmp = clam_add_long(clam_0_total, clam_4_tmp, 2, 18);
+    long clam_5_tmp = clam_add_long(clam_0_total, clam_4_tmp, clam_file, 2, 18);
     return clam_5_tmp;
 }
 ```

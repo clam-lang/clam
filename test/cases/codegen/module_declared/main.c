@@ -16,6 +16,6 @@ int clam_main_twice(struct clam_shape_Point* clam_0_p)
 {
     int clam_1_tmp = clam_shape_sum(clam_0_p);
     int clam_2_tmp = clam_shape_sum(clam_0_p);
-    int clam_3_tmp = clam_add_int(clam_1_tmp, clam_2_tmp, 3, 53);
+    int clam_3_tmp = clam_add_int(clam_1_tmp, clam_2_tmp, clam_file, 3, 53);
     return clam_3_tmp;
 }

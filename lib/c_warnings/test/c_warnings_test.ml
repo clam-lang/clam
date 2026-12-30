@@ -1,13 +1,16 @@
 (* Lines 3 and 5 of the C are of one part of the source, and line 4 of
    another. *)
 let show c =
-  let span = Source.Span.make in
+  let file = Path.of_string "main.clm" in
+  let place start stop : Source_map.place =
+    { file; span = Source.Span.make start stop }
+  in
   let source_map =
     Source_map.(
       empty
-      |> add ~line:3 (span 20 30)
-      |> add ~line:4 (span 10 15)
-      |> add ~line:5 (span 20 30))
+      |> add ~line:3 (place 20 30)
+      |> add ~line:4 (place 10 15)
+      |> add ~line:5 (place 20 30))
   in
   let configuration : C_headers.configuration =
     { include_paths = []; system_paths = []; defines = [] }
@@ -16,12 +19,12 @@ let show c =
   match
     C_warnings.diagnostics configuration ~root:Path.here ~header source_map c
   with
-  | diagnostics ->
-      List.iter
-        (fun (d : Source.Diagnostic.t) ->
+  | by_file ->
+      Path.Map.find_opt file by_file
+      |> Option.value ~default:[]
+      |> List.iter (fun (d : Source.Diagnostic.t) ->
           print_endline (Source.Diagnostic.to_string d);
           List.iter (Format.printf "  %a@." Source.Diagnostic.pp_note) d.notes)
-        diagnostics
   | exception Failure reason -> print_endline reason
 
 let%expect_test "what is said twice about one part of the source" =

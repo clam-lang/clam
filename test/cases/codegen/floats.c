@@ -24,7 +24,7 @@ float clam_floats_negative(float clam_3_x)
 
 int clam_floats_truncated(double clam_5_x)
 {
-    int clam_6_tmp = ((int)clam_to_integer_signed(clam_5_x, (-0x1.00000002p+31), (0x1p+31), 3, 34));
+    int clam_6_tmp = ((int)clam_to_integer_signed(clam_5_x, (-0x1.00000002p+31), (0x1p+31), clam_file, 3, 34));
     return clam_6_tmp;
 }
 

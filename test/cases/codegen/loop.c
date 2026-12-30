@@ -15,7 +15,7 @@ int clam_loop_first_over(int clam_0_limit)
         bool clam_5_tmp = (clam_1_n == 7);
         if (clam_5_tmp)
         {
-            clam_1_n = clam_add_int(clam_1_n, 1, 5, 14);
+            clam_1_n = clam_add_int(clam_1_n, 1, clam_file, 5, 14);
             goto clam_end_3;
         }
         bool clam_7_tmp = (clam_1_n > clam_0_limit);
@@ -23,7 +23,7 @@ int clam_loop_first_over(int clam_0_limit)
         {
             goto clam_end_2;
         }
-        clam_1_n = clam_mul_int(clam_1_n, 2, 9, 11);
+        clam_1_n = clam_mul_int(clam_1_n, 2, clam_file, 9, 11);
         clam_end_3:;
     }
     clam_end_2:;

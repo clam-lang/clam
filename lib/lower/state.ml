@@ -8,6 +8,7 @@ type shared = {
   module_id : Symbol.Module_id.t;
   values : values;
   structs : Ty.structs;
+  file : Path.t;
   lines : Source.Lines.t;
   counter : Build.counter;
   mutable next_index : int;  (** of the next symbol that [new_array] makes *)
@@ -19,11 +20,13 @@ type shared = {
 
 type t = { shared : shared; supply : Build.supply }
 
-let create module_id ~(interface : Interface.t) ~structs ~text ~next_index =
+let create module_id ~(interface : Interface.t) ~structs ~file ~text ~next_index
+    =
   {
     module_id;
     values = interface.values;
     structs;
+    file;
     lines = Source.Lines.of_text text;
     counter = Build.counter ();
     next_index;
@@ -35,6 +38,7 @@ let create module_id ~(interface : Interface.t) ~structs ~text ~next_index =
 let used { used; _ } = used
 let arrays { arrays; _ } = List.rev arrays
 let start shared span = { shared; supply = Build.supply shared.counter span }
+let file st = st.shared.file
 
 let position st (span : Source.Span.t) =
   Source.Lines.position st.shared.lines span.start
@@ -110,7 +114,7 @@ let new_array { shared; supply } slot value : Core.global =
   let name = string_of_int (Build.fresh supply) in
   let symbol = new_symbol shared name in
   let array : Core.variable =
-    { symbol; slot; value; span = Build.span supply }
+    { symbol; slot; value; span = Build.span supply; file = shared.file }
   in
   shared.arrays <- array :: shared.arrays;
   Native symbol

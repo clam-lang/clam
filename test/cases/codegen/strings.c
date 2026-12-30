@@ -23,6 +23,6 @@ struct clam_slice_const_char clam_strings_slice()
 
 char clam_strings_first(struct clam_slice_const_char clam_1_s)
 {
-    unsigned long clam_2_tmp = clam_index_signed(0, clam_1_s.clam_1, 3, 38);
+    unsigned long clam_2_tmp = clam_index_signed(0, clam_1_s.clam_1, clam_file, 3, 38);
     return clam_1_s.clam_0[clam_2_tmp];
 }

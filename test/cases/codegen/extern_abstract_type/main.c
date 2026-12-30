@@ -15,6 +15,6 @@ long clam_main_both(long* clam_0_now)
     struct clam_lib_Time* clam_1_tmp = clam_lib_start();
     long clam_2_tmp = clam_extern_time(clam_1_tmp);
     long clam_3_tmp = clam_extern_2_time(clam_0_now);
-    long clam_4_tmp = clam_sub_long(clam_2_tmp, clam_3_tmp, 4, 55);
+    long clam_4_tmp = clam_sub_long(clam_2_tmp, clam_3_tmp, clam_file, 4, 55);
     return clam_4_tmp;
 }

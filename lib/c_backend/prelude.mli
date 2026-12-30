@@ -5,7 +5,7 @@
     fails, that calls `clam_fail`, which is in `runtime.c`:
 
     {v
-    the module's C      clam_index_signed(clam_1_i, 3UL, 4, 14)
+    the module's C      clam_index_signed(clam_1_i, 3UL, clam_file, 4, 14)
                                 |
     clam.h              is the index negative, or not less than 3?
                                 |
@@ -14,8 +14,7 @@
     the user sees       index_past.clm:4:14: check failed: index out of bounds
     v}
 
-    `clam_file` is the name of the source. Each file has its own, which it gives
-    a value after it includes `clam.h`. *)
+    `clam_file` is the name of the source: see {!File_names}. *)
 
 val header : string
 (** `clam.h`, which every file includes: the operations that C leaves undefined
