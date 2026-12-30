@@ -1,0 +1,17 @@
+type Node;
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type ListOf {
+    type Node;
+    Node* first();
+    int size(Node* node);
+}
+
+module list(elem : Ord) : ListOf;
+
+Node* first();
+int size(Node* node);

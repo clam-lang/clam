@@ -1,0 +1,16 @@
+module type Choice {
+    type Color = enum {
+        Red,
+        Green,
+    };
+    type Shade = struct { Color color; int by; };
+    type Key;
+    Shade shade(Key k);
+}
+
+module paint(
+    elem : {
+        type Key;
+        int dark(Key k);
+    }
+) : Choice<Key = elem::Key>;

@@ -1,0 +1,5 @@
+module max(order : Ord) : MaxOf<Key = order::Key> {
+    type Key = order::Key;
+
+    Key max(Key a, Key b) { return order::compare(a, b) > 0 ? a : b; }
+}

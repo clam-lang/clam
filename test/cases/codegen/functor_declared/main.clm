@@ -1,0 +1,8 @@
+module coll = #include "coll";
+module ints = #include "ints";
+module a = coll::cell(ints);
+
+int main() {
+    a::Cell* cell = a::cell();
+    return a::holds(cell, 1) ? 0 : 1;
+}

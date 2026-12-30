@@ -26,12 +26,14 @@ and array_origin =
   | Made of { from : Ty.t; used_at : Source.Span.t }
       (** by an instance, from the array [from] *)
 
+type checked_in = This_file | Another_file
 type made_array = { made : Ty.t; from : Ty.t }
 
 type instance = {
   of_ : Body_id.t;
   substitution : Ty.substitution;
   used_at : Source.Span.t;
+  sizes : checked_in;
 }
 
 type t = {
@@ -994,7 +996,9 @@ let check_tags t kind members =
           if Z.equal (Z.of_int index) (Z.succ (Integer.max tag)) then
             report t (too_many_cases span tag))
 
-type body_origin = Written_body | Instance_of of Body_id.t
+type body_origin =
+  | Written_body
+  | Instance_of of { from : Body_id.t; sizes : checked_in }
 
 (* A body that is defined, with what [finish] needs to check their sizes. *)
 type defined = {
@@ -1017,7 +1021,8 @@ let elaborate_body t body =
 
    [ty] is the type of [count], and the array that is added is the
    `bytes::Key[1000]`. One in the `Key` of `bytes` itself is not added, as
-   [bytes] has been checked. *)
+   [bytes] has been checked. The whole array can also stand for an abstract type,
+   as in [Parameter_types], and then nothing has a size. *)
 let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
   let add = check_instantiated t substitution ~used_at in
   match ty with
@@ -1026,7 +1031,7 @@ let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
       | Array { element; _ } as whole ->
           let origin = Made { from; used_at } in
           t.store.arrays <- { whole; element; origin } :: t.store.arrays
-      | _ -> failwith "an array that is no array in an instance");
+      | _ -> ());
       add from_element
   | Pointer { pointee = ty; _ } | Slice { element = ty; _ } | Optional ty ->
       add ty
@@ -1042,21 +1047,23 @@ let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
    Say [Ord] has [type Pair = struct { Key* first; Key* second; };]. For
    [Ord<Key = int>], [of_] is the [Pair] of [Ord] and [id] is a new one, which
    gets the members [int* first] and [int* second]. *)
-let define_instance t id { of_; substitution; used_at } =
+let define_instance t id { of_; substitution; used_at; sizes } =
   match Body_id.Map.find_opt of_ t.store.structs with
   | None -> failwith "an instance of a body that is not known"
   | Some body ->
       let check ({ slot; _ } : Ty.member) =
         check_instantiated t substitution ~used_at slot.ty
       in
-      List.iter check (Ty.members_of body);
+      (match sizes with
+      | This_file -> List.iter check (Ty.members_of body)
+      | Another_file -> ());
       let body = Ty.substitute_body substitution body in
       set_body t id body;
       let declared member = { member; span = used_at } in
       {
         id;
         declared = List.map declared (Ty.members_of body);
-        origin = Instance_of of_;
+        origin = Instance_of { from = of_; sizes };
       }
 
 (* The written bodies come first, as an instance takes its members from another
@@ -1074,14 +1081,14 @@ let rec elaborate_waiting t done_ =
       elaborate_waiting t (define_instance t id instance :: done_)
   | [], None -> done_
 
-let instantiate t id ~of_ ~used_at substitution =
+let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
   let { structs; enums; instances; _ } = t.store in
   match Body_id.Map.find_opt of_ enums with
   | Some enumerators -> t.store.enums <- Body_id.Map.add id enumerators enums
   | None ->
       if not (Body_id.Map.mem id structs || Body_id.Map.mem id instances) then
         t.store.instances <-
-          Body_id.Map.add id { of_; substitution; used_at } instances
+          Body_id.Map.add id { of_; substitution; used_at; sizes } instances
 
 let pp_qualified ppf ty = Ty.pp_qualified ppf (Ty.mutable_ ty)
 
@@ -1127,14 +1134,16 @@ let check_body_size t layout_of ~type_of { id; declared; origin } =
   | Some (layout, span), Written_body
     when is_too_large (type_of id) && not (Layout.is_too_large layout) ->
       report t (Size_errors.largest_member layout span)
-  | Some (layout, span), Instance_of from
+  | Some (layout, span), Instance_of { from; sizes = This_file }
     when is_too_large (type_of id)
          && (not (Layout.is_too_large layout))
          && not (is_too_large (type_of from)) ->
       report t
         (Size_errors.made_by_application pp_qualified (type_of id)
            (Members layout) span)
-  | (Some _ | None), _ -> ()
+  | ( (Some _ | None),
+      (Written_body | Instance_of { sizes = This_file | Another_file; _ }) ) ->
+      ()
 
 let type_of_body id : Ty.body -> Ty.t = function
   | Members _ -> Struct id

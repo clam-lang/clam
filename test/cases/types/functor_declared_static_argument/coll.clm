@@ -1,0 +1,14 @@
+module bump(by : lib::Counts) : Steps {
+    int step() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+module through_lib(elem : Any) : Steps {
+    int step() { return lib::s::counter; }
+}
+
+module unused(by : lib::Counts) : Steps {
+    int step() { return 1; }
+}

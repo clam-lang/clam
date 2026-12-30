@@ -1,0 +1,3 @@
+module type P { type Key; }
+module type R { type Cell; }
+module f(elem : P) : R<Cell = elem::Key>;

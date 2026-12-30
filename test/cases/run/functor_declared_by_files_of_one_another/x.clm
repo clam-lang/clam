@@ -1,0 +1,10 @@
+module a = #include "a";
+module b = #include "b";
+int depth = 0;
+
+t::Mark mark(t::Token tok) {
+    depth++;
+    int extra = depth == 1 ? a::a_total() + b::b_total() : 0;
+    depth--;
+    return (t::Mark){ tok.n + 1 + extra };
+}

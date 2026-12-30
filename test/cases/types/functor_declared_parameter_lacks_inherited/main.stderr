@@ -1,0 +1,15 @@
+error: parameter `e` does not ask for `Value`, which the body needs
+    ┌─ main.clm:1:18
+  1 │  module table(e : { type Key; }) {
+    │                   ^^^^^^^^^^^^^ does not have the `Value` of the interface
+    = note: the body inherits `Both`, which the interface defines with `entry::Value`
+error: parameter `e` does not ask for `Lines`, which the body needs
+    ┌─ main.clm:1:18
+  1 │  module table(e : { type Key; }) {
+    │                   ^^^^^^^^^^^^^ does not have the `Lines` of the interface
+    = note: the body inherits `Drawn`, which the interface defines with `entry::Lines`
+error: parameter `e` does not ask for `Hash`, which the body needs
+    ┌─ main.clm:1:18
+  1 │  module table(e : { type Key; }) {
+    │                   ^^^^^^^^^^^^^ does not have the `Hash` of the interface
+    = note: the body inherits `Hashes`, which the interface defines with `entry::of_key::Hash`

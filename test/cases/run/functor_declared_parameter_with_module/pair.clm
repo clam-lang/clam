@@ -1,0 +1,4 @@
+module left = #include "int_ord";
+module right = left;
+
+int pick(int a, int b) { return a; }

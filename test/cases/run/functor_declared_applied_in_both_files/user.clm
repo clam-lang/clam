@@ -1,0 +1,9 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+
+a::Cell* get() { return a::only(); }
+
+int seven = 7;
+
+a::Pair pair() { return a::pair(&seven); }

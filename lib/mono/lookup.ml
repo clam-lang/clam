@@ -2,7 +2,7 @@ open Core
 module Symbols = Symbol.Map
 module Body_id = Symbol.Body_id
 module Module_id = Symbol.Module_id
-module Ids = Set.Make (Module_id)
+module Ids = Module_id.Set
 module Instance_id = Symbol.Instance_id
 
 type error =
@@ -68,16 +68,22 @@ let application t instance_id =
 
 (* The next step from something of [module_id], or [None] at the end. Every part
    of a module that was given a module type stands for something, which its
-   implementation says if its interface does not. A parameter of a functor stands
-   for nothing before the functor is applied. *)
+   implementation says if its interface does not. So it is with a functor that the
+   `.clmi` declares, whose names stand for those of the body. The names of a
+   parameter in the body stand for those of the parameter in the `.clmi`. Any
+   other parameter stands for nothing before the functor is applied. *)
 let rec next t module_id (owner : Symbol.Owner.t) find =
   match (find t.known, owner) with
   | (Some _ as next), _ -> next
-  | None, (File | Module_type | Parameter _ | Functor { path = []; _ }) -> None
+  | None, (File | Module_type) -> None
+  | None, (Parameter _ | Functor { path = []; _ })
+    when Ids.mem module_id t.asked
+         || not (Ids.mem module_id t.known.declare_functors) ->
+      None
   | None, Application _ -> failwith "a part of an application"
   | None, (Module _ | Functor _) when Ids.mem module_id t.asked ->
       failwith "a part of a module that stands for nothing"
-  | None, (Module _ | Functor _) ->
+  | None, (Module _ | Functor _ | Parameter _) ->
       ask t module_id;
       next t module_id owner find
 
@@ -170,12 +176,8 @@ let rec global_in_functor t symbol =
       | Some (C_global _ as global) -> Outside global
       | None -> Defined_there symbol)
 
-let argument_for symbol find =
-  match find with
-  | Some argument -> argument
-  | None ->
-      Format.kasprintf failwith "the argument has nothing for `%a`" Symbol.pp
-        symbol
+let nothing_for_parameter symbol =
+  Format.kasprintf failwith "the argument has nothing for `%a`" Symbol.pp symbol
 
 type global = { global : Core.global; header : C_include.entity option }
 
@@ -192,13 +194,31 @@ and real_global_from t ~seen : Realized.real_global -> global = function
   | Clam_symbol symbol -> global_from t ~seen symbol
   | C_global { global; header } -> { global; header }
 
-(* [None] for what the application makes itself. *)
-and real_global_in_application t { arguments; _ } symbol =
+(* [None] for what the application makes itself.
+
+   A user of a functor that the `.clmi` declares gives an argument for the
+   parameter there, which the definition can call something else. So if the
+   application has nothing for a name of a parameter, that leads to another:
+
+     coll.clmi   module cell(elem : Ord) : CellOf;
+     coll.clm    module cell(e : Ord) { ... }        e::Key     --->  elem::Key
+     main.clm    module a = coll::cell(int_ord);     elem::Key  --->  int
+
+   An application in `coll.clm` has something for `e::Key` itself. The same goes
+   for the types and the structs below. *)
+and real_global_in_application t ({ arguments; _ } as application) symbol =
   match global_in_functor t symbol with
   | Defined_there _ -> None
   | Outside global -> Some global
-  | Of_parameter symbol ->
-      Some (Symbols.find_opt symbol arguments.global_of |> argument_for symbol)
+  | Of_parameter symbol -> (
+      match
+        (Symbols.find_opt symbol arguments.global_of, next_global t symbol)
+      with
+      | (Some _ as argument), _ -> argument
+      | None, Some (Clam_symbol other) ->
+          real_global_in_application t application other
+      | None, (Some (C_global _) as global) -> global
+      | None, None -> nothing_for_parameter symbol)
 
 let global t = global_from t ~seen:Symbol.Set.empty
 
@@ -226,9 +246,11 @@ and body_in_application t ~seen application_id id =
       | None -> Body_id.apply id (with_real_arguments_of t application_id))
   | Parameter _ -> (
       let { Realized.arguments; _ } = find_application t application_id in
-      match Body_id.Map.find_opt id arguments.body_of with
-      | Some argument -> body_from t ~seen argument
-      | None -> failwith "a struct of a parameter that the argument has not")
+      match (Body_id.Map.find_opt id arguments.body_of, next_body t id) with
+      | Some argument, _ -> body_from t ~seen argument
+      | None, Some other -> body_in_application t ~seen application_id other
+      | None, None ->
+          failwith "a struct of a parameter that the argument has not")
 
 let mapped_global global = function
   | Native symbol ->
@@ -276,11 +298,13 @@ and type_in_application t ~seen application_id symbol =
       match next_type t symbol with
       | Some ty -> Core_map.ty (types_in_application t ~seen application_id) ty
       | None -> failwith "a type of a functor that stands for nothing")
-  | Parameter _ ->
+  | Parameter _ -> (
       let { Realized.arguments; _ } = find_application t application_id in
-      Symbols.find_opt symbol arguments.type_of
-      |> argument_for symbol
-      |> Core_map.ty (mapper_from t ~seen)
+      match (Symbols.find_opt symbol arguments.type_of, next_type t symbol) with
+      | Some argument, _ -> Core_map.ty (mapper_from t ~seen) argument
+      | None, Some ty ->
+          Core_map.ty (types_in_application t ~seen application_id) ty
+      | None, None -> nothing_for_parameter symbol)
 
 and types_in_application t ~seen application_id : Core_map.mapper =
   {

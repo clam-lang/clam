@@ -1,0 +1,11 @@
+error: `o::stats` does not have the type that the interface declares
+    ┌─ main.clm:4:9
+  3 │    module set(
+  4 │        o : {
+    │ ╭──────────^
+  5 │ │          type Key;
+    · │  
+  8 │ │          Hidden*? hidden();
+  9 │ │      },
+    │ ╰──────^ expected `Stats*()`, found `Stats2*()`
+ 10 │        h : HashOf<Key = o::Key>

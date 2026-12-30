@@ -1,0 +1,21 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type CellOf {
+    type Cell;
+    type Pair = struct { Cell* first; Cell* second; };
+    type Kind = enum {
+        Small,
+        Large,
+    };
+    Cell* only();
+    Pair pair();
+    Kind kind(Pair* pair);
+}
+module a : {
+    type Key = struct { int n; };
+    int compare(Key a, Key b);
+};
+module cell(elem : Ord) : CellOf;
+int total();

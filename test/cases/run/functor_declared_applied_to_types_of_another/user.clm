@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module int_key = #include "int_key";
+module inner = coll::cell(int_key);
+module keyed = #include "keyed";
+module outer = coll::nest(keyed);

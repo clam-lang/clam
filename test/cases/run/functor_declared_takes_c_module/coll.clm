@@ -1,0 +1,3 @@
+module loud(o : Out) {
+    void say() { o::puts(c"hi"); }
+}

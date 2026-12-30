@@ -1,0 +1,14 @@
+module longs = #include "longs";
+module user = #include "user";
+
+module cell(e : Any) {
+    type Cell = struct { e::Key[4000000000]*? all; };
+    Cell the_only = {};
+
+    Cell* only() { return &the_only; }
+}
+
+// That of `user.clm` is reported there.
+module mine = cell(longs);
+
+user::a::Cell* theirs() { return user::a::only(); }

@@ -1,0 +1,10 @@
+type Log = struct { int lines; };
+
+Log only = {};
+
+Log* log() { return &only; }
+
+int add(Log* l) {
+    l.lines++;
+    return l.lines;
+}

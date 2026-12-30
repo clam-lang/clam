@@ -1,0 +1,32 @@
+module int_ord = #include "int_ord";
+
+module type OpenCell {
+    type Key;
+    type Cell = struct { int count; };
+    Cell* only();
+    bool holds(Cell* cell, Key key);
+    int more(Cell* cell);
+}
+
+module cell(e : Ord) : OpenCell<Key = e::Key> {
+    type Key = e::Key;
+
+    Cell the_only = {};
+
+    Cell* only() { return &the_only; }
+
+    bool holds(Cell* cell, Key key) {
+        cell.count++;
+        return e::compare(key, key) == 0;
+    }
+
+    int more(Cell* cell) { return cell.count + 1; }
+}
+
+module mine = cell(int_ord);
+
+int used() {
+    mine::holds(mine::only(), 3);
+    mine::Cell copy = *mine::only();
+    return copy.count * 100 + mine::more(&copy);
+}

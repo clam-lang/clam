@@ -1,0 +1,22 @@
+module lib = #include "lib";
+module coll = #include "coll";
+module key = #include "key";
+module other_key = #include "other_key";
+
+module a1 = coll::bump(lib::s);
+module a2 = coll::through_lib(key);
+module a3 = coll::unused(lib::s);
+
+// The same functors with the same variable.
+module b1 = coll::bump(lib::s);
+module b2 = coll::through_lib(key);
+module b3 = coll::through_lib(other_key);
+
+int main() {
+    return a1::step()
+        + a2::step()
+        + a3::step()
+        + b1::step()
+        + b2::step()
+        + b3::step();
+}

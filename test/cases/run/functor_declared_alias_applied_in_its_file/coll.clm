@@ -1,0 +1,20 @@
+module cell(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { int count; };
+    Cell the_only = { 0 };
+
+    Cell* only() { return &the_only; }
+
+    int bump(Cell* cell, Key key) {
+        cell.count++;
+        return cell.count;
+    }
+}
+
+module mine = cell(int_ord);
+module other = pick(int_ord);
+module third = cell(int_ord);
+
+int bump_mine() {
+    return mine::bump(third::only(), 1) * 10 + other::bump(mine::only(), 1);
+}

@@ -48,6 +48,23 @@ type interface = {
 }
 (** A module as those that include it see it. *)
 
+type parsed = {
+  path : Path.t;
+  text : string;
+  file : Ast.file;
+  parse_diagnostics : Source.Diagnostic.t list;
+}
+
+(* What the file of a module declares, with what its interface does. *)
+type declared = {
+  parsed : parsed;
+  names : Modules.t;
+  types : Interface.t;  (** its own and those of the modules read so far *)
+  applications : Interface.application list;  (** those in the file *)
+  externs : Externs.seen;
+  diagnostics : Source.Diagnostic.t list;
+}
+
 type state = {
   options : options;
   project_root : Path.t;  (** without symbolic links *)
@@ -55,6 +72,8 @@ type state = {
   compiled : Path.t;  (** the `.clm` or `.clmi` that the driver was given *)
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
+  mutable implementations : declared Ids.t;
+      (** the `.clm` of each module that was asked for behind its `.clmi` *)
   mutable trees : file list;  (** those of the modules read so far *)
   mutable applications_read : (Path.t * Interface.application) list;
       (** those in every file read so far, by the file. The last one is first.
@@ -86,13 +105,6 @@ let open_text st path =
     |> Option.and_then (fun path -> Path.Map.find_opt path st.open_files)
 
 let exists st path = Option.is_some (open_text st path) || Fs.exists path
-
-type parsed = {
-  path : Path.t;
-  text : string;
-  file : Ast.file;
-  parse_diagnostics : Source.Diagnostic.t list;
-}
 
 let read st path =
   match open_text st path with Some text -> text | None -> Fs.read path
@@ -303,7 +315,9 @@ and include_module st ~including ~from name =
           cycle st id including
       | Some interface -> Modules.Included interface.names
       | None -> (
-          let { names; _ } = read_interface st ~including id path in
+          let ({ names; _ } : interface) =
+            read_interface st ~including id path
+          in
           match including with
           | [ _ ] -> cycle_or_included st names
           | [] | _ :: _ :: _ -> Modules.Included names))
@@ -334,7 +348,9 @@ and read_interface st ~including id path =
     (name_diagnostics @ type_diagnostics @ extern_diagnostics);
   record_applications st path applications;
   st.trees <- file_of parsed names :: st.trees;
-  let interface = { names; types; externs = Externs.seen sources } in
+  let interface : interface =
+    { names; types; externs = Externs.seen sources }
+  in
   st.interfaces <- Ids.add id interface st.interfaces;
   interface
 
@@ -359,16 +375,6 @@ let require_implementation path =
   | Some "clm" -> ()
   | Some _ | None ->
       raise (Failed (Format.asprintf "`%a` is not a `.clm` file" Path.pp path))
-
-(* What the file of a module declares, with what its interface does. *)
-type declared = {
-  parsed : parsed;
-  names : Modules.t;
-  types : Interface.t;  (** its own and those of the modules read so far *)
-  applications : Interface.application list;  (** those in the file *)
-  externs : Externs.seen;
-  diagnostics : Source.Diagnostic.t list;
-}
 
 let read_implementation st id path ~(interface : interface option) : declared =
   let parsed = parse_file st path in
@@ -473,6 +479,7 @@ let with_state (options : options) ~open_files ~compiled f =
       compiled;
       read = [];
       interfaces = Ids.empty;
+      implementations = Ids.empty;
       trees = [];
       applications_read = [];
       cycle_of_root = None;
@@ -698,18 +705,25 @@ let implementation_path st id =
       | Interface -> Path.with_extension "clm" path
       | Implementation -> failwith "a module that has been read in full")
 
-(* For [Mono] only: no other phase sees the implementation of another module.
-   The bodies of its functions are not read. *)
-let realized_by_implementation st id =
-  match implementation_path st id with
-  | Some path when exists st path ->
+(* For [Mono] and the bodies of functors only: no other phase sees the
+   implementation of another module. The bodies of its functions are not read. *)
+let implementation_behind st id =
+  match (Ids.find_opt id st.implementations, implementation_path st id) with
+  | (Some _ as implementation), _ -> implementation
+  | None, Some path when exists st path ->
       let interface = Ids.find_opt id st.interfaces in
-      let { parsed; types; diagnostics; _ } =
+      let ({ parsed; diagnostics; _ } as implementation : declared) =
         read_implementation st id path ~interface
       in
       record_diagnostics st parsed diagnostics;
-      if has_errors st then None else Some (Lower.realized types)
-  | Some _ | None -> None
+      st.implementations <- Ids.add id implementation st.implementations;
+      Some implementation
+  | None, (Some _ | None) -> None
+
+let realized_by_implementation st id =
+  implementation_behind st id
+  |> Option.and_then (fun ({ types; _ } : declared) ->
+      if has_errors st then None else Some (Lower.realized types))
 
 let not_monomorphised st parsed : Mono.error -> unit =
   let defined_as_itself what name =
@@ -740,8 +754,8 @@ let not_monomorphised st parsed : Mono.error -> unit =
               [
                 Note
                   (Format.asprintf
-                     "`%s.clmi` declares a module by its module type, and only \
-                      `%s.clm` says which one it is"
+                     "`%s.clmi` declares a module or a functor by its module \
+                      type, and only `%s.clm` says what it is"
                      name name);
               ]
             (Format.asprintf "cannot find `%s.clm`" name);
@@ -755,16 +769,25 @@ type with_functors = {
   typed : Typed.t;
 }
 
-(* The bodies of the functors in another module. An error in one is found again
-   when that module is compiled, and so is a warning, which is left to that. *)
-let check_functors_of st id =
+(* The `.clm` of a module that has been read, by itself or behind its `.clmi`. *)
+let implementation_with_functors st id =
   let is_it (file : file) =
     Module_id.equal id (Modules.id file.names) && file.origin = Implementation
   in
   match (List.find_opt is_it st.trees, Ids.find_opt id st.interfaces) with
-  | None, _ | _, None -> failwith "a functor of a module that was not read"
-  | Some { path; text; tree; names; _ }, Some interface ->
-      let types = Interface.union interface.types (included_types st ~by:id) in
+  | Some file, Some { types; _ } ->
+      Some (file, Interface.union types (included_types st ~by:id))
+  | None, Some _ ->
+      implementation_behind st id
+      |> Option.map (fun ({ parsed; names; types; _ } : declared) ->
+          (file_of parsed names, types))
+  | _, None -> failwith "a functor of a module that was not read"
+
+(* The bodies of the functors in another module. An error in one is found again
+   when that module is compiled, and so is a warning, which is left to that. *)
+let check_functors_of st id =
+  implementation_with_functors st id
+  |> Option.map (fun (({ path; text; tree; names; _ } : file), types) ->
       let resolved, name_diagnostics = Resolve.in_functors names tree in
       let typed, diagnostics =
         Check.functors_of target names ~resolved ~interface:types tree
@@ -772,13 +795,9 @@ let check_functors_of st id =
       name_diagnostics @ diagnostics
       |> List.filter Source.Diagnostic.is_error
       |> add_diagnostics_at st path;
-      { file = path; text; types; typed }
+      { file = path; text; types; typed })
 
-module Functors = Map.Make (struct
-  type t = Symbol.Application.functor_
-
-  let compare = Symbol.Application.compare_functors
-end)
+module Functors = Symbol.Application.Functor_map
 
 (* The Core of the body of each functor that is applied. *)
 let functor_bodies st { module_; typed } applications =
@@ -793,10 +812,14 @@ let functor_bodies st { module_; typed } applications =
              let checked =
                if Module_id.equal module_id own then
                  let { path; text; _ } = module_.parsed in
-                 { file = path; text; types = module_.types; typed }
+                 Some { file = path; text; types = module_.types; typed }
                else check_functors_of st module_id
              in
-             Ids.add module_id checked modules)
+             match checked with
+             | Some checked -> Ids.add module_id checked modules
+             | None ->
+                 not_monomorphised st module_.parsed (Not_available module_id);
+                 modules)
   in
   let applied =
     List.map

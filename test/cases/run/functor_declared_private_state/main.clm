@@ -1,0 +1,26 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = coll::cell(int_ord);
+module b = coll::cell(int_ord);
+module l = coll::cell(long_ord);
+
+int main() {
+    a::Cell* x = b::only();
+    coll::mine::Cell* y = coll::mine::only();
+    int r = a::bump(x, 5)
+        + b::bump(a::only(), 6)
+        + l::bump(l::only(), 7)
+        + coll::mine::bump(y, 8);
+    c::printf(
+        c"%d %d %d %d %d %d\n",
+        r,
+        a::stats().calls,
+        b::stats().calls,
+        l::stats().calls,
+        coll::mine::stats().calls,
+        coll::total().calls
+    );
+    return 0;
+}

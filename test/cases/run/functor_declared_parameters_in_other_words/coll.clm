@@ -1,0 +1,35 @@
+type Hidden = struct { int secret; };
+type S = Stats;
+type H = Hidden;
+
+module with_aliases(
+    o : {
+        type Key;
+        int compare(Key a, Key b);
+        S* stats();
+        H*? hidden();
+    },
+    h : HashOf<Key = o::Key>
+) {
+    type Key = o::Key;
+
+    int slot(Key k) { return o::compare(k, k) + h::hash(k) + o::stats().calls; }
+}
+
+module written_out(
+    o : Ord,
+    h : {
+        type Key = o::Key;
+        int hash(Key k);
+    }
+) {
+    type Key = o::Key;
+
+    int slot(Key k) { return o::compare(k, k) + h::hash(k) + o::stats().calls; }
+}
+
+module with_result(o : Ord, h : HashOf<Key = o::Key>) : SetOf<Key = h::Key> {
+    type Key = o::Key;
+
+    int slot(Key k) { return o::compare(k, k) + h::hash(k) + o::stats().calls; }
+}

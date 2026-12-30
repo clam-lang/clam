@@ -1,0 +1,26 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module u = coll::up(int_ord);
+module u2 = coll::up(long_ord);
+module d = coll::down(int_ord);
+
+int state = 5;
+int helper(int n) { return n * state; }
+int total() { return 9; }
+
+int main() {
+    u::next(1);
+    c::printf(
+        c"%d %d %d %d %d %d %d\n",
+        u::next(1),
+        u2::next(1),
+        d::next(1),
+        coll::total(),
+        coll::helper(1),
+        helper(2),
+        total()
+    );
+    return 0;
+}

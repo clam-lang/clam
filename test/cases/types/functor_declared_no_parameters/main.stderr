@@ -1,0 +1,12 @@
+error: expected a functor parameter, found `)`
+    ┌─ main.clm:1:12
+  1 │  module max() {
+    │             ^ expected a functor parameter
+error: cannot find module `elem` in this scope
+    ┌─ main.clm:2:16
+  2 │      type Key = elem::Key;
+    │                 ^^^^ not found in this scope
+error: cannot find module `elem` in this scope
+    ┌─ main.clm:5:16
+  5 │          return elem::compare(a, b) > 0 ? a : b;
+    │                 ^^^^ not found in this scope

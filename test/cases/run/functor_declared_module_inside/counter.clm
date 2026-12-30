@@ -1,0 +1,7 @@
+type T = struct { int n; };
+
+T one = { 5 };
+
+T* it() { return &one; }
+
+int read(T* t) { return t.n++; }

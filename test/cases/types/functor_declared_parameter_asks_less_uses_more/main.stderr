@@ -1,0 +1,4 @@
+error: cannot find `compare` in module `elem`
+    ┌─ main.clm:6:42
+  6 │      Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+    │                                           ^^^^^^^ not found in `elem`

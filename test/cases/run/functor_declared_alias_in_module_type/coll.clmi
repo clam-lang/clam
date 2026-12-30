@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Two {
+    type Key;
+    module inner : Ord<Key = Key>;
+    module same = inner;
+    int both(Key k);
+}
+
+module two(elem : Ord) : Two<Key = elem::Key>;
+module first = two;

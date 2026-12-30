@@ -1,0 +1,6 @@
+module s = #include "int_ord";
+module made = coll::cell(s);
+
+int kept = 4;
+
+s::Key* key() { return &kept; }

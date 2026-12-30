@@ -28,3 +28,9 @@ let compare a b =
   | Built_in _, File _ -> 1
 
 let equal a b = compare a b = 0
+
+module Set = Set.Make (struct
+  type nonrec t = t
+
+  let compare = compare
+end)

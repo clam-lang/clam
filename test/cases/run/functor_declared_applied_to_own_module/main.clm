@@ -1,0 +1,13 @@
+module coll = #include "coll";
+module user = #include "user";
+module stdio = #include "<stdio.h>";
+module other = coll::cell(coll::a);
+int main() {
+    other::Pair pair = user::m::pair();
+    stdio::printf(
+        c"%d %d\n",
+        coll::total(),
+        user::m::kind(&pair) == other::Large ? 1 : 0
+    );
+    return 0;
+}

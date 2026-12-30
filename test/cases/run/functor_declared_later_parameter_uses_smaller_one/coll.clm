@@ -1,0 +1,9 @@
+module set(o : { type Key; }, h : HashOf<Key = o::Key>) {
+    type Key = h::Key;
+    type Entry = struct { h::Hash hash; int count; };
+
+    int slot(o::Key key) {
+        Entry entry = { h::hash(key), 1 };
+        return (int)entry.hash.bits + entry.count;
+    }
+}

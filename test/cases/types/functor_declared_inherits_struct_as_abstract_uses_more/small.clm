@@ -1,0 +1,2 @@
+type Point = struct { char c; };
+type Colour = enum { BLACK };

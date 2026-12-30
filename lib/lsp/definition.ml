@@ -97,10 +97,11 @@ let of_instance (analysis : Driver.analysis) module_ =
   Instances.place_of (Instances.in_files analysis.files) module_
   |> Option.map (fun (file, (name : Token.t)) -> in_source file name.span)
 
-let of_functor (analysis : Driver.analysis) functor_ =
-  Functors.find analysis.files functor_
-  |> Option.map (fun ({ file; name; _ } : Functors.t) ->
-      in_source file name.span)
+let of_functor goal doc (analysis : Driver.analysis) functor_ =
+  in_files goal doc analysis (fun file ->
+      Functors.in_file functor_ file
+      |> List.map (fun ({ file; name; _ } : Functors.t) ->
+          in_source file name.span))
 
 let of_module goal doc analysis module_ =
   match (Modules.header_files module_, of_instance analysis module_) with
@@ -126,6 +127,7 @@ let at goal (doc : Document.t) position =
           | Symbol symbol ->
               of_symbol goal doc analysis symbol |> Option.to_list
           | Module module_ -> of_module goal doc analysis module_
-          | Functor functor_ -> of_functor analysis functor_ |> Option.to_list))
+          | Functor functor_ ->
+              of_functor goal doc analysis functor_ |> Option.to_list))
   |> Option.value ~default:[]
   |> List.map (location doc)

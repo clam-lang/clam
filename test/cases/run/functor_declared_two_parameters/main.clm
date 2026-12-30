@@ -1,0 +1,18 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module int_hash = #include "int_hash";
+module numbers = coll::set(int_ord, int_hash);
+
+int main() {
+    auto set = numbers::empty();
+    if (!numbers::add(set, 1)) {
+        return 1;
+    }
+    if (numbers::add(set, 1)) {
+        return 2;
+    }
+    if (!numbers::add(set, 2)) {
+        return 3;
+    }
+    return numbers::size(set) - 2;
+}

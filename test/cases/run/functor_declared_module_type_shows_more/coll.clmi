@@ -1,0 +1,15 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell* only();
+    bool holds(Cell* cell, Key key);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+
+int used();

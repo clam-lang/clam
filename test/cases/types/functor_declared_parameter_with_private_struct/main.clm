@@ -1,0 +1,15 @@
+type Hidden = struct { int secret; };
+type Stats2 = struct { int calls; };
+module set(
+    o : {
+        type Key;
+        int compare(Key a, Key b);
+        Stats2* stats();
+        Hidden*? hidden();
+    },
+    h : HashOf<Key = o::Key>
+) {
+    type Key = o::Key;
+
+    int slot(Key k) { return o::compare(k, k) + h::hash(k) + o::stats().calls; }
+}

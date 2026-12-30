@@ -1,0 +1,36 @@
+error: the size of `Cell` is not known
+    ┌─ main.clm:5:35
+  5 │  int count(a::Cell* cell) { return cell.count; }
+    │                                    ^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: cannot find `extra` in module `a`
+    ┌─ main.clm:7:25
+  7 │  int extra() { return a::extra(); }
+    │                          ^^^^^ not found in `a`
+error: cannot find `hidden` in module `a`
+    ┌─ main.clm:9:26
+  9 │  int hidden() { return a::hidden; }
+    │                           ^^^^^^ not found in `a`
+error: the size of `Cell` is not known
+    ┌─ main.clm:11:1
+ 11 │  a::Cell made = { 3 };
+    │  ^^^^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: mismatched types
+    ┌─ main.clm:13:27
+ 13 │  a::Cell* mixed() { return lib::mine::only(); }
+    │                            ^^^^^^^^^^^^^^^^^ expected `lib::cell(int_ord)::Cell*`, found `lib::mine::Cell*`
+error: mismatched types
+    ┌─ main.clm:15:41
+ 15 │  lib::mine::Cell* mixed_again() { return a::only(); }
+    │                                          ^^^^^^^^^ expected `lib::mine::Cell*`, found `lib::cell(int_ord)::Cell*`
+error: mismatched types
+    ┌─ main.clm:17:35
+ 17 │  a::Key* key(long* value) { return value; }
+    │                                    ^^^^^ expected `int*`, found `long*`
+error: cannot find module type `Mid` in module `lib`
+    ┌─ main.clm:19:25
+ 19 │  module type Same = lib::Mid;
+    │                          ^^^ not found in `lib`

@@ -1,0 +1,27 @@
+module small = #include "small";
+module pointed = #include "pointed";
+
+module lines(
+    e : {
+        type Point;
+        type Colour;
+    }
+) {
+    long first(Line* line) { return line.from.x; }
+
+    long second(Line* line) {
+        line.colour = BLUE;
+        line.colour = 2;
+        e::Point from = line.from;
+        return 0;
+    }
+}
+
+module narrow = lines(small);
+module full = lines(pointed);
+
+narrow::Line right = { { 'a' }, small::BLACK };
+full::Line also_right = { { 1, 2 }, pointed::BLUE };
+narrow::Line wrong = { { 'a' }, pointed::BLUE };
+
+pointed::Point* from() { return &right.from; }

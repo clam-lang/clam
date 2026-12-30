@@ -1,0 +1,42 @@
+module int_ord = #include "int_ord";
+type Opaque = struct { int secret; };
+Stats all = { 0 };
+int private_counter = 100;
+
+module cell(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { int count; };
+    type Private = enum { ONE, TWO };
+    Stats stats_ = { 0 };
+    Opaque hidden = { 7 };
+    int private_counter = 0;
+
+    Cell*? made = nullptr;
+
+    int helper(Key key) { return e::compare(key, key); }
+
+    Cell* only() {
+        if (made == nullptr) {
+            static_cell.count = 0;
+            made = &static_cell;
+        }
+        return made!;
+    }
+
+    Cell static_cell = { 0 };
+
+    Stats* stats() { return &stats_; }
+
+    Opaque*? opaque() { return &hidden; }
+
+    int bump(Cell* cell, Key key) {
+        cell.count++;
+        stats_.calls++;
+        all.calls++;
+        private_counter++;
+        return cell.count + helper(key) + private_counter;
+    }
+}
+
+Stats* total() { return &all; }
+module mine = cell(int_ord);

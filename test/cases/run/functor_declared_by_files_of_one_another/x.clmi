@@ -1,0 +1,3 @@
+module t = #include "t";
+
+t::Mark mark(t::Token tok);

@@ -62,6 +62,9 @@ type t = {
       (** The members of every struct that was read, also of those in the bodies
           of functors. A module can use one that it does not see, as {!Mono}
           shows for `s : Shape;`. *)
+  declare_functors : Symbol.Module_id.Set.t;
+      (** The modules whose `.clmi` declares a functor without its body. What
+          the names of such a functor stand for is only in the `.clm`. *)
 }
 (** What is known of the modules that have been read. *)
 
@@ -86,4 +89,6 @@ let union a b =
         (fun _ a b -> Some (if Option.is_some a then a else b))
         a.argument_of b.argument_of;
     adts = Symbol.Body_id.Map.union first a.adts b.adts;
+    declare_functors =
+      Symbol.Module_id.Set.union a.declare_functors b.declare_functors;
   }

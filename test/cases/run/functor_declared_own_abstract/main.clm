@@ -1,0 +1,10 @@
+module pool = #include "pool";
+module int_size = #include "int_size";
+module ints = pool::alloc(int_size);
+
+int main() {
+    auto p = pool::pool();
+    pool::Mark first = ints::take(p);
+    pool::Mark second = ints::take(p);
+    return first.at + second.at + pool::used(p) - 12;
+}

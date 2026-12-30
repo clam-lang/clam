@@ -1,0 +1,5 @@
+module lib = #include "lib";
+module counter = #include "counter.h";
+module a = lib::limits(counter);
+
+int main() { return a::step() + lib::inside() - 5; }

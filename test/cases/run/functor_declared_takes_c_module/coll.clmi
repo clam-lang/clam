@@ -1,0 +1,5 @@
+module type Out { int puts(const char*? s); }
+
+module type Loud { void say(); }
+
+module loud(o : Out) : Loud;

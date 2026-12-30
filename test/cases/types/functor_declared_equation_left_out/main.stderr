@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:16:24
+ 16 │          b::Key* same = p.key;
+    │                         ^^^^^ expected `main::b::Key*`, found `main::a::Key*`

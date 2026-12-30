@@ -1,0 +1,10 @@
+module coll = #include "coll";
+module geo = #include "geo";
+module ints = #include "ints";
+module a = coll::boxed(ints);
+
+int main() {
+    int four = 4;
+    a::Box b = a::box(&four);
+    return b.p.x + geo::seen(b.h) - 7;
+}

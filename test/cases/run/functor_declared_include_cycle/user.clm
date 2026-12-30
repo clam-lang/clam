@@ -1,0 +1,5 @@
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module ints = lib::max(int_ord);
+
+int run() { return ints::max(8, 9); }

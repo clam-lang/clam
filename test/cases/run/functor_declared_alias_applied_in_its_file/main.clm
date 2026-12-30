@@ -1,0 +1,14 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module io = #include "int_ord";
+module a = coll::cell(io);
+module b = coll::pick(coll::int_ord);
+
+int main() {
+    a::Cell* y = b::only();
+    int r1 = coll::bump_mine();
+    int r3 = b::bump(y, 5);
+    int r4 = a::bump(a::only(), 5);
+    c::printf(c"%d %d %d %d\n", r1, r3, r4, y == a::only() ? 1 : 0);
+    return 0;
+}

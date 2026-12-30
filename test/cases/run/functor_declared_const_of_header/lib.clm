@@ -1,0 +1,15 @@
+module h = #include "<unistd.h>";
+module mine = #include "counter.h";
+
+module steps(counter : {}) {
+    int step() { return 1; }
+}
+
+module limits(limit : {}) {
+    int step() { return 2; }
+}
+
+module a = steps(mine);
+module b = limits(mine);
+
+int inside() { return a::step() + b::step(); }

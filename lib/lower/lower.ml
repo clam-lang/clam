@@ -160,12 +160,18 @@ let application values
   }
 
 let realized
-    ({ realized = { names; argument_of; applications }; values; structs; _ } :
+    ({
+       realized = { names; argument_of; applications; declare_functors };
+       values;
+       structs;
+       _;
+     } :
       Interface.t) : Mono.Realized.t =
   {
     names = real_names values names;
     applications = Symbol.Instance_id.Map.map (application values) applications;
     argument_of;
+    declare_functors;
     adts = adts_without is_of_module_type structs;
   }
 

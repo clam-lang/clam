@@ -1,0 +1,20 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+type Stats = struct { int calls; };
+type Opaque;
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell* only();
+    Stats* stats();
+    Opaque*? opaque();
+    int bump(Cell* cell, Key key);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+Stats* total();
+module mine : CellOf<Key = int>;

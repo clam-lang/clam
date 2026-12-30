@@ -1,0 +1,23 @@
+module one = #include "one";
+module user = #include "user";
+module a = one;
+module cell(e : Ord) {
+    type Inner = struct { e::Key*? key; int count; };
+    type Cell = struct { Inner inner; };
+    Cell the_only = { { nullptr, 4 } };
+    Cell* only() { return &the_only; }
+    Pair pair() { return { only(), only() }; }
+    Kind kind(Pair* pair) { return pair.first.inner.count > 3 ? Large : Small; }
+}
+module mine = cell(one);
+int total() {
+    mine::Pair pair = user::m::pair();
+    mine::Pair* same = user::keep(&pair);
+    mine::Kind kind = user::kind();
+    one::Key key = { 5 };
+    same.first.inner.key = &key;
+    user::m::Cell* cell = same.second;
+    return kind == user::m::Large && cell.inner.key != nullptr
+        ? cell.inner.count + 1
+        : 0;
+}

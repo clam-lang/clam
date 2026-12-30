@@ -1,0 +1,11 @@
+module type Any { type Key; }
+
+module type Counts { int count(); }
+
+module type CellOf { type Cell; }
+
+module in_code(elem : Any) : Counts;
+module in_struct(elem : Any) : CellOf;
+module in_array(elem : Any) : CellOf;
+module shown(elem : Any) : CellOf<Cell = elem::Key[2000000000]>;
+module fits(elem : Any) : CellOf;

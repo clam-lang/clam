@@ -1,0 +1,16 @@
+int asked = 0;
+
+module cell(elem : Ord) {
+    type Key = elem::Key;
+    type Cell = struct { int hits; };
+
+    Cell only = {};
+
+    Cell* cell() { return &only; }
+
+    bool holds(Cell* cell, Key key) {
+        asked++;
+        cell.hits++;
+        return elem::compare(key, key) == 0;
+    }
+}

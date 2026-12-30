@@ -1,0 +1,23 @@
+module store = #include "store";
+module log : {
+    type Log;
+    Log* log();
+    int add(Log* l);
+} = store::log;
+
+module max(elem : Ord) {
+    type Key = elem::Key;
+    type Twice = struct { log::Log* first; store::Item second; };
+
+    Twice both() {
+        Twice twice = { .first = log::log(), .second = store::item() };
+        return twice;
+    }
+
+    int logged() { return both().second.n; }
+
+    Key max(Key a, Key b) {
+        log::add(both().first);
+        return elem::compare(a, b) > 0 ? a : b;
+    }
+}

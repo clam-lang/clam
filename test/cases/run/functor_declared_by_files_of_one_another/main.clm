@@ -1,0 +1,19 @@
+module c = #include "<stdio.h>";
+module t = #include "t";
+module a = #include "a";
+module b = #include "b";
+module x = #include "x";
+module fa = a::f(x);
+module gb = b::g(x);
+
+int main() {
+    t::Token tok = { 1 };
+    c::printf(
+        c"%d %d %d %d\n",
+        a::a_total(),
+        b::b_total(),
+        fa::run(tok),
+        gb::walk(tok)
+    );
+    return 0;
+}

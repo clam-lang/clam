@@ -1,0 +1,8 @@
+module boxed(i : In) {
+    type T = i::T;
+
+    Box box(T* t) {
+        Box b = { .p = i::at(t), .h = geo::hidden() };
+        return b;
+    }
+}

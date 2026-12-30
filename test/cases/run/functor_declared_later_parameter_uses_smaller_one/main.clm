@@ -1,0 +1,10 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module words = #include "words";
+module ints = coll::set(int_ord, words);
+
+int main() {
+    stdio::printf(c"%d\n", ints::slot(5));
+    return 0;
+}

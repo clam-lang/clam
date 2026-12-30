@@ -1,0 +1,13 @@
+module paint(
+    elem : {
+        type Key;
+        int dark(Key k);
+    }
+) {
+    type Key = elem::Key;
+
+    Shade shade(Key k) {
+        Shade result = { .color = Green, .by = elem::dark(k) };
+        return result;
+    }
+}

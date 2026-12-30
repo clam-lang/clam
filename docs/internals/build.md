@@ -203,7 +203,7 @@ The C has the lines of `coll.clm` in it, for failed checks and for the debugger.
 
 - The ninja file is written before anything is compiled, and has to list `main.functors.c`. `clam` parses each `.clm` for its includes in any case, and sees there whether it has a `module a = f(b);` (`Modules.is_application`).
 - There is one such file for a module, with all its applications. A file for each would need to know those inside the bodies of functors, which can be in other modules.
-- `coll.clm` is in the depfile of `main`.
+- `coll.clm` is in the depfile of `main`, also if `coll.clmi` declares `cell`. A module that includes `coll` and applies nothing depends only on `coll.clmi`.
 
 ### The files that were read are listed by the compilers
 

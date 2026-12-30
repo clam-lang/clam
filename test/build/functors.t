@@ -149,3 +149,142 @@ once, also if several modules apply it:
       ┌─ coll.clm:3:34
     3 │      bool is_same(int n) { return n == n; }
       │                                   ^^^^^^ 
+
+A functor that a `.clmi` declares has its body in the `.clm`, which is then one
+of the files that a module with an application is made of:
+
+  $ cat > coll.clmi <<EOF
+  > module type Step { int step(); }
+  > module type TwiceOf { type Kept; int twice(); }
+  > module twice(by : Step) : TwiceOf;
+  > EOF
+  $ cat > coll.clm <<EOF
+  > module twice(by : Step) {
+  >     type Kept = struct { int n; };
+  >     int twice() { return by::step() * 2; }
+  > }
+  > int unused() { return 1; }
+  > EOF
+  $ cat > other.clmi <<EOF
+  > int four();
+  > EOF
+  $ cat > other.clm <<EOF
+  > module coll = #include "coll";
+  > module one = #include "one";
+  > module own = coll::twice(one);
+  > int four() { return own::twice() * 2; }
+  > EOF
+  $ cat > main.clm <<EOF
+  > module coll = #include "coll";
+  > module one = #include "one";
+  > module other = #include "other";
+  > module a = coll::twice(one);
+  > int main() { return a::twice() + other::four() - 6; }
+  > EOF
+  $ clam build main.clm && ./target/main/main
+  $ build
+  ninja: no work to do.
+  $ clamc main.clm -o main.c --depfile=main.d && cat main.d
+  main.c: \
+    coll.clm \
+    main.clm \
+    other.clmi \
+    one.clm \
+    coll.clmi
+
+A change to the body only changes the second files:
+
+  $ sed 's/\* 2/* 3/' coll.clm > new && mv new coll.clm
+  $ build
+  [1/9] clamc main.clm
+  [2/8] clamc coll.clm
+  [3/7] clamc other.clm
+  [4/6] cc target/main/main-3c4f3b90.functors.c
+  [5/6] cc target/main/other-f4be0e34.functors.c
+  [6/6] link target/main/main
+  $ ./target/main/main
+  [3]
+
+A module that includes it and applies nothing is not made of the `.clm`:
+
+  $ cat > main.clm <<EOF
+  > module coll = #include "coll";
+  > module other = #include "other";
+  > int main() { return other::four() - 6; }
+  > EOF
+  $ clam build main.clm && ./target/main/main
+  $ sed 's/\* 3/* 2/' coll.clm > new && mv new coll.clm
+  $ build
+  [1/6] clamc coll.clm
+  [2/5] clamc other.clm
+  [3/4] cc target/main/other-f4be0e34.functors.c
+  [4/4] link target/main/main
+
+The C of a module has the layout of a hidden type that it uses. Here `main.c`
+has a pointer to a `Kept`, and `other.c` does not:
+
+  $ cat > coll.clmi <<EOF
+  > module type Step { int step(); }
+  > module type TwiceOf { type Kept; Kept* kept(); int twice(Kept* k); }
+  > module twice(by : Step) : TwiceOf;
+  > EOF
+  $ cat > coll.clm <<EOF
+  > int calls = 0;
+  > module twice(by : Step) {
+  >     type Kept = struct { int n; };
+  >     Kept only = {};
+  >     Kept* kept() { return &only; }
+  >     int twice(Kept* k) { calls++; k.n = by::step() * 2; return k.n; }
+  > }
+  > int unused() { return 1; }
+  > EOF
+  $ cat > other.clm <<EOF
+  > module coll = #include "coll";
+  > module one = #include "one";
+  > module own = coll::twice(one);
+  > int four() { return 4; }
+  > EOF
+  $ cat > main.clm <<EOF
+  > module coll = #include "coll";
+  > module one = #include "one";
+  > module other = #include "other";
+  > module a = coll::twice(one);
+  > int main() { return a::twice(a::kept()) + other::four() - 6; }
+  > EOF
+  $ clam build main.clm && ./target/main/main
+
+A function beside the functor is not a part of any application:
+
+  $ sed 's/return 1/return 2/' coll.clm > new && mv new coll.clm
+  $ build
+  [1/9] clamc main.clm
+  [2/7] clamc coll.clm
+  [3/7] clamc other.clm
+  [4/5] cc target/main/coll-e11a2501.c
+  [5/5] link target/main/main
+
+A member that is added to `Kept` changes the C of whoever uses it:
+
+  $ sed 's/{ int n; }/{ long more; int n; }/' coll.clm > new && mv new coll.clm
+  $ build
+  [1/9] clamc main.clm
+  [2/9] clamc coll.clm
+  [3/8] clamc other.clm
+  [4/7] cc target/main/main-3c4f3b90.c
+  [5/7] cc target/main/main-3c4f3b90.functors.c
+  [6/7] cc target/main/other-f4be0e34.functors.c
+  [7/7] link target/main/main
+  $ ./target/main/main
+
+A declaration that is added to the interface makes each user read it again, and
+changes no C but that of `coll.clm`:
+
+  $ echo 'int added();' >> coll.clmi
+  $ echo 'int added() { return 3; }' >> coll.clm
+  $ build
+  [1/9] clamc main.clm
+  [2/7] clamc coll.clm
+  [3/7] clamc other.clm
+  [4/5] cc target/main/coll-e11a2501.c
+  [5/5] link target/main/main
+  $ ./target/main/main

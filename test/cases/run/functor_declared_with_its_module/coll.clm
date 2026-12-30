@@ -1,0 +1,16 @@
+module cell(elem : Ord) {
+    type Key = elem::Key;
+    type Cell = struct { int count; };
+
+    Cell kept = {};
+
+    Cell* cell() { return &kept; }
+
+    int count(Cell* c, Key k) {
+        c.count += 1 + elem::compare(k, k);
+        return c.count;
+    }
+}
+
+module ints = #include "int_ord";
+module made = cell(ints);

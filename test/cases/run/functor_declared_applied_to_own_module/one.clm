@@ -1,0 +1,6 @@
+type Key = struct { int n; };
+type Tag = enum {
+    Low,
+    High,
+};
+int compare(Key a, Key b) { return a.n - b.n; }

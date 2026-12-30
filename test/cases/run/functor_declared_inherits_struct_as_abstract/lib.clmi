@@ -1,0 +1,11 @@
+module type Pointed {
+    type Point = struct { long x; long y; };
+    type Colour = enum { RED, GREEN, BLUE };
+}
+
+module lines(entry : Pointed) : {
+    type Line = struct { entry::Point from; entry::Colour colour; long after; };
+    entry::Point* from(Line* line);
+    void set(Line* line, entry::Colour colour);
+};
+int inside();

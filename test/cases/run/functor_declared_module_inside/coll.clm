@@ -1,0 +1,9 @@
+module counter = #include "counter";
+
+module box(elem : Ord) {
+    type Key = elem::Key;
+    module order = elem;
+    module own = counter;
+
+    Key keep(Key k) { return order::compare(k, k) == 0 ? k : k; }
+}

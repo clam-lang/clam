@@ -1,0 +1,5 @@
+error: `abs` is `extern` in the interface
+    ┌─ main.clm:1:8
+  1 │  module max(elem : Ord) {
+    │         ^^^ not `extern` in this module
+    = help: leave `extern` out of the interface, which allows a C function

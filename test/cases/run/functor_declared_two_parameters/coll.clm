@@ -1,0 +1,22 @@
+module set(order : Ord, code : HashOf<Key = order::Key>) : SetOf<
+    Key = order::Key
+> {
+    type Key = order::Key;
+    type Set = struct { int seen; int size; };
+
+    Set only = {};
+
+    Set* empty() { return &only; }
+
+    bool add(Set* set, Key k) {
+        int bit = 1 << (code::hash(k) & 15);
+        if ((set.seen & bit) != 0 && order::compare(k, k) == 0) {
+            return false;
+        }
+        set.seen |= bit;
+        set.size++;
+        return true;
+    }
+
+    int size(Set* set) { return set.size; }
+}

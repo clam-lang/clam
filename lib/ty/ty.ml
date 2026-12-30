@@ -94,9 +94,12 @@ let qualify ({ access; aliasing } : qualifiers) (slot : slot) =
 let qualifiers ({ ty; access } : slot) = { access; aliasing = aliasing ty }
 
 type substitution = {
+  whole : t -> slot option;
   abstract : Symbol.t -> slot;
   body : Body_id.t -> Body_id.t;
 }
+
+let by_parts _ = None
 
 (* Each arm keeps the access of the slot that it is given. Say [Key] is [int*]
    and the slot is the parameter `const Key* const key`:
@@ -115,8 +118,13 @@ type substitution = {
    An element of an array has the access of the slot that the array is in, so
    the arm for [Array] goes on with [held element] and [array] takes the access
    back. *)
-let rec substitute ({ abstract; body } as substitution) ({ ty; access } : slot)
-    : slot =
+let rec substitute substitution ({ ty; access } as slot : slot) : slot =
+  match substitution.whole ty with
+  | Some instead -> inside access instead
+  | None -> substitute_parts substitution slot
+
+and substitute_parts ({ whole = _; abstract; body } as substitution)
+    ({ ty; access } : slot) : slot =
   let held ty : slot = { ty; access } in
   match ty with
   | Abstract symbol -> inside access (abstract symbol)

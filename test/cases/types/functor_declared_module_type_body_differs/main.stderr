@@ -1,0 +1,10 @@
+error: `p::T` is not defined as in the interface
+    ┌─ main.clm:3:18
+  3 │  module point(p : Narrow) : Narrow {}
+    │                   ^^^^^^ has another definition
+    = note: `y` is `short` in the definition, and `int` in the interface
+error: `T` is not defined as in the interface
+    ┌─ main.clm:3:28
+  3 │  module point(p : Narrow) : Narrow {}
+    │                             ^^^^^^ has another definition
+    = note: `y` is `int` in the interface, and `short` in the definition

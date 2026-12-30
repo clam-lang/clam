@@ -1,0 +1,6 @@
+module two(elem : Ord) {
+    type Key = elem::Key;
+    module inner = elem;
+
+    int both(Key k) { return same::compare(k, k) + inner::compare(k, k) + 1; }
+}

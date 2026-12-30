@@ -1,0 +1,26 @@
+module type Entry {
+    type Key;
+    type Same = Key;
+    type Ref = Key*;
+    type Lines = struct { int from; Key* to; }[2];
+    type Which = enum union {
+        int number;
+        Key* key;
+    };
+    type Either = union { int number; char letter; };
+    module inner : { type Deep = struct { Key* key; }; };
+}
+
+module table(entry : Entry) : {
+    type Item = struct {
+        entry::Key* key;
+        entry::Lines lines;
+        entry::Which which;
+        entry::Either either;
+        entry::inner::Deep deep;
+    };
+    entry::Lines* lines(Item* item);
+    entry::inner::Deep deep(Item* item);
+    entry::Key* key(Item* item);
+};
+int inside();

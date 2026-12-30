@@ -1,0 +1,8 @@
+module coll = #include "coll";
+module stdio = #include "<stdio.h>";
+module a = coll::loud(stdio);
+
+int main() {
+    a::say();
+    return 0;
+}

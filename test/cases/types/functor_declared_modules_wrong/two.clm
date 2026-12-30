@@ -1,0 +1,6 @@
+type T = struct { long a; };
+T value = { 5 };
+
+T* make() { return &value; }
+
+int read(T* t) { return (int)t.a; }

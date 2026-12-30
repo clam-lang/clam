@@ -1,0 +1,8 @@
+error: `Key` does not have the type that the interface declares
+    ┌─ main.clm:1:26
+  1 │  module max(elem : Ord) : MaxOf<Key = int> {
+    │                           ^^^^^^^^^^^^^^^^ expected `Key`, found `int`
+error: `max` does not have the type that the interface declares
+    ┌─ main.clm:1:26
+  1 │  module max(elem : Ord) : MaxOf<Key = int> {
+    │                           ^^^^^^^^^^^^^^^^ expected `Key(Key, Key)`, found `int(int, int)`

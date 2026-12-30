@@ -1,0 +1,7 @@
+module type Any { type Key; }
+
+module max(elem : Any) {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}

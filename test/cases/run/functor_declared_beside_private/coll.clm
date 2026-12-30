@@ -1,0 +1,18 @@
+module one = #include "one";
+
+module min(elem : kit::Ord) : kit::Pick<Key = elem::Key> {
+    type Key = elem::Key;
+
+    Key pick(Key a, Key b) { return elem::compare(a, b) > 0 ? b : a; }
+}
+
+module max(elem : kit::Ord) {
+    type Key = elem::Key;
+
+    Key pick(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}
+
+module high = max(one);
+module lowest = min(one);
+
+int low() { return high::pick(1, 2) * 10 + lowest::pick(1, 2); }

@@ -1,0 +1,29 @@
+module c = #include "<stdio.h>";
+module chars = #include "chars";
+module entry = #include "entry";
+
+module table(
+    a : {
+        type Key;
+        type Value;
+    },
+    b : {
+        type Value;
+        type Key;
+    }
+) {
+    a::Key* key(Pair* p) {
+        b::Key* same = p.key;
+        return p.key;
+    }
+}
+
+module mixed = table(entry, chars);
+
+int inside() {
+    long small = 7;
+    mixed::Pair p = { &small, 2 };
+    long* wide = mixed::key(&p);
+    c::printf(c"%ld\n", *wide);
+    return 0;
+}

@@ -1,0 +1,10 @@
+module type IntEntry {
+    type Key;
+    type Value = long;
+}
+
+module table(entry : IntEntry) : {
+    type Pair = struct { entry::Value value; int after; };
+    long get(Pair* p);
+};
+int inside();

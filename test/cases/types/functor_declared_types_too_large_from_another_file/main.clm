@@ -1,0 +1,11 @@
+module bytes = #include "bytes";
+module coll = #include "coll";
+module user = #include "user";
+
+// Its own application is reported here, and that of `user.clm` there.
+module b = coll::in_code(bytes);
+
+int main() {
+    user::a::Cell*? none = nullptr;
+    return none == nullptr ? b::count() : 1;
+}

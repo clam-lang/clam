@@ -1,0 +1,17 @@
+module c = #include "<stdio.h>";
+module only_key = #include "only_key";
+module entry = #include "entry";
+
+module table(e : { type Value; }) {
+    long get(Pair* p) { return p.value; }
+}
+
+module narrow = table(only_key);
+module wide = table(entry);
+
+int inside() {
+    narrow::Pair n = { 6000000000, 2 };
+    wide::Pair w = { 5000000000, 3 };
+    c::printf(c"%ld %ld\n", narrow::get(&n), wide::get(&w));
+    return n.after + w.after;
+}

@@ -1,0 +1,15 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module ints = coll::max(int_ord);
+module longs = coll::max(long_ord);
+
+int main() {
+    if (ints::max(1, 2) != 2 || ints::max(4, 3) != 4) {
+        return 1;
+    }
+    if (longs::max(1, 2) != 2) {
+        return 2;
+    }
+    return ints::calls() + longs::calls() - 23 - 13;
+}

@@ -1,0 +1,9 @@
+module coll = #include "coll";
+
+module type UserOf {
+    type Cell;
+    Cell* get();
+}
+
+module s : coll::Ord<Key = int>;
+module u : UserOf;

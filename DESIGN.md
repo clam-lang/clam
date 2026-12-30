@@ -930,7 +930,238 @@ module int_max = coll::max(int_ord);
 int main() { return int_max::max(2, 3) - 3; }
 ```
 
-The definition need not repeat the module type, as the interface has said what it is. `MaxOf` leaves `Key` open, so the body defines it. The module type is required in the `.clmi`: without it, users would know that there is a `max`, and not what is in it.
+The definition need not have a module type, as the interface says what users see. `MaxOf` leaves `Key` open, so the body defines it. The module type is required in the `.clmi`: without it, users would know that there is a `max`, and not what is in it.
+
+A parameter can have another name, as in OCaml, since nobody outside uses it. It can also ask for less than the interface says:
+
+```c
+// less.clmi
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Second {
+    type Key;
+    Key second(Key a, Key b);
+}
+
+module second(elem : Ord) : Second<Key = elem::Key>;
+```
+```c
+// less.clm
+module type HasKey {
+    type Key;
+}
+
+module second(e : HasKey) {
+    type Key = e::Key;
+    Key second(Key a, Key b) { return b; }
+}
+```
+
+Whoever applies `second` gives it an `Ord`, and an `Ord` has all that a `HasKey` has. The body can use only what its own parameter asks for, so `e::compare` is an error in it.
+
+To ask for more is an error, as `coll::max` below can be applied to a module that has no `compare`:
+
+```c
+// more.clmi
+module type HasKey {
+    type Key;
+}
+
+module type MaxOf {
+    type Key;
+    Key max(Key a, Key b);
+}
+
+module max(elem : HasKey) : MaxOf<Key = elem::Key>;
+```
+```c
+// more.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module max(e : Ord) {
+    type Key = e::Key;
+    Key max(Key a, Key b) { return e::compare(a, b) > 0 ? a : b; }
+}
+```
+
+```
+error: parameter `e` asks for something that the interface does not declare
+    ┌─ more.clm:6:16
+  6 │  module max(e : Ord) {
+    │                 ^^^ not every argument has this
+    = note: `compare` is not in the interface
+```
+
+This is OCaml's rule for both, and what matching a module with its module type is everywhere: it can have more, and not less. The alternative was to ask for the same module type, so that a header means one thing in both files. It would forbid programs in which nothing can go wrong, such as a file that writes down what it really needs.
+
+The body inherits what the module type in the interface defines, as for every `.clmi`. So a parameter has to ask for what that is made of:
+
+```c
+// table.clmi
+module type Entry {
+    type Key;
+    type Value;
+}
+
+module table(entry : Entry) : {
+    type Pair = struct { entry::Key* key; entry::Value* value; };
+    int size();
+};
+```
+```c
+// table.clm
+module table(e : { type Key; }) {
+    int size() { return 0; }
+}
+```
+
+```
+error: parameter `e` does not ask for `Value`, which the body needs
+    ┌─ table.clm:1:18
+  1 │  module table(e : { type Key; }) {
+    │                   ^^^^^^^^^^^^^ does not have the `Value` of the interface
+    = note: the body inherits `Pair`, which the interface defines with `entry::Value`
+```
+
+In OCaml the body writes `Pair` again, and that is an error too, as there is no `E.value`.
+
+A struct, a union, an enum or an enum union that the interface's parameter defines is, in the body, what the definition's parameter has under that name. There it can be abstract:
+
+```c
+// line.clmi
+module type Pointed {
+    type Point = struct { long x; long y; };
+}
+
+module lines(entry : Pointed) : {
+    type Line = struct { entry::Point from; entry::Point to; };
+    entry::Point* start(Line* line);
+};
+```
+```c
+// line.clm
+module lines(e : { type Point; }) {
+    e::Point* start(Line* line) { return &line.from; }
+}
+```
+
+The `Line` of the body has two members of the type `e::Point`. `line.from.x` is an error in it, as `e` does not say what is in a `Point`. This is OCaml's rule, where the body writes `type line = { from : E.point; to_ : E.point }`. The alternative was to give the body the struct of the interface. But `line.clm` can apply `lines` to a module with any `Point`, as `e` asks for no more, and its `Line` would then not have the `Point` of the argument.
+
+What is inherited differs from what OCaml's body can write in two ways. Both come from a type in Clam being what it stands for, and not the name that was written, as with a `typedef` in C.
+
+**A type that the interface's parameter gives as another can be left out in the definition.** `entry::Value` is only a name for `long` here:
+
+```c
+// table.clmi
+module type LongEntry {
+    type Key;
+    type Value = long;
+}
+
+module table(entry : LongEntry) : {
+    type Pair = struct { entry::Value value; int after; };
+    long get(Pair* pair);
+};
+```
+```c
+// table.clm
+module table(e : { type Key; }) {
+    long get(Pair* pair) { return pair.value; }
+}
+```
+
+This is right, and `value` is a `long` also in an application in `table.clm` to a module with another `Value`. In OCaml the body has to write `Pair`, and there is no `E.value` for it. It could write `int64`, which is what Clam's body inherits.
+
+**A type that the interface's parameter says is another one is that one.** `second::Key` is `first::Key` in the interface, but `b` does not say so:
+
+```c
+// pairs.clmi
+module type HasKey {
+    type Key;
+}
+
+module pairs(first : HasKey, second : { type Key = first::Key; }) : {
+    type Pair = struct { second::Key* key; int after; };
+    first::Key* key(Pair* pair);
+};
+```
+```c
+// pairs.clm
+module pairs(a : { type Key; }, b : { type Key; }) {
+    a::Key* key(Pair* pair) {
+        b::Key* same = pair.key;
+        return pair.key;
+    }
+}
+```
+
+```
+error: mismatched types
+    ┌─ pairs.clm:3:24
+  3 │          b::Key* same = pair.key;
+    │                         ^^^^^^^^ expected `pairs::b::Key*`, found `pairs::a::Key*`
+```
+
+`a::Key` and `b::Key` cannot be one type in this body: `pairs.clm` can apply `pairs` to two modules with different keys, as `b` allows it. So `key` has to be a pointer to one of the two, and `return pair.key;` is right only with `a::Key`. With `b : { type Key = a::Key; }`, as in the interface, they are one type and both lines are right. In OCaml the body writes `Pair` and picks one itself.
+
+The definition can have a module type of its own, and it need not be the one of the interface. The body is checked against its own module type, and the result against the one of the interface. So it can show more than users see, or define a type that is abstract for them.
+
+**The file that defines a functor sees what its definition shows.** That is its own module type or, without one, everything in the body. Every other file sees what the interface says:
+
+```c
+// inside.clmi
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Cell;
+    Cell* only();
+}
+
+module cell(elem : Ord) : CellOf;
+int count();
+```
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+```c
+// inside.clm
+module int_ord = #include "int_ord";
+
+module cell(elem : Ord) {
+    type Cell = struct { int count; };
+    Cell the_only = { 3 };
+    Cell* only() { return &the_only; }
+}
+
+module mine = cell(int_ord);
+
+int count() { return mine::only().count + mine::the_only.count; }
+```
+```c
+// main.clm
+module inside = #include "inside";
+module int_ord = #include "int_ord";
+module a = inside::cell(int_ord);
+
+int main() { return inside::count() - 6; }     // `a::only().count` is an error here
+```
+
+It is the same as for the rest of a `.clmi`: `type Cell;` there hides from the users what is in a `Cell`, and not from the `.clm`. OCaml does the same, as an `.ml` does not see the module types in its `.mli`.
+
+`cell(int_ord)::Cell` is still one type in the whole program. If a third file has `module a = inside::cell(int_ord);` and `inside.clm` includes it, then `a::Cell` is `mine::Cell` in `inside.clm`, and its `count` can be read there.
+
+The alternative was to give an application in the `.clm` the module type of the interface too, so that writing it or leaving it out means the same. But then a functor would hide something from the file that it is written in, which nothing else does.
 
 #### A module that a `.clmi` declares by its module type
 

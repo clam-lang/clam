@@ -1,0 +1,4 @@
+error: functor `max` has 2 parameters but its declaration in the interface has 1
+    ┌─ main.clm:1:8
+  1 │  module max(elem : Ord, more : Ord) {
+    │         ^^^ expected 1 parameter, found 2

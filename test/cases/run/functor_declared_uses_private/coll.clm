@@ -1,0 +1,22 @@
+type Counter = struct { int calls; };
+
+Counter all = {};
+
+int next(Counter* c) {
+    c.calls++;
+    return c.calls;
+}
+
+module max(elem : Ord) {
+    type Key = elem::Key;
+
+    Counter own = {};
+
+    int calls() { return own.calls * 10 + all.calls; }
+
+    Key max(Key a, Key b) {
+        next(&all);
+        next(&own);
+        return elem::compare(a, b) > 0 ? a : b;
+    }
+}

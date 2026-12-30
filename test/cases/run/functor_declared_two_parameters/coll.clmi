@@ -1,0 +1,19 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type HashOf {
+    type Key;
+    int hash(Key k);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* empty();
+    bool add(Set* set, Key k);
+    int size(Set* set);
+}
+
+module set(ord : Ord, hash : HashOf<Key = ord::Key>) : SetOf<Key = ord::Key>;

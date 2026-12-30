@@ -1,0 +1,5 @@
+module main = #include "main";
+module int_ord = #include "int_ord";
+module b = main::max(int_ord);
+
+int f() { return b::max(3, 2); }

@@ -1,0 +1,4 @@
+module kit = #include "kit";
+
+module max(elem : kit::Ord) : kit::Pick<Key = elem::Key>;
+int low();

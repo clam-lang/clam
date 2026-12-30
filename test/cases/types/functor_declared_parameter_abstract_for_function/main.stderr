@@ -1,0 +1,5 @@
+error: a function type cannot be the abstract type `a::F`
+    ┌─ main.clm:1:18
+  1 │  module apply(a : { type F; }) {
+    │                   ^^^^^^^^^^^ its `a::F` is `int(int)`
+    = help: write `type F = int(int);` in the definition, or make it a pointer in the interface: `int(int)*`

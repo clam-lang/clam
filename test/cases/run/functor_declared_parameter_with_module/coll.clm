@@ -1,0 +1,7 @@
+module best(two : Pair) : Best<Key = two::right::Key> {
+    type Key = two::right::Key;
+
+    Key best(Key a, Key b) {
+        return two::left::compare(a, b) > 0 ? two::pick(a, b) : two::pick(b, a);
+    }
+}

@@ -1,0 +1,11 @@
+module coll = #include "coll";
+module e = #include "e";
+module a = coll::r(e);
+
+int get(e::K* k) { return k.n; }
+
+int main() {
+    e::K k = { 5 };
+    a::U u = a::wrap(&k);
+    return a::apply(&get, &k) - 5;
+}

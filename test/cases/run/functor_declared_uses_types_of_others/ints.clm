@@ -1,0 +1,8 @@
+module geo = #include "geo";
+
+type T = int;
+
+geo::Point at(T* t) {
+    geo::Point p = { *t };
+    return p;
+}

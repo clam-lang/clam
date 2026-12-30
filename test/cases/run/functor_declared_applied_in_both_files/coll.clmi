@@ -1,0 +1,18 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Kind;
+    type Pair = struct { Cell* first; Key* second; };
+    Cell* only();
+    Kind kind();
+    Pair pair(Key* key);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+
+int total();

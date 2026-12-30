@@ -1,0 +1,21 @@
+module x = #include "x";
+module b = #include "b";
+
+module f(s : t::Step) {
+    type State = struct { int runs; };
+    State st = { 0 };
+
+    State* state() { return &st; }
+
+    int run(t::Token tok) {
+        st.runs++;
+        return s::mark(tok).m + st.runs;
+    }
+}
+
+module mine = b::g(x);
+
+int a_total() {
+    t::Token tok = { 3 };
+    return mine::walk(tok);
+}

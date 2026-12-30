@@ -1,0 +1,14 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell* only();
+    int get(Cell* cell);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+module mine : CellOf<Key = int>;

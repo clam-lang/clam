@@ -1,0 +1,13 @@
+module type Entry {
+    type Key;
+    type Value;
+}
+
+module table(entry : Entry) : {
+    type Pair = struct { entry::Key key; entry::Value value; };
+    type Table;
+    Table* only();
+    void put(Table* table, Pair pair);
+    long sum(Table* table);
+};
+long inside();

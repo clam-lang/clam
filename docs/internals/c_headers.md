@@ -505,6 +505,8 @@ It is a part of the `C_include.entity`, so it goes with the name through every p
 2. `Check`: a name in the body of a functor.
 3. `check_static_state_of_instances` in the driver: what the code of an application uses once `Mono` is done. If `lib.clmi` has `module s : Counts;`, only `Mono` finds out that `lib::s::counter` is one of a header. A functor that uses the variable is reported once, at its first application.
 
+If `coll.clmi` declares the functor and `coll.clm` has its body, the first needs only `coll.clmi`. The second is reported in `coll.clm`, once, also when the body is read for an application in another file.
+
 The first is an error also if the body does not use the variable, and the third is not. To make them the same, `Mono` would have to read `lib.clm` for each variable of an argument, also for those that no code needs.
 
 The copies of `limit` have one value and two addresses, so `&h::limit` in a functor is not `&h::limit` in the module. C has that between two files too, and it is accepted.

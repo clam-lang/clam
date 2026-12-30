@@ -1,0 +1,23 @@
+module f(
+    a : {
+        type Value = long;
+        type Point;
+        module inner : {
+            type T;
+            int size(T* t);
+        };
+    },
+    b : {
+        type Key = int;
+        type Value = long;
+        type Point = struct { long x; long y; };
+        module inner : { type T = int; };
+        int rank(Value* v);
+    }
+) : {
+    type Pair = struct { b::Point* m0; b::Value* m1; };
+    type Cell;
+    int f0(Pair* p0, Pair* p1);
+    int f1(a::Point* p0);
+    int f2(Pair* p0);
+};

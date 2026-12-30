@@ -1,0 +1,26 @@
+module int_ord = #include "int_ord";
+
+module max(e : Ord) {
+    type Key = e::Key;
+    type Held = struct { int last; };
+
+    int calls = 0;
+    Held kept = {};
+
+    e::Key max(Key a, Key b) {
+        calls++;
+        kept.last = e::compare(a, b);
+        return kept.last > 0 ? a : b;
+    }
+
+    Held* held() { return &kept; }
+
+    Pair pair(Key* a, Key* b) {
+        Pair both = { .low = a, .high = b };
+        return both;
+    }
+}
+
+module mine = max(int_ord);
+
+int in_coll() { return mine::max(20, 10) + mine::calls; }

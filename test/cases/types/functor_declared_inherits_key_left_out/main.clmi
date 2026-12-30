@@ -1,0 +1,14 @@
+module f(
+    a : {
+        type Key = int;
+        type Value;
+        type Point;
+        int compare(Key* a, Key* b);
+        int rank(Value* v);
+    }
+) : {
+    type Pair = struct { a::Key* m0; a::Value* m1; };
+    type Cell;
+    int f0(a::Value* p0, Cell* p1);
+    int f1(a::Value* p0, Pair* p1);
+};

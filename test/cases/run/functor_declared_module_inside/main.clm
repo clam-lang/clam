@@ -1,0 +1,14 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::box(int_ord);
+module again = coll::box(a::order);
+
+int main() {
+    if (a::own::read(a::own::it()) != 5) {
+        return 1;
+    }
+    if (again::own::read(again::own::it()) != 6) {
+        return 2;
+    }
+    return a::order::compare(4, 3) + a::keep(2) + again::keep(1) - 4;
+}

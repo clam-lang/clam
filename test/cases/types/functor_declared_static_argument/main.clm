@@ -1,0 +1,6 @@
+module h = #include "state.h";
+module coll = #include "coll";
+
+// The interface says enough for these, also for the one that is not used.
+module a1 = coll::bump(h);
+module a2 = coll::unused(h);

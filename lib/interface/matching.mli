@@ -59,13 +59,15 @@ val run :
     its own. *)
 
 val arguments :
+  compared_with:Mismatch.compared_with ->
   known ->
   Modules.argument list ->
   Interface_intf.Types.names * Source.Diagnostic.t list
-(** [arguments known arguments] compares each argument of a functor with the
-    module type of its parameter. It gives what each name of the parameters is
-    in the arguments, and the errors for those that differ. A module type can
-    use the parameters before it:
+(** [arguments ~compared_with known arguments] compares each argument of a
+    functor with the module type of its parameter, which is an [Implementation].
+    It gives what each name of the parameters is in the arguments, and the
+    errors for those that differ. A module type can use the parameters before
+    it:
 
     {v
     module type Any {
@@ -78,7 +80,10 @@ val arguments :
     The `Key` of [text_ord] has to be that of [int_ord], which is an `int`. If
     it is not, the error is at [text_ord]:
 
-    {v error: `Key` does not have the type that the module type gives it v} *)
+    {v error: `Key` does not have the type that the module type gives it v}
+
+    For the definition of a functor that the `.clmi` declares, the arguments are
+    the parameters there, and [compared_with] is a [Parameter]. *)
 
 val given_types :
   known ->
@@ -96,3 +101,27 @@ val given_types :
     [pairs] is `Shape` with `Same`, as {!Modules.pair_with} gives it. The result
     is what each struct and enum of `Shape` is in `Same`, and an error at [at]
     for each type that is given and is not the same. *)
+
+val functor_definition :
+  known ->
+  parameters:Interface_intf.Types.names ->
+  Modules.functor_definition ->
+  Interface_intf.Types.names * Source.Diagnostic.t list
+(** [functor_definition known ~parameters definition] compares what the
+    definition of a functor shows with what the `.clmi` declares that the
+    functor makes. [parameters] is what {!arguments} gave for the parameters of
+    the definition.
+
+    {v
+    // coll.clmi
+    module cell(elem : Ord) : { elem::Key* find(); };
+
+    // coll.clm
+    module cell(e : Any) {
+        e::Key* find() { ... }
+    }
+    v}
+
+    The type of `find` is right, as `e::Key` is `elem::Key`. The names in the
+    result are those of the `.clmi`, each with what it is in the definition, in
+    the words of that: `e::Key`, and not `elem::Key`. *)

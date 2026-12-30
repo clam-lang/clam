@@ -1,0 +1,9 @@
+module lib = #include "lib";
+
+module type Any { type Key; }
+
+module type Steps { int step(); }
+
+module bump(by : lib::Counts) : Steps;
+module through_lib(elem : Any) : Steps;
+module unused(by : lib::Counts) : Steps;

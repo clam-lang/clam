@@ -1,0 +1,2 @@
+module impl = #include "impl";
+module max = impl::max;

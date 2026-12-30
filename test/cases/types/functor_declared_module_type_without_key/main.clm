@@ -1,0 +1,5 @@
+module max(elem : Ord) : MaxOf {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}

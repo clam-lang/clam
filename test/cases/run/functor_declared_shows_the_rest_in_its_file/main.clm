@@ -1,0 +1,7 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+
+int main() {
+    stdio::printf(c"%d\n", coll::used());
+    return 0;
+}

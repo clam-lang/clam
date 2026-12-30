@@ -1,0 +1,6 @@
+module type Any { type Key; }
+
+module type Steps { int step(); }
+
+module own(elem : Any) : Steps;
+module good(elem : Any) : Steps;

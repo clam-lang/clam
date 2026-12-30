@@ -1,0 +1,13 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module ints = coll::list(int_ord);
+
+int main() {
+    stdio::printf(
+        c"%d %d\n",
+        coll::size(coll::first()),
+        ints::size(ints::first())
+    );
+    return 0;
+}

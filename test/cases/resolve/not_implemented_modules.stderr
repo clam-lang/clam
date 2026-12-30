@@ -5,7 +5,7 @@ error: nested modules are not implemented yet
   3 │ │  }
     │ ╰──^ 
   4 │    module type S {
-error: functors without a body are not implemented yet
+error: functors in a module type are not implemented yet
     ┌─ not_implemented_modules.clm:6:5
   6 │      module g(p : S) : S;
     │      ^^^^^^^^^^^^^^^^^^^^ 

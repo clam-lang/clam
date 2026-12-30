@@ -33,24 +33,24 @@ let is_in_ascription decl token =
 let names_in_functor file decl token =
   Modules.written_functor decl file
   |> Option.and_then
-       (fun ({ parameters; seen_by_ascription; names; _ } : Modules.functor_) ->
+       (fun ({ parameters; seen_by_ascription; body; _ } : Modules.functor_) ->
          let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
            if is_in syntax token then Some seen else None
          in
-         match
-           (List.find_map of_parameter parameters, Module_decl.form decl)
-         with
+         let is_in_body =
+           match Module_decl.form decl with
+           | Some (Functor_with_body { body; _ }) -> is_in body token
+           | Some
+               ( Functor_declared _ | Module_with_body _ | Module_bound _
+               | Module_declared )
+           | None ->
+               false
+         in
+         match (List.find_map of_parameter parameters, body) with
          | Some seen, _ -> Some seen
-         | None, Some (Functor_with_body { body; _ }) when is_in body token ->
-             Some names
-         | None, Some (Functor_with_body _) when is_in_ascription decl token ->
-             Some seen_by_ascription
-         | ( None,
-             ( Some
-                 ( Functor_with_body _ | Functor_declared _ | Module_with_body _
-                 | Module_bound _ | Module_declared )
-             | None ) ) ->
-             None)
+         | None, Some { names; _ } when is_in_body -> Some names
+         | None, _ when is_in_ascription decl token -> Some seen_by_ascription
+         | None, _ -> None)
 
 (* The names that the token sees: those of the file, or of the functor that it
    is written in.

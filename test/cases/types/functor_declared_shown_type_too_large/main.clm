@@ -1,0 +1,7 @@
+module bytes = #include "bytes";
+module coll = #include "coll";
+
+// `coll.clmi` says what this type is, so the code is not looked at.
+module a1 = coll::shown(bytes);
+module a2 = coll::shown(bytes);
+module a3 = coll::in_code(bytes);

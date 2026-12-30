@@ -1,0 +1,8 @@
+module table(
+    e : {
+        type Point = struct { int x; };
+        int more();
+    }
+) {
+    int size() { return 0; }
+}

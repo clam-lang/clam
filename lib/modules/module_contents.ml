@@ -80,7 +80,7 @@ let written_body node m =
   | Some (Body contents, _) -> Some contents
   | Some
       ( ( Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-        | Parameter _ | Functor_body _ | Applied_functor _ ),
+        | Parameter _ | Functor_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -90,7 +90,7 @@ let written_refinement node m =
   | Some (Refined { base; result }, at) -> Some { base; result; at }
   | Some
       ( ( Body _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-        | Parameter _ | Functor_body _ | Applied_functor _ ),
+        | Parameter _ | Functor_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -103,7 +103,7 @@ let written_module_with_type decl m : module_with_type option =
       Some (Named_parameter { parameter; result; at })
   | Some (Declared { base; result }, at) -> Some (Declared { base; result; at })
   | Some
-      ( ( Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _
+      ( ( Body _ | Refined _ | Defined _ | Parameter _ | Functor_header _
         | Applied_functor _ ),
         _ )
   | None ->
@@ -119,7 +119,7 @@ let written_definition decl m =
       Some { declared; implementation; at }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
-        | Parameter _ | Functor_body _ | Applied_functor _ ),
+        | Parameter _ | Functor_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -135,17 +135,28 @@ let parameter m syntax =
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
-        | Defined _ | Functor_body _ | Applied_functor _ ),
+        | Defined _ | Functor_header _ | Applied_functor _ ),
         _ )
   | None ->
       None
 
+let functor_parts decl =
+  match Module_decl.form decl with
+  | Some (Functor_with_body { params; body }) -> (params, Some body)
+  | Some (Functor_declared params) -> (params, None)
+  | Some (Module_with_body _ | Module_bound _ | Module_declared) | None ->
+      failwith "a functor that is not declared as one"
+
 let written_functor decl m =
-  match (Module_decl.form decl, written_at (span decl) m) with
-  | ( Some (Functor_with_body { params; body }),
-      Some (Functor_body { functor_id; parameters; contents; ascription }, _) )
-    ->
+  match written_at (span decl) m with
+  | Some
+      ( Functor_header { functor_id; parameters; contents; ascription; defines },
+        _ ) ->
+      let params, body = functor_parts decl in
       let around = within ~around:m parameters in
+      let with_contents contents body =
+        { names = within ~around contents; decls = Module_body.decls body }
+      in
       Some
         {
           functor_id;
@@ -153,20 +164,29 @@ let written_functor decl m =
           parameters = List.filter_map (parameter m) params;
           ascription;
           seen_by_ascription = around;
-          names = within ~around contents;
-          decls = Module_body.decls body;
+          body =
+            Option.and_then
+              (fun contents -> Option.map (with_contents contents) body)
+              contents;
+          defines;
         }
-  | ( Some
-        ( Functor_with_body _ | Functor_declared _ | Module_with_body _
-        | Module_bound _ | Module_declared ),
-      _ )
-  | None, _ ->
+  | Some
+      ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
+        | Defined _ | Parameter _ | Applied_functor _ ),
+        _ )
+  | None ->
       None
 
 let entities m =
   Names.bindings m.entities
   |> List.filter_map (function
     | _, Known entity -> Some entity
+    | _, (Unknown | Not_implemented _) -> None)
+
+let known_module_types m =
+  Names.bindings m.module_types
+  |> List.filter_map (function
+    | name, Known module_type -> Some (name, module_type)
     | _, (Unknown | Not_implemented _) -> None)
 
 let rec nested_pairs path declared other =
@@ -226,7 +246,7 @@ let applied_functor : written -> application option = function
       | Instance { applied = None; _ } | Of_file | Written_in _ ->
           failwith "an application whose result is of none")
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-  | Parameter _ | Functor_body _ ->
+  | Parameter _ | Functor_header _ ->
       None
 
 let written_application node m =

@@ -684,6 +684,51 @@ error: `count` does not have the type that the module type gives it
 
 This one is from `test/cases/types/functor_with_module_type_mistakes`.
 
+### A user's application is the definition's in the `.clm`
+
+```c
+// coll.clmi
+module type CellOf { type Cell; Cell* only(); }
+module cell(elem : { type Key; }) : CellOf;
+```
+```c
+// user.clm
+module coll = #include "coll";
+module int_key = #include "int_key";
+module a = coll::cell(int_key);
+```
+```c
+// coll.clm
+module user = #include "user";
+module int_key = #include "int_key";
+module cell(e : { type Key; }) {
+    type Cell = struct { int count; };
+    Cell the_only = {};
+    Cell* only() { return &the_only; }
+}
+module b = cell(int_key);
+int count(b::Cell* cell) { return cell.count + user::a::only().count; }
+```
+
+If the `.clmi` declares a functor and the `.clm` defines it, there is one more thing to compare and one to translate.
+
+- **Compare** (`check_functor`). `elem` has to be right as an argument for `e` (`Matching.arguments`). Then the types of the definition, with `elem` for `e`, are compared with the declared ones (`Matching.functor_definition`). [Inherited_parts](../../lib/interface/inherited_parts.mli) looks for a type of `elem` that the body inherits something with, and that `e` has not.
+- **Translate** ([Defined_functors](../../lib/interface/defined_functors.mli)). `user.clm` was read with `coll.clmi` alone, so there `user::a::Cell` is the abstract `Cell` of `cell(int_key)`. In `coll.clm` it becomes the struct, and so it is `b::Cell`. That is done where any type of an included file is read, as for a module that the `.clmi` declares with `module s : S;`.
+
+The body also inherits types that name something of `elem`, and there they need what `e` has. An abstract `elem::Key` becomes `e::Key`. But `e` can have an abstract type where `elem` has a struct, so not only the parts of a type are replaced. [Parameter_types](../../lib/interface/parameter_types.mli) also finds a name that stands for a whole type:
+
+| The parameter `elem` | The parameter `e` | `elem::T*` in what is inherited |
+|---|---|---|
+| `type T;` | `type T;` | `e::T*` |
+| `type T = struct { int x; };` | `type T;` | `e::T*`, abstract in the body |
+| `type T = struct { int x; };` | the same | a pointer to the struct of `e` |
+| `type T = struct { int x; }[2];` | `type T;` | `e::T*`, as the struct alone has no name |
+| `type T = long;` | anything, or no `T` | `long*`, as nothing in the type is of `elem` |
+
+An application then puts the type of its argument for `e::T`, as for any other type in the body. The other way was to keep the struct of `elem` in the body. Then `cell(int_key)` would have one member type in `coll.clm` and another in `user.clm`, though it is one type.
+
+The struct of `user::a` is made in `coll.clm` only to know its members. If it is too large, that is an error of `user.clm`, at its application (`Elaborate.checked_in`).
+
 ### An argument is compared with its parameter
 
 `Matching.arguments` does this in order, as the module type of a parameter can use those before it. In `module two(a : Ord, b : Ord<Key = a::Key>)`, the `Key` of `b` has to be an `int` once `a` is `int_ord`:

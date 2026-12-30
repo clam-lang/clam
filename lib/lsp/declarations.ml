@@ -58,8 +58,12 @@ and in_functor file decl =
     in_module_type file (Functor_param.module_type syntax)
   in
   match Modules.written_functor decl file with
-  | Some { parameters; names; decls; _ } ->
-      List.concat_map in_parameter parameters @ declared file names decls
+  | Some { parameters; body; _ } ->
+      let in_body ({ names; decls } : Modules.functor_body) =
+        declared file names decls
+      in
+      List.concat_map in_parameter parameters
+      @ Option.fold ~none:[] ~some:in_body body
   | None -> []
 
 let in_file (file : Driver.file) =

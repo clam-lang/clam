@@ -1,0 +1,3 @@
+error: cannot find `coll.clm`
+    = in main.clm
+    = note: `coll.clmi` declares a module or a functor by its module type, and only `coll.clm` says what it is

@@ -1,0 +1,7 @@
+module int_ord = #include "int_ord";
+module user = #include "user";
+module mine = coll::cell(int_ord);
+module s = int_ord;
+module u = user;
+
+int same() { return mine::cell() == user::get() ? 0 : 1; }

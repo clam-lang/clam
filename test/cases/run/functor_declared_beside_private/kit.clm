@@ -1,0 +1,9 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Pick {
+    type Key;
+    Key pick(Key a, Key b);
+}

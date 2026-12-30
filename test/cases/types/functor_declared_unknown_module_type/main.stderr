@@ -1,0 +1,8 @@
+error: cannot find module type `Missing` in this scope
+    ┌─ main.clmi:11:19
+ 11 │  module max(elem : Missing) : MaxOf;
+    │                    ^^^^^^^ not found in this scope
+error: cannot find module type `Missing` in this scope
+    ┌─ main.clmi:12:26
+ 12 │  module min(elem : Ord) : Missing;
+    │                           ^^^^^^^ not found in this scope

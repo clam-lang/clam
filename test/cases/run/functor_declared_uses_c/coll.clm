@@ -1,0 +1,11 @@
+module io = #include "<stdio.h>";
+
+extern int abs(int n);
+
+module max(elem : Ord) {
+    type Key = elem::Key;
+
+    void show(Key a) { io::printf(c"%d\n", abs(elem::compare(a, a))); }
+
+    Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}

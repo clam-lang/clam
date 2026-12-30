@@ -1,0 +1,11 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module down = coll::reverse(int_ord);
+module up = coll::reverse(down);
+
+int main() {
+    if (up::compare(5, 3) != 2 || down::compare(5, 3) != -2) {
+        return 1;
+    }
+    return up::read(up::count()) * 10 + down::read(down::count()) - 12;
+}

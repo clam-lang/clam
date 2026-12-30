@@ -1,0 +1,6 @@
+module log = #include "log";
+
+Item item() {
+    Item item = { .n = log::only.lines };
+    return item;
+}

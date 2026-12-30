@@ -1,0 +1,18 @@
+module int_ord = #include "int_ord";
+
+module max(
+    elem : {
+        type Key;
+        bool other(Key a);
+    }
+) {
+    type Key = elem::Key;
+
+    Key max(Key a, Key b) { return elem::other(a) ? a : b; }
+}
+
+module late = max(int_ord);
+
+int f() { return late::max(1, 2); }
+
+int g() { return late::missing; }

@@ -69,21 +69,30 @@ and of_module_type (file : Driver.file) = function
   | Some (Mt_path _ | Mt_error _) | None -> []
 
 and of_functor (file : Driver.file) decl =
-  let of_parameter ({ syntax; module_type; seen = _ } : Modules.parameter) =
+  let of_parameter ({ syntax; module_type; _ } : Modules.parameter) =
     of_module_type file (Functor_param.module_type syntax)
     @ with_modules_inside file (Functor_param.name syntax) module_type
   in
-  let of_ascription
-      ({ base; inherited; result; at } : Modules.functor_ascription) =
-    inherited :: Option.to_list result
-    |> List.concat_map (fun result ->
-        with_modules_inside file None { base; result; at })
+  let of_ascription (ascription : Modules.functor_ascription) =
+    let instances base at =
+      List.concat_map (fun result ->
+          with_modules_inside file None { base; result; at })
+    in
+    match ascription with
+    | Without_body { base; result; at } -> instances base at [ result ]
+    | With_body { base; inherited; result; at } ->
+        instances base at (inherited :: Option.to_list result)
+    | Of_interface { declared; inherited; arguments = _; at } ->
+        instances declared at [ inherited ]
   in
   match Modules.written_functor decl file.names with
-  | Some { parameters; ascription; decls; _ } ->
+  | Some { parameters; ascription; body; _ } ->
+      let of_body ({ decls; _ } : Modules.functor_body) =
+        List.concat_map (of_decl file) decls
+      in
       List.concat_map of_parameter parameters
       @ Option.fold ~none:[] ~some:of_ascription ascription
-      @ List.concat_map (of_decl file) decls
+      @ Option.fold ~none:[] ~some:of_body body
   | None -> []
 
 let in_files files =

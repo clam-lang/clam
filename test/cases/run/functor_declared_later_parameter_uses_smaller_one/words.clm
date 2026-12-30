@@ -1,0 +1,7 @@
+type Key = int;
+type Hash = struct { long bits; };
+
+Hash hash(Key key) {
+    Hash result = { key * 3 };
+    return result;
+}

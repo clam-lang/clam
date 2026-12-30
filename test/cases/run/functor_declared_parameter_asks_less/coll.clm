@@ -1,0 +1,18 @@
+module only_key = #include "only_key";
+
+module type Any { type Key; }
+
+module second(e : Any) {
+    type Key = e::Key;
+
+    int calls = 0;
+
+    Key second(Key a, Key b) {
+        calls++;
+        return b;
+    }
+}
+
+module here = second(only_key);
+
+int second_here() { return (int)here::second(1, 7) * 10 + here::calls; }

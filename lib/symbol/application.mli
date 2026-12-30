@@ -30,7 +30,10 @@
 
 type functor_ = {
   module_id : Module_id.t;
-  start : int;  (** the offset of its declaration in the `.clm` of the module *)
+  origin : Origin.t;
+      (** the file with its declaration. For one that the `.clmi` declares, it
+          is the `.clmi`, also where the `.clm` defines it. *)
+  start : int;  (** the offset of its declaration in that file *)
   name : string;  (** for messages *)
 }
 (** Which functor. `module g = cell;` is another name for the same one. *)
@@ -63,8 +66,12 @@ and segment =
   | Name of string  (** `sealed` *)
   | Applied of t  (** `cell(int_ord)` *)
 
-val compare_functors : functor_ -> functor_ -> int
 val equal_functors : functor_ -> functor_ -> bool
+
+val compare_functors : functor_ -> functor_ -> int
+(** [compare_functors a b] is an order for maps and sets. *)
+
+module Functor_map : Map.S with type key = functor_
 
 val equal : t -> t -> bool
 (** [equal a b] is whether [a] and [b] are of one functor, with the same modules

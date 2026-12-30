@@ -1,0 +1,14 @@
+module geo = #include "geo";
+
+module type In {
+    type T;
+    geo::Point at(T* t);
+}
+
+module type Out {
+    type T;
+    type Box = struct { geo::Point p; geo::Hidden* h; };
+    Box box(T* t);
+}
+
+module boxed(i : In) : Out<T = i::T>;

@@ -1,0 +1,13 @@
+module f(
+    x : {
+        type Value;
+        type Point;
+        int rank(Value* v);
+    }
+) {
+    type Cell = int;
+
+    int f0(x::Value* p0, Cell* p1) { return 0; }
+
+    int f1(x::Value* p0, Pair* p1) { return 0; }
+}

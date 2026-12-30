@@ -1,0 +1,11 @@
+module coll = #include "coll";
+module int_dark = #include "int_dark";
+module a = coll::paint(int_dark);
+
+int main() {
+    a::Shade shade = a::shade(8);
+    if (shade.color != a::Green) {
+        return 1;
+    }
+    return shade.by - 4;
+}
