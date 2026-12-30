@@ -1,11 +1,11 @@
-error: `Later` is used before it is declared
+error: `Later` is used before it is defined
     ┌─ main.clm:1:21
   1 │  module type Below = Later;
-    │                      ^^^^^ used before its declaration
+    │                      ^^^^^ used before its definition
   2 │  module type Later {}
-    │              ----- `Later` declared here
+    │              ----- `Later` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `Later` above this
+    = help: move the definition of `Later` above this
 error: cannot find module type `Itself` in this scope
     ┌─ main.clm:3:42
   3 │  module type Itself { module type Again = Itself; }
@@ -38,29 +38,29 @@ error: cannot find module `S` in module `other`
     ┌─ main.clm:12:23
  12 │  module alias = other::S;
     │                        ^ not found in `other`
-error: `Inner` is used before it is declared
+error: `Inner` is used before it is defined
     ┌─ main.clm:14:25
  14 │      module type Early = Inner;
-    │                          ^^^^^ used before its declaration
+    │                          ^^^^^ used before its definition
  15 │      module type Inner {}
-    │                  ----- `Inner` declared here
+    │                  ----- `Inner` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `Inner` above this
-error: `Last` is used before it is declared
+    = help: move the definition of `Inner` above this
+error: `Last` is used before it is defined
     ┌─ main.clm:17:27
  17 │      module type Outside = Last;
-    │                            ^^^^ used before its declaration
+    │                            ^^^^ used before its definition
     ·  
  21 │  module type Last {}
-    │              ---- `Last` declared here
+    │              ---- `Last` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `Last` above this
-error: `last` is used before it is declared
+    = help: move the definition of `Last` above this
+error: `last` is used before it is defined
     ┌─ main.clm:18:19
  18 │      module late = last;
-    │                    ^^^^ used before its declaration
+    │                    ^^^^ used before its definition
  19 │  }
  20 │  module last = other;
-    │         ---- `last` declared here
+    │         ---- `last` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `last` above this
+    = help: move the definition of `last` above this

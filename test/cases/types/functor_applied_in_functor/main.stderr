@@ -1,12 +1,12 @@
-error: `second` is used before it is declared
+error: `second` is used before it is defined
     ┌─ main.clm:4:20
   4 │      module inner = second(elem);
-    │                     ^^^^^^ used before its declaration
+    │                     ^^^^^^ used before its definition
     ·  
   7 │  module second(elem : Ord) {
-    │         ------ `second` declared here
+    │         ------ `second` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `second` above this
+    = help: move the definition of `second` above this
 error: functor applications in a functor are not implemented yet
     ┌─ main.clm:8:20
   8 │      module inner = first(elem);

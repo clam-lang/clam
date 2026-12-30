@@ -5,6 +5,7 @@ module users = #include "users";
 module u = again::inner;
 module v = inside;
 module w = other(users::inner);
+module x = s;
 module s = users;
 module t = users::inner;
 module pick(elem : Shape) : { int f(); } {

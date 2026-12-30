@@ -1,16 +1,16 @@
-error: `second` is used before it is declared
+error: `second` is used before it is defined
     ┌─ main.clm:1:16
   1 │  module first = second;
-    │                 ^^^^^^ used before its declaration
+    │                 ^^^^^^ used before its definition
   2 │  module second = third;
-    │         ------ `second` declared here
+    │         ------ `second` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `second` above this
-error: `third` is used before it is declared
+    = help: move the definition of `second` above this
+error: `third` is used before it is defined
     ┌─ main.clm:2:17
   2 │  module second = third;
-    │                  ^^^^^ used before its declaration
+    │                  ^^^^^ used before its definition
   3 │  module third = first;
-    │         ----- `third` declared here
+    │         ----- `third` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `third` above this
+    = help: move the definition of `third` above this

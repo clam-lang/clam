@@ -183,14 +183,14 @@ module shape = #include "shape";
 ```
 
 ```
-error: `shape` is used before it is declared
+error: `shape` is used before it is defined
     ┌─ main.clm:1:12
   1 │  module s = shape;
-    │             ^^^^^ used before its declaration
+    │             ^^^^^ used before its definition
   2 │  module shape = #include "shape";
-    │         ----- `shape` declared here
+    │         ----- `shape` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
-    = help: move the declaration of `shape` above this
+    = help: move the definition of `shape` above this
 ```
 
 To say this, the phase first collects where the file gives each name that a module can have (`first_named`): by a module declaration, or by `using m::name`.

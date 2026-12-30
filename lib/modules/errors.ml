@@ -387,26 +387,20 @@ let sees_only_what_is_above : Diagnostic.note =
     "the path of a module or a module type in a declaration sees only what is \
      above it"
 
-let alias_used_before_defined name span ~of_ ~defined =
+let used_before_defined name span ~of_ ~defined =
+  let is_itself = String.equal name of_ in
   Diagnostic.error span
-    ~label:(Format.asprintf "used before the definition of `%s`" of_)
+    ~label:
+      (if is_itself then "used before its definition"
+       else Format.asprintf "used before the definition of `%s`" of_)
     ~related:[ (defined, Format.asprintf "`%s` defined here" of_) ]
     ~notes:
       [
         sees_only_what_is_above;
         Help (Format.asprintf "move the definition of `%s` above this" of_);
       ]
-    (Format.asprintf "`%s` is used before `%s` is defined" name of_)
-
-let used_before_declared name span ~declared =
-  Diagnostic.error span ~label:"used before its declaration"
-    ~related:[ (declared, Format.asprintf "`%s` declared here" name) ]
-    ~notes:
-      [
-        sees_only_what_is_above;
-        Help (Format.asprintf "move the declaration of `%s` above this" name);
-      ]
-    (Format.asprintf "`%s` is used before it is declared" name)
+    (if is_itself then Format.asprintf "`%s` is used before it is defined" name
+     else Format.asprintf "`%s` is used before `%s` is defined" name of_)
 
 let no_module_in name span ~module_name =
   Diagnostic.error span

@@ -1854,7 +1854,7 @@ module w = vec;
 Reading these paths from the top means that no path can lead back to itself:
 
 ```c
-module a = b;                    // error: `b` is used before it is declared
+module a = b;                    // error: `b` is used before it is defined
 module b = a;
 module type T { module type Inner = T; }     // error: there is no `T` until its `}`
 ```
@@ -1866,7 +1866,7 @@ A name that the module itself declares further down is an error, and is not look
 ```c
 module std = #include "std";
 using module std;
-module v = vec;                  // error: `vec` is used before it is declared
+module v = vec;                  // error: `vec` is used before it is defined
 module vec = #include "vec";
 ```
 

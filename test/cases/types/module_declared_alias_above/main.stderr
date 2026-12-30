@@ -3,7 +3,7 @@ error: `again` is used before `s` is defined
   5 │  module u = again::inner;
     │             ^^^^^ used before the definition of `s`
     ·  
-  8 │  module s = users;
+  9 │  module s = users;
     │         - `s` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the definition of `s` above this
@@ -12,7 +12,7 @@ error: `inside` is used before `t` is defined
   6 │  module v = inside;
     │             ^^^^^^ used before the definition of `t`
     ·  
-  9 │  module t = users::inner;
+ 10 │  module t = users::inner;
     │         - `t` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the definition of `t` above this
@@ -21,7 +21,15 @@ error: `other` is used before `pick` is defined
   7 │  module w = other(users::inner);
     │             ^^^^^ used before the definition of `pick`
     ·  
- 10 │  module pick(elem : Shape) : { int f(); } {
+ 11 │  module pick(elem : Shape) : { int f(); } {
     │         ---- `pick` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the definition of `pick` above this
+error: `s` is used before it is defined
+    ┌─ main.clm:8:12
+  8 │  module x = s;
+    │             ^ used before its definition
+  9 │  module s = users;
+    │         - `s` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `s` above this
