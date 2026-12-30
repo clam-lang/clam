@@ -1,0 +1,7 @@
+int defined(Missing a, int b) { return 1; }
+
+void uses(Missing*[3] pointers) {
+    int function = defined;
+    int array = pointers;
+    int address = &pointers;
+}

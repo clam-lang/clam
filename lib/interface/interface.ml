@@ -501,7 +501,7 @@ let report_all st = Diagnostics.report_all st.diagnostics
    that differ become an [Error]:
 
      int f(int a, bool b);
-     int f(int a, long b) { return a; }      int(int, <error>)  *)
+     int f(int a, long b) { return a; }      int(int, _)  *)
 let reconcile earlier later =
   match (earlier, later) with
   | Function a, Function b when List.compare_lengths a.params b.params = 0 ->
