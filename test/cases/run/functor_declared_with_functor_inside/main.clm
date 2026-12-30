@@ -1,0 +1,2 @@
+module coll = #include "coll";
+int main() { return coll::check(); }

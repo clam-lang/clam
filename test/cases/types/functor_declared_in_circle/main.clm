@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module x = #include "x";
+module a = coll::f(x);
+int main() { return 0; }

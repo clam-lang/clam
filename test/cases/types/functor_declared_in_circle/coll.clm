@@ -1,0 +1,7 @@
+module user = #include "user";
+module f(e : Any) {
+    module m = user::g(e);
+    type Set = struct { int count; };
+    Set s = {};
+    Set* only() { return &s; }
+}

@@ -1,0 +1,10 @@
+module type Any { type Key; }
+module type SetOf {
+    type Set;
+    Set* only();
+}
+module outer(elem : Any) : {
+    module own : SetOf;
+    int total();
+};
+int check();
