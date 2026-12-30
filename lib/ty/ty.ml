@@ -496,7 +496,7 @@ let pp_with pp_module =
           (Symbol.name symbol)
     | (Array _ | Slice _) as ty -> pp_bracketed ppf (mutable_ ty)
     | Function signature -> pp_signature ppf signature
-    | Error -> Format.pp_print_string ppf "<error>"
+    | Error -> Format.pp_print_char ppf '_'
   and pp_bracketed ppf slot =
     let brackets, element = bracketed slot in
     pp_slot ppf element;

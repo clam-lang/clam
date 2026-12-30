@@ -594,7 +594,13 @@ val signatures_agree : signature -> signature -> bool
 (** {1 Writing a type} *)
 
 val pp : Format.formatter -> t -> unit
-(** [pp ppf t] writes [t] as it is written in Clam, as [const int*[4]]. *)
+(** [pp ppf t] writes [t] as it is written in Clam, as [const int*[4]]. An
+    [Error] in it is `_`, as rustc writes a type that it does not know:
+
+    {v
+    int f(Nope a, int b) { return 1; }       error: cannot find `Nope`
+    int main() { return f; }                 found `int(_, int)*`
+    v} *)
 
 val pp_slot : Format.formatter -> slot -> unit
 (** [pp_slot ppf slot] writes the type and the qualifiers of the place, as

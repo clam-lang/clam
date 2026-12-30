@@ -1,0 +1,20 @@
+error: cannot find `Missing` in this scope
+    ┌─ unknown_type_in_message.clm:1:13
+  1 │  int defined(Missing a, int b) { return 1; }
+    │              ^^^^^^^ not found in this scope
+error: cannot find `Missing` in this scope
+    ┌─ unknown_type_in_message.clm:3:11
+  3 │  void uses(Missing*[3] pointers) {
+    │            ^^^^^^^ not found in this scope
+error: mismatched types
+    ┌─ unknown_type_in_message.clm:4:20
+  4 │      int function = defined;
+    │                     ^^^^^^^ expected `int`, found `int(_, int)*`
+error: mismatched types
+    ┌─ unknown_type_in_message.clm:5:17
+  5 │      int array = pointers;
+    │                  ^^^^^^^^ expected `int`, found `_[3]`
+error: mismatched types
+    ┌─ unknown_type_in_message.clm:6:19
+  6 │      int address = &pointers;
+    │                    ^^^^^^^^^ expected `int`, found `_[3]*`
