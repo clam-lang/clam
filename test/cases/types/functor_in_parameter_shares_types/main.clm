@@ -1,0 +1,19 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module index = #include "index";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module sealed_ord : sigs::Ord<Key = int> = int_ord;
+module a = index::index(coll, int_ord);
+module b = index::index(coll, long_ord);
+module o = index::outer(sealed_ord, coll);
+module direct = coll::sorted(int_ord);
+module named = b::sorted(long_ord);
+
+direct::Set* of_another_key(b::keys::Set* set) { return set; }
+
+a::keys::Set* of_another_module(o::own::Set* set) { return set; }
+
+a::ints::Set* by_the_name(named::Set* set) { return set; }
+
+int hidden(a::keys::Set* set) { return a::keys::made + a::calls; }

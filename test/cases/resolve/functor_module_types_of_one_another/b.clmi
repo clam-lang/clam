@@ -1,0 +1,6 @@
+module r = #include "r";
+module a = #include "a";
+
+module type B { module g(x : a::A) : r::Res; }
+
+module g(x : a::A) : r::Res;

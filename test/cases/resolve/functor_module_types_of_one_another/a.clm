@@ -1,0 +1,3 @@
+module f(x : b::B) {
+    int depth() { return 1; }
+}

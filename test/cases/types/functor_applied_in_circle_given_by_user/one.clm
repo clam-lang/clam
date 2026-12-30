@@ -1,0 +1,5 @@
+module g(s : sigs::Step, e : sigs::Any) {
+    module r = s::f(e);
+
+    int depth() { return r::depth() + 1; }
+}

@@ -1,0 +1,14 @@
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { long big; int count; };
+    Set the_only = { 0, 0 };
+    int made = 500;
+
+    Set* only() { return &the_only; }
+
+    int add(Set* set, Key key) {
+        made += 1;
+        set.count += 20;
+        return set.count + 1000 * made;
+    }
+}

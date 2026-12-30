@@ -1,0 +1,8 @@
+module lib = #include "lib";
+module app = #include "app";
+
+module f(e : sigs::Any) {
+    module r = app::app(lib::s, e);
+
+    int depth() { return r::depth() + 1; }
+}

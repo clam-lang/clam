@@ -1,0 +1,6 @@
+module x = #include "x";
+module one = #include "one";
+module two = #include "two";
+module a = one::g(two, x);
+
+int main() { return a::depth(); }

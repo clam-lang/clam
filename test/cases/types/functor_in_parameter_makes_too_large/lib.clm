@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module rows(elem : sigs::Any) {
+    type Row = struct { elem::Key[4] keys; };
+
+    int rows() { return 4; }
+}

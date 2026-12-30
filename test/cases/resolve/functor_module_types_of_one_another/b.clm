@@ -1,0 +1,3 @@
+module g(x : a::A) {
+    int depth() { return 1; }
+}

@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type Big {
+    type Row;
+    int rows();
+}
+
+module type Makes { module rows(elem : Any) : Big; }

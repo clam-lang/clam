@@ -1,0 +1,5 @@
+module a = #include "a";
+module b = #include "b";
+module made = a::f(b);
+
+int main() { return made::depth(); }

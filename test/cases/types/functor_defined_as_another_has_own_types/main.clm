@@ -1,0 +1,13 @@
+module lib = #include "lib";
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = lib::set(int_ord);
+module l = lib::set(long_ord);
+module d = impl::set(int_ord);
+
+d::Set* of_the_definition(a::Set* set) { return set; }
+
+a::Set* of_another_key(l::Set* set) { return set; }
+
+int hidden() { return a::more() + a::only().count; }

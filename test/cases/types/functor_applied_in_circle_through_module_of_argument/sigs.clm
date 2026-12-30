@@ -1,0 +1,7 @@
+module type Any { type Key; }
+
+module type Res { int depth(); }
+
+module type Step { module f(e : Any) : Res; }
+
+module type Pack { module inner : Step; }

@@ -1,0 +1,9 @@
+module id = #include "id";
+module app = #include "app";
+module hi = #include "hi";
+
+module f(e : sigs::Any) {
+    module r = app::app(hi, id, e);
+
+    int depth() { return r::depth() + 1; }
+}
