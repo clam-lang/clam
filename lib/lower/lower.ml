@@ -131,8 +131,12 @@ let real_names (values : Interface.value Symbols.t)
           as global ->
             C_global { global; header = header value })
   in
+  (* `type Fn = int(int);` is not abstract, so nothing in Core has its name. *)
+  let real_type _ (slot : Ty.slot) =
+    match slot.ty with Function _ -> None | _ -> Some (ty slot.ty)
+  in
   {
-    type_of = Symbols.map (fun (slot : Ty.slot) -> ty slot.ty) type_of;
+    type_of = Symbols.filter_map real_type type_of;
     body_of;
     global_of = Symbols.map global symbol_of;
   }

@@ -1,0 +1,14 @@
+module x = #include "x";
+
+module type Any {
+    type Key;
+    type Fn = int(Key*);
+    Fn* get();
+}
+
+module s : Any<Key = int> = x;
+
+int main() {
+    int n = 4;
+    return s::get()(&n) - 4;
+}

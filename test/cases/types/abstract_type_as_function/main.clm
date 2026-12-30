@@ -1,0 +1,26 @@
+module x = #include "x";
+
+module type Any {
+    type Fn;
+    Fn* get();
+}
+
+module s : Any = x;
+
+module hold(elem : Any) {
+    elem::Fn* give() { return elem::get(); }
+}
+
+module a = hold(x);
+
+module type Known {
+    type Fn = int(int*);
+    Fn* get();
+}
+
+module fine : Known = x;
+
+int main() {
+    int n = 4;
+    return fine::get()(&n) + a::give()(&n);
+}

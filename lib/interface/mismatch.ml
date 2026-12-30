@@ -15,6 +15,7 @@ type body =
 type t =
   | Type of { wanted : Ty.slot; found : Ty.slot }
   | Signature of { wanted : Ty.signature; found : Ty.signature }
+  | Function_for_abstract of Ty.signature
   | Body of body
   | Not_extern
   | Only_a_value
@@ -91,11 +92,28 @@ let only_extern_in_module ~name ~at =
   Diagnostic.error at ~label:"`extern` in this module"
     (Format.asprintf "`%s` is not `extern` in the module type" name)
 
+let function_for_abstract ~name ~at signature =
+  let text =
+    Format.asprintf "%a" Ty.pp_qualified (Ty.mutable_ (Function signature))
+  in
+  Diagnostic.error at
+    ~label:(Format.asprintf "its `%s` is `%s`" name text)
+    ~notes:
+      [
+        Help
+          (Format.asprintf
+             "write `type %s = %s;` in the module type, or make it a pointer \
+              in the module: `%s*`"
+             name text text);
+      ]
+    (Format.asprintf "a function type cannot be the abstract type `%s`" name)
+
 let diagnostic ~name ~compared_with ~at = function
   | Type { wanted; found } -> type_differs ~name ~at (slot_texts wanted found)
   | Signature { wanted; found } ->
       let as_slot signature = Ty.mutable_ (Function signature) in
       type_differs ~name ~at (slot_texts (as_slot wanted) (as_slot found))
+  | Function_for_abstract signature -> function_for_abstract ~name ~at signature
   | Body body -> body_differs ~name ~compared_with ~at body
   | Not_extern -> not_extern ~name ~at
   | Only_a_value -> only_a_value ~name ~at

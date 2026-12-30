@@ -1,0 +1,10 @@
+error: a function type cannot be the abstract type `Fn`
+    ┌─ main.clm:8:18
+  8 │  module s : Any = x;
+    │                   ^ its `Fn` is `int(int*)`
+    = help: write `type Fn = int(int*);` in the module type, or make it a pointer in the module: `int(int*)*`
+error: a function type cannot be the abstract type `Fn`
+    ┌─ main.clm:14:17
+ 14 │  module a = hold(x);
+    │                  ^ its `Fn` is `int(int*)`
+    = help: write `type Fn = int(int*);` in the module type, or make it a pointer in the module: `int(int*)*`
