@@ -69,7 +69,7 @@ let module_types random =
             {
               name = numbered "f" k;
               has_pointer = happens random ~percent:35;
-              has_module = happens random ~percent:30;
+              has_module = happens random ~percent:60;
             })
       in
       { signature = [ "sigs"; numbered "S" i ]; functors })
@@ -77,14 +77,19 @@ let module_types random =
 (* The functors of the module [at], as its module type shows them. *)
 let functors_of { at; has = { functors; _ } } =
   List.map
-    (fun { name; has_pointer; has_module = _ } ->
+    (fun { name; has_pointer; has_module } ->
       {
         path = at @ [ name ];
         given = [];
         makes =
           {
             types = "T" :: (if has_pointer then [ "P" ] else []);
-            modules = [];
+            modules =
+              (if has_module then
+                 [
+                   ("sub", { types = [ "Key" ]; modules = []; applicable = [] });
+                 ]
+               else []);
             applicable = [];
           };
       })
@@ -172,6 +177,11 @@ let library_body random ~callable ~same { functors; _ } =
       | _ -> library_functor random ~callable declared)
     functors
 
+(* Every module that is in the module [at], and itself. *)
+let rec all_in (at, ({ modules; _ } as made)) =
+  (at, made)
+  :: List.concat_map (fun (name, made) -> all_in (at @ [ name ], made)) modules
+
 let app random ~module_types ~libraries ~apps file =
   let takes =
     List.init (1 + below random 2) (fun _ -> one_of random module_types)
@@ -200,13 +210,26 @@ let app random ~module_types ~libraries ~apps file =
     @ List.map snd (Option.to_list pick)
   in
   let callable =
-    of_parameters @ of_parameters @ shown_functors
-    @ List.filter_map (with_libraries random (parameters @ libraries)) apps
+    let of_apps () =
+      List.filter_map (with_libraries random (parameters @ libraries)) apps
+    in
+    of_parameters @ of_parameters @ shown_functors @ of_apps () @ of_apps ()
+    @ of_apps ()
   in
   let modules =
     List.init
       (1 + below random 3)
       (fun i -> (numbered "m" i, one_of random callable))
+  in
+  let inside =
+    List.concat_map
+      (fun (name, { makes; _ }) -> all_in ([ name ], makes))
+      modules
+  in
+  let deepest =
+    let paths = List.map fst inside in
+    let depth = List.fold ~init:0 (fun n at -> max n (List.length at)) paths in
+    List.filter (fun at -> List.length at = depth) paths
   in
   let type_of_one () = [ fst (one_of random modules); "T" ] in
   let declaration =
@@ -225,7 +248,9 @@ let app random ~module_types ~libraries ~apps file =
           @ applied random modules
           @ [
               Type { name = "T"; is = Struct_with_pointer_to (type_of_one ()) };
-              Go (List.map (fun (name, _) -> [ name ]) modules);
+              Go
+                (List.map (fun (name, _) -> [ name ]) modules
+                @ List.init 2 (fun _ -> one_of random deepest));
             ]
           @
           if happens random ~percent:20 then
@@ -256,7 +281,7 @@ type so_far = {
 }
 
 let add_file random module_types ({ files; libraries; apps } as so_far) i =
-  if i = 0 || happens random ~percent:55 then
+  if i = 0 || happens random ~percent:45 then
     let file = numbered "lib" i in
     let has = one_of random module_types in
     let callable =
@@ -275,18 +300,13 @@ let add_file random module_types ({ files; libraries; apps } as so_far) i =
     let declaration, app = app random ~module_types ~libraries ~apps file in
     { so_far with files = (file, [ declaration ]) :: files; apps = app :: apps }
 
-(* Every module that is in the module [at], and itself. *)
-let rec all_in (at, ({ modules; _ } as made)) =
-  (at, made)
-  :: List.concat_map (fun (name, made) -> all_in (at @ [ name ], made)) modules
-
 let make random =
   let module_types = module_types random in
   let { files; libraries; apps } =
     List.fold
       ~init:{ files = []; libraries = []; apps = [] }
       (add_file random module_types)
-      (List.init (3 + below random 4) Fun.id)
+      (List.init (4 + below random 3) Fun.id)
   in
   let sealed = one_of random libraries in
   let libraries = { sealed with at = [ "sealed" ] } :: libraries in
@@ -355,5 +375,5 @@ let make random =
   }
 
 let%expect_test "functors in module types make what OCaml's make" =
-  compare_with_ocaml ~count:30 make;
-  [%expect {| 16 accepted, 14 rejected |}]
+  compare_with_ocaml ~count:50 make;
+  [%expect {| 27 accepted, 23 rejected |}]

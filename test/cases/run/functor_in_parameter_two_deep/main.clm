@@ -1,0 +1,38 @@
+// What `i::keys::mark::value` is depends on what `outer` gives `index`.
+module sigs = #include "sigs";
+module of_file = #include "of_file";
+module of_parameter = #include "of_parameter";
+module two = #include "two";
+module c = #include "<stdio.h>";
+
+module index(c : sigs::Boxes, elem : sigs::Marked) {
+    module keys = c::box(elem);
+
+    int own() { return keys::mark::value(); }
+}
+
+module outer(c : sigs::Boxes, elem : sigs::Marked) {
+    module i = index(c, elem);
+    module fixed = index(of_parameter, elem);
+
+    int first() { return i::keys::mark::value(); }
+
+    int second() { return fixed::keys::mark::value() + i::own() - first(); }
+}
+
+module around(c : sigs::Boxes) {
+    module o = outer(c, two);
+
+    int all() {
+        return o::i::keys::mark::value() * 10 + o::fixed::keys::mark::value();
+    }
+}
+
+module a = around(of_file);
+module b = around(of_parameter);
+
+int main() {
+    c::printf(c"%d %d %d\n", a::o::first(), a::o::second(), a::all());
+    c::printf(c"%d %d %d\n", b::o::first(), b::o::second(), b::all());
+    return 0;
+}
