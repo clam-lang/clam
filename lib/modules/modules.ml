@@ -735,8 +735,8 @@ let rec make_application ~at ~owner
 (* What each functor in a parameter is in the argument. *)
 and functors_given arguments st =
   let given_in st ({ parameter; given; at } : argument) =
-    functors_defined_as parameter ~implementation:given ~within:None ~path:[]
-      ~at st
+    functors_defined_as parameter ~is_sealed:false ~implementation:given
+      ~within:None ~path:[] ~at st
   in
   let st, definitions = List.fold_left_map given_in st arguments in
   (List.concat definitions, st)
@@ -751,13 +751,14 @@ and functors_given arguments st =
 
      c::outer           coll::outer(elem)
      c::outer::inner    coll::outer(elem)::inner(other) *)
-and functors_defined_as declared ~implementation ~within ~path ~at st =
+and functors_defined_as declared ~is_sealed ~implementation ~within ~path ~at st
+    =
   let define st (functors : paired_functor) =
     let functors = { functors with path = path @ functors.path } in
-    match definition_as_functor functors ~within ~at st with
+    match definition_as_functor functors ~is_sealed ~within ~at st with
     | Some (({ definition; path; _ } as defined), st) ->
         let st, inside =
-          functors_defined_as definition.declared
+          functors_defined_as definition.declared ~is_sealed
             ~implementation:definition.shown ~within:(Some definition.declared)
             ~path ~at st
         in
@@ -773,16 +774,16 @@ and functors_defined_as declared ~implementation ~within ~path ~at st =
 
 (* {!definition_by_another} with the parameters of the first functor. It is [None]
    if one of these was reported. *)
-and definition_as_functor ({ declared; other = found; _ } as functors) ~within
-    ~at st =
+and definition_as_functor ({ declared; other = found; _ } as functors)
+    ~is_sealed ~within ~at st =
   parameters_as_arguments ~declared ~found ~at
   |> Option.map (fun arguments ->
-      definition_by_another functors ~within ~at arguments st)
+      definition_by_another functors ~is_sealed ~within ~at arguments st)
 
 (* That the first of the two functors is defined as the second, as if it had a
    body that applies that to its parameters. [arguments] are those. *)
 and definition_by_another ({ path; declared; other = found } : paired_functor)
-    ~within ~at arguments st =
+    ~is_sealed ~within ~at arguments st =
   let owner = owner_in_functor declared.functor_ in
   let application, st = make_application ~at ~owner found arguments st in
   let definition : functor_definition =
@@ -793,7 +794,15 @@ and definition_by_another ({ path; declared; other = found } : paired_functor)
       at;
     }
   in
-  ({ functor_id = declared.functor_; path; within; definition; application }, st)
+  ( {
+      functor_id = declared.functor_;
+      path;
+      within;
+      is_sealed;
+      definition;
+      application;
+    },
+    st )
 
 let apply_functor node ~at ~name ({ takes; functor_; around; _ } as applicable)
     st =
@@ -1253,10 +1262,10 @@ let is_defined_as definitions ~declared functor_ =
          module sorted(elem : Ord) : SetOf<Key = elem::Key>;
      }
      module c : Collections = coll;           `c::sorted` is `coll::sorted` *)
-let define_functors_in module_ ~implementation ~at st =
+let define_functors_in module_ ~is_sealed ~implementation ~at st =
   let st, definitions =
-    functors_defined_as module_ ~implementation ~within:(Some module_) ~path:[]
-      ~at st
+    functors_defined_as module_ ~is_sealed ~implementation
+      ~within:(Some module_) ~path:[] ~at st
   in
   List.fold_right add_defined_by_another definitions st
 
@@ -1381,7 +1390,8 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
                   awaited.aliases
               in
               { st with definitions }
-              |> define_functors_in declared ~implementation ~at
+              |> define_functors_in declared ~is_sealed:false ~implementation
+                   ~at
               |> bind_awaited name
                    { declared_as = Known (Plain implementation); aliases }
               |> compare_again comparison
@@ -1495,7 +1505,7 @@ let ascribe decl ~name ~at base implementation st =
   | Some result, st ->
       ( Known (Plain result),
         write_down decl (Ascribed { base; result; implementation; at }) st
-        |> define_functors_in result ~implementation ~at )
+        |> define_functors_in result ~is_sealed:true ~implementation ~at )
 
 (* Defines the functor [declared] of the interface as [found]. It gives false if
    something is wrong with that, which has been reported. *)
@@ -1512,7 +1522,7 @@ let define_functor_of_interface ~name ~(declared : applicable)
         let ({ definition = { shown; _ }; _ } as defined), st =
           definition_by_another
             { path = []; declared; other = found }
-            ~within:None ~at arguments st
+            ~is_sealed:false ~within:None ~at arguments st
         in
         let has_all, st =
           has_all_of declared.makes ~asked_by:Interface ~before:[] ~at shown st
@@ -1520,7 +1530,8 @@ let define_functor_of_interface ~name ~(declared : applicable)
         ( has_all,
           if has_all then
             add_defined_by_another defined st
-            |> define_functors_in declared.makes ~implementation:shown ~at
+            |> define_functors_in declared.makes ~is_sealed:false
+                 ~implementation:shown ~at
           else st )
 
 (* Takes [entry], what the file declares for a functor of the interface. A functor
@@ -2419,7 +2430,8 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
         | None -> (None, ([], inner))
         | Some shown ->
             ( Some { arguments; declared; shown; at },
-              define_functors_in declared ~implementation:shown ~at inner
+              define_functors_in declared ~is_sealed:false ~implementation:shown
+                ~at inner
               |> functors_given arguments )
       in
       let written =
@@ -2520,7 +2532,8 @@ and functor_body include_ functor_ ~ascription ~span body parameters =
           in
           let st =
             Option.fold result ~none:st ~some:(fun result ->
-                define_functors_in result ~implementation:body ~at st)
+                define_functors_in result ~is_sealed:true ~implementation:body
+                  ~at st)
           in
           let body = without_undefined ~inherited body in
           ( {

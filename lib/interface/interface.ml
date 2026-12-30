@@ -885,6 +885,7 @@ type defined_functor = {
       (** what the body starts with, if that is from the interface *)
   path : string list;  (** as in {!type-Modules.defined_by_another} *)
   within : Modules.t option;
+  is_sealed : bool;
 }
 (** The definition of a functor that the interface or a module type declares. *)
 
@@ -1149,7 +1150,7 @@ and shown_functor instance ~in_module
 (* `module max = impl::max;` for a functor of the interface: what it declares is
    compared with what `impl::max` makes of its parameters. *)
 let defined_by_another elaborate
-    ({ functor_id; path; within; definition; application } :
+    ({ functor_id; path; within; is_sealed; definition; application } :
       Modules.defined_by_another) =
   let applied_by = Some (Symbol.Application.Definition_of functor_id) in
   let functor_ : Defined_functors.defined =
@@ -1158,7 +1159,7 @@ let defined_by_another elaborate
   made_by application elaborate
   @ [
       Applied { application; applied_by; elaborate; within; path };
-      Defined_functor { functor_; inherited = None; path; within };
+      Defined_functor { functor_; inherited = None; path; within; is_sealed };
     ]
 
 (* The parts of a file, in the order they are written, but each before what it
@@ -1305,6 +1306,7 @@ and in_functor types elaborate decl
             inherited;
             path = [];
             within = None;
+            is_sealed = false;
           };
       ]
   in
@@ -1652,6 +1654,7 @@ let check_functor (types : types) all_known ~incomplete
       inherited;
       path;
       within;
+      is_sealed = _;
     } =
   let known : Matching.known = known_within within all_known in
   let parameters =
@@ -1881,7 +1884,7 @@ and functors_given types known ~in_parameters ~incomplete ~symbol_of ~elaborate
    what this one makes. *)
 and given_functor types all_known ~in_parameters ~incomplete ~symbol_of
     ~elaborate
-    ({ functor_id; path; definition; application; within } :
+    ({ functor_id; path; definition; application; within; is_sealed = _ } :
       Modules.defined_by_another) =
   let known = known_within within all_known
   and known_in_parameters = known_within within in_parameters in
@@ -2158,7 +2161,10 @@ let read target module_ origin ~interface ~included ~constant file =
       {
         made =
           Defined_functors.create
-            (List.map (fun { functor_; _ } -> functor_) defined_functors)
+            (List.filter_map
+               (fun { functor_; is_sealed; _ } ->
+                 if is_sealed then None else Some functor_)
+               defined_functors)
             ~types:declared.types
             ~applications:
               (lazy

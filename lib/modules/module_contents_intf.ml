@@ -317,6 +317,7 @@ module Representation = struct
     functor_id : Symbol.Application.functor_;
     path : string list;
     within : t option;
+    is_sealed : bool;
     definition : functor_definition;
     application : application;
   }
@@ -642,6 +643,10 @@ module type Reading = sig
     within : t option;
         (** that module, if a module type declares the functor: `c` for
             `c::sorted`. The functor can use what is in there. *)
+    is_sealed : bool;
+        (** Whether its types are its own in this file too, as after `module c :
+            Collections = coll;`. For what the `.clmi` declares, as `max`, they
+            are those of the definition. *)
     definition : functor_definition;
         (** Its [declared] is what is declared that `max` makes, and its [shown]
             is the [result] of the [application]. It has no [arguments], as

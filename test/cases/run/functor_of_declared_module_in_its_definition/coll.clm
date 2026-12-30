@@ -1,0 +1,27 @@
+module sigs = #include "sigs";
+module outer(e : sigs::Ord) {
+    type Id = struct { e::Key*? key; };
+    Id the = {};
+    int made = 0;
+    int hidden = 0;
+    Id* id(e::Key* key) {
+        the.key = key;
+        made++;
+        return &the;
+    }
+    module inner(o : sigs::Ord) {
+        type First = e::Key;
+        type Second = o::Key;
+        type Pair = struct { First*? a; Second*? b; };
+        int calls = 0;
+        Pair* pair(First* a, Second* b) {
+            made += 10;
+            calls++;
+            cell.a = a;
+            cell.b = b;
+            return &cell;
+        }
+        Pair cell = {};
+        int count() { return made * 100 + calls; }
+    }
+}

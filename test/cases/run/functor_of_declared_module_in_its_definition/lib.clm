@@ -1,0 +1,30 @@
+module user = #include "user";
+module coll = #include "coll";
+module holder = #include "holder";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module c = coll;
+module h = holder;
+module direct = coll::outer(int_ord);
+module pairs = direct::inner(long_ord);
+module mine = user::over(coll, int_ord);
+module other = user::over(c, long_ord);
+module long_direct = coll::outer(long_ord);
+module long_pairs = long_direct::inner(long_ord);
+
+pairs::Pair* of_declared(user::b::Pair* p) { return p; }
+pairs::Pair* of_module_in_declared(user::l::Pair* p) { return p; }
+pairs::Pair* of_argument(user::v::y::Pair* p) { return p; }
+pairs::Pair* of_body(user::v::w::Pair* p) { return p; }
+pairs::Pair* of_own_argument(mine::y::Pair* p) { return p; }
+pairs::Pair* of_body_with_own(mine::w::Pair* p) { return p; }
+direct::Id* id_of_declared(user::a::Id* p) { return p; }
+long_pairs::Pair* of_body_with_long(other::w::Pair* p) { return p; }
+long_pairs::Pair* of_argument_with_long(other::y::Pair* p) { return p; }
+
+int count() {
+    int three = 3;
+    long four = 4;
+    pairs::Pair* pair = user::get(&three, &four);
+    return *pair.a! + (int)*pair.b!;
+}
