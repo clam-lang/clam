@@ -1,0 +1,59 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module lib = #include "lib";
+
+module keys {
+    module ints {
+        type Key = int;
+    }
+
+    module longs {
+        type Key = long;
+    }
+}
+
+module top(m : sigs::Maker, e : sigs::Any) {
+    module inner {
+        module made = m::make(e);
+
+        int size() { return made::size(nullptr); }
+    }
+
+    int size() { return inner::size() + 1000; }
+}
+
+module o = lib::outer(keys::ints);
+module p = lib::outer(keys::longs);
+module direct = o::make(keys::longs);
+module through = top(o::nested::tools, keys::longs);
+module again = top(o::nested::tools, keys::longs);
+module other = top(p::nested::tools, keys::ints);
+
+extern void right(
+    direct::Cell* cell,
+    through::inner::made::Cell* made,
+    other::inner::made::Cell* other
+);
+
+through::inner::made::Cell*? same(again::inner::made::Cell*? cell) {
+    return cell;
+}
+
+int main() {
+    auto first = direct::size(nullptr);
+    auto second = through::size();
+    auto third = again::size();
+    auto fourth = other::size();
+    auto fifth = o::helper::one();
+    auto sixth = p::helper::one();
+    c::printf(
+        c"%d %d %d %d %d %d\n",
+        first,
+        second,
+        third,
+        fourth,
+        fifth,
+        sixth
+    );
+    return 0;
+}

@@ -1,0 +1,108 @@
+module type Any { type Key; }
+
+module type Box {
+    type Key;
+    type Cell;
+}
+
+module type Boxes { module box(elem : Any) : Box<Key = elem::Key>; }
+
+module ints {
+    type Key = int;
+}
+
+module plain {
+    module box(e : Any) {
+        type Key = e::Key;
+        type Cell = struct { Key*? key; };
+    }
+}
+
+module sealed : Boxes = plain;
+
+module written : Boxes {
+    module box(e : Any) {
+        type Key = e::Key;
+        type Cell = struct { int n; };
+    }
+}
+
+module outer {
+    module inner : Boxes = plain;
+
+    module keys {
+        type Key = int;
+    }
+
+    module same = plain;
+}
+
+module use(m : Boxes, e : Any) {
+    module made = m::box(e);
+    module again = m::box(e);
+}
+
+module a = use(plain, ints);
+module b = use(sealed, ints);
+module c = use(outer::inner, outer::keys);
+module d = use(plain, outer::keys);
+module f = use(outer::same, ints);
+module w = use(written, ints);
+module direct = plain::box(ints);
+module direct_sealed = sealed::box(ints);
+module direct_written = written::box(ints);
+module direct_keys = plain::box(outer::keys);
+
+a::made::Cell*? a_and_b(b::made::Cell*? cell) { return cell; }
+
+a::made::Cell*? a_and_c(c::made::Cell*? cell) { return cell; }
+
+a::made::Cell*? a_and_d(d::made::Cell*? cell) { return cell; }
+
+a::made::Cell*? a_and_f(f::made::Cell*? cell) { return cell; }
+
+a::made::Cell*? a_and_w(w::made::Cell*? cell) { return cell; }
+
+b::made::Cell*? b_and_c(c::made::Cell*? cell) { return cell; }
+
+b::made::Cell*? b_and_d(d::made::Cell*? cell) { return cell; }
+
+b::made::Cell*? b_and_f(f::made::Cell*? cell) { return cell; }
+
+b::made::Cell*? b_and_w(w::made::Cell*? cell) { return cell; }
+
+c::made::Cell*? c_and_d(d::made::Cell*? cell) { return cell; }
+
+c::made::Cell*? c_and_f(f::made::Cell*? cell) { return cell; }
+
+c::made::Cell*? c_and_w(w::made::Cell*? cell) { return cell; }
+
+d::made::Cell*? d_and_f(f::made::Cell*? cell) { return cell; }
+
+d::made::Cell*? d_and_w(w::made::Cell*? cell) { return cell; }
+
+f::made::Cell*? f_and_w(w::made::Cell*? cell) { return cell; }
+
+a::made::Cell*? a_again(a::again::Cell*? cell) { return cell; }
+
+b::made::Cell*? b_again(b::again::Cell*? cell) { return cell; }
+
+c::made::Cell*? c_again(c::again::Cell*? cell) { return cell; }
+
+d::made::Cell*? d_again(d::again::Cell*? cell) { return cell; }
+
+f::made::Cell*? f_again(f::again::Cell*? cell) { return cell; }
+
+w::made::Cell*? w_again(w::again::Cell*? cell) { return cell; }
+
+a::made::Cell*? a_and_direct(direct::Cell*? cell) { return cell; }
+
+b::made::Cell*? b_and_direct_sealed(direct_sealed::Cell*? cell) { return cell; }
+
+w::made::Cell*? w_and_direct_written(direct_written::Cell*? cell) {
+    return cell;
+}
+
+d::made::Cell*? d_and_direct_keys(direct_keys::Cell*? cell) { return cell; }
+
+int main() { return 0; }

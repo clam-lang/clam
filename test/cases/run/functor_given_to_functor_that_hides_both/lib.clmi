@@ -1,0 +1,16 @@
+module sigs = #include "sigs";
+
+module tools : {
+    module make(elem : sigs::Any) : sigs::CellOf<Key = elem::Key>;
+    type Hidden;
+    Hidden* hidden();
+};
+
+module apply(m : sigs::Maker, elem : sigs::Any) : {
+    module made : sigs::CellOf<Key = elem::Key>;
+    int count();
+};
+
+type Total;
+
+Total* total();

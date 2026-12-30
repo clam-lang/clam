@@ -1,0 +1,23 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell*? none();
+}
+
+module type Maker { module make(elem : Any) : CellOf<Key = elem::Key>; }
+
+module user(m : Maker) {
+    module k {
+        type Key = long;
+    }
+    module r = m::make(k);
+}
+
+module twice(m : Maker, e : Any) {
+    module r = m::make(e);
+    module again = m::make(r);
+}
+
+int main() { return 0; }

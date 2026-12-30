@@ -1,0 +1,56 @@
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:56:56
+ 56 │  a::made::Cell*? a_and_b(b::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::sealed::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:58:56
+ 58 │  a::made::Cell*? a_and_c(c::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::outer::inner::box(functor_given_makes_same_type::outer::keys)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:60:56
+ 60 │  a::made::Cell*? a_and_d(d::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::outer::keys)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:64:56
+ 64 │  a::made::Cell*? a_and_w(w::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::written::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:66:56
+ 66 │  b::made::Cell*? b_and_c(c::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::sealed::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::outer::inner::box(functor_given_makes_same_type::outer::keys)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:68:56
+ 68 │  b::made::Cell*? b_and_d(d::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::sealed::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::outer::keys)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:70:56
+ 70 │  b::made::Cell*? b_and_f(f::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::sealed::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:72:56
+ 72 │  b::made::Cell*? b_and_w(w::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::sealed::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::written::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:74:56
+ 74 │  c::made::Cell*? c_and_d(d::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::outer::inner::box(functor_given_makes_same_type::outer::keys)::Cell*?`, found `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::outer::keys)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:76:56
+ 76 │  c::made::Cell*? c_and_f(f::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::outer::inner::box(functor_given_makes_same_type::outer::keys)::Cell*?`, found `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:78:56
+ 78 │  c::made::Cell*? c_and_w(w::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::outer::inner::box(functor_given_makes_same_type::outer::keys)::Cell*?`, found `functor_given_makes_same_type::written::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:80:56
+ 80 │  d::made::Cell*? d_and_f(f::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::outer::keys)::Cell*?`, found `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:82:56
+ 82 │  d::made::Cell*? d_and_w(w::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::outer::keys)::Cell*?`, found `functor_given_makes_same_type::written::box(functor_given_makes_same_type::ints)::Cell*?`
+error: mismatched types
+    ┌─ functor_given_makes_same_type.clm:84:56
+ 84 │  f::made::Cell*? f_and_w(w::made::Cell*? cell) { return cell; }
+    │                                                         ^^^^ expected `functor_given_makes_same_type::plain::box(functor_given_makes_same_type::ints)::Cell*?`, found `functor_given_makes_same_type::written::box(functor_given_makes_same_type::ints)::Cell*?`
