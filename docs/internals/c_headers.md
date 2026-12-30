@@ -128,6 +128,7 @@ A `C_headers.t` has what the imports of one compiled module share. It gives each
 
 - The place of a body has the path of the file with links followed, as a header can be included by several paths.
 - The place alone is not enough, as a macro can declare several structs in one place.
+- A struct with no tag keeps its header for messages (`naming_header`). Two headers can each have an `Item`, and the error is then ``expected `<b/item.h>::Item*`, found `<a/item.h>::Item*` ``.
 - A function, a variable or a struct with a tag that two imports declare differently is an error in the second.
 - A typedef, an enum or a constant that differs is no error. Each import has its own, so with `typedef int num;` in one header and `typedef long num;` in another, `a::num` is an `int` and `b::num` a `long`.
 

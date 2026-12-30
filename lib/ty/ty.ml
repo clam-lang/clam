@@ -462,7 +462,7 @@ let pp_bracket ppf = function
   | Unknown_length -> Format.pp_print_string ppf "[]"
 
 type named = {
-  module_id : Symbol.Module_id.t;
+  file : Symbol.Named_file.t;
   owner : Symbol.Owner.t;
   short : string;
 }
@@ -471,7 +471,7 @@ type named = {
 
 let named_body ~unnamed id =
   {
-    module_id = Body_id.module_id id;
+    file = Body_id.file id;
     owner = Body_id.owner id;
     short = Body_id.name id |> Option.value ~default:unnamed;
   }
@@ -483,28 +483,26 @@ let named_enum = named_body ~unnamed:"enum { ... }"
 
 let named_abstract symbol =
   {
-    module_id = Symbol.module_id symbol;
+    file = Module (Symbol.module_id symbol);
     owner = Symbol.owner symbol;
     short = Symbol.name symbol;
   }
 
 let pp_short ppf { short; _ } = Format.pp_print_string ppf short
 
-let pp_with_module ~file_name ppf { module_id; owner; short } =
+let pp_with_module ~file_name ppf { file; owner; short } =
   let inside =
     Symbol.Owner.segments owner
     |> List.map (Symbol.Application.segment_text ~file_name)
   in
-  file_name (Symbol.Named_file.Module module_id) :: inside
-  |> List.iter (Format.fprintf ppf "%s::");
+  file_name file :: inside |> List.iter (Format.fprintf ppf "%s::");
   Format.pp_print_string ppf short
 
 (* How a message about these types writes their modules. *)
 let file_names named =
   named
-  |> List.concat_map (fun { module_id; owner; _ } ->
-      Symbol.Named_file.Module module_id
-      :: Symbol.Application.named_files (Symbol.Owner.segments owner))
+  |> List.concat_map (fun { file; owner; _ } ->
+      file :: Symbol.Application.named_files (Symbol.Owner.segments owner))
   |> Symbol.Named_file.distinguishing_names
 
 (* The three printers are made together, as each needs the others. [pp_named] is

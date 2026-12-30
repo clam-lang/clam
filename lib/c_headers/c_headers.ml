@@ -317,6 +317,27 @@ let same_for_every_path shared file =
       shared.canonical <- Path.Map.add file canonical shared.canonical;
       canonical
 
+(* Whether the header at [path] was found from the directory of the file that has
+   the import. Clang writes such a path as that directory and the name:
+
+     #include("../lib/item.h", "<stdio.h>")     in /home/me/app/main.clm
+
+     /home/me/app/../lib/item.h                 found from the directory
+     /usr/include/stdio.h                       not *)
+let found { C_include.directory; names; _ } path : Symbol.Header_id.found =
+  let is_named name =
+    let name = Path.of_string name in
+    (not (Path.is_absolute name)) && Path.equal path (Path.join directory name)
+  in
+  if (not (Path.is_absolute path)) || List.exists is_named names then
+    From_directory
+  else At_fixed_place
+
+let header_id shared headers path =
+  same_for_every_path shared path
+  |> Symbol.Header_id.make ~project_root:shared.project_root
+       ~found:(found headers path)
+
 (* For the structs of
 
      struct shape { struct { int x; } corner; };
@@ -339,6 +360,12 @@ let rec record_key import cursor : Key.t =
       let { Clang.file; offset; _ } = Clang.place cursor in
       let file = Option.map (same_for_every_path import.shared) file in
       Untagged { file; offset; name = written_name cursor }
+
+(* The header that a message about a struct can name. One with a tag is the same
+   type in every header. *)
+let naming_header { shared; headers; _ } cursor =
+  if has_tag cursor then None
+  else (Clang.place cursor).file |> Option.map (header_id shared headers)
 
 let same_bits (a : Ty.bits) (b : Ty.bits) =
   a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
@@ -425,7 +452,10 @@ and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
   let start = index import (record_key import definition) in
   let name = written_name definition in
-  let id = Body_id.make Symbol.Module_id.c (Top_level Interface) ~start ~name in
+  let header = naming_header import definition in
+  let id =
+    Body_id.make ?header Symbol.Module_id.c (Top_level Interface) ~start ~name
+  in
   if not (Body_id.Set.mem id import.structs) then
     complete cursor
     |> Option.iter (fun members ->
@@ -977,34 +1007,13 @@ let declare import declarations macros =
   in
   declared @ List.filter replaces macros
 
-(* Whether the header at [path] was found from the directory of the file that has
-   the import. Clang writes such a path as that directory and the name:
-
-     #include("../lib/item.h", "<stdio.h>")     in /home/me/app/main.clm
-
-     /home/me/app/../lib/item.h                 found from the directory
-     /usr/include/stdio.h                       not *)
-let found { C_include.directory; names; _ } path : Symbol.Header_id.found =
-  let is_named name =
-    let name = Path.of_string name in
-    (not (Path.is_absolute name)) && Path.equal path (Path.join directory name)
-  in
-  if (not (Path.is_absolute path)) || List.exists is_named names then
-    From_directory
-  else At_fixed_place
-
 (* All but the one at [path], which we made up. *)
 let header_files unit_ ~path =
   Clang.files unit_ |> List.filter (fun file -> not (Path.equal file path))
 
 let files_read shared (headers : C_include.t) unit_ ~path =
-  let header_id path =
-    same_for_every_path shared path
-    |> Symbol.Header_id.make ~project_root:shared.project_root
-         ~found:(found headers path)
-  in
   {
-    included = List.map header_id (Clang.included unit_);
+    included = List.map (header_id shared headers) (Clang.included unit_);
     all = header_files unit_ ~path |> List.map (same_for_every_path shared);
   }
 

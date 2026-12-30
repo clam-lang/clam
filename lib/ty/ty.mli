@@ -611,7 +611,9 @@ val pp_qualified : Format.formatter -> slot -> unit
     each abstract type is from, as [shape::Point*]. For one of a module that is
     in the file `main` and was given a module type, it has both:
     [main::s::Point*]. Two modules of one name have some of their paths too, as
-    [Symbol.Named_file.distinguishing_names] writes them. *)
+    [Symbol.Named_file.distinguishing_names] writes them. A struct of a C header
+    that has no tag has the header, as `<item.h>::Item*`
+    ({!Symbol.Body_id.file}). *)
 
 val distinguishing_texts : slot -> slot -> string * string
 (** [distinguishing_texts a b] is [a] and [b] as {!pp_slot} writes them, for a
