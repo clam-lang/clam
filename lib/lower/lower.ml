@@ -141,9 +141,23 @@ let real_names (values : Interface.value Symbols.t)
   }
 
 let application values
-    ({ application_id; owner; arguments; made; instance_id = _; at = _ } :
+    ({
+       application_id;
+       owner;
+       arguments;
+       made;
+       abstract_types;
+       instance_id = _;
+       at = _;
+     } :
       Interface.application) : Mono.Realized.application =
-  { application_id; owner; arguments = real_names values arguments; made }
+  {
+    application_id;
+    owner;
+    arguments = real_names values arguments;
+    made;
+    abstract_types;
+  }
 
 let realized
     ({ realized = { names; argument_of; applications }; values; structs; _ } :

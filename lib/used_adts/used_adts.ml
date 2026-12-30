@@ -23,7 +23,7 @@ let named ({ imports; variables; functions; _ } : Core.t) =
       List.iter (fun v -> ignore (Core_map.variable mapper v)) variables;
       List.iter (fun f -> ignore (Core_map.fn mapper f)) functions)
 
-let in_core ~find core =
+let reached_from ids ~find =
   let rec add id adts =
     if Body_id.Map.mem id adts then adts
     else
@@ -32,4 +32,11 @@ let in_core ~find core =
       | Some adt ->
           Body_id.Map.add id adt adts |> Body_id.Set.fold add (in_adt adt)
   in
-  Body_id.Set.fold add (named core) Body_id.Map.empty
+  Body_id.Set.fold add ids Body_id.Map.empty
+
+let in_core ~find core = reached_from (named core) ~find
+
+let in_types ~find types =
+  reached_from ~find
+    (ids (fun mapper ->
+         List.iter (fun ty -> ignore (Core_map.ty mapper ty)) types))

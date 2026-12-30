@@ -46,7 +46,7 @@ let if_too_large ty ~whole ~largest reason =
 
 (* Each type comes after those that it has in it by value, so their layouts are
    there. *)
-let too_large core =
+let too_large ?also core =
   let add (known, found) : Aggregates.t -> _ = function
     | Incomplete _ | Slice _ -> (known, found)
     | Array { element; length } ->
@@ -62,7 +62,7 @@ let too_large core =
           if_too_large (Adt id) ~whole ~largest (Members largest) @ found )
   in
   let _, found =
-    Aggregates.in_definition_order core
+    Aggregates.in_definition_order ?also core
     |> List.fold ~init:(Body_id.Map.empty, []) add
   in
   List.rev found

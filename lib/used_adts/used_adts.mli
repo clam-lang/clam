@@ -24,3 +24,10 @@ val in_core :
 
     [find] gives the definition of one. It is [None] for a struct that a C
     header only declares, which is left out. *)
+
+val in_types :
+  find:(Symbol.Body_id.t -> Core.adt option) ->
+  Core.ty list ->
+  Core.adt Symbol.Body_id.Map.t
+(** [in_types ~find types] is each struct, union and enum union that [types]
+    name, and those that these have in them. [find] is as for {!in_core}. *)

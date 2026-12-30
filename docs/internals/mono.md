@@ -520,7 +520,45 @@ error: type is too large
 
 - `Mono` itself does nothing for this. [Core_layout](../../lib/core_layout/core_layout.mli) goes through the types in the order in which C needs them (`Aggregates`), so the parts of a type have a size before the type does.
 - What the functor shows was checked by `Interface`, and an error there stops the compiler before this. So every type that is found here is only in the code.
-- A struct that the body declares and its code does not use is not in the Core, so it is not an error.
+- A struct that the body declares, and that neither its code nor an abstract type uses, is not in the Core, so it is not an error.
+
+An abstract type is looked at also if the code does not use it, as another module can. Say `many` is in `many.clm`, and `Any` and `bytes` are as above:
+
+```c
+// many.clm
+module type Any {
+    type Key;
+}
+
+module type CellOf {
+    type Cell;
+}
+
+module many(elem : Any) : CellOf {
+    type Cell = struct { elem::Key[2000000000] all; };
+}
+```
+
+```c
+// user.clm
+module bytes = #include "bytes";
+module many = #include "many";
+module a = many::many(bytes);
+```
+
+```c
+// main.clm
+module user = #include "user";
+
+int main() {
+    user::a::Cell*? none = nullptr;
+    return none == nullptr ? 0 : 1;
+}
+```
+
+- The Core of `a` is empty. `Instance.make` gives the struct beside it (`abstract_types`), so the error is at `many::many(bytes)`. The C has only what the code uses, so it does not change.
+- The Core of `main` has the struct, but `main.clm` has no application to report. `Mono` knows the other applications too, and what their abstract types are (`known_abstract_types`). So `clamc main.clm` shows the error of `user.clm` (`check_sizes_of_program`). It does not compile `user.clm`, so it does not find what else is wrong there.
+- A type can be too large with no application that makes it, but only if it is from a C header. A type that is written in Clam was checked when its file was read. C accepts a `struct most { char all[1152921504606846976]; };`, which has 2^60 bytes, and Clam's own struct for an array of that size is an error in C. That is an error about the whole file, "this module uses a type that is too large". A note names the struct and its header.
 
 ## Finding, deciding and replacing are three modules
 

@@ -1,0 +1,3 @@
+module h = #include "most.h";
+
+int main() { return h::get_most() == h::get_most() ? 0 : 1; }

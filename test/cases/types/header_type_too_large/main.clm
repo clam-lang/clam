@@ -1,0 +1,5 @@
+module h = #include "most.h";
+
+struct h::most*? none = nullptr;
+
+int main() { return none == nullptr ? 0 : 1; }

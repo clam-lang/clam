@@ -1,0 +1,4 @@
+error: this module uses a type that is too large
+    = in main.clm
+    = note: the type is `char[1152921504606846976]`
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

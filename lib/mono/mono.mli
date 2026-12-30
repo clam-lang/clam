@@ -108,6 +108,7 @@
     the functor. *)
 
 module Realized = Realized
+module Instance = Instance
 
 type error = Lookup.error =
   | Defined_as_itself of Symbol.Module_id.t * string list
@@ -132,8 +133,12 @@ type application = {
 
 type monomorphised = {
   program : Core.t;  (** what is written in the module *)
-  instances : Core.t list;
-      (** the code of the applications in it, as they were given *)
+  instances : Instance.t list;
+      (** what the applications in it make, as they were given *)
+  known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
+      (** the abstract types of an application in any module that was read, for
+          the module that it makes. One is left out if a `.clm` says what it is
+          and nothing in [program] or [instances] needed that file. *)
 }
 
 val run :

@@ -1,0 +1,9 @@
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module many(elem : Any) : CellOf {
+    type Cell = struct { elem::Key[2000000000] all; };
+}
+
+module a = many(bytes);

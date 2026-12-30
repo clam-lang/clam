@@ -56,6 +56,9 @@ type state = {
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable trees : file list;  (** those of the modules read so far *)
+  mutable applications_read : (Path.t * Interface.application) list;
+      (** those in every file read so far, by the file. The last one is first.
+      *)
   mutable cycle_of_root : Module_id.t list option;
       (** found below an `#include` of the root, and not yet reported there *)
   headers : C_headers.t;
@@ -113,6 +116,12 @@ let record_diagnostics st { path; text; parse_diagnostics; _ } diagnostics =
     st.read |> List.filter (fun (s : source) -> not (Path.equal s.path path))
   in
   st.read <- { path; text; diagnostics } :: others
+
+let record_applications st path applications =
+  st.applications_read <-
+    List.rev_append
+      (List.map (fun application -> (path, application)) applications)
+      st.applications_read
 
 (* The `.clmi` of a module, from the path of either of its files. *)
 let interface_of = Path.with_extension "clmi"
@@ -310,7 +319,7 @@ and read_interface st ~including id path =
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
   let known_by_others = included_types st ~by:id in
-  let ( { Interface.own = types; included; externs; applications = _ },
+  let ( { Interface.own = types; included; externs; applications },
         type_diagnostics ) =
     Interface.read target names (origin_of path) ~declared:Interface.empty
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
@@ -323,6 +332,7 @@ and read_interface st ~including id path =
   in
   record_diagnostics st parsed
     (name_diagnostics @ type_diagnostics @ extern_diagnostics);
+  record_applications st path applications;
   st.trees <- file_of parsed names :: st.trees;
   let interface = { names; types; externs = Externs.seen sources } in
   st.interfaces <- Ids.add id interface st.interfaces;
@@ -381,6 +391,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
     Interface.read target names Implementation ~declared
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
   in
+  record_applications st path applications;
   let types = Interface.union own included in
   let sources = extern_sources st ~interface ~own:externs parsed in
   let extern_diagnostics =
@@ -463,6 +474,7 @@ let with_state (options : options) ~open_files ~compiled f =
       read = [];
       interfaces = Ids.empty;
       trees = [];
+      applications_read = [];
       cycle_of_root = None;
       headers = C_headers.create ~project_root;
     }
@@ -812,23 +824,86 @@ let checked_core st subject core =
   if st.options.verify then check_core subject core;
   core
 
-(* What only the code of an application has can be too large too. That code is
-   there once `Mono` has put the arguments in the body of the functor, and no
-   phase before it may look at the body. Two applications of a functor to the
-   same arguments have the same types, so only the first is reported. *)
-let check_sizes_of_instances st parsed instances =
-  let check seen (({ application_id; at; _ } : Interface.application), core) =
+(* What only the code of an application has can be too large too, and so can what
+   an abstract type of it is. Both are there once `Mono` has put the arguments
+   in the body of the functor, and no phase before it may look at the body.
+
+   Each application is with the file that it is in. Two applications of a
+   functor to the same arguments have the same types, so only the first is
+   reported. *)
+let check_sizes_of_instances st instances =
+  let check seen
+      ( path,
+        ({ application_id; at; _ } : Interface.application),
+        ({ code; abstract_types } : Mono.Instance.t) ) =
     if Symbol.Application.Set.mem application_id seen then seen
     else
       let functor_ = application_id.functor_.name in
-      Core_layout.too_large core
+      let types =
+        List.map
+          (fun ({ ty; _ } : Mono.Instance.abstract_type) -> ty)
+          abstract_types
+      in
+      let adts =
+        List.fold ~init:code.adts
+          (fun all ({ adts; _ } : Mono.Instance.abstract_type) ->
+            Symbol.Body_id.Map.union (fun _ adt _ -> Some adt) all adts)
+          abstract_types
+      in
+      Core_layout.too_large ~also:types { code with adts }
       |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
           Size_errors.made_by_application ~only_in_code_of:functor_
             Core_text.pp_qualified_ty ty reason at)
-      |> add_diagnostics st parsed;
+      |> add_diagnostics_at st path;
       Symbol.Application.Set.add application_id seen
   in
   List.fold ~init:Symbol.Application.Set.empty check instances |> ignore
+
+let header_struct_with_member st ty program : Size_errors.header_struct option =
+  Aggregates.having_member ty program
+  |> List.find_map (fun id ->
+      C_headers.header_of_struct st.headers id
+      |> Option.map (fun header : Size_errors.header_struct ->
+          {
+            name = Symbol.Body_id.name id;
+            header = Symbol.Named_file.name (Header header);
+          }))
+
+(* An application in another file can make a type that is too large, and only
+   this module uses it:
+
+     user.clm     module a = many(bytes);
+     main.clm     module user = #include "user";
+                  user::a::Cell*? none = nullptr;
+
+   The error is that of `user.clm`, at its application. That file is not
+   compiled here, and what else is wrong with it is not looked for.
+
+   One that no application makes is from a C header. A type that is written in
+   a file of Clam was checked when the file was read. *)
+let check_sizes_of_program st parsed ~known_abstract_types program =
+  match Core_layout.too_large program with
+  | [] -> ()
+  | _ :: _ as types ->
+      List.rev st.applications_read
+      |> List.map
+           (fun
+             (path, ({ instance_id; _ } as application : Interface.application))
+           ->
+             let made : Mono.Instance.t =
+               {
+                 code = Mono.together path [];
+                 abstract_types = known_abstract_types instance_id;
+               }
+             in
+             (path, application, made))
+      |> check_sizes_of_instances st;
+      if not (has_errors st) then
+        types
+        |> List.map (fun ({ ty; reason = _ } : Core_layout.too_large) ->
+            let in_struct = header_struct_with_member st ty program in
+            Size_errors.used_by_file ?in_struct Core_text.pp_qualified_ty ty)
+        |> add_diagnostics st parsed
 
 type generated = {
   checked : checked;
@@ -880,24 +955,33 @@ let generate st path =
         | Error error ->
             not_monomorphised st parsed error;
             None
-        | Ok { program; instances } ->
+        | Ok { program; instances; known_abstract_types } ->
             let made core =
               checked_core st Module core |> with_headers_as_written st
             in
             let program = made program in
-            let instances = List.map made instances in
-            let applied = List.combine applications instances in
+            let codes =
+              List.map
+                (fun ({ code; _ } : Mono.Instance.t) -> made code)
+                instances
+            in
+            let applied = List.combine applications codes in
             check_headers_of_instances st parsed applied;
             check_static_state_of_instances st parsed applied;
-            check_sizes_of_instances st parsed applied;
+            List.map2
+              (fun application instance -> (path, application, instance))
+              applications instances
+            |> check_sizes_of_instances st;
+            if not (has_errors st) then
+              check_sizes_of_program st parsed ~known_abstract_types program;
             checked_headers st checked program
             |> Option.and_then (fun program ->
                 if has_errors st then None
                 else
                   let instances =
-                    match instances with
+                    match codes with
                     | [] -> None
-                    | _ :: _ -> Some (Mono.together path instances)
+                    | _ :: _ -> Some (Mono.together path codes)
                   in
                   Some { checked; program; instances }))
 

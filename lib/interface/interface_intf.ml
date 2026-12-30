@@ -89,6 +89,9 @@ module Types = struct
     arguments : names;  (** what each name of a parameter is in the argument *)
     made : Symbol.t Symbol.Map.t;
         (** the function or variable of `a` for each that the functor shows *)
+    abstract_types : Symbol.t list;
+        (** the types that the functor shows with no definition, as `Cell` for
+            `module cell(elem : Ord) : CellOf`, if `CellOf` has `type Cell;` *)
   }
   (** An application of a functor. After `module a = cell(int_ord);`, where the
       functor is

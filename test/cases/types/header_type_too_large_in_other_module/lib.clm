@@ -1,0 +1,4 @@
+module h = #include "most.h";
+
+struct h::most*? first = nullptr;
+struct h::most*? second = nullptr;

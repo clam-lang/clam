@@ -1,0 +1,3 @@
+module bytes = #include "bytes";
+module many = #include "many";
+module a = many::direct(bytes);

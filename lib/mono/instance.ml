@@ -35,6 +35,25 @@ let own_adts (mapper : Core_map.mapper) adts =
   in
   Body_id.Map.fold add adts Body_id.Map.empty
 
+type abstract_type = { ty : ty; adts : adt Body_id.Map.t }
+type t = { code : Core.t; abstract_types : abstract_type list }
+
+let abstract_type lookup ({ application_id; _ } : Realized.application) symbol =
+  let ({ abstract; _ } : Core_map.mapper) =
+    Lookup.mapper_of_application lookup application_id
+      ~global:(Lookup.global lookup)
+  in
+  let ty = abstract symbol in
+  { ty; adts = Used_adts.in_types ~find:(Lookup.adt lookup) [ ty ] }
+
+let known_abstract_types lookup (application : Realized.application) =
+  let lookup = Lookup.of_what_was_read lookup in
+  application.abstract_types
+  |> List.filter_map (fun symbol ->
+      match abstract_type lookup application symbol with
+      | ty -> Some ty
+      | exception Lookup.Failed _ -> None)
+
 let make lookup (application : Realized.application) ~symbols body =
   let definitions = definitions lookup application symbols body in
   let definition symbol = Symbol.Map.find symbol definitions in
@@ -57,4 +76,8 @@ let make lookup (application : Realized.application) ~symbols body =
     | Some _ as adt -> adt
     | None -> Lookup.adt lookup id
   in
-  Real_core.make { mapper; global; adt; definition } body
+  {
+    code = Real_core.make { mapper; global; adt; definition } body;
+    abstract_types =
+      List.map (abstract_type lookup application) application.abstract_types;
+  }

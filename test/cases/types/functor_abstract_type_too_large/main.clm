@@ -1,0 +1,51 @@
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module type CellOf { type Cell; }
+
+module in_struct(elem : Any) : CellOf {
+    type Cell = struct { elem::Key[2000000000] all; };
+}
+
+module in_array(elem : Any) : CellOf {
+    type Cell = elem::Key[2000000000];
+}
+
+module behind_pointer(elem : Any) : CellOf {
+    type Large = struct { elem::Key[2000000000] all; };
+
+    type Cell = struct { Large*? next; };
+}
+
+// The code of `used` has the same type as its `Cell`, which is one error.
+module used(elem : Any) : CellOf {
+    type Cell = struct { elem::Key[2000000000] all; };
+
+    int count() {
+        Cell*? none = nullptr;
+        return none == nullptr ? 0 : 1;
+    }
+}
+
+// Nothing can get to `Large`.
+module unused(elem : Any) : CellOf {
+    type Large = struct { elem::Key[2000000000] all; };
+
+    type Cell = elem::Key;
+}
+
+module a1 = in_struct(bytes);
+module a2 = in_array(bytes);
+module a3 = behind_pointer(bytes);
+module a4 = used(bytes);
+module a5 = unused(bytes);
+
+// Its types are those of `a1`.
+module a6 = in_struct(bytes);
+
+int main() {
+    a1::Cell*? first = nullptr;
+    a6::Cell*? last = first;
+    return last == nullptr ? 0 : 1;
+}

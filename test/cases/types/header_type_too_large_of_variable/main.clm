@@ -1,0 +1,3 @@
+module h = #include "all.h";
+
+int main() { return h::all[0]; }

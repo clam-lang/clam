@@ -57,3 +57,30 @@ val made_by_application :
 
     [only_in_code_of] is the name of the functor, if its interface does not show
     the type. A note says that then. *)
+
+type header_struct = {
+  name : string option;  (** `struct most`, or [None] if it has no name *)
+  header : string;  (** `<most.h>` *)
+}
+(** A struct or a union of a C header, as a message names it. *)
+
+val used_by_file :
+  ?in_struct:header_struct ->
+  (Format.formatter -> 'ty -> unit) ->
+  'ty ->
+  Source.Diagnostic.t
+(** [used_by_file ?in_struct pp ty] is the error for a type that is too large
+    and that no file of Clam writes or makes, so that there is no place to show.
+    A C header can have an array of 2^60 bytes, and C accepts that:
+
+    {v struct most { char all[1152921504606846976]; }; v}
+
+    {v
+    error: this module uses a type that is too large
+      = note: the type is `char[1152921504606846976]`
+      = note: it is the type of a member of `struct most` in `<most.h>`
+    v}
+
+    [in_struct] is the struct with that member. It is left out if there is none,
+    as for `extern char all[1152921504606846976];`, or if the member only points
+    to the type. *)

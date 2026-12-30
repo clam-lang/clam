@@ -1,0 +1,5 @@
+error: this module uses a type that is too large
+    = in main.clm
+    = note: the type is `char[1152921504606846976]`
+    = note: it is the type of a member of `struct most` in `<most.h>`
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

@@ -1,0 +1,19 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    Cell*? none();
+}
+
+module many(elem : Any) : CellOf {
+    type Inner = struct { elem::Key[2000000000] all; };
+    type Cell = struct { Inner*? inner; };
+
+    Cell*? none() { return nullptr; }
+}
+
+module direct(elem : Any) : CellOf {
+    type Cell = struct { elem::Key[2000000000] all; };
+
+    Cell*? none() { return nullptr; }
+}
