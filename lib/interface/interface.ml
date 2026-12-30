@@ -1341,7 +1341,7 @@ and in_functor types elaborate decl
     let inherited =
       match ascription with
       | Some (Of_interface { inherited; _ }) -> Some inherited
-      | Some (Without_body _ | With_body _) | None -> None
+      | Some (Without_body _ | With_body _ | Of_declaration _) | None -> None
     in
     made_by_given given_functors elaborate
     @ [
@@ -1420,6 +1420,8 @@ and instances_of_ascription elaborate ~body (ascription : Modules.ascription) =
   | With_body { base; inherited; result; at } ->
       let visible result = instantiated base result at :: compared result at in
       for_body base inherited at :: Option.fold ~none:[] ~some:visible result
+  | Of_declaration { declared; inherited; at } ->
+      [ for_body declared inherited at ]
   | Of_interface { declared; inherited; arguments; at } ->
       let arguments = List.concat_map paired_argument arguments in
       [ for_body ~arguments ~parameters:Of_interface declared inherited at ]

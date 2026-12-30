@@ -1,7 +1,0 @@
-module type Any { int f(); }
-
-module functor(a : Any) {
-    module inside {
-        int g() { return a::f(); }
-    }
-}

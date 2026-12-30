@@ -1,8 +1,0 @@
-error: a nested module in a functor is not implemented yet
-    ┌─ main.clm:4:5
-  3 │    module functor(a : Any) {
-  4 │ ╭      module inside {
-  5 │ │          int g() { return a::f(); }
-  6 │ │      }
-    │ ╰──────^ 
-  7 │    }

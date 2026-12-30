@@ -665,13 +665,43 @@ int main() { return counter::full() ? 1 : 0; }
 - A module has its name from its `}` on, for the paths that are read in order. So `module again = counter;` inside `counter` finds nothing, and no module can contain itself. A function in there can say `counter::full`, as it sees the finished file.
 - `bodies_of_file` gives the file and then each module in it, at any depth. `Resolve` and `Check` go through that list, and see no difference between a function of the file and one of `counter`. A module in a functor is in the list of the functor (`bodies_of_functor`).
 - With a module type, as in `module counter : Counter { ... }`, there are the same two instances as for a functor (`inherited` and `result`, above). The body is compared with `result`, and `counter` is bound to that. Its owner is `Module ["counter"]`, as for `module counter : Counter = a;`, so `Mono` replaces `counter::full` with the function of the body, which is of `In_file ["counter"]`.
-- A module type can declare a module: `module inner : Sized;`. The body then has it among its `awaited_modules`, and `module inner { ... }` in it starts from `Sized` (`body_from_interface`), and is what `inner` is defined as (`define_module`).
+- A module type can declare a module: `module inner : Sized;`. The body then has it among its `awaited_modules`, and `module inner { ... }` in it starts from `Sized` (`body_of_declared`), and is what `inner` is defined as (`define_module`).
 - So it is for a module that the `.clmi` declares by its module type and the `.clm` writes. There `counter` is the whole body, and those who include the file see the instance of the interface.
 - `Interface` has to make the types of that body from those of the interface, while the types of the interface are found by asking the body. So it asks for what the `.clmi` says of `Step` (`declared_type`), and not for what `Step` is in this file. In a module type in a module type, the types of the inner one are first made without looking at the body (`to_define`).
 - A path in the body that goes through `counter` finds the finished `counter` of the file. So it is what the users see, and its `Step` is another type than that of the body.
 - A functor in it has `in_modules = ["counter"]` in its id (`Symbol.Application.functor_`), so its types have the path in messages and in C.
 - It has a name in the file, and so `applies_functor` looks into its body: `clam` has to know from the source whether `clamc` makes a file for the applications.
 - `included_modules` goes into the body, so an `#include` there is one of the file.
+
+It can be in the body of a functor too:
+
+```c
+// main.clm
+module type Any { type Key; }
+
+module holds(elem : Any) {
+    int calls = 0;
+
+    module pair {
+        type Pair = struct { elem::Key a; elem::Key b; };
+
+        elem::Key first(Pair pair) {
+            calls++;
+            return pair.a;
+        }
+    }
+}
+
+module ints { type Key = int; }
+module a = holds(ints);
+module b = holds(ints);
+
+int main() { return a::pair::first({ 0, 1 }); }
+```
+
+- `pair` is one of the modules that an application makes again, as a `module s : S = elem;` in the body is (`nested_in_order` in `Instance`). So `a::pair::Pair` and `b::pair::Pair` are one type, and `first` is another function in each, which counts in its own `calls`.
+- Its owner is `Functor` with the path `["pair"]`. A `module s : S = elem;` has such an owner too, but what is in that one stands for something else. `declared` tells them apart: `By_body` for `pair`, and `By_module_type` for `s`.
+- It can't be an argument of a functor in the body, as no module that the body makes can.
 
 The alternative was to have it as a file of its own, with an id like that of `counter.clm`. Then each phase would need the file and its modules at once, as a type of either can use the other.
 

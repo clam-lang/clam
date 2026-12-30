@@ -1,0 +1,25 @@
+module type Any { type Key; }
+
+module holds(elem : Any) {
+    int calls = 0;
+
+    module pair {
+        type Pair = struct { elem::Key a; elem::Key b; };
+
+        elem::Key first(Pair pair) {
+            calls++;
+            return pair.a;
+        }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = holds(ints);
+module b = holds(ints);
+
+int f(a::pair::Pair pair) {
+    return a::pair::first(pair) + b::pair::first(pair);
+}

@@ -20,12 +20,12 @@ let seen { interface; own; included } =
 let stands_for_another id =
   match Symbol.Body_id.owner id with
   | Module _ | Parameter _
-  | Functor { path = _ :: _; _ }
-  | Application { path = _ :: _; _ } ->
+  | Functor { declared = By_module_type; _ }
+  | Application { declared = By_module_type; _ } ->
       true
   | In_file _ | Module_type
-  | Functor { path = []; _ }
-  | Application { path = []; _ } ->
+  | Functor { declared = By_body; _ }
+  | Application { declared = By_body; _ } ->
       false
 
 let same_body a b =

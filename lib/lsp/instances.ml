@@ -109,7 +109,8 @@ let of_functor (file : Driver.file)
     | Without_body { base; result; at } -> instances base at [ result ]
     | With_body { base; inherited; result; at } ->
         instances base at (inherited :: Option.to_list result)
-    | Of_interface { declared; inherited; arguments = _; at } ->
+    | Of_interface { declared; inherited; arguments = _; at }
+    | Of_declaration { declared; inherited; at } ->
         instances declared at [ inherited ]
   in
   let of_body ({ decls; _ } : Modules.body) =

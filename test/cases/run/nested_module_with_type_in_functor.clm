@@ -1,0 +1,44 @@
+module type Any { type Key; }
+
+module type Store {
+    type Item;
+    type Open = struct { int n; };
+
+    Item* first();
+    int size(Item* item, Open open);
+}
+
+module holds(elem : Any) {
+    int calls = 0;
+
+    module store : Store {
+        type Item = struct { elem::Key*? key; int n; };
+
+        Item kept = { nullptr, 4 };
+
+        Item* first() {
+            calls++;
+            return &kept;
+        }
+
+        int size(Item* item, Open open) { return item.n + open.n + hidden(); }
+
+        int hidden() { return 100; }
+    }
+
+    int size() { return store::size(store::first(), { 1 }); }
+}
+
+module x {
+    type Key = int;
+}
+
+module a = holds(x);
+module b = holds(x);
+
+int main() {
+    a::store::Open open = { 2 };
+    b::store::Open same = open;
+    int sum = a::store::size(b::store::first(), same) + a::size();
+    return sum + a::calls * 10 + b::calls - (106 + 105 + 11);
+}

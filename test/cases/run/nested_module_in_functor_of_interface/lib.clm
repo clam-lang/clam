@@ -1,0 +1,17 @@
+module f(elem : Any) {
+    module m {
+        module shape = #include "shape";
+
+        type T = struct { elem::Key*? key; int n; };
+
+        T kept = { nullptr, 3 };
+
+        T* get() { return &kept; }
+
+        int size(T* t, Shown shown) { return t.n + shape::sides(); }
+
+        int one() { return 1; }
+    }
+
+    int sum() { return m::one() + m::kept.n; }
+}

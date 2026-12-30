@@ -609,6 +609,49 @@ module counter {                               // error: module defined in an in
 }
 ```
 
+#### In a functor, each application has its own
+
+```c
+// main.clm
+module type Any {
+    type Key;
+}
+
+module holds(elem : Any) {
+    int calls = 0;
+
+    module pair {
+        type Pair = struct { elem::Key a; elem::Key b; };
+
+        elem::Key first(Pair pair) {
+            calls++;
+            return pair.a;
+        }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = holds(ints);
+module b = holds(ints);
+
+int main() {
+    a::pair::Pair pair = { 1, 2 };
+    b::pair::Pair same = pair;                 // one type
+    a::pair::first(pair);
+    b::pair::first(same);
+    return a::calls + b::calls - 2;            // two variables
+}
+```
+
+A module in the body of a functor follows the rules of the body. `a::pair::Pair` and `b::pair::Pair` are one type, as the two applications are equal, and the functions and variables are there once for each application (["Each application has its own variables, and shares its types"](#each-application-has-its-own-variables-and-shares-its-types)). OCaml does the same.
+
+What is an error in the body is one in the module too: an `extern` declaration, a use of the functor itself, and `pair` as the argument of a functor that `holds` applies.
+
+#### No warning for what is not used
+
 Provisional: nothing is said of a function or a type in a nested module that is neither used nor shown. OCaml has warnings for these, which can be turned off. Clam has none for a file either, so both would come together.
 
 ### Naming

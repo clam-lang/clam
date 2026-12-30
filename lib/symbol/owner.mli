@@ -36,6 +36,13 @@
     It does not say which definition something is: {!Symbol.equal} and
     {!Body_id.equal} do not look at it, but for an [Application]. *)
 
+type declared =
+  | By_body
+      (** what stands in the braces of the functor, or of a module in them *)
+  | By_module_type
+      (** what a module in the body has by its module type. It stands for
+          something of the module that it is made from, as for a [Module]. *)
+
 type t =
   | In_file of string list
       (** the file itself, or a module that is written in it with a body, by its
@@ -51,13 +58,31 @@ type t =
   | Parameter of string list
       (** a parameter of a functor, by its name: [[ "elem" ]]. A module in it
           has a longer path, as [[ "elem"; "inner" ]] for `elem::inner`. *)
-  | Functor of { functor_ : Application.functor_; path : string list }
+  | Functor of {
+      functor_ : Application.functor_;
+      path : string list;
+      declared : declared;
+    }
       (** the body of [functor_]. [path] is as for a [Module], and is [[]] for
-          what is in no module of the body. *)
-  | Application of { application : Application.t; path : string list }
+          what is in no module of the body:
+
+          {v
+          module cell(elem : Ord) {
+              int checks = 0;            []           By_body
+              module own {
+                  int count = 0;         ["own"]      By_body
+              }
+              module s : Ord = elem;     ["s"]        By_module_type
+          }
+          v} *)
+  | Application of {
+      application : Application.t;
+      path : string list;
+      declared : declared;
+    }
       (** what a type or an enumerator in the body of a functor is once that is
           applied, as the `Cell` of `module a = cell(int_ord);`. It belongs to
-          the module that has the functor. [path] is as for a [Functor]. *)
+          the module that has the functor. The rest is as for a [Functor]. *)
 
 val path : t -> string list
 (** [path t] is the path from the file to [t], or [[]] for what is at the top
@@ -94,8 +119,9 @@ val seen_from_outside : t -> t
     }
     v}
 
-    It is [t] itself for the body of a functor, where both are [Functor]. It
-    raises if [t] is of no body in braces. *)
+    For a module in the body of a functor it is the [Functor] with
+    [By_module_type], and for the functor itself it is [t]. It raises if [t] is
+    of no body in braces. *)
 
 val in_application : t -> made:t -> t
 (** [in_application t ~made] is the owner of the functions and variables that

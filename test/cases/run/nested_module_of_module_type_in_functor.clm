@@ -1,0 +1,64 @@
+module type Any { type Key; }
+
+module type Outer {
+    type T;
+
+    module inner : {
+        type P = struct { T* t; };
+        int get(P p);
+    };
+}
+
+module declared(elem : Any) : Outer<T = elem::Key> {
+    type T = elem::Key;
+
+    module inner {
+        int get(P p) { return hidden(p); }
+
+        int hidden(P p) {
+            n++;
+            return 1;
+        }
+    }
+
+    int n = 0;
+}
+
+module within(elem : Any) {
+    module s : Outer<T = elem::Key> {
+        type T = elem::Key;
+
+        module inner {
+            int get(P p) { return hidden(p); }
+
+            int hidden(P p) {
+                n++;
+                return n;
+            }
+        }
+
+        int n = 5;
+    }
+
+    module again = s::inner;
+
+    int get(elem::Key key) {
+        again::P p = { &key };
+        return again::get(p);
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = declared(ints);
+module b = within(ints);
+
+int main() {
+    int i = 1;
+    a::inner::P p = { &i };
+    b::again::P q = { &i };
+    int first = b::get(3);
+    return a::inner::get(p) + first + b::s::inner::get(q) - 14;
+}

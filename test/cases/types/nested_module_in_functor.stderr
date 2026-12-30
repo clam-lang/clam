@@ -1,0 +1,75 @@
+error: `extern` declaration in a functor
+    ┌─ nested_module_in_functor.clm:12:9
+ 12 │          extern int abs(int n);
+    │          ^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
+    = note: each application of a functor has functions and variables of its own, and C has only one of this name
+    = help: declare it outside of the functor
+error: expected a module, found the functor `f`
+    ┌─ nested_module_in_functor.clm:16:35
+ 16 │          int by_functor() { return f::m::number(); }
+    │                                    ^ functor, not a module
+    = note: `f` makes a module when it is applied to its arguments
+error: cannot find `undefined` in this scope
+    ┌─ nested_module_in_functor.clm:18:31
+ 18 │          int number() { return undefined; }
+    │                                ^^^^^^^^^ not found in this scope
+error: functor `f` is applied in its own body
+    ┌─ nested_module_in_functor.clm:20:24
+ 20 │          module again = f(elem);
+    │                         ^ this is the body of `f`
+    = note: each application is compiled separately, and these would never come to an end
+error: a module of the functor's own body as an argument is not supported
+    ┌─ nested_module_in_functor.clm:23:31
+ 23 │      module as_argument = cell(m);
+    │                                ^ 
+    = note: the language has not decided this yet
+error: `below` is used before it is defined
+    ┌─ nested_module_in_functor.clm:24:20
+ 24 │      module above = below;
+    │                     ^^^^^ used before its definition
+ 25 │  
+ 26 │      module below {
+    │             ----- `below` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `below` above this
+error: cannot find module `below` in this scope
+    ┌─ nested_module_in_functor.clm:27:25
+ 27 │          module itself = below;
+    │                          ^^^^^ not found in this scope
+error: mismatched types
+    ┌─ nested_module_in_functor.clm:37:30
+ 37 │          int* same() { return sealed::get(); }
+    │                               ^^^^^^^^^^^^^ expected `int*`, found `Item*`
+error: module does not have everything that its module type declares
+    ┌─ nested_module_in_functor.clm:40:20
+ 40 │      module lacks : Has {
+    │                     ^^^ missing `get`
+error: cannot find `kept` in module `sealed`
+    ┌─ nested_module_in_functor.clm:44:35
+ 44 │      int hidden() { return sealed::kept; }
+    │                                    ^^^^ not found in `sealed`
+error: cannot find `nothing` in module `m`
+    ┌─ nested_module_in_functor.clm:62:30
+ 62 │      int number() { return m::nothing; }
+    │                               ^^^^^^^ not found in `m`
+error: mismatched types
+    ┌─ nested_module_in_functor.clm:79:11
+ 79 │      one = other;
+    │            ^^^^^ expected `nested_module_in_functor::g(nested_module_in_functor::ints)::m::Pair`, found `nested_module_in_functor::g(nested_module_in_functor::longs)::m::Pair`
+error: mismatched types
+    ┌─ nested_module_in_functor.clm:80:17
+ 80 │      int* item = a::sealed::get();
+    │                  ^^^^^^^^^^^^^^^^ expected `int*`, found `Item*`
+error: cannot find `nothing` in module `m`
+    ┌─ nested_module_in_functor.clm:83:28
+ 83 │  int names() { return a::m::nothing + a::sealed::kept + g::m::number(); }
+    │                             ^^^^^^^ not found in `m`
+error: cannot find `kept` in module `sealed`
+    ┌─ nested_module_in_functor.clm:83:49
+ 83 │  int names() { return a::m::nothing + a::sealed::kept + g::m::number(); }
+    │                                                  ^^^^ not found in `sealed`
+error: expected a module, found the functor `g`
+    ┌─ nested_module_in_functor.clm:83:56
+ 83 │  int names() { return a::m::nothing + a::sealed::kept + g::m::number(); }
+    │                                                         ^ functor, not a module
+    = note: `g` makes a module when it is applied to its arguments

@@ -96,14 +96,19 @@ let functor_became becomes ({ functor_; around; _ } : applicable) =
   | None -> Functor_map.find_opt functor_ becomes.functors
   | Some _ -> None
 
+let made_from becomes module_ =
+  instance_id module_
+  |> Option.and_then (fun instance ->
+      Instance_id.Map.find_opt instance becomes.instances)
+
 let follow_alias becomes = function
-  | Known (Plain { bodies = Instance { instance; _ }; _ }) as entry ->
-      Instance_id.Map.find_opt instance becomes.instances
+  | Known (Plain module_) as entry ->
+      made_from becomes module_
       |> Option.fold ~none:entry ~some:(fun made -> Known (Plain made))
   | Known (Functor functor_) as entry ->
       functor_became becomes functor_
       |> Option.fold ~none:entry ~some:(fun made -> Known (Functor made))
-  | (Known (Plain _) | Unknown | Not_implemented _) as entry -> entry
+  | (Unknown | Not_implemented _) as entry -> entry
 
 (* The first counts. Of `use(coll)`, where the body of `use(c : Collections)` has
    `module again = c;`, the first is that `c::sorted` is `coll::sorted`. The
@@ -121,13 +126,12 @@ let add_functor ~(from : applicable) ~into becomes =
 let add_becomes ({ declared = from; other = into; _ } as pair : paired) becomes
     =
   let becomes =
-    match from.bodies with
-    | Instance { instance; _ } ->
+    instance_id from
+    |> Option.fold ~none:becomes ~some:(fun instance ->
         {
           becomes with
           instances = Instance_id.Map.add instance into becomes.instances;
-        }
-    | Of_file | Written_in _ | Module_body _ -> becomes
+        })
   in
   paired_functors pair
   |> List.fold ~init:becomes
@@ -153,17 +157,19 @@ type nested =
   | Declared_module
   | Declared_functor of applicable
   | Alias of alias  (** `module again = order;` in a module type *)
-  | Module_with_type of { name : string }
-      (** `module name : S = b;` in the body of a functor *)
+  | Module_of_functor of { name : string }
+      (** `module name : S = b;` or `module name { ... }` in the body of a
+          functor *)
   | Nested_module_type
 
-(* A module with a module type in the body of a functor is another one in each
-   application. An alias of it has another name than this. *)
+(* A module that is written in the body of a functor, or has a module type there, is
+   another one in each application. An alias of it has another name than this. *)
 let name_in_functor made =
   match made.bodies with
-  | Instance { owner = Functor { path; _ }; _ } -> (
+  | Instance { owner = Functor { path; _ }; _ }
+  | Module_body { owner = Functor { path; _ }; _ } -> (
       match List.rev path with [] -> None | name :: _ -> Some name)
-  | Instance _ | Of_file | Written_in _ | Module_body _ -> None
+  | Instance _ | Module_body _ | Of_file | Written_in _ -> None
 
 (* The modules and the module types in [base] that are made again, in the order in
    which they are written: each starts with the first index that was free there.
@@ -191,7 +197,7 @@ let nested_in_order (made : progress) whole (base : t) =
            && not (String.Set.mem name base.undefined_modules) ->
         name_in_functor nested
         |> Option.map (fun own_name ->
-            (name, Module_with_type { name = own_name }, nested))
+            (name, Module_of_functor { name = own_name }, nested))
     | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> None
   in
   let module_type (name, entry) =
@@ -219,15 +225,7 @@ let nested_in_order (made : progress) whole (base : t) =
   |> List.sort compare
 
 let is_made_again { becomes; _ } nested =
-  match nested.bodies with
-  | Instance { instance; _ } -> Instance_id.Map.mem instance becomes.instances
-  | Of_file | Written_in _ | Module_body _ -> false
-
-let made_from becomes module_ =
-  match module_.bodies with
-  | Instance { instance; _ } ->
-      Instance_id.Map.find_opt instance becomes.instances
-  | Of_file | Written_in _ | Module_body _ -> None
+  Option.is_some (made_from becomes nested)
 
 (* What an alias stands for in the instance of a module type. With
 
@@ -701,14 +699,14 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
                 own_aliases);
           made = add_made ~from:nested ~into:module_ { made with next_index };
         }
-    | Module_with_type _ when is_made_again made nested -> inside
-    | Module_with_type { name } when is_shown_in_part made nested ->
+    | Module_of_functor _ when is_made_again made nested -> inside
+    | Module_of_functor { name } when is_shown_in_part made nested ->
         let owner = Symbol.Owner.inside owner name in
         let made =
           shown_in_part_from made nested ~whole ~id ~owner ~symbols ~aliases
         in
         { inside with made }
-    | Module_with_type { name } ->
+    | Module_of_functor { name } ->
         let owner = Symbol.Owner.inside owner name in
         let _, made =
           instantiate_from made nested ~whole ~id ~owner ~symbols ~aliases

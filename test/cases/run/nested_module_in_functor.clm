@@ -1,0 +1,35 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module largest(elem : Ord) {
+    int calls = 0;
+
+    module pair {
+        type Pair = struct { elem::Key first; elem::Key second; };
+
+        elem::Key max(Pair pair) {
+            calls++;
+            return elem::compare(pair.first, pair.second) > 0
+                ? pair.first
+                : pair.second;
+        }
+    }
+}
+
+module int_ord {
+    type Key = int;
+
+    int compare(Key a, Key b) { return a - b; }
+}
+
+module a = largest(int_ord);
+module b = largest(int_ord);
+
+int main() {
+    a::pair::Pair pair = { 3, 4 };
+    b::pair::Pair same = pair;
+    int sum = a::pair::max(pair) + a::pair::max(pair) + b::pair::max(same);
+    return sum + a::calls * 10 + b::calls - 33;
+}

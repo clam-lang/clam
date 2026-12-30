@@ -1,0 +1,28 @@
+// nested_module_in_functor.clmcore
+type Pair = struct { int; int; };
+
+import int a::pair::first(Pair);
+import int b::pair::first(Pair);
+
+int f(Pair pair) {
+  int %1 = a::pair::first(pair);
+  int %2 = b::pair::first(pair);
+  int %3 = %1 + %2;
+  return %3;
+}
+
+// nested_module_in_functor.functors.clmcore
+type Pair = struct { int; int; };
+
+int a::calls = 0;
+int b::calls = 0;
+
+int a::pair::first(Pair pair) {
+  a::calls = a::calls + 1;
+  return pair.a;
+}
+
+int b::pair::first(Pair pair) {
+  b::calls = b::calls + 1;
+  return pair.a;
+}

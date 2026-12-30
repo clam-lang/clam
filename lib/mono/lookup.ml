@@ -107,6 +107,7 @@ let rec next : type a.
   match (find t.known, owner) with
   | (Some _ as next), _ -> next
   | None, (In_file _ | Module_type) -> None
+  | None, Functor { path = _ :: _; declared = By_body; _ } -> None
   | None, (Parameter _ | Functor { path = []; _ })
     when Ids.mem module_id t.asked
          || not (Ids.mem module_id t.known.declare_functors) ->

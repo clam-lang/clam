@@ -1,0 +1,111 @@
+module type Sized {
+    type Key;
+    int size(Key key);
+}
+
+module outer(elem : Sized) {
+    int thousand() { return 1000; }
+
+    type Top = struct { int z; };
+
+    module two {
+        int two() { return 2; }
+    }
+
+    module m {
+        int count = 0;
+
+        type Held = struct { elem::Key key; };
+
+        module n {
+            type Both = struct { Held held; Top* top; };
+
+            module k = two;
+
+            int size(Both both) {
+                count++;
+                return elem::size(both.held.key) + thousand() + k::two();
+            }
+        }
+
+        module again = n;
+
+        module inner(other : Sized) {
+            type Pair = struct { Held held; other::Key key; };
+
+            int sizes(Pair pair) {
+                count += 10;
+                return elem::size(pair.held.key) + other::size(pair.key);
+            }
+
+            module q {
+                int counted() { return count; }
+            }
+        }
+
+        module own = inner(elem);
+
+        int sizes(Held held) {
+            Own pair = { held, held.key };
+            return own::sizes(pair) + own::q::counted();
+        }
+
+        type Own = own::Pair;
+    }
+}
+
+module ints {
+    type Key = int;
+
+    int size(int key) { return key; }
+}
+
+module a = outer(ints);
+module b = outer(ints);
+module p = a::m::inner(ints);
+module q = b::m::inner(ints);
+
+module w {
+    module c = outer(ints);
+
+    module h(elem : Sized) {
+        module inside {
+            module d = outer(elem);
+
+            int two() { return d::two::two(); }
+        }
+    }
+
+    module applied = h(ints);
+}
+
+int main() {
+    a::m::Held held = { 5 };
+    b::m::Held same = held;
+    a::Top top = { 1 };
+    a::m::again::Both both = { same, &top };
+    if (b::m::n::size(both) != 1007) {
+        return 1;
+    }
+    if (a::m::n::k::two() != 2) {
+        return 2;
+    }
+    if (a::m::sizes(held) != 20) {
+        return 3;
+    }
+    p::Pair pair = { held, 1 };
+    q::Pair same_pair = pair;
+    if (p::sizes(same_pair) != 6) {
+        return 4;
+    }
+    if (p::q::counted() != 20) {
+        return 5;
+    }
+    if (w::applied::inside::two() != 2) {
+        return 6;
+    }
+    if (w::applied::inside::d::m::sizes(held) != 20) {
+        return 7;
+    }
+    return a::m::count * 10 + b::m::count + w::c::m::count - 201;
+}

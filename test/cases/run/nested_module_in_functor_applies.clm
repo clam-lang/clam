@@ -1,0 +1,29 @@
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+    int count = 1;
+}
+
+module f(elem : Any) {
+    module m {
+        module c = cell(elem);
+
+        int next(c::Cell cell) { return c::count++; }
+    }
+
+    int sum(m::c::Cell cell) { return m::next(cell) + m::c::count; }
+}
+
+module x {
+    type Key = int;
+}
+
+module a = f(x);
+module d = cell(x);
+
+int main() {
+    d::Cell cell = { 1 };
+    a::m::c::Cell same = cell;
+    return a::sum(same) + a::m::c::count + d::count - 6;
+}
