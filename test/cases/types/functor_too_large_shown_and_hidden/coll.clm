@@ -1,0 +1,18 @@
+module user = #include "user";
+module big = #include "big";
+module small = #include "small";
+
+module sorted(e : Any) {
+    type Set = struct { e::Key[2000000000] keys; int count; };
+
+    Set*? only() { return nullptr; }
+}
+
+module table(k : Any) {
+    module rows = user::twice(k);
+    module own = sorted(k);
+}
+
+module ok = table(small);
+
+int check() { return 0; }
