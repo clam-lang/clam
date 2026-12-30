@@ -1,0 +1,10 @@
+module stdio = #include "<stdio.h>";
+
+module log(e : types::Any) : types::Log {
+    type Entry = struct { e::Key key; };
+
+    void add() {
+        Entry entry = { e::make() };
+        stdio::printf(c"%d", 1, entry);
+    }
+}

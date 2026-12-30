@@ -1,0 +1,16 @@
+module coll = #include "coll";
+module ints = #include "ints";
+
+module own(elem : types::Any) : types::CellOf {
+    type Cell = elem::Key;
+}
+
+module a = coll::same(ints);
+module b = own(ints);
+module c = coll::shown(ints);
+
+extern void same(a::Cell cell);
+extern void hidden_here(b::Cell cell);
+extern void callback(void(b::Cell)* call, void(c::Cell)* fine);
+
+int main() { return 0; }

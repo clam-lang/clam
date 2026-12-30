@@ -1,0 +1,7 @@
+module types = #include "types";
+
+module a : types::CellOf;
+module c : types::CellOf;
+
+extern void declared(a::Cell cell);
+extern void fine(a::Cell* a, c::Cell c);
