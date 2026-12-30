@@ -65,3 +65,11 @@ let rec make_directory path =
     Option.iter make_directory (Path.parent path);
     try Sys.mkdir (Path.to_string path) 0o777
     with Sys_error _ when exists path -> ())
+
+let write_if_changed path text =
+  let is_there =
+    match read path with
+    | found -> String.equal found text
+    | exception Sys_error _ -> false
+  in
+  if not is_there then write path text

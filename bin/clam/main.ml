@@ -138,8 +138,8 @@ let scan path =
 
 (* Those of every module, also of one that did not have to be compiled again. *)
 let print_warnings plan =
-  Build_plan.warnings plan |> List.filter Fs.exists
-  |> List.iter (fun path -> prerr_string (Fs.read path))
+  Build_plan.warnings plan |> List.filter Fs.exists |> Warnings_file.read_all
+  |> List.iter prerr_string
 
 (* How far a program is built. *)
 type goal = Check | Executable
