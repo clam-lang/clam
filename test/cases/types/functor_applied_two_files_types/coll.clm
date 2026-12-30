@@ -1,0 +1,15 @@
+module type Any { type Key; }
+
+module kinds(elem : Any) {
+    type Struct = struct { elem::Key key; };
+    type Union = union { elem::Key key; char c; };
+    type Enum = enum { LOW, HIGH };
+    type Choice = enum union {
+        elem::Key key;
+        void none;
+    };
+    type Unnamed = struct { int n; }*;
+    type Alias = elem::Key;
+
+    Unnamed first() { return first(); }
+}

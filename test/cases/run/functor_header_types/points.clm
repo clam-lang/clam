@@ -1,0 +1,4 @@
+module h = #include "types.h";
+type Key = h::Point;
+
+int number(Key* key) { return key.x * 10 + key.y; }

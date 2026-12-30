@@ -1,0 +1,2 @@
+type Start = struct { int x; int y; };
+type End = struct { int x; int y; };

@@ -1,0 +1,25 @@
+// `Start` and `End` have the same members and are two types, also by what the
+// functor makes of them.
+module square = #include "square";
+
+module type Shape {
+    type Start = struct { int x; int y; };
+    type End = struct { int x; int y; };
+}
+
+module draw(shape : Shape) {
+    type Line = struct { shape::Start start; shape::End end; };
+
+    Line copied(Line line) { return { line.start, line.end }; }
+}
+
+module a = draw(square);
+
+int main() {
+    a::Line line = { { 1, 2 }, { 3, 4 } };
+    square::Start start = line.start;
+    square::End end = line.end;
+    square::Start wrong = line.end;
+    square::End also_wrong = line.start;
+    return 0;
+}

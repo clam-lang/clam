@@ -1,0 +1,29 @@
+// The types of functions come from a C header.
+module h = #include "h.h";
+
+module type Callback {
+    type Fn = int(int*?);
+    type Pointer = Fn*?;
+    Fn*? get();
+    int same(int*? n);
+}
+
+module calls(elem : Callback) {
+    module inner = elem;
+    elem::Pointer kept = elem::same;
+
+    int run(int* n) {
+        inner::Fn*? got = elem::get();
+        if (got == nullptr || kept == nullptr) {
+            return -1;
+        }
+        return got(n) * 10 + kept!(n);
+    }
+}
+
+module a = calls(h);
+
+int main() {
+    int n = 2;
+    return a::run(&n) - 32;
+}

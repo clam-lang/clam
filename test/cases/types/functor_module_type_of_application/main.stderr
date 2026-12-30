@@ -1,0 +1,8 @@
+error: `read` does not have the type that the module type gives it
+    ┌─ main.clm:10:28
+ 10 │  module wrong : b::Reader = #include "int_reader";
+    │                             ^^^^^^^^^^^^^^^^^^^^^ expected `long(int)`, found `int(int)`
+error: cannot find module type `Missing` in module `a`
+    ┌─ main.clm:11:24
+ 11 │  module wrong_name : a::Missing = fine;
+    │                         ^^^^^^^ not found in `a`

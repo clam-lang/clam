@@ -1,0 +1,14 @@
+module coll = #include "coll";
+module ints = #include "ints";
+module a = coll::kinds(ints);
+a::Struct held = { 1 };
+a::Union either = { .key = 1 };
+a::Enum level = a::LOW;
+a::Choice choice = { .key = 1 };
+int n = 1;
+a::Struct* a_struct = &held;
+a::Union* a_union = &either;
+a::Enum* an_enum = &level;
+a::Choice* a_choice = &choice;
+a::Alias* alias = &n;
+a::Unnamed unnamed = a::first();

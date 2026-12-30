@@ -1,0 +1,32 @@
+module type Functions {
+    type Key;
+    type Fn = int(Key*);
+    type Alias = Fn;
+    type Pointer = Fn*;
+    type Array = Fn*[2];
+    Fn* get();
+    Array table;
+    Pointer[] slice;
+}
+
+module calls(elem : Functions) {
+    module inner = elem;
+    type Held = struct {
+        elem::Fn* f;
+        inner::Alias* g;
+        inner::Pointer p;
+        elem::Array all;
+    };
+
+    int run(Held* held, elem::Key* key) {
+        inner::Pointer first = inner::get();
+        elem::Alias* second = elem::table[1];
+        return first(key)
+            + second(key) * 10
+            + held.f(key) * 100
+            + held.g(key) * 1000
+            + held.p(key) * 10000
+            + held.all[1](key) * 100000
+            + inner::slice[0](key) * 1000000;
+    }
+}

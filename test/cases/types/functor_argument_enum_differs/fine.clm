@@ -1,0 +1,6 @@
+type Color = enum : int { RED, BLUE = 5 };
+type Number = union { int whole; float real; };
+type Found = enum union {
+    int at;
+    void none;
+};

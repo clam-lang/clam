@@ -1,0 +1,34 @@
+// Each kind of type that a functor declares is one type for one argument, also
+// in two files, and another type for another argument.
+module coll = #include "coll";
+module ints = #include "ints";
+module longs = #include "longs";
+module user = #include "user";
+module same = coll::kinds(ints);
+module other = coll::kinds(longs);
+
+same::Struct* fine_struct() { return user::a_struct; }
+
+same::Union* fine_union() { return user::a_union; }
+
+same::Enum* fine_enum() { return user::an_enum; }
+
+same::Choice* fine_choice() { return user::a_choice; }
+
+same::Unnamed fine_unnamed() { return user::unnamed; }
+
+int* fine_alias() { return user::alias; }
+
+other::Struct* wrong_struct() { return user::a_struct; }
+
+other::Union* wrong_union() { return user::a_union; }
+
+other::Enum* wrong_enum() { return user::an_enum; }
+
+other::Choice* wrong_choice() { return user::a_choice; }
+
+other::Unnamed wrong_unnamed() { return user::unnamed; }
+
+long* wrong_alias() { return user::alias; }
+
+int main() { return 0; }

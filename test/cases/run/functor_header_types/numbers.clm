@@ -1,0 +1,4 @@
+module h = #include "types.h";
+type Key = h::Number;
+
+int number(Key* key) { return key.whole; }

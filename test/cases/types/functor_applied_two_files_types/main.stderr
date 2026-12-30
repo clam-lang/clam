@@ -1,0 +1,24 @@
+error: mismatched types
+    ┌─ main.clm:22:40
+ 22 │  other::Struct* wrong_struct() { return user::a_struct; }
+    │                                         ^^^^^^^^^^^^^^ expected `coll::kinds(longs)::Struct*`, found `coll::kinds(ints)::Struct*`
+error: mismatched types
+    ┌─ main.clm:24:38
+ 24 │  other::Union* wrong_union() { return user::a_union; }
+    │                                       ^^^^^^^^^^^^^ expected `coll::kinds(longs)::Union*`, found `coll::kinds(ints)::Union*`
+error: mismatched types
+    ┌─ main.clm:26:36
+ 26 │  other::Enum* wrong_enum() { return user::an_enum; }
+    │                                     ^^^^^^^^^^^^^ expected `coll::kinds(longs)::Enum*`, found `coll::kinds(ints)::Enum*`
+error: mismatched types
+    ┌─ main.clm:28:40
+ 28 │  other::Choice* wrong_choice() { return user::a_choice; }
+    │                                         ^^^^^^^^^^^^^^ expected `coll::kinds(longs)::Choice*`, found `coll::kinds(ints)::Choice*`
+error: mismatched types
+    ┌─ main.clm:30:41
+ 30 │  other::Unnamed wrong_unnamed() { return user::unnamed; }
+    │                                          ^^^^^^^^^^^^^ expected `coll::kinds(longs)::struct { ... }*`, found `coll::kinds(ints)::struct { ... }*`
+error: mismatched types
+    ┌─ main.clm:32:30
+ 32 │  long* wrong_alias() { return user::alias; }
+    │                               ^^^^^^^^^^^ expected `long*`, found `int*`

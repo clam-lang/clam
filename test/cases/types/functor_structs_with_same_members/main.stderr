@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:22:27
+ 22 │      square::Start wrong = line.end;
+    │                            ^^^^^^^^ expected `Start`, found `End`
+error: mismatched types
+    ┌─ main.clm:23:30
+ 23 │      square::End also_wrong = line.start;
+    │                               ^^^^^^^^^^ expected `End`, found `Start`

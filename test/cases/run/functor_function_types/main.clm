@@ -1,0 +1,27 @@
+// The argument has a type for a function, for a pointer to it, and for an array
+// and a slice of these. All of them are the same by a name for the parameter.
+module calls = #include "calls";
+module functions = #include "functions";
+module sealed : calls::Functions<Key = int> = functions;
+module a = calls::calls(functions);
+module b = calls::calls(a::inner);
+module c = calls::calls(sealed);
+
+int main() {
+    int n = 2;
+    a::Held held = {
+        functions::same,
+        functions::next,
+        functions::get(),
+        { functions::same, functions::next }
+    };
+    b::Held again = { held.f, held.g, held.p, { held.all[0], held.all[1] } };
+    c::Held hidden = { held.f, held.g, held.p, { held.all[0], held.all[1] } };
+    if (a::run(&held, &n) != 3323232) {
+        return 1;
+    }
+    if (b::run(&again, &n) != 3323232) {
+        return 2;
+    }
+    return c::run(&hidden, &n) == 3323232 ? 0 : 3;
+}

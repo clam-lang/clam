@@ -1,0 +1,12 @@
+module deep = #include "deep";
+type Point = struct { int x; int y; };
+type Box = struct { Point min; Point max; };
+type Kind = enum { ONE, TWO };
+type Place = enum union {
+    void none;
+    Point at;
+};
+struct { int v; } origin = { 11 };
+Kind kind = TWO;
+
+int norm(Point p) { return p.x + p.y; }

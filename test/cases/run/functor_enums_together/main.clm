@@ -1,0 +1,56 @@
+// Every way to name the enums of an argument, in one program: applied names,
+// sealed names, the interface of a file, two parameters and `switch`.
+module types = #include "types";
+module keep = #include "keep";
+module lib = #include "lib";
+module x = #include "x";
+module a = keep::keep(x);
+module b = keep::keep(a::inner);
+module last = keep::keep(b::sealed);
+module declared = keep::keep(lib::holds);
+module two = keep::two(last::inner, declared::sealed);
+module levels : types::Inner = two::levels;
+module of_last : types::Inner = last::sealed_levels;
+module of_lib : types::Inner = lib::levels;
+module second : types::Holds = two::second;
+int initial = (int)of_last::HIGH + (int)declared::inner::BLUE;
+
+int main() {
+    switch (of_last::HIGH) {
+        case of_last::LOW: return 1;
+        case of_last::HIGH: break;
+    }
+    if (a::run(x::BLUE, a::sealed::RED, a::sealed_levels::HIGH) != 344) {
+        return 2;
+    }
+    if (
+        last::run(
+            last::inner::BLUE,
+            last::sealed::RED,
+            last::sealed_levels::HIGH
+        )
+        != 344
+    ) {
+        return 3;
+    }
+    if (
+        declared::run(
+            lib::holds::BLUE,
+            declared::sealed::RED,
+            declared::sealed_levels::HIGH
+        )
+        != 344
+    ) {
+        return 4;
+    }
+    if (two::sum() != 9 + 3 + 2 + 3 + 9 || lib::sum() != 2 + 3 + 9 + 10) {
+        return 5;
+    }
+    if (levels::rank(levels::HIGH) + of_lib::rank(of_lib::LOW) != 30) {
+        return 6;
+    }
+    if (second::paint(second::RED) != 3 || x::count != 7) {
+        return 7;
+    }
+    return initial - 2 - 9;
+}

@@ -1,0 +1,4 @@
+module h = #include "types.h";
+type Key = h::Row;
+
+int number(Key* key) { return (*key)[2]; }

@@ -1,0 +1,27 @@
+// `elem::T` is a pointer to a function, which the body does not know.
+module functions = #include "functions";
+
+module type Any { type T; }
+
+module cell(elem : Any) {
+    module inner = elem;
+    type Cell = struct { elem::T* place; inner::T value; };
+
+    elem::T take(Cell* cell) { return cell.value; }
+
+    inner::T* place(Cell* cell) { return cell.place; }
+}
+
+module a = cell(functions);
+module b = cell(a::inner);
+
+int next(int* n) { return *n + 1; }
+
+int twice(int* n) { return *n * 2; }
+
+int main() {
+    int n = 20;
+    functions::T first = next;
+    b::Cell cell = { &first, twice };
+    return b::take(&cell)(&n) + (*b::place(&cell))(&n) - 40 - 21;
+}
