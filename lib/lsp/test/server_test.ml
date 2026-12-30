@@ -2301,6 +2301,44 @@ static int twice(int n) { return 2 * n; }
     ("other.h", "int other(void);\n");
   ]
 
+let%expect_test "hover on a type whose body a C header does not give" =
+  let saved =
+    [
+      ( "handle.h",
+        {|typedef struct handle handle_t;
+typedef union word word_t;
+typedef struct { int fd; } known_t;
+|}
+      );
+    ]
+  in
+  let files =
+    [
+      ( "main.clm",
+        {|module h = #include "handle.h";
+
+int is_open(h::handle_t* handle, h::word_t* word, h::known_t* known) {
+    return known.fd;
+}
+|}
+      );
+    ]
+  in
+  hover ~saved files
+    [
+      place "main.clm" "handle_t";
+      place "main.clm" "word_t";
+      place "main.clm" "known_t";
+    ];
+  [%expect
+    {|
+    handle_t -> type handle_t = struct handle;
+    word_t -> type word_t = union word;
+    known_t -> type known_t = struct {
+        int fd;
+    };
+    |}]
+
 let%expect_test "definition in a C header" =
   let files =
     [

@@ -178,7 +178,7 @@ let ask ?(saved = []) ?(links = []) method_ files places =
       Format.printf "%s -> %s@." text
         (show_result directory (Get.member "result" reply)))
 
-let hover files places = ask "textDocument/hover" files places
+let hover ?saved files places = ask ?saved "textDocument/hover" files places
 
 let definition ?saved files places =
   ask ?saved "textDocument/definition" files places
