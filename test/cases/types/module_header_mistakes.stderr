@@ -1,0 +1,34 @@
+error: expected `=`, found `R`
+    ┌─ module_header_mistakes.clm:10:34
+ 10 │  module two_types(elem : Ord) : R R {
+    │                                   ^ expected `=`
+error: expected `;`, found `{`
+    ┌─ module_header_mistakes.clm:10:36
+ 10 │  module two_types(elem : Ord) : R R {
+    │                                     ^ expected `;`
+error: expected `=`, found `R`
+    ┌─ module_header_mistakes.clm:14:29
+ 14 │  module no_colon(elem : Ord) R {
+    │                              ^ expected `=`
+error: expected `;`, found `{`
+    ┌─ module_header_mistakes.clm:14:31
+ 14 │  module no_colon(elem : Ord) R {
+    │                                ^ expected `;`
+error: expected `{` or `=`, found `::`
+    ┌─ module_header_mistakes.clm:18:31
+ 18 │  module two_colons(elem : Ord) :: R {
+    │                                ^^ expected `{` or `=`
+error: expected `=`, found `R`
+    ┌─ module_header_mistakes.clm:22:26
+ 22 │  module no_parameters : R R {
+    │                           ^ expected `=`
+error: expected `;`, found `{`
+    ┌─ module_header_mistakes.clm:22:28
+ 22 │  module no_parameters : R R {
+    │                             ^ expected `;`
+error: module `undefined` is declared but not defined
+    ┌─ module_header_mistakes.clm:26:8
+ 26 │  module undefined : R;
+    │         ^^^^^^^^^ missing a definition
+    = help: say which module it is: `module undefined : S = a;`
+    = note: only an interface can declare a module by its module type alone

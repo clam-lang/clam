@@ -762,9 +762,9 @@ module type MODULE_VIEWS = sig
         others. It is [None] if it was left out. *)
 
     val form : module_decl -> module_form option
-    (** [form decl] is [None] when the declaration has no body and no module
-        expression and is not a functor, as in `module m;`, which is an error.
-    *)
+    (** [form decl] is [None] when the declaration does not say what the module
+        is, which the parser has reported: `module m;`, or a header with
+        something else after it, as `module f(p : S) : T R;`. *)
   end
 
   (** What is between the braces of a module. *)
