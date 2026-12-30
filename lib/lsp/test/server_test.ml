@@ -387,6 +387,7 @@ module c = other(b::own);
 module again = b;
 
 int f(b::Cell* c, b::own::Key* k) { return b::own::compare(1, 2); }
+int g(b::copy::Key k) { return b::copy::compare(k, 2); }
 |}
       );
       ( "coll.clm",
@@ -398,6 +399,7 @@ int f(b::Cell* c, b::own::Key* k) { return b::own::compare(1, 2); }
 module cell(elem : Ord) {
     type Cell = struct { elem::Key key; };
     module own : Ord = elem;
+    module copy = elem;
 }
 |}
       );
@@ -417,6 +419,9 @@ module cell(elem : Ord) {
       place "main.clm" "Cell* c, b";
       place "main.clm" "own::compare";
       place "main.clm" "compare(1";
+      place "main.clm" "copy::Key k)";
+      place "main.clm" "Key k)";
+      place "main.clm" "compare(k";
     ]
   in
   hover files places;
@@ -435,6 +440,9 @@ module cell(elem : Ord) {
     };
     own::compare -> module b::own
     compare(1 -> int compare(int, int)
+    copy::Key k) -> module b::copy
+    Key k) -> type Key = int;
+    compare(k -> int compare(int, int)
     coll::cell( -> coll.clm:1:1-1:1
     cell(int_ord) -> coll.clm:6:8-6:12
     int_ord); -> int_ord.clm:1:1-1:1
@@ -445,6 +453,9 @@ module cell(elem : Ord) {
     Cell* c, b -> coll.clm:7:10-7:14
     own::compare -> coll.clm:8:12-8:15
     compare(1 -> coll.clm:3:9-3:16
+    copy::Key k) -> coll.clm:9:12-9:16
+    Key k) -> coll.clm:2:10-2:13
+    compare(k -> coll.clm:3:9-3:16
     |}]
 
 let%expect_test "a name in a functor hides one of the file" =
@@ -502,9 +513,9 @@ int compare(int a, int b) { return a - b; }
     Cell* c -> type Cell = struct {
         Key key;
     };
-    copy::Key k -> module elem
-    Key k) -> type Key;
-    copy = elem -> module elem
+    copy::Key k -> module copy
+    Key k) -> type Key = Key;
+    copy = elem -> module copy
     checks++ -> int checks
     elem::compare(c -> module elem
     Cell c -> type Cell = int;
@@ -512,9 +523,9 @@ int compare(int a, int b) { return a - b; }
     elem::Key> -> main.clm:10:13-10:17
     elem::Key key -> main.clm:10:13-10:17
     Cell* c -> main.clm:11:10-11:14
-    copy::Key k -> main.clm:10:13-10:17
+    copy::Key k -> main.clm:13:12-13:16
     Key k) -> main.clm:2:10-2:13
-    copy = elem -> main.clm:10:13-10:17
+    copy = elem -> main.clm:13:12-13:16
     checks++ -> main.clm:12:9-12:15
     elem::compare(c -> main.clm:10:13-10:17
     Cell c -> main.clm:7:6-7:10

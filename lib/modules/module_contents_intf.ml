@@ -138,6 +138,8 @@ module Representation = struct
         implementation : t;
         at : Source.Span.t;
       }
+    | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
+        (** `module inner = elem;` in the body of a functor *)
     | Declared of { base : t; result : t }
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
     | Parameter of { before : t; base : t; result : t }
@@ -178,6 +180,7 @@ module Representation = struct
         implementation : t;
         at : Source.Span.t;
       }
+    | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
     | Declared of instantiated
 
   type defined_module = { declared : t; implementation : t; at : Source.Span.t }
@@ -244,8 +247,7 @@ module type Reading = sig
       The [result] has its own symbol for each of what [base] declares. See
       {!section-module_types}. *)
 
-  (** A module that is declared with its module type. In both, [base] is `S` and
-      [result] is `m`. *)
+  (** A module that has a module type. [result] is `m`, and [base] is `S`. *)
   type module_with_type =
     | Ascribed of {
         base : t;
@@ -256,6 +258,10 @@ module type Reading = sig
         (** `module m : S = a;`, where [implementation] is `a`. `a` has each
             name that `S` declares, and it is for `Interface` to say whether the
             types agree. *)
+    | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
+        (** `module m = elem;` in the body of a functor, where [parameter] is
+            the parameter `elem`, or a module in one. It has the module type of
+            [parameter] and the same types. [at] is where `elem` is written. *)
     | Declared of instantiated
         (** `module m : S;` in a `.clmi` or a module type. For a `.clmi`, only
             the `.clm` says which module it is made from. *)
@@ -394,7 +400,7 @@ module type Reading = sig
 
   val written_module_with_type : Ast.module_decl -> t -> module_with_type option
   (** [written_module_with_type decl m] is the instance that `module m : S = a;`
-      or `module m : S;` makes. *)
+      or `module m : S;` makes, or `module m = elem;` for a parameter `elem`. *)
 
   val written_definition : Ast.module_decl -> t -> defined_module option
   (** [written_definition decl m] is for `module m = a;` in a `.clm` whose

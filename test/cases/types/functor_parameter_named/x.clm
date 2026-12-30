@@ -1,0 +1,4 @@
+type Key = int;
+type Hidden = int;
+int f(Key* key) { return *key; }
+int hidden() { return 7; }

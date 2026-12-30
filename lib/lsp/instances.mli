@@ -24,9 +24,10 @@ type t = {
 
 val in_files : Driver.file list -> t list
 (** [in_files files] is each instance that [files] make, in the order written:
-    `module s : S = a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor
-    and `module a = cell(s);`, also inside a module type or a functor. What a
-    functor of another file makes is found only if that file is there too. *)
+    `module s : S = a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor,
+    `module inner = elem;` in one, and `module a = cell(s);`, also inside a
+    module type or a functor. What a functor of another file makes is found only
+    if that file is there too. *)
 
 val declared_as : t list -> Symbol.t -> Symbol.t
 (** [declared_as instances symbol] is what a module type declares, of which

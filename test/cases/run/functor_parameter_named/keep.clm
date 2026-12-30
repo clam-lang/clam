@@ -1,0 +1,68 @@
+module shape = #include "shape";
+
+module type Holds {
+    type Key;
+    type Pair = struct { Key* first; struct { int depth; } at; };
+    type Color = enum : int { RED, BLUE = 5 };
+    int count;
+    int twice(int n);
+    int read(Pair* pair, Color color);
+    module type Reads { int read(Pair* pair, Color color); }
+    module order : {
+        type Key;
+        int seen;
+        int next(Key* key);
+    };
+    module again = order;
+    module file = shape;
+}
+
+module keep(elem : Holds) {
+    module inner = elem;
+    module more = inner;
+    module order = elem::order;
+    module again = elem::again;
+    module through = inner::order;
+    module file = elem::file;
+    module reads : inner::Reads = elem;
+    using inner::twice;
+    using module order;
+
+    type Mine = struct { inner::Pair pair; order::Key* key; };
+
+    inner::Pair* swap(elem::Pair* pair) { return pair; }
+
+    order::Key* pick(elem::order::Key* a, again::Key* b, through::Key* c) {
+        return a == b && b == c ? a : c;
+    }
+
+    inner::Key kept(elem::Key key) {
+        inner::Key copy = key;
+        return copy;
+    }
+
+    int run(elem::Key* key, elem::order::Key* k) {
+        inner::Pair pair = { key, { 3 } };
+        elem::Color color = inner::BLUE;
+        elem::count += 1;
+        inner::count += 10;
+        more::count += 100;
+        elem::order::seen += 1;
+        seen += 1;
+        again::seen += 1;
+        through::seen += 1;
+        inner::again::seen += 1;
+        int(inner::Pair*, inner::Color)* read = inner::read;
+        if (read != elem::read) {
+            return -1;
+        }
+        switch (color) {
+            case inner::RED: return -2;
+            case elem::BLUE: break;
+        }
+        return twice(1)
+            + next(k)
+            + reads::read(swap(&pair), color)
+            + file::area();
+    }
+}

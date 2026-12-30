@@ -1,0 +1,17 @@
+module shape = #include "shape";
+module order = #include "order";
+module again = order;
+module file = shape;
+
+type Key = int;
+type Pair = struct { Key* first; struct { int depth; } at; };
+type Color = enum : int { RED, BLUE = 5 };
+int count = 0;
+
+module type Reads { int read(Pair* pair, Color color); }
+
+int twice(int n) { return 2 * n; }
+
+int read(Pair* pair, Color color) {
+    return *pair.first + pair.at.depth + (int)color;
+}

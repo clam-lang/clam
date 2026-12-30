@@ -212,8 +212,31 @@ let make base ~id ~owner ~next_index =
   in
   { instance; next_index }
 
-(* An alias of a parameter is then the argument, and a module type of a parameter
-   the one that the argument has for it. *)
+(* Every module type in [base] and in the modules that it declares. *)
+let module_types_of base =
+  pair_with base base
+  |> List.concat_map (fun ({ declared; _ } : paired) ->
+      Names.bindings declared.module_types)
+  |> List.filter_map (function
+    | _, Known module_type -> Some module_type
+    | _, (Unknown | Not_implemented _) -> None)
+
+(* The module types are not made again if they are there from the start. *)
+let of_parameter parameter ~id ~owner ~next_index =
+  let module_types =
+    module_types_of parameter
+    |> List.fold ~init:Written.empty (fun made (module_type : t) ->
+        Written.add module_type.bodies module_type made)
+  in
+  let instance, { next_index; _ } =
+    instantiate_from
+      { next_index; becomes = Instance_id.Map.empty; module_types }
+      parameter ~whole:parameter ~id ~owner ~application:None
+  in
+  { instance; next_index }
+
+(* A module type can have an alias of a parameter, which is then the argument. A
+   module type of a parameter is the one that the argument has for it. *)
 let apply contents ~arguments ~application ~id ~owner ~next_index =
   let given ({ parameter; given; _ } : argument) = pair_with parameter given in
   let pairs = List.concat_map given arguments in

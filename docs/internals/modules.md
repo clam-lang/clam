@@ -205,6 +205,8 @@ Everything else is looked up in the finished `Modules.t`, by `lookup`. So a func
 
 An alias binds its name to the `Modules.t` that the path leads to. Nothing after this phase knows that there was an alias: what is named through it has the symbols of the module itself.
 
+A name for a parameter of a functor is no alias: see "A name for a parameter is a module of its own" below.
+
 ## A `using` is only for its own file
 
 It is kept in the `Modules.t` (`used`), in two forms: the names that were given one by one, and the modules that were opened whole. `find`, which looks at what a module declares, does not see either. So a path from another module does not see them.
@@ -477,7 +479,7 @@ module b = cell(int_ord);
 | `Cell` | the symbol of `Cell`, with the application `cell(int_ord)` |
 | `checks` | a new symbol of `main` |
 | `own` | a new instance of `Ord`, whose `Key` has the application too |
-| `order` | `int_ord` itself, as it is another name for `elem` |
+| `order` | a new module too, whose `Key` is `int` |
 
 - Types are shared, and variables are not (`DESIGN.md`, "Each application has its own variables, and shares its types"). So `b::Cell` is equal to `a::Cell`, and `b::checks` is not equal to `a::checks`.
 - An application (`Symbol.Application`) is a functor and its arguments. It does not say which file has it, so another file that applies `cell` to `int_ord` gets the same `Cell`.
@@ -487,6 +489,44 @@ module b = cell(int_ord);
 That the argument has the names that the module type asks for is checked here. The types are compared in `Interface`, for which `written_application` keeps the parameters with their arguments.
 
 An argument that the `.clmi` declares, and that the `.clm` defines further down, is not known to be the module that defines it yet. The two would make different types, so this is not implemented. If its definition is wrong or missing, only that is reported.
+
+## A name for a parameter is a module of its own
+
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+int secret() { return 7; }
+```
+```c
+// main.clm
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    module order = elem;
+    module again = order;
+}
+
+module a = cell(int_ord);
+```
+
+If `order` were `elem` itself, `Instance.apply` would put `int_ord` in its place, and `a::order::secret` would be there. So `name_parameter` makes a module (`Instance.of_parameter`):
+
+| | `elem` | `order` | `a::order` |
+|---|---|---|---|
+| `Key` | a type of the parameter | another symbol for the same type | `int` |
+| `compare` | what the argument has | a new symbol, which stands for that | a new symbol, for `int_ord::compare` |
+| `secret` | not there | not there | not there |
+
+- It is what `module order : Ord<Key = elem::Key> = elem;` gives, but nobody has to write out the types. A struct or an enum that `Ord` defines is the same type in `order` too, and so is a module type.
+- The owner of a module says that it is of a parameter. So a module in one, as `elem::inner`, is treated the same way.
+- `again` is a name for `order`, which is a module of the body. So it is an alias, and `a::again` is `a::order`.
+- `Interface` lets each type of `order` stand for the one of `elem`, and gives the functions and variables the same types. From there on `order` is as any module with a module type: `Mono` finds that `order::compare` is `elem::compare`.
 
 ## A functor has a name among the modules, and is no module
 

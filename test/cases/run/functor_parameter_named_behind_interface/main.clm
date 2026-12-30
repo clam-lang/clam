@@ -1,0 +1,14 @@
+// A name for a parameter defines a module of an interface, and is an argument.
+module any = #include "any";
+module lib = #include "lib";
+module c = any::cell(lib::s);
+
+int main() {
+    c::Cell cell = { 5 };
+    int n = 5;
+    lib::s::Pair pair = { &cell.key };
+    if (lib::s::f(&pair) != 5) {
+        return 1;
+    }
+    return lib::run(n) == 6 + 6 + 5 + 5 + 6 + 6000 ? 0 : 2;
+}

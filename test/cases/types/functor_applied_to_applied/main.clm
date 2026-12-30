@@ -1,4 +1,4 @@
-// `own` is made anew by each application, and `order` is the argument itself.
+// Each application has an `own` and an `order` of its own, and `same` is `own`.
 module int_ord = #include "int_ord";
 
 module type Ord {
@@ -25,12 +25,12 @@ module from_a = cell(a::own);
 module from_a_again = cell(a::same);
 module from_b = cell(b::own);
 
-from_file::Cell* fine(from_order::Cell* c) { return c; }
-
-from_a::Cell* fine_too(from_a_again::Cell* c) { return c; }
+from_a::Cell* fine(from_a_again::Cell* c) { return c; }
 
 from_a::Cell* wrong(from_b::Cell* c) { return c; }
 
 from_file::Cell* wrong_too(from_a::Cell* c) { return c; }
+
+from_file::Cell* another_name(from_order::Cell* c) { return c; }
 
 int main() { return 0; }

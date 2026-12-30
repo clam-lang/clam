@@ -1,0 +1,14 @@
+error: mismatched types
+    ┌─ functor_parameter_named_in_body.clm:12:49
+ 12 │      inner::Key* wrong(mixed::Key* key) { return key; }
+    │                                                  ^^^ expected `functor_parameter_named_in_body::elem::Key*`, found `functor_parameter_named_in_body::other::Key*`
+error: cannot find `g` in module `inner`
+    ┌─ functor_parameter_named_in_body.clm:14:35
+ 14 │      int missing() { return inner::g(); }
+    │                                    ^ not found in `inner`
+error: `f` is ambiguous
+    ┌─ functor_parameter_named_in_body.clm:22:47
+ 22 │      int twice_there(inner::Key* key) { return f(key); }
+    │                                                ^ ambiguous name
+    = note: it is in both `elem` and `inner`
+    = help: write its path, or choose one with `using elem::f;`

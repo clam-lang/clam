@@ -1,0 +1,4 @@
+module any = #include "any";
+module s : any::Any<Key = int>;
+module t : any::Any<Key = int>;
+int run(int n);

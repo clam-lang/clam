@@ -24,6 +24,8 @@ let rec of_decl (file : Driver.file) = function
         match Modules.written_module_with_type decl file.names with
         | Some (Ascribed { base; result; at; implementation = _ }) ->
             [ { file; name; made = { base; result; at } } ]
+        | Some (Named_parameter { parameter = base; result; at }) ->
+            [ { file; name; made = { base; result; at } } ]
         | Some (Declared made) -> [ { file; name; made } ]
         | None -> []
       in

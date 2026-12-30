@@ -1,0 +1,7 @@
+type Key = int;
+type Pair = struct { Key* key; };
+int calls = 0;
+int f(Pair* pair) {
+    calls++;
+    return *pair.key;
+}
