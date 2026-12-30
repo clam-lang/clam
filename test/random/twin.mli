@@ -58,6 +58,11 @@ type declaration =
       parameters : parameter list;
       body : declaration list;
     }
+  | Written of {
+      name : string;
+      module_type : path option;
+      body : declaration list;
+    }  (** [module name { ... }] or [module name : S { ... }] *)
   | Type of { name : string; is : type_ }
   | Go of path list
       (** An `int go()` that counts its calls, and calls each of these modules'
@@ -74,6 +79,15 @@ type file = {
 (** A module in a file of its own. With an [interface], which is its `.clmi`,
     others only know of it what that declares. *)
 
+(** What has to come of a program. *)
+type expected =
+  | As_ocaml_says  (** The generator does not know whether it is right. *)
+  | Accepted
+  | Error of string
+      (** Clam gives one error, whose message starts with this, and OCaml
+          rejects the program. A name that the program has at the top is another
+          one in the message: see {!compare_with_ocaml}. *)
+
 type program = {
   files : file list;
       (** Modules in files of their own, each of which can use those before it.
@@ -81,13 +95,17 @@ type program = {
   main : declaration list;  (** This can use all of them. *)
   calls : path list;
       (** The modules of [main] whose `go` is called and printed, in order. *)
+  expected : expected;
 }
 
 val compare_with_ocaml : count:int -> (Random.State.t -> program) -> unit
 (** [compare_with_ocaml ~count make] makes [count] programs, the same ones in
     each run. It prints how many both compilers accept, with the same output,
-    and how many both reject. Each program on which they do not agree is printed
-    in both languages, with what each says.
+    and how many both reject. Each program on which they do not agree, or that
+    is not as [expected], is printed in both languages, with what each says.
+
+    What a program has at the top gets a name that no other program has, as
+    `p3_m0` for the `m0` of the third.
 
     OCaml is the `ocaml` on the `PATH`, which comes with the compiler that
     builds Clam. *)

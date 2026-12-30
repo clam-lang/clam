@@ -133,6 +133,7 @@ let make random =
             };
         ];
     calls = List.init 8 (fun _ -> made ());
+    expected = As_ocaml_says;
   }
 
 let%expect_test "what functors make in each other is what OCaml's make" =

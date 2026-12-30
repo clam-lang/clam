@@ -30,6 +30,11 @@ type declaration =
       parameters : parameter list;
       body : declaration list;
     }
+  | Written of {
+      name : string;
+      module_type : path option;
+      body : declaration list;
+    }
   | Type of { name : string; is : type_ }
   | Go of path list
   | Converts of { name : string; from : path; into : path }
@@ -40,7 +45,15 @@ type file = {
   body : declaration list;
 }
 
-type program = { files : file list; main : declaration list; calls : path list }
+type expected = As_ocaml_says | Accepted | Error of string
+
+type program = {
+  files : file list;
+  main : declaration list;
+  calls : path list;
+  expected : expected;
+}
+
 type named = { name : string; program : program }
 
 (* Gives what a program has at the top names that no other program has, so that
@@ -101,40 +114,54 @@ module Unique = struct
     | Module { name; _ }
     | Module_with_type { name; _ }
     | Functor { name; _ }
+    | Written { name; _ }
     | Type { name; _ }
     | Converts { name; _ } ->
         Some name
     | Go _ -> None
 
-  let rec declaration t = function
+  (* [named] gives what the declaration itself is called. *)
+  let rec declaration t ~named = function
     | Module_type { name = of_; declares } ->
         Module_type
-          { name = name t of_; declares = List.map (specification t) declares }
+          { name = named of_; declares = List.map (specification t) declares }
     | Module { name = of_; is } ->
-        Module { name = name t of_; is = module_ t is }
+        Module { name = named of_; is = module_ t is }
     | Module_with_type { name = of_; module_type; is } ->
         Module_with_type
           {
-            name = name t of_;
+            name = named of_;
             module_type = path t module_type;
             is = module_ t is;
           }
     | Functor { name = of_; parameters = takes; body } ->
-        let inside =
-          without (names_of_parameters takes @ List.filter_map declared body) t
-        in
         Functor
           {
-            name = name t of_;
+            name = named of_;
             parameters = parameters t takes;
-            body = List.map (declaration inside) body;
+            body = inside (without (names_of_parameters takes) t) body;
           }
-    | Type { name = of_; is } -> Type { name = name t of_; is = type_ t is }
+    | Written { name = of_; module_type; body } ->
+        Written
+          {
+            name = named of_;
+            module_type = Option.map (path t) module_type;
+            body = inside t body;
+          }
+    | Type { name = of_; is } -> Type { name = named of_; is = type_ t is }
     | Go calls -> Go (List.map (path t) calls)
     | Converts { name = of_; from; into } ->
-        Converts { name = name t of_; from = path t from; into = path t into }
+        Converts { name = named of_; from = path t from; into = path t into }
 
-  let program unique { files; main; calls } =
+  (* What [body] declares hides a name of the program from there on. *)
+  and inside t body =
+    let add t declaration_ =
+      ( without (Option.to_list (declared declaration_)) t,
+        declaration t ~named:Fun.id declaration_ )
+    in
+    List.fold_left_map add t body |> snd
+
+  let program unique { files; main; calls; expected } =
     let rename name = unique ^ "_" ^ name in
     let of_files = List.map (fun ({ name; _ } : file) -> name) files in
     (* What a file declares has the names that it gives, as nothing else is in it. *)
@@ -146,11 +173,12 @@ module Unique = struct
       }
     in
     let file { name = of_; interface; body } =
-      let inside = without (List.filter_map declared body) in_file in
+      let seen_by_interface = without (List.filter_map declared body) in_file in
       {
         name = name in_file of_;
-        interface = Option.map (List.map (specification inside)) interface;
-        body = List.map (declaration inside) body;
+        interface =
+          Option.map (List.map (specification seen_by_interface)) interface;
+        body = inside in_file body;
       }
     in
     {
@@ -158,8 +186,9 @@ module Unique = struct
       program =
         {
           files = List.map file files;
-          main = List.map (declaration in_main) main;
+          main = List.map (declaration in_main ~named:(name in_main)) main;
           calls = List.map (path in_main) calls;
+          expected;
         };
     }
 end
@@ -225,6 +254,14 @@ module Clam = struct
           (format "module %s(%s) {" name (parameters takes))
           (List.concat_map declaration body)
           "}"
+    | Written { name; module_type; body } ->
+        let ascription =
+          Option.fold ~none:"" ~some:(fun at -> " : " ^ path at) module_type
+        in
+        block
+          (format "module %s%s {" name ascription)
+          (List.concat_map declaration body)
+          "}"
     | Type { name; is } -> [ format "type %s = %s;" name (type_ is) ]
     | Go calls -> go calls
     | Converts { name; from; into } ->
@@ -253,7 +290,7 @@ module Clam = struct
   (* The files of a program, the one with its `main` last. That one has the calls
      too, so that an error in them is an error of this program. A `.clm` sees what
      its `.clmi` includes. *)
-  let files { name; program = { files; main; calls } } =
+  let files { name; program = { files; main; calls; expected = _ } } =
     let texts above { name; interface; body } =
       let body = List.concat_map declaration body in
       match interface with
@@ -372,6 +409,14 @@ module Ocaml = struct
           (format "module %s %s = struct" (path [ name ]) (parameters takes))
           (List.concat_map declaration body)
           "end"
+    | Written { name; module_type; body } ->
+        let ascription =
+          Option.fold ~none:"" ~some:(fun at -> " : " ^ path at) module_type
+        in
+        block
+          (format "module %s%s = struct" (path [ name ]) ascription)
+          (List.concat_map declaration body)
+          "end"
     | Type { name; is } ->
         [ format "type %s = %s" (type_path [ name ]) (type_ is) ]
     | Go calls -> go calls
@@ -391,7 +436,7 @@ module Y = struct type key = int64 let go () = 2 end
 module Z = struct type key = int let go () = 3 end
 |}
 
-  let program { name; program = { files; main; calls } } =
+  let program { name; program = { files; main; calls; expected = _ } } =
     let file { name; interface; body } =
       let declares =
         match interface with
@@ -481,11 +526,25 @@ let run_ocaml programs =
     (Ocaml.run_each ("shared.ml" :: List.map file programs));
   printed (On_path "ocaml") [ "-I"; "+compiler-libs"; "all.ml" ]
 
-(* Of the shared files, `x`, `y` and `z` have code of their own. The files of the
-   programs have functors, and their code is where these are applied. *)
+(* Whether a file has code of its own. That of a functor is where it is applied,
+   and the C of a file that has nothing else is not worth the time. *)
+let has_code =
+  List.exists (function
+    | Go _ | Converts _ | Written _ | Module _ | Module_with_type _ -> true
+    | Module_type _ | Functor _ | Type _ -> false)
+
 let run_clam programs =
   Checked.write "all.clm" (Clam.all programs);
-  match Checked.compile ~root:"all.clm" [ "x.clm"; "y.clm"; "z.clm" ] with
+  let files_with_code { program = { files; _ }; _ } =
+    List.filter_map
+      (fun ({ name; body; interface = _ } : file) ->
+        if has_code body then Some (name ^ ".clm") else None)
+      files
+  in
+  match
+    [ "x.clm"; "y.clm"; "z.clm" ] @ List.concat_map files_with_code programs
+    |> Checked.compile ~root:"all.clm"
+  with
   | Ok executable -> printed (At executable) []
   | Error said -> (String.Map.empty, [ said ])
 
@@ -523,18 +582,35 @@ let compare_with_ocaml ~count make =
           print_program program ~clam ~ocaml:(said_by_ocaml program ocaml_said);
           (accepted, rejected)
         in
+        let is_mistake =
+          match program.program.expected with
+          | Error _ -> true
+          | As_ocaml_says | Accepted -> false
+        in
+        let is_as_expected messages =
+          match program.program.expected with
+          | As_ocaml_says -> true
+          | Accepted -> false
+          | Error start -> (
+              match messages with
+              | [ message ] -> String.starts_with ~prefix:start message
+              | [] | _ :: _ :: _ -> false)
+        in
         match
           ((verdict : Checked.verdict), String.Map.find_opt name by_ocaml)
         with
+        | Accepted, Some _ when is_mistake -> differs "accepts it"
         | Accepted, Some expected -> (
             match String.Map.find_opt name by_clam with
             | Some values when List.equal String.equal values expected ->
                 (accepted + 1, rejected)
             | Some values -> differs (String.concat " " values)
             | None -> differs (lines clam_said))
-        | Rejected _, None -> (accepted, rejected + 1)
+        | Rejected { messages; report = _ }, None when is_as_expected messages
+          ->
+            (accepted, rejected + 1)
         | Accepted, None -> differs "accepts it"
-        | Rejected { report; messages = _ }, Some _ -> differs report
+        | Rejected { report; messages = _ }, (Some _ | None) -> differs report
         | Raised exception_, _ -> differs exception_
       in
       let accepted, rejected = List.fold ~init:(0, 0) judge checked in
