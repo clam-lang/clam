@@ -32,6 +32,6 @@ int in_argument() { return inside::secret(); }
 
 module wrong = pair(h, other);
 
-int not_declared() { return fine::again::secret(); }
+int in_alias() { return fine::again::secret(); }
 
 int main() { return 0; }

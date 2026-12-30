@@ -1405,6 +1405,54 @@ The argument of `y` is `a::order`, which is not the module `int_ord`. So `y::Cel
 - A name for `order` is an alias, as `order` is a module of the body.
 - Opening both with `using module elem; using module order;` is fine, as for a module and its alias: `compare` is one function in both.
 
+A module that the parameter binds with `=` is known, and a name for it is an alias:
+
+```c
+// x.clm
+type Key = int;
+
+int secret() { return 7; }
+```
+```c
+// h.clm
+module order = #include "x";
+
+module type In { module o = order; }
+```
+```c
+// n.clm
+module o = #include "x";
+```
+```c
+// main.clm
+module type Any { type Key; }
+
+module type Holds {
+    module order : Any;
+
+    module type In { module o = order; }
+}
+
+module pair(e : Holds, b : e::In) {
+    module bound = b::o;           // an alias of `e::order`
+    module declared = e::order;    // a module of its own
+}
+
+module h = #include "h";
+module n = #include "n";
+module p = pair(h, n);
+
+int fine() { return p::bound::secret(); }
+
+int wrong() { return p::declared::secret(); }    // error: cannot find `secret` in module `declared`
+
+int main() { return 0; }
+```
+
+`e::order` and `b::o` are the same module. But `Holds` declares `order`, and says only that it has a `Key`. `In` says which module `o` is, and so `b::o` is all of that one: `x`, once `pair` is applied.
+
+It does not matter how the module is reached. `module declared = order;` after `using module e;` or `using e::order;` is a module of its own, and `module bound = o;` after `using module b;` is an alias.
+
 This is OCaml's rule. For a functor argument `E`, `module Order = E` makes a module with the signature and the types of `E`, and `A.Order.secret` is an unbound value. The alternative was to keep the alias and report it as an error, so that one has to write `module order : Ord<Key = elem::Key> = elem;`. That says the same with more to write, and has to list every type.
 
 #### A module type has no alias of a parameter
@@ -1448,7 +1496,8 @@ module map(elem : Ord, table : { module order : Ord<Key = elem::Key>; }) {
 `order` can then be any module with that `Key`, and not only the argument. The compiler suggests this form.
 
 - The same holds for a module in a parameter, as in `module order = elem::inner;`.
-- After `module second = elem;` in the body, a module type in the body can have `module order = second;`. `second` is a module of the body, and known there.
+- After `module second = elem;` in the body, a module type in the body can have `module order = second;`. `second` is a module of the body, and known there. So can `module order = second::inner;`.
+- Here the start of the path decides. `module o = b::o;` is an error for a parameter `b` also if its module type says which module `o` is, and `module o = k::o;` is fine after `module k : e::In = b;`. A `using` does not hide where a name is from: after `using module b;`, `module inner = o;` is an error, and after `using module k;` it is fine.
 
 OCaml rejects and accepts the same: "Functor arguments ..., such as E, cannot be aliased". The alternative was to accept the alias, so that `table` must have the very module that is given for `elem`. That can be useful, but what `map` can use of `order` would still be only what `Ord` says.
 

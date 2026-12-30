@@ -76,9 +76,6 @@ module Representation = struct
   module Names = String.Map
   module Offsets = Map.Make (Int)
 
-  type 'a named = { entry : 'a entry; span : Source.Span.t }
-  (** What a `using` gives a name, and where. *)
-
   (** What a name is that a module does not have. *)
   type other_names =
     | Not_declared
@@ -211,6 +208,17 @@ module Representation = struct
   and argument = { parameter : t; given : t; at : Source.Span.t }
   and paired = { path : string list; declared : t; other : t }
 
+  and 'a named = { entry : 'a entry; span : Source.Span.t; source : source }
+  (** What a `using` gives a name, and where. *)
+
+  and source = {
+    contents : t option;  (** [None] when the module has been reported *)
+    starts_at_parameter : bool;
+        (** whether the path to it does, as `using module elem::inner;` in the
+            body of a functor *)
+  }
+  (** The module that a `using` takes names from. *)
+
   and used = {
     named_entities : entity named Names.t;
     named_modules : module_ named Names.t;
@@ -218,8 +226,7 @@ module Representation = struct
     opened : opened list;  (** in the order they are written *)
   }
 
-  and opened = { path : string; contents : t option }
-  (** [contents] is [None] when the module has been reported. *)
+  and opened = { path : string; source : source }
 
   type instantiated = { base : t; result : t; at : Source.Span.t }
 

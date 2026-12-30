@@ -50,6 +50,26 @@ module type S = sig
   (** [module_of_path ~first_named segments m] is the module or functor that the
       path [segments] stands for in [m]. *)
 
+  val starts_at_parameter : Token.t list -> t -> bool
+  (** [starts_at_parameter segments m] is whether the first name of the path
+      [segments] is a parameter of a functor, or brought in by a `using` whose
+      own path starts at one. It is so for `order` after `using module elem;`.
+  *)
+
+  val is_declared_there : Token.t list -> t -> bool
+  (** [is_declared_there segments m] is whether the last name of [segments] is a
+      module that is declared by its module type in the module before it. For
+
+      {v
+      module type Holds {
+          module order : Any;
+          module type In { module o = order; }
+      }
+      module pair(e : Holds, b : e::In) { }
+      v}
+
+      it is so for `e::order`, and not for `b::o`, which `In` binds with `=`. *)
+
   val plain_module :
     Token.t ->
     (module_ option, Source.Diagnostic.t) result ->

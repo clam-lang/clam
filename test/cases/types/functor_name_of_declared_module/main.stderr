@@ -1,0 +1,40 @@
+error: cannot alias a functor parameter in a module type
+    ┌─ main.clm:36:36
+ 36 │      module type Other { module o = b::o; }
+    │                                     ^^^^ another module in each application
+    = help: write `module o : S<Key = b::o::Key>;`, where `S` is the module type of `b::o`
+error: cannot alias a functor parameter in a module type
+    ┌─ main.clm:40:24
+ 40 │          module inner = o;
+    │                         ^ another module in each application
+    = help: write `module inner : S<Key = o::Key>;`, where `S` is the module type of `o`
+error: cannot alias a functor parameter in a module type
+    ┌─ main.clm:46:24
+ 46 │          module inner = o;
+    │                         ^ another module in each application
+    = help: write `module inner : S<Key = o::Key>;`, where `S` is the module type of `o`
+error: cannot alias a functor parameter in a module type
+    ┌─ main.clm:51:24
+ 51 │          module inner = o;
+    │                         ^ another module in each application
+    = help: write `module inner : S<Key = o::Key>;`, where `S` is the module type of `o`
+error: cannot find `secret` in module `again`
+    ┌─ main.clm:63:48
+ 63 │  int from_parameter_secret() { return p::again::secret(); }
+    │                                                 ^^^^^^ not found in `again`
+error: cannot find `secret` in module `third`
+    ┌─ main.clm:65:39
+ 65 │  int third_secret() { return p::third::secret(); }
+    │                                        ^^^^^^ not found in `third`
+error: cannot find `secret` in module `again`
+    ┌─ main.clm:67:43
+ 67 │  int from_name_secret() { return q::again::secret(); }
+    │                                            ^^^^^^ not found in `again`
+error: cannot find `secret` in module `again`
+    ┌─ main.clm:69:45
+ 69 │  int from_opened_secret() { return r::again::secret(); }
+    │                                              ^^^^^^ not found in `again`
+error: cannot find `secret` in module `again`
+    ┌─ main.clm:71:44
+ 71 │  int from_named_secret() { return s::again::secret(); }
+    │                                             ^^^^^^ not found in `again`

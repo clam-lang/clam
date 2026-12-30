@@ -349,7 +349,7 @@ let can_declare name span ~declared_by ~declared ~bound ~used =
   | Some earlier, _, _
   | ( None,
       (Some Unknown | None),
-      Some { entry = Known _ | Not_implemented _; span = earlier } ) ->
+      Some { entry = Known _ | Not_implemented _; span = earlier; _ } ) ->
       Error (declared_twice name span ~earlier)
   | None, Some (Known _ | Not_implemented _), _ ->
       Error (already_defined ~declared_by name span)
@@ -929,16 +929,32 @@ let alias_in_module_type path ~name ~at parameter st =
   (Unknown, report diagnostic st)
 
 (* What `module name = path;` declares, where [entry] is what [path] stands for.
-   It is an alias, but for a module of a parameter. *)
+   It is an alias, but for a parameter and for a module that one declares:
+
+     module pair(e : Holds, b : e::In) {       `In` has `module o = order;`
+         module own = e::order;                a module of its own
+         module again = b::o;                  an alias of `e::order`
+     }
+
+   In a module type, that is an error, and so is any other path to a module of a
+   parameter that starts at one. *)
 let bound_to_path decl path (entry, st) =
+  let segments = Path.segments path in
   match (entry, declared_name (Module_decl.name decl), span path) with
   | ( Known
-        (Plain ({ bodies = Instance { owner = Parameter _; _ }; _ } as module_)),
+        (Plain
+           ({ bodies = Instance { owner = Parameter of_; _ }; _ } as module_)),
       Some (name, _),
       Some at ) -> (
+      let is_parameter = match of_ with [ _ ] -> true | _ -> false in
       match st.owner with
-      | Functor _ -> name_parameter decl ~name ~at module_ st
-      | Module_type -> alias_in_module_type path ~name ~at module_ st
+      | Functor _
+        when is_parameter || Path_lookup.is_declared_there segments st.module_
+        ->
+          name_parameter decl ~name ~at module_ st
+      | Module_type when Path_lookup.starts_at_parameter segments st.module_ ->
+          alias_in_module_type path ~name ~at module_ st
+      | Functor _ | Module_type -> (entry, st)
       | File | Module _ | Parameter _ | Application _ ->
           failwith "a parameter that is named outside its functor")
   | _ -> (entry, st)
