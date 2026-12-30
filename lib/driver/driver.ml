@@ -909,50 +909,90 @@ let body_of_functor st { module_; typed } =
     bodies_in functor_.module_id
     |> Option.map (fun bodies -> Lazy.force (Functors.find functor_ bodies))
 
+(* Two applications of a functor to the same arguments have the same types and
+   the same code, so what is wrong with them is reported at the first. Each one
+   is with the file that it is in and with what it makes. *)
+let first_of_each_application made =
+  let add (seen, first) ({ made = { application_id; _ }; _ } as one) =
+    if Symbol.Application.Set.mem application_id seen then (seen, first)
+    else (Symbol.Application.Set.add application_id seen, one :: first)
+  in
+  let _, first = List.fold ~init:(Symbol.Application.Set.empty, []) add made in
+  List.rev first
+
+type too_large_at = { path : Path.t; at : Source.Span.t; ty : Core.ty }
+
+module Too_large_at = Set.Make (struct
+  type t = too_large_at
+
+  let compare { path; at; ty } other =
+    Stdlib.compare (path, at, ty) (other.path, other.at, other.ty)
+end)
+
+(* The types that are too large in the code of an application, or that an abstract
+   type of it is. *)
+let too_large_in ({ instance = { code; abstract_types }; _ } : Mono.made) =
+  let types =
+    List.map
+      (fun ({ ty; _ } : Mono.Instance.abstract_type) -> ty)
+      abstract_types
+  in
+  let adts =
+    List.fold ~init:code.adts
+      (fun all ({ adts; _ } : Mono.Instance.abstract_type) ->
+        Symbol.Body_id.Map.union (fun _ adt _ -> Some adt) all adts)
+      abstract_types
+  in
+  Core_layout.too_large ~also:types { code with adts }
+
 (* What only the code of an application has can be too large too, and so can what
    an abstract type of it is. Both are there once `Mono` has put the arguments
-   in the body of the functor, and no phase before it may look at the body. The
-   same goes for a struct of size 0 that the code passes to a `...`.
+   in the body of the functor, and no phase before it may look at the body.
 
-   Two applications of a functor to the same arguments have the same types and
-   the same code, so only the first is reported. *)
+   A functor can also show what one that it applies makes. In
+
+     module g(x : Any) { module q = sorted(x); type T = q::Set; }
+     module a = g(big);
+
+   `a::T` is too large in `g(big)` as in the `sorted(big)` that it makes. That is
+   one type at one place, and is reported once, for `sorted`. In [made] that comes
+   after `g(big)`, so the last one is looked at first. *)
 let check_sizes_of_made st made =
-  let check seen { path; at; made } =
-    let { application_id; instance = { code; abstract_types }; _ } : Mono.made =
-      made
+  let report reported { path; at; made } =
+    let found =
+      too_large_in made
+      |> List.filter (fun ({ ty; _ } : Core_layout.too_large) ->
+          not (Too_large_at.mem { path; at; ty } reported))
     in
-    if Symbol.Application.Set.mem application_id seen then seen
-    else
-      let functor_ = application_id.functor_.name in
-      let types =
-        List.map
-          (fun ({ ty; _ } : Mono.Instance.abstract_type) -> ty)
-          abstract_types
-      in
-      let adts =
-        List.fold ~init:code.adts
-          (fun all ({ adts; _ } : Mono.Instance.abstract_type) ->
-            Symbol.Body_id.Map.union (fun _ adt _ -> Some adt) all adts)
-          abstract_types
-      in
-      let too_large =
-        Core_layout.too_large ~also:types { code with adts }
-        |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
-            Size_errors.made_by_application ~only_in_code_of:functor_
-              Core_text.pp_qualified_ty ty reason at)
-      in
-      let size_zero =
-        Core_layout.zero_for_dots code
-        |> List.map (fun ty ->
-            Size_errors.zero_for_dots_in_code_of functor_
-              Core_text.pp_qualified_ty ty at)
-      in
-      too_large @ size_zero
-      |> List.map (with_functors_between made)
-      |> add_diagnostics_at st path;
-      Symbol.Application.Set.add application_id seen
+    found
+    |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
+        Size_errors.made_by_application
+          ~only_in_code_of:made.application_id.functor_.name
+          Core_text.pp_qualified_ty ty reason at
+        |> with_functors_between made)
+    |> add_diagnostics_at st path;
+    List.fold ~init:reported
+      (fun reported ({ ty; _ } : Core_layout.too_large) ->
+        Too_large_at.add { path; at; ty } reported)
+      found
   in
-  List.fold ~init:Symbol.Application.Set.empty check made |> ignore
+  List.fold ~init:Too_large_at.empty report
+    (List.rev (first_of_each_application made))
+  |> ignore
+
+(* A struct in the body of a functor has size 0 for some arguments only, and the
+   body can pass it to a `printf`. *)
+let check_variadic_arguments_of_made st made =
+  let check { path; at; made } =
+    let { application_id; instance = { code; _ }; _ } : Mono.made = made in
+    Core_layout.zero_for_dots code
+    |> List.map (fun ty ->
+        Size_errors.zero_for_dots_in_code_of application_id.functor_.name
+          Core_text.pp_qualified_ty ty at
+        |> with_functors_between made)
+    |> add_diagnostics_at st path
+  in
+  first_of_each_application made |> List.iter check
 
 let header_struct_with_member st ty program : Size_errors.header_struct option =
   Aggregates.having_member ty program
@@ -1082,6 +1122,7 @@ let generate st path =
         |> check_headers_of_instances st parsed;
         check_static_state_of_made st parsed made;
         check_sizes_of_made st made;
+        check_variadic_arguments_of_made st made;
         if not (has_errors st) then
           check_sizes_of_program st parsed ~known_abstract_types program;
         checked_headers st checked program

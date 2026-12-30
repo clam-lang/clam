@@ -1,0 +1,8 @@
+error: type is too large
+    ┌─ main.clm:8:12
+  8 │  module a = index(big);
+    │             ^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `sorted` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+    = note: `main::index` applies `coll::sorted`

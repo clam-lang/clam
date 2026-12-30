@@ -1,0 +1,4 @@
+module sorted(e : Any) {
+    type Set = struct { e::Key[2000000000] keys; int count; };
+    Set*? only() { return nullptr; }
+}

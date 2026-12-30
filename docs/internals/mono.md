@@ -761,7 +761,7 @@ module empty = #include "empty";
 module a = log::log(empty);
 ```
 
-`Check` rejects what C cannot take for `...` where it is written, and an `Entry` is fine there: for most arguments it is a struct with something in it. Only the Core of `a` shows that it has size 0. [`Core_layout`](../../lib/core_layout/core_layout.mli) finds such an argument among the calls in it (`zero_for_dots`), and the driver reports it at the application, with the types that are too large (`check_sizes_of_made`):
+`Check` rejects what C cannot take for `...` where it is written, and an `Entry` is fine there: for most arguments it is a struct with something in it. Only the Core of `a` shows that it has size 0. [`Core_layout`](../../lib/core_layout/core_layout.mli) finds such an argument among the calls in it (`zero_for_dots`), and the driver reports it at the application (`check_variadic_arguments_of_made`):
 
 ```
 error: cannot pass `log::log(empty)::Entry` to a variadic function
