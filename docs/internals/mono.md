@@ -477,7 +477,7 @@ bool is_five(a::Cell* c) { return a::holds(c, 5); }
 | `a::order::compare` | `order::compare` of `CellOf` | `elem::compare` | `int_ord::compare` |
 | `a::Cell`, abstract | the `Cell` of `CellOf` | a struct of the body | the struct, with `cell(int_ord)` |
 
-- `Lookup.global_in_functor` does the middle step, and `Lookup.global_in_module` goes on with the arguments. For a type it is `types_in_application`.
+- `Lookup.global_in_module` does the last two steps, and remembers each answer with the module that is made. For a type it is `types_in_application`.
 - `checks` is not in `made`, as `CellOf` does not list it. `Instance.make` gives it a symbol of `main` that is known by two things: the `checks` of the body, and the module `a` (`Symbol.instantiate`). No other code can name it, as `a` does not show it.
 - The Core of `main` gets the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
 - The other way is a table with an entry for each name of `a`. Whoever makes that has to read the body of `cell`, for each module that includes `main`, and most of them ask for a few names or none.
@@ -608,10 +608,84 @@ void p::add(int* a, int* b) {
 
 - A `Lookup.made_module` has the module around its functor, `outer`: that is `a` for both. A name goes outwards along these until it comes to the functor that declares it (`made_by`), or to the one that has the parameter (`argument`).
 - For `p`, the table says that its functor is in `a` (`functor_in`). For `own`, the functor is written in the body that `own` is in, so the module around it is the one that is being made.
-- `a::count` can be hidden by a module type, and then no table has a name for it. `Lookup.name_in` makes one from the `count` of the body and the module `a`. So `p` and `a::own` get the same name for it, also if `p` is in another file.
+- `a::count` can be hidden by a module type, and then no table has a name for it. `Lookup.name` makes one from the `count` of the body and the module `a`. So `p` and `a::own` get the same name for it, also if `p` is in another file.
 - A type goes the same way by the application alone, which has the one around it in it: `outer(int_key)::inner(int_key)`. `given_for` looks for a parameter in the inner arguments, and then in those around them.
 - In the body of `outer`, `own` has the application `inner(elem)`, and `outer` is not applied yet. A parameter of `outer` then stays what it is.
 - What the body of `inner` applies is not made for `a`, as `inner` is not applied by that. It is made for `p` and for `a::own`.
+
+### A parameter's functor is the application that is given for it
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Boxes {
+    module boxed(elem : Any) : {
+        type Box;
+        int count(Box* box);
+    };
+}
+```
+```c
+// impl.clm
+module sigs = #include "sigs";
+
+module boxed(e : sigs::Any) {
+    type Box = struct { e::Key key; };
+    int calls = 0;
+
+    int count(Box* box) {
+        calls++;
+        return calls;
+    }
+}
+```
+```c
+// int_key.clm
+type Key = int;
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module impl = #include "impl";
+module int_key = #include "int_key";
+
+module use(c : sigs::Boxes) {
+    module ints = c::boxed(int_key);
+    module again = c::boxed;
+
+    int twice(ints::Box* box) { return ints::count(box) + ints::count(box); }
+}
+
+module a = use(impl);
+```
+
+The Core of the body of `use` calls `ints::count`, which the application `c::boxed(int_key)` makes. In the table, `use(impl)` has an entry for `c::boxed` (`Realized.given_functor`), in terms of its parameter `elem`:
+
+| | |
+|---|---|
+| `application` | `impl::boxed(elem)` |
+| `makes` | the `Box` and `count` of `c::boxed(elem)` are those of `impl::boxed(elem)` |
+
+So `c::boxed` is a functor with no body of its own, as one that a file defines as another functor. In the place of a body it has the application that is given for it:
+
+```
+a                 use(impl)              has code
+a::ints           c::boxed(int_key)      no code, only the module below
+  in there        impl::boxed(elem)      the code of `boxed`, where `elem` is `int_key`
+```
+
+| In a body | Where it is looked up | In `a` |
+|---|---|---|
+| `ints::count` | `use` calls it: the `count` of `c::boxed` | goes on in `a::ints` |
+| the `count` of `c::boxed` | `makes` | the `count` that `impl::boxed(elem)` makes |
+| that one | the body of `impl::boxed` | defined there, and shown by `a` as `a::ints::count` |
+| `calls` | the body of `impl::boxed` | hidden by all of them, so it gets a name from the module that it is in |
+
+- The arguments of `c::boxed(int_key)` are named in the body of `use`, and those of `impl::boxed(elem)` where `use(impl)` is written. That can be another body, as for `module all(c : sigs::Boxes) { module inside = use(c); }`. So a `Lookup.given` has the module that is made from that one (`user`), and its names are looked up there.
+- Both modules have the types of one application, `impl::boxed(int_key)`. `Nested_applications` finds it: it goes from `c::boxed(int_key)` to `impl::boxed(elem)`, and puts in what the first has for `elem`. It does the same with `c::boxed(int_key)::Box`, which leads to `impl::boxed(int_key)::Box`.
+- What is given for a functor can name a parameter that nothing is known of yet, as `elem`. It stays as it is until the functor is applied (`Stays`). Anywhere else, a parameter without an argument is a bug in the compiler (`Is_wrong`).
+- The definition of `use` in a `.clm` can call its parameter `given` where the `.clmi` has `c`. Then the table has that `given::boxed` is `c::boxed(elem)` (`Realized.functors`), and an application has the rest.
 
 ### The queue comes to an end
 
@@ -627,10 +701,38 @@ main::a  ---->  one::f  ---->  two::g
 
 - `a::inner` and `b::inner` are one functor here, the declaration `inner`. A functor that is declared in the body of `f` counts as a part of it: what `inner` applies is also what `outer` leads to. So `outer(x)` in the body of `inner` is a circle, though making `outer` does not make anything for `inner`. More arrows than needed are no danger, as a program without a circle among these has none among fewer.
 - A functor that is defined as another one has an arrow to it, as if its body applied it ([modules.md](modules.md)). A circle of these alone is a functor that is defined as itself.
-- What a body applies is always a functor with a name, and never one that an argument gives. So the arrows do not depend on the arguments, and there is one for each application that is written.
-- Without a circle, a way along the arrows has each functor at most once. So an application has others in it at most as deep as there are functors, and each body has only so many. That is all that the queue gets.
-- If a module type can ask for a functor one day, an argument decides where an arrow leads, and this is no longer enough.
-- `make_all` remembers the functors that each application is inside of (`applied_by`). If one is there twice, the check was wrong, and that is an internal error rather than a compiler that never stops.
+- `use(coll)` has an arrow to `use`, and one to `coll::sorted` if the parameter of `use` declares `sorted` (`next_functors`). The body of `use` can apply what it gets, but only whoever writes `use(coll)` knows what that is. The message then has the note "`one::f` gives `two::f` to `app::app`".
+- `c::sorted`, for a parameter `c`, has no arrow. What it is depends on the application around it, and whoever writes that has the arrow. So the arrows do not depend on the arguments, and there are only as many as the files have names in applications.
+
+Without a circle, the queue comes to an end:
+
+1. Put the functors in an order in which each arrow leads to a later one. Then the body of each can be written in the place of its name, from the last one on. No name is left, only parameters.
+2. What is left can still apply a functor that it gets, and so copy a body. The module type of a parameter is written out, and the functors that it declares have parameters with smaller module types. So what is applied after such a step is always smaller in this sense, and it can't go on for ever. This is the reason why simply typed functions without recursion always return.
+
+A functor can still be inside itself, so that alone is no circle:
+
+```c
+// app.clm
+module sigs = #include "sigs";
+
+module app(s : sigs::Step, e : sigs::Any) {
+    module r = s::f(e);
+}
+```
+```c
+// steps.clm
+module sigs = #include "sigs";
+module app = #include "app";
+module id = #include "id";
+
+module f(e : sigs::Any) {
+    module r = app::app(id, e);
+}
+```
+
+`app::app(steps, x)` applies `steps::f(x)`, and that applies `app::app(id, x)`. The arrows only lead from `steps::f` to `app::app` and `id::f`. The whole program is `test/cases/run/functor_in_parameter_applied_in_itself`.
+
+`make_all` remembers the applications that each one is inside of (`around`). If the same functor with the same arguments is there twice, the check was wrong, and that is an internal error rather than a compiler that never stops.
 
 The number of applications can still double with each functor: see [performance.md](../performance.md).
 

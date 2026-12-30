@@ -799,7 +799,7 @@ int count() { return theirs::cells::only().count; }
 | in `index(int_key)`, `key` is `int_key` | `cell(int_key)::Cell*()` |
 | the definition of `cell` says | a pointer to the struct, `count` and all |
 
-[Nested_applications](../../lib/nested_applications/nested_applications.mli) does the middle step, also through several functors, and `Defined_functors.in_application` puts the last one after it. `Mono` has the same question for the types of Core, and uses the same library ([mono.md](mono.md)). If the file defines no functor of its interface, all this is left out, as the abstract type is then all that it knows.
+[Nested_applications](../../lib/nested_applications/nested_applications.mli) does the middle step, also through several functors, and `Defined_functors.in_application` puts the last one after it. `Mono` has the same question for the types of Core, and uses the same library ([mono.md](mono.md)). If the file defines no functor of its interface, all this is left out, as the abstract type is then all that it knows. Only for what a functor of a parameter makes in the body of the functor around, as `c::sorted(elem)` for the `c` of `outer`, does `Interface` always ask it: the application of `a::inner` alone does not say what `c::sorted` is in `a`.
 
 The body also inherits types that name something of `elem`, and there they need what `e` has. An abstract `elem::Key` becomes `e::Key`. But `e` can have an abstract type where `elem` has a struct, so not only the parts of a type are replaced. [Parameter_types](../../lib/interface/parameter_types.mli) also finds a name that stands for a whole type:
 
@@ -815,7 +815,7 @@ An application then puts the type of its argument for `e::T`, as for any other t
 
 The struct of `user::a` is made in `coll.clm` only to know its members. If it is too large, that is an error of `user.clm`, at its application (`Elaborate.checked_in`). If `coll.clm` has an application to the same arguments, as `b` is, it is an error there too.
 
-If the `.clm` defines the functor as another one, `module max = impl::max;`, then what `impl::max` makes of the parameters is compared with the interface in the place of a body (`defined_by_another`). The parameters are the arguments of that application. A functor that a module type declares is compared in the same way, for what the module that has it knows of its own types (`known_within`).
+If the `.clm` defines the functor as another one, `module max = impl::max;`, then what `impl::max` makes of the parameters is compared with the interface in the place of a body (`defined_by_another`). The parameters are the arguments of that application. A functor that a module type declares is compared in the same way, for what the module that has it knows of its own types (`known_within`). If that is the module type of a parameter, `Interface` keeps the result with the application (`given_functor`), as `Mono` needs it.
 
 ### An argument is compared with its parameter
 

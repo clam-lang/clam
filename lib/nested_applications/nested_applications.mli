@@ -30,12 +30,32 @@ module Body_id := Symbol.Body_id
 module Instance_id := Symbol.Instance_id
 module Application := Symbol.Application
 
+type 'ty given_functor = {
+  applied : Application.t;
+  type_made : Symbol.t -> 'ty option;
+  body_made : Body_id.t -> Body_id.t option;
+}
+(** What is given for a functor of a parameter, as if that was defined as it.
+    With
+
+    {v
+    module use(c : Collections) { module ints = c::sorted(int_ord); }
+    module u = use(coll);
+    v}
+
+    [applied] is `coll::sorted(elem)`, where `elem` is the parameter that
+    `Collections` has for `sorted`. The others say what a type or a struct that
+    `Collections` declares for it is in that, and are [None] for one that it
+    does not declare. *)
+
 type 'ty arguments = {
   type_of : Symbol.t -> 'ty option;  (** `int` for `elem::Key` *)
   body_of : Body_id.t -> Body_id.t option;
       (** for a struct or an enum of a parameter *)
   argument_of : Instance_id.t -> Application.argument option;
       (** for a parameter, and for each module in one *)
+  functor_of : Application.functor_ -> 'ty given_functor option;
+      (** for a functor in a parameter *)
 }
 (** What the names of the parameters stand for. Each is [None] for what is not
     of a parameter that this knows. *)
@@ -75,7 +95,9 @@ val add :
   'written ->
   unit
 (** [add t ~in_body_of id written] adds the application [id], which a file has
-    in the body of the functor [in_body_of] or at the top. *)
+    in the body of the functor [in_body_of] or at the top. The [applied] of each
+    functor that [written] is given has to be added too, with the arguments of
+    that. *)
 
 val inside :
   ('ty, 'written) language -> 'written t -> outer:Application.t -> 'ty step
@@ -119,4 +141,8 @@ val application_inside :
     }
     v}
 
-    For [inner(elem)] and [sorted(other)] it is [sorted(elem)]. *)
+    For [inner(elem)] and [sorted(other)] it is [sorted(elem)].
+
+    If [inner] applies a functor of a parameter, it is an application of what
+    [outer] has for that: for `use(coll)`, `c::sorted(int_ord)` is
+    `coll::sorted(int_ord)`. *)

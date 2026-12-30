@@ -12,7 +12,3 @@ error: module does not have everything that its module type declares
     ┌─ main.clm:23:16
  23 │  module a : S = outer(int_ord);
     │                 ^^^^^^^^^^^^^^ missing `f`
-error: functors in the module type of a parameter are not implemented yet
-    ┌─ main.clm:25:13
- 25 │  module take(p : S) {
-    │              ^^^^^ 

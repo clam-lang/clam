@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+module use(c : sigs::Collections, elem : sigs::Ord) : {
+    type Set;
+    Set* put(elem::Key* key);
+    int total();
+};
+int own_total();

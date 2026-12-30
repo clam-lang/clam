@@ -1,0 +1,13 @@
+module sigs = #include "sigs";
+
+module type Has {
+    type Set;
+    type Key;
+    void put(Set* set, Key key);
+    int count();
+}
+
+module use(c : sigs::Collections, e : sigs::Ord) : {
+    module set : Has<Key = e::Key>;
+    void put(set::Set* s, e::Key k);
+};

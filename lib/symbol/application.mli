@@ -48,6 +48,15 @@ type functor_place =
           `c::sorted` and `d::sorted` are two functors. The [index] is a number
           that no other functor and no symbol of the module has. The path
           [inside], here [[ "c" ]], is for messages. *)
+  | Declared_in_parameter of { index : int; inside : string list }
+      (** By the module type of a functor's parameter, as `c::sorted` in the
+          body of
+
+          {v
+          module use(c : Collections) { module ints = c::sorted(int_ord); }
+          v}
+
+          Which functor it is, is only known where `use` is applied. *)
 
 type functor_ = {
   module_id : Module_id.t;
@@ -121,12 +130,26 @@ and segment =
     The last one applies `coll::sorted` to the parameters of `lib::sorted`. *)
 type user = Body_of of functor_ | Definition_of of functor_
 
-type step = { user : user; applies : functor_ }
-(** That [user] applies the functor [applies]: `map`, by its body, applies
-    `sorted`. *)
+type step = {
+  user : user;
+  leads_to : functor_;
+  given_to : functor_ option;
+      (** the functor that [user] applies to a module with [leads_to] in it. It
+          is [None] if [user] applies [leads_to] itself. *)
+}
+(** That [user] leads to another functor. `map`, by its body, applies `sorted`.
+    With
+
+    {v module all(elem : Ord) { module ints = use(coll, elem); } v}
+
+    `all` gives `coll::sorted` to `use`, if the module type of the parameter
+    declares that functor. *)
 
 val functor_of_user : user -> functor_
 (** [functor_of_user user] is the functor that [user] is a part of. *)
+
+val is_of_parameter : functor_ -> bool
+(** [is_of_parameter functor_] is whether it is {!Declared_in_parameter}. *)
 
 val equal_functors : functor_ -> functor_ -> bool
 (** [equal_functors a b] is whether [a] and [b] are one declaration, as the

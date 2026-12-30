@@ -1,0 +1,14 @@
+// main.clmcore
+type coll::Set@101<int_ord> = struct { int*; int; };
+type coll::Set@101<long_ord> = struct { long*; int; };
+type Both = struct { coll::Set@101<long_ord>*; coll::Set@101<int_ord>*; };
+type Three = struct { coll::Set@101<long_ord>*; coll::Set@101<long_ord>*; Both*; };
+
+int look(Three three, coll::Set@101<long_ord>* set) {
+  Both both;
+  both = (Both){set, nullptr};
+  return 0;
+}
+
+// main.functors.clmcore
+

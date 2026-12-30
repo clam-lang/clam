@@ -1,0 +1,44 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module use(c : sigs::Collections, e : sigs::Ord) {
+    module set = c::sorted(e);
+
+    void put(set::Set* s, e::Key k) { set::put(s, k); }
+}
+
+module outer(c : sigs::Collections, e : sigs::Ord) {
+    module u = use(c, e);
+    module v = use(coll, e);
+    module own = c::sorted(e);
+
+    void put(u::set::Set* s, e::Key k) {
+        u::put(s, k);
+        u::set::put(s, k);
+        own::put(s, k);
+    }
+}
+
+module di = coll::sorted(int_ord);
+module dl = coll::sorted(long_ord);
+module a = outer(coll, int_ord);
+module b = outer(coll, long_ord);
+
+int main() {
+    di::Set x = {};
+    dl::Set y = {};
+    a::put(&x, 5);
+    b::put(&y, 6);
+    b::v::put(&y, 7);
+    a::own::put(&x, 5);
+    return (int)(x.only + y.only)
+        - 12
+        + a::u::set::count()
+        - 2
+        + a::own::count()
+        - 2
+        + b::v::set::count()
+        - 1;
+}

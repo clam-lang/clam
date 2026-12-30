@@ -4,6 +4,7 @@ type t = {
   file : Driver.file;
   name : Token.t option;
   made : Modules.instantiated;
+  functors : Modules.paired_functor list;
 }
 
 (* The instance called [name], and each module in it, which has no name of its
@@ -19,19 +20,37 @@ let rec of_pairs file name at pairs =
        (fun
          ({ path; declared = base; other = result } as pair : Modules.paired) ->
          let name = if List.is_empty path then name else None in
-         { file; name; made = { base; result; at } } :: of_functors pair)
+         {
+           file;
+           name;
+           made = { base; result; at };
+           functors = Modules.paired_functors pair;
+         }
+         :: of_functors pair)
 
 (* `s` and `s::order` for `module s : S = a;`, where `S` declares `order`. *)
 let with_modules_inside file name ({ base; result; at } : Modules.instantiated)
     =
   Modules.pair_instance base result |> of_pairs file name at
 
+(* `u::pick` for `module u = use(coll);`, if the body of `use` has `module pick =
+   c::sorted;`. *)
+let of_shown_functor file at
+    ({ of_parameter; in_result; _ } : Modules.shown_functor) =
+  {
+    file;
+    name = None;
+    made = { base = of_parameter.makes; result = in_result.makes; at };
+    functors = [ { path = []; declared = of_parameter; other = in_result } ];
+  }
+
 (* What a functor makes, and each module in that which has a module type. *)
 let of_application (file : Driver.file) name node =
   match Modules.written_application node file.names with
   | None -> []
-  | Some { pairs; named_parameters; at; _ } ->
-      of_pairs file name at (pairs @ named_parameters)
+  | Some ({ shown; named_parameters; at; _ } as application) ->
+      of_pairs file name at (shown @ named_parameters)
+      @ List.map (of_shown_functor file at) (Modules.shown_functors application)
 
 let rec of_decl (file : Driver.file) = function
   | Decl_module decl ->
@@ -117,8 +136,8 @@ let rec declared_as instances symbol =
   | Some _ | None -> symbol
 
 let rec functor_declared_as instances functor_ =
-  let in_base { made = { base; result; at = _ }; _ } =
-    Modules.paired_functors { path = []; declared = base; other = result }
+  let in_base { functors; _ } =
+    functors
     |> List.find_map (fun ({ declared; other; _ } : Modules.paired_functor) ->
         if Symbol.Application.equal_functors other.functor_ functor_ then
           Some declared.functor_
@@ -140,7 +159,6 @@ let rec place_of instances module_ =
     |> Option.and_then (fun id -> List.find_opt (is_made id) instances)
   in
   match made with
-  | Some { file; name = Some name; made = _ } -> Some (file, name)
-  | Some { name = None; made = { base; _ }; file = _ } ->
-      place_of instances base
+  | Some { file; name = Some name; _ } -> Some (file, name)
+  | Some { name = None; made = { base; _ }; _ } -> place_of instances base
   | None -> None

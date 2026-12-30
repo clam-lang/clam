@@ -1,0 +1,13 @@
+module sigs = #include "sigs";
+module lib = #include "lib";
+module x = #include "x";
+
+module use(c : sigs::S) {
+    module r = c::f(x);
+
+    int go() { return r::sub::id(); }
+}
+
+module a = use(lib);
+
+int main() { return a::go() - 1; }

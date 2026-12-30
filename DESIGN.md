@@ -1691,6 +1691,94 @@ All of this is as in OCaml, where the path of the type is `Outer(Int_ord).Inner(
 
 If the module type of `outer` does not list `inner`, no module that `outer` makes has it. The body can use it all the same.
 
+#### A parameter can have a functor
+
+```c
+// sigs.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* single(Key* key);
+}
+
+module type Collections { module sorted(elem : Ord) : SetOf<Key = elem::Key>; }
+```
+```c
+// coll.clm
+module sigs = #include "sigs";
+
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { Key*? only; };
+
+    Set set = {};
+    int made = 0;
+
+    Set* single(Key* key) {
+        set.only = key;
+        made += 1;
+        return &set;
+    }
+}
+```
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module index(c : sigs::Collections, elem : sigs::Ord) {
+    module keys = c::sorted(elem);
+
+    keys::Set* of(elem::Key* key) { return keys::single(key); }
+}
+
+module a = index(coll, int_ord);
+module ints = coll::sorted(int_ord);
+
+int main() {
+    int three = 3;
+    ints::Set* set = a::of(&three);
+    return set.only == &three ? 0 : 1;
+}
+```
+
+So `index` can be written for any library of collections, and whoever applies it says which one. The body knows what `Collections` says of `c::sorted`, as it knows only what `Ord` says of `elem`. With an `int count() { return keys::made; }` in the body:
+
+```
+error: cannot find `made` in module `keys`
+    ┌─ main.clm:8:32
+  8 │      int count() { return keys::made; }
+    │                                 ^^^^ not found in `keys`
+```
+
+In `a`, `c::sorted` is `coll::sorted`. So `a::keys::Set` is the `Set` of `coll::sorted(int_ord)`, and `main` can use the result of `a::of` as an `ints::Set*`. The names stay those of `Collections`: `a::keys::made` is an error outside too. This is how a type of an argument works as well: `a` shows that `elem::Key` is an `int`. All of it is as in OCaml.
+
+It is different from `module c : sigs::Collections = coll;`, whose `c::sorted` makes types of its own. There somebody asks for `c` to be sealed. An argument is only compared with its module type.
+
+The argument must have a functor that matches the declared one, as in "A module type can declare a functor". `index(int_ord, int_ord)` is this error:
+
+```
+error: module does not have everything that its module type declares
+    ┌─ main.clm:11:18
+ 11 │  module a = index(int_ord, int_ord);
+    │                   ^^^^^^^ missing `sorted`
+```
+
+The body can also give the functor another name, `module sorted = c::sorted;`. Then `a::sorted(int_ord)` makes the types of `coll::sorted(int_ord)`, and has only the names that `Collections` says.
+
+A type that the functor makes is abstract in the body if the module type does not say what it is, and it has no size there. A `keys::Set own;` in the body is an error, as for every application whose module type has an abstract type.
+
 #### A functor is not applied in its own body
 
 ```c

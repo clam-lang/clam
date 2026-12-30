@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module f(e : sigs::Any) {
+    type Key = e::Key;
+
+    int depth() { return 1; }
+}

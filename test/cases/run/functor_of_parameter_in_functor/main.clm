@@ -1,0 +1,45 @@
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(c : sigs::Collections, elem : sigs::Ord) {
+    module keys = c::sorted(elem);
+    int calls = 0;
+    module inner(other : sigs::Ord) {
+        module mine = keys;
+        module others = c::sorted(other);
+        module pick = c::sorted;
+        int both(elem::Key* a, other::Key* b) {
+            calls++;
+            keys::Set* one = mine::add(a);
+            others::Set* two = others::add(b);
+            return keys::count() * 100 + others::count() * 10 + calls;
+        }
+        keys::Set* same(mine::Set* set) { return set; }
+        others::Set* other_same(others::Set* set) { return set; }
+    }
+    module own = inner(elem);
+}
+module a = outer(coll, int_ord);
+module p = a::inner(long_ord);
+module more = p::pick(int_ord);
+module direct = coll::sorted(long_ord);
+module u = lib::use(coll, long_ord);
+
+int main() {
+    int three = 3;
+    long four = 4;
+    stdio::printf(c"%d\n", p::both(&three, &four));
+    stdio::printf(c"%d\n", p::both(&three, &four));
+    stdio::printf(c"%d\n", a::own::both(&three, &three));
+    direct::Set* set = p::other_same(p::others::add(&four));
+    stdio::printf(c"%d %d\n", set.n, p::others::count());
+    more::add(&three);
+    stdio::printf(c"%d %d\n", more::count(), a::keys::count());
+    u::Set* s = u::put(&four);
+    stdio::printf(c"%d %d\n", u::total(), lib::own_total());
+    return 0;
+}

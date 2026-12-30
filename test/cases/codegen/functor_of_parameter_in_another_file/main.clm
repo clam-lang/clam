@@ -1,0 +1,13 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module far = #include "outer";
+
+module a = far::outer(coll, int_ord);
+module p = a::inner(long_ord);
+module direct = coll::sorted(long_ord);
+
+int look(p::of_other::Three three, direct::Set* set) {
+    p::Both both = { set, nullptr };
+    return 0;
+}

@@ -1,0 +1,7 @@
+module k = #include "keep";
+
+type Id = long;
+
+Id get() { return 6l; }
+
+module keep = k::keep;

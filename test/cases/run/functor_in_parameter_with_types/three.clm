@@ -1,0 +1,14 @@
+type Id = long;
+
+Id get() { return 7l; }
+
+module type Any { type Key; }
+
+module keep(elem : Any<Key = Id>) {
+    type Hidden = struct { Id id; elem::Key k; };
+    type Box = Hidden;
+
+    Id* id(Box* b) { return &b.id; }
+
+    void set(Box* b, elem::Key k) { *b = { k, k }; }
+}

@@ -10,13 +10,14 @@ let explained ~otherwise name (token : Token.t) modules =
   | Some reason -> unusable_macro name reason token.span
   | None -> otherwise
 
-let entity_of (token : Token.t) = function
-  | Known entity -> Ok (Some entity)
+(* [Unknown] has been reported where it is declared. *)
+let of_entry (token : Token.t) = function
+  | Known found -> Ok (Some found)
   | Unknown -> Ok None
   | Not_implemented what -> Error (Diagnostic.not_implemented token.span what)
 
 let entry_or_missing token missing = function
-  | Some entry -> entity_of token entry
+  | Some entry -> of_entry token entry
   | None -> Error missing
 
 (* What the last name of a path is, in the module the rest of it names. [member]
@@ -41,7 +42,8 @@ let rec member module_ ~module_name ~last (token : Token.t) rest =
 and through module_name span ~last next rest ~missing = function
   | Some (Known (Plain module_)) -> member module_ ~module_name ~last next rest
   | Some (Known (Functor _)) -> Error (functor_not_applied module_name span)
-  | Some (Unknown | Not_implemented _) -> Ok None
+  | Some Unknown -> Ok None
+  | Some (Not_implemented what) -> Error (Diagnostic.not_implemented span what)
   | None -> Error missing
 
 let in_opened find ~same (token : Token.t) name used =
@@ -117,27 +119,26 @@ let rec at_top ~own ~in_used module_ =
       | Some found -> Some found
       | None -> Option.and_then (at_top ~own ~in_used) module_.around)
 
-let known_at_top module_ ~otherwise = function
-  | Some (Ok (Known found)) -> Ok (Some found)
-  | Some (Ok (Unknown | Not_implemented _)) -> Ok None
+let known_at_top token module_ ~otherwise = function
+  | Some (Ok entry) -> of_entry token entry
   | Some (Error diagnostic) -> Error diagnostic
   | None -> missing module_ otherwise
 
 let module_at_top module_ (token : Token.t) name =
   at_top module_ ~own:(find_module name) ~in_used:(used_module token name)
-  |> known_at_top module_ ~otherwise:(no_module name token.span)
+  |> known_at_top token module_ ~otherwise:(no_module name token.span)
 
 let module_type_at_top module_ (token : Token.t) name =
   at_top module_ ~own:(find_module_type name)
     ~in_used:(used_module_type token name)
-  |> known_at_top module_ ~otherwise:(no_module_type name token.span)
+  |> known_at_top token module_ ~otherwise:(no_module_type name token.span)
 
 let entity_at_top module_ (token : Token.t) name =
   let found =
     at_top module_ ~own:(find name) ~in_used:(used_entity token name)
   in
   match (found, Prelude.find name) with
-  | Some (Ok entry), _ -> entity_of token entry
+  | Some (Ok entry), _ -> of_entry token entry
   | Some (Error diagnostic), _ -> Error diagnostic
   | None, Some symbol ->
       Ok (Some { symbol; kind = Type; completeness = Complete })
@@ -256,7 +257,7 @@ let modules_along path module_ =
 
 let tag written module_ ~module_name (token : Token.t) name =
   match Names.find_opt name module_.tags with
-  | Some { kind; entry } when kind = written -> entity_of token entry
+  | Some { kind; entry } when kind = written -> of_entry token entry
   | Some { kind = declared; _ } ->
       Error (tag_kind_differs name token.span ~written ~declared)
   | None when could_have_any_name (Some module_) -> Ok None
@@ -275,10 +276,8 @@ let lookup_tag node module_ =
 (* The paths in [using]s, aliases and module types *)
 
 let nested find ~missing module_ ~module_name (token : Token.t) name =
-  match find name module_ with
-  | Some (Known found) -> Ok (Some found)
-  | Some (Unknown | Not_implemented _) -> Ok None
-  | None -> Error (missing name token.span ~module_name)
+  find name module_
+  |> entry_or_missing token (missing name token.span ~module_name)
 
 let nested_module = nested find_module ~missing:no_module_in
 let nested_module_type = nested find_module_type ~missing:no_module_type_in

@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+
+module box(elem : sigs::Any) {
+    type Box = struct { elem::Key key; };
+    int puts = 0;
+
+    void put(Box* box, elem::Key key) {
+        puts++;
+        box.key = key;
+    }
+}

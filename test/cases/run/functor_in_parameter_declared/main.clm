@@ -1,0 +1,13 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module lib = #include "lib";
+module a = lib::use(coll, int_ord);
+module d = coll::sorted(int_ord);
+
+void f(a::set::Set* s) {
+    a::put(s, 3);
+    a::set::put(s, 4);
+}
+
+int main() { return a::set::count(); }

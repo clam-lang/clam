@@ -1,0 +1,19 @@
+module sigs = #include "sigs";
+
+module outer(c : sigs::Collections, elem : sigs::Ord) {
+    module keys = c::sorted(elem);
+
+    module inner(other : sigs::Ord) {
+        module others = c::sorted(other);
+
+        type Both = struct { others::Set* two; keys::Set*? one; };
+
+        module deep(z : sigs::Ord) {
+            module those = c::sorted(z);
+
+            type Three = struct { those::Set*? x; others::Set*? y; Both*? b; };
+        }
+
+        module of_other = deep(other);
+    }
+}

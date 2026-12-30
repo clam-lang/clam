@@ -1,0 +1,11 @@
+module boxed(elem : sigs::Any) {
+    type Box = struct { elem::Key*? key; int filled; };
+    Box only = {};
+
+    Box* box() {
+        only.filled++;
+        return &only;
+    }
+
+    int filled(Box* box) { return box.filled; }
+}

@@ -1,0 +1,32 @@
+module coll = #include "coll";
+module user = #include "user";
+module int_ord = #include "int_ord";
+module use(given : sigs::Collections, e : sigs::Ord) {
+    module keys = given::sorted(e);
+    type Set = struct { keys::Set*? in; };
+    Set the = {};
+    Set* put(e::Key* key) {
+        the.in = keys::add(key);
+        return &the;
+    }
+    int total() { return keys::count(); }
+}
+module both(given2 : sigs::Collections) {
+    module one = use(given2, int_ord);
+    module deep = user::index(given2, int_ord);
+    type Two = one::Set;
+    Two* two(int* a) {
+        Two* t = one::put(a);
+        Two* u = deep::get(a);
+        return deep::it::total() == 1 ? t : u;
+    }
+    int sum() { return one::total() * 10 + deep::it::total(); }
+}
+module own = user::index(coll, int_ord);
+module ints = coll::sorted(int_ord);
+int own_total() {
+    int three = 3;
+    ints::Set* set = own::get(&three).in!;
+    own::get(&three);
+    return set.n * 10 + own::it::total();
+}

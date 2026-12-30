@@ -4,11 +4,15 @@ module Functor_map = Symbol.Application.Functor_map
 type defined = {
   functor_id : Symbol.Application.functor_;
   definition : Modules.functor_definition;
+  given_functors : Modules.defined_by_another list;
 }
 
 type arguments =
   | Of_another_file of Interface_intf.Types.application
-  | Of_this_file of Modules.paired list
+  | Of_this_file of {
+      pairs : Modules.paired list;
+      functors : Modules.defined_by_another list;
+    }
 
 type application = {
   application_id : Symbol.Application.t;
@@ -38,8 +42,11 @@ type t = {
   parameters : Modules.paired list;
       (** those of the definitions with those of the `.clmi` *)
   names_of_parameters : Symbol.t Symbol.Map.t;  (** the types in them *)
-  applications : arguments Nested_applications.t;
+  functors_of_parameters : Modules.defined_by_another list;
+  applications : arguments Nested_applications.t Lazy.t;
+      (** read once a type needs one, as there can be thousands *)
   real_argument : Symbol.Application.argument -> Symbol.Application.argument;
+  real_application : Symbol.Application.t -> Symbol.Application.t;
 }
 
 let pairs_of_argument ({ parameter; given; _ } : Modules.argument) =
@@ -54,7 +61,35 @@ let types_in ({ declared; other; _ } : Modules.paired) =
           |> Option.map (fun given -> (symbol, given))
       | Function | Variable | Constant -> None)
 
-let create functors ~types ~applications ~real_argument =
+let here ({ arguments; _ } as application : Modules.application) =
+  Of_this_file
+    {
+      pairs = List.concat_map pairs_of_argument arguments;
+      functors = Modules.given_functors application;
+    }
+
+(* Adds the application of each functor that is given for one of a parameter, and of
+   those that are given in it. They are in the body of no functor. *)
+let rec add_given known ~real_application = function
+  | Of_another_file { functors; _ } ->
+      Functor_map.iter
+        (fun _ ({ application; _ } : Interface_intf.Types.given_functor) ->
+          add_application known ~real_application ~in_body_of:None
+            application.application_id (Of_another_file application))
+        functors
+  | Of_this_file { functors; _ } ->
+      add_given_here known ~real_application functors
+
+and add_given_here known ~real_application =
+  List.iter (fun ({ application; _ } : Modules.defined_by_another) ->
+      add_application known ~real_application ~in_body_of:None
+        application.application_id (here application))
+
+and add_application known ~real_application ~in_body_of id arguments =
+  Nested_applications.add known ~in_body_of (real_application id) arguments;
+  add_given known ~real_application arguments
+
+let create functors ~types ~applications ~real_argument ~real_application =
   let shown { definition = { declared; shown; _ }; _ } =
     Modules.pair_with declared shown
   in
@@ -64,25 +99,35 @@ let create functors ~types ~applications ~real_argument =
         List.concat_map pairs_of_argument definition.arguments)
       functors
   in
-  let known = Nested_applications.create () in
-  List.iter
-    (fun { application_id; in_body_of; arguments } ->
-      Nested_applications.add known ~in_body_of application_id arguments)
-    applications;
+  let functors_of_parameters =
+    List.concat_map (fun { given_functors; _ } -> given_functors) functors
+  in
+  let known (lazy applications) =
+    let known = Nested_applications.create () in
+    List.iter
+      (fun { application_id; in_body_of; arguments } ->
+        add_application known ~real_application ~in_body_of application_id
+          arguments)
+      applications;
+    add_given_here known ~real_application functors_of_parameters;
+    known
+  in
   {
     shown = Counterparts.create (List.concat_map shown functors) ~types;
     first =
       List.find_map (fun { definition = { at; _ }; _ } -> Some at) functors;
     defined_at =
       List.map
-        (fun { functor_id; definition = { at; _ } } -> (functor_id, at))
+        (fun { functor_id; definition = { at; _ }; _ } -> (functor_id, at))
         functors
       |> List.to_seq |> Functor_map.of_seq;
     parameters;
     names_of_parameters =
       List.concat_map types_in parameters |> Symbol.Map.of_list;
-    applications = known;
+    functors_of_parameters;
+    applications = lazy (known applications);
     real_argument;
+    real_application;
   }
 
 let argument_in pairs instance =
@@ -95,31 +140,65 @@ let argument_in pairs instance =
 
 let opaque symbol = Ty.mutable_ (Abstract symbol)
 
+let given_in_another_file t
+    ({ makes; application } : Interface_intf.Types.given_functor) :
+    Ty.slot Nested_applications.given_functor =
+  {
+    applied = t.real_application application.application_id;
+    type_made = Fun.flip Symbol.Map.find_opt makes.type_of;
+    body_made = Fun.flip Body_id.Map.find_opt makes.body_of;
+  }
+
+let given_here t { type_of; body_of_argument; _ } functors functor_ =
+  functors
+  |> List.find_opt (fun ({ functor_id; _ } : Modules.defined_by_another) ->
+      Symbol.Application.equal_functors functor_id functor_)
+  |> Option.map
+       (fun
+         ({ application; definition = { declared; shown; _ }; _ } :
+           Modules.defined_by_another)
+         :
+         Ty.slot Nested_applications.given_functor
+       ->
+         let pairs = Modules.pair_with declared shown in
+         {
+           applied = t.real_application application.application_id;
+           type_made =
+             (fun symbol ->
+               Modules.counterpart pairs symbol |> Option.map type_of);
+           body_made = body_of_argument pairs;
+         })
+
 (* A type of a parameter is what the application has for it. In another file, that
    is the one of the `.clmi`, as only that was known there:
 
      e::Key   --->   elem::Key   --->   int
 
    After a mistake there can be no argument, and the type stays what it is. *)
-let language t { type_of; body_of_argument; _ } :
+let language t ({ type_of; body_of_argument; _ } as in_file) :
     (Ty.slot, arguments) Nested_applications.language =
   {
     arguments =
       (function
-      | Of_another_file { arguments = { type_of; body_of; _ }; argument_of; _ }
-        ->
+      | Of_another_file
+          { arguments = { type_of; body_of; _ }; argument_of; functors; _ } ->
           {
             type_of = Fun.flip Symbol.Map.find_opt type_of;
             body_of = Fun.flip Body_id.Map.find_opt body_of;
             argument_of = Fun.flip Symbol.Instance_id.Map.find_opt argument_of;
+            functor_of =
+              (fun functor_ ->
+                Functor_map.find_opt functor_ functors
+                |> Option.map (given_in_another_file t));
           }
-      | Of_this_file pairs ->
+      | Of_this_file { pairs; functors } ->
           {
             type_of =
               (fun symbol ->
                 Modules.counterpart pairs symbol |> Option.map type_of);
             body_of = body_of_argument pairs;
             argument_of = argument_in pairs;
+            functor_of = given_here t in_file functors;
           });
     opaque;
     substitute =
@@ -134,6 +213,7 @@ let language t { type_of; body_of_argument; _ } :
             |> Option.map type_of);
         body_of = body_of_argument t.parameters;
         argument_of = argument_in t.parameters;
+        functor_of = given_here t in_file t.functors_of_parameters;
       };
     no_argument = (fun ~what:_ -> ());
   }
@@ -141,19 +221,16 @@ let language t { type_of; body_of_argument; _ } :
 (* The step gives a type as the file that has the application knows it, so what
    this file knows is put in. A type of the functor itself has no definition if it
    is still abstract here. *)
-let in_application t ({ type_of; real; _ } as in_file) outer : Ty.substitution =
+let in_application t ({ real; _ } as in_file) outer : Ty.substitution =
   let step =
-    Nested_applications.inside (language t in_file) t.applications ~outer
+    Nested_applications.inside (language t in_file)
+      (Lazy.force t.applications)
+      ~outer
   in
   let abstract symbol =
     match Symbol.owner symbol with
     | Functor _ -> step.abstract symbol
-    | Parameter _ -> step.abstract symbol |> Ty.substitute real
-    | Application _ -> (
-        let made = step.abstract symbol in
-        match Ty.abstract made.ty with
-        | Some made -> type_of made
-        | None -> failwith "a type of an application that is of none")
+    | Parameter _ | Application _ -> step.abstract symbol |> Ty.substitute real
     | File | Module _ | Module_type -> opaque symbol
   in
   let body id =

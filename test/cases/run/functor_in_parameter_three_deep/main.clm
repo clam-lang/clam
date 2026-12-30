@@ -1,0 +1,21 @@
+module sigs = #include "sigs";
+module boxes = #include "boxes";
+module second = #include "second";
+module third = #include "third";
+module int_key = #include "int_key";
+module sealed : sigs::Boxes = boxes;
+module a = third::use(boxes);
+module b = second::use(sealed);
+module direct = boxes::box(int_key);
+
+int main() {
+    int key = 1;
+    direct::T box = { &key };
+    a::inside::inside::box::T* same = &box;
+    return *same.key
+        - 1
+        + a::inside::inside::box::count()
+        - 1
+        + b::inside::box::count()
+        - 1;
+}

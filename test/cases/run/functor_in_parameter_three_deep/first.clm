@@ -1,0 +1,6 @@
+module sigs = #include "sigs";
+module int_key = #include "int_key";
+
+module use(c : sigs::Boxes) {
+    module box = c::box(int_key);
+}

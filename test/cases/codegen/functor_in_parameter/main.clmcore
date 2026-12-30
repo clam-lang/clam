@@ -1,0 +1,24 @@
+// main.clmcore
+type Box = struct { int; };
+
+import void a::fill(Box*);
+import void a::ints::put(Box*, int);
+
+void run(Box* box) {
+  a::fill(box);
+  a::ints::put(box, 8);
+}
+
+// main.functors.clmcore
+type Box = struct { int; };
+
+int a::ints::puts = 0;
+
+void a::fill(Box* box) {
+  a::ints::put(box, 7);
+}
+
+void a::ints::put(Box* box, int key) {
+  a::ints::puts = a::ints::puts + 1;
+  box->key = key;
+}

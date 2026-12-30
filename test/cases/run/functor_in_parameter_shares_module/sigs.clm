@@ -1,0 +1,6 @@
+module type Any {
+    type Key;
+    int id();
+}
+
+module type S { module f(elem : Any) : { module sub : Any; }; }

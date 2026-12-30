@@ -1,0 +1,16 @@
+module sigs = #include "sigs";
+module boxes = #include "boxes";
+module int_key = #include "int_key";
+
+module twice(c : sigs::Boxes, elem : sigs::Any) {
+    module inside = c::boxed(elem);
+
+    int fill() {
+        inside::box();
+        return inside::filled(inside::box());
+    }
+}
+
+module a = twice(boxes, int_key);
+
+int main() { return a::fill() - 2; }

@@ -1,0 +1,8 @@
+module type Ord { type Key; }
+
+module type SetOf {
+    type Key;
+    type Set;
+}
+
+module type Collections { module sorted(elem : Ord) : SetOf<Key = elem::Key>; }

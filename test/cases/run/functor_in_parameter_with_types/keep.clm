@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module keep(elem : Any) {
+    type Box = elem::Key;
+
+    elem::Key* id(Box* b) { return b; }
+
+    void set(Box* b, elem::Key k) { *b = k; }
+}

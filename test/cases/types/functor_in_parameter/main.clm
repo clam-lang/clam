@@ -1,0 +1,35 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module other = #include "other";
+module wrong = #include "wrong";
+module int_ord = #include "int_ord";
+
+module two(c : sigs::Collections, d : sigs::Collections) {
+    module pick = c::sorted;
+    module p = c::sorted(int_ord);
+    module q = d::sorted(int_ord);
+
+    p::Set* other_functor(q::Set* set) { return set; }
+
+    void by_value() {
+        p::Set set;
+    }
+
+    int hidden() { return p::secret(); }
+}
+
+module a = two(coll, coll);
+module picked = a::pick(int_ord);
+
+int hidden() { return a::p::secret(); }
+
+int hidden_by_name() { return picked::secret(); }
+
+module missing = two(coll, int_ord);
+module asks_for_more = two(other, coll);
+module has_another_type = two(coll, wrong);
+
+module around(c : sigs::Collections) {
+    module inside = two(c, c);
+    module applied = inside::pick(int_ord);
+}

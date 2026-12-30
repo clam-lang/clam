@@ -8,6 +8,10 @@
     module sorted = coll::sorted;
 
       = note: `main::sorted` is defined as `coll::sorted`
+
+    module all(elem : Ord) { module ints = use(coll, elem); }
+
+      = note: `main::all` gives `coll::sorted` to `main::use`
     v} *)
 
 val to_functor :

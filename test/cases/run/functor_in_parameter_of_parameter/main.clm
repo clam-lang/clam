@@ -1,0 +1,22 @@
+module sigs = #include "sigs";
+module x = #include "x";
+module id = #include "id";
+module ptr = #include "ptr";
+module app = #include "app";
+
+module use(k : sigs::Hi, s : sigs::Step, e : sigs::Any) {
+    module r = k::h(s, e);
+    module q = k::h(id, e);
+
+    int depth() { return r::depth() + q::depth(); }
+}
+
+module a = use(app, ptr, x);
+
+int main() {
+    int n = 3;
+    int* p = &n;
+    a::r::Key* q = &p;
+    a::q::Key* z = &n;
+    return a::depth() - 30 + **q - *z;
+}

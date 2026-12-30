@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { Key only; };
+
+    void put(Set* set, Key key) { *set = { key }; }
+
+    int secret() { return 1; }
+}

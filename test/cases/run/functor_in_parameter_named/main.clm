@@ -1,0 +1,33 @@
+module type Any { type Key; }
+
+module type Holds {
+    type Id;
+    Id get();
+
+    module keep(elem : Any<Key = Id>) : {
+        type Box;
+        Id* id(Box* b);
+        void set(Box* b, elem::Key k);
+    };
+}
+
+module holds = #include "holds";
+module int_ord = #include "int_ord";
+
+module use(c : Holds) {
+    module pick = c::keep;
+    module again = c;
+}
+
+module a = use(holds);
+module picked = a::pick(int_ord);
+module through = a::again::keep(int_ord);
+module direct = holds::keep(int_ord);
+
+int main() {
+    direct::Box b = {};
+    picked::set(&b, 4);
+    through::set(&b, 5);
+    picked::Box* p = &b;
+    return *picked::id(p) + *through::id(&b) - 10 + (*p).h.k - 5;
+}

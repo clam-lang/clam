@@ -153,6 +153,14 @@ module Representation = struct
         (** what was made of a declaration of the file, by its offset *)
     defined_by_others : defined_by_another Functor_map.t;
         (** by the functor that each defines *)
+    applied_to : t list;
+        (** the arguments of the application that made it, if one did *)
+    whole : t option;
+        (** The same module with what it hides. A functor of a parameter shows
+            what its declaration says, and not all that the one has which is
+            given for it. Types that it shows can use what it hides. *)
+    given_functors : defined_by_another list;  (** see {!given_functors} *)
+    shown_functors : shown_functor list;  (** see {!shown_functors} *)
   }
 
   and alias = {
@@ -232,6 +240,7 @@ module Representation = struct
         contents : t option;
         ascription : functor_ascription option;
         defines : functor_definition option;
+        given_functors : defined_by_another list;
       }
         (** a functor: [parameters] has a module for each, and [contents] is
             what the body declares, if it has one *)
@@ -276,7 +285,16 @@ module Representation = struct
     result : t;
     pairs : paired list;
     named_parameters : paired list;
+    by_functors_of_parameters : paired list;
+    shown : paired list;
+    applied_again : application list;
     at : Source.Span.t;
+  }
+
+  and shown_functor = {
+    of_parameter : applicable;
+    in_result : applicable;
+    made_by : application;
   }
 
   and defined_by_another = {
@@ -343,6 +361,7 @@ module Representation = struct
     seen_by_ascription : t;
     body : functor_body option;
     defines : functor_definition option;
+    given_functors : defined_by_another list;
   }
 end
 
@@ -506,28 +525,6 @@ module type Reading = sig
     decls : Ast.decl list;
   }
 
-  type functor_ = {
-    syntax : Ast.module_decl;
-    functor_id : Symbol.Application.functor_;  (** which one it is *)
-    owner : Symbol.Owner.t;  (** of what the body declares *)
-    parameters : parameter list;  (** without those that were reported *)
-    ascription : functor_ascription option;
-    seen_by_ascription : t;
-        (** the names that its module type sees: the parameters, and around them
-            the file *)
-    body : functor_body option;  (** [None] in a `.clmi` *)
-    defines : functor_definition option;
-        (** for one that the `.clmi` declares, if it has the names that are
-            asked for. It is [None] for any other. *)
-  }
-  (** A functor as it is written:
-
-      {v
-      module cell(elem : Ord) {     the names of the body: Cell
-          type Cell = elem::Key*;     around it, the parameters: elem
-      }                                 around them, the file: Ord and cell
-      v} *)
-
   type paired_functor = {
     path : string list;
     declared : applicable;
@@ -555,11 +552,46 @@ module type Reading = sig
         (** each `module inner = elem;` in the body with the one that [result]
             has for it. They are not in [pairs], as their names are those of the
             argument, and not made by the application. *)
+    by_functors_of_parameters : paired list;
+        (** Each module in the body that a functor of a parameter makes, with
+            the one that the [result] has for it. In
+
+            {v
+            module use(c : Collections) { module ints = c::sorted(int_ord); }
+            module u = use(coll);
+            v}
+
+            it is the `ints` of the body with `u::ints`, which `coll::sorted`
+            makes. So the types of the second are those of
+            `coll::sorted(int_ord)`. *)
+    shown : paired list;
+        (** [pairs] and [by_functors_of_parameters] without the names that a
+            module hides (see {!whole}): the `ints` of the body has only what
+            the module type `Collections` says of `sorted`, and so has `u::ints`
+        *)
+    applied_again : application list;
+        (** the applications that make those: `coll::sorted(int_ord)` *)
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
   }
   (** What `module a = cell(int_ord);` makes. In [result], each function and
       variable has a symbol of its own, and each type has that of the functor
       with its arguments (see [Symbol.Application]). *)
+
+  type shown_functor = {
+    of_parameter : applicable;  (** `c::sorted` *)
+    in_result : applicable;  (** `u::pick` *)
+    made_by : application;  (** `coll::sorted(elem)` *)
+  }
+  (** What a name for a functor of a parameter is in an application:
+
+      {v
+      module use(c : Collections) { module pick = c::sorted; }
+      module u = use(coll);
+      v}
+
+      `u::pick` is a functor of its own, whose parameter `elem` is as in
+      `Collections`. An application of it has the types of `coll::sorted`, but
+      only the names that `Collections` says. *)
 
   type defined_by_another = {
     functor_id : Symbol.Application.functor_;  (** `max` *)
@@ -598,6 +630,41 @@ module type Reading = sig
 
       So it is with `module c : Collections = coll;`, where `c::sorted` is
       `coll::sorted`. *)
+
+  type functor_ = {
+    syntax : Ast.module_decl;
+    functor_id : Symbol.Application.functor_;  (** which one it is *)
+    owner : Symbol.Owner.t;  (** of what the body declares *)
+    parameters : parameter list;  (** without those that were reported *)
+    ascription : functor_ascription option;
+    seen_by_ascription : t;
+        (** the names that its module type sees: the parameters, and around them
+            the file *)
+    body : functor_body option;  (** [None] in a `.clmi` *)
+    defines : functor_definition option;
+        (** for one that the `.clmi` declares, if it has the names that are
+            asked for. It is [None] for any other. *)
+    given_functors : defined_by_another list;
+        (** What each functor in its parameters is in those of the `.clmi`, if
+            it [defines] one. For
+
+            {v
+            // coll.clmi
+            module use(c : Collections) : S;
+
+            // coll.clm
+            module use(given : Collections) { ... }
+            v}
+
+            it is that `given::sorted` is `c::sorted(elem)`. *)
+  }
+  (** A functor as it is written:
+
+      {v
+      module cell(elem : Ord) {     the names of the body: Cell
+          type Cell = elem::Key*;     around it, the parameters: elem
+      }                                 around them, the file: Ord and cell
+      v} *)
 
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)
@@ -732,6 +799,24 @@ module type Reading = sig
   (** [known_module_types m] is each module type that [m] declares with the
       names that it has there, without those that were reported. *)
 
+  val given_functors : application -> defined_by_another list
+  (** [given_functors application] is what each functor of the parameters is in
+      [application], as if it was defined as the one of the argument. After
+      `module u = use(coll);`, for a `module use(c : Collections)`, `c::sorted`
+      is `coll::sorted(elem)`, where `elem` is the parameter of `c::sorted`. It
+      is empty for one of [applied_again], as this is only needed for the code
+      that is made. *)
+
+  val shown_functors : application -> shown_functor list
+  (** [shown_functors application] is each functor that the result has for one
+      of a parameter. *)
+
+  val is_made_with : t -> Symbol.t -> bool
+  (** [is_made_with result symbol] is whether [symbol] was made for the module
+      [result], and is not one that this only has a name for. A functor that
+      makes `module sub : Any;` for its user can have `module sub = int_ord;`.
+  *)
+
   val pair_with : t -> t -> paired list
   (** [pair_with declared other] is the module type [declared] with [other], a
       module that has it or an instance of it. After them come the modules that
@@ -782,6 +867,10 @@ module type Reading = sig
 
   val parameter_name : t -> string
   (** [parameter_name parameter] is `elem` for the parameter `elem : Ord`. *)
+
+  val pair_parameters : paired_functor -> paired list
+  (** [pair_parameters functors] is the part of {!pair_functor} for the
+      parameters. *)
 
   val pair_functor : paired_functor -> paired list
   (** [pair_functor functors] is what the two have inside:
@@ -858,12 +947,17 @@ module type S = sig
        and type functor_ascription := functor_ascription
        and type functor_definition := functor_definition
        and type functor_body := functor_body
-       and type functor_ := functor_
        and type paired := paired
        and type application_around := application_around
        and type paired_functor := paired_functor
        and type application := application
+       and type shown_functor := shown_functor
        and type defined_by_another := defined_by_another
+       and type functor_ := functor_
+
+  val owner_in_functor : Symbol.Application.functor_ -> Symbol.Owner.t
+  (** [owner_in_functor functor_] is what the names belong to that the body or
+      the module type of [functor_] declares. *)
 
   val nothing_used : used
   (** What a file with no `using` brings in. *)
@@ -873,15 +967,24 @@ module type S = sig
   *)
 
   val application :
+    Symbol.Application.t ->
     contents:t ->
     around:around option ->
     arguments:argument list ->
     result:t ->
+    applied_again:application list ->
+    shown_functors:shown_functor list ->
+    given_functors:defined_by_another list ->
     at:Source.Span.t ->
     application
-  (** [application ~contents ~around ~arguments ~result ~at] is what applying a
-      functor that makes [contents] to [arguments] gives, where [result] is the
-      module that [Instance.apply] has made for it. *)
+  (** [application id ~contents ~around ~arguments ~result ~applied_again
+       ~shown_functors ~given_functors ~at] is what applying a functor that
+      makes [contents] to [arguments] gives, where [result], [applied_again] and
+      [shown_functors] are what [Instance.apply] has made for it. *)
+
+  val with_hidden : t -> t
+  (** [with_hidden m] is [m] with what it hides, or [m] itself if it hides
+      nothing. See `whole` in {!Representation}. *)
 
   (** {1 Whether two names stand for one thing}
 

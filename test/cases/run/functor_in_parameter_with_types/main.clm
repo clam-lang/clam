@@ -1,0 +1,45 @@
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Any { type Key; }
+
+module type Holds {
+    type Id;
+    Id get();
+
+    module keep(elem : Any<Key = Id>) : {
+        type Box;
+        Id* id(Box* b);
+        void set(Box* b, elem::Key k);
+    };
+}
+
+module one = #include "one";
+module two = #include "two";
+module three = #include "three";
+module k = #include "keep";
+
+module use(c : Holds, i : Any<Key = c::Id>) {
+    module box = c::keep(i);
+
+    void set(box::Box* b) { box::set(b, c::get()); }
+
+    c::Id read(box::Box* b) { return *box::id(b); }
+}
+
+module a = use(one, int_ord);
+module b = use(two, long_ord);
+module d = use(three, long_ord);
+module da = k::keep(int_ord);
+module db = k::keep(long_ord);
+module dd = three::keep(long_ord);
+
+int main() {
+    da::Box x = 0;
+    db::Box y = 0;
+    dd::Box z = {};
+    a::set(&x);
+    b::set(&y);
+    d::set(&z);
+    return x + (int)y + (int)z.id - 5 - 6 - 7 + a::read(&x) - 5;
+}

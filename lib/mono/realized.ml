@@ -56,6 +56,18 @@ type application = {
   abstract_types : Symbol.t list;
       (** the types that the functor shows with no definition, by their names in
           the functor *)
+  functors : given_functor Symbol.Application.Functor_map.t;
+      (** what each functor of a parameter is in the argument *)
+}
+
+and given_functor = {
+  instance_id : Symbol.Instance_id.t;  (** the module that it makes *)
+  makes : names;
+      (** what each name that the functor of the parameter declares is in what
+          [application] makes *)
+  application : application;
+      (** the functor of the argument, applied to the parameters of the other:
+          `coll::sorted(elem)`, for a `c::sorted` with the parameter `elem` *)
 }
 (** An application of a functor, as `module a = cell(int_ord);`. What the names
     of `a` stand for is found from what those of `cell` do. *)
@@ -70,6 +82,9 @@ type t = {
 
           For a parameter in the definition of a functor that the `.clmi`
           declares, it is the parameter there. *)
+  functors : given_functor Symbol.Application.Functor_map.t;
+      (** For a functor in such a parameter, what it is in the parameter that
+          the `.clmi` has. *)
   adts : Core.adt Symbol.Body_id.Map.t;
       (** The members of every struct that was read, also of those in the bodies
           of functors. A module can use one that it does not see, as {!Mono}
@@ -100,6 +115,7 @@ let union a b =
       Symbol.Instance_id.Map.union
         (fun _ a b -> Some (if Option.is_some a then a else b))
         a.argument_of b.argument_of;
+    functors = Symbol.Application.Functor_map.union first a.functors b.functors;
     adts = Symbol.Body_id.Map.union first a.adts b.adts;
     declare_functors =
       Symbol.Module_id.Set.union a.declare_functors b.declare_functors;

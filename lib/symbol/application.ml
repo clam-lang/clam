@@ -1,6 +1,7 @@
 type functor_place =
   | Written_at of { origin : Origin.t; start : int }
   | Declared_in_instance of { index : int; inside : string list }
+  | Declared_in_parameter of { index : int; inside : string list }
 
 type functor_ = {
   module_id : Module_id.t;
@@ -22,10 +23,15 @@ and argument = { identity : identity; inside : segment list }
 and segment = Name of string | Applied of t
 
 type user = Body_of of functor_ | Definition_of of functor_
-type step = { user : user; applies : functor_ }
+type step = { user : user; leads_to : functor_; given_to : functor_ option }
 
 let functor_of_user = function
   | Body_of functor_ | Definition_of functor_ -> functor_
+
+let is_of_parameter { place; _ } =
+  match place with
+  | Declared_in_parameter _ -> true
+  | Written_at _ | Declared_in_instance _ -> false
 
 let compare_places a b =
   match (a, b) with
@@ -33,10 +39,13 @@ let compare_places a b =
       match Stdlib.compare a.origin b.origin with
       | 0 -> Int.compare a.start b.start
       | order -> order)
-  | Declared_in_instance a, Declared_in_instance b ->
-      Int.compare a.index b.index
-  | Written_at _, Declared_in_instance _ -> -1
-  | Declared_in_instance _, Written_at _ -> 1
+  | ( ( Declared_in_instance { index = a; _ }
+      | Declared_in_parameter { index = a; _ } ),
+      ( Declared_in_instance { index = b; _ }
+      | Declared_in_parameter { index = b; _ } ) ) ->
+      Int.compare a b
+  | Written_at _, (Declared_in_instance _ | Declared_in_parameter _) -> -1
+  | (Declared_in_instance _ | Declared_in_parameter _), Written_at _ -> 1
 
 let compare_functors a b =
   match Module_id.compare a.module_id b.module_id with
@@ -111,7 +120,8 @@ let rec functors_around functor_ =
 let own_path { place; name; _ } =
   match place with
   | Written_at _ -> [ name ]
-  | Declared_in_instance { inside; _ } -> inside @ [ name ]
+  | Declared_in_instance { inside; _ } | Declared_in_parameter { inside; _ } ->
+      inside @ [ name ]
 
 let path functor_ =
   functor_ :: functors_around functor_ |> List.rev |> List.concat_map own_path

@@ -20,6 +20,8 @@ type t = {
       (** of the module or the parameter, and [None] for `S<N = T>`, which makes
           a module type, and for a module inside an instance *)
   made : Modules.instantiated;
+  functors : Modules.paired_functor list;
+      (** each functor of the module type, with the one of the instance *)
 }
 
 val in_files : Driver.file list -> t list

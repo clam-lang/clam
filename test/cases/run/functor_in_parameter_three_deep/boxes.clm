@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+module plain = #include "plain";
+
+module box(elem : sigs::Any) {
+    module inner = plain::box(elem);
+    type T = inner::T;
+
+    int count() { return inner::count(); }
+}
