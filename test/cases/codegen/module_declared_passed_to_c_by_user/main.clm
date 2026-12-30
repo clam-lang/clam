@@ -1,0 +1,8 @@
+module lib = #include "lib";
+
+extern void fill(lib::s::Buffer buffer);
+
+int main() {
+    auto f = fill;
+    return f == fill ? 0 : 1;
+}

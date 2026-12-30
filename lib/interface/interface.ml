@@ -589,18 +589,18 @@ let passes_to_c structs symbol value =
   List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
 
 (* Reports an abstract type of the interface that this file defines at [span] as an
-   array, if a C function takes or returns it by value, of the interface or of a
-   module that is included:
+   array, if a C function takes or returns it by value, of the interface or of
+   another file that uses it:
 
      buffer.clmi    type Buffer;
                     extern void fill(Buffer buffer);
      buffer.clm     type Buffer = int[4];                 error: C passes none
 
    The interface alone does not show that `Buffer` is an array. *)
-let check_passed_to_c types known (symbol, span) =
-  let is_passed _ = passes_to_c known.structs symbol in
+let check_passed_to_c types users (symbol, span) =
+  let is_passed _ = passes_to_c users.structs symbol in
   match (settled types symbol).ty with
-  | Array _ as ty when Symbol.Map.exists is_passed known.values ->
+  | Array _ as ty when Symbol.Map.exists is_passed users.values ->
       Diagnostics.report types.diagnostics (array_in_c span ty)
   | _ -> ()
 
@@ -1567,11 +1567,15 @@ let applications_in ({ realized; _ } : t) ~defined_as = function
    by this. At the end only what belongs to the module is kept, and an abstract
    type that is still in a member is replaced by its definition.
 
-   [included] is what every module read so far declares, which can be thousands of
-   modules. Only one that has seen the `.clmi` of this module can have something
+   [included] can be what every module read so far declares, which can be thousands
+   of modules. Only one that has seen the `.clmi` of this module can have something
    of it. So without an interface, [included] is taken as it is. *)
 let read target module_ origin ~interface ~included ~constant file =
-  let declared = Option.value interface ~default:empty in
+  let declared =
+    Option.fold ~none:empty
+      ~some:(fun ({ declared; _ } : own_interface) -> declared)
+      interface
+  in
   let diagnostics = Diagnostics.create () in
   let values = ref Symbol.Map.empty in
   let decls = File.decls file in
@@ -1671,9 +1675,9 @@ let read target module_ origin ~interface ~included ~constant file =
   let included =
     match interface with
     | None -> included
-    | Some _ ->
+    | Some { users; _ } ->
         List.iter
-          (check_passed_to_c types known)
+          (check_passed_to_c types users)
           (defined_types types decls @ of_modules);
         substitute_all real included
   in

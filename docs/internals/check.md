@@ -19,7 +19,7 @@ These two phases give everything a type. `Interface` reads the declarations at t
     Lower
 ```
 
-The driver passes `Check` one `Interface.t`, with the module's own types and those of the modules read so far.
+The driver passes `Check` one `Interface.t`, with the module's own types and those of the modules that it includes.
 
 A `Typed.t` is still a tree with the shape of the program, but there is no syntax in it. It has symbols instead of names, a type on every expression and a value for every literal.
 
@@ -344,6 +344,10 @@ void print(stack::Stack* stack);
 So `substitute_all` does the same to everything that was included, and `Interface.read` returns it beside the file's own types. In `stack.clm`, `log::print` takes a pointer to the `Struct`.
 
 Only a module that has seen `stack.clmi` can have something of `stack`. So for a file whose module has no `.clmi`, and for a `.clmi` itself, this is skipped, and what was included stays as it is. It has the types of every module read so far. Going through all of them for each file made a program of 2000 modules take seconds. For the same reason a type of another module gets its place in `progress` only when something asks for it (`progress_of`).
+
+The `.clm` of a module that has a `.clmi` does go through what it is given. So the driver gives it less: what it includes, what those include, and so on (`types_reached_from` in `driver.ml`). It can name nothing else. This matters when `Mono` asks for the `.clm` of many modules, each of which reaches only a few.
+
+One check needs the others too. A module that `lib.clm` has never heard of can declare a C function that takes a type of `lib.clmi` by value, and `lib.clm` defines that type as an array. So `read` also gets the types of all files that were read, as the `users` of the interface, and looks through them when the type is an array.
 
 ### So is a module that the interface only declares
 
