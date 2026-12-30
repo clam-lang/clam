@@ -36,6 +36,8 @@ Compare allocations first: they are nearly the same in every run, and times are 
 
 Compare only runs with the same `--only` and the same `TMPDIR`. What ran before in the process can change a time by 20% or more, and longer paths allocate a little more.
 
+`bench/against_base.sh origin/main` compares a branch with the commit that it starts from. CI does that for each pull request and leaves the report as a comment. The job fails if a benchmark allocates over 5% more, but it does not block a merge. A time that is over 20% longer is only shown. If `bench/` itself has changed, nothing fails, as the two may measure different programs.
+
 A new construct goes into `bench/programs.ml`. `dune runtest` compiles each program once, to see that it still compiles, and measures nothing.
 
 ## When not to fix it

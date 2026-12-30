@@ -28,3 +28,50 @@ jobs:
       - run: nix develop -c dune build --root . @all
       - run: nix develop -c test/sanitized.sh
       - run: nix develop -c dune build --root . @fmt
+
+  # Compares the compiler with the one that the pull request starts from. It is
+  # not a required check, as a feature can be worth what it costs.
+  bench:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      report: ${{ steps.compare.outputs.report }}
+    steps:
+      # The merge of the pull request, and its first parent, which is the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: cachix/install-nix-action@v32
+      - id: compare
+        run: |
+          status=0
+          bench/against_base.sh HEAD^1 > report.md || status=$?
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'report<<END_OF_REPORT'
+            cat report.md
+            echo END_OF_REPORT
+          } >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+  # A job of its own, so that no code of the pull request runs with a token that
+  # can write. A fork has no such token, and its report is only in the summary.
+  bench-comment:
+    needs: bench
+    if: >-
+      !cancelled() && needs.bench.outputs.report != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - run: >-
+          printf '%s\n' "$REPORT" |
+          gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY"
+          --edit-last --create-if-none --body-file -
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPORT: ${{ needs.bench.outputs.report }}

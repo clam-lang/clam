@@ -1,8 +1,8 @@
 ; Run with `dune exec --root . bench/bench.exe`. `dune runtest` measures nothing,
 ; and only sees that the programs compile.
 
-(executable
- (name bench)
+(executables
+ (names bench compare)
  (flags
   (:standard -open Stdx))
  (libraries stdx fs source report driver bechamel cmdliner yojson))
@@ -11,3 +11,6 @@
  (alias runtest)
  (action
   (run ./bench.exe --check)))
+
+(cram
+ (deps ./compare.exe))
