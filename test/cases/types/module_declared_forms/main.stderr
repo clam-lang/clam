@@ -20,14 +20,6 @@ error: missing definition of `type_`, a module that the module's interface decla
     = in main.clm
 error: missing definition of `variable`, a module that the module's interface declares
     = in main.clm
-error: a nested module that the interface declares is not implemented yet
-    ┌─ main.clm:3:1
-  2 │    
-  3 │ ╭  module body {
-  4 │ │      int count = 0;
-  5 │ │  }
-    │ ╰──^ 
-  6 │    module again : Shape;
 error: module `again` is declared but not defined
     ┌─ main.clm:6:8
   6 │  module again : Shape;

@@ -561,6 +561,54 @@ module stack : Stack {
 
 `stack::value` takes a `stack::Item`, of which nobody knows here that it is the `Item` of the body. A name means the same wherever it is written, so `stack::value` is not special in the body. OCaml does not have the question, as `stack` can't be named in its own body unless it is a `module rec`, and there it has its module type too. The alternative was to have the name of a module stand for its body inside it. Then `stack::Item` would be two types in one file.
 
+#### The interface declares it by its module type, and the file writes it
+
+```c
+// lib.clmi
+module counter : {
+    type Step = struct { int by; };
+    int add(Step step);
+};
+```
+```c
+// lib.clm
+module counter {
+    int count = 0;
+
+    int add(Step step) {
+        count += step.by;
+        return count;
+    }
+}
+
+int seen() { return counter::count; }          // fine, this is the file of `counter`
+```
+```c
+// main.clm
+module lib = #include "lib";
+
+int main() {
+    lib::counter::Step step = { 2 };
+    lib::counter::add(step);
+    return lib::counter::count;                // error: cannot find `count` in module `counter`
+}
+```
+
+`counter` could have been a file, with `module counter = #include "counter";` in `lib.clm`, and `main.clm` would not see a difference.
+
+Provisional: the body starts from what the `.clmi` declares, so `Step` is not written again. A `.clm` starts from its `.clmi` in the same way, and so does the body of a functor that the `.clmi` declares. OCaml inherits nothing in any of the three. The alternative was to inherit only where the module type is written at the body, as in `module counter : Counter { ... }`. Then a struct would be written twice, or the module type three times.
+
+With a module type of its own, `module counter : Counter { ... }`, the body inherits from `Counter` alone, and what `Counter` shows is compared with the `.clmi`.
+
+A body in an interface is an error, as a `.clmi` has no code. In OCaml that is a syntax error:
+
+```c
+// lib.clmi
+module counter {                               // error: module defined in an interface
+    int add(int n);
+}
+```
+
 Provisional: nothing is said of a function or a type in a nested module that is neither used nor shown. OCaml has warnings for these, which can be turned off. Clam has none for a file either, so both would come together.
 
 ### Naming

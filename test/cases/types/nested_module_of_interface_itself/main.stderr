@@ -1,0 +1,8 @@
+error: type is defined as itself
+    ┌─ main.clm:8:14
+  8 │      type Q = s::Q*;
+    │               ^^^^ refers to the type being defined
+error: type is defined as itself
+    ┌─ main.clm:12:14
+ 12 │      type Q = shape::Q;
+    │               ^^^^^^^^ refers to the type being defined

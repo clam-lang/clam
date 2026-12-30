@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module s : { type Key = int; };
+
+module again = s;

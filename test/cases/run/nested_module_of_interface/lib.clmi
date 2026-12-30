@@ -1,0 +1,23 @@
+type Total;
+
+module counter : {
+    type Step = struct { int by; Total* total; };
+    type Kind = enum { Once = 1, Twice };
+    type Same = Step;
+
+    int add(Step step, Kind kind);
+
+    module inner : {
+        type Pair = struct { Same a; Same b; };
+        type Key;
+
+        Key* key();
+        int sum(Pair pair, Key* key);
+    };
+};
+
+module again = counter;
+
+Total* total();
+int of_total(Total* total);
+int both(counter::Step step, counter::inner::Pair pair);

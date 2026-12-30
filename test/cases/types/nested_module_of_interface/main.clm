@@ -1,0 +1,39 @@
+module counter {
+    int count = 0;
+}
+
+module fewer : { int f(); } {
+    int f() { return 1; }
+
+    int g() { return 1; }
+}
+
+module other_type : Two {
+    int f() { return 1; }
+
+    long g() { return 1; }
+}
+
+module other_result {
+    int f() { return undefined; }
+
+    long g() { return 1; }
+}
+
+module ord {
+    type Pair = struct { int a; };
+}
+
+module given {
+    int f(Key key) { return key; }
+}
+
+module twice {}
+
+module twice {}
+
+module functor(elem : {}) {}
+
+module applied {}
+
+int uses() { return counter::count + ord::x; }

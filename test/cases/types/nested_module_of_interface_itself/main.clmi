@@ -1,0 +1,8 @@
+module s : { type Q; };
+
+module t : { type Q; };
+
+module u : {
+    type Q;
+    type Pair = struct { Q* q; };
+};

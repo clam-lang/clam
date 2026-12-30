@@ -1,0 +1,36 @@
+type Total = struct { int n; counter::Step*? last; };
+
+Total all = { 0, nullptr };
+
+Total* total() { return &all; }
+int of_total(Total* total) { return total.n; }
+
+int both(counter::Step step, counter::inner::Pair pair) {
+    counter::Step same = step;
+    return again::add(same, counter::Once)
+        + counter::inner::sum(pair, &counter::inner::kept);
+}
+
+module counter {
+    int count = 0;
+
+    int add(Step step, Kind kind) {
+        count += step.by * (int)kind;
+        step.total.n = count;
+        return count;
+    }
+
+    module inner {
+        type Key = struct { int n; };
+
+        Key kept = { 1000 };
+
+        Key* key() { return &kept; }
+
+        int sum(Pair pair, Key* key) {
+            return pair.a.by + pair.b.by + key.n + count;
+        }
+    }
+}
+
+int seen() { return counter::count + counter::inner::kept.n; }

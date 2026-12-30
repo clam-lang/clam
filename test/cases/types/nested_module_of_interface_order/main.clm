@@ -1,0 +1,26 @@
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module early = cell(s);
+module alias = again;
+
+module s {
+    int hidden() { return 1; }
+}
+
+module a = cell(s);
+module b = cell(again);
+
+module other {
+    type Key = int;
+}
+
+module c = cell(other);
+
+int same(a::Cell cell) {
+    b::Cell copy = cell;
+    return copy.key + again::hidden();
+}
+
+void differs(a::Cell cell, c::Cell other) { cell = other; }

@@ -1,0 +1,16 @@
+module lib = #include "lib";
+
+int main() {
+    lib::counter::Step step = { 2, lib::total() };
+    if (lib::counter::add(step, lib::counter::Twice) != 4) {
+        return 1;
+    }
+    lib::again::inner::Pair pair = { step, step };
+    if (lib::again::inner::sum(pair, lib::counter::inner::key()) != 1008) {
+        return 2;
+    }
+    if (lib::both(step, pair) != 1016) {
+        return 3;
+    }
+    return lib::of_total(lib::total()) - 6;
+}

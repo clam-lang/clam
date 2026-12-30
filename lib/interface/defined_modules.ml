@@ -2,6 +2,7 @@ module Body_id = Symbol.Body_id
 
 type t = {
   counterparts : Counterparts.t;
+  types : Ty.slot Symbol.Map.t;
   arguments : Symbol.Application.argument Symbol.Instance_id.Map.t;
 }
 
@@ -12,12 +13,18 @@ let create modules ~types =
   in
   {
     counterparts = Counterparts.create modules ~types;
+    types;
     arguments =
       List.filter_map as_argument modules
       |> List.to_seq |> Symbol.Instance_id.Map.of_seq;
   }
 
 let symbol t = Counterparts.symbol t.counterparts
+
+let declared_type t declared =
+  symbol t declared
+  |> Option.and_then (fun _ -> Symbol.Map.find_opt declared t.types)
+
 let arguments t = t.arguments
 
 let rec argument t (written : Symbol.Application.argument) =

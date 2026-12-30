@@ -1,0 +1,3 @@
+module main = #include "main";
+
+type Q = main::u::Q*;

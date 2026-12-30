@@ -2354,8 +2354,6 @@ and module_with_body include_ decl ~ascription body st =
       (Unknown, report (module_body_in_interface name span) st)
   | Module_type, _, Some (name, _), Some span, _ ->
       (Unknown, report (module_body_in_module_type name span) st)
-  | Implementation, _, _, _, Some _ when st.owner = In_file [] ->
-      not_implemented "a nested module that the interface declares is"
   | Implementation, _, Some (name, name_span), Some span, awaited
     when Option.is_none (functor_around st) ->
       let owner = Symbol.Owner.with_body st.owner name in
