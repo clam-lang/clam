@@ -50,7 +50,7 @@ error: cannot find module `no_such_functor` in module `impl`
 error: `k::Key` does not have the type that the interface declares
     ┌─ main.clm:13:19
  13 │  module with_key = impl::with_key;
-    │                    ^^^^^^^^^^^^^^ expected `main::key::Key`, found `main::elem::Key`
+    │                    ^^^^^^^^^^^^^^ expected `key::Key`, found `elem::Key`
 error: expected a functor, found the module `applied`
     ┌─ main.clm:14:8
  14 │  module applied = impl::fine(int_ord);

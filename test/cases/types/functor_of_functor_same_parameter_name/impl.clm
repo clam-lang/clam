@@ -1,0 +1,7 @@
+module type Any { type Key; }
+
+module store(e : Any) {
+    module view(o : Any) {
+        int size(e::Key* key) { return 0; }
+    }
+}

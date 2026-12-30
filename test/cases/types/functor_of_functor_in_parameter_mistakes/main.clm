@@ -1,0 +1,38 @@
+module sigs = #include "sigs";
+module last = #include "last";
+module no_inner = #include "no_inner";
+module inner_lacks = #include "inner_lacks";
+module inner_two_params = #include "inner_two_params";
+module inner_asks_more = #include "inner_asks_more";
+module inner_wrong_type = #include "inner_wrong_type";
+module inner_is_module = #include "inner_is_module";
+module int_key = #include "int_key";
+
+module report(s : sigs::Stores, elem : sigs::Any) {
+    module items = s::store(elem);
+    module names = items::view(int_key);
+}
+
+module a1 = report(no_inner, int_key);
+module a2 = report(inner_lacks, int_key);
+module a3 = report(inner_two_params, int_key);
+module a4 = report(inner_asks_more, int_key);
+module a5 = report(inner_wrong_type, int_key);
+module a6 = report(inner_is_module, int_key);
+module s1 : sigs::Stores = inner_lacks;
+module s2 : sigs::Stores = inner_asks_more;
+
+module a = report(last, int_key);
+
+int hidden1() { return a::items::total; }
+int hidden2() { return a::items::secret; }
+int hidden3() { return a::names::joins; }
+int hidden4() { return a::names::pair.with == nullptr ? 1 : 0; }
+int hidden5(a::names::Pair* pair) { return pair.item == nullptr ? 1 : 0; }
+a::names::Pair hidden6;
+module direct = last::store(int_key);
+module seen = direct::view(int_key);
+
+int fine() {
+    return direct::secret + seen::joins + (seen::pair.with == nullptr ? 1 : 0);
+}

@@ -33,7 +33,7 @@ error: mismatched types
 error: mismatched types
     ┌─ functor_body_mistakes.clm:22:44
  22 │      elem::Key* mix(other::Key* k) { return k; }
-    │                                             ^ expected `functor_body_mistakes::elem::Key*`, found `functor_body_mistakes::other::Key*`
+    │                                             ^ expected `elem::Key*`, found `other::Key*`
 error: type `Key` cannot be optional
     ┌─ functor_body_mistakes.clm:23:14
  23 │      elem::Key? optional(elem::Key* k) { return k; }

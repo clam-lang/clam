@@ -1343,6 +1343,7 @@ and in_functor types elaborate decl
        syntax = _;
      } :
       Modules.functor_) =
+  let of_parameters = Symbol.Owner.parameters_of functor_id in
   let of_definition definition =
     let inherited =
       match ascription with
@@ -1361,9 +1362,9 @@ and in_functor types elaborate decl
           };
       ]
   in
-  List.concat_map (parameter types elaborate) parameters
+  List.concat_map (parameter types elaborate ~owner:of_parameters) parameters
   @ parts_of_ascription types ~seen:seen_by_ascription
-      (elaborate_inside types seen_by_ascription elaborate (Parameter []))
+      (elaborate_inside types seen_by_ascription elaborate of_parameters)
       decl ascription ~body
   @ Option.fold ~none:[]
       ~some:
@@ -1387,9 +1388,9 @@ and parts_of_ascription types ~seen elaborate decl ascription ~body =
       ascription
 
 (* The module type of a parameter sees the parameters before it. *)
-and parameter types elaborate
+and parameter types elaborate ~owner
     ({ syntax; module_type; seen } : Modules.parameter) =
-  let elaborate = elaborate_inside types seen elaborate (Parameter []) in
+  let elaborate = elaborate_inside types seen elaborate owner in
   let instance = instance_of module_type elaborate in
   Option.fold ~none:[]
     ~some:(parts_of_module_type types seen elaborate)

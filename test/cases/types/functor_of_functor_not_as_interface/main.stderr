@@ -5,12 +5,12 @@ error: functor does not have everything that the interface declares
 error: `inner::get` does not have the type that the module type gives it
     ┌─ main.clm:9:8
   9 │  module swapped(e : sigs::Ord) {
-    │         ^^^^^^^ expected `T*(main::elem::Key*, main::other::Key*)`, found `T*(main::other::Key*, main::elem::Key*)`
+    │         ^^^^^^^ expected `T*(elem::Key*, other::Key*)`, found `T*(other::Key*, elem::Key*)`
 error: `inner::T` is not defined as in the module type
     ┌─ main.clm:17:8
  17 │  module another_struct(e : sigs::Ord) {
     │         ^^^^^^^^^^^^^^ has another definition
-    = note: `a` is `main::elem::Key*?` in the module type, and `main::other::Key*?` in the module
+    = note: `a` is `elem::Key*?` in the module type, and `other::Key*?` in the module
 error: parameter `inner::o` asks for something that the interface does not declare
     ┌─ main.clm:25:8
  25 │  module asks_for_more(e : sigs::Ord) {

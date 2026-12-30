@@ -204,8 +204,8 @@ let next_body t id =
 (* For the definition of a functor that the interface declares, a functor of its
    parameter is that of the parameter there. *)
 let next_functor t (functor_ : Symbol.Application.functor_) =
-  next t functor_.module_id (Parameter []) (fun { functors; _ } ->
-      Functors.find_opt functor_ functors)
+  next t functor_.module_id (Symbol.Owner.parameters_of functor_)
+    (fun { functors; _ } -> Functors.find_opt functor_ functors)
 
 let start known ~implementation ~asked =
   let t =

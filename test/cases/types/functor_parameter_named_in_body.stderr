@@ -1,7 +1,7 @@
 error: mismatched types
     ┌─ functor_parameter_named_in_body.clm:12:49
  12 │      inner::Key* wrong(mixed::Key* key) { return key; }
-    │                                                  ^^^ expected `functor_parameter_named_in_body::elem::Key*`, found `functor_parameter_named_in_body::other::Key*`
+    │                                                  ^^^ expected `elem::Key*`, found `other::Key*`
 error: cannot find `g` in module `inner`
     ┌─ functor_parameter_named_in_body.clm:14:35
  14 │      int missing() { return inner::g(); }

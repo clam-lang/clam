@@ -41,7 +41,7 @@ let body keyword (types : Interface.t) id =
 
 (* An abstract type is only declared: `type Key;`. One that stands for an abstract
    type often has its name, so that one has its module too: `type Key =
-   main::elem::Key;`. *)
+   elem::Key;`. *)
 let type_ types symbol name (slot : Ty.slot) =
   let defined definition = Format.asprintf "type %s = %s;" name definition in
   match slot.ty with

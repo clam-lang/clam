@@ -4,7 +4,7 @@ type t =
   | In_file of string list
   | Module of string list
   | Module_type
-  | Parameter of string list
+  | Parameter of { of_functor : string list; path : string list }
   | Functor of {
       functor_ : Application.functor_;
       path : string list;
@@ -20,7 +20,7 @@ let segments t : Application.segment list =
   let names = List.map (fun name -> Application.Name name) in
   match t with
   | Module_type -> []
-  | In_file path | Module path | Parameter path -> names path
+  | In_file path | Module path | Parameter { path; _ } -> names path
   | Functor { functor_; path; declared = _ } ->
       names (Application.path functor_ @ path)
   | Application { application; path; declared = _ } ->
@@ -33,7 +33,8 @@ let inside t name =
   match t with
   | In_file path | Module path -> Module (path @ [ name ])
   | Module_type -> Module_type
-  | Parameter path -> Parameter (path @ [ name ])
+  | Parameter { of_functor; path } ->
+      Parameter { of_functor; path = path @ [ name ] }
   | Functor { functor_; path; declared = _ } ->
       Functor { functor_; path = path @ [ name ]; declared = By_module_type }
   | Application { application; path; declared = _ } ->
@@ -56,6 +57,9 @@ let seen_from_outside = function
   | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
       failwith
         "a module type for what is the body of neither a module nor a functor"
+
+let parameters_of functor_ =
+  Parameter { of_functor = Application.path functor_; path = [] }
 
 let in_application t ~made =
   match t with

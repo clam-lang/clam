@@ -6,4 +6,4 @@ error: cannot alias a functor parameter in a module type
 error: mismatched types
     ┌─ main.clm:13:60
  13 │      elem::deep::T* same(other::order::deep::T* t) { return t; }
-    │                                                             ^ expected `main::elem::deep::T*`, found `main::other::order::deep::T*`
+    │                                                             ^ expected `elem::deep::T*`, found `other::order::deep::T*`

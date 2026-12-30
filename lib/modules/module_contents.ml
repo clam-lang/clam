@@ -45,7 +45,8 @@ let id m = m.id
 
 let pp_name ppf m =
   match m.bodies with
-  | Instance { owner = Module path | Parameter path | Functor { path; _ }; _ }
+  | Instance
+      { owner = Module path | Parameter { path; _ } | Functor { path; _ }; _ }
   | Module_body { owner = In_file path | Functor { path; _ }; _ } ->
       Format.pp_print_string ppf (String.concat "::" path)
   | Instance _ | Module_body _ | Of_file | Written_in _ ->
@@ -331,7 +332,7 @@ let paired_functors ({ path; declared; other } : paired) =
 
 let parameter_name module_ =
   match owner module_ with
-  | Parameter path -> String.concat "::" path
+  | Parameter { path; _ } -> String.concat "::" path
   | In_file _ | Module _ | Module_type | Functor _ | Application _ ->
       failwith "a parameter that is not one"
 

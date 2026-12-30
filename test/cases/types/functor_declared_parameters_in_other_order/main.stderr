@@ -11,4 +11,4 @@ error: parameter `ord` asks for something that the interface does not declare
 error: mismatched types
     ┌─ main.clm:4:62
   4 │      int slot(Key k) { return ord::compare(k, k) + hash::hash(k); }
-    │                                                               ^ expected `main::hash::Key`, found `main::ord::Key`
+    │                                                               ^ expected `hash::Key`, found `ord::Key`

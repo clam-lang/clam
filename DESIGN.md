@@ -1264,7 +1264,7 @@ module pairs(a : { type Key; }, b : { type Key; }) {
 error: mismatched types
     ┌─ pairs.clm:3:24
   3 │          b::Key* same = pair.key;
-    │                         ^^^^^^^^ expected `pairs::b::Key*`, found `pairs::a::Key*`
+    │                         ^^^^^^^^ expected `b::Key*`, found `a::Key*`
 ```
 
 `a::Key` and `b::Key` cannot be one type in this body: `pairs.clm` can apply `pairs` to two modules with different keys, as `b` allows it. So `key` has to be a pointer to one of the two, and `return pair.key;` is right only with `a::Key`. With `b : { type Key = a::Key; }`, as in the interface, they are one type and both lines are right. In OCaml the body writes `Pair` and picks one itself.

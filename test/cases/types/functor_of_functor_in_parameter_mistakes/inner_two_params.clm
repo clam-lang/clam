@@ -1,0 +1,19 @@
+module sigs = #include "sigs";
+
+module store(e : sigs::Any) {
+    void add(e::Key* added) {}
+
+    int count() { return 0; }
+
+    module view(o : sigs::Any, p : sigs::Any) {
+        type Pair = struct { int n; };
+
+        Pair pair = { 0 };
+
+        Pair* join(o::Key* with) { return &pair; }
+
+        int size() { return 0; }
+
+        int joined() { return 0; }
+    }
+}
