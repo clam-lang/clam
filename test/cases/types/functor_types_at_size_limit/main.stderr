@@ -1,0 +1,18 @@
+error: type is too large
+    ┌─ main.clm:17:16
+ 17 │  module exact = giga(gigabyte);
+    │                 ^^^^^^^^^^^^^^ makes `main::giga(bytes)::Key[1073741824]`, which has too many elements
+    = note: an element has 1073741824 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:30:17
+ 30 │  module padded = after_char(longs);
+    │                  ^^^^^^^^^^^^^^^^^ makes `main::after_char(longs)::Key`, whose members are too large together
+    = note: the largest member has 1152921504606846968 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:44:17
+ 44 │  module chain3 = two(chain2);
+    │                  ^^^^^^^^^^^ makes `main::two(main::chain2)::Key`, whose members are too large together
+    = note: the largest member has 576460752303423488 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

@@ -23,7 +23,9 @@ let paired_types pair =
       | Type -> Some (symbol, applied)
       | Function | Variable | Constant -> None)
 
-let becomes ~abstract ~arguments ({ pairs; _ } : Modules.application) =
+let becomes ~abstract ~arguments ({ visible; hidden; _ } : Modules.application)
+    =
+  let pairs = visible @ hidden in
   let add_type type_of (symbol, applied) =
     if abstract symbol then
       Symbol.Map.add symbol (Ty.mutable_ (Abstract applied)) type_of
@@ -84,7 +86,8 @@ let in_application becomes application : Ty.substitution =
   { abstract; body }
 
 let realized { names; bodies } ~becomes
-    ({ made; pairs; application_id; _ } : Modules.application) =
+    ({ made; visible; hidden; application_id; _ } : Modules.application) =
+  let pairs = visible @ hidden in
   let ({ body; _ } as substitution : Ty.substitution) =
     in_application becomes application_id
   in

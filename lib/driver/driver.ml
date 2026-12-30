@@ -762,6 +762,24 @@ let checked_core st subject core =
   if st.options.verify then check_core subject core;
   core
 
+(* What only the code of an application has can be too large too. That code is
+   there once `Mono` has put the arguments in the body of the functor, and no
+   phase before it may look at the body. Two applications of a functor to the
+   same arguments have the same types, so only the first is reported. *)
+let check_sizes_of_instances st parsed instances =
+  let check seen (({ application_id; at; _ } : Interface.application), core) =
+    if Symbol.Application.Set.mem application_id seen then seen
+    else
+      let functor_ = application_id.functor_.name in
+      Core_layout.too_large core
+      |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
+          Size_errors.made_by_application ~only_in_code_of:functor_
+            Core_text.pp_qualified_ty ty reason at)
+      |> add_diagnostics st parsed;
+      Symbol.Application.Set.add application_id seen
+  in
+  List.fold ~init:Symbol.Application.Set.empty check instances |> ignore
+
 type generated = {
   checked : checked;
   program : Core.t;
@@ -803,6 +821,9 @@ let generate st path =
       |> checked_core st Module
     in
     instances st checked ~symbols applications
+    |> Option.and_then (fun instances ->
+        check_sizes_of_instances st parsed (List.combine applications instances);
+        if has_errors st then None else Some instances)
     |> Option.and_then (fun instances ->
         match
           Mono.run (Lower.realized types)

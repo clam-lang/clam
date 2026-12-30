@@ -1,0 +1,36 @@
+// The largest types that a functor can make. The C compiler accepts them too.
+
+module bytes = #include "bytes";
+module longs = #include "longs";
+
+module type Any { type Key; }
+
+module giga(elem : Any) {
+    type Key = struct { elem::Key[1073741824] all; };
+}
+
+module giga_but_one(elem : Any) {
+    type Key = struct { elem::Key[1073741823] all; };
+}
+
+// 144115188075855871 is 2^57 - 1.
+module largest(elem : Any) {
+    type Key = struct { elem::Key[144115188075855871] all; };
+
+    int count() {
+        elem::Key[144115188075855871]*? all = nullptr;
+        return all == nullptr ? 0 : 1;
+    }
+}
+
+module gigabyte = giga(bytes);
+module below = giga_but_one(gigabyte);
+module eight_below = largest(longs);
+
+below::Key*? first = nullptr;
+eight_below::Key*? second = nullptr;
+
+int main() {
+    bool none = first == nullptr && second == nullptr;
+    return none ? eight_below::count() : 1;
+}

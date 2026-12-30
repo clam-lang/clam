@@ -16,3 +16,9 @@ let substitute (substitution : Ty.substitution) value =
         constant
   in
   { value with kind }
+
+let ty { kind; _ } : Ty.t option =
+  match kind with
+  | Function signature -> Some (Function signature)
+  | Variable { ty; _ } | Expression { slot = { ty; _ }; _ } -> Some ty
+  | Constant _ -> None

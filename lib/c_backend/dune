@@ -16,7 +16,8 @@
   target
   operator
   core
-  core_type))
+  core_type
+  aggregates))
 
 ; The two files as strings, so that the compiler has them in it.
 

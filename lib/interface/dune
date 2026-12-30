@@ -17,4 +17,5 @@
   prelude
   ty
   layout
+  size_errors
   modules))

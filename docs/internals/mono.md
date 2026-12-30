@@ -483,6 +483,47 @@ module a : CellOf<Key = int> = hidden;
 
 The Core of `main` has the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
 
+### A type that only the code has can be too large
+
+```c
+// bytes.clm
+type Key = struct { char[1000000000] all; };
+```
+
+```c
+// main.clm
+module bytes = #include "bytes";
+
+module type Any {
+    type Key;
+}
+
+module many(elem : Any) {
+    int none() {
+        elem::Key[2000000000]*? all = nullptr;
+        return all == nullptr ? 0 : 1;
+    }
+}
+
+module large = many(bytes);
+```
+
+The interface of `many` has only an `int none()`, so no phase before this one can say that `large` is wrong. The Core that `Instance.make` gives has the array with a `bytes::Key` in it. The driver looks for such types there, before the rest of `Mono` (`check_sizes_of_instances`), and has the application to report them at:
+
+```
+error: type is too large
+    ┌─ main.clm:15:16
+ 15 │  module large = many(bytes);
+    │                 ^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `many` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+```
+
+- `Mono` itself does nothing for this. [Core_layout](../../lib/core_layout/core_layout.mli) goes through the types in the order in which C needs them (`Aggregates`), so the parts of a type have a size before the type does.
+- What the functor shows was checked by `Interface`, and an error there stops the compiler before this. So every type that is found here is only in the code.
+- A struct that the body declares and its code does not use is not in the Core, so it is not an error.
+
 ## Finding, deciding and replacing are three modules
 
 `Lookup` follows a name through the table to what it really is. `Mono` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:

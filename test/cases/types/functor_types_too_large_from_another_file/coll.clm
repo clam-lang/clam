@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module shown(elem : Any) {
+    type Keys = struct { elem::Key[2000000000] all; };
+}

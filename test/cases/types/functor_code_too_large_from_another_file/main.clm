@@ -1,0 +1,4 @@
+module big = #include "big";
+module coll = #include "coll";
+
+module hidden = coll::hidden(big);

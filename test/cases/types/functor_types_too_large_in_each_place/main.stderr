@@ -1,0 +1,24 @@
+error: type is too large
+    ┌─ main.clm:21:13
+ 21 │  module a1 = slice(big);
+    │              ^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:22:13
+ 22 │  module a2 = optional(big);
+    │              ^^^^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:23:13
+ 23 │  module a3 = parameter(big);
+    │              ^^^^^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:24:13
+ 24 │  module a4 = function_pointer(big);
+    │              ^^^^^^^^^^^^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

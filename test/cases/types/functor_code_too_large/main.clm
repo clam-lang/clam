@@ -1,0 +1,50 @@
+module bytes = #include "bytes";
+module small = #include "small";
+
+module type Any { type Key; }
+
+module type Counts { int count(); }
+
+module local(elem : Any) {
+    int count() {
+        elem::Key[2000000000]*? keys = nullptr;
+        elem::Key[2000000000]*? others = nullptr;
+        return keys == others ? 0 : 1;
+    }
+}
+
+module unnamed(elem : Any) {
+    int count() {
+        struct {
+            elem::Key[1000000000] a;
+            elem::Key[1000000000] b;
+        }*? both = nullptr;
+        return both == nullptr ? 0 : 1;
+    }
+}
+
+// Only the body says what a `Key` is, and nobody who applies this sees one.
+module hidden(elem : Any) : Counts {
+    type Key = struct { elem::Key[2000000000] all; };
+
+    Key*? first = nullptr;
+
+    int count() { return first == nullptr ? 0 : 1; }
+}
+
+// Its code does not have the type that is too large.
+module unused(elem : Any) : Counts {
+    type Key = struct { elem::Key[2000000000] all; };
+
+    int count() { return 0; }
+}
+
+module a1 = local(bytes);
+module a2 = unnamed(bytes);
+module a3 = hidden(bytes);
+module a4 = hidden(bytes);
+module a5 = unused(bytes);
+
+module b1 = local(small);
+module b2 = unnamed(small);
+module b3 = hidden(small);

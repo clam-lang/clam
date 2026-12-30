@@ -71,6 +71,13 @@
 
 val pp_ty : Format.formatter -> Core.ty -> unit
 
+val pp_qualified_ty : Format.formatter -> Core.ty -> unit
+(** [pp_qualified_ty ppf ty] writes [ty] for an error in the program, as
+    [Ty.pp_qualified] does: each struct has its module, and no number, as in
+    `bytes::Key[4]` or `coll::cell(int_ord)::Cell`. One with no name is
+    `coll::cell(int_ord)::(unnamed)`, as its type does not say whether it is a
+    struct or a union. *)
+
 val pp_slot : Format.formatter -> Core.slot -> unit
 (** [pp_slot ppf slot] writes the type of a place, with the qualifiers of the
     place itself: `int* const`. *)

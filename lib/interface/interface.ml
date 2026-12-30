@@ -124,7 +124,10 @@ let leads_back_to_itself symbol =
 type role = New | Completes_abstract
 
 type instance = {
-  pairs : Modules.paired list;  (** of the base with the result *)
+  visible : Modules.paired list;  (** of the base with the result *)
+  hidden : Modules.paired list;
+      (** the same for what the body of an applied functor has, and its module
+          type does not show *)
   around : Modules.paired list;
       (** for a module type inside the base: the pairs of what it is in *)
   given : Symbol.t list;
@@ -143,6 +146,8 @@ type instance = {
 }
 (** What a module type declares, with symbols and bodies of its own, but for
     those of the types that are given. *)
+
+let all_pairs { visible; hidden; _ } = visible @ hidden
 
 type definition =
   | Written of {
@@ -308,9 +313,17 @@ and define types ~cyclic symbol = function
 
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
-    ({ pairs; around; arguments; inherited_by; same_bodies; used_at; within; _ }
-     as instance) : Ty.substitution =
-  let pairs = pairs @ around in
+    ({
+       hidden;
+       around;
+       arguments;
+       inherited_by;
+       same_bodies;
+       used_at;
+       within;
+       _;
+     } as instance) : Ty.substitution =
+  let pairs = all_pairs instance @ around in
   let incomplete = Elaborate.incomplete within in
   let of_argument symbol =
     let slot = type_of types ~cyclic symbol in
@@ -333,7 +346,15 @@ and substitution types ~cyclic
     with
     | Some { other; _ } ->
         let instantiated = Modules.instance_body other id in
-        Elaborate.instantiate within instantiated ~of_:id ~used_at
+        let is_hidden =
+          List.exists
+            (fun ({ declared; _ } : Modules.paired) ->
+              Modules.has_body declared id)
+            hidden
+        in
+        Elaborate.instantiate within instantiated
+          (if is_hidden then Hidden else Visible)
+          ~of_:id ~used_at
           (substitution types ~cyclic instance);
         instantiated
     | None ->
@@ -375,12 +396,12 @@ and defined_by_body types ~cyclic body symbol =
      module type Same = Shape<Point = shape::Point>;
 
      Point of Shape   ->   shape::Point *)
-and given_body types ~cyclic { pairs; around; given; _ } id =
+and given_body types ~cyclic ({ around; given; _ } as instance) id =
   let body_of symbol = Ty.body_id (type_of types ~cyclic symbol).ty in
   given
   |> List.find_opt (fun symbol ->
       Option.exists (Symbol.Body_id.equal id) (body_of symbol))
-  |> Option.and_then (Modules.counterpart (pairs @ around))
+  |> Option.and_then (Modules.counterpart (all_pairs instance @ around))
   |> Option.and_then body_of
 
 (* The type that [path] names, where [found] is what [Modules] says of it. It
@@ -786,7 +807,8 @@ let check_realized (types : types) { type_of; _ } matched =
 let instance_of ?(given = []) ?inherited_by
     ({ base; result; at } : Modules.instantiated) within =
   {
-    pairs = Modules.pair_with base result;
+    visible = Modules.pair_with base result;
+    hidden = [];
     around = [];
     arguments = [];
     inherited_by;
@@ -903,10 +925,11 @@ and applied types elaborate decl =
   in
   match application with
   | None -> []
-  | Some ({ arguments; pairs; at; _ } as application) ->
+  | Some ({ arguments; visible; hidden; at; _ } as application) ->
       let instance =
         {
-          pairs;
+          visible;
+          hidden;
           around = [];
           arguments = List.concat_map paired_argument arguments;
           inherited_by = None;
@@ -1000,10 +1023,22 @@ let given_types bindings =
      module x : Outer = a;
 
    `x::In` is an instance of the `In` of `Outer`, with the `T` of `x`. *)
-let module_types_of ({ pairs; around; _ } as instance) =
-  let around = pairs @ around in
-  Modules.pair_module_types pairs
-  |> List.map (fun pairs -> { instance with pairs; around })
+let module_types_of ({ visible; hidden; around; _ } as instance) =
+  let around = all_pairs instance @ around in
+  let of_visible visible = { instance with visible; hidden = []; around } in
+  let of_hidden hidden = { instance with visible = []; hidden; around } in
+  List.map of_visible (Modules.pair_module_types visible)
+  @ List.map of_hidden (Modules.pair_module_types hidden)
+
+(* Two applications of a functor to the same argument make the same types. What
+   is wrong with one is reported at the first. *)
+let is_instantiated types symbol =
+  match Symbol.Map.find_opt symbol types.progress with
+  | Some (Waiting (Instantiated _)) -> true
+  | Some (Waiting (Written _ | Stands_for _ | Given _))
+  | Some (Being_defined | Defined _)
+  | None ->
+      false
 
 (* Has a definition wait for each type of an instance. For `Ord<Key = Id>`,
    where [Ord] has the types [Key] and [Pair]:
@@ -1027,13 +1062,14 @@ let rec add_instance (types : types) { instance; bindings } =
     | [], (Needs_definition | Complete), None | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
-  instance.pairs
+  all_pairs instance
   |> List.iter (fun ({ path; declared; other } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
           match (kind, Modules.symbol_in other symbol) with
           | Type, Some instantiated ->
-              set types instantiated (Waiting (definition ~path entity))
+              if not (is_instantiated types instantiated) then
+                set types instantiated (Waiting (definition ~path entity))
           | Type, None | (Function | Variable | Constant), _ -> ()));
   module_types_of instance
   |> List.iter (fun instance -> add_instance types { instance; bindings = [] })
@@ -1056,13 +1092,36 @@ let rec add_instance_values (types : types) values ~included instance =
             (Value.substitute substitution value)
             !values)
   in
-  instance.pairs
+  all_pairs instance
   |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
           Option.iter (add symbol) (Modules.symbol_in other symbol)));
   module_types_of instance
   |> List.iter (add_instance_values types values ~included)
+
+(* That no array is too large in what an instance shows. What is hidden is only
+   for the code of an application, where the driver looks for it: a change in
+   there must not be an error here.
+
+     module many(elem : Any) : S { ... }        only what S has is looked at *)
+let rec check_sizes (types : types) values ~included instance =
+  let check =
+    Elaborate.check_instantiated instance.within
+      (substitution types ~cyclic:not_cyclic instance)
+      ~used_at:instance.used_at
+  in
+  let type_of ({ kind; symbol; _ } : Modules.entity) =
+    match kind with
+    | Type -> Some (settled types symbol).ty
+    | Function | Variable | Constant ->
+        value_of values ~included symbol |> Option.and_then Value.ty
+  in
+  instance.visible
+  |> List.iter (fun ({ declared; _ } : Modules.paired) ->
+      Modules.entities declared
+      |> List.iter (fun entity -> Option.iter check (type_of entity)));
+  module_types_of instance |> List.iter (check_sizes types values ~included)
 
 (* That each type which is given for one that the module type defines has the same
    definition. *)
@@ -1071,7 +1130,7 @@ let match_given (types : types) known { instance; _ } =
   | [] -> instance
   | _ :: _ ->
       let same_bodies, diagnostics =
-        Matching.given_types known ~at:instance.used_at instance.pairs
+        Matching.given_types known ~at:instance.used_at instance.visible
       in
       Diagnostics.report_all types.diagnostics diagnostics;
       { instance with same_bodies }
@@ -1386,7 +1445,8 @@ let read target module_ origin ~declared ~included ~constant file =
   in
   let add_values = function
     | Instantiated { instance; _ } ->
-        add_instance_values types values ~included instance
+        add_instance_values types values ~included instance;
+        check_sizes types values ~included instance
     | Scope _ | Matched _ | Applied _ -> ()
   in
   List.map given_bodies parts |> List.iter add_values;

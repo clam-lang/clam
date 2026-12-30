@@ -19,12 +19,21 @@ type body_kind =
   | Union_body
   | Enum_union_body of { tag : Integer.t }
 
-type written_array = { whole : Ty.t; element : Ty.t; span : Source.Span.t }
+type array = { whole : Ty.t; element : Ty.t; origin : array_origin }
+
+and array_origin =
+  | Written of Source.Span.t  (** where its length is *)
+  | Made of { from : Ty.t; used_at : Source.Span.t }
+      (** by an instance, from the array [from] *)
+
+type made_array = { made : Ty.t; from : Ty.t }
+type visibility = Visible | Hidden
 
 type instance = {
   of_ : Body_id.t;
   substitution : Ty.substitution;
   used_at : Source.Span.t;
+  visibility : visibility;
 }
 
 type t = {
@@ -43,8 +52,10 @@ type t = {
 and store = {
   mutable waiting : waiting list;
   mutable instances : instance Body_id.Map.t;  (** that are not made yet *)
-  mutable arrays : written_array list;
+  mutable arrays : array list;
       (** whose size is not checked yet, as an element can be waiting *)
+  mutable reported : made_array list;
+      (** those of instances that were too large *)
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
 }
@@ -75,6 +86,7 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
         waiting = [];
         instances = Body_id.Map.empty;
         arrays = [];
+        reported = [];
         structs;
         enums;
       };
@@ -148,22 +160,6 @@ let qualifier_before_optional text span =
     ~notes:
       [ Help (Format.asprintf "write `%s` after the `?`: `T*? %s`" text text) ]
     (Format.asprintf "misplaced `%s` in the type of an optional pointer" text)
-
-let too_large ~label span =
-  Diagnostic.error span ~label
-    ~notes:
-      [
-        Note
-          "a type must be smaller than 2^60 bytes, as some C compilers accept \
-           nothing larger";
-      ]
-    "type is too large"
-
-let array_too_large = too_large ~label:"too many elements"
-
-let member_too_large ({ size; _ } : Layout.t) =
-  too_large
-    ~label:(Format.asprintf "the largest member, of %a bytes" Z.pp_print size)
 
 let length_not_positive span =
   Diagnostic.error span ~label:"expected at least one element"
@@ -590,13 +586,14 @@ let array_of t ~at length (element : Ty.slot) =
     Ty.mutable_ Error
   in
   if Z.sign length <= 0 then rejected length_not_positive
-  else if Z.geq length Layout.limit then rejected array_too_large
+  else if Z.geq length Layout.limit then rejected Size_errors.too_many_elements
   else
     let slot = Ty.array element (Z.to_int length) in
     Option.iter
       (fun span ->
         t.store.arrays <-
-          { whole = slot.ty; element = element.ty; span } :: t.store.arrays)
+          { whole = slot.ty; element = element.ty; origin = Written span }
+          :: t.store.arrays)
       at;
     slot
 
@@ -999,12 +996,49 @@ let check_tags t kind members =
           if Z.equal (Z.of_int index) (Z.succ (Integer.max tag)) then
             report t (too_many_cases span tag))
 
+type body_origin =
+  | Written_body
+  | Instance_of of { from : Body_id.t; visibility : visibility }
+
+(* A body that is defined, with what [finish] needs to check their sizes. *)
+type defined = {
+  id : Body_id.t;
+  declared : declared_member list;
+  origin : body_origin;
+}
+
 let elaborate_body t body =
   let members = List.concat_map (members body.within body.kind) body.members in
   report_repeated t body.members;
   check_tags t body.kind members;
   define t body (List.map (fun { member; _ } -> member) members);
-  (body.id, members)
+  { id = body.id; declared = members; origin = Written_body }
+
+(* An array in a type of an instance is not written there, so it gets here in
+   another way than those of [array_of]. For `many(bytes)`, where [many] has
+
+     int count(elem::Key[1000]* keys);
+
+   [ty] is the type of [count], and the array that is added is the
+   `bytes::Key[1000]`. One in the `Key` of `bytes` itself is not added, as
+   [bytes] has been checked. *)
+let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
+  let add = check_instantiated t substitution ~used_at in
+  match ty with
+  | Array { element = from_element; _ } as from ->
+      (match (Ty.substitute substitution (Ty.mutable_ from)).ty with
+      | Array { element; _ } as whole ->
+          let origin = Made { from; used_at } in
+          t.store.arrays <- { whole; element; origin } :: t.store.arrays
+      | _ -> failwith "an array that is no array in an instance");
+      add from_element
+  | Pointer { pointee = ty; _ } | Slice { element = ty; _ } | Optional ty ->
+      add ty
+  | Function { params; result; is_variadic = _ } ->
+      List.iter add (result :: params)
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Struct _ | Union _
+  | Enum_union _ | Abstract _ | Error ->
+      ()
 
 (* Defines the body [id] as an instance of [of_]: with the same members, and
    [substitution] applied to the type of each.
@@ -1012,14 +1046,24 @@ let elaborate_body t body =
    Say [Ord] has [type Pair = struct { Key* first; Key* second; };]. For
    [Ord<Key = int>], [of_] is the [Pair] of [Ord] and [id] is a new one, which
    gets the members [int* first] and [int* second]. *)
-let define_instance t id { of_; substitution; used_at } =
+let define_instance t id { of_; substitution; used_at; visibility } =
   match Body_id.Map.find_opt of_ t.store.structs with
   | None -> failwith "an instance of a body that is not known"
   | Some body ->
+      let check ({ slot; _ } : Ty.member) =
+        check_instantiated t substitution ~used_at slot.ty
+      in
+      (match visibility with
+      | Visible -> List.iter check (Ty.members_of body)
+      | Hidden -> ());
       let body = Ty.substitute_body substitution body in
       set_body t id body;
       let declared member = { member; span = used_at } in
-      (id, List.map declared (Ty.members_of body))
+      {
+        id;
+        declared = List.map declared (Ty.members_of body);
+        origin = Instance_of { from = of_; visibility };
+      }
 
 (* The written bodies come first, as an instance takes its members from another
    body. That one can be an instance too: with [module type A = Ord<Key = int>;]
@@ -1036,28 +1080,49 @@ let rec elaborate_waiting t done_ =
       elaborate_waiting t (define_instance t id instance :: done_)
   | [], None -> done_
 
-let instantiate t id ~of_ ~used_at substitution =
+let instantiate t id visibility ~of_ ~used_at substitution =
   let { structs; enums; instances; _ } = t.store in
   match Body_id.Map.find_opt of_ enums with
   | Some enumerators -> t.store.enums <- Body_id.Map.add id enumerators enums
   | None ->
-      if not (Body_id.Map.mem id structs) then
+      if not (Body_id.Map.mem id structs || Body_id.Map.mem id instances) then
         t.store.instances <-
-          Body_id.Map.add id { of_; substitution; used_at } instances
+          Body_id.Map.add id
+            { of_; substitution; used_at; visibility }
+            instances
 
-(* Reports a written array that is too large. What has a type that is too large in
-   it is not reported again, so of `int[2][3]` and the `int[3]` in it only the
-   innermost that is too large is. The same goes for a body, below, which is
-   reported at its largest member. *)
-let check_array_size t layout_of { whole; element; span } =
-  if
-    Layout.is_too_large (layout_of whole)
-    && not (Layout.is_too_large (layout_of element))
-  then report t (array_too_large span)
+let pp_qualified ppf ty = Ty.pp_qualified ppf (Ty.mutable_ ty)
 
-let check_body_size t layout_of (ty, members) =
+(* The size of a type is checked where the type is written, or at the
+   application that makes it. What has a type that is too large in it is not
+   reported again, so of `int[2][3]` and the `int[3]` in it only the innermost
+   that is too large is. The same goes for a body, below, which is reported at
+   its largest member.
+
+   An array of an instance is only reported if the one that it is made from is
+   not too large, as that has been reported. An `elem::Key` has no size there.
+   One that the functor has in several places, or that two applications to the
+   same argument have, is one mistake. *)
+let check_array_size t layout_of { whole; element; origin } =
+  let is_too_large ty = Layout.is_too_large (layout_of ty) in
+  if is_too_large whole && not (is_too_large element) then
+    match origin with
+    | Written span -> report t (Size_errors.too_many_elements span)
+    | Made { from; used_at } ->
+        let is_same other =
+          Ty.agrees whole other.made && Ty.agrees from other.from
+        in
+        if not (is_too_large from || List.exists is_same t.store.reported) then (
+          report t
+            (Size_errors.made_by_application pp_qualified whole
+               (Elements (layout_of element))
+               used_at);
+          t.store.reported <- { made = whole; from } :: t.store.reported)
+
+let check_body_size t layout_of ~type_of { id; declared; origin } =
+  let is_too_large ty = Layout.is_too_large (layout_of ty) in
   let largest =
-    members
+    declared
     |> List.map (fun { member; span } -> (layout_of member.slot.ty, span))
     |> List.fold ~init:None (fun largest (layout, span) ->
         match largest with
@@ -1066,12 +1131,18 @@ let check_body_size t layout_of (ty, members) =
             largest
         | Some _ | None -> Some (layout, span))
   in
-  match largest with
-  | Some (layout, span)
-    when Layout.is_too_large (layout_of ty) && not (Layout.is_too_large layout)
-    ->
-      report t (member_too_large layout span)
-  | Some _ | None -> ()
+  match (largest, origin) with
+  | Some (layout, span), Written_body
+    when is_too_large (type_of id) && not (Layout.is_too_large layout) ->
+      report t (Size_errors.largest_member layout span)
+  | Some (layout, span), Instance_of { from; visibility = Visible }
+    when is_too_large (type_of id)
+         && (not (Layout.is_too_large layout))
+         && not (is_too_large (type_of from)) ->
+      report t
+        (Size_errors.made_by_application pp_qualified (type_of id)
+           (Members layout) span)
+  | (Some _ | None), _ -> ()
 
 let type_of_body id : Ty.body -> Ty.t = function
   | Members _ -> Struct id
@@ -1080,7 +1151,8 @@ let type_of_body id : Ty.body -> Ty.t = function
 
 let check_sizes t bodies =
   let layout_of = Layout.of_type t.store.structs in
-  List.iter (check_body_size t layout_of) bodies;
+  let type_of id = type_of_body id (Body_id.Map.find id t.store.structs) in
+  List.iter (check_body_size t layout_of ~type_of) bodies;
   List.rev t.store.arrays |> List.iter (check_array_size t layout_of);
   t.store.arrays <- []
 
@@ -1094,14 +1166,14 @@ let check_sizes t bodies =
                           worked out as none is without an end *)
 let finish t =
   elaborate_waiting t [] |> List.rev
-  |> List.map (fun (id, declared) ->
+  |> List.map (fun ({ id; declared; _ } as defined) ->
       let members = List.map (without_itself t id) declared in
       let body =
         Body_id.Map.find id t.store.structs |> Ty.with_members members
       in
       set_body t id body;
       let with_span member { span; _ } = { member; span } in
-      (type_of_body id body, List.map2 with_span members declared))
+      { defined with declared = List.map2 with_span members declared })
   |> check_sizes t
 
 let param_qualifiers ~named node =

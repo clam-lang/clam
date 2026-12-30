@@ -220,7 +220,8 @@ module Representation = struct
     arguments : argument list;
     result : t;
     made : paired;
-    pairs : paired list;
+    visible : paired list;
+    hidden : paired list;
     named_parameters : paired list;
     at : Source.Span.t;
   }
@@ -372,14 +373,16 @@ module type Reading = sig
     made : paired;
         (** what the body of the functor declares, with what it is here. If the
             functor has no module type, that is [result]. *)
-    pairs : paired list;
-        (** [made], and each module in the body that has a module type with the
-            one that the application has for it. If the functor has a module
-            type, it is also paired with [result]. *)
+    visible : paired list;
+        (** what the functor declares for whoever applies it, with [result], and
+            each module in it that has a module type with the one in [result] *)
+    hidden : paired list;
+        (** [made], and the modules in it, if the functor has a module type, and
+            none otherwise. Only the code of the application uses those. *)
     named_parameters : paired list;
         (** each `module inner = elem;` in the body with the one that [result]
-            has for it. They are not in [pairs], as their names are those of the
-            argument, and not made by the application. *)
+            has for it. They are not in the lists above, as their names are
+            those of the argument, and not made by the application. *)
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
   }
   (** What `module a = cell(int_ord);` makes. In [result], each function and

@@ -1,0 +1,24 @@
+module big = #include "big";
+
+module type Any { type Key; }
+
+module slice(elem : Any) {
+    elem::Key[][2000000000]*? rows = nullptr;
+}
+
+module optional(elem : Any) {
+    type Row = struct { elem::Key[2000000000]*? next; };
+}
+
+module parameter(elem : Any) {
+    void take(elem::Key[2000000000] keys) {}
+}
+
+module function_pointer(elem : Any) {
+    int(elem::Key[2000000000]*)*? count = nullptr;
+}
+
+module a1 = slice(big);
+module a2 = optional(big);
+module a3 = parameter(big);
+module a4 = function_pointer(big);

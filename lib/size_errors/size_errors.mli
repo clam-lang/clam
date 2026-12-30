@@ -1,0 +1,59 @@
+(** The error for a type that is too large, wherever that is found.
+
+    {v
+    type Big = struct { char[1000000000] all; };
+    type Many = struct { Big[2000000000] all; };
+    v}
+
+    {v
+    error: type is too large
+     2 │  type Many = struct { Big[2000000000] all; };
+       │                           ^^^^^^^^^^ too many elements
+    v}
+
+    `Interface` and `Check` find one that is written, and one that a functor
+    makes for its argument. A type that only the code of a functor has is found
+    by the driver, when it makes the code of an application. *)
+
+(** What makes a type of an application too large, if nothing in it is too large
+    itself. *)
+type reason =
+  | Elements of Layout.t
+      (** It is an array with too many elements of this size. *)
+  | Members of Layout.t
+      (** It is a struct, a union or an enum union, and this is the size of its
+          largest member. *)
+
+val too_many_elements : Source.Span.t -> Source.Diagnostic.t
+(** [too_many_elements span] is the error for an array that is written with the
+    length at [span], as above. *)
+
+val largest_member : Layout.t -> Source.Span.t -> Source.Diagnostic.t
+(** [largest_member member span] is the error for the body of a struct, a union
+    or an enum union, at its largest member, which has the size of [member]:
+
+    {v
+     3 │  type Two = struct { Half a; Half b; };
+       │                           ^ the largest member, of 576460752303423490 bytes
+    v} *)
+
+val made_by_application :
+  ?only_in_code_of:string ->
+  (Format.formatter -> 'ty -> unit) ->
+  'ty ->
+  reason ->
+  Source.Span.t ->
+  Source.Diagnostic.t
+(** [made_by_application ?only_in_code_of pp ty reason span] is the error for
+    [ty], which is too large because of what an application of a functor puts in
+    it. [span] is the application, and [pp] writes the type:
+
+    {v
+    error: type is too large
+     9 │  module large = many(bytes);
+       │                 ^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+       = note: an element has 1000000000 bytes
+    v}
+
+    [only_in_code_of] is the name of the functor, if its interface does not show
+    the type. A note says that then. *)

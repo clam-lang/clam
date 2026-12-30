@@ -1,0 +1,21 @@
+error: type is too large
+    ┌─ main.clm:25:13
+ 25 │  module a1 = local(big);
+    │              ^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `local` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:26:13
+ 26 │  module a2 = local_slice(big);
+    │              ^^^^^^^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `local_slice` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ main.clm:27:13
+ 27 │  module a3 = local_function_pointer(big);
+    │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ makes `big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `local_function_pointer` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

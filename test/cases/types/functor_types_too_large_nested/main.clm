@@ -1,0 +1,16 @@
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module many(elem : Any) {
+    type Key = struct { elem::Key[1000000] all; };
+
+    Key*? none() { return nullptr; }
+}
+
+module once = many(bytes);
+module twice = many(once);
+module thrice = many(twice);
+module too_large = many(thrice);
+
+int main() { return too_large::none() == nullptr ? 0 : 1; }
