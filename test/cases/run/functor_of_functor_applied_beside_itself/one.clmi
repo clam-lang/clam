@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module f(e : sigs::Any) : sigs::Res;

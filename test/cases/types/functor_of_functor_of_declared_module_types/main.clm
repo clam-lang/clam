@@ -1,0 +1,54 @@
+module user = #include "user";
+module coll = #include "coll";
+module int_key = #include "int_key";
+
+module c : sigs::Collections = coll;
+module o = coll;
+
+module direct = coll::sorted(int_key);
+module dv = direct::view(int_key);
+module in_c = c::sorted(int_key);
+module in_o = o::sorted(int_key);
+module cv = in_c::view(int_key);
+
+in_c::Set* pair_1(direct::Set* x) { return x; }
+
+in_o::Set* pair_2(direct::Set* x) { return x; }
+
+user::uc::Set* pair_3(direct::Set* x) { return x; }
+
+user::uo::Set* pair_4(direct::Set* x) { return x; }
+
+user::ud::Set* pair_5(direct::Set* x) { return x; }
+
+in_o::Set* pair_6(in_c::Set* x) { return x; }
+
+user::uc::Set* pair_7(in_c::Set* x) { return x; }
+
+user::uo::Set* pair_8(in_c::Set* x) { return x; }
+
+user::ud::Set* pair_9(in_c::Set* x) { return x; }
+
+user::uc::Set* pair_10(in_o::Set* x) { return x; }
+
+user::uo::Set* pair_11(in_o::Set* x) { return x; }
+
+user::ud::Set* pair_12(in_o::Set* x) { return x; }
+
+user::uo::Set* pair_13(user::uc::Set* x) { return x; }
+
+user::ud::Set* pair_14(user::uc::Set* x) { return x; }
+
+user::ud::Set* pair_15(user::uo::Set* x) { return x; }
+
+cv::V* pair_16(dv::V* x) { return x; }
+
+user::ucv::V* pair_17(dv::V* x) { return x; }
+
+user::uov::V* pair_18(dv::V* x) { return x; }
+
+user::ucv::V* pair_19(cv::V* x) { return x; }
+
+user::uov::V* pair_20(cv::V* x) { return x; }
+
+user::uov::V* pair_21(user::ucv::V* x) { return x; }

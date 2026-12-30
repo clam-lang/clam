@@ -1,0 +1,16 @@
+module lib = #include "lib";
+module user = #include "user";
+module coll = #include "coll";
+module int_key = #include "int_key";
+
+module mo = lib::o::sorted(int_key);
+module mc = lib::c::sorted(int_key);
+module md = coll::sorted(int_key);
+module mov = mo::view(int_key);
+
+int main() {
+    int key = 3;
+    user::uo::Set* set = mo::single(&key);
+    user::uov::V* view = mov::view(&key);
+    return set == user::uo::single(&key) ? 1 : 0;
+}

@@ -1,0 +1,24 @@
+module sigs = #include "sigs";
+
+module sorted(elem : sigs::Any) {
+    type Set = struct { elem::Key*? only; };
+
+    Set set = {};
+
+    Set* single(elem::Key* key) {
+        set.only = key;
+        return &set;
+    }
+
+    module view(other : sigs::Any) {
+        type V = struct { Set*? of; other::Key*? key; };
+
+        V kept = {};
+
+        V* view(other::Key* key) {
+            kept.of = &set;
+            kept.key = key;
+            return &kept;
+        }
+    }
+}

@@ -1,0 +1,19 @@
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:8:25
+  8 │      module r = m::inner(h);
+    │                          ^ gives the functor `header_count`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `header_count` as `extern` in the header, and define it in one C file
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:14:29
+ 14 │      module again = s::outer(w);
+    │                              ^ 
+    = note: the language has not decided this yet
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:23:26
+ 23 │  module direct = o::inner(h);
+    │                           ^ gives the functor `header_count`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `header_count` as `extern` in the header, and define it in one C file

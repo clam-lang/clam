@@ -1,0 +1,32 @@
+module sigs = #include "sigs";
+
+module store(e : sigs::Any) {
+    e::Key*? item = nullptr;
+    int total = 0;
+    int secret = 7;
+
+    void add(e::Key* added) {
+        item = added;
+        total += 1;
+    }
+
+    int count() { return total; }
+
+    module view(o : sigs::Any) {
+        type Pair = struct { e::Key*? item; o::Key*? with; };
+
+        Pair pair = {};
+        int joins = 0;
+
+        Pair* join(o::Key* with) {
+            pair.item = item;
+            pair.with = with;
+            joins += 1;
+            return &pair;
+        }
+
+        int size() { return total; }
+
+        int joined() { return joins; }
+    }
+}

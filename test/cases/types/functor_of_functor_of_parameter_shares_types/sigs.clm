@@ -1,0 +1,15 @@
+module type Any { type Key; }
+
+module type Stores {
+    module store(elem : Any) : {
+        void add(elem::Key* item);
+        int count();
+
+        module view(other : Any) : {
+            type Pair;
+            Pair* join(other::Key* with);
+            int size();
+            int joined();
+        };
+    };
+}

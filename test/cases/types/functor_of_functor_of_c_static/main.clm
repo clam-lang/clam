@@ -1,0 +1,27 @@
+module sigs = #include "sigs";
+module impl = #include "impl";
+module bytes = #include "bytes";
+module h = #include "state.h";
+
+module app(s : sigs::Deep, e : sigs::Any) {
+    module m = s::outer(e);
+    module r = m::inner(h);
+}
+
+module grow(s : sigs::Deep, e : sigs::Any) {
+    module m = s::outer(e);
+    module w = m::wide(e);
+    module again = s::outer(w);
+    module w2 = again::wide(w);
+    module third = s::outer(w2);
+    module w3 = third::wide(w2);
+    module fourth = s::outer(w3);
+    module w4 = fourth::wide(w3);
+}
+
+module o = impl::outer(bytes);
+module direct = o::inner(h);
+module a = app(impl, bytes);
+module g = grow(impl, bytes);
+
+int main() { return 0; }

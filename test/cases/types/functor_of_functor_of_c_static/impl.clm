@@ -1,0 +1,14 @@
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    module inner(by : sigs::Counts) {
+        int up() {
+            by::header_count += 1;
+            return by::header_count;
+        }
+    }
+
+    module wide(o : sigs::Any) {
+        type Key = struct { e::Key[1000] all; o::Key[1000] more; };
+    }
+}

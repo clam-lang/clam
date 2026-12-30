@@ -1,0 +1,15 @@
+module sigs = #include "sigs";
+
+module store(elem : sigs::Any) : {
+    void add(elem::Key* item);
+    int count();
+
+    module view(other : sigs::Any) : {
+        type Pair;
+        Pair* join(other::Key* with);
+        int size();
+        int joined();
+    };
+};
+
+int inside();

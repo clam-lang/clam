@@ -1,0 +1,71 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module last = #include "last";
+module int_key = #include "int_key";
+module long_key = #include "long_key";
+
+module report(s : sigs::Stores, elem : sigs::Any) {
+    module items = s::store(elem);
+    module names = items::view(int_key);
+    module more = items::view(elem);
+
+    names::Pair* of(elem::Key* item, int* name) {
+        items::add(item);
+        more::join(item);
+        return names::join(name);
+    }
+}
+
+module a = report(last, long_key);
+module b = report(last, long_key);
+module d = report(last, int_key);
+module again = a::items::view(int_key);
+module direct = last::store(long_key);
+module pairs = direct::view(int_key);
+module sealed : sigs::Stores = last;
+module kept = sealed::store(long_key);
+module others = kept::view(int_key);
+module through = report(sealed, long_key);
+
+int main() {
+    long item = 5;
+    int name = 1;
+    pairs::Pair* pair = a::of(&item, &name);
+    a::of(&item, &name);
+    b::of(&item, &name);
+    d::of(&name, &name);
+    a::items::add(&item);
+    again::join(&name);
+    through::of(&item, &name);
+    c::printf(
+        c"%d %d %d %d\n",
+        a::items::count(),
+        b::items::count(),
+        d::items::count(),
+        direct::count()
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        again::size(),
+        pairs::size(),
+        a::names::size(),
+        a::more::size()
+    );
+    c::printf(
+        c"%d %d %d %d %d\n",
+        a::names::joined(),
+        a::more::joined(),
+        again::joined(),
+        b::names::joined(),
+        pairs::joined()
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        kept::count(),
+        others::size(),
+        through::items::count(),
+        through::names::joined()
+    );
+    c::printf(c"%d\n", pair.item == &item && pair.with == &name ? 1 : 0);
+    return 0;
+}
