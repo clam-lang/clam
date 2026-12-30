@@ -471,7 +471,7 @@ let declaration st = function
 
 let functor_body st ({ body; _ } : Modules.functor_) =
   body
-  |> Option.iter (fun ({ names; decls } : Modules.functor_body) ->
+  |> Option.iter (fun ({ names; decls; owner = _ } : Modules.body) ->
       List.iter (declaration { st with module_ = names }) decls)
 
 let functors st decls =

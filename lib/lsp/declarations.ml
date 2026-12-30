@@ -57,7 +57,7 @@ let in_functor file ({ parameters; body; _ } : Modules.functor_) =
   let in_parameter ({ syntax; _ } : Modules.parameter) =
     in_module_type file (Functor_param.module_type syntax)
   in
-  let in_body ({ names; decls } : Modules.functor_body) =
+  let in_body ({ names; decls; owner = _ } : Modules.body) =
     declared file names decls
   in
   List.concat_map in_parameter parameters
