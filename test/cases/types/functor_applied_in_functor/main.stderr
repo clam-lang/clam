@@ -1,13 +1,14 @@
 error: `second` is used before it is defined
-    ┌─ main.clm:4:20
-  4 │      module inner = second(elem);
+    ┌─ main.clm:6:20
+  6 │      module inner = second(elem);
     │                     ^^^^^^ used before its definition
     ·  
-  7 │  module second(elem : Ord) {
+  9 │  module second(elem : Ord) {
     │         ------ `second` defined here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the definition of `second` above this
-error: functor applications in a functor are not implemented yet
-    ┌─ main.clm:8:20
-  8 │      module inner = first(elem);
-    │                     ^^^^^^^^^^^ 
+error: functor `itself` is applied in its own body
+    ┌─ main.clm:14:20
+ 14 │      module inner = itself(elem);
+    │                     ^^^^^^ this is the body of `itself`
+    = note: each application is compiled separately, and these would never come to an end

@@ -1,0 +1,20 @@
+module sigs = #include "sigs";
+
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { int n; };
+    Set slot = { 0 };
+    int puts = 0;
+
+    Set* fresh() { return &slot; }
+
+    int put(Set* s, Key k) {
+        puts++;
+        s.n += elem::compare(k, k) + 1;
+        return s.n * 100 + puts;
+    }
+}
+
+module wraps(elem : sigs::Ord) {
+    module order = elem;
+}

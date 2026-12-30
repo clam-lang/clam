@@ -238,24 +238,35 @@ let pair_module_types pairs =
       Names.bindings pair.declared.module_types
       |> List.filter_map (fun (name, wanted) -> module_type_of pair name wanted))
 
-(* The modules that have a module type in the body of a functor, each with the one
-   that an application has for it. An alias of one gives the same two. The second
-   list has those that are a name for a parameter. *)
+(* The modules that the body of a functor makes, with a module type or by an
+   application, each with the one that an application of the functor has for it.
+   Those can have such modules in them. An alias of one gives the same two. The
+   second list has those that are a name for a parameter. *)
 let pairs_of_application contents result =
-  let is_made_from bodies made =
-    match made.bodies with
-    | Instance { applied = Some { of_; _ }; _ } -> of_ = bodies
-    | Instance { applied = None; _ } | Of_file | Written_in _ -> false
+  let is_made_from declared made =
+    match (declared.bodies, made.bodies) with
+    | ( Instance { applied = Some { of_; _ }; instance; _ },
+        Instance { applied = Some { of_ = made_of; _ }; instance = made; _ } )
+      ->
+        of_ = made_of && not (Instance_id.equal instance made)
+    | _, Instance { applied = Some { of_; _ }; _ } -> of_ = declared.bodies
+    | _, (Instance { applied = None; _ } | Of_file | Written_in _) -> false
   in
-  let nested (name, entry) =
-    match (entry, find_module name result) with
-    | Known (Plain declared), Some (Known (Plain other))
-      when is_made_from declared.bodies other ->
-        nested_pairs [ name ] declared other
-    | _ -> []
+  let rec pairs path contents result =
+    nested_pairs path contents result
+    |> List.concat_map (fun ({ path; declared; other } as pair) ->
+        pair :: made_inside path declared other)
+  and made_inside path contents result =
+    Names.bindings contents.modules
+    |> List.concat_map (fun (name, entry) ->
+        match (entry, find_module name result) with
+        | Known (Plain declared), Some (Known (Plain other))
+          when is_made_from declared other
+               && not (String.Set.mem name contents.undefined_modules) ->
+            pairs (path @ [ name ]) declared other
+        | _ -> [])
   in
-  pair_with contents result
-  @ List.concat_map nested (Names.bindings contents.modules)
+  pairs [] contents result
   |> List.partition (fun ({ declared; _ } : paired) ->
       match declared.bodies with
       | Instance { names = Of_parameter; _ } -> false
@@ -273,6 +284,11 @@ let applied_functor : written -> application option = function
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
   | Parameter _ | Functor_header _ ->
       None
+
+let made_by_application m =
+  match m.bodies with
+  | Instance { applied = Some { application; _ }; _ } -> Some application
+  | Instance { applied = None; _ } | Of_file | Written_in _ -> None
 
 let written_application node m =
   written_at (span node) m

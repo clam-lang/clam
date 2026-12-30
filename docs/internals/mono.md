@@ -482,6 +482,100 @@ bool is_five(a::Cell* c) { return a::holds(c, 5); }
 - The Core of `main` gets the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
 - The other way is a table with an entry for each name of `a`. Whoever makes that has to read the body of `cell`, for each module that includes `main`, and most of them ask for a few names or none.
 
+### An application in a body is made again for each one around it
+
+```c
+// int_key.clm
+type Key = int;
+```
+
+```c
+// main.clm
+module type Any {
+    type Key;
+}
+
+module counter(elem : Any) {
+    int count = 0;
+
+    void add(elem::Key* key) { count++; }
+}
+
+module two(elem : Any) {
+    module left = counter(elem);
+    module right = counter(elem);
+
+    void add(elem::Key* key) {
+        left::add(key);
+        right::add(key);
+    }
+}
+
+module int_key = #include "int_key";
+module a = two(int_key);
+```
+
+`Interface` keeps the two applications in the body of `two` in the table, with `in_body_of = two`. Their argument is `elem`, so there is no code to make for them yet. That is made for `a`:
+
+| | In `two` | In `a` |
+|---|---|---|
+| the application | `counter(elem)` | `counter(int_key)` |
+| what `left::add` is | the `add` of `counter` | `a::left::add`, a function of its own |
+| what `right::add` is | the `add` of `counter` | `a::right::add` |
+
+`make_all` in `mono.ml` has a queue. It starts with the applications that are written at the top of the file. Each one that it makes puts those of its body at the front:
+
+| Waiting | Made |
+|---|---|
+| `a` | |
+| `a::left`, `a::right` | `a` |
+| `a::right` | `a`, `a::left` |
+| | `a`, `a::left`, `a::right` |
+
+`main.functors.c` then has all three:
+
+```
+int a::left::count = 0;
+int a::right::count = 0;
+
+void a::add(int* key) {
+  a::left::add(key);
+  a::right::add(key);
+}
+
+void a::left::add(int* key) {
+  a::left::count = a::left::count + 1;
+}
+
+void a::right::add(int* key) {
+  a::right::count = a::right::count + 1;
+}
+```
+
+- `Lookup.inside_application` says what `left` is in `a`: it takes the arguments of `counter(elem)`, and puts what `a` has for `elem` in them. The result is an application like one that is written, so everything after that is the same.
+- A type can lead to such an application before its code is made, as `a::left::T` would. `Lookup.arguments_of` then goes through the bodies of those that are known (`add_those_in_bodies`).
+- `Symbol.Instance_id` has a constructor for the module `left` in `a`, `In_application`. It is known by the module `a` and the `left` of the body, and so is the same for every module that includes `main`.
+- What is wrong with the code of `a::left` is reported at `two(int_key)`, as no other line of `main.clm` leads there. Notes say how: "`main::two` applies `main::counter`" (`with_functors_between` in the driver).
+
+### The queue comes to an end
+
+If `f` applied `g`, and `g` applied `f`, the queue would never be empty. By its own names, a file can't say that, as a body sees only what is above it. With another file it can, and only the `.clm` of each says so. Another file can also have an alias for a functor that is further down here.
+
+So before anything is made, `Lookup.check_functors_end` goes through the functors depth first. It starts from those of the file and from those that the file applies:
+
+```
+main::a  ---->  one::f  ---->  two::g
+                  ^              |
+                  +--------------+      error: functor `f` is applied in its own body
+```
+
+- What a body applies is always a functor with a name, and never one that an argument gives. So the arrows do not depend on the arguments, and there is one for each application that is written.
+- Without a circle, a way along the arrows has each functor at most once. So an application has others in it at most as deep as there are functors, and each body has only so many. That is all that the queue gets.
+- If a module type can ask for a functor one day, an argument decides where an arrow leads, and this is no longer enough.
+- `make_all` remembers the functors that each application is inside of (`applied_in`). If one is there twice, the check was wrong, and that is an internal error rather than a compiler that never stops.
+
+The number of applications can still double with each functor: see [performance.md](../performance.md).
+
 ### A type that only the code has can be too large
 
 ```c
@@ -507,7 +601,7 @@ module many(elem : Any) {
 module large = many(bytes);
 ```
 
-The interface of `many` has only an `int none()`, so no phase before this one can say that `large` is wrong. The Core that `Mono` gives for `large` has the array with a `bytes::Key` in it. The driver looks for such types there (`check_sizes_of_instances`), and has the application to report them at:
+The interface of `many` has only an `int none()`, so no phase before this one can say that `large` is wrong. The Core that `Mono` gives for `large` has the array with a `bytes::Key` in it. The driver looks for such types there (`check_sizes_of_made`), and has the application to report them at:
 
 ```
 error: type is too large
@@ -610,7 +704,7 @@ module empty = #include "empty";
 module a = log::log(empty);
 ```
 
-`Check` rejects what C cannot take for `...` where it is written, and an `Entry` is fine there: for most arguments it is a struct with something in it. Only the Core of `a` shows that it has size 0. [`Core_layout`](../../lib/core_layout/core_layout.mli) finds such an argument among the calls in it (`zero_for_dots`), and the driver reports it at the application, with the types that are too large (`check_sizes_of_instances`):
+`Check` rejects what C cannot take for `...` where it is written, and an `Entry` is fine there: for most arguments it is a struct with something in it. Only the Core of `a` shows that it has size 0. [`Core_layout`](../../lib/core_layout/core_layout.mli) finds such an argument among the calls in it (`zero_for_dots`), and the driver reports it at the application, with the types that are too large (`check_sizes_of_made`):
 
 ```
 error: cannot pass `log::log(empty)::Entry` to a variadic function
@@ -656,7 +750,7 @@ With `-fverify-intermediate-code`, the types in the Core are compared twice. If 
 
 1. [mono.mli](../../lib/mono/mono.mli), for what goes in and what comes out, and `lib/mono/realized.ml` for the table.
 2. [lookup.mli](../../lib/mono/lookup.mli), which follows a name, and [real_core.mli](../../lib/mono/real_core.mli), which puts the result in the Core.
-3. `core` in `lib/mono/mono.ml` for a module, and [instance.mli](../../lib/mono/instance.mli) for the code of an application.
+3. `core` in `lib/mono/mono.ml` for a module, and [instance.mli](../../lib/mono/instance.mli) for the code of an application. `make_all` in `mono.ml` has the queue.
 4. [core_map.mli](../../lib/core_map/core_map.mli), for what is asked about each part of Core.
 5. `realized` in `lib/interface/interface_intf.ml`, and `Lower.realized` in `lib/lower/lower.ml`, for where the table comes from.
-6. `generate` in `lib/driver/driver.ml`, which runs `Lower`, `Mono` and the checks, and `functor_bodies` there.
+6. `generate` in `lib/driver/driver.ml`, which runs `Lower`, `Mono` and the checks, and `body_of_functor` there.

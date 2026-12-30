@@ -1,0 +1,15 @@
+module type Ord {
+    type Key;
+    Key* get_three();
+    int compare(Key* a, Key* b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* only();
+    void insert(Set* set, Key* key);
+    int size(Set* set);
+}
+
+module type Holds { module order : Ord; }

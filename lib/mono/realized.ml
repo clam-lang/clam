@@ -40,7 +40,12 @@ type application = {
   application_id : Symbol.Application.t;
   owner : Symbol.Owner.t;
       (** of the functions and variables that it makes: [Module [ "a" ]] *)
+  in_body_of : Symbol.Application.functor_ option;
+      (** the functor whose body has it, or [None] for one at the top of a file
+      *)
   arguments : names;  (** what each name of a parameter is in the argument *)
+  argument_of : Symbol.Application.argument Symbol.Instance_id.Map.t;
+      (** the argument for each parameter, and for each module in one *)
   made : Symbol.t Symbol.Map.t;
       (** the function or variable that it makes for each that the functor
           shows: `a::holds` for the `holds` of `cell` *)
@@ -57,7 +62,10 @@ type t = {
       (** by the module that each makes *)
   argument_of : Symbol.Application.argument option Symbol.Instance_id.Map.t;
       (** For a module that a `.clmi` only declares, which module it is as the
-          argument of a functor. It is [None] until the `.clm` has been read. *)
+          argument of a functor. It is [None] until the `.clm` has been read.
+
+          For a parameter in the definition of a functor that the `.clmi`
+          declares, it is the parameter there. *)
   adts : Core.adt Symbol.Body_id.Map.t;
       (** The members of every struct that was read, also of those in the bodies
           of functors. A module can use one that it does not see, as {!Mono}

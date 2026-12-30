@@ -1,0 +1,37 @@
+// `a` and `b` are both `map(int_ord)`. Whether `a::down` and `b::down` are one
+// argument is not decided, so no module that the body makes can be one.
+module type Ord { type Key; }
+
+module type Holds { module order : Ord; }
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    module order = elem;
+}
+
+module int_ord = #include "int_ord";
+
+module map(elem : Ord, e : Holds) {
+    module down = reversed(elem);
+    module from_application = cell(down);
+    module inside_it = cell(down::order);
+
+    module order = elem;
+    module from_name = cell(order);
+
+    module sealed : Ord = int_ord;
+    module from_module_type = cell(sealed);
+
+    module held = e;
+    module from_held = cell(held::order);
+
+    module fine = cell(elem);
+    module also_fine = cell(e::order);
+    module from_outside = cell(int_ord);
+}
+
+int main() { return 0; }

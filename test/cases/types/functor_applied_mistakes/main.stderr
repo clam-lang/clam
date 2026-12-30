@@ -3,10 +3,6 @@ error: functor `nest` is applied in its own body
  29 │      module inner = nest(elem);
     │                     ^^^^ this is the body of `nest`
     = note: each application is compiled separately, and these would never come to an end
-error: functor applications in a functor are not implemented yet
-    ┌─ main.clm:33:20
- 33 │      module inner = cell(elem);
-    │                     ^^^^^^^^^^ 
 error: functor `cell` takes 1 argument but 2 arguments were supplied
     ┌─ main.clm:36:13
  36 │  module a1 = cell(int_ord, int_ord);

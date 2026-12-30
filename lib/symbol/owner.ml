@@ -28,6 +28,12 @@ let inside t name =
   | Application { application; path } ->
       Application { application; path = path @ [ name ] }
 
+let in_application t ~made =
+  match t with
+  | Functor { path; _ } -> List.fold ~init:made inside path
+  | File | Module _ | Module_type | Parameter _ | Application _ ->
+      failwith "a name that is not from the body of a functor"
+
 let application = function
   | Application { application; _ } -> Some application
   | File | Module _ | Module_type | Parameter _ | Functor _ -> None

@@ -39,6 +39,7 @@ type module_ =
   | Applied of { functor_ : path; arguments : path list }  (** `a::f(x, y)` *)
 
 type type_ =
+  | Same_type of path  (** `a::T` *)
   | Struct_with_pointer_to of path  (** [struct { a::T* to; }], a new type *)
 
 type declaration =

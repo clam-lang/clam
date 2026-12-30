@@ -1,0 +1,85 @@
+module int_ord = #include "int_ord";
+module pack = #include "pack";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Packed { module order : Ord; }
+
+module type PackedInt { module order = int_ord; }
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type List = struct { elem::Key first; };
+    int n = 0;
+}
+
+module wraps(elem : Ord) {
+    module order = reversed(elem);
+}
+
+module ok1(elem : Ord, p : Packed, q : PackedInt) {
+    module a = sorted(elem);
+    module b = sorted(p::order);
+    module c = sorted(q::order);
+    module d = sorted(int_ord);
+    module e = sorted(pack::order);
+}
+
+module rev = reversed(int_ord);
+
+module ok2(elem : Ord, q : PackedInt) {
+    module bound = q::order;
+    module a = sorted(bound);
+    module r = rev;
+    module b = sorted(r);
+    module c = sorted(rev);
+}
+
+module z = ok2(int_ord, pack);
+module direct = sorted(int_ord);
+module direct_rev = sorted(rev);
+
+module x = ok1(int_ord, pack, pack);
+module y = ok1(int_ord, pack, pack);
+
+int main() {
+    x::a::List l = { 1 };
+    y::b::List* p = &l;
+    x::c::List* q = p;
+    y::d::List* r = q;
+    x::e::List* s = r;
+    x::a::n = 1;
+    x::b::n = 2;
+    y::a::n = 4;
+    y::e::n = 8;
+    z::a::List* t = s;
+    direct::List* u = t;
+    direct_rev::List dr = { 2 };
+    z::b::List* v = &dr;
+    z::c::List* w = v;
+    z::b::n = 16;
+    return w.first
+        - 2
+        + direct::n
+        + direct_rev::n
+        + z::c::n
+        + z::b::n
+        - 16
+        + u.first
+        - 1
+        + x::a::n
+        + x::b::n
+        + x::c::n
+        + y::a::n
+        + y::e::n
+        + s.first
+        - 16;
+}

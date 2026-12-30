@@ -1,0 +1,13 @@
+module coll = #include "coll";
+module map = #include "map";
+module int_ord = #include "int_ord";
+module packed = coll::wraps(int_ord);
+module a = map::map(int_ord);
+module p = map::pairs(int_ord, packed);
+module direct = coll::sorted(int_ord);
+
+direct::Set* of_what_it_applies() { return a::keys::fresh(); }
+
+a::keys::Set* of_another_functor() { return p::keys::fresh(); }
+
+a::keys::Set* of_another_module() { return a::shown::fresh(); }

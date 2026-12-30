@@ -1,0 +1,11 @@
+module coll = #include "coll";
+
+module map(elem : coll::Ord) {
+    module keys = coll::sorted(elem);
+    int adds = 0;
+
+    int add(keys::Set* set, elem::Key key) {
+        adds++;
+        return keys::insert(set, key);
+    }
+}

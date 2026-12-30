@@ -1,0 +1,16 @@
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { int top; int extra; };
+    int made = 0;
+    Set slot = { 0, 0 };
+
+    Set* make(Key k) {
+        made++;
+        slot = (Set){ elem::rank(k), 1 };
+        return &slot;
+    }
+
+    int top(Set* s) { return s.top; }
+
+    int count() { return made; }
+}

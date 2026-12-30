@@ -11,7 +11,7 @@ type module_ =
   | At of path
   | Applied of { functor_ : path; arguments : path list }
 
-type type_ = Struct_with_pointer_to of path
+type type_ = Same_type of path | Struct_with_pointer_to of path
 
 type declaration =
   | Module_type of { name : string; declares : specification list }
@@ -74,6 +74,7 @@ module Unique = struct
           }
 
   let type_ t = function
+    | Same_type at -> Same_type (path t at)
     | Struct_with_pointer_to at -> Struct_with_pointer_to (path t at)
 
   let declared = function
@@ -159,6 +160,7 @@ module Clam = struct
           (String.concat ", " (List.map path arguments))
 
   let type_ = function
+    | Same_type at -> path at
     | Struct_with_pointer_to at -> format "struct { %s* to; }" (path at)
 
   let go calls =
@@ -286,6 +288,7 @@ module Ocaml = struct
         |> ( ^ ) (path functor_)
 
   let type_ = function
+    | Same_type at -> type_path at
     | Struct_with_pointer_to at -> format "{ to_ : %s ptr }" (type_path at)
 
   let go calls =

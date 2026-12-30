@@ -1,0 +1,56 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module mid = #include "mid";
+module top = #include "top";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = top::table(int_ord);
+module b = top::table(int_ord);
+module same = a;
+module direct = coll::sorted(int_ord);
+module m = mid::map(int_ord);
+module l = top::table(long_ord);
+
+int main() {
+    direct::Set set = { 0 };
+    a::m::keys::Set* p1 = &set;
+    b::m2::keys::Set* p2 = p1;
+    m::keys::Set* p3 = p2;
+    a::own::Set* p4 = p3;
+    l::own::Set lset = { 0 };
+    a::put(p4, 3);
+    a::put(p1, 9);
+    b::put(p2, 4);
+    same::m::add(p3, 1);
+    m::add(p3, 2);
+    l::put(&lset, 5000000000);
+    c::printf(
+        c"%d %d %d %d\n",
+        a::m::keys::inserted,
+        a::m2::keys::inserted,
+        a::own::inserted,
+        a::m::adds
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        b::m::keys::inserted,
+        b::m2::keys::inserted,
+        b::own::inserted,
+        b::m2::adds
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        direct::inserted,
+        m::keys::inserted,
+        m::adds,
+        same::m::keys::inserted
+    );
+    c::printf(
+        c"%d %d %d %ld\n",
+        l::m::keys::inserted,
+        l::m2::keys::inserted,
+        set.top,
+        lset.top
+    );
+    return 0;
+}

@@ -1,0 +1,24 @@
+// Only the code of `many` has the type, and nothing outside sees that `a` uses it.
+module type Any { type Key; }
+
+module many(elem : Any) : { int f(); } {
+    type Many = struct { elem::Key[2000000000] all; };
+
+    int f() {
+        Many*? none = nullptr;
+        return none == nullptr ? 0 : 1;
+    }
+}
+
+module hides(elem : Any) : {} {
+    module inside = many(elem);
+}
+
+module leads(elem : Any) : {} {
+    module inside = hides(elem);
+}
+
+module bytes = #include "bytes";
+module a = leads(bytes);
+
+int main() { return 0; }

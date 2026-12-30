@@ -1,0 +1,35 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module map = #include "map";
+module outer = #include "outer";
+module int_ord = #include "int_ord";
+module a = map::map(int_ord);
+module b = map::map(int_ord);
+module o = outer::outer(int_ord);
+module o2 = outer::outer(int_ord);
+module direct = coll::sorted(int_ord);
+
+int main() {
+    a::T* x = b::make(3);
+    b::T* y = a::make(4);
+    o::T* z = o2::make(5);
+    o2::T* z2 = o::make(6);
+    direct::Set* d = direct::make(7);
+    c::printf(
+        c"%d %d %d %d %d\n",
+        a::first(y),
+        b::first(x),
+        o::first(z),
+        o2::first(z2),
+        direct::top(d)
+    );
+    c::printf(
+        c"%d %d %d %d %d\n",
+        a::count(),
+        b::count(),
+        o::count(),
+        o2::count(),
+        direct::count()
+    );
+    return 0;
+}

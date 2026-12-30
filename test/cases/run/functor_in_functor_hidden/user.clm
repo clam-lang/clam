@@ -1,0 +1,3 @@
+module map = #include "map";
+module pair = #include "pair";
+module own = map::two(pair);

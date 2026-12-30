@@ -503,7 +503,7 @@ It is a part of the `C_include.entity`, so it goes with the name through every p
 
 1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also through `module s : Counts = h;`.
 2. `Check`: a name in the body of a functor.
-3. `check_static_state_of_instances` in the driver: what the code of an application uses once `Mono` is done. If `lib.clmi` has `module s : Counts;`, only `Mono` finds out that `lib::s::counter` is one of a header. A functor that uses the variable is reported once, at its first application.
+3. `check_static_state_of_made` in the driver: what the code of an application uses once `Mono` is done. If `lib.clmi` has `module s : Counts;`, only `Mono` finds out that `lib::s::counter` is one of a header. A functor that uses the variable is reported once, at its first application.
 
 If `coll.clmi` declares the functor and `coll.clm` has its body, the first needs only `coll.clmi`. The second is reported in `coll.clm`, once, also when the body is read for an application in another file.
 

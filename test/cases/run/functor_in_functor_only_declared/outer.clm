@@ -1,0 +1,17 @@
+module map = #include "map";
+
+module outer(elem : sigs::Ord) {
+    module inside = map::map(elem);
+    module second = map::map(elem);
+    type Key = elem::Key;
+    type T = inside::T;
+
+    T* make(Key k) {
+        second::T* made = second::make(k);
+        return made;
+    }
+
+    int first(T* t) { return inside::first(t); }
+
+    int count() { return inside::count() + second::count() * 100; }
+}

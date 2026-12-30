@@ -1,0 +1,21 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+    int rank(Key k);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* make(Key k);
+    int top(Set* s);
+    int count();
+}
+
+module type MapOf {
+    type Key;
+    type T;
+    T* make(Key k);
+    int first(T* t);
+    int count();
+}

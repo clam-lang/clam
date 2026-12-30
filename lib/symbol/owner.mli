@@ -67,6 +67,12 @@ val inside : t -> string -> t
     the owner of that module: [Module [ "s"; "inner" ]] for `inner` in
     [Module [ "s" ]]. In a module type it is [Module_type]. *)
 
+val in_application : t -> made:t -> t
+(** [in_application t ~made] is the owner of the functions and variables that
+    [t], a [Functor], has in it, in an application that makes the module [made].
+    With [Module [ "a" ]] for [made], and the path [[ "keys" ]] in [t], it is
+    [Module [ "a"; "keys" ]]. It raises if [t] is not a [Functor]. *)
+
 val application : t -> Application.t option
 (** [application t] is the application of an [Application], and [None] for any
     other. *)

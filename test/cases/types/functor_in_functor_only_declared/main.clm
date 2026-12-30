@@ -1,0 +1,14 @@
+module coll = #include "coll";
+module map = #include "map";
+module outer = #include "outer";
+module int_ord = #include "int_ord";
+module a = map::map(int_ord);
+module o = outer::outer(int_ord);
+module direct = coll::sorted(int_ord);
+
+int main() {
+    a::T* x = a::make(3);
+    direct::Set* p = x;
+    o::T* q = x;
+    return 0;
+}

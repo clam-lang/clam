@@ -1,0 +1,28 @@
+// `a::left` and `a::right` are two modules, each with its own `count`.
+module type Any { type Key; }
+
+module counter(elem : Any) {
+    int count = 0;
+
+    void add(elem::Key* key) { count++; }
+}
+
+module two(elem : Any) {
+    module left = counter(elem);
+    module right = counter(elem);
+
+    void add(elem::Key* key) {
+        left::add(key);
+        right::add(key);
+    }
+}
+
+module int_key = #include "int_key";
+module a = two(int_key);
+
+int main() {
+    int key = 1;
+    a::add(&key);
+    a::right::add(&key);
+    return a::left::count + a::right::count - 3;
+}

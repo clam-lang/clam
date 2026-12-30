@@ -5,6 +5,7 @@ let identity m : Symbol.Application.identity =
   match m.bodies with
   | Of_file when Module_id.equal m.id Module_id.c -> C_headers m.header_files
   | Of_file -> File m.id
+  | Instance { instance; owner = Parameter _; _ } -> Parameter instance
   | Instance { instance; _ } -> Module instance
   | Written_in _ -> failwith "a module type that is not a module"
 

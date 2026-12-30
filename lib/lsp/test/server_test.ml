@@ -567,6 +567,67 @@ module cell(elem : Ord) {
     compare(k -> coll.clm:3:9-3:16
     |}]
 
+let%expect_test "in what a functor makes in its body" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key* key; };
+
+    int size(Set* set) { return 1; }
+}
+
+module map(elem : Ord) {
+    module keys = sorted(elem);
+
+    int size(keys::Set* k) { return keys::size(k); }
+}
+
+module int_ord = #include "int_ord";
+module a = map(int_ord);
+
+int f(a::keys::Set* o) { return a::keys::size(o); }
+|}
+      );
+      ("int_ord.clm", "type Key = int;\n");
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "Set* k)";
+      place "main.clm" "size(k)";
+      place "main.clm" "keys::Set* o)";
+      place "main.clm" "Set* o)";
+      place "main.clm" "keys::size(o)";
+      place "main.clm" "size(o)";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    Set* k) -> type Set = struct {
+        Key* key;
+    };
+    size(k) -> int size(Set*)
+    keys::Set* o) -> module a::keys
+    Set* o) -> type Set = struct {
+        int* key;
+    };
+    keys::size(o) -> module a::keys
+    size(o) -> int size(Set*)
+    Set* k) -> main.clm:6:10-6:13
+    size(k) -> main.clm:8:9-8:13
+    keys::Set* o) -> main.clm:12:12-12:16
+    Set* o) -> main.clm:6:10-6:13
+    keys::size(o) -> main.clm:12:12-12:16
+    size(o) -> main.clm:8:9-8:13
+    |}]
+
 let%expect_test "a functor that an interface declares" =
   let files =
     [

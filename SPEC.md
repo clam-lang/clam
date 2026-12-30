@@ -928,7 +928,8 @@ In a module type:
 - Nothing that must be a constant expression can depend on a type that `S` declares abstract: `sizeof(p::Key)` is a value in the body, but not in the length of an array, the value of an enumerator, a `case` or a `static_assert`.
 - `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. That type must have nothing `const` in it by value, such as a `const` member of a struct, as the body can assign to it. The result is a module of its own for each application, with its own functions and variables.
 - The argument sees only what is above the application, as the path of an alias does. A module that the `.clmi` declares must be defined above where the module uses it as an argument, by whatever path, also if that leads through another file which includes this module.
-- A functor must not be applied in its own body, directly or through the bodies of other functors.
+- A body can apply other functors. In an application of `f`, each parameter in the arguments of those is what `f` is applied to, and the modules that they make are separate for each application of `f`. **Unspecified**: an argument in a body that is a module of that body, which an application or a *module-ascription* makes there, or which is a name for a parameter or for a module in one. A module in such a module is one too. An argument in a body must be a parameter, a module in one, or a module from outside the functor, also by an alias.
+- A functor must not be applied in its own body, directly or through the bodies of other functors, also if those are in other files and nothing applies them.
 - Applying one functor to the same arguments gives the same types (section 2). Two arguments are the same if they are the same module, which an alias also names. A module with a module type, `module m : S = a;`, is another module than `a`, and each application is another module than any other.
 - A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`. The body is checked against it, whether or not the functor is applied. As the body declares nothing `extern`, neither can the *module-ascription*.
 - In a module type, and so in a `.clmi`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it, and the definition must match the declaration (see Ascription). The definition may leave the ascription out: then its body inherits what the declared module type defines in full, and defines the rest. What is inherited must use of a parameter only what the definition's own parameter declares. A type that the declared parameter defines as another type, as in `type Key = int;`, is that other type in what is inherited, and the definition's parameter need not declare it. A struct, union, enum or enum union that the declared parameter defines is the type that the definition's parameter has for it, which can be abstract there. A definition with an ascription inherits from that instead, and it need not be the declared one.
@@ -966,7 +967,7 @@ using-declaration:
 
 ### Separate compilation
 
-A module is compiled using only the interfaces of the modules it includes. This decides whether a program is valid, with one exception: a module that a `.clmi` declares as `module m : S;` must not be defined as itself through other such modules, and neither must a type in it. The bodies of generic functions and functors, and the definition of a module that is declared as `module m : S;`, must also be available where they are used.
+A module is compiled using only the interfaces of the modules it includes. This decides whether a program is valid, with two exceptions. A module that a `.clmi` declares as `module m : S;` must not be defined as itself through other such modules, and neither must a type in it. And a functor must not be applied in its own body through the bodies of functors in other modules. The bodies of generic functions and functors, and the definition of a module that is declared as `module m : S;`, must also be available where they are used.
 
 ## 7. Generics
 
@@ -1183,6 +1184,7 @@ Types:
 
 Modules:
 
+- Whether a module that the body of a functor makes can be an argument there, and whether it is the same argument in two applications of the functor.
 - Which application a method call uses, when the type of the value is from a functor.
 - What a functor does with a `static` variable of a C header, or with a `static` function that uses or has one.
 

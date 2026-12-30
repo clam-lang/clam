@@ -1,0 +1,3 @@
+module type Any { type Key; }
+
+module nest(elem : Any) : Any<Key = elem::Key>;

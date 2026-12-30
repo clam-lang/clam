@@ -9,6 +9,7 @@ type identity =
   | File of Module_id.t
   | C_headers of Header_id.t list
   | Module of Instance_id.t
+  | Parameter of Instance_id.t
 
 type t = { functor_ : functor_; arguments : argument list }
 and argument = { identity : identity; inside : segment list }
@@ -34,9 +35,15 @@ let compare_identities a b =
   match (a, b) with
   | File a, File b -> Module_id.compare a b
   | C_headers a, C_headers b -> List.compare Header_id.compare a b
-  | Module a, Module b -> Instance_id.compare a b
-  | File _, (C_headers _ | Module _) | C_headers _, Module _ -> -1
-  | C_headers _, File _ | Module _, (File _ | C_headers _) -> 1
+  | Module a, Module b | Parameter a, Parameter b -> Instance_id.compare a b
+  | File _, (C_headers _ | Module _ | Parameter _)
+  | C_headers _, (Module _ | Parameter _)
+  | Module _, Parameter _ ->
+      -1
+  | C_headers _, File _
+  | Module _, (File _ | C_headers _)
+  | Parameter _, (File _ | C_headers _ | Module _) ->
+      1
 
 let compare a b =
   match compare_functors a.functor_ b.functor_ with
@@ -57,10 +64,21 @@ end
 module Set = Set.Make (Ordered)
 module Map = Map.Make (Ordered)
 
+let is_in_functor { arguments; _ } =
+  List.exists
+    (fun { identity; _ } ->
+      match identity with
+      | Parameter _ -> true
+      | File _ | C_headers _ | Module _ -> false)
+    arguments
+
+let map_arguments f t = { t with arguments = List.map f t.arguments }
+
 let files_of { identity; _ } =
   match identity with
   | File module_id -> [ Named_file.Module module_id ]
   | Module instance -> [ Module (Instance_id.module_id instance) ]
+  | Parameter _ -> []
   | C_headers headers ->
       List.map (fun header -> Named_file.Header header) headers
 
@@ -69,8 +87,12 @@ let rec text ~file_name { functor_; arguments } =
     (List.map (argument_text ~file_name) arguments |> String.concat ", ")
 
 and argument_text ~file_name ({ inside; _ } as argument) =
-  let files = files_of argument |> List.map file_name |> String.concat ", " in
-  files :: List.map (segment_text ~file_name) inside |> String.concat "::"
+  let inside = List.map (segment_text ~file_name) inside in
+  match files_of argument with
+  | [] -> String.concat "::" inside
+  | files ->
+      (List.map file_name files |> String.concat ", ") :: inside
+      |> String.concat "::"
 
 and segment_text ~file_name = function
   | Name name -> name
@@ -93,7 +115,7 @@ let identity_text ({ identity; _ } as argument) =
       List.map Header_id.text headers
       |> String.concat "\n"
       |> Format.asprintf "headers %s"
-  | Module instance ->
+  | Module instance | Parameter instance ->
       Instance_id.module_id instance
       |> Module_id.text
       |> Format.asprintf "module %s in %s"

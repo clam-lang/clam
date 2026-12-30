@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+
+module f(elem : sigs::Any) : sigs::Any<Key = elem::Key>;
+module k(elem : sigs::Any) : sigs::Any<Key = elem::Key>;

@@ -1,0 +1,15 @@
+module lib = #include "lib";
+
+module count(c : lib::Counts) {
+    int next() { return c::counter++; }
+}
+
+module twice(c : lib::Counts) {
+    module inside = count(c);
+
+    int next() { return inside::next() + inside::next(); }
+}
+
+module a = twice(lib::s);
+
+int main() { return a::next(); }

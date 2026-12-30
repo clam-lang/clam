@@ -62,6 +62,22 @@ val make :
     list, and the elements of [int[] all = { 4, 5 };], which have no name in the
     source. *)
 
+val inside :
+  Lookup.t ->
+  Symbol.Instance_id.t ->
+  Realized.application ->
+  (Symbol.Instance_id.t * Realized.application) list
+(** [inside lookup instance_id application] is what the body of the functor of
+    [application] applies, as it is in the module [instance_id] that
+    [application] makes. Each needs code of its own:
+
+    {v
+    module map(elem : Ord) { module keys = sorted(elem); }
+    module a = map(int_ord);
+    v}
+
+    For `a` it is `sorted(int_ord)`, whose functions are those of `a::keys`. *)
+
 val known_abstract_types :
   Lookup.t -> Realized.application -> abstract_type list
 (** [known_abstract_types lookup application] is the [abstract_types] of

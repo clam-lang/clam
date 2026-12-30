@@ -1,0 +1,91 @@
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Packed { module order : Ord; }
+
+module type Result {
+    module down : Ord;
+    module falling : { type List; };
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type List = struct { elem::Key first; };
+}
+
+module wraps(elem : Ord) {
+    module order = reversed(elem);
+}
+
+module by_another_name(elem : Ord) {
+    module down = reversed(elem);
+    module again = down;
+    module falling = sorted(again);
+}
+
+module inside_another(elem : Ord) {
+    module w = wraps(elem);
+    module falling = sorted(w::order);
+}
+
+module inside_by_another_name(elem : Ord) {
+    module w = wraps(elem);
+    module o = w::order;
+    module falling = sorted(o);
+}
+
+module of_the_parameter(elem : Ord) {
+    module local = elem;
+    module falling = sorted(local);
+}
+
+module in_the_parameter(p : Packed) {
+    module local = p::order;
+    module falling = sorted(local);
+}
+
+module with_module_type(elem : Ord) {
+    module down : Ord = reversed(elem);
+    module falling = sorted(down);
+}
+
+module inside_with_module_type(elem : Ord) {
+    module w : Packed = wraps(elem);
+    module falling = sorted(w::order);
+}
+
+module by_using_module(elem : Ord) {
+    module w = wraps(elem);
+    using module w;
+    module falling = sorted(order);
+}
+
+module by_using(elem : Ord) {
+    module w = wraps(elem);
+    using w::order;
+    module falling = sorted(order);
+}
+
+module declared(elem : Ord) : Result {
+    module down = reversed(elem);
+    module falling = sorted(down);
+}
+
+module without_parameters(elem : Ord) {
+    module w = wraps(int_ord);
+    module falling = sorted(w::order);
+}
+
+module right_by_using_module(p : Packed) {
+    using module p;
+    module falling = sorted(order);
+}

@@ -1,0 +1,20 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* fresh();
+    int put(Set* s, Key k);
+}
+
+module type Packed { module order : Ord; }
+
+module type MapOf {
+    type Key;
+    module keys : SetOf<Key = Key>;
+    module shown : SetOf<Key = Key>;
+    int add(keys::Set* s, Key k);
+}

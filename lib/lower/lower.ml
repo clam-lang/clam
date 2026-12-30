@@ -81,7 +81,9 @@ let is_of_module_type id =
 let is_of_functor id =
   match Body_id.owner id with
   | Parameter _ | Functor _ -> true
-  | File | Module _ | Module_type | Application _ -> false
+  | Application { application; _ } ->
+      Symbol.Application.is_in_functor application
+  | File | Module _ | Module_type -> false
 
 let adts_without left_out structs =
   let structs = Body_id.Map.filter (fun id _ -> not (left_out id)) structs in
@@ -145,8 +147,10 @@ let application values
        application_id;
        owner;
        arguments;
+       argument_of;
        made;
        abstract_types;
+       in_body_of;
        instance_id = _;
        at = _;
      } :
@@ -154,7 +158,9 @@ let application values
   {
     application_id;
     owner;
+    in_body_of;
     arguments = real_names values arguments;
+    argument_of;
     made;
     abstract_types;
   }

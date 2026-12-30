@@ -1,0 +1,5 @@
+type Key = int;
+
+int compare(Key a, Key b) { return a - b; }
+
+int rank(Key k) { return k; }

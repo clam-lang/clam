@@ -219,6 +219,28 @@ type inside = {
   made : progress;
 }
 
+(* What an application in the body of a functor is, once that is applied. Its
+   arguments are parameters, or modules from outside of the functor:
+
+     module map(elem : Ord) { module keys = sorted(elem); }
+     module a = map(int_ord);                                  sorted(int_ord) *)
+let application_with_arguments becomes =
+  Symbol.Application.map_arguments (fun argument ->
+      match argument.identity with
+      | Parameter instance ->
+          Instance_id.Map.find instance becomes |> Argument.of_module
+      | File _ | C_headers _ | Module _ -> argument)
+
+(* What makes the module that [base] is in the body of a functor, once that is
+   applied, by [application]. For the `keys` above it is `sorted(int_ord)`, and
+   not `map(int_ord)`. *)
+let applied_with becomes ~application base =
+  match base.bodies with
+  | Instance { applied = Some { application = inner; of_ }; _ } ->
+      { application = application_with_arguments becomes inner; of_ }
+  | Instance { applied = None; _ } | Of_file | Written_in _ ->
+      { application; of_ = base.bodies }
+
 (* With an [application], [base] is what the body of a functor declares, or a
    module with a module type in there. Then a type keeps its symbol, which only
    gets the application, as each other application with the same arguments has
@@ -226,6 +248,11 @@ type inside = {
 let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
     ~aliases =
   let index = made.next_index in
+  let names =
+    match (symbols, base.bodies) with
+    | Kept, _ | Applied _, Instance { names = Of_parameter; _ } -> Of_parameter
+    | (New | Kept_by_alias _ | Kept_for_types | Applied _), _ -> Own
+  in
   let instantiate_known ({ symbol; kind; _ } as entity) name ~index =
     let new_symbol () = Symbol.make ~owner id ~index name in
     match symbols with
@@ -236,11 +263,19 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
         | Type | Constant -> Known entity
         | Function | Variable -> Known { entity with symbol = new_symbol () })
     | Applied { application; given } -> (
-        match (Symbol.Map.find_opt symbol given, kind) with
-        | Some argument, _ -> argument
-        | None, (Type | Constant) ->
+        match (Symbol.Map.find_opt symbol given, names, kind) with
+        | Some argument, _, _ -> argument
+        (* The `fixed::order` of `module fixed = cell(int_ord);` in the body of
+           another functor, where `cell` has `module order = elem;`. *)
+        | None, Of_parameter, _ -> Known entity
+        | None, Own, (Type | Constant) ->
+            let application =
+              Symbol.application symbol
+              |> Option.fold ~none:application
+                   ~some:(application_with_arguments made.becomes)
+            in
             Known { entity with symbol = Symbol.apply symbol application }
-        | None, (Function | Variable) ->
+        | None, Own, (Function | Variable) ->
             Known { entity with symbol = new_symbol () })
   in
   let instantiate_entity name entry (entities, index) =
@@ -333,15 +368,11 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
           {
             instance = Instance_id.make id ~index;
             owner;
-            names =
-              (match (symbols, base.bodies) with
-              | Kept, _ | Applied _, Instance { names = Of_parameter; _ } ->
-                  Of_parameter
-              | (New | Kept_by_alias _ | Kept_for_types | Applied _), _ -> Own);
+            names;
             applied =
               (match symbols with
               | Applied { application; _ } ->
-                  Some { application; of_ = base.bodies }
+                  Some (applied_with made.becomes ~application base)
               | New | Kept | Kept_by_alias _ | Kept_for_types -> None);
           };
     }

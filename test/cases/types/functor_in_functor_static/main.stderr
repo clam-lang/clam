@@ -1,0 +1,8 @@
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:13:12
+ 13 │  module a = twice(lib::s);
+    │             ^^^^^^^^^^^^^ the code of `count` uses `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+    = note: `main::twice` applies `main::count`

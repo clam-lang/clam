@@ -1,0 +1,13 @@
+module one = #include "one";
+
+module g(elem : sigs::Any) {
+    module inside = one::k(elem);
+    type Key = inside::Key;
+}
+
+module h(elem : sigs::Any) {
+    module inside = one::f(elem);
+    module other = g(elem);
+    module third = one::k(elem);
+    type Key = other::Key;
+}

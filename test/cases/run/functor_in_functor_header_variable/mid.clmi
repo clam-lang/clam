@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+
+module passes(by : sigs::Counts) : sigs::Steps;
+module passes_shared(by : sigs::Shared) : sigs::Steps;

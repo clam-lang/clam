@@ -1,0 +1,79 @@
+// What a functor gives another: its parameter, a module in that or one from
+// outside. The module that is made can have modules of its own, also by a
+// further application.
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module type Holds {
+    module order : Ord;
+    module other : Ord;
+}
+
+module cell(elem : Ord) {
+    module order = elem;
+    module own : Ord<Key = elem::Key> = elem;
+    type Cell = struct { elem::Key* first; elem::Key* second; };
+    type Color = enum { RED, GREEN };
+    int compared = 0;
+
+    int compare(Cell* cell) {
+        compared++;
+        return order::compare(cell.first, cell.second)
+            + own::compare(cell.first, cell.second);
+    }
+}
+
+module row(elem : Ord) {
+    module left = cell(elem);
+    module right = cell(elem);
+    type Row = struct { left::Cell cell; right::Color color; };
+
+    int compare(Row* row) {
+        return left::compare(&row.cell) - right::compare(&row.cell);
+    }
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module held = #include "held";
+
+module table(e : Holds) {
+    module rows = row(e::order);
+    module again = rows;
+    module others = row(e::other);
+    module fixed = cell(int_ord);
+
+    module type Rows { module r = rows; }
+}
+
+module t = table(held);
+module ints = cell(int_ord);
+module longs = row(long_ord);
+
+int three = 3;
+int five = 5;
+long six = 6;
+
+int main() {
+    ints::Cell cell = { &three, &five };
+    t::rows::left::Cell same = cell;
+    t::fixed::Cell* fixed = &same;
+    t::rows::Row row = { *fixed, ints::GREEN };
+    t::again::Row* again = &row;
+    longs::Row other = { { &six, &six }, longs::left::RED };
+    t::others::compare(&other);
+    if (t::rows::compare(again) != 0 || again.color != t::rows::right::GREEN) {
+        return 1;
+    }
+    t::rows::left::order::Key key = 7;
+    t::fixed::compare(fixed);
+    return t::rows::left::compared
+        + t::again::right::compared
+        + t::others::left::compared
+        + t::fixed::compared
+        + ints::compared
+        + key
+        - 11;
+}

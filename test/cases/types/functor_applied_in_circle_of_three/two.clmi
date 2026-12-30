@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module g(elem : sigs::Any) : sigs::Hidden;

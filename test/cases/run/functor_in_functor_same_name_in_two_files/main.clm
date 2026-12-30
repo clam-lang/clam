@@ -1,0 +1,11 @@
+module one = #include "one";
+module two = #include "two";
+module int_key = #include "int_key";
+module a = one::f(int_key);
+module b = two::uses_one(int_key);
+
+int main() {
+    a::Key x = 3;
+    b::Key y = x;
+    return y - 3;
+}

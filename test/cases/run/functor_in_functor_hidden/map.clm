@@ -1,0 +1,17 @@
+module coll = #include "coll";
+
+module two(pair : sigs::Holds) {
+    module keys = coll::sorted(pair::order);
+    module p = keys;
+    module q = keys;
+    module private = coll::sorted(pair::order);
+    type Key = pair::order::Key;
+    type Hidden = private::Set;
+
+    Hidden* hidden() {
+        p::insert(q::only(), pair::order::get_three());
+        return private::only();
+    }
+
+    int total(Hidden* set) { return private::size(set) + q::size(p::only()); }
+}

@@ -1,0 +1,34 @@
+// main.clmcore
+import void a::add(int*);
+import int a::left::count;
+import void a::right::add(int*);
+import int a::right::count;
+
+int main() {
+  int key;
+  key = 1;
+  int* %1 = &key;
+  a::add(%1);
+  int* %2 = &key;
+  a::right::add(%2);
+  int %3 = a::left::count + a::right::count;
+  int %4 = %3 - 3;
+  return %4;
+}
+
+// main.functors.clmcore
+int a::left::count = 0;
+int a::right::count = 0;
+
+void a::add(int* key) {
+  a::left::add(key);
+  a::right::add(key);
+}
+
+void a::left::add(int* key) {
+  a::left::count = a::left::count + 1;
+}
+
+void a::right::add(int* key) {
+  a::right::count = a::right::count + 1;
+}

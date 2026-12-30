@@ -1,0 +1,6 @@
+module two = #include "two";
+
+module f(elem : sigs::Any) {
+    module inside = two::f(elem);
+    type Key = inside::Key;
+}

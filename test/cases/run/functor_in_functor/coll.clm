@@ -1,0 +1,16 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key top; };
+    int inserted = 0;
+
+    void insert(Set* set, elem::Key key) {
+        inserted++;
+        if (elem::compare(key, set.top) > 0) {
+            set.top = key;
+        }
+    }
+}

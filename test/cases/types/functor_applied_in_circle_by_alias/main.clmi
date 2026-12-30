@@ -1,0 +1,4 @@
+module type Any { type Key; }
+
+module f(elem : Any) : Any<Key = elem::Key>;
+module g(elem : Any) : Any<Key = elem::Key>;

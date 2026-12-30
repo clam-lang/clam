@@ -641,10 +641,8 @@ let configuration_for st : C_include.entity list -> C_headers.configuration =
    If that cannot be, there is a first application that does not go with those
    before it. Most often it is one of those that it does not go with. *)
 let check_headers_of_instances st parsed instances =
-  let compatible cores =
-    let headers =
-      List.concat_map (fun ({ headers; _ } : Core.t) -> headers) cores
-    in
+  let compatible headers =
+    let headers = List.concat headers in
     C_headers.check_compatible
       (configuration_for st headers)
       ~root:(Fs.working_directory ()) headers
@@ -666,27 +664,59 @@ let check_headers_of_instances st parsed instances =
   in
   let rec find_conflict before = function
     | [] -> failwith "headers that conflict only together"
-    | ((application, core) as instance) :: rest -> (
+    | ((application, headers) as instance) :: rest -> (
         let upto = List.rev (instance :: before) in
-        match compatible (List.map (fun (_, core) -> core) upto) with
+        match compatible (List.map (fun (_, headers) -> headers) upto) with
         | Ok () -> find_conflict (instance :: before) rest
         | Error reasons ->
             let conflicts (_, other) =
-              Result.is_error (compatible [ other; core ])
+              Result.is_error (compatible [ other; headers ])
             in
             let conflicting =
               match List.find_opt conflicts before with
               | Some instance -> [ instance ]
-              | None when Result.is_error (compatible [ core ]) -> []
+              | None when Result.is_error (compatible [ headers ]) -> []
               | None -> before
             in
             report reasons application
               ~conflicting:
                 (List.map (fun (application, _) -> application) conflicting))
   in
-  match compatible (List.map (fun (_, core) -> core) instances) with
+  match compatible (List.map (fun (_, headers) -> headers) instances) with
   | Ok () -> ()
   | Error _ -> find_conflict [] instances
+
+type placed = {
+  path : Path.t;
+  at : Source.Span.t;  (** of the application in that file that led to it *)
+  made : Mono.made;
+}
+
+(* What each application in the file uses of C, also in the bodies of the functors
+   that it leads to. *)
+let headers_by_application applications made =
+  let add headers { made = { written; instance; _ }; _ } =
+    Symbol.Instance_id.Map.update written
+      (fun before ->
+        Some (instance.code.headers @ Option.value before ~default:[]))
+      headers
+  in
+  let headers = List.fold ~init:Symbol.Instance_id.Map.empty add made in
+  List.map
+    (fun ({ instance_id; _ } as application : Interface.application) ->
+      (application, Symbol.Instance_id.Map.find instance_id headers))
+    applications
+
+(* An error about the code of a functor is at the application in the file. If the
+   body of another functor applies this one, the reader has to know of that. *)
+let with_functors_between ({ application_id; applied_in; _ } : Mono.made)
+    (diagnostic : Source.Diagnostic.t) =
+  let steps =
+    List.rev (application_id.functor_ :: applied_in)
+    |> Modules.Functor_steps.between
+    |> List.map Modules.Functor_steps.note
+  in
+  { diagnostic with notes = diagnostic.notes @ steps }
 
 module Static_uses = Set.Make (struct
   type t = Symbol.Application.functor_ * C_include.entity
@@ -703,9 +733,8 @@ end)
    in `lib.clmi`: only `Mono` knows that it is made from a header.
 
    One that a functor uses is one mistake, however often it is applied. *)
-let check_static_state_of_instances st parsed instances =
-  let check seen
-      (({ application_id; at; _ } : Interface.application), (core : Core.t)) =
+let check_static_state_of_made st parsed made =
+  let check seen { at; made = { application_id; instance; _ } as made; _ } =
     let functor_id = application_id.functor_ in
     let report seen ({ name; static_state; _ } as entity : C_include.entity) =
       match static_state with
@@ -713,14 +742,15 @@ let check_static_state_of_instances st parsed instances =
           add_diagnostics st parsed
             [
               Interface.Static_in_functor.in_code_of ~functor_:functor_id.name
-                ~name ~static at;
+                ~name ~static at
+              |> with_functors_between made;
             ];
           Static_uses.add (functor_id, entity) seen
       | Some _ | None -> seen
     in
-    List.fold ~init:seen report core.headers
+    List.fold ~init:seen report instance.code.headers
   in
-  List.fold ~init:Static_uses.empty check instances |> ignore
+  List.fold ~init:Static_uses.empty check made |> ignore
 
 let check_core subject core =
   match Core_check.run subject core with
@@ -756,7 +786,9 @@ let realized_by_implementation st id =
   |> Option.and_then (fun ({ types; _ } : declared) ->
       if has_errors st then None else Some (Lower.realized types))
 
-let not_monomorphised st parsed : Mono.error -> unit =
+let not_monomorphised st ({ parsed; types; _ } : resolved) : Mono.error -> unit
+    =
+  let { applications; _ } : Interface.realized = types.realized in
   let defined_as_itself what name =
     add_diagnostics st parsed
       [
@@ -775,6 +807,15 @@ let not_monomorphised st parsed : Mono.error -> unit =
       Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
       |> inside (Symbol.module_id symbol)
       |> defined_as_itself "type"
+  | Applied_in_own_body { at; circle } ->
+      add_diagnostics st parsed
+        [
+          (let { at; in_body_of; _ } : Interface.application =
+             Symbol.Instance_id.Map.find at applications
+           in
+           Modules.Applied_in_own_body.through_others circle
+             ~applied_in:in_body_of at);
+        ]
   | Not_available _ when has_errors st -> ()
   | Not_available id ->
       let name = Module_id.name id in
@@ -873,14 +914,13 @@ let body_of_functor st { module_; typed } =
    in the body of the functor, and no phase before it may look at the body. The
    same goes for a struct of size 0 that the code passes to a `...`.
 
-   Each application is with the file that it is in. Two applications of a
-   functor to the same arguments have the same types, so only the first is
-   reported. *)
-let check_sizes_of_instances st instances =
-  let check seen
-      ( path,
-        ({ application_id; at; _ } : Interface.application),
-        ({ code; abstract_types } : Mono.Instance.t) ) =
+   Two applications of a functor to the same arguments have the same types and
+   the same code, so only the first is reported. *)
+let check_sizes_of_made st made =
+  let check seen { path; at; made } =
+    let { application_id; instance = { code; abstract_types }; _ } : Mono.made =
+      made
+    in
     if Symbol.Application.Set.mem application_id seen then seen
     else
       let functor_ = application_id.functor_.name in
@@ -907,10 +947,12 @@ let check_sizes_of_instances st instances =
             Size_errors.zero_for_dots_in_code_of functor_
               Core_text.pp_qualified_ty ty at)
       in
-      add_diagnostics_at st path (too_large @ size_zero);
+      too_large @ size_zero
+      |> List.map (with_functors_between made)
+      |> add_diagnostics_at st path;
       Symbol.Application.Set.add application_id seen
   in
-  List.fold ~init:Symbol.Application.Set.empty check instances |> ignore
+  List.fold ~init:Symbol.Application.Set.empty check made |> ignore
 
 let header_struct_with_member st ty program : Size_errors.header_struct option =
   Aggregates.having_member ty program
@@ -941,16 +983,26 @@ let check_sizes_of_program st parsed ~known_abstract_types program =
       List.rev st.applications_read
       |> List.map
            (fun
-             (path, ({ instance_id; _ } as application : Interface.application))
+             ( path,
+               ({ instance_id; application_id; at; _ } : Interface.application)
+             )
            ->
-             let made : Mono.Instance.t =
+             let instance : Mono.Instance.t =
                {
                  code = Mono.together path [];
                  abstract_types = known_abstract_types instance_id;
                }
              in
-             (path, application, made))
-      |> check_sizes_of_instances st;
+             let made : Mono.made =
+               {
+                 written = instance_id;
+                 application_id;
+                 applied_in = [];
+                 instance;
+               }
+             in
+             { path; at; made })
+      |> check_sizes_of_made st;
       if not (has_errors st) then
         types
         |> List.map (fun ({ ty; reason = _ } : Core_layout.too_large) ->
@@ -983,7 +1035,7 @@ let generate st path =
       Lower.run ~symbols ~interface:types ~file:path ~text typed
       |> checked_core st Module
     in
-    let made =
+    let instance_ids =
       List.map
         (fun ({ instance_id; _ } : Interface.application) -> instance_id)
         applications
@@ -998,28 +1050,38 @@ let generate st path =
     match
       Mono.run (Lower.realized types)
         ~implementation:(realized_by_implementation st)
-        ~own:(Modules.id names) ~body_of ~applications:made core
+        ~own:(Modules.id names) ~body_of ~applications:instance_ids core
     with
     | Error error ->
-        not_monomorphised st parsed error;
+        not_monomorphised st checked.module_ error;
         None
-    | Ok { program; instances; known_abstract_types } ->
+    | Ok { program; made; known_abstract_types } ->
         let checked_as_written core =
           checked_core st Module core |> with_headers_as_written st
         in
         let program = checked_as_written program in
         let codes =
           List.map
-            (fun ({ code; _ } : Mono.Instance.t) -> checked_as_written code)
-            instances
+            (fun ({ instance = { code; _ }; _ } : Mono.made) ->
+              checked_as_written code)
+            made
         in
-        let applied = List.combine applications codes in
-        check_headers_of_instances st parsed applied;
-        check_static_state_of_instances st parsed applied;
-        List.map2
-          (fun application instance -> (path, application, instance))
-          applications instances
-        |> check_sizes_of_instances st;
+        let places =
+          applications
+          |> List.map (fun ({ instance_id; at; _ } : Interface.application) ->
+              (instance_id, at))
+          |> Symbol.Instance_id.Map.of_list
+        in
+        let made =
+          List.map
+            (fun ({ written; _ } as made : Mono.made) ->
+              { path; at = Symbol.Instance_id.Map.find written places; made })
+            made
+        in
+        headers_by_application applications made
+        |> check_headers_of_instances st parsed;
+        check_static_state_of_made st parsed made;
+        check_sizes_of_made st made;
         if not (has_errors st) then
           check_sizes_of_program st parsed ~known_abstract_types program;
         checked_headers st checked program
@@ -1153,7 +1215,7 @@ let emit ?entry_point st core =
 (* A warning about the C of a functor's body is found where it is applied, also
    if the functor is in another file. The compilation of that file has no C to
    find it in. *)
-let warnings_in_functors st { path = own; _ } { warnings; _ } =
+let warnings_in_functors st ({ path = own; _ } : parsed) { warnings; _ } =
   Path.Map.find_opt own warnings |> Option.iter (add_diagnostics_at st own);
   Sources.in_order st.read
   |> List.filter_map (fun (s : source) ->

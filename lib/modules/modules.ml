@@ -13,6 +13,10 @@ module Body_id = Symbol.Body_id
 module Functor_map = Symbol.Application.Functor_map
 
 let abstract_type_in_module = Errors.abstract_type_in_module
+
+module Applied_in_own_body = Applied_in_own_body
+module Functor_steps = Functor_steps
+
 let as_argument = Argument.of_module
 
 (** What the declarations are written in. *)
@@ -83,6 +87,8 @@ type state = {
   wrong_definitions : wrong_definitions;
       (** that earlier readings of the file have found *)
   owner : Symbol.Owner.t;  (** of what is declared *)
+  body_of : Symbol.Application.functor_ option;
+      (** the functor whose body this is *)
   first_named : First_named.t;
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
@@ -587,6 +593,13 @@ let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
   |> String.Set.exists (fun name ->
       Names.find_opt name modules |> Option.exists is_or_has)
 
+(* Whether the body of a functor makes [module_], and each application of the
+   functor another one. *)
+let is_made_in_functor module_ =
+  match module_.bodies with
+  | Instance { owner = Functor _; _ } -> true
+  | Instance _ | Of_file | Written_in _ -> false
+
 (* The module that [path] names as an argument. *)
 let argument_module path st =
   match List.rev (Path.segments path) with
@@ -597,9 +610,11 @@ let argument_module path st =
           st.module_
         |> plain_module last |> known_or_report st
       in
-      match found with
-      | Unknown | Not_implemented _ -> (Unknown, st)
-      | Known named -> (
+      match (found, span path) with
+      | (Unknown | Not_implemented _), _ -> (Unknown, st)
+      | Known named, Some at when is_made_in_functor named ->
+          (Unknown, report (module_of_body_as_argument at) st)
+      | Known named, _ -> (
           let module_ = Name_matching.follow st.definitions named in
           let is_by_mistake id =
             is_in_undefined_module st id
@@ -699,16 +714,21 @@ let apply_functor node ~at ~name ({ takes; functor_; _ } as applicable) st =
     | Some arguments, st -> make_application ~at ~name applicable arguments st
     | None, st -> (Unknown, st)
 
-(* A functor is not among the names that its own body sees, as an alias in there
-   sees only what is above it. *)
-let is_own_functor path st =
-  match (st.owner, Path.segments path) with
-  | Functor { name; path = [] }, [ only ] ->
-      Token.name only |> Option.exists (String.equal name)
-  | _ -> false
+(* The functor whose body this is, if [path], where [found] is what it leads to, is
+   a name for it. That is not among the names that the body sees, as an alias in
+   there sees only what is above it. But a file that includes this one can have
+   another name for it. *)
+let own_functor path found st =
+  let is_it ({ name; _ } as own : Symbol.Application.functor_) =
+    match (found, Path.segments path) with
+    | Ok (Some (Functor { functor_; _ })), _ ->
+        Symbol.Application.equal_functors own functor_
+    | Error _, [ only ] -> Token.name only |> Option.exists (String.equal name)
+    | (Ok (Some (Plain _) | None) | Error _), _ -> false
+  in
+  Option.and_then (fun own -> if is_it own then Some own else None) st.body_of
 
 let application decl node st =
-  let not_implemented what = (Unknown, not_implemented_node node what st) in
   match
     (Me_apply.functor_ node, span node, declared_name (Module_decl.name decl))
   with
@@ -717,24 +737,24 @@ let application decl node st =
         module_of_path ~first_named:st.first_named (Path.segments path)
           st.module_
       in
-      match (found, span path) with
-      | Error _, Some own when is_own_functor path st ->
-          (Unknown, report (applied_in_own_body (path_text path) own) st)
-      | Ok (Some (Plain _)), Some span ->
+      match (own_functor path found st, found, span path) with
+      | Some { name; _ }, _, Some at ->
+          (Unknown, report (Applied_in_own_body.by_itself ~name at) st)
+      | _, Ok (Some (Plain _)), Some span ->
           (Unknown, report (applied_to_module (path_text path) span) st)
-      | Ok (Some (Functor applicable)), _ -> (
+      | _, Ok (Some (Functor applicable)), _ -> (
           match (st.place, st.owner) with
           | Interface, _ ->
               (Unknown, report (applied_in ~place:"an interface" ~name at) st)
           | Module_type, _ ->
               (Unknown, report (applied_in ~place:"a module type" ~name at) st)
-          | Implementation, File -> apply_functor node ~at ~name applicable st
+          | Implementation, (File | Functor _) ->
+              apply_functor node ~at ~name applicable st
           | ( Implementation,
-              (Functor _ | Parameter _ | Module _ | Module_type | Application _)
-            ) ->
-              not_implemented "functor applications in a functor are")
-      | Ok (Some (Plain _)), None | Ok None, _ -> (Unknown, st)
-      | Error diagnostic, _ -> (Unknown, report diagnostic st))
+              (Parameter _ | Module _ | Module_type | Application _) ) ->
+              failwith "an application in neither a file nor a functor")
+      | _, Ok (Some (Plain _)), None | _, Ok None, _ -> (Unknown, st)
+      | _, Error diagnostic, _ -> (Unknown, report diagnostic st))
   | _ -> (Unknown, st)
 
 (* What the declaration binds its name to. *)
@@ -1545,11 +1565,12 @@ let add_or_define_module decl entry st =
       let completeness = completeness_of_module entry decl in
       add_module (Module_decl.name decl) entry ~completeness st
 
-let start ~place ~owner ~origin ~first_named ~definitions module_ =
+let start ?body_of ~place ~owner ~origin ~first_named ~definitions module_ =
   {
     module_;
     place;
     owner;
+    body_of;
     origin;
     declared = Names.empty;
     declared_modules = Names.empty;
@@ -1869,6 +1890,9 @@ let as_parameters_of_definition =
 let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
   { module_id = st.module_.id; origin = st.origin; start = whole.start; name }
 
+let owner_in_body ({ name; _ } : Symbol.Application.functor_) : Symbol.Owner.t =
+  Functor { name; path = [] }
+
 (* Goes through the declarations of a file, a module type or the body of a functor
    twice:
 
@@ -2016,7 +2040,7 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
       let parameters, takes = parameters include_ ~whole st params in
       let functor_ = functor_id st ~whole name in
       let made, after_body =
-        functor_body include_ ~name ~ascription ~span body parameters
+        functor_body include_ functor_ ~ascription ~span body parameters
       in
       let written =
         Functor_header
@@ -2044,9 +2068,10 @@ and functor_without_body include_ decl ~name ~params ~ascription st =
           module_type_span module_type_node )
       with
       | (Known base, inner), Some at ->
-          let owner : Symbol.Owner.t = Functor { name; path = [] } in
-          let makes, inner = instantiate base ~owner inner in
           let functor_ = functor_id st ~whole name in
+          let makes, inner =
+            instantiate base ~owner:(owner_in_body functor_) inner
+          in
           let written =
             Functor_header
               {
@@ -2092,9 +2117,9 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
       let made, inner =
         match ascription with
         | Some _ ->
-            functor_body include_ ~name ~ascription ~span body parameters
+            functor_body include_ functor_ ~ascription ~span body parameters
         | None ->
-            body_from_interface include_ ~name ~at:name_span ~span body
+            body_from_interface include_ functor_ ~at:name_span ~span body
               ~declared ~arguments parameters
       in
       let at =
@@ -2136,11 +2161,11 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
 
 (* What the body of a functor declares that has no module type but the one in the
    interface, which is [declared]. *)
-and body_from_interface include_ ~name ~at ~span body ~declared ~arguments st =
-  let owner : Symbol.Owner.t = Functor { name; path = [] } in
+and body_from_interface include_ functor_ ~at ~span body ~declared ~arguments st
+    =
   let arguments = as_parameters_of_definition arguments in
   let inherited, body, inner =
-    inheriting_body ~arguments include_ ~owner ~span body declared st
+    inheriting_body ~arguments include_ functor_ ~span body declared st
   in
   ( {
       body = without_undefined ~inherited body;
@@ -2152,23 +2177,26 @@ and body_from_interface include_ ~name ~at ~span body ~declared ~arguments st =
 (* What the [body] declares in a functor with the module type [base]: the instance
    of [base] that it starts from, and all that it has. [arguments] is for a [base]
    that names other parameters than the body. *)
-and inheriting_body ?arguments include_ ~owner ~span body base st =
-  let inherited, st = instantiate ?arguments base ~owner st in
+and inheriting_body ?arguments include_ functor_ ~span body base st =
+  let inherited, st =
+    instantiate ?arguments base ~owner:(owner_in_body functor_) st
+  in
   let read wrong_definitions =
     let first st = inherit_from inherited { st with wrong_definitions } in
-    read_body include_ ~owner ~span ~first body st
+    read_body include_ functor_ ~span ~first body st
   in
   let inner = read_until_right read |> give_up_awaited |> definitions_owed in
   (inherited, contents inner, after inner st)
 
-and read_body include_ ~owner ~span ~first body inside_parameters =
+and read_body include_ functor_ ~span ~first body inside_parameters =
   let decls = Module_body.decls body in
   let first_named =
     First_named.within ~around:inside_parameters.first_named
       (First_named.of_declarations decls)
   in
   inside span inside_parameters
-  |> start ~place:Implementation ~owner ~origin:inside_parameters.origin
+  |> start ~body_of:functor_ ~place:Implementation
+       ~owner:(owner_in_body functor_) ~origin:inside_parameters.origin
        ~first_named ~definitions:inside_parameters.definitions
   |> first |> read include_ decls
 
@@ -2183,11 +2211,11 @@ and read_body include_ ~owner ~span ~first body inside_parameters =
      module a = cell(int_ord);            `a` has the names of [result]: its
                                           `Cell` is abstract, and it has no
                                           `checks` *)
-and functor_body include_ ~name ~ascription ~span body parameters =
-  let owner : Symbol.Owner.t = Functor { name; path = [] } in
+and functor_body include_ functor_ ~ascription ~span body parameters =
   let read_alone st =
     let inner =
-      read_body include_ ~owner ~span ~first:Fun.id body st |> definitions_owed
+      read_body include_ functor_ ~span ~first:Fun.id body st
+      |> definitions_owed
     in
     (contents inner |> without_undefined, after inner st)
   in
@@ -2202,9 +2230,11 @@ and functor_body include_ ~name ~ascription ~span body parameters =
       with
       | (Known base, st), Some at ->
           let inherited, body, st =
-            inheriting_body include_ ~owner ~span body base st
+            inheriting_body include_ functor_ ~span body base st
           in
-          let result, st = matched_instance base ~owner ~at body st in
+          let result, st =
+            matched_instance base ~owner:(owner_in_body functor_) ~at body st
+          in
           let body = without_undefined ~inherited body in
           ( {
               body;

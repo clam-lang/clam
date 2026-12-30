@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:11:22
+ 11 │      direct::Set* p = x;
+    │                       ^ expected `Set*`, found `T*`
+error: mismatched types
+    ┌─ main.clm:12:15
+ 12 │      o::T* q = x;
+    │                ^ expected `outer::outer(int_ord)::T*`, found `map::map(int_ord)::T*`

@@ -22,7 +22,7 @@ let arguments t = t.arguments
 
 let rec argument t (written : Symbol.Application.argument) =
   match written.identity with
-  | File _ | C_headers _ -> written
+  | File _ | C_headers _ | Parameter _ -> written
   | Module instance ->
       Symbol.Instance_id.Map.find_opt instance t.arguments
       |> Option.fold ~none:written ~some:(argument t)

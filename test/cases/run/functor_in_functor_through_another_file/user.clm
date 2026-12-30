@@ -1,0 +1,5 @@
+module top = #include "top";
+module int_ord = #include "int_ord";
+module a = top::table(int_ord);
+
+int touch(a::own::Set* set) { return a::put(set, 1); }

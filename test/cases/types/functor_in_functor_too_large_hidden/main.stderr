@@ -1,0 +1,9 @@
+error: type is too large
+    ┌─ main.clm:22:12
+ 22 │  module a = leads(bytes);
+    │             ^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000001 bytes
+    = note: only the code of `many` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+    = note: `main::leads` applies `main::hides`
+    = note: `main::hides` applies `main::many`
