@@ -1,0 +1,7 @@
+module type M {
+    type Buffer;
+    type Fine;
+    type Nothing;
+}
+
+module s : M;

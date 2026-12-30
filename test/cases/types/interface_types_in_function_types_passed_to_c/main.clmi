@@ -1,0 +1,22 @@
+module sigs = #include "sigs";
+
+type InMember;
+type InNested;
+type InReturned;
+type InVariable;
+type ByPointer;
+type WithCallback;
+type InArray;
+type Handle = struct { void(InMember)* use; };
+
+module s : sigs::Has;
+
+extern void handle(Handle* handle);
+extern void nested(void(void(InNested)*)* visit);
+extern void(InReturned)* returned();
+extern InVariable(int)*? variable;
+extern void by_pointer(ByPointer* pointer);
+extern void with_callback(WithCallback callback);
+extern void in_array(void(InArray)*[2]* all);
+extern void of_module(s::T t);
+extern s::U of_module_too();

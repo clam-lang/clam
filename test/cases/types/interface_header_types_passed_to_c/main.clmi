@@ -1,0 +1,13 @@
+module h = #include "h.h";
+
+type T;
+type U;
+type V;
+type W;
+type Opaque;
+type P = struct { T* t; U(V)* call; };
+
+extern struct h::point f(P p, T* t, T by_value);
+extern U g(V v, void(W)* visit);
+extern void opaque(Opaque opaque);
+extern void stop();

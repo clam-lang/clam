@@ -1,0 +1,7 @@
+error: the size of `struct opaque` is not known
+    ┌─ main.clm:8:15
+  8 │  type Opaque = struct h::opaque;
+    │                ^^^^^^^^^^^^^^^^ size not known here
+    = note: `opaque` in `main.clmi` passes `Opaque` to C
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`

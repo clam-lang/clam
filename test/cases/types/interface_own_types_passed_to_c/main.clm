@@ -1,0 +1,9 @@
+type Fine = struct { int x; };
+type Buffer = int[4];
+type Empty = struct { struct {} a; };
+type Alias = other::Hidden;
+type Wrapped = struct { other::Hidden hidden; };
+type InMember = int[2];
+type OnlyPointer = int[4];
+type Variable = int[4];
+type InResult = union { struct {} a; struct {}[2] b; };

@@ -1,0 +1,15 @@
+module type Sink {
+    type Key;
+    extern void put(Key key);
+}
+
+module drain(sink : Sink) {
+    module type Inner { extern void put(sink::Key key); }
+
+    void one(sink::Key key) { sink::put(key); }
+}
+
+module impl = #include "impl";
+module a = drain(impl);
+
+int main() { return 0; }

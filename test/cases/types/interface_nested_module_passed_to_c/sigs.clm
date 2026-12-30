@@ -1,0 +1,6 @@
+module type Inner { type T; }
+
+module type Outer {
+    module inner : Inner;
+    type U;
+}

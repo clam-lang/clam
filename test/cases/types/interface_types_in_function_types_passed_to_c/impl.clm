@@ -1,0 +1,2 @@
+type T = int[4];
+type U = struct {};

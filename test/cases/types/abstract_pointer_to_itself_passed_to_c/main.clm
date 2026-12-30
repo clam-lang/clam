@@ -1,0 +1,5 @@
+module one = #include "one";
+
+extern void f(one::T* t);
+
+int main() { return 0; }
