@@ -827,53 +827,46 @@ let check_functors_of st id =
 
 module Functors = Symbol.Application.Functor_map
 
-(* The Core of the body of each functor that is applied. *)
-let functor_bodies st { module_; typed } applications =
-  let own = Modules.id module_.names in
-  let modules =
-    applications
-    |> List.fold ~init:Ids.empty
-         (fun modules ({ application_id; _ } : Interface.application) ->
-           let { Symbol.Application.module_id; _ } = application_id.functor_ in
-           if Ids.mem module_id modules then modules
-           else
-             let checked =
-               if Module_id.equal module_id own then
-                 let { path; text; _ } = module_.parsed in
-                 Some { file = path; text; types = module_.types; typed }
-               else check_functors_of st module_id
-             in
-             match checked with
-             | Some checked -> Ids.add module_id checked modules
-             | None ->
-                 not_monomorphised st module_.parsed (Not_available module_id);
-                 modules)
-  in
-  let applied =
-    List.map
-      (fun ({ application_id; _ } : Interface.application) ->
-        (application_id.functor_, ()))
-      applications
-    |> List.to_seq |> Functors.of_seq
-  in
-  let is_applied functor_id = Functors.mem functor_id applied in
-  let bodies { file; text; types; typed } =
-    let symbols =
-      Symbol.Supply.create typed.module_id ~next_index:typed.next_index
-    in
-    Lower.functors ~symbols ~interface:types ~file ~text typed ~is_applied
-  in
-  if has_errors st then None
-  else
-    Ids.to_seq modules
-    |> Seq.flat_map (fun (_, checked) -> List.to_seq (bodies checked))
-    |> Functors.of_seq |> Option.some
-
 (* Core is checked after each phase that makes it, so that a mistake is found in
    the one that made it. *)
 let checked_core st subject core =
   if st.options.verify then check_core subject core;
   core
+
+(* Gives the Core of the body of a functor in any module. Another module is only
+   checked once a functor of it is asked for. *)
+let body_of_functor st { module_; typed } =
+  let own = Modules.id module_.names in
+  let checked module_id =
+    if Module_id.equal module_id own then
+      let { path; text; _ } = module_.parsed in
+      Some { file = path; text; types = module_.types; typed }
+    else check_functors_of st module_id
+  in
+  let lowered { file; text; types; typed } =
+    let symbols =
+      Symbol.Supply.create typed.module_id ~next_index:typed.next_index
+    in
+    Lower.functors ~symbols ~interface:types ~file ~text typed
+    |> List.map (fun (functor_id, body) ->
+        (functor_id, Lazy.map (checked_core st Core_check.Functor_body) body))
+    |> List.to_seq |> Functors.of_seq
+  in
+  let bodies = ref Ids.empty in
+  let bodies_in module_id =
+    match Ids.find_opt module_id !bodies with
+    | Some known -> known
+    | None ->
+        let checked = checked module_id in
+        let found =
+          if has_errors st then None else Option.map lowered checked
+        in
+        bodies := Ids.add module_id found !bodies;
+        found
+  in
+  fun (functor_ : Symbol.Application.functor_) ->
+    bodies_in functor_.module_id
+    |> Option.map (fun bodies -> Lazy.force (Functors.find functor_ bodies))
 
 (* What only the code of an application has can be too large too, and so can what
    an abstract type of it is. Both are there once `Mono` has put the arguments
@@ -972,21 +965,6 @@ type generated = {
       (** the code of all applications in the module, if it has any *)
 }
 
-(* The applications in the module, each with the Core of its functor's body. *)
-let applications_with_bodies st checked =
-  let { applications; _ } : resolved = checked.module_ in
-  functor_bodies st checked applications
-  |> Option.map (fun bodies ->
-      let checked_bodies =
-        Functors.map (checked_core st Core_check.Functor_body) bodies
-      in
-      List.map
-        (fun ({ instance_id; application_id; _ } : Interface.application) :
-             Mono.application ->
-          let body = Functors.find application_id.functor_ checked_bodies in
-          { instance_id; body })
-        applications)
-
 (* From a file to the Core that the C is made of, or [None] if there is an
    error. *)
 let generate st path =
@@ -996,7 +974,7 @@ let generate st path =
   in
   if has_errors st then None
   else
-    let { typed; module_ = _ } : checked = checked in
+    let { typed; _ } : checked = checked in
     let symbols =
       Symbol.Supply.create typed.module_id ~next_index:typed.next_index
     in
@@ -1005,45 +983,55 @@ let generate st path =
       Lower.run ~symbols ~interface:types ~file:path ~text typed
       |> checked_core st Module
     in
-    applications_with_bodies st checked
-    |> Option.and_then (fun with_bodies ->
-        match
-          Mono.run (Lower.realized types)
-            ~implementation:(realized_by_implementation st)
-            ~own:(Modules.id names) ~applications:with_bodies core
-        with
-        | Error error ->
-            not_monomorphised st parsed error;
-            None
-        | Ok { program; instances; known_abstract_types } ->
-            let made core =
-              checked_core st Module core |> with_headers_as_written st
-            in
-            let program = made program in
-            let codes =
-              List.map
-                (fun ({ code; _ } : Mono.Instance.t) -> made code)
-                instances
-            in
-            let applied = List.combine applications codes in
-            check_headers_of_instances st parsed applied;
-            check_static_state_of_instances st parsed applied;
-            List.map2
-              (fun application instance -> (path, application, instance))
-              applications instances
-            |> check_sizes_of_instances st;
-            if not (has_errors st) then
-              check_sizes_of_program st parsed ~known_abstract_types program;
-            checked_headers st checked program
-            |> Option.and_then (fun program ->
-                if has_errors st then None
-                else
-                  let instances =
-                    match codes with
-                    | [] -> None
-                    | _ :: _ -> Some (Mono.together path codes)
-                  in
-                  Some { checked; program; instances }))
+    let made =
+      List.map
+        (fun ({ instance_id; _ } : Interface.application) -> instance_id)
+        applications
+    in
+    let body_of = body_of_functor st checked in
+    (* `Mono` stops at the first body with a mistake, so this asks for those of
+       other files as well. *)
+    List.iter
+      (fun ({ application_id; _ } : Interface.application) ->
+        ignore (body_of application_id.functor_))
+      applications;
+    match
+      Mono.run (Lower.realized types)
+        ~implementation:(realized_by_implementation st)
+        ~own:(Modules.id names) ~body_of ~applications:made core
+    with
+    | Error error ->
+        not_monomorphised st parsed error;
+        None
+    | Ok { program; instances; known_abstract_types } ->
+        let checked_as_written core =
+          checked_core st Module core |> with_headers_as_written st
+        in
+        let program = checked_as_written program in
+        let codes =
+          List.map
+            (fun ({ code; _ } : Mono.Instance.t) -> checked_as_written code)
+            instances
+        in
+        let applied = List.combine applications codes in
+        check_headers_of_instances st parsed applied;
+        check_static_state_of_instances st parsed applied;
+        List.map2
+          (fun application instance -> (path, application, instance))
+          applications instances
+        |> check_sizes_of_instances st;
+        if not (has_errors st) then
+          check_sizes_of_program st parsed ~known_abstract_types program;
+        checked_headers st checked program
+        |> Option.and_then (fun program ->
+            if has_errors st then None
+            else
+              let instances =
+                match codes with
+                | [] -> None
+                | _ :: _ -> Some (Mono.together path codes)
+              in
+              Some { checked; program; instances })
 
 let check options path =
   start options ~compiled:path @@ fun st ->

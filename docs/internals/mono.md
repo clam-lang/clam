@@ -423,7 +423,7 @@ bool a::holds(Cell* c, int k) {
 ```
 
 - The code of all the applications in `main.clm` is put together (`Mono.together`), and becomes a second C file, `main.functors.c` ([build.md](build.md)). `clamc --emit-core` prints it after the Core of `main`.
-- The body of a functor is lowered once, however many applications there are.
+- `Mono.run` asks for the body of a functor when it comes to an application of it (`body_of`). The driver then checks the file of the functor, and lowers that one body. It is lowered once, however many applications there are.
 - A variable that has no name in the source, as the array of `char[] name = { 'a', 'b' };`, gets a symbol for each application, as `checks` below does.
 - An application is code of the module that writes it, also if nothing uses it. Whoever uses `a::holds` through `main` has an import of it.
 - `Core_check` looks at the Core of steps 2 and 3. In step 2 it is told that this is a `Functor_body`, in which an `elem::Key` is a value. The other is a `Module`, and there it is an error if anything of a parameter or of the body of a functor is left, also behind a pointer.

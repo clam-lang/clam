@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module f(elem : Any) {
+    int wrong() { return one_missing; }
+}

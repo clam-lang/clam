@@ -125,12 +125,6 @@ type error = Lookup.error =
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)
 
-type application = {
-  instance_id : Symbol.Instance_id.t;
-      (** which one of the [applications] in {!Realized.t} it is *)
-  body : Core.t;  (** of the functor, as `Lower.functors` gives it *)
-}
-
 type monomorphised = {
   program : Core.t;  (** what is written in the module *)
   instances : Instance.t list;
@@ -145,14 +139,15 @@ val run :
   Realized.t ->
   implementation:(Symbol.Module_id.t -> Realized.t option) ->
   own:Symbol.Module_id.t ->
-  applications:application list ->
+  body_of:(Symbol.Application.functor_ -> Core.t option) ->
+  applications:Symbol.Instance_id.t list ->
   Core.t ->
   (monomorphised, error) result
-(** [run realized ~implementation ~own ~applications core] is the module [core],
-    whose id is [own], and the code of each of the [applications] in it, with
-    what each thing in [realized] stands for in its place, wherever one is used:
-    in types, in calls and in what variables start as. [realized] is from the
-    module and the interfaces that it sees.
+(** [run realized ~implementation ~own ~body_of ~applications core] is the
+    module [core], whose id is [own], and the code of each of the [applications]
+    in it, with what each thing in [realized] stands for in its place, wherever
+    one is used: in types, in calls and in what variables start as. [realized]
+    is from the module and the interfaces that it sees.
 
     - The [adts] are the structs that the module uses, and those inside them.
       One that stands for another is not among them, and neither is one that
@@ -175,7 +170,12 @@ val run :
     [implementation] gives the same for the `.clm` of another module, or [None]
     if there is no answer. It is called at most once for each module, and only
     if a name leads there. Every name of [own] is followed, also one that [core]
-    does not use. *)
+    does not use.
+
+    [applications] are the modules that applications in [own] make, by which one
+    of the [applications] in [realized] each is. [body_of] gives the body of a
+    functor as `Lower.functors` does, or [None] if its file has errors or is not
+    there. *)
 
 val together : Path.t -> Core.t list -> Core.t
 (** [together file instances] is all of [instances] as one module, for one C

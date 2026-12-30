@@ -658,10 +658,10 @@ let functor_body () =
   let { Front_end.interface; typed } = Front_end.check functor_source in
   match
     Lower.functors ~symbols:(Front_end.symbols typed) ~interface
-      ~file:(Path.of_string "main.clm") ~text:functor_source typed
-      ~is_applied:(fun _ -> true)
+      ~file:(Path.of_string "main.clm")
+      ~text:functor_source typed
   with
-  | [ (_, body) ] -> body
+  | [ (_, body) ] -> Lazy.force body
   | _ -> failwith "a source with one functor"
 
 let%expect_test "the body of a functor is not a module" =
