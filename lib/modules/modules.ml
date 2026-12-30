@@ -559,10 +559,14 @@ let argument_module path st =
 (* Compares the arguments with the module types of the parameters, one after the
    other, as in
 
-     module pair(a : Ord, b : { module order = a; type Key; }) { }
+     module type Holds {
+         module order : Ord;
+         module type In { module o = order; }
+     }
+     module pair(a : Holds, b : a::In) { }
 
-   where the `order` of the second has to be the first. It gives [None] if
-   something has been reported. *)
+   where the `o` of the second has to be the `order` of the first. It gives
+   [None] if something has been reported. *)
 let matched_arguments takes paths st =
   let match_one (matched, st) (taken, path) =
     let entry, st = argument_module path st in
@@ -805,27 +809,53 @@ let ascribe decl ~name ~at base implementation st =
      module a = keep(shape);                              a::inner::area
 
    So `inner` is a module of its own. A name for `inner` is an alias of it. *)
-let name_parameter decl expr (entry, st) =
-  match
-    ( entry,
-      st.owner,
-      declared_name (Module_decl.name decl),
-      module_expr_span expr )
-  with
+let name_parameter decl ~name ~at parameter st =
+  let { id; next_index; _ } = st.module_ in
+  let owner = Symbol.Owner.inside st.owner name in
+  let ({ instance = result; next_index } : Instance.made) =
+    Instance.of_parameter parameter ~id ~owner ~next_index
+  in
+  ( Known (Plain result),
+    { st with module_ = { st.module_ with next_index } }
+    |> write_down decl (Named_parameter { parameter; result; at }) )
+
+let type_names module_ =
+  entities module_
+  |> List.filter_map (fun ({ symbol; kind; _ } : entity) ->
+      match kind with
+      | Type -> Some (Symbol.name symbol)
+      | Function | Variable | Constant -> None)
+
+(* `deep::T` for a type in a module that [module_] declares, if it has any. *)
+let type_inside module_ =
+  pair_with module_ module_
+  |> List.find_map (fun ({ path; declared; _ } : paired) ->
+      match (path, type_names declared) with
+      | [], _ | _, [] -> None
+      | _ :: _, name :: _ -> Some (String.concat "::" (path @ [ name ])))
+
+(* A module type says which module an alias in it is, and the argument is not
+   known. *)
+let alias_in_module_type path ~name ~at parameter st =
+  let diagnostic =
+    alias_of_parameter ~name ~parameter:(path_text path)
+      ~types:(type_names parameter) ~type_inside:(type_inside parameter) at
+  in
+  (Unknown, report diagnostic st)
+
+(* What `module name = path;` declares, where [entry] is what [path] stands for.
+   It is an alias, but for a module of a parameter. *)
+let bound_to_path decl path (entry, st) =
+  match (entry, declared_name (Module_decl.name decl), span path) with
   | ( Known
-        (Plain
-           ({ bodies = Instance { owner = Parameter _; _ }; _ } as parameter)),
-      Functor _,
+        (Plain ({ bodies = Instance { owner = Parameter _; _ }; _ } as module_)),
       Some (name, _),
-      Some at ) ->
-      let { id; next_index; _ } = st.module_ in
-      let owner = Symbol.Owner.inside st.owner name in
-      let ({ instance = result; next_index } : Instance.made) =
-        Instance.of_parameter parameter ~id ~owner ~next_index
-      in
-      ( Known (Plain result),
-        { st with module_ = { st.module_ with next_index } }
-        |> write_down decl (Named_parameter { parameter; result; at }) )
+      Some at ) -> (
+      match st.owner with
+      | Functor _ -> name_parameter decl ~name ~at module_ st
+      | Module_type -> alias_in_module_type path ~name ~at module_ st
+      | File | Module _ | Parameter _ | Application _ ->
+          failwith "a parameter that is named outside its functor")
   | _ -> (entry, st)
 
 (* A module that is only declared, by its module type. *)
@@ -1228,8 +1258,12 @@ and module_ include_ decl st =
         bound include_ decl expr st |> without_functor expr
       in
       ascribed decl expr base implementation st
-  | None, Some (Module_bound expr) ->
-      bound include_ decl expr st |> name_parameter decl expr
+  | None, Some (Module_bound (Me_path node as expr)) ->
+      let declared = bound include_ decl expr st in
+      Me_path.path node
+      |> Option.fold ~none:declared ~some:(fun path ->
+          bound_to_path decl path declared)
+  | None, Some (Module_bound expr) -> bound include_ decl expr st
   | Some ascription, Some Module_declared -> (
       let base, st =
         module_type include_ (Module_ascription.module_type ascription) st

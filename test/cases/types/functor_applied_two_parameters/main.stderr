@@ -3,10 +3,19 @@ error: `Point` is not defined as in the module type
  17 │  module a = draw(p);
     │                  ^ has another definition
     = note: `y` is `int` in the module type, and `long` in the module
-error: module `inner` is not the one in the module type
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:19:19
+ 19 │  module bad = pair(p, hq);
+    │                    ^ has another definition
+    = note: `y` is `int` in the module type, and `long` in the module
+error: `inner::Point` does not have the type that the module type gives it
     ┌─ main.clm:19:22
  19 │  module bad = pair(p, hq);
-    │                       ^^ has another one
+    │                       ^^ expected `p::Point`, found `q::Point`
+error: `inner::norm` does not have the type that the module type gives it
+    ┌─ main.clm:19:22
+ 19 │  module bad = pair(p, hq);
+    │                       ^^ expected `int(p::Point)`, found `int(q::Point)`
 error: module does not have everything that its module type declares
     ┌─ main.clm:20:23
  20 │  module bad2 = pair(q, q);

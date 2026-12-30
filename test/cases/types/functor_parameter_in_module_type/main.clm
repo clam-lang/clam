@@ -1,0 +1,37 @@
+// A module type that a parameter has can say which module is in it: the one of
+// the argument.
+module x = #include "x";
+module h = #include "h";
+module g = #include "g";
+module other = #include "other";
+
+module type Any { type Key; }
+
+module type Holds {
+    module order : Any;
+    module type In { module o = order; }
+}
+
+module pair(e : Holds, b : e::In) {
+    module k : e::In = b;
+    module again = k::o;
+
+    module type Has { module n : e::In; }
+
+    e::order::Key* same(b::o::Key* key) { return key; }
+}
+
+module fine = pair(h, g);
+
+int* same(int* key) { return fine::same(key); }
+
+module of_type : fine::Has = #include "has";
+module inside = of_type::n::o;
+
+int in_argument() { return inside::secret(); }
+
+module wrong = pair(h, other);
+
+int not_declared() { return fine::again::secret(); }
+
+int main() { return 0; }

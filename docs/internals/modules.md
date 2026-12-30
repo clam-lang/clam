@@ -528,6 +528,19 @@ If `order` were `elem` itself, `Instance.apply` would put `int_ord` in its place
 - `again` is a name for `order`, which is a module of the body. So it is an alias, and `a::again` is `a::order`.
 - `Interface` lets each type of `order` stand for the one of `elem`, and gives the functions and variables the same types. From there on `order` is as any module with a module type: `Mono` finds that `order::compare` is `elem::compare`.
 
+In a module type, `module order = elem;` is an error (`alias_in_module_type`). A module type that a parameter has can still have an alias in it:
+
+```c
+module type Any { type Key; }
+module type Holds {
+    module order : Any;
+    module type In { module o = order; }
+}
+module pair(e : Holds, b : e::In) { }
+```
+
+The `o` of `b` has to be the `order` that is given for `e`. So `matched_arguments` compares each argument with those before it in the place of their parameters.
+
 ## A functor has a name among the modules, and is no module
 
 A name for a module is `Plain` or a `Functor`. It can get another name with `module pick = cell;`, and be brought in by a `using`. A path cannot go through it, as each application will have a `checks` of its own:

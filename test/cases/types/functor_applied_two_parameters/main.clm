@@ -10,7 +10,7 @@ module draw(shape : S) {
     type L = shape::Point*;
     shape::Point origin = {};
 }
-module pair(a : S, b : { module inner = a; }) {
+module pair(a : S, b : { module inner : S<Point = a::Point>; }) {
     module x = b::inner;
     type P = b::inner::Point;
 }

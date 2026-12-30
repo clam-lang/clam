@@ -1,0 +1,48 @@
+module type Any {
+    type Key;
+    type Point = struct { int x; };
+    int f(Key* key);
+}
+
+module type Function { int f(); }
+
+module type Holds { module inner : Any; }
+
+module of_parameter(elem : Any, function : Function) {
+    module type InType { module order = elem; }
+
+    module type NoTypes { module order = function; }
+
+    module type Fine {
+        module order : Any<Key = elem::Key, Point = elem::Point>;
+    }
+
+    module second = elem;
+
+    module type OfBody { module order = second; }
+}
+
+module of_module_in_one(elem : Holds) {
+    module type InType { module order = elem::inner; }
+
+    using elem::inner;
+
+    module type ByUsing { module order = inner; }
+
+    module second = elem;
+
+    module type OfBody { module order = second::inner; }
+}
+
+module later(elem : Any, other : { module order = elem; }) {}
+
+module later_in_one(elem : Holds, other : { module order = elem::inner; }) {}
+
+module later_fine(
+    elem : Any,
+    other : { module order : Any<Key = elem::Key>; }
+) {
+    int f(elem::Key* key) { return other::order::f(key); }
+}
+
+int main() { return 0; }
