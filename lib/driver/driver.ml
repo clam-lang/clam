@@ -74,6 +74,7 @@ type state = {
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable implementations : declared Ids.t;
       (** the `.clm` of each module that was asked for behind its `.clmi` *)
+  mutable module_types : Interface.t;  (** those of all [interfaces] together *)
   mutable trees : file list;  (** those of the modules read so far *)
   mutable applications_read : (Path.t * Interface.application) list;
       (** those in every file read so far, by the file. The last one is first.
@@ -86,16 +87,17 @@ type state = {
 (* The only one so far. *)
 let target = Target.host
 
-(* The types of all that was read so far, for the module [by].
-
-   [by] itself can be among those read, as it is when it has a `.clmi`. It is
-   left out, as what it declares is read again to find the errors in it. *)
-let included_types st ~by =
-  Ids.fold
-    (fun _ (interface : interface) types ->
-      Interface.union interface.types types)
-    (Ids.remove by st.interfaces)
+(* The types of all that was read so far. For the `.clm` of a module that has a
+   `.clmi`, those of the `.clmi` are among them. *)
+let types_read st =
+  Interface.union st.module_types
     (Interface.union (C_headers.types st.headers) (Interface.prelude target))
+
+(* Each module adds its own types to those that are there. Joining the types of
+   all modules again for each file would be quadratic. *)
+let add_interface st id (interface : interface) =
+  st.interfaces <- Ids.add id interface st.interfaces;
+  st.module_types <- Interface.union interface.types st.module_types
 
 (* The text that the editor has for a file, if it is open there. *)
 let open_text st path =
@@ -332,7 +334,7 @@ and read_interface st ~including id path =
     | Implementation ->
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
-  let known_by_others = included_types st ~by:id in
+  let known_by_others = types_read st in
   let ( { Interface.own = types; included; externs; applications },
         type_diagnostics ) =
     Interface.read target names (origin_of path) ~declared:Interface.empty
@@ -351,7 +353,7 @@ and read_interface st ~including id path =
   let interface : interface =
     { names; types; externs = Externs.seen sources }
   in
-  st.interfaces <- Ids.add id interface st.interfaces;
+  add_interface st id interface;
   interface
 
 (* The interface of the module that is compiled, if it has a `.clmi`. *)
@@ -392,7 +394,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
       ~some:(fun (i : interface) -> i.types)
       interface
   in
-  let known_by_others = included_types st ~by:id in
+  let known_by_others = types_read st in
   let { Interface.own; included; applications; externs }, type_diagnostics =
     Interface.read target names Implementation ~declared
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
@@ -401,9 +403,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
   let types = Interface.union own included in
   let sources = extern_sources st ~interface ~own:externs parsed in
   let extern_diagnostics =
-    Externs.check ~known:types
-      ~known_by_others:(Interface.union declared known_by_others)
-      sources
+    Externs.check ~known:types ~known_by_others sources
   in
   {
     parsed;
@@ -426,8 +426,7 @@ let resolve_module st path =
   let uses, use_diagnostics = Resolve.run names parsed.file in
   (* Kept so that this file is not read again for a module that includes it, as
      what is found in its functions would be lost. *)
-  if Option.is_none interface then
-    st.interfaces <- Ids.add id { names; types; externs } st.interfaces;
+  if Option.is_none interface then add_interface st id { names; types; externs };
   {
     parsed;
     names;
@@ -480,6 +479,7 @@ let with_state (options : options) ~open_files ~compiled f =
       read = [];
       interfaces = Ids.empty;
       implementations = Ids.empty;
+      module_types = Interface.empty;
       trees = [];
       applications_read = [];
       cycle_of_root = None;
@@ -528,7 +528,7 @@ let analyse_implementation st path =
 
 let analyse_interface st path =
   let id = id_of st path in
-  let ({ types; _ } : interface) = read_interface st ~including:[] id path in
+  let (_ : interface) = read_interface st ~including:[] id path in
   match st.trees with
   | [] -> failwith "an interface that was read has no tree"
   | root :: _ ->
@@ -537,7 +537,7 @@ let analyse_interface st path =
         files = st.trees;
         diagnostics = diagnostics_of st path;
         uses = Resolve.empty;
-        types = Interface.union types (included_types st ~by:id);
+        types = types_read st;
         functions = [];
         header_places = C_headers.places st.headers;
       }
@@ -775,8 +775,7 @@ let implementation_with_functors st id =
     Module_id.equal id (Modules.id file.names) && file.origin = Implementation
   in
   match (List.find_opt is_it st.trees, Ids.find_opt id st.interfaces) with
-  | Some file, Some { types; _ } ->
-      Some (file, Interface.union types (included_types st ~by:id))
+  | Some file, Some _ -> Some (file, types_read st)
   | None, Some _ ->
       implementation_behind st id
       |> Option.map (fun ({ parsed; names; types; _ } : declared) ->
