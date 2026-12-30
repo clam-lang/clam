@@ -7,7 +7,7 @@
    as other work on the machine only ever makes one slower.
 
    With `--json` it prints what was measured of both on one line, for the
-   history that `.github/workflows/benchmarks.yml` keeps:
+   history in https://github.com/clam-lang/perf:
 
      { "benchmarks_changed": false, "base": [ ... ], "head": [ ... ] }
 
