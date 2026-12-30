@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module type C {
+    module make(elem : Any) : { module again(other : Any) : Any; };
+}
