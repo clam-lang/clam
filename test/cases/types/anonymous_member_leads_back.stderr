@@ -1,0 +1,19 @@
+error: recursive type has infinite size
+    ┌─ anonymous_member_leads_back.clm:1:36
+  1 │  type Node = struct { struct { Node next; }; int size; };
+    │                                     ^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: recursive type has infinite size
+    ┌─ anonymous_member_leads_back.clm:3:40
+  3 │      struct { int count; union { Choice inner; long id; }; };
+    │                                         ^^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: recursive type has infinite size
+    ┌─ anonymous_member_leads_back.clm:6:41
+  6 │  type Second = struct { union { First[2] firsts; int other; }; };
+    │                                          ^^^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: no member `missing` on type `Node`
+    ┌─ anonymous_member_leads_back.clm:12:21
+ 12 │      Node wrong = { .missing = 1 };
+    │                      ^^^^^^^ unknown member

@@ -22,9 +22,9 @@ error: case of an enum union without a name
     │      ^^^^^^^^^^^^^^^^^^ missing a name
     = note: a value is made with the name of its case: `{ .name = ... }`
 error: recursive type has infinite size
-    ┌─ anonymous_members.clm:13:24
+    ┌─ anonymous_members.clm:13:40
  13 │  type Itself = struct { struct { Itself i; }; };
-    │                         ^^^^^^^^^^^^^^^^^^^^^ recursive without indirection
+    │                                         ^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: missing member in initializer of `Event`
     ┌─ anonymous_members.clm:17:14
