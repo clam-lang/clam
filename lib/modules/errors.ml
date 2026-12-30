@@ -367,3 +367,26 @@ let tag_in_using name span ~module_name kind =
              pp_tag_kind kind module_name name);
       ]
     "cannot bring a tag into scope with `using`"
+
+let alias_of_parameter ~name ~parameter ~types ~type_inside span =
+  let given ty = Format.asprintf "%s = %s::%s" ty parameter ty in
+  let refinement =
+    match types with
+    | [] -> ""
+    | _ :: _ ->
+        Format.asprintf "<%s>" (String.concat ", " (List.map given types))
+  in
+  let help =
+    match type_inside with
+    | None ->
+        Format.asprintf
+          "write `module %s : S%s;`, where `S` is the module type of `%s`" name
+          refinement parameter
+    | Some inside ->
+        Format.asprintf
+          "give `%s` a module type whose types are those of `%s`, such as \
+           `%s::%s`"
+          name parameter parameter inside
+  in
+  Diagnostic.error span ~label:"another module in each application"
+    ~notes:[ Help help ] "cannot alias a functor parameter in a module type"

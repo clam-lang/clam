@@ -1098,6 +1098,51 @@ The argument of `y` is `a::order`, which is not the module `int_ord`. So `y::Cel
 
 This is OCaml's rule. For a functor argument `E`, `module Order = E` makes a module with the signature and the types of `E`, and `A.Order.secret` is an unbound value. The alternative was to keep the alias and report it as an error, so that one has to write `module order : Ord<Key = elem::Key> = elem;`. That says the same with more to write, and has to list every type.
 
+#### A module type has no alias of a parameter
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted(elem : Ord) {
+    module type Ordered {
+        module order = elem;                       // error: cannot alias a functor parameter in a module type
+    }
+}
+
+module map(elem : Ord, table : { module order = elem; }) {}    // error: the same
+```
+
+In a module type, `module order = shape;` says that `order` has to be the very module `shape`. For a parameter, that would be the argument, and the body knows only what `Ord` says of it. It can't be a new module either, as in a body: then nothing that exists could be it. So one writes what `order` has to have, with the types of the parameter:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted(elem : Ord) {
+    module type Ordered {
+        module order : Ord<Key = elem::Key>;       // fine
+    }
+}
+
+module map(elem : Ord, table : { module order : Ord<Key = elem::Key>; }) {
+    int compare(elem::Key a, elem::Key b) {
+        return table::order::compare(a, b);        // takes an `elem::Key`
+    }
+}
+```
+
+`order` can then be any module with that `Key`, and not only the argument. The compiler suggests this form.
+
+- The same holds for a module in a parameter, as in `module order = elem::inner;`.
+- After `module second = elem;` in the body, a module type in the body can have `module order = second;`. `second` is a module of the body, and known there.
+
+OCaml rejects and accepts the same: "Functor arguments ..., such as E, cannot be aliased". The alternative was to accept the alias, so that `table` must have the very module that is given for `elem`. That can be useful, but what `map` can use of `order` would still be only what `Ord` says.
+
 #### An application is given a name
 
 ```c

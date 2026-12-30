@@ -1,0 +1,30 @@
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased.clm:12:41
+ 12 │      module type InType { module order = elem; }
+    │                                          ^^^^ another module in each application
+    = help: write `module order : S<Key = elem::Key, Point = elem::Point>;`, where `S` is the module type of `elem`
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased.clm:14:42
+ 14 │      module type NoTypes { module order = function; }
+    │                                           ^^^^^^^^ another module in each application
+    = help: write `module order : S;`, where `S` is the module type of `function`
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased.clm:26:41
+ 26 │      module type InType { module order = elem::inner; }
+    │                                          ^^^^^^^^^^^ another module in each application
+    = help: write `module order : S<Key = elem::inner::Key, Point = elem::inner::Point>;`, where `S` is the module type of `elem::inner`
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased.clm:30:42
+ 30 │      module type ByUsing { module order = inner; }
+    │                                           ^^^^^ another module in each application
+    = help: write `module order : S<Key = inner::Key, Point = inner::Point>;`, where `S` is the module type of `inner`
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased.clm:37:51
+ 37 │  module later(elem : Any, other : { module order = elem; }) {}
+    │                                                    ^^^^ another module in each application
+    = help: write `module order : S<Key = elem::Key, Point = elem::Point>;`, where `S` is the module type of `elem`
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased.clm:39:60
+ 39 │  module later_in_one(elem : Holds, other : { module order = elem::inner; }) {}
+    │                                                             ^^^^^^^^^^^ another module in each application
+    = help: write `module order : S<Key = elem::inner::Key, Point = elem::inner::Point>;`, where `S` is the module type of `elem::inner`

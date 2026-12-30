@@ -604,3 +604,29 @@ val applied_in_own_body : string -> Source.Span.t -> Diagnostic.t
 
     error: functor `nest` is applied in its own body
     v} *)
+
+val alias_of_parameter :
+  name:string ->
+  parameter:string ->
+  types:string list ->
+  type_inside:string option ->
+  Source.Span.t ->
+  Diagnostic.t
+(** [alias_of_parameter ~name ~parameter ~types ~type_inside span] is for a
+    [name] in a module type that is bound to [parameter], the path of a
+    parameter of a functor or of a module in one, whose module type has the
+    [types].
+
+    {v
+    module cell(elem : Ord) {
+        module type Ordered { module order = elem; }
+    }
+
+    error: cannot alias a functor parameter in a module type
+        = help: write `module order : S<Key = elem::Key>;`, where `S` is the
+          module type of `elem`
+    v}
+
+    `S<...>` can't give a type that is in a module of [parameter]. If there is
+    one, [type_inside] is its path from there, as `deep::T`, and the help says
+    to write a module type with it. *)

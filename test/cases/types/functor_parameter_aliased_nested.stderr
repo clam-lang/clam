@@ -1,0 +1,5 @@
+error: cannot alias a functor parameter in a module type
+    ┌─ functor_parameter_aliased_nested.clm:6:39
+  6 │      module type Same { module order = elem; }
+    │                                        ^^^^ another module in each application
+    = help: give `order` a module type whose types are those of `elem`, such as `elem::deep::T`

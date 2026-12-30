@@ -1,0 +1,16 @@
+module type Inner { type T; }
+
+module type OnlyDeep { module deep : Inner; }
+
+module bad(elem : OnlyDeep) {
+    module type Same { module order = elem; }
+}
+
+module f(
+    elem : OnlyDeep,
+    other : { module order : { module deep : Inner<T = elem::deep::T>; }; }
+) {
+    elem::deep::T* same(other::order::deep::T* t) { return t; }
+}
+
+int main() { return 0; }

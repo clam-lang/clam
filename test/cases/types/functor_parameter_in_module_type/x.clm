@@ -1,0 +1,6 @@
+type Key = int;
+type Point = struct { int x; };
+type Color = enum { RED, BLUE };
+type Id = int;
+int f(Key* k) { return *k; }
+int secret() { return 7; }

@@ -1,0 +1,8 @@
+error: module `o` is not the one in the module type
+    ┌─ main.clm:33:24
+ 33 │  module wrong = pair(h, other);
+    │                         ^^^^^ has another one
+error: cannot find `secret` in module `again`
+    ┌─ main.clm:35:42
+ 35 │  int not_declared() { return fine::again::secret(); }
+    │                                           ^^^^^^ not found in `again`
