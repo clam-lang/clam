@@ -1,0 +1,69 @@
+// The `inner` of `s`, `s2` and `s3` has to be `t`. It is `one` in each of these
+// functors, wherever `t` is defined and whichever way it is reached.
+module stdio = #include "<stdio.h>";
+module one = #include "one";
+module users = #include "users";
+
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module type R {
+    module t : Shape;
+    module s : { module inner = t; };
+    module s2 : { module inner = t; };
+    module s3 : { module inner = t; };
+    int sum();
+}
+
+module below(e : Shape) : R {
+    module s = users;
+    module s2 = s;
+    module local = s2;
+    module s3 = local;
+    module t = one;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module above(e : Shape) : R {
+    module t = one;
+    module s = users;
+    module s2 = users;
+    module s3 = s;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module with_module_type(e : Shape) : R {
+    module t = one;
+    module type Holds { module inner = t; }
+    module s : Holds = users;
+    module s2 = s;
+    module s3 = users;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module a = below(one);
+module b = above(one);
+module c = with_module_type(one);
+
+int main() {
+    stdio::printf(c"%d %d %d\n", a::sum(), b::sum(), c::sum());
+    return a::s3::inner::read(a::t::make()) == 3 ? 0 : 1;
+}

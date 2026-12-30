@@ -1,0 +1,37 @@
+// What `t` is in one body says nothing of the `t` of another, whose modules have to
+// be of one another there.
+module one = #include "one";
+module two = #include "two";
+module users = #include "users";
+module users2 = #include "users2";
+
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module type R {
+    module t : Shape;
+    module s : { module inner = t; };
+}
+
+module f(e : Shape) : R {
+    module t = one;
+    module s = users;
+}
+
+module g(e : Shape) : R {
+    module s = users2;
+    module t = two;
+}
+
+module a = g(one);
+module b = f(one);
+
+int main() {
+    return a::s::inner::read(a::t::make()) == 4
+            && b::s::inner::read(b::t::make()) == 3
+        ? 0
+        : 1;
+}

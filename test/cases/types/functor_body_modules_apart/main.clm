@@ -1,0 +1,42 @@
+// What `t` is in the body of a functor says nothing of the `t` of the file or of
+// another functor. The `inner` of `users` is `one`, and the one of `users2` is `two`.
+module one = #include "one";
+module two = #include "two";
+module users = #include "users";
+module users2 = #include "users2";
+
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module type R {
+    module t : Shape;
+    module s : { module inner = t; };
+}
+
+module right(e : Shape) : R {
+    module t = one;
+    module s = users;
+}
+
+module t : Shape = two;
+module s : { module inner = t; } = users;
+
+module below_the_file(e : Shape) : R {
+    module t = one;
+    module s = users2;
+}
+
+module below_a_functor(e : Shape) : R {
+    module t = two;
+    module s = users;
+}
+
+module through_aliases(e : Shape) : R {
+    module x = two;
+    module t = x;
+    module y = users;
+    module s = y;
+}
