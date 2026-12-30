@@ -1,0 +1,10 @@
+// Only `s` is wrong. In the first reading `u` is `two`, and `q` is wrong too. Once
+// `s` is what the interface declares, `u` is `t`, and that is `one`.
+module one = #include "one";
+module users = #include "users";
+module users2 = #include "users2";
+
+module s = users2;
+module q = users;
+module u = s::inner;
+module t = one;

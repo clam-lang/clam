@@ -50,13 +50,18 @@ type comparison = {
     could tell when it came to it. A definition below can show that it has not.
 *)
 
+type wrong = { comparison : comparison; diagnostics : Diagnostic.t list }
 (** What is reported of a definition that is wrong. That is nothing if it only
     depends on another one. *)
+
 type wrong_definition =
-  | Found_once of { defined_as : t; diagnostics : Diagnostic.t list }
+  | Found_once of wrong
       (** by the last reading, which can have found others that it is wrong
           because of *)
-  | Confirmed of Diagnostic.t list
+  | Found_again of wrong
+      (** by this reading, as the same module. It is taken for wrong until the
+          end of the reading. *)
+  | Confirmed of Diagnostic.t list  (** in every reading from now on *)
 
 type wrong_definitions = wrong_definition Names.t
 (** The modules that the interface declares and that this file does not define
@@ -1034,28 +1039,27 @@ let found_again ~declared earlier now =
   in
   List.equal is_same (pair_with declared earlier) (pair_with declared now)
 
-(* What earlier readings found wrong in the definition of [name] as [entry]. It is
-   forgotten if the module is another one now:
+(* What earlier readings found wrong in the definition of [name]. It is forgotten
+   if the module is another one now:
 
      module s = users;       wrong, and so what the interface declares from now on
      module s2 = s;          was `users` too, and is that one now *)
-let confirm_wrong name ~declared_as entry st =
-  let confirmed =
-    match (Names.find_opt name st.wrong_definitions, declared_as, entry) with
-    | Some (Confirmed diagnostics), _, _ -> Some diagnostics
-    | ( Some (Found_once { defined_as; diagnostics }),
-        Known (Plain declared),
-        Known now )
-      when found_again ~declared defined_as now ->
-        Some diagnostics
-    | (Some (Found_once _) | None), _, _ -> None
+let known_to_be_wrong name comparison st =
+  let set wrong_definition =
+    let wrong_definitions =
+      Names.update name (fun _ -> wrong_definition) st.wrong_definitions
+    in
+    { st with wrong_definitions }
   in
-  let wrong_definitions =
-    Names.update name
-      (fun _ -> Option.map (fun diagnostics -> Confirmed diagnostics) confirmed)
-      st.wrong_definitions
-  in
-  (confirmed, { st with wrong_definitions })
+  match (Names.find_opt name st.wrong_definitions, comparison) with
+  | None, _ -> (None, st)
+  | Some (Confirmed diagnostics), _ -> (Some diagnostics, st)
+  | Some (Found_once { comparison = earlier; diagnostics }), Some comparison
+    when found_again ~declared:comparison.module_type earlier.implementation
+           comparison.implementation ->
+      (Some diagnostics, set (Some (Found_again { comparison; diagnostics })))
+  | Some (Found_once _), _ -> (None, set None)
+  | Some (Found_again _), _ -> failwith "a module that is defined twice"
 
 (* Whether [implementation] leads back to [declared], as each does in
 
@@ -1107,17 +1111,31 @@ let remember_wrong name diagnostics st =
    After a mistake they stay what the interface declares, so that their uses are
    not reported too. *)
 let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
-  let known_to_be_wrong, st =
-    confirm_wrong name ~declared_as:awaited.declared_as entry st
+  let comparison =
+    match (awaited.declared_as, entry, at) with
+    | Known (Plain module_type), Known implementation, Some at ->
+        Some
+          {
+            module_type;
+            implementation;
+            at;
+            asked_by = Module_type;
+            defines = Some definition;
+            before = [];
+          }
+    | _ -> None
   in
+  let known_to_be_wrong, st = known_to_be_wrong name comparison st in
   let leave_wrong diagnostics =
     List.fold
       ~init:(leave_undefined name awaited ~found:(Some entry) st)
       (Fun.flip report) diagnostics
   in
-  match (known_to_be_wrong, awaited.declared_as, entry, at) with
-  | Some diagnostics, _, _, _ -> leave_wrong diagnostics
-  | None, Known (Plain declared), Known implementation, Some at -> (
+  match (known_to_be_wrong, comparison) with
+  | Some diagnostics, _ -> leave_wrong diagnostics
+  | None, None -> leave_wrong []
+  | None, Some ({ module_type = declared; implementation; at; _ } as comparison)
+    -> (
       let definitions =
         Name_matching.define ~declared ~implementation st.definitions
       in
@@ -1145,17 +1163,8 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
               { st with definitions }
               |> bind_awaited name
                    { declared_as = Known (Plain implementation); aliases }
-              |> compare_again
-                   {
-                     module_type = declared;
-                     implementation;
-                     at;
-                     asked_by = Module_type;
-                     defines = Some definition;
-                     before = [];
-                   }
+              |> compare_again comparison
           | unmatched -> leave_wrong unmatched))
-  | None, _, _, _ -> leave_wrong []
 
 (* Takes [entry], what the file declares for a functor of the interface. A functor
    with a body has been compared with that. From here on, the name and its aliases
@@ -1293,11 +1302,8 @@ let compare_with_definitions st =
   | (_ :: _ as wrong), _ | [], (_ :: _ as wrong) ->
       Found_wrong
         (List.fold ~init:st.wrong_definitions
-           (fun found
-                { name; comparison = { implementation; _ }; diagnostics; _ } ->
-             Names.add name
-               (Found_once { defined_as = implementation; diagnostics })
-               found)
+           (fun found ({ name; comparison; diagnostics } : suspect) ->
+             Names.add name (Found_once { comparison; diagnostics }) found)
            wrong)
   | [], [] ->
       let finish st (comparison, outcome) =
@@ -1309,6 +1315,74 @@ let compare_with_definitions st =
         | Depends_on_awaited -> st
       in
       All_right (List.fold ~init:{ st with comparisons = [] } finish compared)
+
+(* Whether the definition of [name] is known to be right with all others as they
+   are now. *)
+let is_right_now name ({ module_type; implementation; _ } as comparison)
+    { definitions; _ } =
+  let definitions =
+    Name_matching.define ~declared:module_type ~implementation definitions
+  in
+  match
+    find_defined_as_itself definitions name ~declared:module_type
+      ~implementation
+  with
+  | Some _ -> false
+  | None -> (
+      match compare_again_with definitions comparison with
+      | Right -> true
+      | Wrong _ | Depends_on_awaited -> false)
+
+type found_again =
+  | All_confirmed of state
+  | Some_right of wrong_definitions  (** without those that are right now *)
+
+(* Looks at those that this reading has [Found_again]. What one is compared with
+   can be another module than in the last reading:
+
+     lib.clmi    module t : Shape;
+                 module u : Shape;
+                 module s : { module inner = t; };
+                 module q : { module inner = u; };
+     lib.clm     module s = other;       wrong
+                 module q = users;       its `inner` is `shape`
+                 module u = s::inner;    was the one of `other`, and is `t` now
+                 module t = shape;
+
+   `q` was wrong only because of `s`, and is right now. The first in the file
+   stays wrong in any case, so that the readings come to an end. *)
+let look_at_found_again st =
+  let found_again =
+    Names.bindings st.wrong_definitions
+    |> List.filter_map (fun (name, wrong_definition) ->
+        match wrong_definition with
+        | Found_again wrong -> Some (name, wrong)
+        | Confirmed _ -> None
+        | Found_once _ -> failwith "a wrong definition that was not looked at")
+    |> List.sort (fun (_, (a : wrong)) (_, (b : wrong)) ->
+        Int.compare a.comparison.at.start b.comparison.at.start)
+  in
+  let is_right (name, ({ comparison; _ } : wrong)) =
+    is_right_now name comparison st
+  in
+  let right =
+    match found_again with
+    | [] -> []
+    | _ :: others -> List.filter is_right others
+  in
+  let confirm definitions (name, ({ diagnostics; _ } : wrong)) =
+    Names.add name (Confirmed diagnostics) definitions
+  in
+  let wrong_definitions =
+    List.fold ~init:st.wrong_definitions confirm found_again
+  in
+  match right with
+  | [] -> All_confirmed { st with wrong_definitions }
+  | _ :: _ ->
+      Some_right
+        (List.fold ~init:wrong_definitions
+           (fun definitions (name, _) -> Names.remove name definitions)
+           right)
 
 (* Reads a file, or the body of a functor, as often as it takes to know which of
    its definitions are wrong:
@@ -1326,11 +1400,12 @@ let compare_with_definitions st =
 
    A reading finds all that are wrong whatever the others are. One of them can be
    the same module as another, as after `module s2 = s;` in the file above. So the
-   next reading keeps it as wrong only if it finds the same module for it, and
-   looks at it again otherwise.
+   next reading keeps it as wrong only if it finds the same module for it, which
+   is still wrong at the end of that reading ([look_at_found_again]). Otherwise the
+   one after looks at it as if nothing was known of it.
 
-   This ends, as each reading after the first has more [Confirmed] definitions than
-   the one before it, and none is ever taken out again:
+   This ends, as there are more [Confirmed] definitions after each reading that
+   is given some that were [Found_once], and none is ever taken out again:
 
    - What a definition names is found by what is above it. A path sees only that,
      and in `a::lib::t`, through a file that includes the interface, `t` is what
@@ -1339,6 +1414,7 @@ let compare_with_definitions st =
    - What is above the first of those that were [Found_once] is read as it was
      before, so that one is the same module again and is confirmed.
    - There are only as many as the interface declares.
+   - A reading that is given none is the last, or gives some to the next one.
 
    So the number of readings follows how many depend on each other in a row, and
    not how many are wrong.
@@ -1354,27 +1430,41 @@ let compare_with_definitions st =
    second reading nothing is known of `s`, and `wrap(s)` could be right. So if the
    last reading finds nothing to report, what an earlier one has found is. *)
 let read_until_right read =
-  let confirmed definitions =
+  let count_confirmed definitions =
     Names.fold
       (fun _ definition count ->
-        match definition with Confirmed _ -> count + 1 | Found_once _ -> count)
+        match definition with
+        | Confirmed _ -> count + 1
+        | Found_once _ | Found_again _ -> count)
       definitions 0
   in
-  let rec with_ wrong_definitions ~reported =
-    let st : state = read wrong_definitions in
+  let check_progress ~given ~after =
+    let is_found_once _ = function
+      | Found_once _ -> true
+      | Found_again _ | Confirmed _ -> false
+    in
     if
-      (not (Names.is_empty wrong_definitions))
-      && confirmed st.wrong_definitions <= confirmed wrong_definitions
-    then failwith "a reading that confirms no definition as wrong";
+      Names.exists is_found_once given
+      && count_confirmed after <= count_confirmed given
+    then failwith "a reading that confirms no definition as wrong"
+  in
+  let rec with_ given ~reported =
+    let st : state = read given in
     let reported =
       match st.diagnostics with [] -> reported | _ :: _ as found -> found
     in
-    match (compare_with_definitions st, reported) with
-    | Found_wrong wrong_definitions, _ -> with_ wrong_definitions ~reported
-    | All_right ({ diagnostics = []; _ } as st), _ :: _
-      when not (Names.is_empty st.wrong_definitions) ->
-        { st with diagnostics = reported }
-    | All_right st, _ -> st
+    match look_at_found_again st with
+    | Some_right after ->
+        check_progress ~given ~after;
+        with_ after ~reported
+    | All_confirmed st -> (
+        check_progress ~given ~after:st.wrong_definitions;
+        match (compare_with_definitions st, reported) with
+        | Found_wrong wrong_definitions, _ -> with_ wrong_definitions ~reported
+        | All_right ({ diagnostics = []; _ } as st), _ :: _
+          when not (Names.is_empty st.wrong_definitions) ->
+            { st with diagnostics = reported }
+        | All_right st, _ -> st)
   in
   with_ Names.empty ~reported:[]
 
