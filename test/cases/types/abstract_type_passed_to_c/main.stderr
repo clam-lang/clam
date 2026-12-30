@@ -27,25 +27,24 @@ error: the size of `Callback` is not known
   9 │  extern void through(void(lib::Callback)* f, lib::Count()* g);
     │                      ^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Callback`
     = note: only `lib.clm` knows its definition
-    = help: use it behind a pointer: `Callback*`
+    = help: use a pointer: `void(Callback*)*`
 error: the size of `Count` is not known
     ┌─ main.clm:9:45
   9 │  extern void through(void(lib::Callback)* f, lib::Count()* g);
     │                                              ^^^^^^^^^^^^^ a function type in this takes or returns `Count`
     = note: only `lib.clm` knows its definition
-    = help: use it behind a pointer: `Count*`
+    = help: use a pointer: `Count*()*`
 error: the size of `Buffer` is not known
     ┌─ main.clm:10:17
  10 │  extern void add(lib::Node* node);
-    │                  ^^^^^^^^^^ a function type in this takes or returns `Buffer`
+    │                  ^^^^^^^^^^ leads to the member `call` of `lib::Node`, whose type is `void(lib::Buffer)*`
     = note: only `lib.clm` knows its definition
-    = help: use it behind a pointer: `Buffer*`
 error: the size of `Buffer` is not known
     ┌─ main.clm:11:8
  11 │  extern lib::Buffer(int)* make;
     │         ^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Buffer`
     = note: only `lib.clm` knows its definition
-    = help: use it behind a pointer: `Buffer*`
+    = help: use a pointer: `Buffer*(int)*`
 error: the size of `struct opaque` is not known
     ┌─ main.clm:12:23
  12 │  extern void of_header(struct h::opaque value);

@@ -1,0 +1,54 @@
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:16:8
+ 16 │  extern Node* make();
+    │         ^^^^^ leads to the member `call` of `Node`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
+error: C cannot take or return a value of size 0
+    ┌─ members_passed_to_c.clm:16:8
+ 16 │  extern Node* make();
+    │         ^^^^^ leads to the member `give` of `Node`, whose type is `Empty(int)*`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*(int)*`
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:16:8
+ 16 │  extern Node* make();
+    │         ^^^^^ leads to the member `deep` of `struct { ... }`, whose type is `void(int[2], Empty)*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[2]*, Empty*)*`
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:16:8
+ 16 │  extern Node* make();
+    │         ^^^^^ leads to the member `in_union` of `union { ... }`, whose type is `int(int[3])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int(int[3]*)*`
+error: C cannot take or return a value of size 0
+    ┌─ members_passed_to_c.clm:16:8
+ 16 │  extern Node* make();
+    │         ^^^^^ leads to the member `inner_call` of `Inner`, whose type is `void(Empty)*`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `void(Empty*)*`
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:16:8
+ 16 │  extern Node* make();
+    │         ^^^^^ leads to the member `callback_of_callback` of `Node`, whose type is `void(void(int[5])*)*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[5]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(void(int[5]*)*)*`
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:20:20
+ 20 │  extern void direct(void(int[4])* first, void(int[4])* second);
+    │                     ^^^^^^^^^^^^^ a function type in this takes or returns `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:20:41
+ 20 │  extern void direct(void(int[4])* first, void(int[4])* second);
+    │                                          ^^^^^^^^^^^^^ a function type in this takes or returns `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
+error: C cannot take or return an array by value
+    ┌─ members_passed_to_c.clm:21:26
+ 21 │  extern void direct_again(void(int[4])* first);
+    │                           ^^^^^^^^^^^^^ a function type in this takes or returns `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`

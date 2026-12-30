@@ -533,21 +533,6 @@ val has_size_zero : structs -> t -> bool
 
     It is [false] for an abstract type, whose size is not known. *)
 
-val passed_in : structs -> t -> t list
-(** [passed_in structs t] is every type that a function type in [t] takes or
-    returns by value, the result before the parameters. It looks behind pointers
-    and in members too:
-
-    {v
-    type Handler = struct { void(int[4])* call; };
-
-    Handler*                    void, int[4]
-    int(Handler* handler)*      int, Handler*, void, int[4]
-    v}
-
-    `Passed_to_c` looks among them for what C cannot pass. The members of a C
-    struct are left out, as a header has declared them. *)
-
 val has_zero : structs -> enums -> t -> bool
 (** [has_zero structs enums t] is whether every part of a [t] can be zero,
     `false` or null, so that empty braces can stand for one:

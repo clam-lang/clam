@@ -11,7 +11,7 @@ error: C cannot take or return an array by value
     │                  ^^^^^^^^^^^^^ a function type in this takes or returns `int[4]`
     = note: `on` in `main.clmi` passes `Callback` to C
     = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
-    = help: use a pointer: `int[4]*`
+    = help: use a pointer: `void(int[4]*)*`
 error: the size of `Hidden` is not known
     ┌─ main.clm:3:15
   3 │  type Hidden = other::Hidden;

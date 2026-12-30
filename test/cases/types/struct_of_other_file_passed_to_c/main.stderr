@@ -1,0 +1,16 @@
+error: C cannot take or return an array by value
+    ┌─ lib.clmi:5:17
+  5 │  extern void add(Node* node);
+    │                  ^^^^^ leads to the member `call` of `Node`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:3:18
+  3 │  extern void keep(lib::Node* node);
+    │                   ^^^^^^^^^^ leads to the member `call` of `lib::Node`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+error: the size of `Hidden` is not known
+    ┌─ main.clm:4:25
+  4 │  extern void keep_handle(lib::Handle* handle);
+    │                          ^^^^^^^^^^^^ leads to the member `use` of `lib::Handle`, whose type is `void(lib::Hidden)*`
+    = note: only `lib.clm` knows its definition

@@ -1,0 +1,7 @@
+module lib = #include "lib";
+
+extern void keep(lib::Node* node);
+extern void keep_handle(lib::Handle* handle);
+extern void keep_hidden(lib::Hidden* hidden);
+
+int main() { return 0; }

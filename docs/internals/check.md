@@ -432,6 +432,7 @@ Clam does, so what is shared with C needs a check. It comes in two steps:
 extern int first(int[4] xs);
 type Handler = struct { void(int[4])* call; };
 extern void install(Handler* handler);
+extern void remove(Handler* handler);
 ```
 
 ```
@@ -444,10 +445,12 @@ error: C cannot take or return an array by value
 error: C cannot take or return an array by value
     ┌─ main.clm:3:21
   3 │  extern void install(Handler* handler);
-    │                      ^^^^^^^^ a function type in this takes or returns `int[4]`
+    │                      ^^^^^^^^ leads to the member `call` of `Handler`, whose type is `void(int[4])*`
     = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
-    = help: use a pointer: `int[4]*`
+    = help: use a pointer: `void(int[4]*)*`
 ```
+
+`install` itself is fine, so the message names the member that has to change. `remove` is not reported: it is the same mistake. `Passed_to_c` looks at each struct once in the whole file, at the first declaration that leads to it. This also keeps it linear, where many declarations lead to the same large structs.
 
 The same for a value of size 0:
 

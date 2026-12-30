@@ -15,13 +15,13 @@ error: the size of `Cell` is not known
   7 │  extern void on(void(int, lib::s::Cell)* f);
     │                 ^^^^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Cell`
     = note: the module type of `s` does not say what it is
-    = help: use it behind a pointer: `Cell*`
+    = help: use a pointer: `void(int, Cell*)*`
 error: the size of `Cell` is not known
     ┌─ main.clmi:8:8
   8 │  extern struct { lib::s::Cell()* make; }* table;
-    │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Cell`
+    │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ leads to the member `make` of `struct { ... }`, whose type is `Cell()*`
     = note: the module type of `s` does not say what it is
-    = help: use it behind a pointer: `Cell*`
+    = help: use a pointer: `Cell*()*`
 error: the size of `Cell` is not known
     ┌─ main.clmi:10:8
  10 │  extern lib::t::Cell small(lib::t::Cell c);

@@ -1718,7 +1718,9 @@ let read target module_ origin ~interface ~included ~constant file =
   List.map given_bodies parts |> List.iter add_values;
   Elaborate.finish elaborate;
   defined_for_c @ List.concat_map (fun st -> List.rev st.shared) states
-  |> Passed_to_c.check (Elaborate.structs elaborate)
+  |> Passed_to_c.check
+       (Elaborate.structs elaborate)
+       ~module_id:(Modules.id module_)
   |> Diagnostics.report_all diagnostics;
   let names =
     let known = known () and incomplete = Elaborate.incomplete elaborate in
