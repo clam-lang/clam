@@ -1,0 +1,12 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* single(Key key);
+}
+
+module type Collections { module sorted(elem : Ord) : SetOf<Key = elem::Key>; }

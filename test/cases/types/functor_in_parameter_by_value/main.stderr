@@ -1,0 +1,78 @@
+error: the size of `Set` is not known
+    ┌─ main.clm:11:27
+ 11 │      type Holds = struct { keys::Set set; };
+    │                            ^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:18:5
+ 18 │      keys::Set result(elem::Key key) { return *keys::single(key); }
+    │      ^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:18:46
+ 18 │      keys::Set result(elem::Key key) { return *keys::single(key); }
+    │                                               ^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:20:20
+ 20 │      void parameter(keys::Set set) {}
+    │                     ^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:23:9
+ 23 │          keys::Set own;
+    │          ^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:24:9
+ 24 │          again::Set by_other_name = *again::single(key);
+    │          ^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:24:36
+ 24 │          again::Set by_other_name = *again::single(key);
+    │                                     ^^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:25:9
+ 25 │          Set by_alias = *keys::single(key);
+    │          ^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:25:24
+ 25 │          Set by_alias = *keys::single(key);
+    │                         ^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:26:9
+ 26 │          keys::Set[2] array;
+    │          ^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:27:25
+ 27 │          auto inferred = *keys::single(key);
+    │                          ^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:28:9
+ 28 │          *keys::single(key) = *keys::single(key);
+    │          ^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:28:30
+ 28 │          *keys::single(key) = *keys::single(key);
+    │                               ^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`

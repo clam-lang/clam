@@ -1777,7 +1777,18 @@ error: module does not have everything that its module type declares
 
 The body can also give the functor another name, `module sorted = c::sorted;`. Then `a::sorted(int_ord)` makes the types of `coll::sorted(int_ord)`, and has only the names that `Collections` says.
 
-A type that the functor makes is abstract in the body if the module type does not say what it is, and it has no size there. A `keys::Set own;` in the body is an error, as for every application whose module type has an abstract type.
+A type that the functor makes is abstract in the body if the module type does not say what it is, and it has no size there, as for every application whose module type has an abstract type. So the body uses it behind a pointer. With a `keys::Set own;` in `of`:
+
+```
+error: the size of `Set` is not known
+    ┌─ main.clm:9:9
+  9 │          keys::Set own;
+    │          ^^^^^^^^^ abstract type
+    = note: the module type of `c::sorted(elem)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+```
+
+This is provisional. An `elem::Key` can be held by value, as every argument has to give a type with a size for it. If the same were asked for `Set`, a library whose `.clmi` hides its `Set` could not be given to `index`.
 
 #### A functor is not applied in its own body
 
