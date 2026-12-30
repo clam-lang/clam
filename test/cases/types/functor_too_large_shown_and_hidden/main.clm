@@ -1,0 +1,6 @@
+module coll = #include "coll";
+module user = #include "user";
+module big = #include "big";
+module b = user::twice(big);
+
+int main() { return coll::check(); }

@@ -1,0 +1,19 @@
+module coll = #include "coll";
+module big = #include "big";
+module small = #include "small";
+
+module index(key : coll::Any) {
+    module keys = coll::sorted(key);
+    type Set = keys::Set;
+
+    Set*? get() { return keys::only(); }
+}
+
+module twice(key : coll::Any) {
+    module first = index(key);
+    module second = index(small);
+    type Rows = struct { key::Key[3000000000] rows; };
+    Rows*? rows = nullptr;
+}
+
+module fine = twice(small);

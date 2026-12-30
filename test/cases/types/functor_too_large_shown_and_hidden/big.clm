@@ -1,0 +1,1 @@
+type Key = struct { char[1000000000] all; };

@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module type SetOf {
+    type Set;
+    Set*? only();
+}
+
+module sorted(elem : Any) : SetOf;
+int check();

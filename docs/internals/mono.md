@@ -672,6 +672,7 @@ error: type is too large
 
 - `Mono` itself does nothing for this. [Core_layout](../../lib/core_layout/core_layout.mli) goes through the types in the order in which C needs them (`Aggregates`), so the parts of a type have a size before the type does.
 - What the functor shows was checked by `Interface`, and an error there stops the compiler before this. So every type that is found here is only in the code.
+- So if an application has a type that is too large in what it shows, and another only in its code, the second is reported once the first is corrected. `Mono` would find both, but the first is reported already, and it would be there twice.
 - A struct that the body declares, and that neither its code nor an abstract type uses, is not in the Core, so it is not an error.
 
 An abstract type is looked at also if the code does not use it, as another module can. Say `many` is in `many.clm`, and `Any` and `bytes` are as above:
