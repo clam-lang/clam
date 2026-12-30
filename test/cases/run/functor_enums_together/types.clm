@@ -9,5 +9,4 @@ module type Holds {
     int count;
     int paint(Color color);
     module deep : Inner;
-    module again = deep;
 }

@@ -1,0 +1,3 @@
+module one = #include "top";
+module two = one;
+module both = two::b;

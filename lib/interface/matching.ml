@@ -167,11 +167,22 @@ let stands_for_another st wanted found =
   |> Option.exists (fun body -> not (Body_id.equal body found))
 
 (* A module type can only have a pointer to an abstract type, which would be a
-   function pointer if the type was one of functions. *)
-let match_abstract abstract (found : Ty.slot) : Mismatch.t option =
+   function pointer if the type was one of functions.
+
+   One type can be compared several times. In a parameter with
+
+     module order : Any;
+     module again = order;
+
+   the `Key` of `again` is the one of `order`, which is compared first. *)
+let match_abstract st abstract (found : Ty.slot) : Mismatch.t option =
   match found.ty with
   | Function signature -> Some (Function_for_abstract { abstract; signature })
-  | _ -> None
+  | _ ->
+      let real = real_type st abstract in
+      let of_module = Ty.substitute (of_found st) in
+      if Ty.slots_agree (of_module real) (of_module found) then None
+      else Some (Type { wanted = real; found })
 
 let match_type st (wanted : Symbol.t) found : Mismatch.t option =
   let slot = st.known.wanted.type_of wanted in
@@ -180,7 +191,7 @@ let match_type st (wanted : Symbol.t) found : Mismatch.t option =
     Ty.abstract slot.ty |> Option.exists (Symbol.equal wanted)
   in
   match (own_body st slot.ty, Ty.body_id found.ty) with
-  | _ when is_abstract -> match_abstract wanted found
+  | _ when is_abstract -> match_abstract st wanted found
   | Some wanted, Some found_body when stands_for_another st wanted found_body ->
       Some (Type { wanted = slot; found })
   | Some wanted_body, Some found_body when slot.access = found.access ->

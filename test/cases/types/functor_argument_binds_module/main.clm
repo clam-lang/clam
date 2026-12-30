@@ -1,5 +1,5 @@
-// The module type says that `again` is `order`. An argument whose `again` is
-// another module does not have it, with the same types or not.
+// The module type says that `again` is `order`, which is so for the types in it. An
+// argument can have another module there, but not other types.
 module fine = #include "fine";
 module like = #include "like";
 module unlike = #include "unlike";

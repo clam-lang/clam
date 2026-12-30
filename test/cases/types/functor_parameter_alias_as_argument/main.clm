@@ -1,0 +1,32 @@
+// `whole::order` and `whole::again` are two modules, though the argument has one
+// module for both. So `cell` makes other types for each. In `sealed`, they are one.
+module type Any {
+    type Key = int;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module cell(e : Any) {
+    type Cell = struct { e::Key key; };
+}
+
+module nested(e : Holds) {
+    module whole = e;
+}
+
+module h = #include "h";
+module n = nested(h);
+module p = cell(n::whole::order);
+module q = cell(n::whole::again);
+
+q::Cell* other(p::Cell* cell) { return cell; }
+
+module sealed : Holds = h;
+module r = cell(sealed::order);
+module s = cell(sealed::again);
+
+s::Cell* same(r::Cell* cell) { return cell; }

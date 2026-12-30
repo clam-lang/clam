@@ -29,6 +29,7 @@ let empty id =
     next_index = 0;
     bodies = Of_file;
     around = None;
+    alias_of = None;
     written = Offsets.empty;
   }
 
@@ -200,17 +201,30 @@ let known_module_types m =
     | name, Known module_type -> Some (name, module_type)
     | _, (Unknown | Not_implemented _) -> None)
 
+(* The modules inside come in the order in which they are written. *)
 let rec nested_pairs path declared other =
   let nested name =
     match (find_module name declared, find_module name other) with
     | Some (Known (Plain declared)), Some (Known (Plain other)) ->
-        nested_pairs (path @ [ name ]) declared other
-    | _ -> []
+        Some (name, declared, other)
+    | _ -> None
   in
-  { path; declared; other }
-  :: List.concat_map nested (String.Set.elements declared.undefined_modules)
+  let inside =
+    String.Set.elements declared.undefined_modules
+    |> List.filter_map nested
+    |> List.stable_sort (fun (_, a, _) (_, b, _) ->
+        Int.compare a.first_index b.first_index)
+    |> List.concat_map (fun (name, declared, other) ->
+        nested_pairs (path @ [ name ]) declared other)
+  in
+  { path; declared; other } :: inside
 
 let pair_with declared other = nested_pairs [] declared other
+
+let pair_instance base result =
+  pair_with result base
+  |> List.map (fun { path; declared = result; other = base } ->
+      { path; declared = base; other = result })
 
 let pair_module_types pairs =
   let module_type_of { path; other; _ } name wanted =
@@ -307,6 +321,9 @@ let instance_body m id =
       Body_id.instantiate id instance ~owner
   | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 
+let rec aliased m =
+  match m.alias_of with None -> m | Some other -> aliased other
+
 (* Headers share one set of names, so what is not implemented is the same as
    anything else of C's by its name. *)
 let same_entity a b =
@@ -325,7 +342,7 @@ let same_module a b =
       Known (Plain ({ bodies = Of_file; _ } as b)) ) ->
       a == b
       || (Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c))
-  | Known (Plain a), Known (Plain b) -> a == b
+  | Known (Plain a), Known (Plain b) -> aliased a == aliased b
   | Known (Functor a), Known (Functor b) ->
       Symbol.Application.equal_functors a.functor_ b.functor_
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
@@ -335,5 +352,5 @@ let same_module a b =
 (* Each is made where it is declared, and shared by all who name it. *)
 let same_module_type a b =
   match (a, b) with
-  | Known a, Known b -> a == b
+  | Known a, Known b -> aliased a == aliased b
   | (Known _ | Unknown | Not_implemented _), _ -> true

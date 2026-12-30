@@ -1,0 +1,2 @@
+type Key = int;
+int count;

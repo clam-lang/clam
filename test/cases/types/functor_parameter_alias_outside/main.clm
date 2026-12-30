@@ -1,0 +1,44 @@
+// An alias of a module that is not made in the parameter stays an alias, and the
+// argument has to have that very module: `x`, or a module of the parameter before.
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module x = #include "x";
+
+module type Fixed {
+    module order : Any;
+    module fixed = x;
+    module same = fixed;
+}
+
+module type Holds {
+    module order : Any;
+    module type In {
+        module o = order;
+        module p = o;
+    }
+}
+
+module known(e : Fixed) {
+    module f = e::fixed;
+
+    int sum() { return f::rank(1) + e::same::rank(2); }
+}
+
+module use(e : Holds, b : e::In) {
+    int sum(e::order::Key key) { return b::o::rank(key) + b::p::rank(key); }
+}
+
+module fixed_good = #include "fixed_good";
+module fixed_bad = #include "fixed_bad";
+module good = #include "good";
+module bad = #include "bad";
+module worse = #include "worse";
+module hh = #include "hh";
+module right = known(fixed_good);
+module wrong = known(fixed_bad);
+module fine = use(hh, good);
+module other = use(hh, bad);
+module other_alias = use(hh, worse);

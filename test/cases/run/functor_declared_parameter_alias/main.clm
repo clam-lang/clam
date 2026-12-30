@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module h = #include "h";
+module u = coll::use(h);
+int main() { return u::diff(4) - 1; }

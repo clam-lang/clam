@@ -1,0 +1,29 @@
+error: `again::Color` does not have the type that the module type gives it
+    ┌─ main.clm:26:16
+ 26 │  module q = use(key);
+    │                 ^^^ expected `one::Color`, found `two::Color`
+error: `again::Key` does not have the type that the module type gives it
+    ┌─ main.clm:26:16
+ 26 │  module q = use(key);
+    │                 ^^^ expected `int`, found `long`
+error: `again::Pair` does not have the type that the module type gives it
+    ┌─ main.clm:26:16
+ 26 │  module q = use(key);
+    │                 ^^^ expected `one::Pair`, found `two::Pair`
+error: `again::Color` does not have the type that the module type gives it
+    ┌─ main.clm:27:16
+ 27 │  module r = use(pair);
+    │                 ^^^^ expected `one::Color`, found `three::Color`
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:28:16
+ 28 │  module s = use(inc);
+    │                 ^^^ its `Key` is `opaque::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+error: module does not have everything that its module type declares
+    ┌─ main.clm:29:16
+ 29 │  module t = use(missing);
+    │                 ^^^^^^^ missing `again::Color`, `again::Pair`, `again::RED`, `again::count`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:30:16
+ 30 │  module u = use(none);
+    │                 ^^^^ missing `again`

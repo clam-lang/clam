@@ -18,7 +18,7 @@ let of_pairs file name at pairs =
 (* `s` and `s::order` for `module s : S = a;`, where `S` declares `order`. *)
 let with_modules_inside file name ({ base; result; at } : Modules.instantiated)
     =
-  Modules.pair_with base result |> of_pairs file name at
+  Modules.pair_instance base result |> of_pairs file name at
 
 (* What a functor makes, and each module in that which has a module type. *)
 let of_application (file : Driver.file) name node =

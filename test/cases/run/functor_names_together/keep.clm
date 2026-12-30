@@ -12,14 +12,13 @@ module type Holds {
     int count;
     int read(Pair* pair, Color color);
     module deep : Inner;
-    module again = deep;
     module type Reads { int read(Pair* pair, Color color); }
 }
 
 module keep(elem : Holds) {
     module inner = elem;
     module deep = inner::deep;
-    module other_deep = elem::again;
+    module other_deep = elem::deep;
     module sealed : Holds = inner;
     module reads : inner::Reads = elem;
     module also_reads : elem::Reads = inner;
@@ -50,7 +49,7 @@ module two(a : Holds, b : Holds<Key = a::Key>) {
     module first = a;
     module second = b;
     module first_deep = first::deep;
-    module second_deep = b::again;
+    module second_deep = b::deep;
     using module first;
     using module a;
 

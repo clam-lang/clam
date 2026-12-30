@@ -28,6 +28,9 @@
     }
     v}
 
+    In a parameter of a functor, `again` is a module of its own. It has the
+    types of `inner`, and functions and variables of its own.
+
     A module type that is made there can use the types beside it, so each
     instance has one of its own too:
 
@@ -65,6 +68,12 @@ val make :
     [arguments] is for a [base] that can name the parameters of a functor. Where
     it has a module type of a parameter, the instance has that of the argument.
 *)
+
+val alias : Module_contents.t -> id:Symbol.Module_id.t -> next_index:int -> made
+(** [alias module_ ~id ~next_index] is the module that an alias of [module_]
+    stands for in a module type which declares [module_]. It has the same
+    symbols, and {!Module_contents.aliased} gives [module_]. The other arguments
+    are as for {!make}. *)
 
 val of_parameter :
   Module_contents.t ->

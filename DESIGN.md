@@ -1501,6 +1501,109 @@ module map(elem : Ord, table : { module order : Ord<Key = elem::Key>; }) {
 
 OCaml rejects and accepts the same: "Functor arguments ..., such as E, cannot be aliased". The alternative was to accept the alias, so that `table` must have the very module that is given for `elem`. That can be useful, but what `map` can use of `order` would still be only what `Ord` says.
 
+#### In a parameter, an alias in the module type is a module of its own
+
+```c
+// x.clm
+type Key = int;
+
+int rank(Key key) { return key; }
+```
+```c
+// y.clm
+type Key = int;
+
+int rank(Key key) { return key + 1; }
+```
+```c
+// h.clm
+module order = #include "x";
+module again = #include "y";
+```
+```c
+// main.clm
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module use(e : Holds) {
+    int difference(e::order::Key key) {
+        return e::again::rank(key) - e::order::rank(key);
+    }
+}
+
+module h = #include "h";
+module u = use(h);
+
+int main() { return u::difference(3) - 1; }    // calls the `rank` of `y` and that of `x`
+```
+
+`Holds` says that `again` is `order`. For a parameter, that is only so for the types:
+
+| | In the body | In `u` |
+|---|---|---|
+| `e::again::Key` | `e::order::Key` | `int` |
+| `e::again::rank` | another function than `e::order::rank` | the one of `y` |
+
+So the body can give an `e::order::Key` to `e::again::rank`. An argument whose `again` has another `Key` than its `order` is an error: `` `again::Key` does not have the type that the module type gives it``. A struct in `Any` must be the same struct in both.
+
+As one module can't have two functions `rank`, `e::order` and `e::again` are two modules, also if the argument has one module for both:
+
+```c
+// x.clm
+type Key = int;
+
+int rank(Key key) { return key; }
+```
+```c
+// h.clm
+module order = #include "x";
+module again = order;
+```
+```c
+// main.clm
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module cell(e : Any) {
+    type Cell = struct { e::Key key; };
+}
+
+module nested(e : Holds) {
+    module whole = e;
+    module second : Holds = e;    // error: module `again` is not the one in the module type
+}
+
+module h = #include "h";
+module n = nested(h);
+module p = cell(n::whole::order);
+module q = cell(n::whole::again);
+
+q::Cell* same(p::Cell* cell) { return cell; }    // error: mismatched types
+
+int main() { return 0; }
+```
+
+- It is so at any depth, and for an alias of an alias. In `module type In { module o = again; }` inside `Holds`, `o` is `e::again` for a parameter `b : e::In`.
+- An alias of a module from outside of the parameter stays an alias, and the argument must have that very module: `module order = shape;`, or the `o = order` of an `e::In`, where `e` is a parameter before it.
+- It is so only for parameters. In `module s : Holds = h;`, and in what a functor with the module type `Holds` makes, `again` is `order`. So the `h` of the first program is no `Holds` there.
+- To give `e` a module type in the body, write one that does not say that the two are the same, as `module type Both { module order : Any; module again : Any; }`.
+
+This is OCaml's rule: the signature of a functor's parameter has no aliases of what is in it, and `Again` becomes `sig type key = Order.key ... end`. The alternative was to ask the argument for one module, so that `e::again` is `e::order` in the body too. Then `use(h)` is an error, and the second program is not. It was not taken, as a module that fits a functor in OCaml should fit it here.
+
 #### An application is given a name
 
 ```c

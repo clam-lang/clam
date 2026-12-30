@@ -1,0 +1,4 @@
+module use(e : Holds) : Rk<K = e::order::Key> {
+    type K = e::again::Key;
+    int diff(K k) { return e::again::rank(k) - e::order::rank(k); }
+}

@@ -1,0 +1,19 @@
+error: module `again` is not the one in the module type
+    ┌─ main.clm:19:25
+ 19 │  module sealed : Holds = h;
+    │                          ^ has another one
+error: module `again` is not the one in the module type
+    ┌─ main.clm:23:37
+ 23 │      module from_parameter : Holds = e;
+    │                                      ^ has another one
+    = note: in a functor parameter, an alias in the module type is a module of its own
+error: module `again` is not the one in the module type
+    ┌─ main.clm:24:32
+ 24 │      module from_name : Holds = second;
+    │                                 ^^^^^^ has another one
+    = note: in a functor parameter, an alias in the module type is a module of its own
+error: module `again` is not the one in the module type
+    ┌─ main.clm:38:27
+ 38 │  module not_kept : Holds = kept::second;
+    │                            ^^^^^^^^^^^^ has another one
+    = note: in a functor parameter, an alias in the module type is a module of its own

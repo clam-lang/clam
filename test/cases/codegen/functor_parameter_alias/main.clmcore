@@ -1,0 +1,19 @@
+// main.clmcore
+import int u::difference(int);
+
+int main() {
+  int %0 = u::difference(3);
+  int %1 = %0 - 1;
+  return %1;
+}
+
+// main.functors.clmcore
+import int x::rank#1(int);
+import int y::rank#1(int);
+
+int u::difference(int key) {
+  int %1 = y::rank#1(key);
+  int %2 = x::rank#1(key);
+  int %3 = %1 - %2;
+  return %3;
+}

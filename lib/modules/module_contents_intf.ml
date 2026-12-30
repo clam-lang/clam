@@ -106,6 +106,9 @@ module Representation = struct
     next_index : int;
     bodies : bodies;
     around : t option;  (** what a module type sees *)
+    alias_of : t option;
+        (** `order` for the `again` of a module type with `module order : Any;`
+            and `module again = order;`. See {!aliased}. *)
     written : written Offsets.t;
         (** what was made of a declaration of the file, by its offset *)
   }
@@ -590,6 +593,11 @@ module type Reading = sig
 
       It leaves out a module that [other] does not have. *)
 
+  val pair_instance : t -> t -> paired list
+  (** [pair_instance base result] is [base] with [result], an instance of it,
+      and the modules in them, as {!pair_with}. In a parameter of a functor,
+      `module again = order;` is a module of its own, so it is there too. *)
+
   val pair_module_types : paired list -> paired list list
   (** [pair_module_types pairs] is a list for each module type that is declared
       in one of [pairs], and that the two do not share. It pairs what the
@@ -678,6 +686,19 @@ module type S = sig
   val same_entity : entity entry -> entity entry -> bool
   (** [same_entity a b] compares two functions, variables, types or constants by
       their symbols. *)
+
+  val aliased : t -> t
+  (** [aliased m] is the module that [m] is another name for, or [m] itself.
+
+      {v
+      module type Holds {
+          module order : Any;
+          module again = order;
+      }
+      v}
+
+      `again` is `order`. It has a [t] of its own in the module type, as it is
+      another module in a parameter that has the module type. *)
 
   val same_module : module_ entry -> module_ entry -> bool
   (** [same_module a b] compares two modules. A file is one module wherever it

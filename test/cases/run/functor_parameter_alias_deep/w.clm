@@ -1,0 +1,3 @@
+module o = #include "z";
+module t = o;
+int* id(int* k) { return k; }

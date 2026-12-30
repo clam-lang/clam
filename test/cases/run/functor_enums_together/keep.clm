@@ -4,7 +4,7 @@ module keep(elem : types::Holds) {
     module inner = elem;
     module sealed : types::Holds<Key = elem::Key> = elem;
     module levels = elem::deep;
-    module sealed_levels : types::Inner = inner::again;
+    module sealed_levels : types::Inner = inner::deep;
     int initial = (int)sealed::RED * 100 + (int)levels::LOW;
 
     int run(

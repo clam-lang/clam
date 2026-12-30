@@ -1,0 +1,3 @@
+module order = #include "x";
+module again = #include "y";
+module type In { module o = again; }

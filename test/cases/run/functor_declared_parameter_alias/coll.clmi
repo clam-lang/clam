@@ -1,0 +1,14 @@
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+module type R { int r(); }
+module type Rk {
+    type K;
+    int diff(K k);
+}
+module use(e : Holds) : Rk<K = e::again::Key>;

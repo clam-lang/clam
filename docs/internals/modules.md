@@ -384,7 +384,7 @@ int f() { return 1; }
 
 - In `Outer`, `inner` is one of the `undefined_modules`, as in a `.clmi`. If `Outer` had `module inner = #include "inner";`, that would be the same module in every instance.
 - An alias in a module type of a module that it declares goes along. With `module again = inner;` in `Outer`, `x::again` is `x::inner`, and not the `inner` of `Outer`, which no module has. `instantiate_from` makes what is in a module type in the order in which it is written, and looks up what each alias stands for now.
-- In `a`, `again` has to be the module that `inner` is matched with (`same_binding`).
+- In `a`, `again` has to be the module that `inner` is matched with (`same_binding`). It is different for a parameter of a functor: see "In a parameter, an alias of a declared module is a module of its own".
 - To compare `x` with `a`, `inner` in `x` has to be compared with `inner` in `a`. `pair_with` gives a list of these pairs, however deep they are, so that nothing after it has to go into a module:
 
 | Path | In `Outer` | In `a` |
@@ -662,6 +662,43 @@ module pair(e : Holds, b : e::In) { }
 ```
 
 The `o` of `b` has to be the `order` that is given for `e`. So `matched_arguments` compares each argument with those before it in the place of their parameters.
+
+## In a parameter, an alias of a declared module is a module of its own
+
+```c
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+    module type In { module o = again; }
+}
+
+module use(e : Holds, b : e::In) {
+    int f(e::order::Key key) { return e::again::rank(key) + b::o::rank(key); }
+}
+
+module s : Holds = #include "h";
+```
+
+What `again` is depends on what the module type is used for (`Instance.aliases`):
+
+| Instance of `Holds` | `again` in it | Its `Key` | Its `rank` |
+|---|---|---|---|
+| `e`, a parameter | a module of its own | `e::order::Key` | a new symbol |
+| `s`, or what a functor makes | `s::order` itself | `s::order::Key` | `s::order::rank` |
+| `Holds<...>`, a module type | another name for its `order` | the one of `order` | the one of `order` |
+
+So a module type has to keep that `again` is a second name. If its entry were `order` itself, the `o` of `In` could not be told from an alias of `order`, and `b::o` would be the wrong module. `Instance.alias` makes a copy of `order` for `again`, with the same symbols and an instance id of its own. `alias_of` leads back to `order`.
+
+- Two modules are compared by what they are an alias of (`aliased`), so everywhere else `again` is `order`.
+- For `e`, `again` is one of the `undefined_modules` of the instance, though not of `Holds`. So `pair_with` compares it with the `again` of an argument, and no other phase has to know of it. `pair_instance` pairs a module type with an instance by what the instance has.
+- `e::order::Key` is then compared twice, and stands for two types of the argument. They have to be one type (`Matching.match_abstract`). `order` is written first, so the error is at `again`.
+- For a functor of a `.clmi`, the module type that the `.clm` writes for a parameter is compared with the one that is written in the `.clmi`, and not with the parameter there, whose `again` is a module of its own (`declared_parameter`).
+- An alias of what the module type does not declare is found in no instance that is made (`followed_alias`), and stays what it is.
 
 ## A functor has a name among the modules, and is no module
 

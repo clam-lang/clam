@@ -928,6 +928,14 @@ let alias_in_module_type path ~name ~at parameter st =
   in
   (Unknown, report diagnostic st)
 
+(* `module again = order;` in a module type that declares `order`. *)
+let alias_of_declared module_ st =
+  let { id; next_index; _ } = st.module_ in
+  let ({ instance; next_index } : Instance.made) =
+    Instance.alias module_ ~id ~next_index
+  in
+  (Known (Plain instance), { st with module_ = { st.module_ with next_index } })
+
 (* What `module name = path;` declares, where [entry] is what [path] stands for.
    It is an alias, but for a parameter and for a module that one declares:
 
@@ -957,6 +965,11 @@ let bound_to_path decl path (entry, st) =
       | Functor _ | Module_type -> (entry, st)
       | File | Module _ | Parameter _ | Application _ ->
           failwith "a parameter that is named outside its functor")
+  | ( Known
+        (Plain ({ bodies = Instance { owner = Module_type; _ }; _ } as module_)),
+      _,
+      _ ) ->
+      alias_of_declared module_ st
   | _ -> (entry, st)
 
 (* A module that is only declared, by its module type. *)

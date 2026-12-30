@@ -1,0 +1,2 @@
+module o = #include "x";
+module p = o;
