@@ -93,7 +93,7 @@ What is already there keeps its time:
   $ touch -t 200001010000 f.c old && clamc f.clm -o f.c && test ! f.c -nt old
 
 A module is compiled without the ones it includes, and has only its own errors
-with `--own-errors`:
+with `--own-errors`. If it has none, those that stopped it go to the file:
 
   $ echo 'module bad = #include "bad"; int g() { return 1; }' > g.clm
   $ echo 'type T = missing;' > bad.clm
@@ -103,8 +103,18 @@ with `--own-errors`:
     1 │  type T = missing;
       │           ^^^^^^^ not found in this scope
   [2]
-  $ clamc --own-errors g.clm
+  $ clamc --own-errors g.errors g.clm
   [2]
+  $ tr '\036\037' ';,' < g.errors
+  $TESTCASE_ROOT/bad.clm,9,cannot find `missing` in this scope,error: cannot find `missing` in this scope
+      ┌─ bad.clm:1:10
+    1 │  type T = missing;
+      │           ^^^^^^^ not found in this scope
+  ;
+  $ clamc --own-errors bad.errors bad.clm 2> /dev/null
+  [2]
+  $ tr '\036\037' ';,' < bad.errors
+  $TESTCASE_ROOT/bad.clm,9,cannot find `missing` in this scope;
 
 The builder:
 
@@ -130,6 +140,32 @@ A step that fails and says nothing, which would be a mistake in `clamc`:
   $ mkdir silent && printf '#!/bin/sh\nexit 2\n' > silent/clamc && chmod +x silent/clamc
   $ PATH=$PWD/silent:$PATH $(command -v clam) build five.clm
   clam: the build failed and nothing says why, which is a bug in clam; run it again with `-v` to see the step
+  [2]
+
+An error in a module that is found only while another is compiled. `clam` prints
+it once, also if several steps find it:
+
+  $ mkdir other && ln -s $(command -v clamc) other/real && cat > other/clamc <<'EOF'
+  > #!/bin/sh
+  > errors=$(echo "$*" | sed -n 's/.*--own-errors \([^ ]*\).*/\1/p')
+  > case "$*" in
+  > --runtime*) exec "$(dirname "$0")/real" "$@" ;;
+  > *$PRINTED*) echo 'error: wrong' >&2; printf '/shared.clm\0371\037wrong\036' > "$errors" ;;
+  > *) printf '/shared.clm\0371\037wrong\037error: wrong, found from elsewhere\n\036' > "$errors" ;;
+  > esac
+  > exit 2
+  > EOF
+  $ chmod +x other/clamc
+  $ echo 'int shared() { return 1; }' > shared.clm
+  $ cat > two_users.clm <<EOF
+  > module shared = #include "shared";
+  > int main() { return shared::shared(); }
+  > EOF
+  $ PRINTED=none PATH=$PWD/other:$PATH $(command -v clam) build two_users.clm
+  error: wrong, found from elsewhere
+  [2]
+  $ PRINTED='shared.clm ' PATH=$PWD/other:$PATH $(command -v clam) build two_users.clm
+  error: wrong
   [2]
 
 What follows `--` is given to the program:

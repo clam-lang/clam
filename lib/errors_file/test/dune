@@ -1,0 +1,8 @@
+(library
+ (name errors_file_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source errors_file)
+ (preprocess
+  (pps ppx_expect)))

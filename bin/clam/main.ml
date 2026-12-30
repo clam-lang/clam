@@ -82,16 +82,16 @@ let print_line detail { next; shown } line =
   | Only_errors, Any, Of_ninja | Only_errors, Command, _ ->
       { next = Any; shown }
 
-(* Each step only has the errors of its own module. If one that is needed by
-   another failed without any, that is a bug here, and the user has to hear of
-   it. *)
+(* If a step has failed and there is no error to show, that is a bug here, and the
+   user has to hear of it. *)
 let failed_in_silence () =
   prerr_endline
     "clam: the build failed and nothing says why, which is a bug in clam; run \
      it again with `-v` to see the step"
 
 (* Runs ninja on the file [manifest] and waits for it. `-k 0` has it go on after
-   an error, so that the errors of every module are reported. *)
+   an error, so that the errors of every module are reported. An error is what the
+   steps have [shown]. *)
 let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let jobs = Option.to_list jobs |> List.map (Format.asprintf "-j%d") in
   let quiet =
@@ -103,10 +103,7 @@ let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let init = { next = Any; shown = Nothing } in
   match Process.fold_lines (At ninja) args ~init ~f:(print_line detail) with
   | { next = Any | Command; _ }, Exited 0 -> Ok ()
-  | { shown = Something; _ }, (Exited _ | Killed_by _) -> Error ()
-  | { shown = Nothing; _ }, (Exited _ | Killed_by _) ->
-      failed_in_silence ();
-      Error ()
+  | { shown; _ }, (Exited _ | Killed_by _) -> Error shown
 
 (* Files *)
 
@@ -141,6 +138,18 @@ let print_warnings plan =
   Build_plan.warnings plan |> List.filter Fs.exists |> Warnings_file.read_all
   |> List.iter prerr_string
 
+(* Each step prints only the errors of its own module. One that was stopped by an
+   error in another file is shown here, unless the step of that file has printed
+   it. *)
+let print_errors_in_other_files shown plan =
+  let errors =
+    Build_plan.errors plan |> List.filter Fs.exists
+    |> Errors_file.read_unprinted
+  in
+  match (shown, errors) with
+  | Nothing, [] -> failed_in_silence ()
+  | (Nothing | Something), _ -> List.iter prerr_string errors
+
 (* How far a program is built. *)
 type goal = Check | Executable
 
@@ -174,7 +183,13 @@ let build goal tools { options; build_dir; jobs; detail } ~project_root ~output
     | Check -> [ Path.to_string (Build_plan.check_target plan) ]
     | Executable -> []
   in
+  Build_plan.errors plan |> List.filter Fs.exists |> List.iter Fs.remove;
   let result = run_ninja tools.ninja ~manifest ~targets ~jobs ~detail in
+  let result =
+    Result.map_error
+      (fun shown -> print_errors_in_other_files shown plan)
+      result
+  in
   print_warnings plan;
   Result.map (fun () -> output) result
 

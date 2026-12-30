@@ -4,4 +4,14 @@
  (package clam)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs cmdliner report driver flags core_text warnings_file))
+ (libraries
+  stdx
+  fs
+  cmdliner
+  report
+  driver
+  flags
+  core_text
+  source
+  errors_file
+  warnings_file))

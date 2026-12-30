@@ -50,6 +50,7 @@ let runtime = "runtime"
 let header t = Path.(t.build_dir / "clam.h")
 let c_file t base = Path.(t.build_dir / (base ^ ".c"))
 let warnings_file t base = Path.(t.build_dir / (base ^ ".warnings"))
+let errors_file t base = Path.(t.build_dir / (base ^ ".errors"))
 let object_file t base = Path.(t.build_dir / (base ^ ".o"))
 
 (* What the names of the C files of a module start with: `main`, and also
@@ -78,6 +79,7 @@ let compile_c t base =
      build main.c | main.warnings: clamc main.clm | counter.clmi clamc
        role = --root
        warnings = 'main.warnings'
+       errors = 'main.errors'
      build main.o: cc main.c || clam.h
 
    If `main.clm` applies a functor, the first step also makes
@@ -92,7 +94,9 @@ let compile_c t base =
 
    What a module includes is an input here, though the depfile has it too. The
    depfile is from the last build, and does not know of a `counter.clmi` that is
-   new since then. *)
+   new since then.
+
+   `main.errors` is written only if the step fails, so ninja is not told of it. *)
 let compile t ~role (scanned : Driver.scanned) =
   let base = base scanned in
   let functors = functors_base scanned |> List.map (c_file t) in
@@ -100,6 +104,7 @@ let compile t ~role (scanned : Driver.scanned) =
     {|build %s | %s: clamc %s | %s
   role = %s
   warnings = %s
+  errors = %s
 %s|}
     (path (c_file t base))
     (paths (warnings_file t base :: functors))
@@ -107,6 +112,7 @@ let compile t ~role (scanned : Driver.scanned) =
     (paths (scanned.interfaces @ [ t.compiler ]))
     role
     (word (Path.to_string (warnings_file t base)))
+    (word (Path.to_string (errors_file t base)))
     (List.map (compile_c t) (c_bases scanned) |> String.concat "")
 
 let compile_runtime t =
@@ -137,7 +143,7 @@ let clamc_rules
   let features = if verify then [ "verify-intermediate-code" ] else [] in
   Format.asprintf
     {|rule clamc
-  command = %s -g --project-root %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $role %s
+  command = %s -g --project-root %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $errors $role %s
   depfile = $out.d
   deps = gcc
   restat = 1
@@ -180,6 +186,7 @@ let link_rule { options = { library_paths; libraries; _ }; _ } =
 
 let modules t = t.root :: t.others
 let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
+let errors t = List.map (fun m -> errors_file t (base m)) (modules t)
 let check_target t = Path.(t.build_dir / "modules.checked")
 
 (* The target for `clam check`: a name that stands for the C of all modules, and

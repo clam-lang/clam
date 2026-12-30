@@ -32,15 +32,43 @@ let writing f =
 (* Whose errors are printed. *)
 type reported =
   | Every_file
-  | Own_files  (** the module's and its interface's *)
+  | Own_files of { errors : Path.t }
+      (** the module's and its interface's. What there is in others is found
+          from the file [errors]. *)
 
-let is_reported reported ~module_ (source : Driver.source) =
+let is_own ~module_ (source : Driver.source) =
+  Path.equal
+    (Path.without_extension source.path)
+    (Path.without_extension module_)
+
+(* The files to print the diagnostics of, and the others. *)
+let split_reported reported ~module_ sources =
   match reported with
-  | Every_file -> true
-  | Own_files ->
-      Path.equal
-        (Path.without_extension source.path)
-        (Path.without_extension module_)
+  | Every_file -> (sources, [])
+  | Own_files _ -> List.partition (is_own ~module_) sources
+
+let errors_of ({ diagnostics; _ } as source : Driver.source) =
+  {
+    source with
+    diagnostics = List.filter Source.Diagnostic.is_error diagnostics;
+  }
+
+let places ({ path; diagnostics; _ } : Driver.source) =
+  List.map (Errors_file.place ~file:path) diagnostics
+
+(* An error in another file is that of the step that compiles it, and is only
+   needed if there is none here. *)
+let error_entries ~printed ~others : Errors_file.entry list =
+  match List.concat_map places (List.map errors_of printed) with
+  | _ :: _ as printed ->
+      List.map (fun place -> Errors_file.Printed place) printed
+  | [] ->
+      let in_other_file source =
+        List.map2
+          (fun place text -> Errors_file.In_other_file { place; text })
+          (places source) (render source)
+      in
+      List.concat_map in_other_file (List.map errors_of others)
 
 let remove path = if Fs.exists path then Fs.remove path
 
@@ -57,7 +85,10 @@ let remove path = if Fs.exists path then Fs.remove path
 
    [others] gives more files with warnings, which are shown whatever [reported]
    is. With no file [warnings], they are printed also when there is an output. The
-   file is removed as one from an earlier time would be wrong. *)
+   file is removed as one from an earlier time would be wrong.
+
+   If there are errors, [error_entries] says what is in the file of
+   [Own_files]. *)
 let finish ?warnings ?(others = fun _ -> []) reported path ~f result =
   let without_result () =
     Option.iter remove warnings;
@@ -68,10 +99,15 @@ let finish ?warnings ?(others = fun _ -> []) reported path ~f result =
       ignore (fail message);
       without_result ()
   | Ok ({ sources; output } : _ Driver.outcome) -> (
-      let found = List.filter (is_reported reported ~module_:path) sources in
+      let found, elsewhere = split_reported reported ~module_:path sources in
       match output with
       | None ->
           print found;
+          (match reported with
+          | Every_file -> ()
+          | Own_files { errors } ->
+              error_entries ~printed:found ~others:elsewhere
+              |> Errors_file.write errors);
           without_result ()
       | Some output ->
           let found = found @ others output in
@@ -294,16 +330,22 @@ let emitted =
         ])
 
 let reported =
-  Arg.(
-    value
-    & vflag Every_file
-        [
-          ( Own_files,
-            info [ "own-errors" ]
-              ~doc:
-                "Do not print the errors of the modules that FILE includes. \
-                 For a build that compiles those too." );
-        ])
+  let errors =
+    Arg.(
+      value
+      & opt (some Flags.path) None
+      & info [ "own-errors" ] ~docv:"ERRORS"
+          ~doc:
+            "Do not print the errors of the modules that FILE includes, for a \
+             build that compiles those too. If there are errors, write to \
+             $(docv) which were printed, or those of other modules if none \
+             was.")
+  in
+  let make = function
+    | None -> Every_file
+    | Some errors -> Own_files { errors }
+  in
+  Term.(const make $ errors)
 
 let role =
   Arg.(
