@@ -1,0 +1,2 @@
+a struct differs in two C files: struct clam__C__typedef_T { char clam_0; };
+a struct differs in two C files: struct clam__C__typedef_T { int clam_0; };
