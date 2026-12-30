@@ -1,0 +1,3 @@
+module s : { type Key = int; };
+
+module t : { module inner : { type Key; }; };
