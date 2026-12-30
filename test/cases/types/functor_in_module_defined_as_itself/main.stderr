@@ -1,0 +1,4 @@
+error: functor `d::make` is defined as itself
+    ┌─ main.clm:4:12
+  4 │  module d = other::main::c;
+    │             ^^^^^^^^^^^^^^ leads back to the functor being defined

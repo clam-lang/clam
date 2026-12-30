@@ -1,0 +1,5 @@
+module sigs = #include "sigs";
+
+module sorted(a : sigs::Ord, b : sigs::Ord) {
+    type Key = a::Key;
+}

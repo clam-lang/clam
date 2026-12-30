@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module type Unsized {
+    type Key;
+    type Big;
+    int f(Big* b);
+}
+
+module type C { module make(elem : Any) : Unsized<Key = elem::Key>; }

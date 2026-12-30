@@ -1,0 +1,6 @@
+error: functor `c::make` is applied in its own body
+    ┌─ main.clm:1:12
+  1 │  module c = #include "makes";
+    │             ^^^^^^^^^^^^^^^^ this leads back to `main::c::make`
+    = note: `makes::make` applies `main::c::make`
+    = note: a functor cannot be applied in its own body, also not through others

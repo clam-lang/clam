@@ -1,0 +1,31 @@
+module type Any { type Key; }
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    type Pair = struct { Key* first; Set* second; };
+    Set* single(Key key);
+    int size;
+}
+
+module type Collections { module sorted(elem : Ord) : SetOf<Key = elem::Key>; }
+
+module type Outer { module inner : Collections; }
+
+module type Aliased {
+    module sorted(elem : Any) : Any;
+    module again = sorted;
+}
+
+module type Pairs {
+    type Id;
+    module pair(a : Any, b : Any<Key = a::Key>) : Any<Key = b::Key>;
+    module with_id(a : Any<Key = Id>) : { Id* get(a::Key* key); };
+}
+
+module type Has { module type Inside = Collections; }

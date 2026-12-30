@@ -666,6 +666,16 @@ let modules_in_body t ({ application; _ } as outer) =
         Some (module_in_body t outer in_body)
       else None)
 
+let is_definition_of functor_ ({ applied_by; _ } : Realized.application) =
+  match applied_by with
+  | Some (Definition_of defined) ->
+      Symbol.Application.equal_functors functor_ defined
+  | Some (Body_of _) | None -> false
+
+let is_defined_as_another t functor_ =
+  applications_anywhere_in t functor_
+  |> List.exists (fun (_, application) -> is_definition_of functor_ application)
+
 type visited = In_progress | Finished
 
 (* Goes through the functors depth first. [path] is the steps to [functor_], the
@@ -695,12 +705,11 @@ let check_functors_end t module_id =
     | None, _ ->
         visited := Functors.add functor_ In_progress !visited;
         applications_anywhere_in t functor_
-        |> List.iter (fun ((_, { Realized.applied_by; _ }) as inner) ->
+        |> List.iter (fun ((_, application) as inner) ->
             let user : Symbol.Application.user =
-              match applied_by with
-              | Some (Definition_of _) -> Definition_of functor_
-              | Some (Body_of _) -> Body_of functor_
-              | None -> failwith "an application in a body that is in none"
+              if is_definition_of functor_ application then
+                Definition_of functor_
+              else Body_of functor_
             in
             follow ?at ~from:(user, path) inner);
         visited := Functors.add functor_ Finished !visited

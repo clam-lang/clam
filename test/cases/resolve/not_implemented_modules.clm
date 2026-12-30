@@ -1,10 +1,7 @@
 module nested {
     int f();
 }
-module type S {
-    int f();
-    module g(p : S) : S;
-}
+module type S { int f(); }
 module functor(p : S) {}
 module applied = functor(nested);
 module chosen = switch (1) {

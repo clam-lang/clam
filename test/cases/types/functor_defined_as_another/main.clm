@@ -4,6 +4,7 @@ module a_module = impl;
 module missing = impl::none;
 module two = impl::two;
 module less = impl::any;
+module more = impl::hashed;
 module other_parameter = impl::pointers;
 module kinds = impl::kinds;
 module types = impl::types;

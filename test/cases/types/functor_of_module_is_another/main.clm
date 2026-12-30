@@ -1,0 +1,14 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module c : sigs::Collections = coll;
+module d : sigs::Collections = coll;
+module x = c::sorted(int_ord);
+module same = c::again(int_ord);
+module y = d::sorted(int_ord);
+module direct = coll::sorted(int_ord);
+
+x::Set* right(same::Set* set) { return set; }
+x::Set* wrong(y::Set* set) { return set; }
+direct::Set* other(x::Set* set) { return set; }
+int hidden() { return x::secret(); }

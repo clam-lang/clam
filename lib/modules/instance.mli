@@ -138,17 +138,26 @@ val apply :
 
     An alias stands for what it names. When that becomes another module, as in
     an instance or in the `.clm` that defines it, the alias goes along. These
-    keep which module each has become, by its instance. *)
+    keep what each module has become, by its instance, and each functor. *)
 
-type becomes = Module_contents.t Symbol.Instance_id.Map.t
+val nothing_becomes : Module_contents.becomes
+(** Every module and functor is still what it was. *)
+
+val functor_became :
+  Module_contents.becomes ->
+  Module_contents.applicable ->
+  Module_contents.applicable option
+(** [functor_became becomes functor_] is what [functor_] is now, or [None] if it
+    is still itself. *)
 
 val add_becomes :
-  from:Module_contents.t -> into:Module_contents.t -> becomes -> becomes
-(** [add_becomes ~from ~into becomes] says that [from] is [into] now. It changes
-    nothing if [from] is a whole file, which stays what it is. *)
+  Module_contents.paired -> Module_contents.becomes -> Module_contents.becomes
+(** [add_becomes pair becomes] says that the module [pair.declared] is
+    [pair.other] now, and each functor that it declares is the one of that name
+    there. The module itself stays what it is if it is a whole file. *)
 
 val follow_alias :
-  becomes ->
+  Module_contents.becomes ->
   Module_contents.module_ Module_contents.entry ->
   Module_contents.module_ Module_contents.entry
 (** [follow_alias becomes entry] is what [entry] has become, or [entry] if it

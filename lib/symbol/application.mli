@@ -28,12 +28,30 @@
     are two. So they have symbols of the module that `a` is in, as anything that
     is declared there. *)
 
+(** Where a functor of a module is declared. *)
+type functor_place =
+  | Written_at of { origin : Origin.t; start : int }
+      (** By a declaration of its own, at the offset [start] of the file
+          [origin]. For one that the `.clmi` declares, that is the `.clmi`, also
+          where the `.clm` defines it. *)
+  | Declared_in_instance of { index : int; inside : string list }
+      (** By the module type of a module. With
+
+          {v
+          module type Collections {
+              module sorted(elem : Ord) : SetOf<Key = elem::Key>;
+          }
+          module c : Collections = coll;
+          module d : Collections = coll;
+          v}
+
+          `c::sorted` and `d::sorted` are two functors. The [index] is a number
+          that no other functor and no symbol of the module has. The path
+          [inside], here [[ "c" ]], is for messages. *)
+
 type functor_ = {
   module_id : Module_id.t;
-  origin : Origin.t;
-      (** the file with its declaration. For one that the `.clmi` declares, it
-          is the `.clmi`, also where the `.clm` defines it. *)
-  start : int;  (** the offset of its declaration in that file *)
+  place : functor_place;
   name : string;
   written_in : written_in;
 }
@@ -123,10 +141,12 @@ val functors_around : functor_ -> functor_ list
     written in, the innermost first: `outer` for `inner`. *)
 
 val path : functor_ -> string list
-(** [path functor_] is the names of the functors around [functor_] and its own,
-    as [[ "outer"; "inner" ]]. *)
+(** [path functor_] is how its file names [functor_], for messages, with the
+    functors around it: [[ "cell" ]], [[ "outer"; "inner" ]] or
+    [[ "c"; "sorted" ]]. *)
 
 module Functor_map : Map.S with type key = functor_
+module Functor_set : Set.S with type elt = functor_
 
 val equal : t -> t -> bool
 (** [equal a b] is whether [a] and [b] are of one functor, with the same modules

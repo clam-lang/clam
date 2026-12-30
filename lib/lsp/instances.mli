@@ -35,6 +35,13 @@ val declared_as : t list -> Symbol.t -> Symbol.t
     It goes through an instance of an instance, as for `module s : Ord<Key =
     int> = a;`. It is [symbol] itself if that is no such copy. *)
 
+val functor_declared_as :
+  t list -> Symbol.Application.functor_ -> Symbol.Application.functor_
+(** [functor_declared_as instances functor_] is the functor of a module type
+    that [functor_] is the copy of in one of [instances]: the `sorted` of
+    `Collections` for `c::sorted`, after `module c : Collections = coll;`. It is
+    [functor_] itself if that is no such copy. *)
+
 val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
 (** [place_of instances m] is where the name of [m] is declared, if [m] is one
     of [instances]. For a module inside another, it is in the module type, or in

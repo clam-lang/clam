@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+
+type Id = long;
+
+module pair(a : sigs::Any, b : sigs::Any) {
+    type Key = b::Key;
+}
+
+module with_id(a : sigs::Any<Key = int>) {
+    int* get(int* key) { return key; }
+}

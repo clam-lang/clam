@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    void put(Cell* cell);
+}
+
+module type Cells { module cell(elem : Any) : CellOf; }

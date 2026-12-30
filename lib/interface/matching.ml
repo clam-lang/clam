@@ -11,6 +11,32 @@ type known = {
   enums : Ty.enums;
 }
 
+let known_with (names : Interface_intf.Types.names) known =
+  let real : Ty.substitution =
+    {
+      abstract =
+        (fun symbol ->
+          Symbol.Map.find_opt symbol names.type_of
+          |> Option.value ~default:(Ty.mutable_ (Abstract symbol)));
+      body =
+        (fun id ->
+          Body_id.Map.find_opt id names.body_of |> Option.value ~default:id);
+      whole = Ty.by_parts;
+    }
+  in
+  let in_names { type_of; value } =
+    {
+      type_of = (fun symbol -> Ty.substitute real (type_of symbol));
+      value = (fun symbol -> Option.map (Value.substitute real) (value symbol));
+    }
+  in
+  {
+    known with
+    wanted = in_names known.wanted;
+    found = in_names known.found;
+    body = (fun id -> known.body id |> real.body);
+  }
+
 (** Whether one has to have everything that the other has, or be the same. *)
 type strictness = At_least | Exactly
 
@@ -294,7 +320,12 @@ let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
    the two `Item`s are the same. That is only so for this comparison, so nothing
    of it is kept. *)
 let rec match_module_types st ~at ~compared_with =
-  Modules.pair_module_types st.compared
+  let functors =
+    match st.strictness with
+    | At_least -> []
+    | Exactly -> List.concat_map Modules.paired_functors st.compared
+  in
+  Modules.pair_module_types st.compared @ List.map Modules.pair_functor functors
   |> List.concat_map (fun compared ->
       let st =
         { st with strictness = Exactly; compared; pairs = compared @ st.pairs }
@@ -363,25 +394,27 @@ let with_arguments before bodies_before (known : known) =
   in
   { known with wanted = { type_of; value } }
 
+(* The names of [pairs] as they are written from outside of the module at [path]. *)
+let inside path =
+  List.map (fun (pair : Modules.paired) ->
+      { pair with path = path @ pair.path })
+
 (* An argument of the definition of a functor is named by the parameter, as
    `e::Key`. *)
-let compared_argument ~(compared_with : Mismatch.compared_with)
+let compared_argument ~(compared_with : Mismatch.compared_with) ~path
     ({ parameter; given; at = _ } : Modules.argument) =
   let pairs = Modules.pair_with parameter given in
   match compared_with with
-  | Parameter ->
-      let name = Symbol.Owner.path (Modules.owner parameter) in
-      List.map
-        (fun ({ path; _ } as pair : Modules.paired) ->
-          { pair with path = name @ path })
-        pairs
+  | Parameter_declared_in _ ->
+      path @ Symbol.Owner.path (Modules.owner parameter)
+      |> Fun.flip inside pairs
   | Implementation | Given_type | Definition -> pairs
 
-let arguments ~compared_with known arguments =
+let arguments ~compared_with ~path known arguments =
   let match_one
       { before; bodies_before; types_before; values_before; found_wrong }
       ({ at; _ } as argument : Modules.argument) =
-    let compared = compared_argument ~compared_with argument in
+    let compared = compared_argument ~compared_with ~path argument in
     let pairs = compared @ before in
     let st =
       {
@@ -447,13 +480,12 @@ let with_parameters_of_interface
     body = (fun id -> of_interface (body id));
   }
 
-let functor_definition known ~parameters
+let functor_definition ~compared_with ~path known ~parameters
     ({ arguments = _; declared; shown; at } : Modules.functor_definition) =
-  let compared_with = Mismatch.Definition in
   let st =
     start
       (with_parameters_of_interface parameters known)
-      (Modules.pair_with declared shown)
+      (Modules.pair_with declared shown |> inside path)
   in
   let types, values, diagnostics = match_pairs st ~at ~compared_with in
   let of_definition =

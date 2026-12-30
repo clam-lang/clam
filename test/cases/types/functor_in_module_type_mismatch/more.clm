@@ -1,0 +1,15 @@
+module type Hashed {
+    type Key;
+    int compare(Key a, Key b);
+    int hash(Key key);
+}
+
+module sorted(e : Hashed) {
+    type Key = e::Key;
+    type Set = int;
+    type Pair = struct { Key* first; Set* second; };
+
+    int size = 0;
+
+    Set* single(Key key) { return &size; }
+}

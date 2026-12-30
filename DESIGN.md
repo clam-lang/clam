@@ -1300,6 +1300,114 @@ error: functor `max` is defined as itself
 
 OCaml accepts the program above too. It compiles each file of the circle, and fails when it links the program.
 
+#### A module type can declare a functor
+
+```c
+// sigs.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+    Set* single(Key* key);
+}
+
+module type Collections { module sorted(elem : Ord) : SetOf<Key = elem::Key>; }
+```
+```c
+// coll.clm
+module sigs = #include "sigs";
+
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { Key*? only; };
+
+    Set set = {};
+    int made = 0;
+
+    Set* single(Key* key) {
+        set.only = key;
+        made += 1;
+        return &set;
+    }
+}
+```
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module c : sigs::Collections = coll;
+module ints = c::sorted(int_ord);
+
+int main() {
+    int three = 3;
+    ints::Set*? set = ints::single(&three);
+    return set == nullptr ? 1 : 0;
+}
+```
+
+So `Collections` says what a library of collections has to have, and `coll` can be replaced by another one in one line. `ints` has what `SetOf` says. `ints::made` is an error:
+
+```
+error: cannot find `made` in module `ints`
+    ┌─ main.clm:7:28
+  7 │  int count() { return ints::made; }
+    │                             ^^^^ not found in `ints`
+```
+
+`c::sorted` is a functor of its own, as each abstract type of `c` is a type of its own. With `module direct = coll::sorted(int_ord);`, a `direct::Set*` is no `ints::Set*`, as in OCaml:
+
+```
+error: mismatched types
+    ┌─ main.clm:8:44
+  8 │  ints::Set* same(direct::Set* set) { return set; }
+    │                                             ^^^ expected `main::c::sorted(int_ord)::Set*`, found `coll::sorted(int_ord)::Set*`
+```
+
+If they were one type, a program could rely on `coll` being behind `c`.
+
+The functor in the module can ask for less than the module type says, and make more. This one can be in the place of the `sorted` above, as whoever has an `Ord` has a `HasKey`:
+
+```c
+// less.clm
+module type HasKey { type Key; }
+
+module sorted(e : HasKey) {
+    type Key = e::Key;
+    type Set = struct { Key*? only; };
+
+    Set set = {};
+
+    Set* single(Key* key) {
+        set.only = key;
+        return &set;
+    }
+}
+```
+
+But it can't ask for more. If its parameter also needs an `int hash(Key key);`, nobody who sees only `Collections` knows that they have to give one:
+
+```
+error: parameter `sorted::elem` asks for something that the module type does not declare
+    ┌─ main.clm:4:32
+  4 │  module c : sigs::Collections = coll;
+    │                                 ^^^^ not every argument has this
+    = note: `hash` is not in the module type
+```
+
+A module type inside a module type has to be the same, with nothing more and nothing less. So have the functors in it.
+
+If `Collections` has `module again = sorted;` too, then `again` in the module must be another name for its `sorted`, and not a functor that only looks the same. OCaml says so too.
+
 #### A module that a `.clmi` declares by its module type
 
 In a module type, `module m : S;` declares a module by its module type alone, as OCaml's `module M : S` does.

@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+
+module sorted(e : sigs::Any) {
+    type Key = e::Key;
+}
+
+module other(e : sigs::Any) {
+    type Key = e::Key;
+}
+
+module again = other;

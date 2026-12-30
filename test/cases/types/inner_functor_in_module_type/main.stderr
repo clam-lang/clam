@@ -1,20 +1,18 @@
-error: functors in a module type are not implemented yet
-    ┌─ main.clm:10:17
- 10 │  module type S { module f(o : Ord) : Ord; }
-    │                  ^^^^^^^^^^^^^^^^^^^^^^^^ 
-error: functors in a module type are not implemented yet
-    ┌─ main.clm:13:5
+error: functor defined in a module type
+    ┌─ main.clm:13:30
  12 │    module type G {
- 13 │ ╭      module outer(elem : Ord) {
+ 13 │        module outer(elem : Ord) {
+    │ ╭───────────────────────────────^
  14 │ │          module inner(o : Ord) {}
  15 │ │      }
-    │ ╰──────^ 
+    │ ╰──────^ defined here
  16 │    }
-error: functors in a module type are not implemented yet
-    ┌─ main.clm:19:21
- 19 │      module type T { module inner(o : Ord) : Ord; }
-    │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = help: define it in a module that has the module type, and end the declaration with a `;` after the module type
 error: module does not have everything that its module type declares
     ┌─ main.clm:23:16
  23 │  module a : S = outer(int_ord);
     │                 ^^^^^^^^^^^^^^ missing `f`
+error: functors in the module type of a parameter are not implemented yet
+    ┌─ main.clm:25:13
+ 25 │  module take(p : S) {
+    │              ^^^^^ 

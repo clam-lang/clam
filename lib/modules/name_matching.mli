@@ -18,11 +18,16 @@
     it has to declare the same as the one in the module type, with nothing more
     on either side. *)
 
+type awaited = {
+  instances : Symbol.Instance_id.Set.t;
+  functors : Module_contents.Functor_set.t;
+}
+
 type definitions = {
-  defined_as : Instance.becomes;
+  defined_as : Module_contents.becomes;
       (** what this file defines each module as that its interface only
           declares: both names are for one module *)
-  awaited : Symbol.Instance_id.Set.t;
+  awaited : awaited;
       (** those that it has no right definition of. Nothing is known of them, so
           a name that has to be one of them is never wrong. *)
 }
@@ -59,6 +64,12 @@ val follow : definitions -> Module_contents.t -> Module_contents.t
     It is [m] if the file does not define that. No definition may lead back to
     where it starts, which [Modules.define_module] sees to, and [follow] raises
     if one does. *)
+
+val with_modules_around :
+  Module_contents.around option -> definitions -> definitions
+(** [with_modules_around around definitions] says that each module and functor
+    of the bodies around a functor is what [around] says, as if the file defined
+    them. *)
 
 val mismatches :
   asked_by:Errors.asked_by ->

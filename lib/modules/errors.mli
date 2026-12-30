@@ -256,9 +256,14 @@ val functor_declared_here : string -> Source.Span.t -> Diagnostic.t
     error: functor `twice` is declared but not defined
     v} *)
 
-val functor_body_in_interface : Source.Span.t -> Diagnostic.t
-(** [functor_body_in_interface span] is for the body at [span] of a functor in a
-    `.clmi`.
+(** What asks for the names: the module type `S` of `module s : S = shape;`, or
+    a `.clmi` that declares the functor which is defined at the [span]. The
+    messages name it. *)
+type asked_by = Module_type | Interface
+
+val functor_body_in : declared_in:asked_by -> Source.Span.t -> Diagnostic.t
+(** [functor_body_in ~declared_in span] is for the body at [span] of a functor
+    in a `.clmi` or in a module type.
 
     {v
     // main.clmi
@@ -555,11 +560,6 @@ val tag_in_using :
     Each is at the [span] of the module that the module type is given to, and
     names what is in it. *)
 
-(** What asks for the names: the module type `S` of `module s : S = shape;`, or
-    a `.clmi` that declares the functor which is defined at the [span]. The
-    messages name it. *)
-type asked_by = Module_type | Interface
-
 val not_all_declared :
   asked_by:asked_by -> string list -> Source.Span.t -> Diagnostic.t
 (** [not_all_declared ~asked_by names span] is for a module without the [names]
@@ -606,6 +606,19 @@ val module_not_the_same :
     error: module `inner` is not the one in the module type
     v} *)
 
+val functor_not_the_same :
+  asked_by:asked_by -> string -> Source.Span.t -> Diagnostic.t
+(** [functor_not_the_same ~asked_by name span] is for a functor [name] that the
+    module type gives another name to, where the module at [span] has another
+    functor.
+
+    {v
+    module type Sets { module sorted(elem : Ord) : SetOf; module pick = sorted; }
+    module s : Sets = coll;                    `coll::pick` is `coll::hashed`
+
+    error: functor `pick` is not the one in the module type
+    v} *)
+
 val alias_is_own_in_parameter :
   asked_by:asked_by -> string -> Source.Span.t -> Diagnostic.t
 (** [alias_is_own_in_parameter ~asked_by name span] is {!module_not_the_same}
@@ -630,11 +643,17 @@ type difference =
       (** such as a function in the one and a type in the other *)
   | Abstract_in_one of string  (** a type that only one of them defines *)
   | Another_module of string
+  | Number_of_parameters of { name : string; wanted : int; found : int }
+      (** of a functor that both declare *)
 
 val inside_module_type : string -> difference -> difference
 (** [inside_module_type outer difference] is [difference], which is in the
     module type [outer], with its name as it is seen from outside of that:
     `Inner::f` for the `f` of `Inner`. *)
+
+val seen_from_the_other : difference -> difference
+(** [seen_from_the_other difference] is the same difference where the two module
+    types change places: `f` is only in the one, and so not in the other. *)
 
 val module_type_not_the_same :
   asked_by:asked_by -> string -> difference -> Source.Span.t -> Diagnostic.t
@@ -648,7 +667,7 @@ val module_type_not_the_same :
     error: module type `Sized` is not the one in the module type
     v} *)
 
-(** {1 A functor that the interface declares}
+(** {1 A functor that is only declared}
 
     The examples have this interface:
 
@@ -657,12 +676,20 @@ val module_type_not_the_same :
     module type Ord { type Key; int compare(Key a, Key b); }
     module type MaxOf { type Key; Key max(Key a, Key b); }
     module max(elem : Ord) : MaxOf<Key = elem::Key>;
-    v} *)
+    v}
+
+    For a functor of a module type they say "the module type" and not "the
+    interface". *)
 
 val wrong_number_of_parameters :
-  string -> Source.Span.t -> declared:int -> found:int -> Diagnostic.t
-(** [wrong_number_of_parameters name span ~declared ~found] is for the functor
-    [name], which the `.clm` defines at [span] with [found] parameters.
+  declared_in:asked_by ->
+  string ->
+  Source.Span.t ->
+  declared:int ->
+  found:int ->
+  Diagnostic.t
+(** [wrong_number_of_parameters ~declared_in name span ~declared ~found] is for
+    the functor [name], which is defined at [span] with [found] parameters.
 
     {v
     module max(elem : Ord, other : Ord) { }
@@ -672,16 +699,28 @@ val wrong_number_of_parameters :
     v} *)
 
 val parameter_asks_for_more :
-  string -> difference -> Source.Span.t -> Diagnostic.t
-(** [parameter_asks_for_more name difference span] is for the parameter [name],
-    whose module type at [span] has something that the one in the interface has
-    not. In the [difference], what is wanted is what [name] asks for.
+  declared_in:asked_by -> string -> difference -> Source.Span.t -> Diagnostic.t
+(** [parameter_asks_for_more ~declared_in name difference span] is for the
+    parameter [name] of a functor, whose module type has something that the one
+    which is declared for it has not. The functor is defined at [span]. In the
+    [difference], what is wanted is what [name] asks for.
 
     {v
     module max(elem : { type Key; int hash(Key a); }) { }
 
     error: parameter `elem` asks for something that the interface does not
     declare
+    v} *)
+
+val module_not_functor : string -> Source.Span.t -> Diagnostic.t
+(** [module_not_functor name span] is for the [name] of a module that is given a
+    module type at [span], where it is a functor.
+
+    {v
+    module type Collections { module sorted(elem : Ord) : SetOf; }
+    module c : Collections = coll;                  `coll::sorted` is a module
+
+    error: expected a functor, found the module `sorted`
     v} *)
 
 val defined_as_module : string -> Source.Span.t -> Diagnostic.t

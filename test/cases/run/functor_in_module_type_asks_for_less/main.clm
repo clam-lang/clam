@@ -1,0 +1,9 @@
+module shared = #include "shared";
+module int_t = #include "int_t";
+module source = #include "source";
+module kept = shared::c::keep(int_t, source);
+
+int main() {
+    if (*kept::get() != 3) return 1;
+    return *kept::id() == 5 ? 0 : 2;
+}

@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module b = #include "good";
+module d = #include "bad";
+module c = coll;

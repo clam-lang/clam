@@ -713,7 +713,7 @@ let with_functors_between ({ application_id; applied_by; _ } : Mono.made)
     (diagnostic : Source.Diagnostic.t) =
   let steps =
     Modules.Functor_steps.to_functor application_id.functor_ applied_by
-    |> List.map Modules.Functor_steps.note
+    |> Modules.Functor_steps.notes
   in
   { diagnostic with notes = diagnostic.notes @ steps }
 
@@ -872,9 +872,13 @@ let checked_core st subject core =
   if st.options.verify then check_core subject core;
   core
 
-(* Gives the Core of the body of a functor in any module. Another module is only
-   checked once a functor of it is asked for. *)
-let body_of_functor st { module_; typed } =
+(* The name of the functor that makes [made], with the modules it is in. *)
+let path_of_functor ({ application_id; _ } : Mono.made) =
+  Symbol.Application.path application_id.functor_ |> String.concat "::"
+
+(* Gives the Core of the bodies of the functors in any module, or [None] if it has
+   errors. Another module is only checked once it is asked for. *)
+let bodies_of_functors st { module_; typed } =
   let own = Modules.id module_.names in
   let checked module_id =
     if Module_id.equal module_id own then
@@ -903,9 +907,7 @@ let body_of_functor st { module_; typed } =
         bodies := Ids.add module_id found !bodies;
         found
   in
-  fun (functor_ : Symbol.Application.functor_) ->
-    bodies_in functor_.module_id
-    |> Option.map (fun bodies -> Lazy.force (Functors.find functor_ bodies))
+  bodies_in
 
 (* Two applications of a functor to the same arguments have the same types and
    the same code, so what is wrong with them is reported at the first. Each one
@@ -964,8 +966,7 @@ let check_sizes_of_made st made =
     in
     found
     |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
-        Size_errors.made_by_application
-          ~only_in_code_of:made.application_id.functor_.name
+        Size_errors.made_by_application ~only_in_code_of:(path_of_functor made)
           Core_text.pp_qualified_ty ty reason at
         |> with_functors_between made)
     |> add_diagnostics_at st path;
@@ -982,10 +983,10 @@ let check_sizes_of_made st made =
    body can pass it to a `printf`. *)
 let check_variadic_arguments_of_made st made =
   let check { path; at; made } =
-    let { application_id; instance = { code; _ }; _ } : Mono.made = made in
+    let { instance = { code; _ }; _ } : Mono.made = made in
     Core_layout.zero_for_dots code
     |> List.map (fun ty ->
-        Size_errors.zero_for_dots_in_code_of application_id.functor_.name
+        Size_errors.zero_for_dots_in_code_of (path_of_functor made)
           Core_text.pp_qualified_ty ty at
         |> with_functors_between made)
     |> add_diagnostics_at st path
@@ -1078,12 +1079,16 @@ let generate st path =
         (fun ({ instance_id; _ } : Interface.application) -> instance_id)
         applications
     in
-    let body_of = body_of_functor st checked in
+    let bodies_in = bodies_of_functors st checked in
+    let body_of (functor_ : Symbol.Application.functor_) =
+      bodies_in functor_.module_id
+      |> Option.map (fun bodies -> Lazy.force (Functors.find functor_ bodies))
+    in
     (* `Mono` stops at the first body with a mistake, so this asks for those of
        other files as well. *)
     List.iter
       (fun ({ application_id; _ } : Interface.application) ->
-        ignore (body_of application_id.functor_))
+        ignore (bodies_in application_id.functor_.module_id))
       applications;
     match
       Mono.run (Lower.realized types)

@@ -1,0 +1,21 @@
+module order = #include "long_ord";
+type Id = long;
+
+// What it asks for are `T` and `get`, with the types of this file, and not `more`.
+module keep(
+    x : {
+        type T;
+        module of_keys = order;
+    },
+    y : {
+        x::T* get();
+        long* id();
+    }
+) {
+    x::T* get() { return y::get(); }
+
+    long* id() {
+        *y::id() += x::of_keys::compare(5, 3);
+        return y::id();
+    }
+}

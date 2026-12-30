@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+module c : sigs::C;
+module d : sigs::C;

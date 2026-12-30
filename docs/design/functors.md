@@ -132,7 +132,7 @@ Each is a review that works on its own.
 1. **Check the body.** A functor can be declared, and mistakes in its body are reported.
 2. **Apply a functor**, in the same file or another, with the ids above and the second C file.
 3. **A module type for what it makes**, `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, and a functor that a `.clmi` declares.
-4. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor. `module max = impl::max;` defines a functor of the `.clmi`: its body applies `impl::max` to the parameters. Done: the applications in a body, the functors that are declared in one, and such a definition.
+4. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor. `module max = impl::max;` defines a functor of the `.clmi`: its body applies `impl::max` to the parameters. Done: all but a functor in the module type of a parameter, or in what a functor makes.
 
 An argument is a module from a file or an application, until modules can be written inside a file.
 

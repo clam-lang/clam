@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+module c : sigs::C;
+module b : { module p = c::make; };
+module d : { module p = c::make; };

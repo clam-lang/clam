@@ -238,14 +238,8 @@ let definitions st module_ decls =
       report st (Errors.always_fails at undefined));
   (variables, functions)
 
-(* The body of a functor is checked where it is written, as a file of its own. One
-   that is defined as another functor has nothing in its body but the application
-   of that. *)
+(* The body of a functor is checked where it is written, as a file of its own. *)
 let functors st module_ decls =
-  let defined_as_another ({ functor_id; _ } : Modules.defined_by_another) :
-      Typed.functor_ =
-    { functor_id; functions = []; variables = [] }
-  in
   Modules.written_functors decls module_
   |> List.filter_map (fun ({ functor_id; owner; body; _ } : Modules.functor_) ->
       body
@@ -255,8 +249,6 @@ let functors st module_ decls =
                owned_by st owner @@ fun () -> definitions st names decls
              in
              { functor_id; functions; variables }))
-  |> List.append
-       (List.map defined_as_another (Modules.defined_by_others module_))
 
 (* [definitions] is for what is outside of the functors. *)
 let check_with ~definitions target module_ ~resolved ~interface file =

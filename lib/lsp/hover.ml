@@ -76,6 +76,11 @@ let subject analysis : Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
   | Module m -> Some (Format.asprintf "module %a" Modules.pp_name m)
   | Functor functor_ ->
+      let functor_ =
+        Instances.functor_declared_as
+          (Instances.in_files analysis.files)
+          functor_
+      in
       List.find_map
         (fun file -> List.nth_opt (Functors.in_file functor_ file) 0)
         analysis.files

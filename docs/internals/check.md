@@ -815,7 +815,7 @@ An application then puts the type of its argument for `e::T`, as for any other t
 
 The struct of `user::a` is made in `coll.clm` only to know its members. If it is too large, that is an error of `user.clm`, at its application (`Elaborate.checked_in`). If `coll.clm` has an application to the same arguments, as `b` is, it is an error there too.
 
-If the `.clm` defines the functor as another one, `module max = impl::max;`, then what `impl::max` makes of the parameters is compared with the interface in the place of a body (`defined_by_another`).
+If the `.clm` defines the functor as another one, `module max = impl::max;`, then what `impl::max` makes of the parameters is compared with the interface in the place of a body (`defined_by_another`). The parameters are the arguments of that application. A functor that a module type declares is compared in the same way, for what the module that has it knows of its own types (`known_within`).
 
 ### An argument is compared with its parameter
 

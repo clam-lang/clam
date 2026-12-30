@@ -98,6 +98,9 @@ let of_instance (analysis : Driver.analysis) module_ =
   |> Option.map (fun (file, (name : Token.t)) -> in_source file name.span)
 
 let of_functor goal doc (analysis : Driver.analysis) functor_ =
+  let functor_ =
+    Instances.functor_declared_as (Instances.in_files analysis.files) functor_
+  in
   in_files goal doc analysis (fun file ->
       Functors.in_file functor_ file
       |> List.map (fun ({ file; name; _ } : Functors.t) ->

@@ -1,0 +1,13 @@
+module type Any { type Key; }
+
+module type C {
+    type Id;
+
+    module type In { Id* get(); }
+
+    module make(elem : Any<Key = Id>, in : In) : {
+        Id* choose(elem::Key* key);
+    };
+}
+
+module type Ints = C<Id = int>;

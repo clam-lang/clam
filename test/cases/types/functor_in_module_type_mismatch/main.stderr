@@ -1,0 +1,86 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:14:33
+ 14 │  module c1 : sigs::Collections = nothing;
+    │                                  ^^^^^^^ missing `sorted`
+error: expected a functor, found the module `sorted`
+    ┌─ main.clm:15:33
+ 15 │  module c2 : sigs::Collections = module_there;
+    │                                  ^^^^^^^^^^^^ not a functor
+    = note: the module type declares it as a functor
+error: functor `sorted` has 2 parameters but its declaration in the module type has 1
+    ┌─ main.clm:16:33
+ 16 │  module c3 : sigs::Collections = two;
+    │                                  ^^^ expected 1 parameter, found 2
+error: parameter `sorted::e` asks for something that the module type does not declare
+    ┌─ main.clm:17:33
+ 17 │  module c4 : sigs::Collections = more;
+    │                                  ^^^^ not every argument has this
+    = note: `hash` is not in the module type
+error: `sorted::e::compare` does not have the type that the module type gives it
+    ┌─ main.clm:18:33
+ 18 │  module c5 : sigs::Collections = other_type;
+    │                                  ^^^^^^^^^^ expected `int(Key, Key)`, found `int(Key*, Key*)`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:19:33
+ 19 │  module c6 : sigs::Collections = result_names;
+    │                                  ^^^^^^^^^^^^ missing `sorted::Pair`, `sorted::single`, `sorted::size`
+error: `sorted::Set` is a type in the module type
+    ┌─ main.clm:19:33
+ 19 │  module c6 : sigs::Collections = result_names;
+    │                                  ^^^^^^^^^^^^ `sorted::Set` is a variable here
+error: `sorted::Key` does not have the type that the module type gives it
+    ┌─ main.clm:20:33
+ 20 │  module c7 : sigs::Collections = result_types;
+    │                                  ^^^^^^^^^^^^ expected `Key`, found `Key*`
+error: `sorted::Pair` is not defined as in the module type
+    ┌─ main.clm:20:33
+ 20 │  module c7 : sigs::Collections = result_types;
+    │                                  ^^^^^^^^^^^^ has another definition
+    = note: the module type has `first`, `second`, and the module has `first`, `other`
+error: `sorted::size` does not have the type that the module type gives it
+    ┌─ main.clm:20:33
+ 20 │  module c7 : sigs::Collections = result_types;
+    │                                  ^^^^^^^^^^^^ expected `int`, found `long`
+error: functor `again` is not the one in the module type
+    ┌─ main.clm:21:29
+ 21 │  module c8 : sigs::Aliased = aliased;
+    │                              ^^^^^^^ has another one
+error: `with_id::get` does not have the type that the module type gives it
+    ┌─ main.clm:22:27
+ 22 │  module c9 : sigs::Pairs = pairs;
+    │                            ^^^^^ expected `long*(long*)`, found `int*(int*)`
+error: `with_id::a::Key` does not have the type that the module type gives it
+    ┌─ main.clm:22:27
+ 22 │  module c9 : sigs::Pairs = pairs;
+    │                            ^^^^^ expected `long`, found `int`
+error: `with_id::get` does not have the type that the module type gives it
+    ┌─ main.clm:23:28
+ 23 │  module c14 : sigs::Pairs = ids;
+    │                             ^^^ expected `long*(long*)`, found `int*(int*)`
+error: `with_id::a::Key` does not have the type that the module type gives it
+    ┌─ main.clm:23:28
+ 23 │  module c14 : sigs::Pairs = ids;
+    │                             ^^^ expected `long`, found `int`
+error: module type `Inside` is not the one in the module type
+    ┌─ main.clm:24:26
+ 24 │  module c10 : sigs::Has = has;
+    │                           ^^^ has another one
+    = note: `sorted::elem::compare` is not in the one of the module
+error: expected a module, found the functor `sorted`
+    ┌─ main.clm:25:47
+ 25 │  module c11 : { module sorted : sigs::Any; } = result_types;
+    │                                                ^^^^^^^^^^^^ functor, not a module
+    = note: `sorted` makes a module when it is applied to its arguments
+error: module does not have everything that its module type declares
+    ┌─ main.clm:28:28
+ 28 │  module c12 : sigs::Outer = inside;
+    │                             ^^^^^^ missing `inner::sorted::Pair`, `inner::sorted::single`, `inner::sorted::size`
+error: `inner::sorted::Set` is a type in the module type
+    ┌─ main.clm:28:28
+ 28 │  module c12 : sigs::Outer = inside;
+    │                             ^^^^^^ `inner::sorted::Set` is a variable here
+error: expected a module, found the functor `inner::sorted`
+    ┌─ main.clm:29:67
+ 29 │  module c13 : { module inner : { module sorted : sigs::Any; }; } = inside;
+    │                                                                    ^^^^^^ functor, not a module
+    = note: `inner::sorted` makes a module when it is applied to its arguments

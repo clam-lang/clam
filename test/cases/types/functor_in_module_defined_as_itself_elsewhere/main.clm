@@ -1,0 +1,2 @@
+module other = #include "other";
+module c : sigs::C = other::c;

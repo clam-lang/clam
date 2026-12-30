@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module keep(elem : Any) {
+    type Key = elem::Key;
+}

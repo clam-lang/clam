@@ -76,6 +76,7 @@ module Representation = struct
   module Names = String.Map
   module Offsets = Map.Make (Int)
   module Functor_map = Symbol.Application.Functor_map
+  module Functor_set = Symbol.Application.Functor_set
 
   (** What a name is that a module does not have. *)
   type other_names =
@@ -181,7 +182,7 @@ module Representation = struct
     made_in : Symbol.Application.functor_ option;
         (** the functor whose body has the application, if one has *)
     arguments : argument list;
-    modules : t Symbol.Instance_id.Map.t;
+    becomes : becomes;
     module_types : t Module_types.t;
     outer : around option;  (** the application around the functor `outer` *)
   }
@@ -199,9 +200,15 @@ module Representation = struct
       v}
 
       For `a::inner`, [application] is `outer(int_ord)` and [made] is `a`. What
-      `inner` declares has the names of the body of `outer` in it, and [modules]
-      says what the modules there have become: `elem` is `int_ord`, and `keys`
-      is `a::keys`, which is what `p::mine` stands for. *)
+      `inner` declares has the names of the body of `outer` in it, and [becomes]
+      says what the modules there are now: `elem` is `int_ord`, and `keys` is
+      `a::keys`, which is what `p::mine` stands for. *)
+
+  and becomes = {
+    instances : t Symbol.Instance_id.Map.t;
+    functors : applicable Functor_map.t;
+  }
+  (** What each module has become, by its instance, and each functor. *)
 
   (** What was made of a declaration, for the phases that read it again. *)
   and written =
@@ -253,6 +260,13 @@ module Representation = struct
   }
 
   and argument = { parameter : t; given : t; at : Source.Span.t }
+
+  and paired_functor = {
+    path : string list;
+    declared : applicable;
+    other : applicable;
+  }
+
   and paired = { path : string list; declared : t; other : t }
 
   and application = {
@@ -267,6 +281,8 @@ module Representation = struct
 
   and defined_by_another = {
     functor_id : Symbol.Application.functor_;
+    path : string list;
+    within : t option;
     definition : functor_definition;
     application : application;
   }
@@ -512,6 +528,14 @@ module type Reading = sig
       }                                 around them, the file: Ord and cell
       v} *)
 
+  type paired_functor = {
+    path : string list;
+    declared : applicable;
+    other : applicable;
+  }
+  (** Two functors: the one that a module type declares, and the one of that
+      name in a module that has it. The [path] ends with the name. *)
+
   type paired = { path : string list; declared : t; other : t }
   (** A module type and a module that has it, or two such modules, one inside
       the other. [path] is where they are: [[]] for the outermost two, and
@@ -539,13 +563,20 @@ module type Reading = sig
 
   type defined_by_another = {
     functor_id : Symbol.Application.functor_;  (** `max` *)
+    path : string list;
+        (** where it is in the module that has it, as [[ "sorted" ]], or [[]] if
+            the interface itself declares it *)
+    within : t option;
+        (** that module, if a module type declares the functor: `c` for
+            `c::sorted`. The functor can use what is in there. *)
     definition : functor_definition;
-        (** Its [declared] is what the interface says that `max` makes, and its
-            [shown] is the [result] of the [application]. It has no [arguments],
-            as `max` has no parameters of its own but those of the interface. *)
+        (** Its [declared] is what is declared that `max` makes, and its [shown]
+            is the [result] of the [application]. It has no [arguments], as
+            `max` has no parameters of its own but those that are declared. *)
     application : application;  (** `impl::max(elem)` *)
   }
-  (** That the functor of an interface is another one:
+  (** That a functor which an interface or a module type declares is another
+      one:
 
       {v
       lib.clmi    module max(elem : Ord) : MaxOf<Key = elem::Key>;
@@ -563,7 +594,10 @@ module type Reading = sig
       }
       v}
 
-      In `lib.clm` itself, the name `max` is `impl::max`. *)
+      In `lib.clm` itself, the name `max` is `impl::max`.
+
+      So it is with `module c : Collections = coll;`, where `c::sorted` is
+      `coll::sorted`. *)
 
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)
@@ -649,15 +683,17 @@ module type Reading = sig
   (** [written_definition decl m] is for `module m = a;` in a `.clm` whose
       `.clmi` declares `m` by its module type. *)
 
-  val written_functor : Ast.module_decl -> around:t -> t -> functor_ option
-  (** [written_functor decl ~around m] is the functor that [decl] declares, with
-      its body or in a `.clmi` without one. [around] is the names that the
-      functor sees: those of the file, or of the body that [decl] is in. *)
+  val written_functor : Ast.module_decl -> seen:t -> t -> functor_ option
+  (** [written_functor decl ~seen m] is the functor that [decl] declares, with
+      its body, or in a `.clmi` or a module type without one. [seen] is the
+      names that the declaration sees: those of the file, of the body that
+      [decl] is in, or those {!within} its module type. *)
 
   val written_functors : Ast.decl list -> t -> functor_ list
   (** [written_functors decls m] is each functor that the file with [decls]
-      declares, in order. After one come those in its body, at any depth. One
-      that has been reported is not there, and neither is what is in it. *)
+      declares, in order, also one that a module type declares. After one come
+      those in its parameters, in its module type and in its body, at any depth.
+      One that has been reported is not there, and neither is what is in it. *)
 
   type application_around = {
     made : Symbol.Instance_id.t;  (** the module that it makes *)
@@ -739,6 +775,31 @@ module type Reading = sig
       [Outer] for one module type can also be two in [a], so each list only
       makes sense by itself, with [pairs] around it. *)
 
+  val paired_functors : paired -> paired_functor list
+  (** [paired_functors pair] is each functor that the module type in [pair]
+      declares, with the one of its name in the other module. A name that is no
+      functor there is left out. *)
+
+  val parameter_name : t -> string
+  (** [parameter_name parameter] is `elem` for the parameter `elem : Ord`. *)
+
+  val pair_functor : paired_functor -> paired list
+  (** [pair_functor functors] is what the two have inside:
+
+      {v
+      module type Collections {
+          module sorted(elem : Ord) : SetOf<Key = elem::Key>;
+      }
+      module c : Collections = coll;
+
+      [sorted; elem]    the parameter in Collections    the one in coll
+      [sorted]          what the first makes            what the second makes
+      v}
+
+      The two must have the same number of parameters. These are paired by their
+      order, as each functor has names of its own for them. One whose module
+      type was reported is left out. *)
+
   val symbol_in : t -> Symbol.t -> Symbol.t option
   (** [symbol_in m symbol] is what [m] declares with the name of [symbol]. *)
 
@@ -800,6 +861,7 @@ module type S = sig
        and type functor_ := functor_
        and type paired := paired
        and type application_around := application_around
+       and type paired_functor := paired_functor
        and type application := application
        and type defined_by_another := defined_by_another
 

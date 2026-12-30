@@ -1,0 +1,18 @@
+// main.clmcore
+type Cell = struct { int*; };
+
+import void ints::put(Cell*);
+
+void put_twice(Cell* cell) {
+  ints::put(cell);
+  ints::put(cell);
+}
+
+// main.functors.clmcore
+type Cell = struct { int*; };
+
+int ints::count = 0;
+
+void ints::put(Cell* cell) {
+  ints::count = ints::count + 1;
+}
