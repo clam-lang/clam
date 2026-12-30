@@ -164,8 +164,6 @@ let time = Toolkit.Instance.monotonic_clock
 let allocated =
   Measure.(instance (module Allocated) (register (module Allocated)))
 
-type measured = { name : string; nanoseconds : float; allocated_words : float }
-
 let measure ~quota { name; directory; run; _ } =
   Fs.in_directory directory @@ fun () ->
   let test = Test.make ~name (Staged.stage run) in
@@ -184,27 +182,15 @@ let measure ~quota { name; directory; run; _ } =
         | Some _ | None -> failwith (Format.asprintf "%s: too few samples" name)
       in
       {
-        name;
+        Measured.name;
         nanoseconds = estimate time;
         allocated_words = estimate allocated;
       }
   | _ -> failwith "one test has one element"
 
-let print { name; nanoseconds; allocated_words } =
+let print ({ name; nanoseconds; allocated_words } : Measured.t) =
   Format.printf "%-36s %10.2f ms %10.3f Mwords@." name (nanoseconds /. 1e6)
     (allocated_words /. 1e6)
-
-let to_json measured =
-  `List
-    (List.map
-       (fun { name; nanoseconds; allocated_words } ->
-         `Assoc
-           [
-             ("name", `String name);
-             ("nanoseconds", `Float nanoseconds);
-             ("allocated_words", `Float allocated_words);
-           ])
-       measured)
 
 (* Runs [f] with a new directory, which is removed afterwards, also if the user
    stops the run. *)
@@ -243,8 +229,7 @@ let run_benchmarks only_check only quota json =
     in
     Option.iter
       (fun path ->
-        Yojson.Safe.pretty_to_string (to_json measured) ^ "\n"
-        |> Fs.write (Path.of_string path))
+        Measured.to_json measured ^ "\n" |> Fs.write (Path.of_string path))
       json
 
 let run only_check only quota json =
