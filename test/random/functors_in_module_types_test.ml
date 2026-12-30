@@ -444,6 +444,7 @@ let make random =
            made
       @ [ Converts { name = "convert"; from; into } ];
     calls = List.init 8 (fun _ -> fst (one_of random inside));
+    expected = As_ocaml_says;
   }
 
 let%expect_test "functors in module types make what OCaml's make" =

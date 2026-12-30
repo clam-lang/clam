@@ -108,6 +108,7 @@ let make random =
       [ holds random members; use; cell; module_ "u" (applied "use" [ "h" ]) ]
       @ comparison;
     calls = [ [ "u" ] ];
+    expected = As_ocaml_says;
   }
 
 let%expect_test "aliases in a parameter are what they are in OCaml" =
