@@ -43,8 +43,8 @@
     shape (the pointee)    Record of the cursor of struct point
     v}
 
-    A unit is never freed, so everything read from one can be used until the
-    program ends. *)
+    A unit is freed only by {!dispose}. Until then, everything read from it can
+    be used. *)
 
 type unit_
 (** A C file and all that it includes, parsed. *)
@@ -69,6 +69,13 @@ val parse :
     [text] can include. The result is [None] when clang gives nothing at all.
     For C with a mistake in it there still is a unit, and {!errors} has the
     mistake. *)
+
+val dispose : unit_ -> unit
+(** [dispose unit_] frees [unit_]. No {!cursor} or {!ty} of it can be used
+    afterwards, nor [unit_] itself. Strings, places and warnings still can.
+
+    {!C_headers} keeps cursors, and so never calls this. The memory matters to a
+    process that compiles many modules, as the benchmarks do. *)
 
 type place = {
   file : Path.t option;
