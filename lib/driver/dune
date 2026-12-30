@@ -19,6 +19,7 @@
   ty
   modules
   c_headers
+  c_include
   resolve
   interface
   externs

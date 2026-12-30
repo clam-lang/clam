@@ -565,14 +565,25 @@ let checked_headers st { module_; _ } (core : Core.t) =
               (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
             "the C headers that this module uses conflict")
 
+(* What clang needs to read C that includes the headers of [entities]. Asking the
+   C compiler for its directories takes longer than the rest, so it is not done
+   if there are none. *)
+let configuration_for st : C_include.entity list -> C_headers.configuration =
+  function
+  | [] -> { include_paths = []; system_paths = []; defines = [] }
+  | _ :: _ -> header_configuration st
+
 (* All that the applications of a module use of C is included in one C file too.
    If that cannot be, there is a first application that does not go with those
    before it. Most often it is one of those that it does not go with. *)
 let check_headers_of_instances st parsed instances =
   let compatible cores =
-    List.concat_map (fun ({ headers; _ } : Core.t) -> headers) cores
-    |> C_headers.check_compatible (header_configuration st)
-         ~root:(Fs.working_directory ())
+    let headers =
+      List.concat_map (fun ({ headers; _ } : Core.t) -> headers) cores
+    in
+    C_headers.check_compatible
+      (configuration_for st headers)
+      ~root:(Fs.working_directory ()) headers
   in
   let report reasons (at : Interface.application) ~conflicting =
     let related ({ at; _ } : Interface.application) =
@@ -893,13 +904,6 @@ let lower options path =
   |> Option.map (fun { program; instances; checked = _ } : lowered ->
       { core = program; functors = instances; files = files_read st })
 
-(* Asking the C compiler for its directories takes longer than the rest, so it is
-   only done for C that includes headers. *)
-let configuration_for st (core : Core.t) : C_headers.configuration =
-  match core.headers with
-  | [] -> { include_paths = []; system_paths = []; defines = [] }
-  | _ :: _ -> header_configuration st
-
 (* Of every file that something in [core] is from. *)
 let source_lines st (core : Core.t) =
   let files =
@@ -928,7 +932,7 @@ let emit ?entry_point st core =
   in
   let warnings =
     C_warnings.diagnostics
-      (configuration_for st core)
+      (configuration_for st core.headers)
       ~root ~header:C_backend.header source_map text
   in
   { c = text; warnings }
