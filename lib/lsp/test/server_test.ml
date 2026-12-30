@@ -327,6 +327,39 @@ module pick(elem : Ord) {
     pick( -> nothing
     |}]
 
+let%expect_test "in a module of a module with a module type" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+}
+
+module type S {
+    module order : Ord;
+}
+
+module a = #include "a";
+module s : S = a;
+
+void f(s::order::Key* k) {}
+|}
+      );
+      ("a.clm", "module order = #include \"int_ord\";\n");
+      ("int_ord.clm", "type Key = int;\n");
+    ]
+  in
+  let places = [ place "main.clm" "order::Key"; place "main.clm" "Key* k)" ] in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    order::Key -> module s::order
+    Key* k) -> type Key;
+    order::Key -> main.clm:6:12-6:17
+    Key* k) -> main.clm:2:10-2:13
+    |}]
+
 let%expect_test "in what a functor makes" =
   let files =
     [
