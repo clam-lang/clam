@@ -13,13 +13,12 @@
 
 open Cmdliner
 
-(* The diagnostics of a file, as they are shown to people. *)
+(* The text of each diagnostic of a file, as it is shown to people. *)
 let render ({ path; text; diagnostics } : Driver.source) =
   let file = Report.file ~name:path text in
-  diagnostics
-  |> List.map (fun d -> Report.render file d ^ "\n")
-  |> String.concat ""
+  List.map (fun d -> Report.render file d ^ "\n") diagnostics
 
+let print sources = List.concat_map render sources |> List.iter prerr_string
 let failed = 2
 
 let fail message =
@@ -39,12 +38,6 @@ let is_reported reported ~module_ (source : Driver.source) =
         (Path.without_extension source.path)
         (Path.without_extension module_)
 
-let read path =
-  match Fs.read path with text -> Some text | exception Sys_error _ -> None
-
-(* A file that has the text already keeps its time, so that a build knows that
-   nothing which is made from it changes. *)
-let write path text = if read path <> Some text then Fs.write path text
 let remove path = if Fs.exists path then Fs.remove path
 
 (* Prints what the driver found, and calls [f] with the output if there is one.
@@ -68,18 +61,15 @@ let finish ?warnings reported path ~f result =
       ignore (fail message);
       without_result ()
   | Ok ({ sources; output } : _ Driver.outcome) -> (
-      let found =
-        List.filter (is_reported reported ~module_:path) sources
-        |> List.map render |> String.concat ""
-      in
+      let found = List.filter (is_reported reported ~module_:path) sources in
       match output with
       | None ->
-          prerr_string found;
+          print found;
           without_result ()
       | Some output ->
           (match warnings with
-          | None -> prerr_string found
-          | Some path -> write path found);
+          | None -> print found
+          | Some path -> Warnings_file.write path (List.concat_map render found));
           f output;
           0)
 
@@ -109,7 +99,9 @@ type output = {
 }
 
 let write_output { path; _ } text =
-  match path with None -> print_string text | Some path -> write path text
+  match path with
+  | None -> print_string text
+  | Some path -> Fs.write_if_changed path text
 
 let write_compiled output text files =
   write_output output text;

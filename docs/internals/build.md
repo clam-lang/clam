@@ -227,6 +227,8 @@ A module that is not compiled again would say nothing, and its warnings would be
 1. `clamc --warnings` writes a module's warnings to a file beside its C. The file is an output of the step.
 2. When ninja is done, `clam` prints the files of all the modules.
 
+The file keeps the warnings apart (`Warnings_file`), and `clam` prints one that it has printed already only once.
+
 A module with an error has no such file. Its step prints the warnings with the errors.
 
 ### `clam check` runs only `clamc`

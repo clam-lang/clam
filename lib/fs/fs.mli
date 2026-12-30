@@ -34,6 +34,11 @@ val is_executable : Path.t -> bool
 val read : Path.t -> string
 (** [read path] is the whole of the file at [path], byte for byte. *)
 
+val write_if_changed : Path.t -> string -> unit
+(** [write_if_changed path text] is {!write}, but a file that has the [text]
+    already keeps its time. So a build knows that nothing which is made from it
+    changes. *)
+
 val write : Path.t -> string -> unit
 (** [write path text] makes a file at [path] that holds [text], or replaces what
     the one there holds. *)

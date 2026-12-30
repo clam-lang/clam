@@ -1,0 +1,8 @@
+(library
+ (name warnings_file_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs warnings_file)
+ (preprocess
+  (pps ppx_expect)))
