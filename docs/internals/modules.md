@@ -535,6 +535,7 @@ There is one difference. For users of a `.clmi`, its `Cell` and that of the `.cl
 | `checks` | the body declares it | not there |
 
 - `result` is compared with the body as `s` is with `a` in `module s : S = a;` (`matched_instance`). What is missing or of another kind is found here, and the types are compared in `Interface`.
+- That is done again at the end of the file, as for any other module. The file therefore keeps which module each one in the body is (`after`). Without that, the `inner` of `module s : { module inner = t; };` in `S` would not be the `t` of the body.
 - A type that is given, as `Key` in `CellOf<Key = elem::Key>`, is not inherited, also if `CellOf` defines it. `given_types` says which those are. It is a part of the module type, so an alias of `CellOf<Key = int>` has it too.
 - What the body leaves out is reported once. Then its name is unknown in the body, and so is an alias of it in the module type (`without_undefined`). Otherwise it could stand for something around the functor, such as a parameter called `order` where the module type has `module order : Ord;`, and the types would not match for no reason that a reader can see.
 - The module type sees the parameters, and nothing of the body.

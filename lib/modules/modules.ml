@@ -1445,6 +1445,8 @@ let after inner st =
   {
     st with
     module_ = { st.module_ with next_index; written };
+    (* The comparisons are made again at the end of the file. *)
+    definitions = inner.definitions;
     (* The names that they define are those of [inner], which has written that
        down, and the file can have modules of the same names. *)
     comparisons =

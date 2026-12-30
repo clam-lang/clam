@@ -1,0 +1,59 @@
+// The `inner` of `users` is `two`, and `t` is `one`. Each functor has one mistake.
+module one = #include "one";
+module users = #include "users";
+module right = #include "right";
+
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module type R {
+    module t : Shape;
+    module s : { module inner = t; };
+    module s2 : { module inner = t; };
+    module s3 : { module inner = t; };
+    int sum();
+}
+
+module chain(e : Shape) : R {
+    module s = users;
+    module s2 = s;
+    module s3 = s2;
+    module t = one;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module last(e : Shape) : R {
+    module s = right;
+    module s2 = right;
+    module s3 = users;
+    module t = one;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
+
+module with_module_type(e : Shape) : R {
+    module t = one;
+    module type Holds { module inner = t; }
+    module s = right;
+    module local : Holds = users;
+    module s2 = right;
+    module s3 = right;
+
+    int sum() {
+        return s::inner::read(t::make())
+            + s2::inner::read(s::inner::make())
+            + s3::inner::read(s2::inner::make());
+    }
+}
