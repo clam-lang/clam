@@ -171,13 +171,16 @@ let written_functor decl ~seen m =
       let params, body = functor_parts decl in
       let around = within ~around:seen parameters in
       let with_contents contents body =
-        { names = within ~around contents; decls = Module_body.decls body }
+        {
+          names = within ~around contents;
+          owner = owner_in_functor functor_id;
+          decls = Module_body.decls body;
+        }
       in
       Some
         {
           syntax = decl;
           functor_id;
-          owner = owner_in_functor functor_id;
           parameters = List.filter_map (parameter m ~seen) params;
           ascription;
           seen_by_ascription = around;
@@ -208,9 +211,7 @@ let rec functors_in ~seen decls m =
   let in_parameter ({ syntax; seen; _ } : parameter) =
     in_module_type ~seen (Functor_param.module_type syntax)
   in
-  let in_body ({ names; decls } : functor_body) =
-    functors_in ~seen:names decls m
-  in
+  let in_body { names; decls; owner = _ } = functors_in ~seen:names decls m in
   let in_module decl =
     let ascription =
       Module_decl.ascription decl

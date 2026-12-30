@@ -1027,6 +1027,6 @@ An application in a module type or in a `.clmi` is an error. `Mono` makes the co
 5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
-8. `functor_` in `modules.ml`: the scopes of a functor, with `functor_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares, and `define_by_another` is for one that another functor defines.
+8. `functor_` in `modules.ml`: the scopes of a functor, with `read_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares, and `define_by_another` is for one that another functor defines.
 9. `apply_functor` there, and `apply` in `instance.mli`: what an application makes.
 10. `include_` in `lib/driver/driver.ml`: how the files are found.

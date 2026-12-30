@@ -1261,7 +1261,6 @@ and applied ?applied_by types elaborate decl =
 
 and in_functor types elaborate decl
     ({
-       owner;
        parameters;
        ascription;
        seen_by_ascription;
@@ -1281,7 +1280,7 @@ and in_functor types elaborate decl
               (elaborate_inside types seen_by_ascription elaborate
                  (Parameter [])))
   in
-  let of_body ({ names; decls } : Modules.functor_body) =
+  let of_body ({ names; owner; decls } : Modules.body) =
     parts ~applied_by:(Symbol.Application.Body_of functor_id) types names
       (elaborate_inside types names elaborate owner)
       decls
@@ -1289,8 +1288,7 @@ and in_functor types elaborate decl
   let of_ascription =
     functor_ascription
       (elaborate_inside types seen_by_ascription elaborate (Parameter []))
-      ~body:
-        (Option.map (fun ({ names; _ } : Modules.functor_body) -> names) body)
+      ~body:(Option.map (fun ({ names; _ } : Modules.body) -> names) body)
   in
   let of_definition definition =
     let inherited =
@@ -1331,8 +1329,7 @@ and parameter types elaborate
    functor sees, which is compared with the [body]. If only the interface has a
    module type, the first is an instance of that, and [Defined_functor] is for the
    second. *)
-and functor_ascription elaborate ~body (ascription : Modules.functor_ascription)
-    =
+and functor_ascription elaborate ~body (ascription : Modules.ascription) =
   let instantiated ?arguments ?parameters ?inherited_by base result at =
     let instance =
       instance_of ?arguments ?parameters ?inherited_by { base; result; at }

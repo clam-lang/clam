@@ -250,7 +250,7 @@ module Representation = struct
         functor_id : Symbol.Application.functor_;
         parameters : t;
         contents : t option;
-        ascription : functor_ascription option;
+        ascription : ascription option;
         defines : functor_definition option;
         given_functors : defined_by_another list;
       }
@@ -258,7 +258,7 @@ module Representation = struct
             what the body declares, if it has one *)
     | Applied_functor of application  (** `cell(int_ord)` *)
 
-  and functor_ascription =
+  and ascription =
     | Without_body of { base : t; result : t; at : Source.Span.t }
     | With_body of {
         base : t;
@@ -368,16 +368,15 @@ module Representation = struct
     seen : t;
   }
 
-  type functor_body = { names : t; decls : Ast.decl list }
+  type body = { names : t; owner : Symbol.Owner.t; decls : Ast.decl list }
 
   type functor_ = {
     syntax : Ast.module_decl;
     functor_id : Symbol.Application.functor_;
-    owner : Symbol.Owner.t;
     parameters : parameter list;
-    ascription : functor_ascription option;
+    ascription : ascription option;
     seen_by_ascription : t;
-    body : functor_body option;
+    body : body option;
     defines : functor_definition option;
     given_functors : defined_by_another list;
   }
@@ -493,7 +492,7 @@ module type Reading = sig
 
       [at] is where the module type is written, or the name of the functor if it
       has none. *)
-  type functor_ascription =
+  type ascription =
     | Without_body of { base : t; result : t; at : Source.Span.t }
         (** [result] is the instance of [base] for the users *)
     | With_body of {
@@ -523,7 +522,7 @@ module type Reading = sig
     shown : t;
         (** what an application in this file has: the module type that is
             written here, or everything in the body *)
-    at : Source.Span.t;  (** as for {!functor_ascription} *)
+    at : Source.Span.t;  (** as for {!ascription} *)
   }
   (** The definition of a functor that the `.clmi` declares:
 
@@ -538,10 +537,12 @@ module type Reading = sig
       It is right if [cell(elem)], for the `elem` of the `.clmi`, has all that
       `CellOf<Key = elem::Key>` declares. *)
 
-  type functor_body = {
-    names : t;  (** that the body sees *)
+  type body = {
+    names : t;  (** that the declarations see *)
+    owner : Symbol.Owner.t;  (** of what they declare *)
     decls : Ast.decl list;
   }
+  (** What a file declares, or a functor in its braces. *)
 
   type paired_functor = {
     path : string list;
@@ -680,13 +681,12 @@ module type Reading = sig
   type functor_ = {
     syntax : Ast.module_decl;
     functor_id : Symbol.Application.functor_;  (** which one it is *)
-    owner : Symbol.Owner.t;  (** of what the body declares *)
     parameters : parameter list;  (** without those that were reported *)
-    ascription : functor_ascription option;
+    ascription : ascription option;
     seen_by_ascription : t;
         (** the names that its module type sees: the parameters, and around them
             the file *)
-    body : functor_body option;  (** [None] in a `.clmi` *)
+    body : body option;  (** [None] in a `.clmi` *)
     defines : functor_definition option;
         (** for one that the `.clmi` declares, if it has the names that are
             asked for. It is [None] for any other. *)
@@ -991,9 +991,9 @@ module type S = sig
        and type defined_module := defined_module
        and type parameter := parameter
        and type argument := argument
-       and type functor_ascription := functor_ascription
+       and type ascription := ascription
        and type functor_definition := functor_definition
-       and type functor_body := functor_body
+       and type body := body
        and type paired := paired
        and type application_around := application_around
        and type paired_functor := paired_functor

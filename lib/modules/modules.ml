@@ -87,8 +87,6 @@ type state = {
   wrong_definitions : wrong_definitions;
       (** that earlier readings of the file have found *)
   owner : Symbol.Owner.t;  (** of what is declared *)
-  body_of : Symbol.Application.functor_ option;
-      (** the functor whose body this is *)
   first_named : First_named.t;
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
@@ -97,6 +95,12 @@ type state = {
 
 let report diagnostic st =
   { st with diagnostics = diagnostic :: st.diagnostics }
+
+(* The functor whose body this is in. *)
+let functor_around { owner; _ } =
+  match owner with
+  | Functor { functor_; _ } -> Some functor_
+  | In_file _ | Module _ | Module_type | Parameter _ | Application _ -> None
 
 let not_implemented span what = report (Diagnostic.not_implemented span what)
 
@@ -837,7 +841,7 @@ let own_functor path found st =
     | Error _, [ only ] -> Token.name only |> Option.exists (String.equal name)
     | (Ok (Some (Plain _) | None) | Error _), _ -> false
   in
-  st.body_of
+  functor_around st
   |> Option.fold ~none:[] ~some:(fun own ->
       own :: Symbol.Application.functors_around own)
   |> List.find_opt is_it
@@ -845,7 +849,7 @@ let own_functor path found st =
 (* The error for an application of [own], which the body that is being read is a
    part of. *)
 let applied_in_own_body (own : Symbol.Application.functor_) ~at st =
-  match st.body_of with
+  match functor_around st with
   | Some inside when not (Symbol.Application.equal_functors own inside) ->
       Applied_in_own_body.by_functor_inside ~name:own.name ~inside:inside.name
         at
@@ -1903,12 +1907,11 @@ let add_or_define_module decl entry st =
       let completeness = completeness_of_module entry decl in
       add_module (Module_decl.name decl) entry ~completeness st
 
-let start ?body_of ~place ~owner ~origin ~first_named ~definitions module_ =
+let start ~place ~owner ~origin ~first_named ~definitions module_ =
   {
     module_;
     place;
     owner;
-    body_of;
     origin;
     declared = Names.empty;
     declared_modules = Names.empty;
@@ -1922,12 +1925,13 @@ let start ?body_of ~place ~owner ~origin ~first_named ~definitions module_ =
     diagnostics = [];
   }
 
-type functor_contents = {
+type read_body = {
   body : t;
-  makes : t option;
-      (** what an application declares, or [None] if that is not known, as the
-          module type has a mistake or the body has not all of it *)
-  ascription : functor_ascription option;
+  shown : t option;
+      (** what is seen from outside: what an application declares. It is [None]
+          if that is not known, as the module type has a mistake or the body has
+          not all of it. *)
+  ascription : ascription option;
 }
 
 (* A module type, the parameters of a functor and the body of one are read as a
@@ -2174,7 +2178,7 @@ let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
     place = Written_at { origin = st.origin; start = whole.start };
     name;
     written_in =
-      Option.fold st.body_of ~none:Symbol.Application.File_top
+      Option.fold (functor_around st) ~none:Symbol.Application.File_top
         ~some:(fun functor_ -> Symbol.Application.Body_of functor_);
   }
 
@@ -2325,16 +2329,18 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
   | Some whole, Some span ->
       let parameters, takes = parameters include_ ~whole st params in
       let functor_ = functor_id st ~whole name in
-      let made, after_body =
-        functor_body include_ functor_ ~ascription ~span body parameters
+      let { body; shown; ascription }, after_body =
+        read_body include_
+          ~owner:(owner_in_functor functor_)
+          ~ascription ~span body parameters
       in
       let written =
         Functor_header
           {
             functor_id = functor_;
             parameters = contents parameters;
-            contents = Some made.body;
-            ascription = made.ascription;
+            contents = Some body;
+            ascription;
             defines = None;
             given_functors = [];
           }
@@ -2342,7 +2348,7 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
       ( Option.fold ~none:Unknown
           ~some:(fun makes ->
             Known (Functor { functor_; takes; makes; around = None }))
-          made.makes,
+          shown,
         after after_body st |> write_down decl written )
   | _ -> (Unknown, st)
 
@@ -2403,12 +2409,12 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
         compare_parameters ~name ~span:name_span params
           ~declared:declared_parameters ~taken:takes parameters
       in
+      let owner = owner_in_functor functor_ in
       let made, inner =
         match ascription with
-        | Some _ ->
-            functor_body include_ functor_ ~ascription ~span body parameters
+        | Some _ -> read_body include_ ~owner ~ascription ~span body parameters
         | None ->
-            body_from_interface include_ functor_ ~at:name_span ~span body
+            body_from_interface include_ ~owner ~at:name_span ~span body
               ~declared ~arguments parameters
       in
       let at =
@@ -2418,7 +2424,7 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
         |> Option.value ~default:name_span
       in
       let shown, inner =
-        match made.makes with
+        match made.shown with
         | Some shown when not has_mismatch ->
             let has_all, inner =
               has_all_of declared ~asked_by:Interface ~before:arguments ~at
@@ -2457,48 +2463,43 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
 
 (* What the body of a functor declares that has no module type but the one in the
    interface, which is [declared]. *)
-and body_from_interface include_ functor_ ~at ~span body ~declared ~arguments st
-    =
+and body_from_interface include_ ~owner ~at ~span body ~declared ~arguments st =
   let arguments = as_parameters_of_definition arguments in
   let inherited, body, inner =
-    inheriting_body ~arguments include_ functor_ ~span body declared st
+    inheriting_body ~arguments include_ ~owner ~span body declared st
   in
   ( {
       body = without_undefined ~inherited body;
-      makes = Some body;
+      shown = Some body;
       ascription = Some (Of_interface { declared; inherited; arguments; at });
     },
     inner )
 
-(* What the [body] declares in a functor with the module type [base]: the instance
-   of [base] that it starts from, and all that it has. [arguments] is for a [base]
-   that names other parameters than the body. *)
-and inheriting_body ?arguments include_ functor_ ~span body base st =
-  let inherited, st =
-    instantiate ?arguments base ~owner:(owner_in_functor functor_) st
-  in
+(* What a [body] with the module type [base] declares: the instance of [base] that
+   it starts from, and all that it has. [arguments] is for a [base] that names
+   other parameters than the body. *)
+and inheriting_body ?arguments include_ ~owner ~span body base st =
+  let inherited, st = instantiate ?arguments base ~owner st in
   let read wrong_definitions =
     let first st = inherit_from inherited { st with wrong_definitions } in
-    read_body include_ functor_ ~span ~first body st
+    body_declarations include_ ~owner ~span ~first body st
   in
   let inner = read_until_right read |> give_up_awaited |> definitions_owed in
   (inherited, contents inner, after inner st)
 
-and read_body include_ functor_ ~span ~first body inside_parameters =
+and body_declarations include_ ~owner ~span ~first body around =
   let decls = Module_body.decls body in
   let first_named =
-    First_named.within ~around:inside_parameters.first_named
+    First_named.within ~around:around.first_named
       (First_named.of_declarations decls)
   in
-  inside span inside_parameters
-  |> start ~body_of:functor_ ~place:Implementation
-       ~owner:(owner_in_functor functor_)
-       ~origin:inside_parameters.origin ~first_named
-       ~definitions:inside_parameters.definitions
+  inside span around
+  |> start ~place:Implementation ~owner ~origin:around.origin ~first_named
+       ~definitions:around.definitions
   |> first |> read include_ decls
 
-(* What the body declares, and what of that the functor makes. With a module type
-   there are two instances of it:
+(* What the body declares, and what of that is seen from outside. With a module
+   type there are two instances of it, as in this functor:
 
      module cell(elem : Ord) : CellOf<Key = elem::Key> {
          type Key = elem::Key;            the body starts with what [inherited]
@@ -2508,30 +2509,28 @@ and read_body include_ functor_ ~span ~first body inside_parameters =
      module a = cell(int_ord);            `a` has the names of [result]: its
                                           `Cell` is abstract, and it has no
                                           `checks` *)
-and functor_body include_ functor_ ~ascription ~span body parameters =
+and read_body include_ ~owner ~ascription ~span body around =
   let read_alone st =
     let inner =
-      read_body include_ functor_ ~span ~first:Fun.id body st
+      body_declarations include_ ~owner ~span ~first:Fun.id body st
       |> definitions_owed
     in
     (contents inner |> without_undefined, after inner st)
   in
   match ascription with
   | None ->
-      let body, st = read_alone parameters in
-      ({ body; makes = Some body; ascription = None }, st)
+      let body, st = read_alone around in
+      ({ body; shown = Some body; ascription = None }, st)
   | Some written -> (
       let node = Module_ascription.module_type written in
       match
-        (module_type include_ node parameters, Option.bind node module_type_span)
+        (module_type include_ node around, Option.bind node module_type_span)
       with
       | (Known base, st), Some at ->
           let inherited, body, st =
-            inheriting_body include_ functor_ ~span body base st
+            inheriting_body include_ ~owner ~span body base st
           in
-          let result, st =
-            matched_instance base ~owner:(owner_in_functor functor_) ~at body st
-          in
+          let result, st = matched_instance base ~owner ~at body st in
           let st =
             Option.fold result ~none:st ~some:(fun result ->
                 define_functors_in result ~is_sealed:true ~implementation:body
@@ -2540,13 +2539,13 @@ and functor_body include_ functor_ ~ascription ~span body parameters =
           let body = without_undefined ~inherited body in
           ( {
               body;
-              makes = result;
+              shown = result;
               ascription = Some (With_body { base; inherited; result; at });
             },
             st )
       | (_, st), _ ->
           let body, st = read_alone st in
-          ({ body; makes = None; ascription = None }, st))
+          ({ body; shown = None; ascription = None }, st))
 
 (* The scope with the parameters in it, and what an application has to give for
    them. *)

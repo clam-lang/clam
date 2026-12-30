@@ -100,7 +100,7 @@ let of_functor (file : Driver.file)
     of_module_type file (Functor_param.module_type syntax)
     @ with_modules_inside file (Functor_param.name syntax) module_type
   in
-  let of_ascription (ascription : Modules.functor_ascription) =
+  let of_ascription (ascription : Modules.ascription) =
     let instances base at =
       List.concat_map (fun result ->
           with_modules_inside file None { base; result; at })
@@ -112,7 +112,7 @@ let of_functor (file : Driver.file)
     | Of_interface { declared; inherited; arguments = _; at } ->
         instances declared at [ inherited ]
   in
-  let of_body ({ decls; _ } : Modules.functor_body) =
+  let of_body ({ decls; _ } : Modules.body) =
     List.concat_map (of_decl file) decls
   in
   List.concat_map of_parameter parameters
