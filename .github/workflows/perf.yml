@@ -1,0 +1,21 @@
+name: Perf
+
+# Has https://github.com/clam-lang/perf measure each push to main, and store what
+# it finds there.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The token of this repository cannot start a workflow in another one.
+      # This one can do that in `perf`, and nothing else.
+      - run: gh workflow run measure.yml --repo clam-lang/perf --ref main
+        env:
+          GH_TOKEN: ${{ secrets.PERF_TOKEN }}
