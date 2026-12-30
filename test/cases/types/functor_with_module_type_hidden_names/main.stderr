@@ -1,0 +1,40 @@
+error: cannot find `checks` in module `a`
+    ┌─ main.clm:32:10
+ 32 │  using a::checks;
+    │           ^^^^^^ not found in `a`
+error: cannot find `same` in this scope
+    ┌─ main.clm:35:23
+ 35 │  int opened() { return same(1, 2) ? 1 : 0; }
+    │                        ^^^^ not found in this scope
+error: cannot find `checks` in module `alias`
+    ┌─ main.clm:37:37
+ 37 │  int through_alias() { return alias::checks; }
+    │                                      ^^^^^^ not found in `alias`
+error: cannot find `Hidden` in module `a`
+    ┌─ main.clm:39:4
+ 39 │  a::Hidden* hidden_type(a::Hidden* h) { return h; }
+    │     ^^^^^^ not found in `a`
+error: cannot find `Hidden` in module `a`
+    ┌─ main.clm:39:27
+ 39 │  a::Hidden* hidden_type(a::Hidden* h) { return h; }
+    │                            ^^^^^^ not found in `a`
+error: cannot find `GLAD` in module `a`
+    ┌─ main.clm:41:42
+ 41 │  int hidden_enumerator() { return (int)a::GLAD; }
+    │                                           ^^^^ not found in `a`
+error: cannot find module `more` in module `a`
+    ┌─ main.clm:43:33
+ 43 │  int hidden_module() { return a::more::compare(1, 2); }
+    │                                  ^^^^ not found in `a`
+error: cannot find `secret` in module `order`
+    ┌─ main.clm:45:43
+ 45 │  int hidden_in_module() { return a::order::secret(); }
+    │                                            ^^^^^^ not found in `order`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:47:30
+ 47 │  module s : { int checks; } = a;
+    │                               ^ missing `checks`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:51:31
+ 51 │  module applied = needs_checks(a);
+    │                                ^ missing `checks`

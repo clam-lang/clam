@@ -1,0 +1,5 @@
+type Key = struct { int x; int y; };
+
+int compare(Key a, Key b) { return a.x - b.x; }
+
+int weight(Key* k) { return k.x * 10 + k.y; }

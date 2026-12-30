@@ -1,0 +1,53 @@
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type S {
+    type T;
+    type Pair = struct { T* first; };
+    int count;
+    int one(Pair* pair);
+}
+
+module function_type(elem : Ord) : S {
+    type T = int(int);
+    int count = 0;
+    int one(Pair* pair) { return 1; }
+}
+
+module const_variable(elem : Ord) : S {
+    type T = int;
+    const int count = 0;
+    int one(Pair* pair) { return 1; }
+}
+
+module const_pointer(elem : Ord) : S {
+    type T = int;
+    int count = 0;
+    int one(const Pair* pair) { return 1; }
+}
+
+module optional_pointer(elem : Ord) : S {
+    type T = int;
+    int count = 0;
+    int one(Pair*? pair) { return 1; }
+}
+
+module type HasOrder {
+    type Key;
+    module order : Ord<Key = Key>;
+}
+
+module another_order(elem : Ord) : HasOrder<Key = elem::Key> {
+    type Key = elem::Key;
+    module order = int_ord;
+}
+
+module type Compares { int compare(int a, int b); }
+
+module only_brought_in(elem : Ord<Key = int>) : Compares {
+    using elem::compare;
+}

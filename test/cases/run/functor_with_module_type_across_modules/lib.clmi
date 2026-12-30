@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module made : coll::CellOf<Key = int>;
+module shown : coll::CellOf<Key = int>;
+type Mine = struct { made::Cell* cell; made::Pair pair; made::Level level; };
+int in_lib(Mine* m, int* k);

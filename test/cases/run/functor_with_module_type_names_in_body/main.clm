@@ -1,0 +1,91 @@
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type S {
+    type Key;
+    type T;
+    type Pair = struct { Key* first; T* second; };
+    type Alias = Pair*;
+    type Level = enum : int { LOW = 1, HIGH };
+    module order : Ord;
+    module same = order;
+    module numbers = int_ord;
+    int count;
+    int one(Alias pair);
+}
+
+module hides(elem : Ord) : S<Key = elem::Key, T = int> {
+    type Key = elem::Key;
+    type T = int;
+    module order = elem;
+    int count = 5;
+
+    int hidden_by_locals() {
+        int Pair = 10;
+        int HIGH = 20;
+        int count = 30;
+        return Pair + HIGH + count;
+    }
+
+    int hidden_by_parameters(int LOW, int one) { return LOW + one; }
+
+    int one(Pair* Pair) {
+        return hidden_by_locals()
+            + hidden_by_parameters(300, 40)
+            + *Pair.second;
+    }
+}
+
+module parameter_called_pair(Pair : Ord) : S<Key = Pair::Key> {
+    type Key = Pair::Key;
+    type T = void;
+    module order = Pair;
+    int count = 6;
+
+    int one(Alias pair) { return (int)HIGH + numbers::compare(9, 2); }
+}
+
+module parameter_called_order(order : Ord, count : Ord) : S<Key = order::Key> {
+    type Key = order::Key;
+    type T = count::Key;
+    module order = order;
+    int count = 7;
+
+    int one(Alias pair) {
+        return same::compare(*pair.first, *pair.first) + count;
+    }
+}
+
+module type Counts { int get(); }
+
+module start(elem : Ord) : Counts {
+    using elem::compare;
+    int get() { return 1; }
+}
+
+module next(counts : Counts) : Counts {
+    int get() { return counts::get() + 1; }
+}
+
+module a = hides(int_ord);
+module b = parameter_called_pair(int_ord);
+module c = parameter_called_order(int_ord, int_ord);
+module one = start(int_ord);
+module two = next(one);
+module three = next(two);
+
+int main() {
+    int key = 1;
+    int value = 2;
+    a::Pair pair = { &key, &value };
+    if (a::one(&pair) != 402 || *pair.second != 2) return 1;
+    if (a::count + b::count + c::count != 18) return 2;
+    if (a::numbers::compare(5, 1) != 4) return 3;
+    if ((int)a::LOW + (int)b::HIGH != 3) return 4;
+    if (three::get() != 3 || two::get() != 2) return 5;
+    return 0;
+}

@@ -1,0 +1,42 @@
+module int_ord = #include "int_ord";
+module other_ord = #include "other_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type S {
+    type T;
+    type Point = struct { int x; };
+    module order : Ord;
+}
+
+module first(elem : Ord) : S {
+    type T = elem::Key;
+    module order = elem;
+}
+
+module second(elem : Ord) : S {
+    type T = elem::Key;
+    module order = elem;
+}
+
+module a = first(int_ord);
+module b = first(int_ord);
+module c = first(other_ord);
+module d = second(int_ord);
+
+a::T* same_abstract(b::T* t) { return t; }
+
+a::Point* same_struct(b::Point* point) { return point; }
+
+a::order::Key* same_module(b::order::Key* key) { return key; }
+
+a::T* another_argument(c::T* t) { return t; }
+
+a::Point* another_functor(d::Point* point) { return point; }
+
+int* what_it_is(a::T* t) { return t; }
+
+int* what_the_module_has(a::order::Key* key) { return key; }
