@@ -60,18 +60,22 @@ jobs:
   bench-comment:
     needs: bench
     if: >-
-      !cancelled() && needs.bench.outputs.report != '' &&
+      !cancelled() &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
-      - run: >-
-          printf '%s\n' "$REPORT" |
-          gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY"
-          --edit-last --create-if-none --body-file -
+      # With the commit, as a comment stays when a later push is not measured.
+      - run: |
+          printf 'Benchmarks of %s ([run](%s)):\n\n%s\n' "$COMMIT" "$RUN" \
+            "${REPORT:-**They could not be measured.**}" |
+            gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" \
+              --edit-last --create-if-none --body-file -
         env:
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
           REPORT: ${{ needs.bench.outputs.report }}
