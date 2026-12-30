@@ -1,0 +1,15 @@
+type Total;
+type Id;
+
+module s : { type Pair = struct { Total* total; }; };
+
+module type Any { type Key; }
+
+module cell(elem : Any) : {
+    type Cell = struct { elem::Key key; Id* id; };
+    int id(Cell cell);
+};
+
+Total* total();
+int of_total(Total* total);
+Id* id();

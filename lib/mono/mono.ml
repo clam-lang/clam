@@ -141,30 +141,41 @@ let rec make_all lookup ~body_of ~nothing made = function
         (inside @ waiting)
 
 (* The names of [own] are followed first, so that a module which is defined as
-   itself is an error also if nothing uses it. *)
-let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
-    program =
-  match
-    let lookup = Lookup.create realized ~implementation ~own in
-    Lookup.check_functors_end lookup own;
-    Lookup.follow_all_of lookup own;
+   itself is an error also if nothing uses it. This is done again if a module that
+   was read on the way says what an earlier type is. Each time at least one more was
+   read, so it ends. *)
+let rec monomorphise program ~own ~body_of ~applications lookup =
+  Lookup.check_functors_end lookup own;
+  Lookup.follow_all_of lookup own;
+  let monomorphic = core lookup program in
+  let made =
+    applications
+    |> List.map (fun written ->
+        {
+          written;
+          module_ = Lookup.made_module lookup written;
+          applied_by = [];
+          around = Symbol.Application.Set.empty;
+        })
+    |> make_all lookup ~body_of ~nothing:(together program.file []) []
+  in
+  if Lookup.is_out_of_date lookup then
+    Lookup.again lookup |> monomorphise program ~own ~body_of ~applications
+  else
     {
-      program = core lookup program;
-      made =
-        applications
-        |> List.map (fun written ->
-            {
-              written;
-              module_ = Lookup.made_module lookup written;
-              applied_by = [];
-              around = Symbol.Application.Set.empty;
-            })
-        |> make_all lookup ~body_of ~nothing:(together program.file []) [];
+      program = monomorphic;
+      made;
       known_abstract_types =
         (fun instance_id ->
           Lookup.application lookup instance_id
           |> Option.fold ~none:[] ~some:(Instance.known_abstract_types lookup));
     }
+
+let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
+    program =
+  match
+    Lookup.create realized ~implementation ~own
+    |> monomorphise program ~own ~body_of ~applications
   with
   | monomorphised -> Ok monomorphised
   | exception Lookup.Failed error -> Error error

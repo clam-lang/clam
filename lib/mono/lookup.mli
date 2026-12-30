@@ -58,6 +58,27 @@ val create :
     [implementation] for another module than [own], at most once for each, when
     a name of a module in it is not in [realized]. *)
 
+val is_out_of_date : t -> bool
+(** [is_out_of_date t] is whether [t] left a type abstract that it now knows. An
+    abstract type of a `.clmi` is no reason to read the `.clm`, but something
+    else can be:
+
+    {v
+    // lib.clmi
+    type Total;
+    Total* total();
+    module s : { type Pair = struct { Total* total; }; };
+    v}
+
+    A file that uses only `lib::total` never reads `lib.clm`, and `Total` stays
+    a name there. One that uses `lib::s::Pair` too reads it, as it has to know
+    what `s` is. If that comes after `lib::total`, the [Total*] of the two would
+    differ. *)
+
+val again : t -> t
+(** [again t] starts again with all that [t] has read. What [t] said before must
+    not be used together with what this one says. *)
+
 val of_what_was_read : t -> t
 (** [of_what_was_read t] knows what [t] knows now, and asks for no other
     implementation. {!Not_available} is raised where [t] would ask for one. *)
