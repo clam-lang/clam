@@ -7,6 +7,31 @@ module Types = struct
       with a value. *)
   type entity_kind = Function | Variable | Type | Constant
 
+  (** What asks for the names that a module or a functor has to have. The errors
+      name it, and are at what lacks something.
+
+      {v
+      // lib.clmi
+      module s : { int get(); };
+      module cell(elem : Any) : { int get(); };
+
+      // lib.clm
+      module type Less { int other(); }
+
+      module s : Less { ... }              `Less` lacks `get`
+      v} *)
+  type asked_by =
+    | Given_module_type
+        (** the `S` of `module s : S = shape;`, or that of `module s : S;` for
+            `module s = shape;` in the `.clm` *)
+    | Functor_in_interface
+        (** `cell` of the `.clmi`, for a definition with no module type *)
+    | Module_in_interface
+        (** `s` of the `.clmi`, for the `Less` above. So it is for a functor. *)
+    | Module_in_module_type
+        (** the same, where `s` is declared in the module type of the module
+            around it *)
+
   (** Whether a definition is still owed for what is declared:
 
       {v
@@ -254,7 +279,12 @@ module Representation = struct
     | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
         (** `module inner = elem;` in the body of a functor *)
     | Declared of { base : t; result : t }
-    | Defined of { declared : t; implementation : t; at : Source.Span.t }
+    | Defined of {
+        declared : t;
+        implementation : t;
+        at : Source.Span.t;
+        asked_by : asked_by;
+      }
     | Parameter of { before : t; base : t; result : t }
         (** `elem : Ord` of a functor. [before] has the parameters before it. *)
     | Module_header of { contents : t; ascription : ascription option }
@@ -369,7 +399,12 @@ module Representation = struct
     | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
     | Declared of instantiated
 
-  type defined_module = { declared : t; implementation : t; at : Source.Span.t }
+  type defined_module = {
+    declared : t;
+    implementation : t;
+    at : Source.Span.t;
+    asked_by : asked_by;
+  }
 
   type application_around = {
     application_id : Symbol.Application.t;
@@ -466,11 +501,17 @@ module type Reading = sig
         (** `module m : S;` in a `.clmi` or a module type. For a `.clmi`, only
             the `.clm` says which module it is made from. *)
 
-  type defined_module = { declared : t; implementation : t; at : Source.Span.t }
+  type defined_module = {
+    declared : t;
+    implementation : t;
+    at : Source.Span.t;
+    asked_by : asked_by;
+  }
   (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares by its
       type. [declared] is the `m` of the `.clmi`, [implementation] is `a`, and
-      [at] is where `a` is written. In the `.clm`, the name `m` finds
-      [implementation]. *)
+      [at] is where `a` is written, or the module type that is given to `m`
+      here. [asked_by] is what the errors at [at] speak of. In the `.clm`, the
+      name `m` finds [implementation]. *)
 
   type parameter = {
     syntax : Ast.functor_param;

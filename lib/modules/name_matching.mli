@@ -72,7 +72,7 @@ val with_modules_around :
     them. *)
 
 val mismatches :
-  asked_by:Errors.asked_by ->
+  asked_by:Module_contents_intf.Types.asked_by ->
   at:Source.Span.t ->
   definitions:definitions ->
   module_type:Module_contents.t ->

@@ -52,13 +52,15 @@ val known_with : Interface_intf.Types.names -> known -> known
 val run :
   known ->
   at:Source.Span.t ->
+  compared_with:Mismatch.compared_with ->
   result:Modules.t ->
   implementation:Modules.t ->
   Interface_intf.Types.names * Source.Diagnostic.t list
-(** [run known ~at ~result ~implementation] compares [result], the `m` above,
-    with [implementation], which is `ints`. It gives what each type, function,
-    variable, struct and enum of [result] stands for, and an error at [at] for
-    each name whose type is not the one asked for.
+(** [run known ~at ~compared_with ~result ~implementation] compares [result],
+    the `m` above, with [implementation], which is `ints`. It gives what each
+    type, function, variable, struct and enum of [result] stands for, and an
+    error at [at] for each name whose type is not the one asked for, which
+    [compared_with] puts into words.
 
     [result] must be an instance of the module type, with symbols and bodies of
     its own. *)

@@ -1,0 +1,2 @@
+int more() { return 1; }
+int get() { return 2; }

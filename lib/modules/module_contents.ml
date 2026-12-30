@@ -126,8 +126,8 @@ let written_definition decl m =
     Module_decl.name decl |> Option.map (fun (name : Token.t) -> name.span)
   in
   match written_at name_span m with
-  | Some (Defined { declared; implementation; at }, _) ->
-      Some { declared; implementation; at }
+  | Some (Defined { declared; implementation; at; asked_by }, _) ->
+      Some { declared; implementation; at; asked_by }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
         | Parameter _ | Module_header _ | Functor_header _ | Applied_functor _

@@ -695,7 +695,7 @@ let matched_arguments ~around takes paths st =
           |> with_arguments before
         in
         match
-          Name_matching.mismatches ~asked_by:Module_type ~at ~definitions
+          Name_matching.mismatches ~asked_by:Given_module_type ~at ~definitions
             ~module_type:parameter ~implementation:given
         with
         | _ :: _ as unmatched ->
@@ -708,7 +708,7 @@ let matched_arguments ~around takes paths st =
                 module_type = parameter;
                 implementation = given;
                 at;
-                asked_by = Module_type;
+                asked_by = Given_module_type;
                 defines = None;
                 before;
                 around;
@@ -1046,7 +1046,7 @@ let has_all_of module_type ~asked_by ~before ~at implementation st =
    [implementation], or [None] if that has not all the names. *)
 let matched_instance base ~owner ~at implementation st =
   match
-    has_all_of base ~asked_by:Module_type ~before:[] ~at implementation st
+    has_all_of base ~asked_by:Given_module_type ~before:[] ~at implementation st
   with
   | false, st -> (None, st)
   | true, st ->
@@ -1359,7 +1359,8 @@ let remember_wrong name diagnostics st =
 
    After a mistake they stay what the interface declares, so that their uses are
    not reported too. *)
-let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
+let define_module ({ name; awaited; span = _ } as definition) ~asked_by ~at
+    entry st =
   let comparison =
     match (awaited.declared_as, entry, at) with
     | Known (Plain module_type), Known implementation, Some at ->
@@ -1368,7 +1369,7 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
             module_type;
             implementation;
             at;
-            asked_by = Module_type;
+            asked_by;
             defines = Some definition;
             before = [];
             around = None;
@@ -1407,7 +1408,7 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
           leave_defined_as_itself (functor_defined_as_itself itself at)
       | None, None -> (
           match
-            Name_matching.mismatches ~asked_by:Module_type ~at ~definitions
+            Name_matching.mismatches ~asked_by ~at ~definitions
               ~module_type:declared ~implementation
           with
           | [] ->
@@ -1451,7 +1452,8 @@ let compare_parameter ?around ~name ~at ~declared ~taken
   | Some difference ->
       ( { arguments; has_mismatch = true },
         report
-          (parameter_asks_for_more ~declared_in:Interface name difference at)
+          (parameter_asks_for_more ~declared_in:Functor_in_interface name
+             difference at)
           st )
   | None ->
       let comparison =
@@ -1459,7 +1461,7 @@ let compare_parameter ?around ~name ~at ~declared ~taken
           module_type = taken;
           implementation = declared;
           at;
-          asked_by = Interface;
+          asked_by = Functor_in_interface;
           defines = None;
           before = arguments;
           around;
@@ -1498,8 +1500,8 @@ let compare_parameters ~name ~span params ~declared ~taken st =
       if found = 0 then st
       else
         report
-          (wrong_number_of_parameters ~declared_in:Interface name span
-             ~declared:wanted ~found)
+          (wrong_number_of_parameters ~declared_in:Functor_in_interface name
+             span ~declared:wanted ~found)
           st )
 
 (* Compares the parameters of the functor [found] with those of [declared], which
@@ -1510,7 +1512,7 @@ let compare_parameters_of ~name ~(declared : applicable) ~(found : applicable)
   if wanted <> given then
     ( { arguments = []; has_mismatch = true },
       report
-        (wrong_number_of_parameters ~declared_in:Interface name at
+        (wrong_number_of_parameters ~declared_in:Functor_in_interface name at
            ~declared:wanted ~found:given)
         st )
   else
@@ -1552,7 +1554,8 @@ let define_functor_of_interface ~name ~(declared : applicable)
             ~is_sealed:false ~within:None ~at arguments st
         in
         let has_all, st =
-          has_all_of declared.makes ~asked_by:Interface ~before:[] ~at shown st
+          has_all_of declared.makes ~asked_by:Functor_in_interface ~before:[]
+            ~at shown st
         in
         ( has_all,
           if has_all then
@@ -1602,12 +1605,13 @@ let define_functor { name; span; awaited } ~declared decl entry st =
       | false, st -> leave_undefined st)
   | (Unknown | Not_implemented _), _, _ -> leave_undefined st
 
-let write_down_definition { module_type; implementation; at; defines; _ } st =
+let write_down_definition
+    { module_type; implementation; at; asked_by; defines; _ } st =
   match defines with
   | None -> st
   | Some { span; _ } ->
       write_down_at span
-        (Defined { declared = module_type; implementation; at })
+        (Defined { declared = module_type; implementation; at; asked_by })
         st
 
 type outcome = Right | Wrong of Diagnostic.t list | Depends_on_awaited
@@ -1905,13 +1909,25 @@ let ascription_span decl =
   |> Option.and_then module_type_span
 
 let define_awaited_module ({ name; span; _ } as definition) decl entry st =
-  let define = define_module definition in
+  let own_module_type = ascription_span decl in
+  let asked_by =
+    match (own_module_type, st.owner) with
+    | None, _ -> Given_module_type
+    | Some _, In_file [] -> Module_in_interface
+    | Some _, _ -> Module_in_module_type
+  in
+  let define = define_module definition ~asked_by in
   match (entry, Module_decl.form decl) with
   | _, Some (Module_bound expr) ->
       let entry, st = without_functor expr (entry, st) in
-      define ~at:(module_expr_span expr) entry st
+      let at =
+        match own_module_type with
+        | Some _ as at -> at
+        | None -> module_expr_span expr
+      in
+      define ~at entry st
   | Known (Plain body), Some (Module_with_body _) ->
-      let at = ascription_span decl |> Option.value ~default:span in
+      let at = Option.value own_module_type ~default:span in
       define ~at:(Some at) (Known body) st
   | Known (Functor _), _ ->
       st |> report (functor_not_applied name span) |> define ~at:None Unknown
@@ -2282,10 +2298,10 @@ and in_order include_ st = function
       st
 
 and module_ include_ decl st =
-  let misplaced_body body ~declared_in =
+  let misplaced_body body error =
     ( Unknown,
       Option.fold ~none:st
-        ~some:(fun span -> report (functor_body_in ~declared_in span) st)
+        ~some:(fun span -> report (error span) st)
         (span body) )
   in
   match (Module_decl.ascription decl, Module_decl.form decl) with
@@ -2300,8 +2316,8 @@ and module_ include_ decl st =
       | (Interface | Implementation | Module_type), None -> (Unknown, st))
   | ascription, Some (Functor_with_body { params; body }) -> (
       match (st.place, st.owner, awaited_definition decl st) with
-      | Module_type, _, _ -> misplaced_body body ~declared_in:Module_type
-      | Interface, _, _ -> misplaced_body body ~declared_in:Interface
+      | Module_type, _, _ -> misplaced_body body functor_body_in_module_type
+      | Interface, _, _ -> misplaced_body body functor_body_in_interface
       | ( Implementation,
           (Parameter _ | Module _ | Module_type | Application _),
           _ ) ->
@@ -2519,13 +2535,16 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
             body_from_interface include_ ~owner ~at:name_span ~span body
               ~declared ~arguments parameters
       in
-      let at = ascription_span decl |> Option.value ~default:name_span in
+      let at, asked_by =
+        match ascription_span decl with
+        | Some at -> (at, Module_in_interface)
+        | None -> (name_span, Functor_in_interface)
+      in
       let shown, inner =
         match made.shown with
         | Some shown when not has_mismatch ->
             let has_all, inner =
-              has_all_of declared ~asked_by:Interface ~before:arguments ~at
-                shown inner
+              has_all_of declared ~asked_by ~before:arguments ~at shown inner
             in
             ((if has_all then Some shown else None), inner)
         | Some _ | None -> (None, inner)

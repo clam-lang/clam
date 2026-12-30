@@ -901,6 +901,7 @@ type matched = {
   result : Modules.t;
   implementation : Modules.t;
   at : Source.Span.t;
+  compared_with : Mismatch.compared_with;
 }
 (** A module that is given a module type, which the result is an instance of. *)
 
@@ -929,13 +930,24 @@ type part =
   | Defined_functor of defined_functor
   | Applied of written_application
 
+let compared_with : Modules.asked_by -> Mismatch.compared_with = function
+  | Given_module_type | Module_in_module_type -> Implementation
+  | Functor_in_interface | Module_in_interface -> Definition
+
 (* The modules that the interface declares, where this file defines them. *)
 let defined_modules module_ decls =
   let defined decl =
     Modules.written_definition decl module_
     |> Option.map
-         (fun ({ declared; implementation; at } : Modules.defined_module) ->
-           { result = declared; implementation; at })
+         (fun
+           ({ declared; implementation; at; asked_by } : Modules.defined_module)
+         ->
+           {
+             result = declared;
+             implementation;
+             at;
+             compared_with = compared_with asked_by;
+           })
   in
   decls
   |> List.filter_map (function
@@ -1266,7 +1278,7 @@ and ascribed types elaborate decl =
       let instance = instance_of { base; result; at } elaborate in
       [
         Instantiated { instance; bindings = [] };
-        Matched { result; implementation; at };
+        Matched { result; implementation; at; compared_with = Implementation };
       ]
   | Some (Named_parameter _) -> []
   | Some (Declared declared) ->
@@ -1384,7 +1396,10 @@ and instances_of_ascription elaborate ~body (ascription : Modules.ascription) =
   in
   let compared result at =
     Option.fold ~none:[]
-      ~some:(fun implementation -> [ Matched { result; implementation; at } ])
+      ~some:(fun implementation ->
+        [
+          Matched { result; implementation; at; compared_with = Implementation };
+        ])
       body
   in
   match ascription with
@@ -1633,10 +1648,10 @@ let match_all (types : types) known matched =
   |> List.fold
        ~init:(no_names, { known; inside = Symbol.Instance_id.Map.empty })
        (fun (names, ({ known; _ } as all_known))
-            { result; implementation; at }
+            { result; implementation; at; compared_with }
           ->
          let found, diagnostics =
-           Matching.run known ~at ~result ~implementation
+           Matching.run known ~at ~compared_with ~result ~implementation
          in
          Diagnostics.report_all types.diagnostics diagnostics;
          ( union_names found names,

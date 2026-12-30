@@ -91,18 +91,7 @@ let functor_declared_here name span =
       ]
     (Format.asprintf "functor `%s` is declared but not defined" name)
 
-type asked_by = Module_type | Interface
-
-let pp_asked_by ppf = function
-  | Module_type -> Format.pp_print_string ppf "the module type"
-  | Interface -> Format.pp_print_string ppf "the interface"
-
-let functor_body_in ~declared_in span =
-  let where, place =
-    match declared_in with
-    | Interface -> ("the `.clm` file", "an interface")
-    | Module_type -> ("a module that has the module type", "a module type")
-  in
+let functor_body_in place ~define_in span =
   Diagnostic.error span ~label:"defined here"
     ~notes:
       [
@@ -110,9 +99,15 @@ let functor_body_in ~declared_in span =
           (Format.asprintf
              "define it in %s, and end the declaration with a `;` after the \
               module type"
-             where);
+             define_in);
       ]
     (Format.asprintf "functor defined in %s" place)
+
+let functor_body_in_interface =
+  functor_body_in "an interface" ~define_in:"the `.clm` file"
+
+let functor_body_in_module_type =
+  functor_body_in "a module type" ~define_in:"a module that has the module type"
 
 let module_body_in_interface name span =
   Diagnostic.error span ~label:"defined here"
@@ -267,6 +262,14 @@ let no_module_type_in name span ~module_name =
 let no_type_to_define name span =
   Diagnostic.error span ~label:"not found in this module type"
     (Format.asprintf "cannot find type `%s` in this module type" name)
+
+let asked_by_text = function
+  | Given_module_type -> "the module type"
+  | Functor_in_interface | Module_in_interface -> "the interface"
+  | Module_in_module_type -> "the module type of the module around it"
+
+let pp_asked_by ppf asked_by =
+  Format.pp_print_string ppf (asked_by_text asked_by)
 
 let kind_not_as_asked ~asked_by name span ~wanted ~found =
   Diagnostic.error span
@@ -448,10 +451,13 @@ let not_all_declared ~asked_by names span =
   Diagnostic.error span
     ~label:(Format.asprintf "missing %s" (String.concat ", " names))
     (match asked_by with
-    | Module_type ->
+    | Given_module_type ->
         "module does not have everything that its module type declares"
-    | Interface ->
-        "functor does not have everything that the interface declares")
+    | Functor_in_interface ->
+        "functor does not have everything that the interface declares"
+    | Module_in_interface | Module_in_module_type ->
+        Format.asprintf "module type does not have everything that %a declares"
+          pp_asked_by asked_by)
 
 let sees_only_what_is_above : Diagnostic.note =
   Note

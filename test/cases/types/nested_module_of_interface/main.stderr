@@ -13,7 +13,7 @@ error: module does not have everything that its module type declares
     ┌─ main.clm:1:8
   1 │  module counter {
     │         ^^^^^^^ missing `add`
-error: module does not have everything that its module type declares
+error: module type does not have everything that the interface declares
     ┌─ main.clm:5:16
   5 │  module fewer : { int f(); } {
     │                 ^^^^^^^^^^^^ missing `g`
