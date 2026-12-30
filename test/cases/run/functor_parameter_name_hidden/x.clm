@@ -1,0 +1,4 @@
+module inner = #include "inner";
+type Key = int;
+
+int next(Key key) { return key + 1; }

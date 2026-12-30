@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:18:60
+ 18 │      int wrong_pair(sealed::Pair* pair) { return elem::read(pair); }
+    │                                                             ^^^^ expected `main::elem::Pair*`, found `main::keep::sealed::Pair*`
+error: mismatched types
+    ┌─ main.clm:20:55
+ 20 │      elem::Key* wrong_key(hidden::Pair* pair) { return pair.first; }
+    │                                                        ^^^^^^^^^^ expected `main::elem::Key*`, found `main::keep::hidden::Key*`

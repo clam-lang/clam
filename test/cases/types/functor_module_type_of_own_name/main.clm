@@ -1,0 +1,14 @@
+// `Same` asks for the module `second` of one application. Neither the argument
+// nor the `second` of another application is that one.
+module lib = #include "lib";
+module ints = #include "ints";
+module names = #include "names";
+module of_another = #include "of_another";
+module of_argument = #include "of_argument";
+module a = lib::names(ints);
+module fine : names::a::Same = names;
+module wrong : names::a::Same = of_another;
+module also_wrong : names::a::Same = of_argument;
+module of_here : a::Same = names;
+
+int main() { return fine::order::read(1); }

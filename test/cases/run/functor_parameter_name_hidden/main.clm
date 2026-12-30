@@ -1,0 +1,22 @@
+// In the body, `elem` is the module that is declared there and not the
+// parameter, and `inner` below it is the one of its module type.
+module x = #include "x";
+
+module type Any {
+    type Key;
+    int next(Key key);
+    module inner : { int depth(); };
+}
+
+module keep(elem : Any) {
+    module elem = elem;
+    module inner = elem::inner;
+
+    int run(elem::Key key) { return elem::next(key) * 10 + inner::depth(); }
+
+    int hidden(int elem) { return elem; }
+}
+
+module a = keep(x);
+
+int main() { return a::run(1) + a::elem::next(2) + a::hidden(4) - 27 - 3 - 4; }

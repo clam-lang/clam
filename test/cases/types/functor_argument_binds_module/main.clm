@@ -1,0 +1,25 @@
+// The module type says that `again` is `order`. An argument whose `again` is
+// another module does not have it, with the same types or not.
+module fine = #include "fine";
+module like = #include "like";
+module unlike = #include "unlike";
+
+module type Any {
+    type Key;
+    int read(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module nested(elem : Holds) {
+    int read(elem::order::Key key) { return elem::again::read(key); }
+}
+
+module a = nested(fine);
+module b = nested(like);
+module c = nested(unlike);
+
+int main() { return a::read(1); }

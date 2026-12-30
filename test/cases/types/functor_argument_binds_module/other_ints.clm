@@ -1,0 +1,3 @@
+type Key = int;
+
+int read(Key key) { return key + 1; }

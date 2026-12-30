@@ -1,0 +1,12 @@
+error: module `order` is not the one in the module type
+    ┌─ main.clm:10:33
+ 10 │  module wrong : names::a::Same = of_another;
+    │                                  ^^^^^^^^^^ has another one
+error: module `order` is not the one in the module type
+    ┌─ main.clm:11:38
+ 11 │  module also_wrong : names::a::Same = of_argument;
+    │                                       ^^^^^^^^^^^ has another one
+error: module `order` is not the one in the module type
+    ┌─ main.clm:12:28
+ 12 │  module of_here : a::Same = names;
+    │                             ^^^^^ has another one

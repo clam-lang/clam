@@ -1,0 +1,42 @@
+module type Inner {
+    type T;
+    int seen;
+    int read(T* t);
+}
+
+module type Any {
+    type Key;
+    type Color = enum : int { RED = 3, BLUE = 9 };
+    int calls;
+    int read(Key* key);
+    module deep : Inner;
+}
+
+module keep(elem : Any) {
+    module inner = elem;
+    module deep = inner::deep;
+    module same_deep = elem::deep;
+    using module deep;
+    type Both = struct {
+        inner::Key key;
+        deep::T t;
+        inner::Color color;
+        int(inner::Key*)* reads;
+    };
+    int total = 0;
+
+    int run(Both* both) {
+        total += both.reads(&both.key) + inner::read(&both.key);
+        total += read(&both.t) + same_deep::read(&both.t) + (int)both.color;
+        return total + elem::calls * 1000 + seen * 100000;
+    }
+}
+
+module two(a : Any, b : Any<Key = a::Key>) {
+    module first = a;
+    module second = b;
+
+    int run(first::Key* key) {
+        return first::read(key) * 10 + second::read(key);
+    }
+}

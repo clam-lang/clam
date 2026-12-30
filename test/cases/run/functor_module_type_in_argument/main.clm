@@ -1,0 +1,10 @@
+// The second parameter has the module type `Reader` that is in the first one.
+module lib = #include "lib";
+module points = #include "points";
+module reader = #include "reader";
+module a = lib::sum(points, reader);
+
+int main() {
+    points::Key point = { 3, 4 };
+    return a::twice(&point) - 14;
+}

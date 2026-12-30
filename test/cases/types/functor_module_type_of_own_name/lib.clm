@@ -1,0 +1,9 @@
+module type Any {
+    type Key;
+    int read(Key key);
+}
+
+module names(elem : Any) {
+    module second = elem;
+    module type Same { module order = second; }
+}

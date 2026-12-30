@@ -1,0 +1,11 @@
+module type Holds {
+    type Key;
+    module type Reader { int read(Key* key); }
+}
+
+module sum(elem : Holds, reader : elem::Reader) {
+    module inner = elem;
+    module again : inner::Reader = reader;
+
+    int twice(elem::Key* key) { return reader::read(key) + again::read(key); }
+}

@@ -1,0 +1,2 @@
+type Key = struct { int x; int y; };
+module type Reader { int read(Key* key); }

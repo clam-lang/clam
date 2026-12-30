@@ -1,0 +1,3 @@
+module points = #include "points";
+
+int read(points::Key* key) { return key.x + key.y; }

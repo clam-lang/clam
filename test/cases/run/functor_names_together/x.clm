@@ -1,0 +1,12 @@
+module deep = #include "deep";
+module again = deep;
+module type Reads { int read(Pair* pair, Color color); }
+type Key = long;
+type Pair = struct { Key* first; struct { int depth; } at; };
+type Color = enum : int { RED, BLUE = 5 };
+int count = 0;
+
+int read(Pair* pair, Color color) {
+    count++;
+    return (int)*pair.first + pair.at.depth + (int)color;
+}

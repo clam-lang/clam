@@ -1,0 +1,8 @@
+type T = struct { int t; };
+type E = enum : int { ONE = 1, TWO };
+int seen = 0;
+
+int read(T* t, E e) {
+    seen++;
+    return t.t + (int)e;
+}

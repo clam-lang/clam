@@ -1,0 +1,23 @@
+// `inner` is the parameter, and its types are those of `elem`. `sealed` is a
+// module of its own, and has only the `Key` that its module type gives it.
+module type Holds {
+    type Key;
+    type Pair = struct { Key* first; int n; };
+    int read(Pair* pair);
+}
+
+module keep(elem : Holds) {
+    module inner = elem;
+    module sealed : Holds<Key = elem::Key> = elem;
+    module hidden : Holds = elem;
+
+    int fine(inner::Pair* pair) { return elem::read(pair); }
+
+    elem::Key* fine_key(sealed::Pair* pair) { return pair.first; }
+
+    int wrong_pair(sealed::Pair* pair) { return elem::read(pair); }
+
+    elem::Key* wrong_key(hidden::Pair* pair) { return pair.first; }
+}
+
+int main() { return 0; }

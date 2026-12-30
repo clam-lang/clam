@@ -1,0 +1,23 @@
+// `a` and `b` have types of the same names and members. Only `Key` is said to
+// be the same, so nothing else of one can be used as that of the other.
+module type Holds {
+    type Key;
+    type Pair = struct { Key* first; int n; };
+    type Color = enum { RED, BLUE };
+    int read(Pair* pair, Color color);
+}
+
+module two(a : Holds, b : Holds<Key = a::Key>) {
+    module first = a;
+    module second = b;
+
+    a::Key* fine(second::Key* key) { return key; }
+
+    int also_fine(b::Pair* pair) { return second::read(pair, b::RED); }
+
+    int wrong_pair(second::Pair* pair) { return first::read(pair, first::RED); }
+
+    int wrong_color(first::Pair* pair) { return a::read(pair, second::RED); }
+}
+
+int main() { return 0; }

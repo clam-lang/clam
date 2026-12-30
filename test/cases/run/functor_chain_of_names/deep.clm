@@ -1,0 +1,7 @@
+type T = long;
+int seen = 0;
+
+int read(T* t) {
+    seen++;
+    return (int)*t;
+}
