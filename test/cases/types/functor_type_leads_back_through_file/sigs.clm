@@ -1,0 +1,3 @@
+module type Any { type Key; }
+
+module type Makes { module make(elem : Any) : Any; }

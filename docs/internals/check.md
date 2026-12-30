@@ -178,6 +178,46 @@ error: type is defined as itself
 
 In `lib.clm`, `s::Q` stands for `shape::Q`, and `shape::Q` is what the interface of `shape` gives, with `lib::s::Q` in it. Both wait in the map as definitions do (`Stands_for` and `Given`), so coming back to one is found there too. Neither has a place in `lib.clm`, so the error is at the definition of `s` (`check_real_types`).
 
+A functor can lead back in the same way:
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Makes { module make(elem : Any) : Any; }
+```
+
+```c
+// lib.clmi
+module sigs = #include "sigs";
+module c : sigs::Makes;
+```
+
+```c
+// coll.clm
+module sigs = #include "sigs";
+module lib = #include "lib";
+
+module make(elem : sigs::Any) {
+    module inside = lib::c::make(elem);
+    type Key = inside::Key;
+}
+```
+
+```c
+// lib.clm
+module c = #include "coll";
+```
+
+```
+error: type is defined as itself
+    ┌─ lib.clm:1:12
+  1 │  module c = #include "coll";
+    │             ^^^^^^^^^^^^^^^ its `Key` leads back to itself
+```
+
+What is asked for first is then often a type of the other file, which has no place in `lib.clm` either. So `define` notes where `lib.clm` defines the functor, each time that it goes from `lib::c::make` to `coll::make` (`cyclic_at`).
+
 With `module s : Pointer = shape;` the error is the same, but it is found later. This `s` keeps to itself what its `Q` is, so here `s::Q` stays an abstract type. Only the comparison of `s` with `shape` says that it is an `s::Q*` (`check_real_names`).
 
 A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type and each functor in it, and an instance for each `S<N = T>`, each `module m : S = a;` and each parameter of a functor. The definitions of all of them are in the one map. `Elaborate.inside` gives an elaborator that sees other names and shares what is known of the bodies.

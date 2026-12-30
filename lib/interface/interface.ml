@@ -274,6 +274,20 @@ let body_in_outer outer id =
 let with_size ~incomplete (slot : Ty.slot) =
   if Argument_type.has_size ~incomplete slot.ty then slot else Ty.mutable_ Error
 
+(* Reports that [symbol] is defined as itself, through what is defined at [at] and
+   through other files. This is a [~cyclic]. For a functor:
+
+     sigs.clm     module type Makes { module make(elem : Any) : Any; }
+     lib.clmi     module c : Makes;
+     coll.clm     module make(elem : Any) {
+                      module inside = lib::c::make(elem);
+                      type Key = inside::Key;
+                  }
+     lib.clm      module c = coll;        the `Key` of `c::make` is itself *)
+let cyclic_at types at symbol =
+  Diagnostics.report types.diagnostics (leads_back_to_itself symbol at);
+  Ty.mutable_ Error
+
 (* The type that [symbol] stands for, whose definition is read now if it is
    [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
    It leads back to itself, which the type that was asked for first may not. *)
@@ -374,6 +388,10 @@ and define types ~cyclic symbol = function
   | Given slot when stays_abstract symbol slot -> (
       let applied = Defined_modules.applied_symbol types.defined symbol in
       let made_here ({ made; _ } as functors) =
+        let cyclic =
+          Defined_functors.definition_of made applied
+          |> Option.fold ~none:cyclic ~some:(cyclic_at types)
+        in
         Defined_functors.type_of made (in_file types ~cyclic functors) applied
       in
       match Option.and_then made_here types.functors with
@@ -988,12 +1006,9 @@ let define_as_real types matched =
      lib.clm      module shape = #include "shape";
                   module s = shape;                 `s::Q` is an `s::Q*` *)
 let check_real_types (types : types) ({ at; _ } as matched) =
-  let cyclic symbol =
-    Diagnostics.report types.diagnostics (leads_back_to_itself symbol at);
-    Ty.mutable_ Error
-  in
   types_in matched
-  |> List.iter (fun (symbol, _) -> ignore (type_of types ~cyclic symbol))
+  |> List.iter (fun (symbol, _) ->
+      ignore (type_of types ~cyclic:(cyclic_at types at) symbol))
 
 (* A `module s : Pointer = shape;` keeps to itself what `s::Q` is, so a type that
    leads back to itself through one is found only once the two are compared:
