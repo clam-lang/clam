@@ -15,6 +15,7 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 | Scanning a whole table for each item | Go through the table once and collect a `Set` |
 | Going through the whole file for each diagnostic | Find the line starts once (`Source.Lines`) |
 | Combining two large sets that are mostly the same one | Compare with `==` first (`join` in `lib/check/flow.ml`) |
+| Going through all types that are known for each file (`Interface.t` of everything that was read) | Look up what the file uses (`progress_of` in `lib/interface/interface.ml`) |
 | Doing the same slow work for each module that asks | Remember the result by its inputs (`C_headers.import`) |
 
 To check, generate a program with 2000, 4000 and 8000 of the thing and time each of these on it. The time should double.
@@ -59,4 +60,6 @@ Some steps are quadratic and are left so for this reason:
 - evaluating the operands of a long chain of operators in `Failures`
 - a diagnostic with a related span far away, as Grace reads all the lines between
 - a C struct with many structs with no tag in it
+- taking a module's own types and structs out of those of all modules (`is_own` in `Interface.read`), which is about 0.2 s for 4000 modules
+- reading the `.clm` of a module that has a `.clmi`, which goes through the types of all modules read so far (`substitute_all` in `Interface.read`). That is once for the module that is compiled, and once for each module whose `.clmi` declares a module by its module type and is used
 - a long chain of structs, where each has the one before it in it by value: the check for a type with no end, and `Ty.is_assignable`, go through all that is inside, for each struct and for each argument of a functor

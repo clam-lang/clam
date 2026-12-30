@@ -95,6 +95,36 @@ int compare(Key a, Key b) {
 let applications n =
   repeat n @@ fun i -> Format.asprintf "module down%d = reversed(key);" i
 
+(* Each module has a functor and a struct of its own, and none includes another.
+   `main` applies each functor once. *)
+let functor_file i =
+  let text =
+    {|type Count = struct {
+    int calls;
+};
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module reversed(elem : Ord) {
+    Count count = { 0 };
+
+    int compare(elem::Key a, elem::Key b) {
+        count.calls++;
+        return elem::compare(b, a);
+    }
+}
+|}
+  in
+  (Format.asprintf "m%d.clm" i, text)
+
+let functor_files n = List.init n functor_file
+
+let applications_of_others n =
+  repeat n @@ fun i -> Format.asprintf "module down%d = m%d::reversed(key);" i i
+
 let errors n =
   repeat n @@ fun i ->
   Format.asprintf {|int wrong_%d() {
@@ -130,6 +160,20 @@ let constructs =
         (fun n ->
           functor_ ^ "\n\n" ^ applications n
           |> main ~others:[ argument_file ]
+          |> compiles);
+    };
+    {
+      name = "modules-with-functors";
+      sizes = [ 50; 100; 200 ];
+      program =
+        (fun n ->
+          [
+            {|module key = #include "key";|};
+            includes n;
+            applications_of_others n;
+          ]
+          |> String.concat "\n\n"
+          |> main ~others:(argument_file :: functor_files n)
           |> compiles);
     };
     {
