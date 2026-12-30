@@ -80,6 +80,39 @@ let header_place goal ({ declared; defined } : C_headers.places) =
   | Declaration -> declared
   | Definition -> Option.value ~default:declared defined
 
+(* Where the search for a definition is. In
+
+     module twice(m : Maker) { module made = lib::apply(m, keys); }
+     module a = twice(tools);
+
+   the search for `a::made::none` goes into the body of `twice`, where `m` is
+   `tools`, and from there into that of `lib::apply`, where its own parameter is
+   this `m`. So what is given for a parameter is kept with the search as it was
+   where that is written: there, `m` is still `tools`.
+
+   [followed] is what led here, as files with mistakes in them can define a module
+   as one another. A step from a parameter to what is given goes back to the
+   [followed] of that place, as the body of one functor can be entered twice with
+   other arguments. *)
+type 'set search = {
+  analysis : Driver.analysis;  (** the check that knows what is looked for *)
+  given : 'set given list;  (** the innermost first *)
+  followed : 'set;
+}
+
+and 'set given = { binding : Instances.binding; at : 'set search }
+
+let search_from analysis ~followed = { analysis; given = []; followed }
+
+(* The search goes on at [into], where a step from [search] leads. What the step
+   binds is known where it started, and what is bound around the functor that it
+   leads to is known where that is. *)
+let enter search ~into ({ found; bindings; bindings_around } : _ Instances.step)
+    =
+  let known at = List.map (fun binding -> { binding; at }) in
+  let given = known search bindings @ known into bindings_around in
+  ({ into with given = given @ into.given }, found)
+
 (* What the `.clm` beside [module_id]'s `.clmi` defines something as, with what a
    check of that file found: the `add` that is written there, for the `add` of a
    module that the `.clmi` only gives a module type. [find] looks for it there. *)
@@ -93,24 +126,33 @@ let defined_beside_interface doc (analysis : Driver.analysis) module_id find =
   |> Option.and_then (fun (beside : Driver.analysis) ->
       find beside.root |> Option.map (fun found -> (beside, found)))
 
-(* What [symbol] is made from, one step closer to the code that defines it, with
-   the check that knows it:
+(* One step closer to the code that defines something of the module [module_id]:
+   what is [given] for it if it is of a parameter, what the `.clm` has for it if it
+   is of a `.clmi`, or what the module that has it is [made_from]:
 
      module s : Ord = int_ord;          `s::compare`, and `compare` of `int_ord` *)
-let symbol_made_from doc (analysis : Driver.analysis) symbol =
-  match
-    defined_beside_interface doc analysis (Symbol.module_id symbol) (fun file ->
-        Instances.definition_of file symbol)
-  with
-  | Some _ as beside -> beside
-  | None ->
-      Instances.made_from (Instances.in_files analysis.files) symbol
-      |> Option.map (fun found -> (analysis, found))
+let step doc search module_id ~given ~beside ~made_from =
+  let from_given { binding; at } =
+    given binding |> Option.map (enter search ~into:at)
+  in
+  match List.find_map from_given search.given with
+  | Some _ as found -> found
+  | None -> (
+      match defined_beside_interface doc search.analysis module_id beside with
+      | Some (analysis, step) ->
+          Some (enter search ~into:{ search with analysis } step)
+      | None ->
+          made_from (Instances.in_files search.analysis.files)
+          |> Option.map (enter search ~into:search))
 
-(* [followed] is what led here, as files with mistakes in them can define a module
-   as one another. The last step that has a place is the definition. *)
-let rec of_symbol ?(followed = Symbol.Set.empty) goal doc
-    (analysis : Driver.analysis) symbol =
+let symbol_step doc search symbol =
+  step doc search (Symbol.module_id symbol)
+    ~given:(fun binding -> Instances.given_for binding symbol)
+    ~beside:(fun file -> Instances.definition_of file symbol)
+    ~made_from:(fun instances -> Instances.made_from instances symbol)
+
+(* The last step that has a place is the definition. *)
+let rec of_symbol goal doc ({ analysis; _ } as search) symbol =
   match in_function analysis symbol with
   | Some target -> Some target
   | None -> (
@@ -120,7 +162,7 @@ let rec of_symbol ?(followed = Symbol.Set.empty) goal doc
           let defined =
             match goal with
             | Declaration -> None
-            | Definition -> further_defined ~followed doc analysis symbol
+            | Definition -> further_defined doc search symbol
           in
           match defined with
           | Some target -> Some target
@@ -128,11 +170,13 @@ let rec of_symbol ?(followed = Symbol.Set.empty) goal doc
               Instances.declared_as (Instances.in_files analysis.files) symbol
               |> symbol_in |> in_files goal doc analysis))
 
-and further_defined ~followed doc analysis symbol =
-  let followed = Symbol.Set.add symbol followed in
-  match symbol_made_from doc analysis symbol with
-  | Some (known_by, found) when not (Symbol.Set.mem found followed) ->
-      of_symbol ~followed Definition doc known_by found
+and further_defined doc search symbol =
+  let search =
+    { search with followed = Symbol.Set.add symbol search.followed }
+  in
+  match symbol_step doc search symbol with
+  | Some (search, found) when not (Symbol.Set.mem found search.followed) ->
+      of_symbol Definition doc search found
   | Some _ | None -> None
 
 (* A module that is given a module type, or that a functor makes, is declared
@@ -147,18 +191,12 @@ let written_functor goal doc (analysis : Driver.analysis) functor_ =
       |> List.map (fun ({ file; name; _ } : Functors.t) ->
           in_source file name.span))
 
-(* The functor in the code behind the module type that declares [functor_], one
-   step closer, with the check that knows it. *)
-let functor_in_code doc (analysis : Driver.analysis)
-    (functor_ : Symbol.Application.functor_) =
-  match
-    defined_beside_interface doc analysis functor_.module_id (fun file ->
-        Instances.functor_definition_of file functor_)
-  with
-  | Some _ as beside -> beside
-  | None ->
-      Instances.functor_in_code (Instances.in_files analysis.files) functor_
-      |> Option.map (fun found -> (analysis, found))
+(* The functor in the code behind the module type that declares [functor_]. *)
+let functor_step doc search (functor_ : Symbol.Application.functor_) =
+  step doc search functor_.module_id
+    ~given:(fun binding -> Instances.functor_given_for binding functor_)
+    ~beside:(fun file -> Instances.functor_definition_of file functor_)
+    ~made_from:(fun instances -> Instances.functor_in_code instances functor_)
 
 (* The body of a module with a module type defines the functors in the instance of
    that which it starts from. So a functor is where it is written, and only one
@@ -166,25 +204,35 @@ let functor_in_code doc (analysis : Driver.analysis)
 
      module c : Collections {
          module sorted(e : Ord) { ... }      a copy of the one in `Collections`
-     }
-
-   [followed] is as for {!of_symbol}. *)
-let rec functor_definition ~followed doc (analysis : Driver.analysis) functor_ =
-  let followed = Symbol.Application.Functor_set.add functor_ followed in
-  let further (known_by, found) =
-    if Symbol.Application.Functor_set.mem found followed then None
-    else functor_definition ~followed doc known_by found
+     } *)
+let rec functor_definition doc search functor_ =
+  let search, functor_ =
+    Instances.functor_in_body
+      (Instances.in_files search.analysis.files)
+      functor_
+    |> Option.fold ~none:(search, functor_) ~some:(enter search ~into:search)
   in
-  match functor_in_code doc analysis functor_ |> Option.and_then further with
+  let search =
+    {
+      search with
+      followed = Symbol.Application.Functor_set.add functor_ search.followed;
+    }
+  in
+  let further (search, found) =
+    if Symbol.Application.Functor_set.mem found search.followed then None
+    else functor_definition doc search found
+  in
+  match functor_step doc search functor_ |> Option.and_then further with
   | Some target -> Some target
   | None -> (
-      match written_functor Definition doc analysis functor_ with
+      match written_functor Definition doc search.analysis functor_ with
       | Some target -> Some target
       | None ->
           Instances.functor_copied_from
-            (Instances.in_files analysis.files)
+            (Instances.in_files search.analysis.files)
             functor_
-          |> Option.and_then (fun base -> further (analysis, base)))
+          |> Option.map (enter search ~into:search)
+          |> Option.and_then further)
 
 let of_functor goal doc (analysis : Driver.analysis) functor_ =
   match goal with
@@ -192,8 +240,9 @@ let of_functor goal doc (analysis : Driver.analysis) functor_ =
       Instances.functor_declared_as (Instances.in_files analysis.files) functor_
       |> written_functor goal doc analysis
   | Definition ->
-      functor_definition ~followed:Symbol.Application.Functor_set.empty doc
-        analysis functor_
+      functor_definition doc
+        (search_from analysis ~followed:Symbol.Application.Functor_set.empty)
+        functor_
 
 let of_module_type (analysis : Driver.analysis) ~name declares =
   Module_types.written_as analysis.files
@@ -212,30 +261,24 @@ let of_module_here goal doc analysis module_ =
           in_header { file = Symbol.Header_id.file header; offset = 0 })
         files
 
-(* The same step as {!symbol_made_from}, for a module. *)
-let module_made_from doc (analysis : Driver.analysis) module_ =
-  match
-    defined_beside_interface doc analysis (Modules.id module_) (fun file ->
-        Instances.module_definition_of file module_)
-  with
-  | Some _ as beside -> beside
-  | None ->
-      Instances.module_made_from (Instances.in_files analysis.files) module_
-      |> Option.map (fun found -> (analysis, found))
+let module_step doc search module_ =
+  step doc search (Modules.id module_)
+    ~given:(fun binding -> Instances.module_given_for binding module_)
+    ~beside:(fun file -> Instances.module_definition_of file module_)
+    ~made_from:(fun instances -> Instances.module_made_from instances module_)
 
-(* [followed] is as for {!of_symbol}. *)
-let rec of_module ?(followed = Symbol.Instance_id.Set.empty) goal doc analysis
-    module_ =
+let rec of_module goal doc ({ analysis; followed; _ } as search) module_ =
   match (goal, Modules.instance_id module_) with
   | Declaration, _ | Definition, None ->
       of_module_here goal doc analysis module_
   | Definition, Some id when Symbol.Instance_id.Set.mem id followed ->
       of_module_here goal doc analysis module_
   | Definition, Some id -> (
-      match module_made_from doc analysis module_ with
-      | Some (known_by, found) ->
-          let followed = Symbol.Instance_id.Set.add id followed in
-          of_module ~followed goal doc known_by found
+      let search =
+        { search with followed = Symbol.Instance_id.Set.add id followed }
+      in
+      match module_step doc search module_ with
+      | Some (search, found) -> of_module goal doc search found
       | None -> of_module_here goal doc analysis module_)
 
 let location (doc : Document.t) { path; text; span } =
@@ -250,8 +293,14 @@ let at goal (doc : Document.t) position =
       |> Option.map (fun ({ subject; _ } : Cursor.t) ->
           match subject with
           | Symbol symbol ->
-              of_symbol goal doc analysis symbol |> Option.to_list
-          | Module module_ -> of_module goal doc analysis module_
+              of_symbol goal doc
+                (search_from analysis ~followed:Symbol.Set.empty)
+                symbol
+              |> Option.to_list
+          | Module module_ ->
+              of_module goal doc
+                (search_from analysis ~followed:Symbol.Instance_id.Set.empty)
+                module_
           | Module_type { name; declares } ->
               of_module_type analysis ~name declares |> Option.to_list
           | Functor functor_ ->
