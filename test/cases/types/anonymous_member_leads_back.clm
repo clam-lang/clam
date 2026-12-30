@@ -1,0 +1,17 @@
+type Node = struct { struct { Node next; }; int size; };
+type Choice = union {
+    struct { int count; union { Choice inner; long id; }; };
+};
+type First = struct { struct { Second second; }; };
+type Second = struct { union { First[2] firsts; int other; }; };
+
+void sizes(Node node, Choice choice, Second second) {
+    Node none = {};
+    Node whole = { { node }, 1 };
+    Node named = { .next = node, .size = 1 };
+    Node wrong = { .missing = 1 };
+    Choice counted = { .count = 1, .id = 2 };
+    First first = { .second = second };
+    First[] all = { { { second } }, { .second = second } };
+    node.next.size + second.firsts[0].second.other;
+}

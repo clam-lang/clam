@@ -972,9 +972,18 @@ let report_repeated t members =
      type B = struct { A a; };
 
    Here only the member of the body that is checked first is reported. Once its
-   type is [Error], the other struct has an end. *)
+   type is [Error], the other struct has an end.
+
+   An anonymous member is left alone, as its own body is checked too and has the
+   name to report, here `next`. The members of what stands for it are looked for,
+   so it has to be a struct or a union:
+
+     type Node = struct { struct { Node next; }; }; *)
 let without_itself t id { member; span } : Ty.member =
-  if Ty.holds_by_value t.store.structs id member.slot.ty then (
+  if
+    Option.is_some member.name
+    && Ty.holds_by_value t.store.structs id member.slot.ty
+  then (
     report t (contains_itself span);
     { member with slot = Ty.mutable_ Error })
   else member
