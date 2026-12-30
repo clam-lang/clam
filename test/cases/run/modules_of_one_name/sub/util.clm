@@ -1,0 +1,4 @@
+type T = struct { long y; };
+int n = 100;
+
+int get() { return n++; }

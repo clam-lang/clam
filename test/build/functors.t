@@ -186,11 +186,11 @@ of the files that a module with an application is made of:
   ninja: no work to do.
   $ clamc main.clm -o main.c --depfile=main.d && cat main.d
   main.c: \
-    coll.clm \
     main.clm \
-    other.clmi \
+    coll.clmi \
     one.clm \
-    coll.clmi
+    other.clmi \
+    coll.clm
 
 A change to the body only changes the second files:
 

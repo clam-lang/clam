@@ -1,0 +1,8 @@
+module type Any { int next(int n); }
+
+module keep(elem : Any) {
+    int next(int n) {
+        n = n;
+        return next(elem::next(n));
+    }
+}
