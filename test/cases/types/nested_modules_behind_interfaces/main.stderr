@@ -1,0 +1,42 @@
+error: cannot find `count` in module `written`
+    ┌─ main.clm:5:32
+  5 │  int a() { return lib::written::count; }
+    │                                 ^^^^^ not found in `written`
+error: cannot find `more` in module `deep`
+    ┌─ main.clm:6:38
+  6 │  int b() { return lib::written::deep::more; }
+    │                                       ^^^^ not found in `deep`
+error: cannot find `extra` in module `named`
+    ┌─ main.clm:7:30
+  7 │  int c() { return lib::named::extra; }
+    │                               ^^^^^ not found in `named`
+error: the size of `T` is not known
+    ┌─ main.clm:8:18
+  8 │  int d() { return lib::named::make().n; }
+    │                   ^^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `named` does not say what it is
+    = help: use it behind a pointer: `T*`
+error: cannot find `hidden` in module `sealed`
+    ┌─ main.clm:9:31
+  9 │  int e() { return lib::sealed::hidden; }
+    │                                ^^^^^^ not found in `sealed`
+error: mismatched types
+    ┌─ main.clm:10:35
+ 10 │  int f() { return lib::alias::next(lib::named::make()); }
+    │                                    ^^^^^^^^^^^^^^^^^^ expected `lib::alias::T*`, found `lib::named::T*`
+error: mismatched types
+    ┌─ main.clm:11:30
+ 11 │  int g() { return other::next(lib::named::make()) + other::hidden; }
+    │                               ^^^^^^^^^^^^^^^^^^ expected `int*`, found `T*`
+error: cannot find `hidden` in module `other`
+    ┌─ main.clm:11:59
+ 11 │  int g() { return other::next(lib::named::make()) + other::hidden; }
+    │                                                            ^^^^^^ not found in `other`
+error: cannot find `more` in module `written`
+    ┌─ main.clm:12:32
+ 12 │  int h() { return lib::written::more(); }
+    │                                 ^^^^ not found in `written`
+error: mismatched types
+    ┌─ main.clm:13:26
+ 13 │  lib::Total* i() { return lib::named::make(); }
+    │                           ^^^^^^^^^^^^^^^^^^ expected `Total*`, found `T*`

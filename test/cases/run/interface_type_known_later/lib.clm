@@ -1,0 +1,7 @@
+type Total = struct { int n; };
+Total kept = { 4 };
+Total* total() { return &kept; }
+int read(Total* total) { return total.n; }
+module s {
+    Pair pair() { return { &kept }; }
+}

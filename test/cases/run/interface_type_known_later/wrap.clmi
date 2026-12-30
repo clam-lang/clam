@@ -1,0 +1,6 @@
+module lib = #include "lib";
+module w : {
+    type T;
+    T* get();
+};
+lib::Total* plain();

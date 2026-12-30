@@ -1,0 +1,19 @@
+module a : {
+    type Step = struct { int by; };
+    int add(Step step);
+};
+
+module b : {
+    type Step = struct { int by; };
+    int add(Step step);
+};
+
+module d : {
+    type Step = struct { int by; int more; };
+    int add(Step step);
+};
+
+module e : {
+    type Step = struct { int by; };
+    int add(Step step);
+};

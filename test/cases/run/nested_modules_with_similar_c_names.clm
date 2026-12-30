@@ -1,0 +1,94 @@
+module c = #include "<stdio.h>";
+
+module type Any { type Key; }
+
+module x {
+    type Key = int;
+}
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+
+    int made = 1;
+
+    module small {
+        int made = 2;
+
+        int cell() { return 3; }
+    }
+
+    int small_made() { return 4; }
+}
+
+module small {
+    module cell(elem : Any) {
+        type Cell = struct { elem::Key key; long more; };
+
+        int made = 5;
+    }
+
+    module x {
+        type Key = long;
+    }
+
+    module x_y {
+        type Key = char;
+    }
+
+    int made = 6;
+}
+
+module small4cell(elem : Any) {
+    type Cell = struct { elem::Key key; long more; char third; };
+
+    int made = 7;
+}
+
+module x_y {
+    type Key = short;
+}
+
+module a = cell(x);
+module b = small::cell(x);
+module d = small4cell(x);
+module e = cell(small::x);
+module f = small::cell(small::x);
+module g = cell(small::x_y);
+module h = cell(x_y);
+module small_x {
+    type Key = bool;
+}
+module i = cell(small_x);
+
+int a_made = 8;
+int a_small_made = 9;
+
+int main() {
+    a::Cell one = { 1 };
+    b::Cell two = { 1, 2 };
+    d::Cell three = { 1, 2, 'c' };
+    e::Cell four = { 4 };
+    f::Cell five = { 5, 6 };
+    g::Cell six = { 'g' };
+    h::Cell seven = { 7 };
+    i::Cell eight = { true };
+    c::printf(
+        c"%d %d %d %d %d %d %d %d\n",
+        a::made,
+        a::small::made,
+        a::small::cell(),
+        a::small_made(),
+        b::made,
+        small::made,
+        d::made,
+        a_made + a_small_made
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        e::made + f::made,
+        g::small::made + h::small::made,
+        (int)two.more + (int)five.more,
+        i::made
+    );
+    return 0;
+}

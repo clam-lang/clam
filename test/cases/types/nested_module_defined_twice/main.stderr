@@ -1,0 +1,7 @@
+error: the name `m` is declared multiple times
+    ┌─ main.clm:7:8
+  3 │  module m {
+    │         - previous declaration of `m` here
+    ·  
+  7 │  module m {
+    │         ^ `m` redeclared here

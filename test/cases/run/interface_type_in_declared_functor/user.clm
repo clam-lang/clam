@@ -1,0 +1,3 @@
+lib::Total* get() { return lib::total(); }
+lib::Num* num() { return lib::num(); }
+Holder hold() { return { get(), num() }; }

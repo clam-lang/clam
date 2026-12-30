@@ -1,0 +1,26 @@
+module type P {
+    type T;
+    T make(int n);
+}
+
+module g(p : P) {
+    type Held = struct { p::T held; };
+}
+
+module h(p : P) {
+    module a = p;
+}
+
+module k {
+    type T = int;
+
+    T make(int n) { return n; }
+}
+
+module x = h(k);
+module one = g(k);
+module two = g(x::a);
+
+void same(one::Held a, two::Held b) { a = b; }
+
+int main() { return 0; }

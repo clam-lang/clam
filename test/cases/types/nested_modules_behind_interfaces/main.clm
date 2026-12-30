@@ -1,0 +1,13 @@
+module lib = #include "lib";
+
+module other = lib::twice(lib::known);
+
+int a() { return lib::written::count; }
+int b() { return lib::written::deep::more; }
+int c() { return lib::named::extra; }
+int d() { return lib::named::make().n; }
+int e() { return lib::sealed::hidden; }
+int f() { return lib::alias::next(lib::named::make()); }
+int g() { return other::next(lib::named::make()) + other::hidden; }
+int h() { return lib::written::more(); }
+lib::Total* i() { return lib::named::make(); }

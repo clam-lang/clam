@@ -1,0 +1,1 @@
+type Sum = struct { int n; };

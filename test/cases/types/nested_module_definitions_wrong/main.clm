@@ -1,0 +1,27 @@
+int early() { return m::next(nullptr) + o::get(); }
+
+module user = m;
+
+module m : Counter<T = long> {
+    type T = long;
+
+    int next(T* t) { return 1; }
+}
+
+module n {
+    type T = long;
+
+    int next(T* t) { return 1; }
+}
+
+module type Less { int other(); }
+
+module o : Less {
+    int other() { return 1; }
+
+    int get() { return 2; }
+}
+
+module p {
+    int get() { return 1; }
+}

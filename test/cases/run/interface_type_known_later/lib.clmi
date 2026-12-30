@@ -1,0 +1,7 @@
+type Total;
+Total* total();
+module s : {
+    type Pair = struct { Total* total; };
+    Pair pair();
+};
+int read(Total* total);

@@ -1,0 +1,30 @@
+error: mismatched types
+    ┌─ main.clm:1:30
+  1 │  int early() { return m::next(nullptr) + o::get(); }
+    │                               ^^^^^^^ expected `long*`, found `nullptr_t`
+    = note: only a `T*?` can be null
+error: `m` is used before it is defined
+    ┌─ main.clm:3:15
+  3 │  module user = m;
+    │                ^ used before its definition
+  4 │  
+  5 │  module m : Counter<T = long> {
+    │         - `m` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `m` above this
+error: `T` does not have the type that the module type gives it
+    ┌─ main.clm:11:8
+ 11 │  module n {
+    │         ^ expected `int`, found `long`
+error: `next` does not have the type that the module type gives it
+    ┌─ main.clm:11:8
+ 11 │  module n {
+    │         ^ expected `int(int*)`, found `int(long*)`
+error: module type does not have everything that the interface declares
+    ┌─ main.clm:19:12
+ 19 │  module o : Less {
+    │             ^^^^ missing `get`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:25:8
+ 25 │  module p {
+    │         ^ missing `deep`

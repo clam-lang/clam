@@ -1,0 +1,14 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module wrap = #include "wrap";
+int main() {
+    lib::Total* t = wrap::plain();
+    wrap::w::T* w = wrap::w::get();
+    if (w != wrap::w::get()) {
+        return 1;
+    }
+    lib::s::Pair p = lib::s::pair();
+    p.total = t;
+    c::printf(c"%d\n", lib::read(p.total));
+    return 0;
+}

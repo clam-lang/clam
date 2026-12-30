@@ -1,0 +1,102 @@
+module c = #include "<stdio.h>";
+
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+int file_calls = 0;
+
+int base() { return 1000; }
+
+module tools {
+    int calls = 0;
+
+    int base() { return 100; }
+
+    module count(elem : Ord) {
+        type Cell = struct { elem::Key key; int uses; };
+
+        int own = 0;
+
+        int bigger(elem::Key* a, elem::Key* b) {
+            own++;
+            calls++;
+            file_calls++;
+            return elem::compare(a, b) > 0 ? base() : helper();
+        }
+
+        Cell cell(elem::Key key) { return { key, own }; }
+    }
+
+    int helper() { return 7 + inside::own; }
+
+    module ints {
+        type Key = int;
+
+        int compare(Key* a, Key* b) { return *a - *b; }
+    }
+
+    module inside = count(ints);
+
+    int use() {
+        int x = 1;
+        int y = 2;
+        return inside::bigger(&y, &x) + inside::bigger(&x, &y);
+    }
+}
+
+module longs {
+    type Key = long;
+
+    int compare(Key* a, Key* b) { return *a > *b ? 1 : 0; }
+}
+
+module other {
+    module keys {
+        type Key = int;
+
+        int compare(Key* a, Key* b) { return *b - *a; }
+    }
+
+    module made = tools::count(keys);
+    module again = tools::count(tools::ints);
+}
+
+module outside = tools::count(longs);
+module same = tools::count(tools::ints);
+module far = tools::count(other::keys);
+
+int main() {
+    long big = 5;
+    long small = 4;
+    int x = 1;
+    int y = 2;
+    c::printf(
+        c"%d %d %d\n",
+        tools::use(),
+        outside::bigger(&big, &small),
+        outside::bigger(&small, &big)
+    );
+    c::printf(
+        c"%d %d %d\n",
+        same::bigger(&x, &y),
+        other::made::bigger(&x, &y),
+        far::bigger(&x, &y)
+    );
+    tools::inside::Cell one = same::cell(3);
+    other::again::Cell two = one;
+    other::made::Cell three = far::cell(4);
+    c::printf(c"%d %d %d %d\n", one.uses, two.key, three.key, three.uses);
+    c::printf(
+        c"%d %d %d %d %d %d\n",
+        tools::inside::own,
+        outside::own,
+        same::own,
+        other::made::own,
+        other::again::own,
+        far::own
+    );
+    c::printf(c"%d %d\n", tools::calls, file_calls);
+    return 0;
+}

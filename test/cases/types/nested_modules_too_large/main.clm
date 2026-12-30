@@ -1,0 +1,51 @@
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module many(elem : Any) {
+    module wide {
+        type Key = struct { elem::Key[1000000] all; };
+    }
+
+    module deep {
+        module again = wide;
+    }
+
+    wide::Key*? none() { return nullptr; }
+}
+
+module once = many(bytes);
+module twice = many(once::wide);
+module thrice = many(twice::deep::again);
+module too_large = many(thrice::wide);
+
+module state(elem : Any) {
+    module inner {
+        module h = #include "state.h";
+
+        int get() { return h::header_count; }
+    }
+}
+
+module math(elem : Any) {
+    module inner {
+        module m = #include "<math.h>";
+        module deep {
+            extern int puts(const char* text);
+        }
+    }
+}
+
+module sized(elem : Any) {
+    module inner {
+        type Held = struct { elem::Key key; };
+    }
+}
+
+module hidden : Any {
+    type Key = int;
+}
+
+module wrong = sized(hidden);
+
+int main() { return too_large::none() == nullptr ? 0 : 1; }

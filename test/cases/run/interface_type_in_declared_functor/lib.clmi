@@ -1,0 +1,14 @@
+type Total;
+type Num;
+module type Any {
+    Total* get();
+    Num* num();
+}
+module f(elem : Any) : {
+    int go();
+    Total* same();
+    Num* number();
+};
+Total* total();
+Num* num();
+int read(Total* total);

@@ -1,0 +1,134 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+module type Sized {
+    type Size = struct { int bytes; };
+    Size size();
+}
+
+module type Has {
+    type T;
+    module inner : Sized;
+    module made : {
+        int own;
+        int bigger(int a, int b);
+    };
+    T* get();
+    int read(T* t);
+}
+
+module type Counter {
+    type T;
+    T* make();
+    int next(T* t);
+}
+
+module type Next {
+    type T;
+    int next(T* t);
+}
+
+module other {
+    type Size = struct { int bytes; };
+
+    Size size() { return { 8 }; }
+
+    int more = 1;
+}
+
+module has : Has {
+    type T = struct { inner::Size size; int n; };
+
+    module inner = other;
+    module made = lib::count(lib::tools::ints);
+
+    T kept = { { 0 }, 5 };
+
+    T* get() {
+        kept.size = inner::size();
+        kept.n += inner::more + made::bigger(2, 1);
+        return &kept;
+    }
+
+    int read(T* t) { return t.size.bytes * 100 + t.n; }
+}
+
+module one : Counter {
+    type T = struct { int n; };
+
+    T kept = { 10 };
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        t.n += 1;
+        return t.n;
+    }
+}
+
+module same : Counter<T = one::T> {
+    type T = one::T;
+
+    T* make() { return one::make(); }
+
+    int next(T* t) { return one::next(t) * 10; }
+}
+
+module longs : lib::Ord<Key = long> {
+    type Key = long;
+
+    int compare(Key a, Key b) { return a > b ? 1 : 0; }
+
+    int hidden = 3;
+}
+
+module wrap(elem : lib::Ord) {
+    module sealed : Next<T = elem::Key> {
+        type T = elem::Key;
+
+        int calls = 0;
+
+        int next(T* t) {
+            calls++;
+            return elem::compare(*t, *t) + calls;
+        }
+    }
+
+    module again = lib::count(elem);
+}
+
+module a = lib::count(longs);
+module b = wrap(longs);
+module d = wrap(lib::tools::ints);
+
+int main() {
+    int first = has::read(has::get());
+    int second = has::read(has::get());
+    c::printf(
+        c"%d %d %d %d\n",
+        first,
+        second,
+        has::made::own,
+        lib::tools::calls()
+    );
+    one::T* t = same::make();
+    int next = one::next(t);
+    int ten = same::next(t);
+    c::printf(c"%d %d\n", next, ten);
+    long big = 5;
+    int number = 7;
+    int bigger = a::bigger(big, 4);
+    int in_b = b::sealed::next(&big);
+    in_b += b::sealed::next(&big);
+    int in_d = d::sealed::next(&number);
+    c::printf(
+        c"%d %d %d %d %d\n",
+        bigger,
+        a::own,
+        in_b,
+        in_d,
+        b::again::bigger(1, 2) + d::again::bigger(3, 2)
+    );
+    c::printf(c"%d %d\n", lib::tools::calls(), b::again::own + d::again::own);
+    return 0;
+}

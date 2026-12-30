@@ -1,0 +1,30 @@
+module type Counter {
+    type T;
+    T* make();
+    int next(T* t);
+}
+
+type Total;
+
+module named : Counter;
+
+module written : {
+    type Step = struct { int by; };
+    int add(Step step);
+    module deep : {
+        type Pair = struct { Step first; Step second; };
+        int get(Pair pair);
+    };
+};
+
+module known : Counter<T = int>;
+module alias : Counter;
+module sealed : Counter;
+
+module twice(elem : Counter) : {
+    int calls;
+    int next(elem::T* t);
+};
+
+Total* total();
+int seen();

@@ -1,0 +1,102 @@
+module c = #include "<stdio.h>";
+
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+
+    int count = 0;
+
+    Cell make(elem::Key key) {
+        count++;
+        return { key };
+    }
+}
+
+module below {
+    type Key = int;
+}
+
+module top(elem : Any) {
+    module inner {
+        module a = cell(below);
+        module b = cell(elem);
+
+        type Both = struct { a::Cell first; b::Cell second; late::Cell third; };
+    }
+
+    module late = cell(elem);
+
+    int use() {
+        return after::value
+            + deep()
+            + inner::a::count
+            + inner::b::count * 10
+            + late::count * 100;
+    }
+}
+
+module after {
+    type Key = int;
+
+    int value = 3;
+}
+
+int deep() { return 4; }
+
+module ring2 {
+    module k {
+        type Key = struct { made::Cell*? next; int n; };
+    }
+
+    module made = cell(k);
+}
+
+module ring3 {
+    module k {
+        type Key = struct { ring3::Wrap*? next; int n; };
+    }
+
+    module made = cell(k);
+
+    type Wrap = struct { made::Cell cell; };
+}
+
+module a = top(below);
+module b = top(after);
+
+int main() {
+    ring3::Wrap wrap = { { { nullptr, 3 } } };
+    ring3::Wrap outer = { ring3::made::make({ &wrap, 4 }) };
+    ring2::made::Cell last = { { nullptr, 5 } };
+    ring2::made::Cell first = ring2::made::make({ &last, 6 });
+    a::inner::Both both = {
+        a::inner::a::make(1),
+        b::inner::a::make(2),
+        a::late::make(3)
+    };
+    b::inner::Both other = {
+        both.first,
+        b::inner::b::make(7),
+        b::late::make(8)
+    };
+    ring3::Wrap*? wrapped = outer.cell.key.next;
+    ring2::made::Cell*? next = first.key.next;
+    if (wrapped != nullptr && next != nullptr) {
+        c::printf(
+            c"%d %d %d %d\n",
+            outer.cell.key.n,
+            wrapped.cell.key.n,
+            next.key.n,
+            ring3::made::count + ring2::made::count
+        );
+    }
+    c::printf(
+        c"%d %d %d %d\n",
+        a::use(),
+        b::use(),
+        both.third.key,
+        other.second.key
+    );
+    return 0;
+}

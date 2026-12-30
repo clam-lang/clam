@@ -1,0 +1,37 @@
+module type Named {
+    type Step = struct { int other; };
+    int add(Step step);
+}
+
+module type Longer {
+    type Step = struct { long by; };
+    int add(Step step);
+}
+
+module type Adds {
+    type Step;
+    int add(Step step);
+}
+
+type Two = struct { int by; int more; };
+type Wrong = struct { int more; int by; };
+
+module a : Named {
+    int add(Step step) { return step.other; }
+}
+
+module b : Longer {
+    int add(Step step) { return (int)step.by; }
+}
+
+module d : Adds<Step = Wrong> {
+    type Step = Wrong;
+
+    int add(Step step) { return step.by; }
+}
+
+module e : Adds<Step = int> {
+    type Step = int;
+
+    int add(Step step) { return step; }
+}

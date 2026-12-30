@@ -1,0 +1,19 @@
+type Shared = struct { int n; };
+
+module counter : {
+    type Step = struct { int by; };
+    type Open;
+    int add(Step step);
+    Open* open(Shared shared);
+    int read(Open* open);
+};
+
+module other : {
+    type Step = struct { int by; };
+    int add(Step step);
+};
+
+module third : {
+    type Open;
+    Open* open();
+};

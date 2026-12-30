@@ -1,0 +1,79 @@
+module named {
+    type T = struct { int n; };
+
+    T kept = { 10 };
+    int extra = 5;
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        t.n += 1;
+        return t.n;
+    }
+}
+
+module written {
+    int count = 0;
+
+    int add(Step step) {
+        count += step.by + more();
+        return count;
+    }
+
+    module deep {
+        int more = 3;
+
+        int get(Pair pair) {
+            return pair.first.by * 10 + pair.second.by + count;
+        }
+    }
+
+    int more() { return deep::more; }
+}
+
+module known {
+    type T = int;
+
+    int kept = 40;
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        *t += 2;
+        return *t;
+    }
+}
+
+module alias = named;
+
+module sealed : Counter {
+    type T = struct { long big; };
+
+    T kept = { 1000 };
+    int hidden = 9;
+
+    T* make() { return &kept; }
+
+    int next(T* t) {
+        t.big += hidden;
+        return (int)t.big;
+    }
+}
+
+module twice(elem : Counter) {
+    int calls = 0;
+
+    int next(elem::T* t) {
+        calls++;
+        elem::next(t);
+        return elem::next(t);
+    }
+}
+
+type Total = named::T;
+
+Total* total() { return alias::make(); }
+
+int seen() {
+    return written::count + written::deep::more + named::extra + named::kept.n;
+}

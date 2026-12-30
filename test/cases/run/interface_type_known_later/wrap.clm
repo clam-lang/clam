@@ -1,0 +1,5 @@
+module w {
+    type T = lib::Total;
+    T* get() { return lib::total(); }
+}
+lib::Total* plain() { return w::get(); }

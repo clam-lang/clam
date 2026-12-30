@@ -1,0 +1,5 @@
+module main = #include "main";
+
+int step(lib::written::Step step) {
+    return lib::written::add(step) + main::offset(step);
+}

@@ -1,0 +1,44 @@
+module type Counter {
+    type Step = struct { int by; };
+    type Open;
+    int add(Step step);
+    Open* open(Shared shared);
+    int read(Open* open);
+}
+
+module type Adds {
+    type Step;
+    int add(Step step);
+}
+
+module counter : Counter {
+    type Open = struct { Shared shared; Step last; };
+
+    Open kept = { { 0 }, { 0 } };
+    int count = 0;
+
+    int add(Step step) {
+        count += step.by;
+        kept.last = step;
+        return count;
+    }
+
+    Open* open(Shared shared) {
+        kept.shared = shared;
+        return &kept;
+    }
+
+    int read(Open* open) { return open.shared.n * 100 + open.last.by; }
+}
+
+module other : Adds<Step = counter::Step> {
+    type Step = counter::Step;
+
+    int add(Step step) { return counter::add(step) + 1; }
+}
+
+module third {
+    type Open = counter::Open;
+
+    Open* open() { return counter::open({ 9 }); }
+}

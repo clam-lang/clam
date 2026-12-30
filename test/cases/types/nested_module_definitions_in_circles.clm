@@ -1,0 +1,112 @@
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+
+    int count = 0;
+}
+
+module outer {
+    module holds(elem : Any) {
+        module a = cell(late);
+    }
+
+    module late {
+        type Key = int;
+    }
+
+    module fine(elem : Any) {
+        module a = cell(late);
+    }
+}
+
+module top(elem : Any) {
+    module inner {
+        module a = cell(below);
+        module b = cell(outer::late);
+    }
+
+    int use() { return after::value + deep(); }
+}
+
+module below {
+    type Key = int;
+}
+
+module m {
+    module x = cell(after);
+    module alias = after;
+
+    module n {
+        module y = cell(m::last);
+        module z = cell(last);
+    }
+
+    module last {
+        type Key = int;
+    }
+}
+
+module after {
+    type Key = int;
+
+    int value = 3;
+}
+
+int deep() { return 4; }
+
+module one {
+    module f(elem : Any) {
+        module r = two::g(elem);
+    }
+}
+
+module two {
+    module g(elem : Any) {
+        module r = one::f(elem);
+    }
+
+    module h(elem : Any) {
+        module r = h(elem);
+        module s = two::h(elem);
+    }
+}
+
+module ring {
+    type A = struct { x::Cell cell; };
+
+    module k {
+        type Key = A;
+    }
+
+    module x = cell(k);
+}
+
+module ring2 {
+    module k {
+        type Key = struct { made::Cell*? next; int n; };
+    }
+
+    module made = cell(k);
+}
+
+module ring3 {
+    module k {
+        type Key = struct { ring3::Wrap*? next; int n; };
+    }
+
+    module made = cell(k);
+
+    type Wrap = struct { made::Cell cell; };
+    type Bad = struct { made::Cell cell; Worse worse; };
+    type Worse = struct { Bad[2] bad; };
+}
+
+module a = top(below);
+module b = two::g(below);
+
+int main() {
+    ring3::Wrap wrap = { { { nullptr, 3 } } };
+    ring3::Wrap outer = { { { &wrap, 4 } } };
+    return a::use() + outer.cell.key.n - 11;
+}
