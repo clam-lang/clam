@@ -68,9 +68,15 @@ let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
    {v
    the Cell of cell(int_ord)     struct clam_coll_9c1a54d8_4cell_5d41402a_Cell
-   v} *)
+   v}
+
+   A functor that is in a module has the names of both: `small::cell` is
+   [5small4cell]. *)
 let pp_application ppf ({ functor_; _ } as application : Symbol.Application.t) =
-  Format.fprintf ppf "%a%a_" pp_inside functor_.name pp_hash
+  Format.fprintf ppf "%a%a_"
+    (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_inside)
+    (Symbol.Application.path_in_body functor_)
+    pp_hash
     (Symbol.Application.arguments_text application)
 
 let pp_segment ppf : Symbol.Application.segment -> unit = function

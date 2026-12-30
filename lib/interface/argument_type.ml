@@ -1,16 +1,40 @@
 module Diagnostic = Source.Diagnostic
 
-let rejected ~at ~name ty ~why ~can =
+let rejected ?(help = []) ~at ~name ty ~why ~can =
   Diagnostic.error at
     ~label:
       (Format.asprintf "its `%s` is `%a`, %s" name Ty.pp_qualified
          (Ty.mutable_ ty) why)
-    ~notes:[ Note (Format.asprintf "the body of the functor can %s" can) ]
+    ~notes:(Note (Format.asprintf "the body of the functor can %s" can) :: help)
 
 let holding = Format.asprintf "hold a `%s` by value"
 
+(* The module type hides it, as in `module int_ord : Ord { type Key = int; }`. *)
+let is_hidden_by_module_type (ty : Ty.t) =
+  match ty with
+  | Abstract symbol -> (
+      match Symbol.owner symbol with
+      | Module _ -> true
+      | In_file _ | Module_type | Parameter _ | Functor _ | Application _ ->
+          false)
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
+  | Error ->
+      false
+
 let size_not_known ~at ~name ty =
-  rejected ~at ~name ty ~why:"whose size is not known" ~can:(holding name)
+  let help : Diagnostic.note list =
+    if is_hidden_by_module_type ty then
+      [
+        Help
+          (Format.asprintf
+             "say what it is in the module type of the argument, as `S<%s = \
+              int>` does"
+             name);
+      ]
+    else []
+  in
+  rejected ~help ~at ~name ty ~why:"whose size is not known" ~can:(holding name)
     (Format.asprintf "the size of `%s` in this argument is not known" name)
 
 let no_value ~at ~name ty =

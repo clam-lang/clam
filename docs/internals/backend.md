@@ -184,6 +184,7 @@ module a = coll::cell(int_ord);
 
 - `1a` is the module `a`, as above.
 - The struct is that of `cell(int_ord)`, whichever module applies it. So its name has the module and the name of the functor, and `16980910` is a hash of the arguments.
+- A functor in a module has the names of both, as in `5small4cell`. So the types of `small::cell(int_ord)` and `big::cell(int_ord)` have different names.
 - No name depends on a line or an offset, so `main.c` stays as it is if `coll.clm` gets a new line.
 
 ### A C symbol with two types has two names

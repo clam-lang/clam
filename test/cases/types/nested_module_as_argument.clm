@@ -1,0 +1,43 @@
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module n {
+    type Key = int;
+}
+
+module alike {
+    type Key = int;
+}
+
+module m {
+    module k = n;
+
+    module own {
+        type Key = int;
+    }
+
+    module inside = cell(own);
+    module again = cell(k);
+}
+
+module k = m::k;
+module a = cell(n);
+module b = cell(m::k);
+module c = cell(k);
+module d = cell(alike);
+module e = cell(m::own);
+
+void same(a::Cell cell, m::inside::Cell of_own) {
+    b::Cell by_path = cell;
+    c::Cell by_alias = cell;
+    m::again::Cell in_module = cell;
+    e::Cell own = of_own;
+}
+
+void others(a::Cell cell, m::inside::Cell of_own) {
+    d::Cell of_alike = cell;
+    a::Cell of_n = of_own;
+}

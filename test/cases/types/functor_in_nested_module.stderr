@@ -1,0 +1,35 @@
+error: functor `cell` is applied in its own body
+    ┌─ functor_in_nested_module.clm:11:24
+ 11 │          module again = cell(elem);
+    │                         ^^^^ this is the body of `cell`
+    = note: each application is compiled separately, and these would never come to an end
+error: `late` is used before it is defined
+    ┌─ functor_in_nested_module.clm:14:20
+ 14 │      module early = late(ints);
+    │                     ^^^^ used before its definition
+ 15 │  
+ 16 │      module late(elem : Any) {}
+    │             ---- `late` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `late` above this
+error: cannot find module `cell` in module `hidden`
+    ┌─ functor_in_nested_module.clm:34:20
+ 34 │  module a = hidden::cell(ints);
+    │                     ^^^^ not found in `hidden`
+error: cannot find module `cell` in this scope
+    ┌─ functor_in_nested_module.clm:35:12
+ 35 │  module b = cell(ints);
+    │             ^^^^ not found in this scope
+error: expected a functor, found the module `small`
+    ┌─ functor_in_nested_module.clm:36:12
+ 36 │  module c = small(ints);
+    │             ^^^^^ not a functor
+error: expected a module, found the functor `cell`
+    ┌─ functor_in_nested_module.clm:38:29
+ 38 │  int wrong() { return small::cell::f(); }
+    │                              ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: mismatched types
+    ┌─ functor_in_nested_module.clm:40:69
+ 40 │  void others(big::by_path::Cell small, big::own::Cell big) { small = big; }
+    │                                                                      ^^^ expected `functor_in_nested_module::small::cell(functor_in_nested_module::ints)::Cell`, found `functor_in_nested_module::big::cell(functor_in_nested_module::ints)::Cell`

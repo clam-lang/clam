@@ -1,0 +1,23 @@
+error: the size of `Key` in this argument is not known
+    ┌─ nested_module_as_wrong_argument.clm:27:21
+ 27 │      module a = cell(no_size);
+    │                      ^^^^^^^ its `Key` is `nested_module_as_wrong_argument::no_size::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+    = help: say what it is in the module type of the argument, as `S<Key = int>` does
+error: module does not have everything that its module type declares
+    ┌─ nested_module_as_wrong_argument.clm:29:21
+ 29 │      module c = cell(hides);
+    │                      ^^^^^ missing `compare`
+error: `late` is used before it is defined
+    ┌─ nested_module_as_wrong_argument.clm:30:21
+ 30 │      module d = cell(late);
+    │                      ^^^^ used before its definition
+ 31 │  
+ 32 │      module late {
+    │             ---- `late` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `late` above this
+error: cannot find module `m` in this scope
+    ┌─ nested_module_as_wrong_argument.clm:38:21
+ 38 │      module e = cell(m);
+    │                      ^ not found in this scope

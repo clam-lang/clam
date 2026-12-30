@@ -34,7 +34,7 @@ type functor_place =
       (** By a declaration of its own, at the offset [start] of the file
           [origin]. For one that the `.clmi` declares, that is the `.clmi`, also
           where the `.clm` defines it. *)
-  | Declared_in_instance of { index : int; inside : string list }
+  | Declared_in_instance of { index : int }
       (** By the module type of a module. With
 
           {v
@@ -46,9 +46,8 @@ type functor_place =
           v}
 
           `c::sorted` and `d::sorted` are two functors. The [index] is a number
-          that no other functor and no symbol of the module has. The path
-          [inside], here [[ "c" ]], is for messages. *)
-  | Declared_in_parameter of { index : int; inside : string list }
+          that no other functor and no symbol of the module has. *)
+  | Declared_in_parameter of { index : int }
       (** By the module type of a functor's parameter, as `c::sorted` in the
           body of
 
@@ -62,6 +61,11 @@ type functor_ = {
   module_id : Module_id.t;
   place : functor_place;
   name : string;
+  in_modules : string list;
+      (** the modules around it, up to the file or the functor of [written_in],
+          the outermost first. It is [[ "small" ]] for the `cell` in
+          [module small { module cell(elem : Any) { ... } }], and [[ "c" ]] for
+          the `sorted` of `module c : Collections = coll;`. *)
   written_in : written_in;
 }
 (** Which functor. `module g = cell;` is another name for the same one. *)
@@ -165,12 +169,13 @@ val functors_around : functor_ -> functor_ list
 
 val path : functor_ -> string list
 (** [path functor_] is how its file names [functor_], for messages, with the
-    functors around it: [[ "cell" ]], [[ "outer"; "inner" ]] or
+    functors and the modules around it: [[ "cell" ]], [[ "outer"; "inner" ]] or
     [[ "c"; "sorted" ]]. *)
 
-val own_path : functor_ -> string list
-(** [own_path functor_] is where [functor_] is in its file, or in the module
-    that the functor around it makes: [[ "inner" ]] for `inner` in `outer`. *)
+val path_in_body : functor_ -> string list
+(** [path_in_body functor_] is the names of the modules around [functor_] and
+    its own, up to the file or the functor that it is written in:
+    [[ "small"; "cell" ]] for `small::cell`. *)
 
 module Functor_map : Map.S with type key = functor_
 module Functor_set : Set.S with type elt = functor_

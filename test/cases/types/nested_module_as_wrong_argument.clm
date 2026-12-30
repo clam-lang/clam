@@ -1,0 +1,39 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}
+
+module no_size : Ord {
+    type Key = int;
+
+    int compare(Key a, Key b) { return a - b; }
+}
+
+module has_size : Ord<Key = int> {
+    type Key = int;
+
+    int compare(Key a, Key b) { return a - b; }
+}
+
+module hides : { type Key = int; } {
+    int compare(Key a, Key b) { return a - b; }
+}
+
+module m {
+    module a = cell(no_size);
+    module b = cell(has_size);
+    module c = cell(hides);
+    module d = cell(late);
+
+    module late {
+        type Key = int;
+
+        int compare(Key a, Key b) { return a - b; }
+    }
+
+    module e = cell(m);
+}

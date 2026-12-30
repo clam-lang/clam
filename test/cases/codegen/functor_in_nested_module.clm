@@ -1,0 +1,25 @@
+module type Any { type Key; }
+
+module m {
+    module ints {
+        type Key = int;
+    }
+
+    module cell(elem : Any) {
+        type Cell = struct { elem::Key key; };
+
+        int made = 0;
+
+        Cell make(elem::Key key) {
+            made++;
+            return { key };
+        }
+    }
+
+    module a = cell(ints);
+
+    int one() {
+        a::Cell cell = a::make(1);
+        return cell.key;
+    }
+}

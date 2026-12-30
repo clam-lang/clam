@@ -667,6 +667,8 @@ int main() { return counter::full() ? 1 : 0; }
 - With a module type, as in `module counter : Counter { ... }`, there are the same two instances as for a functor (`inherited` and `result`, above). The body is compared with `result`, and `counter` is bound to that. Its owner is `Module ["counter"]`, as for `module counter : Counter = a;`, so `Mono` replaces `counter::full` with the function of the body, which is of `In_file ["counter"]`.
 - A module type can declare a module: `module inner : Sized;`. The body then has it among its `awaited_modules`, and `module inner { ... }` in it starts from `Sized` (`body_from_interface`), and is what `inner` is defined as (`define_module`).
 - A path in the body that goes through `counter` finds the finished `counter` of the file. So it is what the users see, and its `Step` is another type than that of the body.
+- A functor in it has `in_modules = ["counter"]` in its id (`Symbol.Application.functor_`), so its types have the path in messages and in C.
+- It has a name in the file, and so `applies_functor` looks into its body: `clam` has to know from the source whether `clamc` makes a file for the applications.
 - `included_modules` goes into the body, so an `#include` there is one of the file.
 
 The alternative was to have it as a file of its own, with an id like that of `counter.clm`. Then each phase would need the file and its modules at once, as a type of either can use the other.

@@ -114,10 +114,12 @@ module type S = sig
     at : Source.Span.t;  (** the `#include "name"` *)
   }
 
-  val is_application : Ast.decl -> bool
-  (** [is_application decl] is whether [decl] applies a functor, as `module a =
-      cell(int_ord);` does. `clam` asks this of the declarations of a file to
-      know which files `clamc` makes. *)
+  val applies_functor : Ast.decl -> bool
+  (** [applies_functor decl] is whether [decl] applies a functor, as `module a =
+      cell(int_ord);` does, or is a module with such a declaration in its body.
+      It is not so for the body of a functor, which makes nothing until that is
+      applied. `clam` asks this of the declarations of a file to know which
+      files `clamc` makes. *)
 
   val included_modules : Ast.decl -> included_module list
   (** [included_modules decl] is each `module m = #include "name";` in [decl],
