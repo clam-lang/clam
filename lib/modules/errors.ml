@@ -382,14 +382,28 @@ let not_all_declared ~asked_by names span =
     | Interface ->
         "functor does not have everything that the interface declares")
 
+let sees_only_what_is_above : Diagnostic.note =
+  Note
+    "the path of a module or a module type in a declaration sees only what is \
+     above it"
+
+let alias_used_before_defined name span ~of_ ~defined =
+  Diagnostic.error span
+    ~label:(Format.asprintf "used before the definition of `%s`" of_)
+    ~related:[ (defined, Format.asprintf "`%s` defined here" of_) ]
+    ~notes:
+      [
+        sees_only_what_is_above;
+        Help (Format.asprintf "move the definition of `%s` above this" of_);
+      ]
+    (Format.asprintf "`%s` is used before `%s` is defined" name of_)
+
 let used_before_declared name span ~declared =
   Diagnostic.error span ~label:"used before its declaration"
     ~related:[ (declared, Format.asprintf "`%s` declared here" name) ]
     ~notes:
       [
-        Note
-          "the path of a module or a module type in a declaration sees only \
-           what is above it";
+        sees_only_what_is_above;
         Help (Format.asprintf "move the declaration of `%s` above this" name);
       ]
     (Format.asprintf "`%s` is used before it is declared" name)

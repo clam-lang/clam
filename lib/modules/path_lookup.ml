@@ -223,7 +223,7 @@ let nested_module_type = nested find_module_type ~missing:no_module_type_in
 
 (* What a name can be found as: a module, or a module type. *)
 type namespace = {
-  first_named : First_named.t -> Source.Span.t Names.t;
+  first_named : First_named.t -> First_named.given Names.t;
   declared : string -> t -> bool;  (** by the module itself *)
   named : string -> used -> bool;  (** by a `using` of the name *)
 }
@@ -274,9 +274,12 @@ let opens_name namespace name m =
 let rec declared_below namespace (token : Token.t) name
     ~(first_named : First_named.t) m =
   match Names.find_opt name (namespace.first_named first_named) with
-  | Some (declared : Source.Span.t) ->
-      if declared.start > token.span.start && not (has_name namespace name m)
-      then Some (used_before_declared name token.span ~declared)
+  | Some { by; at } ->
+      if at.start > token.span.start && not (has_name namespace name m) then
+        if String.equal by name then
+          Some (used_before_declared name token.span ~declared:at)
+        else
+          Some (alias_used_before_defined name token.span ~of_:by ~defined:at)
       else None
   | None when has_name namespace name m || opens_name namespace name m -> None
   | None -> (

@@ -1,0 +1,12 @@
+// The interface has `again`, `inside` and `other`, each as an alias of what is only
+// defined below.
+module users = #include "users";
+
+module u = again::inner;
+module v = inside;
+module w = other(users::inner);
+module s = users;
+module t = users::inner;
+module pick(elem : Shape) : { int f(); } {
+    int f() { return 1; }
+}

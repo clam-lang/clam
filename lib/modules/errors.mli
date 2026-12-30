@@ -437,6 +437,21 @@ val used_before_declared :
     error: `vec` is used before it is declared
     v} *)
 
+val alias_used_before_defined :
+  string -> Source.Span.t -> of_:string -> defined:Source.Span.t -> Diagnostic.t
+(** [alias_used_before_defined name span ~of_ ~defined] is for the alias [name]
+    that the interface has of its module [of_]. It is used at [span], above
+    where the file has [defined] that module.
+
+    {v
+    lib.clmi    module s : Shape;
+                module again = s;
+    lib.clm     module t = again;
+                module s = #include "shape";
+
+    error: `again` is used before `s` is defined
+    v} *)
+
 val ambiguous : string -> Source.Span.t -> string -> string -> Diagnostic.t
 (** [ambiguous name span a b] is for [name] at [span], which the opened modules
     with the paths [a] and [b] both have. Here both `a` and `b` declare a

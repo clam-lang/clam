@@ -1559,6 +1559,13 @@ let awaited_modules declared_in =
    it only declares, and their aliases: what is read next defines them. *)
 let with_modules_of declared_in st =
   let awaited_modules = awaited_modules declared_in in
+  let first_named =
+    Names.fold
+      (fun name { aliases; _ } ->
+        First_named.with_aliases_of name
+          (List.map (fun (alias, _) -> alias) (Names.bindings aliases)))
+      awaited_modules st.first_named
+  in
   let is_awaited =
     Names.fold
       (fun name { aliases; _ } names ->
@@ -1584,6 +1591,7 @@ let with_modules_of declared_in st =
     module_ = { st.module_ with modules; undefined_modules = String.Set.empty };
     interface_modules = declared_in.modules;
     awaited_modules;
+    first_named;
     definitions;
   }
 
