@@ -1,0 +1,7 @@
+error: the C headers that functor applications use conflict
+    ┌─ main.clm:6:12
+  5 │  module a = u::u(one);
+    │             --------- used by this one
+  6 │  module c = t::t(one);
+    │             ^^^^^^^^^ uses a header that conflicts
+    = note: inc/tools.h:2: "UNIT is already defined"
