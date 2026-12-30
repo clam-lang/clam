@@ -1,0 +1,14 @@
+module other = #include "other";
+
+type Total;
+type Fn;
+type Row;
+type Ptr;
+
+module s : { type Pair = struct { Total* total; }; };
+
+Total* total();
+Fn* fn();
+Row* row();
+Ptr* ptr();
+int read(Total* total);

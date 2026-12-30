@@ -1,0 +1,5 @@
+type Hidden;
+
+module s : { type Pair = struct { Hidden* total; }; };
+
+Hidden* hidden();

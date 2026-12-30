@@ -1846,6 +1846,174 @@ module boxes : sigs::Boxes;
     box(ints); -> sigs.clm:4:12-4:15
     |}]
 
+let%expect_test "through several modules to the code" =
+  let files =
+    [
+      ( "main.clm",
+        {|module lib = #include "lib";
+
+module type Counter {
+    type Step;
+    int next();
+}
+
+module one : Counter {
+    type Step = int;
+
+    int next() { return 1; }
+}
+
+module two : Counter = one;
+
+module three : Counter = two;
+
+module outer {
+    module inner : Counter = three;
+}
+
+module mine = lib::maker(lib::far);
+
+int main() {
+    one::Step step = 0;
+    return one::next()
+        + two::next()
+        + three::next()
+        + outer::inner::next()
+        + lib::counter::add(1)
+        + lib::far::add(1)
+        + lib::made::add(1)
+        + mine::add(step);
+}
+|}
+      );
+      ( "lib.clmi",
+        {|module type Adder { int add(int n); }
+
+module counter : Adder;
+
+module far : Adder;
+
+module made : Adder;
+
+module maker(elem : Adder) : Adder;
+|}
+      );
+      ( "lib.clm",
+        {|module impl = #include "impl";
+
+module counter {
+    int count = 0;
+
+    int add(int n) {
+        count += n;
+        return count;
+    }
+}
+
+module far = impl;
+
+module maker(e : Adder) : Adder {
+    int add(int n) { return e::add(n) + 1; }
+}
+
+module made = maker(counter);
+|}
+      );
+      ( "impl.clm",
+        {|int count = 0;
+
+int add(int n) {
+    count += n;
+    return count;
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "next()\n        + two";
+      place "main.clm" "next()\n        + three";
+      place "main.clm" "next()\n        + outer";
+      place "main.clm" "next()\n        + lib";
+      place "main.clm" "add(1)\n        + lib::far";
+      place "main.clm" "add(1)\n        + lib::made";
+      place "main.clm" "add(1)\n        + mine";
+      place "main.clm" "add(step)";
+    ]
+  in
+  declaration files places;
+  [%expect
+    {|
+    next()
+            + two -> main.clm:5:9-5:13
+    next()
+            + three -> main.clm:5:9-5:13
+    next()
+            + outer -> main.clm:5:9-5:13
+    next()
+            + lib -> main.clm:5:9-5:13
+    add(1)
+            + lib::far -> lib.clmi:1:25-1:28
+    add(1)
+            + lib::made -> lib.clmi:1:25-1:28
+    add(1)
+            + mine -> lib.clmi:1:25-1:28
+    add(step) -> lib.clmi:1:25-1:28
+    |}];
+  definition files places;
+  [%expect
+    {|
+    next()
+            + two -> main.clm:11:9-11:13
+    next()
+            + three -> main.clm:11:9-11:13
+    next()
+            + outer -> main.clm:11:9-11:13
+    next()
+            + lib -> main.clm:11:9-11:13
+    add(1)
+            + lib::far -> lib.clm:6:9-6:12
+    add(1)
+            + lib::made -> impl.clm:3:5-3:8
+    add(1)
+            + mine -> lib.clm:15:9-15:12
+    add(step) -> lib.clm:15:9-15:12
+    |}];
+  (* `a.clm` and `b.clm` define the module as each other. *)
+  let files =
+    [
+      ( "circle.clm",
+        {|module a = #include "a";
+
+int main() { return a::m::get(); }
+|} );
+      ("a.clmi", {|module m : { int get(); };
+|});
+      ("a.clm", {|module b = #include "b";
+
+module m = b::m;
+|});
+      ("b.clmi", {|module m : { int get(); };
+|});
+      ("b.clm", {|module a = #include "a";
+
+module m = a::m;
+|});
+    ]
+  in
+  let places = [ place "circle.clm" "m::get"; place "circle.clm" "get" ] in
+  declaration files places;
+  [%expect {|
+    m::get -> a.clmi:1:8-1:9
+    get -> a.clmi:1:18-1:21
+    |}];
+  definition files places;
+  [%expect {|
+    m::get -> a.clmi:1:8-1:9
+    get -> b.clmi:1:18-1:21
+    |}]
+
 let%expect_test "in a file with errors" =
   let files =
     [ ("main.clm", {|int f(int n) {

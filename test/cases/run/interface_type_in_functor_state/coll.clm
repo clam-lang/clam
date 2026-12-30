@@ -1,0 +1,15 @@
+module lib = #include "lib";
+
+module type Any { int get(); }
+
+module keep(e : Any) {
+    lib::Total*? kept = nullptr;
+
+    lib::Total* set() {
+        auto total = lib::total();
+        kept = total;
+        return total;
+    }
+
+    int more() { return e::get(); }
+}

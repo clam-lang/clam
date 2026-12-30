@@ -1,0 +1,16 @@
+type Total = other::Hidden;
+type Fn = int(Total*)*;
+type Row = Total*?[2];
+type Ptr = Total*?;
+
+module s {}
+
+Fn kept_fn = read;
+Row kept_row = { nullptr, nullptr };
+Ptr kept_ptr = nullptr;
+
+Total* total() { return other::hidden(); }
+Fn* fn() { return &kept_fn; }
+Row* row() { return &kept_row; }
+Ptr* ptr() { return &kept_ptr; }
+int read(Total* total) { return 1; }

@@ -1,0 +1,9 @@
+module shape = #include "shape";
+
+type Hidden = shape::Sum;
+
+module s = shape;
+
+Hidden kept = { 9 };
+
+Hidden* hidden() { return &kept; }

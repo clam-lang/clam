@@ -1,0 +1,28 @@
+// `lib.clm` says that `lib::Total` is `other::Hidden`. Here it is read for the
+// body of `decl::keep`, after `lib::total` was used, and in `second` also for
+// `lib::s`. Both share the variable of `coll::keep(one)`.
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module coll = #include "coll";
+module decl = #include "decl";
+module one = #include "one";
+module second = #include "second";
+
+module k = coll::keep(one);
+module d = decl::keep(one);
+
+lib::Total* first() { return lib::total(); }
+
+int main() {
+    lib::Total* total = k::set();
+    lib::Total*? kept = k::kept;
+    auto declared = d::again(d::set());
+    c::printf(
+        c"%d %d %d\n",
+        total == first() ? 1 : 0,
+        kept == total ? 1 : 0,
+        declared == total ? 1 : 0
+    );
+    second::print();
+    return 0;
+}
