@@ -1,0 +1,59 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:16:20
+ 16 │  module a1 = report(no_inner, int_key);
+    │                     ^^^^^^^^ missing `store::view`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:17:20
+ 17 │  module a2 = report(inner_lacks, int_key);
+    │                     ^^^^^^^^^^^ missing `store::view::join`
+error: functor `store::view` has 2 parameters but its declaration in the module type has 1
+    ┌─ main.clm:18:20
+ 18 │  module a3 = report(inner_two_params, int_key);
+    │                     ^^^^^^^^^^^^^^^^ expected 1 parameter, found 2
+error: parameter `store::view::o` asks for something that the module type does not declare
+    ┌─ main.clm:19:20
+ 19 │  module a4 = report(inner_asks_more, int_key);
+    │                     ^^^^^^^^^^^^^^^ not every argument has this
+    = note: `extra` is not in the module type
+error: `store::view::join` does not have the type that the module type gives it
+    ┌─ main.clm:20:20
+ 20 │  module a5 = report(inner_wrong_type, int_key);
+    │                     ^^^^^^^^^^^^^^^^ expected `Pair*(other::Key*)`, found `Pair*(elem::Key*)`
+error: `store::view::size` does not have the type that the module type gives it
+    ┌─ main.clm:20:20
+ 20 │  module a5 = report(inner_wrong_type, int_key);
+    │                     ^^^^^^^^^^^^^^^^ expected `int()`, found `long()`
+error: expected a functor, found the module `store::view`
+    ┌─ main.clm:21:20
+ 21 │  module a6 = report(inner_is_module, int_key);
+    │                     ^^^^^^^^^^^^^^^ not a functor
+    = note: the module type declares it as a functor
+error: module does not have everything that its module type declares
+    ┌─ main.clm:22:28
+ 22 │  module s1 : sigs::Stores = inner_lacks;
+    │                             ^^^^^^^^^^^ missing `store::view::join`
+error: parameter `store::view::o` asks for something that the module type does not declare
+    ┌─ main.clm:23:28
+ 23 │  module s2 : sigs::Stores = inner_asks_more;
+    │                             ^^^^^^^^^^^^^^^ not every argument has this
+    = note: `extra` is not in the module type
+error: cannot find `total` in module `items`
+    ┌─ main.clm:27:34
+ 27 │  int hidden1() { return a::items::total; }
+    │                                   ^^^^^ not found in `items`
+error: cannot find `secret` in module `items`
+    ┌─ main.clm:28:34
+ 28 │  int hidden2() { return a::items::secret; }
+    │                                   ^^^^^^ not found in `items`
+error: cannot find `joins` in module `names`
+    ┌─ main.clm:29:34
+ 29 │  int hidden3() { return a::names::joins; }
+    │                                   ^^^^^ not found in `names`
+error: cannot find `pair` in module `names`
+    ┌─ main.clm:30:34
+ 30 │  int hidden4() { return a::names::pair.with == nullptr ? 1 : 0; }
+    │                                   ^^^^ not found in `names`
+error: module-level variable without an initializer
+    ┌─ main.clm:32:16
+ 32 │  a::names::Pair hidden6;
+    │                 ^^^^^^^ missing an initializer

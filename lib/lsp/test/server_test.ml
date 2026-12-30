@@ -990,7 +990,7 @@ module own = max(int_ord);
     Key> { -> type Key;
     e::Key; -> module e
     compare(a -> int compare(Key, Key)
-    Key a, Key b) -> type Key = coll::e::Key;
+    Key a, Key b) -> type Key = e::Key;
     max(Key -> Key max(Key, Key)
     max(int_ord) -> module max(e : Ord)
     |}];

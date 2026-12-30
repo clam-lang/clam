@@ -1138,10 +1138,13 @@ let bound_to_path decl path (entry, st) =
   match (entry, declared_name (Module_decl.name decl), span path) with
   | ( Known
         (Plain
-           ({ bodies = Instance { owner = Parameter of_; _ }; _ } as module_)),
+           ({
+              bodies = Instance { owner = Parameter { path = inside; _ }; _ };
+              _;
+            } as module_)),
       Some (name, _),
       Some at ) -> (
-      let is_parameter = match of_ with [ _ ] -> true | _ -> false in
+      let is_parameter = match inside with [ _ ] -> true | _ -> false in
       match st.owner with
       | Functor _
         when is_parameter || Path_lookup.is_declared_there segments st.module_
@@ -2479,8 +2482,8 @@ and declarations_inside include_ ~place ~(owner : Symbol.Owner.t) span decls st
 and functor_ include_ decl ~name ~params ~ascription ~body st =
   match (span decl, span body) with
   | Some whole, Some span ->
-      let parameters, takes = parameters include_ ~whole st params in
       let functor_ = functor_id st ~whole name in
+      let parameters, takes = parameters include_ functor_ ~whole st params in
       let { body; shown; ascription }, after_body =
         read_body include_
           ~owner:(owner_in_functor functor_)
@@ -2508,13 +2511,13 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
 and functor_without_body include_ decl ~name ~params ~ascription st =
   match (span decl, Option.bind ascription Module_ascription.module_type) with
   | Some whole, Some module_type_node -> (
-      let parameters, takes = parameters include_ ~whole st params in
+      let functor_ = functor_id st ~whole name in
+      let parameters, takes = parameters include_ functor_ ~whole st params in
       match
         ( module_type include_ (Some module_type_node) parameters,
           module_type_span module_type_node )
       with
       | (Known base, inner), Some at ->
-          let functor_ = functor_id st ~whole name in
           let makes, inner =
             instantiate base ~owner:(owner_in_functor functor_) inner
           in
@@ -2556,7 +2559,7 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
      applicable) ~params ~ascription ~body st =
   match (span decl, span body) with
   | Some whole, Some span ->
-      let parameters, takes = parameters include_ ~whole st params in
+      let parameters, takes = parameters include_ functor_ ~whole st params in
       let { arguments; has_mismatch }, parameters =
         compare_parameters ~asked_by:(functor_asked_by st) ~name ~span:name_span
           params ~declared:declared_parameters ~taken:takes parameters
@@ -2717,10 +2720,11 @@ and read_body include_ ~owner ~ascription ~span body around =
 
 (* The scope with the parameters in it, and what an application has to give for
    them. *)
-and parameters include_ ~(whole : Source.Span.t) st params =
+and parameters include_ functor_ ~(whole : Source.Span.t) st params =
   let scope =
     inside whole st
-    |> start ~outer:st ~place:Implementation ~owner:(Parameter [])
+    |> start ~outer:st ~place:Implementation
+         ~owner:(Symbol.Owner.parameters_of functor_)
          ~origin:st.origin
          ~first_named:
            (First_named.within ~around:st.first_named First_named.empty)

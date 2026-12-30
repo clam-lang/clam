@@ -1,7 +1,7 @@
 error: mismatched types
     ┌─ main.clm:10:40
  10 │          elem::Key f(o::Key k) { return k; }
-    │                                         ^ expected `main::elem::Key`, found `main::o::Key`
+    │                                         ^ expected `elem::Key`, found `o::Key`
 error: cannot find `missing` in module `elem`
     ┌─ main.clm:11:32
  11 │          int g() { return elem::missing(); }

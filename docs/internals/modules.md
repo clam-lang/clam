@@ -455,7 +455,7 @@ The body of `cell` is read as a file is, with two things around it:
 
 - A name is looked for from the inside out, as in a module type. So the body sees the names of the file, also those below it.
 - The parameters are not among what the functor declares. OCaml has them apart too: a module in the body can have the name of a parameter, and hides it.
-- `elem` is an instance of `Ord`, made as for `module s : Ord = a;`, but there is no `a` to compare it with. What is in it has the owner `Parameter ["elem"]`, and what is in the body has `Functor`.
+- `elem` is an instance of `Ord`, made as for `module s : Ord = a;`, but there is no `a` to compare it with. What is in it has the owner `Parameter`, with the path `["elem"]` and the functor, and what is in the body has `Functor`.
 - The module type of a parameter sees the parameters before it, as in `module map(elem : Ord, table : Table<Key = elem::Key>)`. Two parameters cannot have one name.
 - What the body declares without a body or a value has to be defined in it, as in a `.clm`.
 

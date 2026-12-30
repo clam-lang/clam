@@ -495,19 +495,50 @@ let named_abstract symbol =
 
 let pp_short ppf { short; _ } = Format.pp_print_string ppf short
 
-let pp_with_module ~file_name ppf { file; owner; short } =
+(* The file that a name is written with. One of a parameter has none, as the body
+   writes `elem::Key`. The file that it belongs to can also be another one than has
+   the line: a functor in the module type of `sigs.clm` has its own parameters in
+   each file that uses the module type. *)
+let file_of { file; owner; _ } =
+  match owner with
+  | Parameter _ -> None
+  | In_file _ | Module _ | Module_type | Functor _ | Application _ -> Some file
+
+(* Whether the functor of a parameter is written too. It is for two parameters of
+   one name:
+
+     module store(elem : Any) : {
+         module view(elem : Any) : { int size(elem::Key* key); };
+     };
+
+   Here `elem::Key` is a `store::elem::Key` or a `view::elem::Key`. *)
+type parameters = By_name | With_functor
+
+let functor_of_parameter { owner; _ } =
+  match owner with
+  | Parameter { of_functor; _ } -> of_functor
+  | In_file _ | Module _ | Module_type | Functor _ | Application _ -> []
+
+let pp_with_module ~parameters ~file_name ppf ({ owner; short; _ } as named) =
   let inside =
     Symbol.Owner.segments owner
     |> List.map (Symbol.Application.segment_text ~file_name)
   in
-  file_name file :: inside |> List.iter (Format.fprintf ppf "%s::");
+  let functor_ =
+    match parameters with
+    | By_name -> []
+    | With_functor -> functor_of_parameter named
+  in
+  Option.to_list (file_of named |> Option.map file_name) @ functor_ @ inside
+  |> List.iter (Format.fprintf ppf "%s::");
   Format.pp_print_string ppf short
 
 (* How a message about these types writes their modules. *)
 let file_names named =
   named
-  |> List.concat_map (fun { file; owner; _ } ->
-      file :: Symbol.Application.named_files (Symbol.Owner.segments owner))
+  |> List.concat_map (fun ({ owner; _ } as named) ->
+      Option.to_list (file_of named)
+      @ Symbol.Application.named_files (Symbol.Owner.segments owner))
   |> Symbol.Named_file.distinguishing_names
 
 (* The three printers are made together, as each needs the others. [pp_named] is
@@ -614,8 +645,15 @@ let rec named_in = function
 
 let pp_qualified ppf (slot : slot) =
   let file_name = file_names (named_in slot.ty) in
-  let { pp_slot; _ } = pp_with (pp_with_module ~file_name) in
+  let { pp_slot; _ } =
+    pp_with (pp_with_module ~parameters:By_name ~file_name)
+  in
   pp_slot ppf slot
+
+let full_text ~parameters named =
+  Format.asprintf "%a"
+    (pp_with_module ~parameters ~file_name:Symbol.Named_file.text)
+    named
 
 type types_of_name = {
   in_own_body : String.Set.t;  (** those that a body in braces has for itself *)
@@ -634,8 +672,7 @@ let is_in_own_body { owner; _ } =
   | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
       false
 
-let text_with_whole_path =
-  Format.asprintf "%a" (pp_with_module ~file_name:Symbol.Named_file.text)
+let text_with_whole_path = full_text ~parameters:With_functor
 
 let types_by_name named =
   let add types ({ short; _ } as named) =
@@ -667,6 +704,14 @@ let is_own_version types named =
 let stands_for_several { in_own_body; others } =
   String.Set.cardinal in_own_body + String.Set.cardinal others > 1
 
+(* Names of parameters are enough, unless two of [named] have the same one. *)
+let distinguishing_parameters named =
+  let count parameters =
+    List.map (full_text ~parameters) named
+    |> String.Set.of_list |> String.Set.cardinal
+  in
+  if count By_name = count With_functor then By_name else With_functor
+
 let distinguishing_texts (a : slot) (b : slot) =
   let named = named_in a.ty @ named_in b.ty in
   let types = types_by_name named in
@@ -674,10 +719,13 @@ let distinguishing_texts (a : slot) (b : slot) =
     String.Map.find_opt short types |> Option.exists stands_for_several
     && not (is_own_version types named)
   in
-  let file_name = file_names (List.filter is_ambiguous named) in
+  let ambiguous = List.filter is_ambiguous named in
+  let file_name = file_names ambiguous
+  and parameters = distinguishing_parameters ambiguous in
   let { pp_slot; _ } =
     pp_with (fun ppf named ->
-        if is_ambiguous named then pp_with_module ~file_name ppf named
+        if is_ambiguous named then
+          pp_with_module ~parameters ~file_name ppf named
         else pp_short ppf named)
   in
   (Format.asprintf "%a" pp_slot a, Format.asprintf "%a" pp_slot b)

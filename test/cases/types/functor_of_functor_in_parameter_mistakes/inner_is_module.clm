@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+
+module store(e : sigs::Any) {
+    void add(e::Key* added) {}
+
+    int count() { return 0; }
+
+    module view = sigs;
+}

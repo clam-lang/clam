@@ -1,8 +1,8 @@
 error: `Key` does not have the type that the interface declares
     ┌─ main.clm:1:26
   1 │  module max(elem : Ord) : MaxOf {
-    │                           ^^^^^ expected `main::elem::Key`, found `main::max::Key`
+    │                           ^^^^^ expected `elem::Key`, found `main::max::Key`
 error: `max` does not have the type that the interface declares
     ┌─ main.clm:1:26
   1 │  module max(elem : Ord) : MaxOf {
-    │                           ^^^^^ expected `main::elem::Key(main::elem::Key, main::elem::Key)`, found `main::max::Key(main::max::Key, main::max::Key)`
+    │                           ^^^^^ expected `elem::Key(elem::Key, elem::Key)`, found `main::max::Key(main::max::Key, main::max::Key)`

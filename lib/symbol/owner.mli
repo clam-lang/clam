@@ -11,7 +11,7 @@
     }
     module type Ints = Ord<Key = int>;   the compare of Ints        Module_type
     module s : Ord = shape;              the Key and compare of s   Module ["s"]
-    module cell(elem : Ord) {            the Key of elem            Parameter ["elem"]
+    module cell(elem : Ord) {            the Key of elem            Parameter, ["elem"] of `cell`
         type Cell = struct {             Cell                       Functor, `cell`
             elem::Key key;
         };
@@ -55,9 +55,11 @@ type t =
           from, which [Mono] puts in its place. *)
   | Module_type
       (** a module type, or an instance of one, as `Ord` and `Ints` *)
-  | Parameter of string list
-      (** a parameter of a functor, by its name: [[ "elem" ]]. A module in it
-          has a longer path, as [[ "elem"; "inner" ]] for `elem::inner`. *)
+  | Parameter of { of_functor : string list; path : string list }
+      (** a parameter of a functor, with its name in [path]: [[ "elem" ]]. A
+          module in it has a longer path, as [[ "elem"; "inner" ]] for
+          `elem::inner`. [of_functor] is the path of the functor, as
+          [[ "cell" ]], for a message about two parameters of one name. *)
   | Functor of {
       functor_ : Application.functor_;
       path : string list;
@@ -122,6 +124,10 @@ val seen_from_outside : t -> t
     For a module in the body of a functor it is the [Functor] with
     [By_module_type], and for the functor itself it is [t]. It raises if [t] is
     of no body in braces. *)
+
+val parameters_of : Application.functor_ -> t
+(** [parameters_of functor_] is the owner of the parameters of [functor_], and
+    [inside (parameters_of functor_) "elem"] that of what is in one of them. *)
 
 val in_application : t -> made:t -> t
 (** [in_application t ~made] is the owner of the functions and variables that

@@ -9,7 +9,7 @@ error: `Opaque` does not have the type that the module type gives it
 error: `Cell` does not have the type that the module type gives it
     ┌─ main.clm:45:41
  45 │  module applied_to_struct = needs_struct(a);
-    │                                          ^ expected `main::c::Cell`, found `main::cell(int_ord)::Cell`
+    │                                          ^ expected `c::Cell`, found `main::cell(int_ord)::Cell`
 error: `Opaque` does not have the type that the module type gives it
     ┌─ main.clm:46:35
  46 │  module applied_to_int = needs_int(a);

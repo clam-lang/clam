@@ -1,0 +1,4 @@
+error: `store::view::size` does not have the type that the module type gives it
+    ┌─ main.clm:10:21
+ 10 │  module s : Stores = impl;
+    │                      ^^^^ expected `int(view::elem::Key*)`, found `int(store::elem::Key*)`

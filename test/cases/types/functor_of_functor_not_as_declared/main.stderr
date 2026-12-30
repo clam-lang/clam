@@ -11,15 +11,15 @@ error: parameter `outer::inner::o` asks for something that the module type does 
 error: `outer::inner::First` does not have the type that the module type gives it
     ┌─ main.clm:8:34
   8 │  module swapped : sigs::Swapped = coll;
-    │                                   ^^^^ expected `main::other::Key`, found `main::elem::Key`
+    │                                   ^^^^ expected `other::Key`, found `elem::Key`
 error: `outer::inner::Second` does not have the type that the module type gives it
     ┌─ main.clm:8:34
   8 │  module swapped : sigs::Swapped = coll;
-    │                                   ^^^^ expected `main::elem::Key`, found `main::other::Key`
+    │                                   ^^^^ expected `elem::Key`, found `other::Key`
 error: `outer::inner::pair` does not have the type that the module type gives it
     ┌─ main.clm:8:34
   8 │  module swapped : sigs::Swapped = coll;
-    │                                   ^^^^ expected `Pair*(main::other::Key*, main::elem::Key*)`, found `Pair*(main::elem::Key*, main::other::Key*)`
+    │                                   ^^^^ expected `Pair*(other::Key*, elem::Key*)`, found `Pair*(elem::Key*, other::Key*)`
 error: module does not have everything that its module type declares
     ┌─ main.clm:9:34
   9 │  module missing : sigs::Missing = coll;

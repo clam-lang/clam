@@ -1,8 +1,8 @@
 error: mismatched types
     ┌─ main.clm:18:61
  18 │      int wrong_pair(second::Pair* pair) { return first::read(pair, first::RED); }
-    │                                                              ^^^^ expected `main::a::Pair*`, found `main::b::Pair*`
+    │                                                              ^^^^ expected `a::Pair*`, found `b::Pair*`
 error: mismatched types
     ┌─ main.clm:20:63
  20 │      int wrong_color(first::Pair* pair) { return a::read(pair, second::RED); }
-    │                                                                ^^^^^^^^^^^ expected `main::a::Color`, found `main::b::Color`
+    │                                                                ^^^^^^^^^^^ expected `a::Color`, found `b::Color`

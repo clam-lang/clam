@@ -1,0 +1,10 @@
+module type Any { type Key; }
+
+module type Stores {
+    module store(elem : Any) : {
+        module view(elem : Any) : { int size(elem::Key* key); };
+    };
+}
+
+module impl = #include "impl";
+module s : Stores = impl;

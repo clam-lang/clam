@@ -620,7 +620,8 @@ val pp_qualified : Format.formatter -> slot -> unit
     [main::s::Point*]. Two modules of one name have some of their paths too, as
     [Symbol.Named_file.distinguishing_names] writes them. A struct of a C header
     that has no tag has the header, as `<item.h>::Item*`
-    ({!Symbol.Body_id.file}). *)
+    ({!Symbol.Body_id.file}). A type of a parameter has no file, as the body of
+    the functor writes [elem::Key]. *)
 
 val distinguishing_texts : slot -> slot -> string * string
 (** [distinguishing_texts a b] is [a] and [b] as {!pp_slot} writes them, for a
@@ -634,9 +635,12 @@ val distinguishing_texts : slot -> slot -> string * string
     one::Node*    one::Node*?            Node*         Node*?
     Node* of a/node.clm, Node*? of b/node.clm
                                          a/node::Node* b/node::Node*?
+    elem::Key* of `store`, elem::Key* of `view`
+                                         store::elem::Key*  view::elem::Key*
     v}
 
-    The first two columns say which types they are.
+    The first two columns say which types they are. In the last line, two
+    functors have a parameter of one name.
 
     A module that is written in a file can have two types of one path: the
     `Item` of its body, and the `stack::Item` that its module type shows. Then
