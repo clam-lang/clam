@@ -1,6 +1,11 @@
 (library
  (name random_test)
- (inline_tests)
+ (inline_tests
+  (deps
+   (glob_files_rec ../cases/resolve/*.{clm,clmi})
+   (glob_files_rec ../cases/types/*.{clm,clmi})
+   (glob_files_rec ../cases/run/*.{clm,clmi})
+   (glob_files_rec ../cases/codegen/*.{clm,clmi})))
  (flags
   (:standard -open Stdx))
  (libraries
@@ -14,6 +19,8 @@
   core
   core_map
   driver
-  c_backend)
+  c_backend
+  clam_lsp
+  linol)
  (preprocess
   (pps ppx_expect)))
