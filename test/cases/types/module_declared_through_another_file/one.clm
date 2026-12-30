@@ -1,0 +1,4 @@
+type T = int;
+T value = 3;
+
+T* make() { return &value; }

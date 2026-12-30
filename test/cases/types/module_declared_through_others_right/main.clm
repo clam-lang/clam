@@ -1,0 +1,10 @@
+module a = #include "a";
+module users = #include "users";
+module one = #include "one";
+module two = #include "two";
+
+module s = users;
+module r = users;
+module t = a::lib::v;
+module v = a::lib::w;
+module w = one;

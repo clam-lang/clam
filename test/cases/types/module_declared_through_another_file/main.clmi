@@ -1,0 +1,10 @@
+module type Shape {
+    type T;
+    T* make();
+}
+
+module t : Shape;
+module v : Shape;
+module w : Shape;
+module s : { module inner = t; };
+module r : { module inner = s::inner; };
