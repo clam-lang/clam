@@ -1,0 +1,16 @@
+module lib = #include "lib";
+module ints = #include "ints";
+
+module mine = lib::cell(ints);
+module theirs = lib::index(ints);
+module again = lib::index(ints);
+
+int main() {
+    mine::Cell* a = theirs::cells::only();
+    theirs::cells::Cell* b = again::cells::only();
+    int n = b.count;
+    int m = mine::only().count;
+    int e = mine::extra + theirs::cells::extra + theirs::through::peek();
+    mine::Cell by_value = *mine::only();
+    return 0;
+}

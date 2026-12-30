@@ -1,0 +1,17 @@
+module type Any { type Key; }
+
+module cell(elem : Any) : {
+    type Cell = struct { int count; elem::Key*? key; };
+    Cell* only();
+};
+
+module index(key : Any) : {
+    module cells : {
+        type Cell = struct { int count; key::Key*? key; };
+        Cell* only();
+    };
+    type Row = struct { cells::Cell*? first; key::Key*? last; };
+    Row* row();
+};
+
+int check();

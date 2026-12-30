@@ -1,0 +1,6 @@
+module lib = #include "main";
+
+type Handle;
+Handle* handle();
+module hidden(key : lib::Any) : lib::CellOf;
+module shown(key : lib::Any) : { module cells : lib::CellOf; };

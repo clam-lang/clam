@@ -1,0 +1,18 @@
+module lib = #include "lib";
+module ints = #include "ints";
+module longs = #include "longs";
+
+module wrap(first : lib::Ord, second : lib::Ord) {
+    module made = lib::index(second, first);
+    module plain = lib::cell(first);
+    type Held = struct { made::Both*? both; plain::Cell*? cell; };
+    Held held = {};
+
+    Held* hold() {
+        held.both = made::both();
+        held.cell = plain::only();
+        return &held;
+    }
+}
+
+module w = wrap(ints, longs);

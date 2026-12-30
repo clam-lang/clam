@@ -1,0 +1,24 @@
+error: cannot find `extra` in module `cells`
+    ┌─ main.clm:48:39
+ 48 │      int extra = user::w::made::cells::extra;
+    │                                        ^^^^^ not found in `cells`
+error: cannot find module `unseen` in module `made`
+    ┌─ main.clm:49:44
+ 49 │      of_ints::Cell* unseen = user::w::made::unseen::only();
+    │                                             ^^^^^^ not found in `made`
+error: cannot find `the_both` in module `made`
+    ┌─ main.clm:50:35
+ 50 │      auto both_of = user::w::made::the_both;
+    │                                    ^^^^^^^^ not found in `made`
+error: cannot find `extra` in module `plain`
+    ┌─ main.clm:51:33
+ 51 │      int plain = user::w::plain::extra + user::w::plain::the_only.count;
+    │                                  ^^^^^ not found in `plain`
+error: cannot find `the_only` in module `plain`
+    ┌─ main.clm:51:57
+ 51 │      int plain = user::w::plain::extra + user::w::plain::the_only.count;
+    │                                                          ^^^^^^^^ not found in `plain`
+error: mismatched types
+    ┌─ main.clm:52:30
+ 52 │      of_ints::Cell* swapped = user::w::made::cells::only();
+    │                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `main::cell(ints)::Cell*`, found `main::cell(longs)::Cell*`

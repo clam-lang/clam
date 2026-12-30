@@ -1,0 +1,12 @@
+error: mismatched types
+    ┌─ main.clm:8:21
+  8 │      mine::Cell* a = theirs::cells::only();
+    │                      ^^^^^^^^^^^^^^^^^^^^^ expected `lib::cell(ints)::Cell*`, found `lib::index(ints)::cells::Cell*`
+error: cannot find `hidden` in module `mine`
+    ┌─ main.clm:9:24
+  9 │      int hidden = mine::hidden + theirs::cells::hidden;
+    │                         ^^^^^^ not found in `mine`
+error: cannot find `hidden` in module `cells`
+    ┌─ main.clm:9:48
+  9 │      int hidden = mine::hidden + theirs::cells::hidden;
+    │                                                 ^^^^^^ not found in `cells`

@@ -1,0 +1,11 @@
+module lib = #include "lib";
+module ints = #include "ints";
+
+module mine = lib::cell(ints);
+module theirs = lib::index(ints);
+
+int main() {
+    theirs::cells::Cell* a = theirs::cells::only();
+    lib::check();
+    return theirs::get() > 0 && a == theirs::cells::only() ? 0 : 1;
+}

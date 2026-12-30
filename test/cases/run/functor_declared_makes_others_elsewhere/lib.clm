@@ -1,0 +1,61 @@
+module c = #include "<stdio.h>";
+module user = #include "user";
+module ints = #include "ints";
+module longs = #include "longs";
+
+module cell(e : Any) {
+    type Cell = struct { int count; e::Key*? key; };
+    Cell the_only = {};
+    int extra = 100;
+
+    Cell* only() {
+        the_only.count += 1;
+        return &the_only;
+    }
+}
+
+module index(k : Any, o : Any) {
+    module cells = cell(k);
+    module others = cell(o);
+    module unseen = cell(o);
+    type Both = struct {
+        cells::Cell*? left;
+        others::Cell*? right;
+        unseen::Cell*? third;
+    };
+    Both the_both = {};
+
+    Both* both() {
+        the_both.left = cells::only();
+        the_both.right = others::only();
+        the_both.third = unseen::only();
+        return &the_both;
+    }
+}
+
+module of_ints = cell(ints);
+module of_longs = cell(longs);
+module mine = index(longs, ints);
+
+int check() {
+    user::w::Held* held = user::w::hold();
+    mine::Both* both = held.both!;
+    of_longs::Cell* left = both.left!;
+    of_ints::Cell* right = held.cell!;
+    of_ints::Cell* third = held.both!.third!;
+    of_longs::Cell* cells = user::w::made::cells::only();
+    mine::others::Cell* others = user::w::made::others::only();
+    long nine = 9;
+    cells.key = &nine;
+    c::printf(
+        c"%d %d %d %d %d %ld\n",
+        left.count,
+        right.count,
+        third.count,
+        cells.count,
+        others.count,
+        *both.left!.key!
+    );
+    c::printf(c"%d %d\n", mine::both().left!.count, mine::unseen::extra);
+    return 0;
+}

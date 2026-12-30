@@ -1,0 +1,13 @@
+module lib = #include "lib";
+module user = #include "user";
+
+int main() {
+    auto cell = user::a::cells::only();
+    int count = cell.count;
+    auto pair = user::s::made::pair();
+    long right = pair.right;
+    user::s::made::Left left = 3;
+    user::a::Row* row = user::a::row();
+    int also = row.cell!.count;
+    return 0;
+}

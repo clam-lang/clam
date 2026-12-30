@@ -1,0 +1,13 @@
+module lib = #include "lib";
+module ints = #include "ints";
+
+module mine = lib::cell(ints);
+module theirs = lib::index(ints);
+
+int main() {
+    theirs::Row* row = theirs::row();
+    theirs::cells::Cell* first = row.first!;
+    int count = first.count + mine::only().count;
+    lib::check();
+    return count == 2 ? 0 : 1;
+}

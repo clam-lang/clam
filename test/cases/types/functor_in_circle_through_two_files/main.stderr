@@ -1,0 +1,7 @@
+error: functor `f` is applied in its own body
+    ┌─ main.clm:3:12
+  3 │  module a = coll::f(x);
+    │             ^^^^^^^^^^ this leads to `coll::f`
+    = note: `coll::f` applies `user::g`
+    = note: `user::g` applies `coll::f`
+    = note: a functor cannot be applied in its own body, also not through others

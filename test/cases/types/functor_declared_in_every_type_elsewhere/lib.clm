@@ -1,0 +1,72 @@
+module c = #include "<stdio.h>";
+module user = #include "user";
+module ints = #include "ints";
+module longs = #include "longs";
+
+module cell(e : Any) {
+    type Cell = struct { int count; e::Key*? value; };
+    Cell the_only = {};
+
+    Cell* only() {
+        the_only.count += 1;
+        return &the_only;
+    }
+}
+
+module pair(l : Any, r : Any) {
+    type Left = l::Key;
+    type Pair = struct { l::Key*? left; r::Key*? right; };
+    Pair the_pair = {};
+
+    Pair* pair() { return &the_pair; }
+}
+
+module of_ints = cell(ints);
+module of_longs = cell(longs);
+module long_int = pair(longs, ints);
+module int_long = pair(ints, longs);
+
+int check() {
+    of_ints::Cell*?* address = user::a::address();
+    int seven = 7;
+    (*address)!.value = &seven;
+    user::a::Row* row = user::a::row();
+    of_ints::Cell* first = row.cell!;
+    user::a::Getter* getter = user::a::getter();
+    of_ints::Cell* third = getter();
+    user::a::Table*? tables = user::a::tables;
+    int from_table = tables == nullptr
+        ? row.both[1]!.count
+        : (*tables)[0].cell!.count;
+    c::printf(
+        c"%d %d %d %d\n",
+        first.count,
+        *first.value!,
+        third.count,
+        from_table
+    );
+
+    long_int::Pair* made = user::s::made::pair();
+    int_long::Pair* other = user::s::other::pair();
+    long five = 5000000000;
+    long six = 6000000000;
+    made.left = &five;
+    other.right = &six;
+    user::s::made::Left left = *made.left!;
+    c::printf(c"%ld %ld %ld\n", *made.left!, *other.right!, left);
+
+    of_longs::Cell* inner = user::d::of_inner::cells::only();
+    inner.value = &six;
+    int_long::Pair* deep = user::d::own::both::other::pair();
+    long_int::Pair* deep_made = user::d::own::both::made::pair();
+    deep.right = &five;
+    deep_made.left = &six;
+    c::printf(
+        c"%ld %d %ld %ld\n",
+        *inner.value!,
+        inner.count,
+        *deep.right!,
+        *deep_made.left!
+    );
+    return 0;
+}

@@ -1,0 +1,14 @@
+module coll = #include "coll";
+
+module g(k : coll::Any) {
+    module inner(q : coll::Any) {
+        module made = coll::f(q);
+    }
+
+    module own = inner(k);
+    type Set = own::made::Set;
+}
+
+module g2(k : coll::Any) {
+    module made = coll::h(k);
+}

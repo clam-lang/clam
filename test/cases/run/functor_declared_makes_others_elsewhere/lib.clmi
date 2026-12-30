@@ -1,0 +1,22 @@
+module type Any { type Key; }
+
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module type CellOf {
+    type Cell;
+    Cell* only();
+}
+
+module cell(elem : Ord) : CellOf;
+
+module index(key : Ord, other : Ord) : {
+    module cells : CellOf;
+    module others : CellOf;
+    type Both;
+    Both* both();
+};
+
+int check();

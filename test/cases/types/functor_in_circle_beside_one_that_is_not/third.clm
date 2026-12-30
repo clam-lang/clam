@@ -1,0 +1,7 @@
+module user = #include "user";
+module coll = #include "coll";
+
+module wrap(k : coll::Any) {
+    module made = user::g2(k);
+    type Set = made::made::Set;
+}

@@ -1,0 +1,14 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    type Item;
+    type Later;
+    Cell* only();
+    Item*? item();
+}
+
+module keys : { type Key = int; };
+module cell(elem : Any) : CellOf;
+type Handle;
+int check();

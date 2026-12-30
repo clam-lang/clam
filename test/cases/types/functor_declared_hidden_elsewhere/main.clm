@@ -1,0 +1,28 @@
+module user = #include "user";
+module other = #include "other";
+module ints = #include "ints";
+
+module cell(e : Any) {
+    type Cell = struct { int count; };
+    Cell the_only = { 0 };
+
+    Cell* only() { return &the_only; }
+}
+
+module mine = cell(ints);
+module hidden = user::hidden(ints);
+module shown = user::shown(ints);
+
+int check() {
+    mine::Cell* open = other::o::only();
+    int ok = other::o::only().count;
+    mine::Cell* sealed = other::s::only();
+    int sealed_count = other::s::only().count;
+    mine::Cell* handle = user::handle();
+    int handle_count = user::handle().count;
+    mine::Cell* of_hidden = hidden::only();
+    int hidden_count = hidden::only().count;
+    mine::Cell* of_shown = shown::cells::only();
+    int shown_count = shown::cells::only().count;
+    return ok;
+}

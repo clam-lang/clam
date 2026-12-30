@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module type SetOf {
+    type Set;
+    Set*? only();
+}
+
+module f(elem : Any) : SetOf;
+module h(elem : Any) : SetOf;

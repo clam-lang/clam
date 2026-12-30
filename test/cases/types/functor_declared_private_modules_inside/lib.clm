@@ -1,0 +1,57 @@
+module c = #include "<stdio.h>";
+module ints = #include "ints";
+module longs = #include "longs";
+
+module cell(e : Any) {
+    type Cell = struct { int count; e::Key*? key; };
+    Cell the_only = { 0, nullptr };
+    int extra = 100;
+
+    Cell* only() {
+        the_only.count += 1;
+        return &the_only;
+    }
+}
+
+module second(k : Any) {
+    module inner = cell(k);
+    type Cell = inner::Cell;
+
+    int peek() { return inner::the_only.count + inner::extra; }
+}
+
+module index(key : Any) {
+    module cells = cell(key);
+    module through = second(key);
+    module alias = cells;
+
+    int get() {
+        cells::Cell* a = through::inner::only();
+        through::Cell* b = alias::only();
+        a.count += 10;
+        b.count += 100;
+        cells::extra += 1;
+        return cells::the_only.count * 1000 + through::peek();
+    }
+}
+
+module direct = cell(ints);
+module by_index = index(ints);
+module by_long = index(longs);
+
+int check() {
+    direct::Cell* a = by_index::cells::only();
+    by_index::through::inner::Cell* b = direct::only();
+    by_index::alias::Cell* c2 = a;
+    int k = 4;
+    a.key = &k;
+    c::printf(c"%d %d %d\n", a.count, b.count, c2.count);
+    c::printf(c"%d %d\n", by_index::get(), by_long::get());
+    c::printf(
+        c"%d %d %d\n",
+        direct::extra,
+        by_index::cells::extra,
+        by_index::through::inner::extra
+    );
+    return 0;
+}
