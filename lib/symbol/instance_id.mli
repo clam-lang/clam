@@ -48,8 +48,9 @@ val module_id : t -> Module_id.t
 val equal : t -> t -> bool
 
 val compare : t -> t -> int
-(** [compare a b] orders instances by module. In one module, those that are made
-    first come first. *)
+(** [compare a b] orders instances that are written by module. In one module,
+    those that are made first come first. What an application has comes after
+    all of them. *)
 
 module Set : Set.S with type elt = t
 module Map : Map.S with type key = t

@@ -4,7 +4,15 @@ module Ordered = struct
     | In_application of { made : t; in_body : t }
 
   (* The modules in one module share the id of that one, so most of a long path
-     is the same value. *)
+     is the same value. But two paths of different lengths have it at different
+     depths, as here, where `a` is a `f2(int_ord)` and each functor has the one
+     before it as `below`:
+
+       a::below           made: a             in_body: the `below` of `f2`
+       a::below::below    made: a::below      in_body: the `below` of `f1`
+
+     To compare what [made] them goes down to the end of the shorter path. So
+     [in_body] comes first, which differs here and is only one step. *)
   let rec compare a b = if a == b then 0 else compare_parts a b
 
   and compare_parts a b =
@@ -14,8 +22,8 @@ module Ordered = struct
         | 0 -> Int.compare a.index b.index
         | order -> order)
     | In_application a, In_application b -> (
-        match compare a.made b.made with
-        | 0 -> compare a.in_body b.in_body
+        match compare a.in_body b.in_body with
+        | 0 -> compare a.made b.made
         | order -> order)
     | Written _, In_application _ -> -1
     | In_application _, Written _ -> 1
