@@ -732,16 +732,17 @@ int after;|xx};
         ';'
       VarDecl
         Type
-          TyName
-            Path 'f'
-          FnSuffix
-            '('
-            Param
-              Type
-                TyName
-                  Path 'a'
-            ')'
-          ErrorTree '::' 'T'
+          ErrorTree
+            TyName
+              Path 'f'
+            FnSuffix
+              '('
+              Param
+                Type
+                  TyName
+                    Path 'a'
+              ')'
+            ErrorTree '::' 'T'
         Variable 'v'
         ';'
       VarDecl

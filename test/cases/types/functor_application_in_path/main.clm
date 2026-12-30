@@ -1,0 +1,24 @@
+// Each application in a path is one error, and its uses are none.
+module cell(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { int count; };
+    Cell the_only = { 0 };
+
+    Cell* only() { return &the_only; }
+}
+
+module mine = cell(int_ord);
+
+int bump(mine::Cell* c) { return c == mine::only() ? 1 : 0; }
+
+type Named = cell(int_ord)::Cell;
+type Held = struct { cell(int_ord)::Cell cell; };
+
+cell(int_ord)::Cell* make() { return mine::only(); }
+
+int main() {
+    cell(int_ord)::Cell* c = make();
+    Named* named = c;
+    Held*? held = nullptr;
+    return bump(c) + bump(named) + (held == nullptr ? 0 : 1);
+}

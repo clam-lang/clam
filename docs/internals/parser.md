@@ -550,7 +550,7 @@ Each has a named helper that builds its message:
 **A functor application without a name** is an error, and `Unnamed_application` has both kinds:
 
 - An application as an argument, `f(g(x))`.
-- An application in a path, `f(a)::T`. It is recognised after a functor's arguments, after a function suffix in a type, and after a call in an expression. `Lookahead.type_` takes it for a part of the type, as `name(args)::` is nothing else either.
+- An application in a path, `f(a)::T`. It is recognised after a functor's arguments, after a function suffix in a type, and after a call in an expression. `Lookahead.type_` takes it for a part of the type, as `name(args)::` is nothing else either. In a type and in an expression, all of it is in the error tree. So nobody looks for a type `f` or a type `a`, and the mistake is reported once.
 
 ## Macro invocations
 
