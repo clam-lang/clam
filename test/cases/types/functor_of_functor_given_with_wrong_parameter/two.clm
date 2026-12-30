@@ -1,0 +1,11 @@
+module one = #include "one";
+
+module outer(e : sigs::Any) {
+    module inner(o : sigs::Any) {
+        module r = one::f(o);
+
+        type Key = o::Key;
+
+        int depth() { return r::depth() + 1; }
+    }
+}

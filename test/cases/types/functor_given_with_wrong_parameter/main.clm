@@ -1,0 +1,23 @@
+// The mistakes are in the files with the functors, so nothing is said here.
+module sigs = #include "sigs";
+module unknown = #include "unknown";
+module module_as_type = #include "module_as_type";
+module unfinished = #include "unfinished";
+module not_found = #include "not_found";
+module x = #include "x";
+
+module app(s : sigs::Step, e : sigs::Any) {
+    module r = s::f(e);
+    module step = s::f;
+}
+
+module a = app(unknown, x);
+module b = app(module_as_type, x);
+module c = app(unfinished, x);
+module n = app(not_found, x);
+module sealed : sigs::Step = unknown;
+module d = app(sealed, x);
+
+int main() {
+    return a::r::get() + b::r::get() + c::r::get() + d::r::get() + n::r::get();
+}

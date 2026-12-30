@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type Res {
+    type Key;
+    int depth();
+}
+
+module type Deep { module outer(e : Any) : { module inner(o : Any) : Res; }; }

@@ -819,6 +819,8 @@ module pair(e : Holds, b : e::In) { }
 
 The `o` of `b` has to be the `order` that is given for `e`. So `matched_arguments` compares each argument with those before it in the place of their parameters.
 
+A mistake in an argument's file is reported there. If the parameter asks for what is wrong, a module that is not found or a functor with a wrong parameter, there is no application either, and nothing more is said (`has_unknown_module`).
+
 ## In a parameter, an alias of a declared module is a module of its own
 
 ```c

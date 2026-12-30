@@ -1,0 +1,6 @@
+// clam-fmt: off, as it does not parse
+module sigs = #include "sigs";
+
+module f(e : ) {
+    int get() { return 1; }
+}

@@ -1,0 +1,16 @@
+error: cannot find module `missing` in this scope
+    ┌─ unknown.clm:1:14
+  1 │  module f(e : missing::Any) {
+    │               ^^^^^^^ not found in this scope
+error: cannot find module type `sigs` in this scope
+    ┌─ module_as_type.clm:3:14
+  3 │  module f(e : sigs) {
+    │               ^^^^ not found in this scope
+error: expected a module type, found `)`
+    ┌─ unfinished.clm:4:14
+  4 │  module f(e : ) {
+    │               ^ expected a module type
+error: cannot find module `missing` in this scope
+    ┌─ not_found.clm:1:12
+  1 │  module f = missing::f;
+    │             ^^^^^^^ not found in this scope

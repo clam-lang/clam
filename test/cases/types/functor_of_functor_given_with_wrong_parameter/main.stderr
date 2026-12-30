@@ -1,0 +1,8 @@
+error: cannot find module `sigs` in this scope
+    ┌─ two.clm:3:18
+  3 │  module outer(e : sigs::Any) {
+    │                   ^^^^ not found in this scope
+error: cannot find module `sigs` in this scope
+    ┌─ two.clm:4:22
+  4 │      module inner(o : sigs::Any) {
+    │                       ^^^^ not found in this scope
