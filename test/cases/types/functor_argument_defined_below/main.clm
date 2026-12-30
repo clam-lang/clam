@@ -1,0 +1,18 @@
+// `s` is `u`, which is only defined below `early`.
+module one = #include "one";
+module a = #include "a";
+
+module wrap(elem : Shape) {
+    type Cell = struct { elem::T* value; };
+}
+
+module s = a::main::u;
+module early = wrap(a::main::s);
+module u = one;
+module late = wrap(u);
+
+int f() {
+    early::Cell cell = { one::make() };
+    late::Cell* other = &cell;
+    return one::read(other.value);
+}
