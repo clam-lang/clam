@@ -18,6 +18,7 @@
   linol
   logs
   (yojson :with-test)
+  (bechamel :with-test)
   ctypes
   ctypes-foreign
   (ppx_expect :with-test)))
