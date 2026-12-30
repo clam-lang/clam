@@ -993,6 +993,7 @@ and in_functor types elaborate decl
        body;
        functor_id;
        defines;
+       syntax = _;
      } :
       Modules.functor_) =
   let of_module_type =
@@ -1461,15 +1462,7 @@ let is_defined_in_implementation module_ decls =
 
 let declares_functor module_ decls =
   let is_without_body ({ body; _ } : Modules.functor_) = Option.is_none body in
-  List.exists
-    (function
-      | Decl_module decl ->
-          Modules.written_functor decl module_ |> Option.exists is_without_body
-      | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _
-      | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
-      | Decl_error _ ->
-          false)
-    decls
+  Modules.written_functors decls module_ |> List.exists is_without_body
 
 (* What the interface says of the modules that this file defines, and [names] for
    everything else. *)

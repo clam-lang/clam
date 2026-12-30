@@ -53,8 +53,7 @@ let rec of_decl (file : Driver.file) = function
         Module_decl.ascription decl
         |> Option.and_then Module_ascription.module_type
       in
-      of_module_type file ascription
-      @ applied @ with_type @ of_functor file decl
+      of_module_type file ascription @ applied @ with_type
   | Decl_module_type decl ->
       of_module_type file (Module_type_decl.module_type decl)
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
@@ -68,7 +67,8 @@ and of_module_type (file : Driver.file) = function
   | Some (Mt_body body) -> List.concat_map (of_decl file) (Mt_body.decls body)
   | Some (Mt_path _ | Mt_error _) | None -> []
 
-and of_functor (file : Driver.file) decl =
+let of_functor (file : Driver.file)
+    ({ parameters; ascription; body; _ } : Modules.functor_) =
   let of_parameter ({ syntax; module_type; _ } : Modules.parameter) =
     of_module_type file (Functor_param.module_type syntax)
     @ with_modules_inside file (Functor_param.name syntax) module_type
@@ -85,21 +85,21 @@ and of_functor (file : Driver.file) decl =
     | Of_interface { declared; inherited; arguments = _; at } ->
         instances declared at [ inherited ]
   in
-  match Modules.written_functor decl file.names with
-  | Some { parameters; ascription; body; _ } ->
-      let of_body ({ decls; _ } : Modules.functor_body) =
-        List.concat_map (of_decl file) decls
-      in
-      List.concat_map of_parameter parameters
-      @ Option.fold ~none:[] ~some:of_ascription ascription
-      @ Option.fold ~none:[] ~some:of_body body
-  | None -> []
+  let of_body ({ decls; _ } : Modules.functor_body) =
+    List.concat_map (of_decl file) decls
+  in
+  List.concat_map of_parameter parameters
+  @ Option.fold ~none:[] ~some:of_ascription ascription
+  @ Option.fold ~none:[] ~some:of_body body
 
 let in_files files =
-  List.concat_map
-    (fun (file : Driver.file) ->
-      List.concat_map (of_decl file) (File.decls file.tree))
-    files
+  let in_file (file : Driver.file) =
+    let decls = File.decls file.tree in
+    List.concat_map (of_decl file) decls
+    @ List.concat_map (of_functor file)
+        (Modules.written_functors decls file.names)
+  in
+  List.concat_map in_file files
 
 let rec declared_as instances symbol =
   let in_base { made = { base; result; at = _ }; _ } =
