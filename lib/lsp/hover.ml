@@ -32,12 +32,17 @@ let member ({ name; slot; _ } : Ty.member) =
   Format.asprintf "    %a%s;" Ty.pp_slot slot
     (Option.fold ~none:"" ~some:(Format.asprintf " %s") name)
 
-let body keyword (types : Interface.t) id =
-  let members =
-    Ty.members types.structs id
-    |> List.map (fun (_, declared) -> member declared)
-  in
-  String.concat "\n" (((keyword ^ " {") :: members) @ [ "}" ])
+(* The body of [ty], which is a [keyword] with the id [id]. A C header can declare
+   a struct and not say what is in it, as `typedef struct handle handle_t;`. That
+   is only its name, `struct handle`. *)
+let body keyword (types : Interface.t) ty id =
+  if Ty.Body_id.Map.mem id types.structs then
+    let members =
+      Ty.members types.structs id
+      |> List.map (fun (_, declared) -> member declared)
+    in
+    String.concat "\n" (((keyword ^ " {") :: members) @ [ "}" ])
+  else Format.asprintf "%a" Ty.pp ty
 
 (* An abstract type is only declared: `type Key;`. One that stands for an abstract
    type often has its name, so that one has its module too: `type Key =
@@ -48,9 +53,9 @@ let type_ types symbol name (slot : Ty.slot) =
   | Abstract abstract when Symbol.equal abstract symbol ->
       Format.asprintf "type %s;" name
   | Abstract _ -> defined (Format.asprintf "%a" Ty.pp_qualified slot)
-  | Struct id -> defined (body "struct" types id)
-  | Union id -> defined (body "union" types id)
-  | Enum_union id -> defined (body "enum union" types id)
+  | Struct id -> defined (body "struct" types slot.ty id)
+  | Union id -> defined (body "union" types slot.ty id)
+  | Enum_union id -> defined (body "enum union" types slot.ty id)
   | Enum { underlying; _ } ->
       defined (Format.asprintf "enum : %a" Integer.pp underlying)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
