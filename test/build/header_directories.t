@@ -32,3 +32,24 @@ If it fails, or does not say it, that is the error:
   $ PATH=$PWD/silent:$PATH clamc -fsyntax-only main.clm
   clamc: `cc -E -v` does not say where it looks for headers
   [2]
+
+A module with no C headers does not need it, also if it applies a functor:
+
+  $ cat > ints.clm <<END
+  > type Key = int;
+  > int compare(Key a, Key b) { return a - b; }
+  > END
+  $ cat > plain.clm <<END
+  > module ints = #include "ints";
+  > module type Ord {
+  >     type Key;
+  >     int compare(Key a, Key b);
+  > }
+  > module reversed(elem : Ord) {
+  >     int compare(elem::Key a, elem::Key b) { return elem::compare(b, a); }
+  > }
+  > module down = reversed(ints);
+  > int first() { return down::compare(1, 2); }
+  > END
+  $ PATH=$PWD/broken:$PATH clamc -o ints.c ints.clm
+  $ PATH=$PWD/broken:$PATH clamc -o plain.c plain.clm
