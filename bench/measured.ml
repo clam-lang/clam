@@ -1,6 +1,6 @@
 type t = { name : string; nanoseconds : float; allocated_words : float }
 
-let to_json measured =
+let to_yojson measured =
   `List
     (List.map
        (fun { name; nanoseconds; allocated_words } ->
@@ -11,7 +11,8 @@ let to_json measured =
              ("allocated_words", `Float allocated_words);
            ])
        measured)
-  |> Yojson.Safe.pretty_to_string
+
+let to_json measured = Yojson.Safe.pretty_to_string (to_yojson measured)
 
 let of_json text =
   let open Yojson.Safe.Util in

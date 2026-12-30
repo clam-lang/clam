@@ -2,17 +2,21 @@
 # Measures this checkout and another commit, and prints how they compare.
 #
 #     bench/against_base.sh origin/main
+#     bench/against_base.sh --json origin/main     what was measured, as JSON
 #
 # The commit is the last one that this branch has in common with the one given.
 # It is built in a worktree of its own, which is removed again. Each is measured
 # twice, in turns, so that a machine that is slow for a while seldom slows only
 # one of them. That takes about a minute after the builds.
-#
-# It exits with 1 if a benchmark allocates too much more (see `compare.ml`).
 set -eu
 cd "$(dirname "$0")/.."
+options=
+if [ "${1-}" = --json ]; then
+  options=--json
+  shift
+fi
 if [ $# -ne 1 ]; then
-  echo "usage: $0 COMMIT" >&2
+  echo "usage: $0 [--json] COMMIT" >&2
   exit 2
 fi
 base=$(git merge-base HEAD "$1")
@@ -38,10 +42,9 @@ measure . head2
 measure "$dir/base" base2
 
 # With other programs to compile, more allocation is not the compiler's doing.
-mode=
-git diff --quiet "$base" -- bench || mode=--report-only
+git diff --quiet "$base" -- bench || options="$options --benchmarks-changed"
 
 # shellcheck disable=SC2086
-./_build/default/bench/compare.exe $mode \
+./_build/default/bench/compare.exe $options \
   --base "$dir/base1.json,$dir/base2.json" \
   --head "$dir/head1.json,$dir/head2.json"

@@ -29,8 +29,8 @@ jobs:
       - run: nix develop -c test/sanitized.sh
       - run: nix develop -c dune build --root . @fmt
 
-  # Compares the compiler with the one that the pull request starts from. It is
-  # not a required check, as a feature can be worth what it costs.
+  # Compares the compiler with the one that the pull request starts from. It
+  # fails if that cannot be measured, and not if something is slower.
   bench:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -45,15 +45,13 @@ jobs:
       - uses: cachix/install-nix-action@v32
       - id: compare
         run: |
-          status=0
-          bench/against_base.sh HEAD^1 > report.md || status=$?
+          bench/against_base.sh HEAD^1 > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           {
             echo 'report<<END_OF_REPORT'
             cat report.md
             echo END_OF_REPORT
           } >> "$GITHUB_OUTPUT"
-          exit "$status"
 
   # A job of its own, so that no code of the pull request runs with a token that
   # can write. A fork has no such token, and its report is only in the summary.
