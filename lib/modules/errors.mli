@@ -428,8 +428,10 @@ val used_before_defined :
   string -> Source.Span.t -> of_:string -> defined:Source.Span.t -> Diagnostic.t
 (** [used_before_defined name span ~of_ ~defined] is for the module or module
     type [name] at [span], in a path that sees only what is above it. The file
-    has [defined] the module [of_] further down. That is [name] itself, or what
-    [name] is an alias of in the interface.
+    has [defined] the module [of_] further down. That is [name] itself, what
+    [name] is an alias of in the interface, or a module that [name] is in. The
+    path of an argument can also lead there through another file, as
+    `users::lib::s` in `lib.clm`, whose `.clmi` declares `s`.
 
     {v
     lib.clmi    module s : Shape;

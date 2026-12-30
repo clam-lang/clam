@@ -546,10 +546,10 @@ let awaited_instance ({ awaited; _ } : Name_matching.definitions) module_ =
   | Some id when Instance_id.Set.mem id awaited -> Some id
   | Some _ | None -> None
 
-(* Whether the file defines the module of the instance [id] further down, or one
-   that it is in. If not, its definition has a mistake or is missing, which is
-   reported there. *)
-let is_defined_below { awaited_modules; first_named; _ } id =
+(* The definition further down in the file of the module of the instance [id], or
+   of one that it is in. If there is none, the
+   definition has a mistake or is missing, which is reported there. *)
+let definition_below { awaited_modules; first_named; _ } id =
   let is_it ({ other; _ } : paired) =
     instance_id other |> Option.exists (Instance_id.equal id)
   in
@@ -557,9 +557,11 @@ let is_defined_below { awaited_modules; first_named; _ } id =
     | Known (Plain declared) -> pair_with declared declared |> List.exists is_it
     | Known (Functor _) | Unknown | Not_implemented _ -> false
   in
-  awaited_modules
-  |> Names.exists (fun name { declared_as; _ } ->
-      Names.mem name first_named.for_modules && is_or_has declared_as)
+  Names.bindings awaited_modules
+  |> List.find_map (fun (name, { declared_as; _ }) ->
+      match Names.find_opt name first_named.for_modules with
+      | Some _ as given when is_or_has declared_as -> given
+      | Some _ | None -> None)
 
 (* Whether the instance [id] is in a module that the file does not define rightly:
 
@@ -605,12 +607,13 @@ let argument_module path st =
           in
           match awaited_instance st.definitions module_ with
           | None -> (Known module_, st)
-          | Some id when is_defined_below st id && not (is_by_mistake id) ->
-              ( Unknown,
-                not_implemented_node path
-                  "a module that is defined further down as an argument is" st
-              )
-          | Some _ -> (Unknown, st)))
+          | Some id when is_by_mistake id -> (Unknown, st)
+          | Some id -> (
+              match (definition_below st id, Token.name last, span path) with
+              | Some { by; at = defined }, Some name, Some at ->
+                  ( Unknown,
+                    report (used_before_defined name at ~of_:by ~defined) st )
+              | _ -> (Unknown, st))))
 
 (* Whether something is not known of [given] that its parameter, a [wanted], has as
    a module, as after `module inner = no_such_module;` in a file that is given for

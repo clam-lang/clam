@@ -1,6 +1,8 @@
 module b = #include "b";
 module int_ord = #include "int_ord";
 module a = coll::cell(b::lib::s);
+module inside = coll::cell(b::lib::h::order);
+module h = #include "holds";
 module s = int_ord;
 module c = coll::cell(b::lib::s);
 module d = coll::cell(int_ord);

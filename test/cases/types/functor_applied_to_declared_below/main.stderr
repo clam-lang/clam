@@ -1,4 +1,17 @@
-error: a module that is defined further down as an argument is not implemented yet
+error: `s` is used before it is defined
     ┌─ main.clm:3:23
   3 │  module a = coll::cell(b::lib::s);
-    │                        ^^^^^^^^^ 
+    │                        ^^^^^^^^^ used before its definition
+    ·  
+  6 │  module s = int_ord;
+    │         - `s` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `s` above this
+error: `order` is used before `h` is defined
+    ┌─ main.clm:4:28
+  4 │  module inside = coll::cell(b::lib::h::order);
+    │                             ^^^^^^^^^^^^^^^^ used before the definition of `h`
+  5 │  module h = #include "holds";
+    │         - `h` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `h` above this

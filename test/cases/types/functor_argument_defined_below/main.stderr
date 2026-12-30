@@ -1,4 +1,8 @@
-error: a module that is defined further down as an argument is not implemented yet
+error: `s` is used before `u` is defined
     ┌─ main.clm:10:21
  10 │  module early = wrap(a::main::s);
-    │                      ^^^^^^^^^^ 
+    │                      ^^^^^^^^^^ used before the definition of `u`
+ 11 │  module u = one;
+    │         - `u` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `u` above this
