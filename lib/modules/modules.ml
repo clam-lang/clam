@@ -2260,6 +2260,12 @@ let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
         ~some:(fun functor_ -> Symbol.Application.Body_of functor_);
   }
 
+let functor_defined_in_module_type decl body st =
+  match (declared_name (Module_decl.name decl), span body) with
+  | Some (name, _), Some span ->
+      report (functor_body_in_module_type name span) st
+  | None, _ | _, None -> st
+
 (* Goes through the declarations of a file, a module type or the body of a functor
    twice:
 
@@ -2298,12 +2304,6 @@ and in_order include_ st = function
       st
 
 and module_ include_ decl st =
-  let misplaced_body body error =
-    ( Unknown,
-      Option.fold ~none:st
-        ~some:(fun span -> report (error span) st)
-        (span body) )
-  in
   match (Module_decl.ascription decl, Module_decl.form decl) with
   | ascription, Some (Module_with_body body) ->
       module_with_body include_ decl ~ascription body st
@@ -2316,8 +2316,13 @@ and module_ include_ decl st =
       | (Interface | Implementation | Module_type), None -> (Unknown, st))
   | ascription, Some (Functor_with_body { params; body }) -> (
       match (st.place, st.owner, awaited_definition decl st) with
-      | Module_type, _, _ -> misplaced_body body functor_body_in_module_type
-      | Interface, _, _ -> misplaced_body body functor_body_in_interface
+      | Module_type, _, _ ->
+          (Unknown, functor_defined_in_module_type decl body st)
+      | Interface, _, _ ->
+          ( Unknown,
+            Option.fold ~none:st
+              ~some:(fun span -> report (functor_body_in_interface span) st)
+              (span body) )
       | ( Implementation,
           (Parameter _ | Module _ | Module_type | Application _),
           _ ) ->

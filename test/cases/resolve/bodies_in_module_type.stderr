@@ -1,0 +1,30 @@
+error: module defined in a module type
+    ┌─ bodies_in_module_type.clm:4:14
+  3 │    module type Has {
+  4 │        module m {
+    │ ╭───────────────^
+  5 │ │          int x = 1;
+  6 │ │      }
+    │ ╰──────^ defined here
+  7 │    
+    = help: declare it by its module type, as `module m : S;`
+error: functor defined in a module type
+    ┌─ bodies_in_module_type.clm:8:26
+  7 │    
+  8 │        module f(elem : Any) {
+    │ ╭───────────────────────────^
+  9 │ │          int y = 2;
+ 10 │ │      }
+    │ ╰──────^ defined here
+ 11 │    
+    = help: declare it by its module type, as `module f(elem : S) : T;`
+error: functor defined in a module type
+    ┌─ bodies_in_module_type.clm:12:47
+ 11 │    
+ 12 │        module typed(elem : Any) : { int get(); } {
+    │ ╭────────────────────────────────────────────────^
+ 13 │ │          int get() { return 1; }
+ 14 │ │      }
+    │ ╰──────^ defined here
+ 15 │    
+    = help: declare it by its module type, as `module typed(elem : S) : T;`
