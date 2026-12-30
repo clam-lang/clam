@@ -240,22 +240,25 @@ module type S = sig
     Target.t ->
     Modules.t ->
     Symbol.Body_id.origin ->
-    declared:t ->
+    interface:t option ->
     included:t ->
     constant:Elaborate.constant ->
     Ast.file ->
     file * Source.Diagnostic.t list
-  (** [read target module_ origin ~declared ~included ~constant file] is the
+  (** [read target module_ origin ~interface ~included ~constant file] is the
       types of what [file] declares and includes, and what there is to report.
 
       - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
-      - [declared] is what the module's own interface gave, or [empty].
-      - [included] is what the modules that [file] includes gave.
+      - [interface] is what the module's own `.clmi` gave, or [None] if it has
+        none, or if [file] is the `.clmi`.
+      - [included] is what the modules that [file] includes gave. It can have
+        more modules in it: the time does not depend much on how many there are,
+        but for a [file] with an [interface].
       - [constant] is as for [Elaborate.create].
 
-      [declared] is a part of the result, with the types that it leaves abstract
-      defined:
+      What is in [interface] is a part of the result, with the types that it
+      leaves abstract defined:
 
       {v
       stack.clmi    type Stack;                     types: Stack -> Abstract
@@ -269,7 +272,7 @@ module type S = sig
                     }
       v}
 
-      The file must agree with [declared]. If `depth` returned a `bool` in
+      The file must agree with [interface]. If `depth` returned a `bool` in
       `stack.clm`, this would report
 
       {v error: `depth` redeclared with a different type v}

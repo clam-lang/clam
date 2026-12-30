@@ -337,7 +337,7 @@ and read_interface st ~including id path =
   let known_by_others = types_read st in
   let ( { Interface.own = types; included; externs; applications },
         type_diagnostics ) =
-    Interface.read target names (origin_of path) ~declared:Interface.empty
+    Interface.read target names (origin_of path) ~interface:None
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
   in
   let sources = extern_sources st ~interface:None ~own:externs parsed in
@@ -389,14 +389,10 @@ let read_implementation st id path ~(interface : interface option) : declared =
       ~interface:(Option.map (fun (i : interface) -> i.names) interface)
       ~include_ parsed.file
   in
-  let declared =
-    Option.fold ~none:Interface.empty
-      ~some:(fun (i : interface) -> i.types)
-      interface
-  in
   let known_by_others = types_read st in
   let { Interface.own; included; applications; externs }, type_diagnostics =
-    Interface.read target names Implementation ~declared
+    Interface.read target names Implementation
+      ~interface:(Option.map (fun (i : interface) -> i.types) interface)
       ~included:known_by_others ~constant:(Check.constant target) parsed.file
   in
   record_applications st path applications;

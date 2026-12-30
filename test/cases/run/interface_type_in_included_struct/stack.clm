@@ -1,0 +1,17 @@
+module log = #include "log";
+module int_ord = #include "int_ord";
+
+type Stack = struct { int depth; log::Entry*? entry; };
+type Buffer = int[4];
+type Shape = enum { ROUND, SQUARE };
+module s = int_ord;
+Stack the_stack = { 3, nullptr };
+
+Stack* make() { return &the_stack; }
+
+int depth(Stack* stack) {
+    Buffer buffer = { 1, 2, 3, 4 };
+    int key = 5;
+    log::Entry entry = { stack, &buffer, &key };
+    return stack.depth + log::first(&buffer) + *entry.key + entry.stack.depth;
+}

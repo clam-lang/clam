@@ -1,0 +1,9 @@
+module stack = #include "stack";
+
+type Entry = struct {
+    stack::Stack* stack;
+    stack::Buffer* buffer;
+    stack::s::Key* key;
+};
+void print(stack::Stack* stack);
+int first(stack::Buffer* buffer);
