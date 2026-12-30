@@ -412,14 +412,25 @@ let add_definition types names within decl =
       set types symbol (Defined (Ty.mutable_ (Abstract symbol)))
   | _ -> ()
 
-(* An abstract type of the module's own that nothing defines has been
-   reported. *)
+(* An abstract type of the module's own that nothing defines has been reported, and
+   so has a module that the interface declares, with the abstract types in it:
+
+     lib.clmi    module order : Ord;
+                 module s : Ord<Key = order::Key>;
+     lib.clm     module s = int_ord;                 `order` is missing, and `s`
+                                                     is not wrong *)
 let give_up_undefined types =
+  let undefined = Modules.pair_with types.module_ types.module_ in
+  let is_undefined symbol =
+    List.exists
+      (fun ({ declared; _ } : Modules.paired) -> declares declared symbol)
+      undefined
+  in
   types.progress <-
     types.progress
     |> Symbol.Map.mapi (fun symbol -> function
       | (Defined slot | Waiting (Given slot))
-        when stays_abstract symbol slot && declares types.module_ symbol ->
+        when stays_abstract symbol slot && is_undefined symbol ->
           Defined (Ty.mutable_ Error)
       | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
 

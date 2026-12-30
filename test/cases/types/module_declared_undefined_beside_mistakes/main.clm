@@ -1,0 +1,21 @@
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module has_inner = #include "has_inner";
+
+type T = int;
+type U = long;
+
+module outer = has_inner;
+module of_missing = long_ord;
+module of_inner = long_ord;
+module of_type = long_ord;
+module sealed : Ord = int_ord;
+
+int redeclared(int* key, T* t, int* u) { return 0; }
+
+int uses(missing::Key* key, U* u) {
+    int* wrong = u;
+    sealed::Key* hidden = wrong;
+    int unknown = nothing + missing::compare(*key, *key);
+    return missing::nope();
+}

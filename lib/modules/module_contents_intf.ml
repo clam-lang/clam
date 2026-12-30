@@ -85,7 +85,9 @@ module Representation = struct
     entities : entity entry Names.t;
     modules : module_ entry Names.t;
     undefined_modules : String.Set.t;
-        (** those that the interface declares by their module type *)
+        (** those that the interface declares by their module type. Once the
+            `.clm` is read, those that it does not define, or not rightly, which
+            is reported. *)
     module_types : t entry Names.t;
     tags : tag Names.t;
     unusable_macros : unusable_macro Names.t;

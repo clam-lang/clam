@@ -1,0 +1,6 @@
+error: missing definition of `order`, a module that the module's interface declares
+    = in main.clm
+error: missing definition of `outer`, a module that the module's interface declares
+    = in main.clm
+error: missing definition of `T`, a type that the module's interface declares
+    = in main.clm
