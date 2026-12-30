@@ -1,0 +1,6 @@
+error: the size of `Cell` is not known
+    ┌─ main.clm:6:18
+  6 │  extern void fill(s::Cell c);
+    │                   ^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Cell*`

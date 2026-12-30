@@ -1,0 +1,16 @@
+module lib = #include "lib";
+module h = #include "opaque.h";
+
+type Alias = lib::Buffer;
+
+extern void fill(lib::Buffer buffer);
+extern void on(lib::Callback call);
+extern lib::Count count(int before, Alias alias);
+extern void through(void(lib::Callback)* f, lib::Count()* g);
+extern void add(lib::Node* node);
+extern lib::Buffer(int)* make;
+extern void of_header(struct h::opaque value);
+
+extern void keep(lib::Callback* call, lib::Buffer* buffer, lib::Count** count);
+extern void fine(struct h::opaque* value, struct h::pair pair);
+extern lib::Buffer* shared;

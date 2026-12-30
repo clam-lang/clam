@@ -161,14 +161,6 @@ module Types = struct
       enums
       v} *)
 
-  type own_interface = {
-    declared : t;  (** what the `.clmi` gave *)
-    users : t;
-        (** what the `.clmi` and all files that can include it gave. They can
-            use an abstract type of it where its definition is not allowed. *)
-  }
-  (** The `.clmi` of a module, for reading its `.clm`. *)
-
   type file = {
     own : t;  (** what the file declares, and nothing of other modules *)
     included : t;
@@ -248,7 +240,7 @@ module type S = sig
     Target.t ->
     Modules.t ->
     Symbol.Body_id.origin ->
-    interface:own_interface option ->
+    interface:t option ->
     included:t ->
     constant:Elaborate.constant ->
     Ast.file ->
@@ -258,8 +250,8 @@ module type S = sig
 
       - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
-      - [interface] is the module's own `.clmi`, or [None] if it has none, or if
-        [file] is the `.clmi`.
+      - [interface] is what the module's own `.clmi` gave, or [None] if it has
+        none, or if [file] is the `.clmi`.
       - [included] is what the modules that [file] includes gave. It can have
         more modules in it: the time does not depend much on how many there are,
         but for a [file] with an [interface], which goes through them all.
@@ -294,20 +286,6 @@ module type S = sig
 
       stack.clm     module log = #include "log";
                     log::print(stack);                   void(Struct id* stack)
-      v}
-
-      A module that [file] does not include can use an abstract type where its
-      definition is not allowed, and only `users` of [interface] shows that. It
-      is reported in [file]:
-
-      {v
-      lib.clmi      module type M { type Buffer; }
-                    module s : M;
-      main.clm      extern void fill(lib::s::Buffer buffer);
-
-      lib.clm       module s = #include "impl";          Buffer is an int[4]
-
-      error: a C function cannot take or return an array by value
       v} *)
 
   val not_a_type : Source.Span.t -> Source.Diagnostic.t

@@ -1,7 +1,7 @@
-error: a C function cannot take or return an array by value
-    ┌─ lib.clm:1:12
-  1 │  module s = #include "impl";
-    │             ^^^^^^^^^^^^^^^ has type `int[4]`
-    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
-    = help: use a pointer: `int[4]*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:3:18
+  3 │  extern void fill(lib::s::Buffer buffer);
+    │                   ^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Buffer*`
 exit status 2

@@ -1,0 +1,4 @@
+module type Has { type Cell; }
+
+module s : Has;
+module t : Has;

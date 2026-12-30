@@ -1,0 +1,7 @@
+type Callback = int(int[4])*;
+
+int first(int[4] all) { return all[0]; }
+
+Callback the_callback = first;
+
+Callback* callback() { return &the_callback; }

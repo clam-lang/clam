@@ -97,29 +97,6 @@ let type_differs name span ~earlier ~later =
     ~label:(Format.asprintf "previously declared as `%s`" earlier)
     (Format.asprintf "`%s` redeclared with a different type" name)
 
-let by_value_notes ty : Diagnostic.note list =
-  [
-    Note
-      (Format.asprintf
-         "C turns an array parameter into a pointer to its first element, but \
-          `%a` in Clam is the whole array, passed by value"
-         Ty.pp ty);
-    Help (Format.asprintf "use a pointer: `%a*`" Ty.pp ty);
-  ]
-
-let array_in_c span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes:(by_value_notes ty)
-    "a C function cannot take or return an array by value"
-
-let array_in_callback span ty =
-  Diagnostic.error span
-    ~label:
-      (Format.asprintf "a function type in this takes or returns `%a`" Ty.pp ty)
-    ~notes:(by_value_notes ty)
-    "a function type shared with C cannot take or return an array by value"
-
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
 
@@ -573,36 +550,24 @@ let define_waiting types =
     | Waiting _ -> ignore (settled types symbol)
     | Being_defined | Defined _ -> ())
 
-(* Whether a C function, or a function type shared with C, takes or returns an
-   abstract type by value. *)
-let passes_to_c structs symbol value =
-  let passed =
-    match value with
-    | { linkage = C_symbol; kind = Function signature } ->
-        Ty.passed_in structs (Function signature)
-    | { linkage = C_symbol; kind = Variable { ty; _ } } ->
-        Ty.passed_in structs ty
-    | { linkage = Native | C_header _; _ }
-    | { kind = Constant _ | Expression _; _ } ->
-        []
+(* What [value] shares with C. *)
+let shared_with_c = function
+  | { linkage = C_symbol; kind = Function signature } ->
+      Some (Ty.Function signature)
+  | { linkage = C_symbol; kind = Variable { ty; _ } } -> Some ty
+  | { linkage = Native | C_header _; _ }
+  | { kind = Constant _ | Expression _; _ } ->
+      None
+
+(* Why the definition of [ty] in the `.clm` is looked at. *)
+let passed_in_interface declaration ty =
+  let path symbol =
+    Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
+    |> String.concat "::"
   in
-  List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
-
-(* Reports an abstract type of the interface that this file defines at [span] as an
-   array, if a C function takes or returns it by value, of the interface or of
-   another file that uses it:
-
-     buffer.clmi    type Buffer;
-                    extern void fill(Buffer buffer);
-     buffer.clm     type Buffer = int[4];                 error: C passes none
-
-   The interface alone does not show that `Buffer` is an array. *)
-let check_passed_to_c types users (symbol, span) =
-  let is_passed _ = passes_to_c users.structs symbol in
-  match (settled types symbol).ty with
-  | Array _ as ty when Symbol.Map.exists is_passed users.values ->
-      Diagnostics.report types.diagnostics (array_in_c span ty)
-  | _ -> ()
+  Format.asprintf "`%s` in `%s.clmi` passes `%s` to C" (path declaration)
+    (Symbol.Module_id.name (Symbol.module_id declaration))
+    (path ty)
 
 (* The types that the declarations of this file define, each with its place. *)
 let defined_types types =
@@ -626,9 +591,11 @@ type state = {
   diagnostics : Diagnostics.t;
   elaborate : Elaborate.t;
   values : value Symbol.Map.t ref;  (** of the whole file *)
-  mutable shared : (Source.Span.t * Ty.t) list;
-      (** the types written in `extern` declarations, to be checked when the
-          members of every struct are known *)
+  is_defined_later : Symbol.t -> bool;
+      (** whether an abstract type is one that only the `.clm` of this `.clmi`
+          defines *)
+  mutable shared : Passed_to_c.t list;
+      (** the types written in `extern` declarations, in reverse *)
   mutable externs : (Symbol.t * Source.Span.t) list;
 }
 
@@ -695,47 +662,30 @@ let linkage st ~extern =
       C_symbol
   | true, Functor _ | false, _ -> Native
 
-(* C passes no array by value. *)
-let passed_to_c st node : Ty.t -> Ty.t = function
-  | Array _ as ty ->
-      Diagnostics.report_at st.diagnostics (span node) (fun span ->
-          array_in_c span ty);
-      Error
-  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
-    | Slice _ | Error ) as ty ->
-      ty
+(* An abstract type is known where it is defined. So what a `.clmi` passes of its
+   own is checked in the `.clm`, and what a module type does in the module that it
+   is given to. *)
+let has_unknown_size st ty =
+  match (Elaborate.owner st.elaborate, Ty.abstract ty) with
+  | (Module _ | Module_type | Parameter _ | Functor _ | Application _), _ ->
+      None
+  | File, Some symbol when st.is_defined_later symbol -> None
+  | File, (Some _ | None) -> Elaborate.incomplete st.elaborate ty
 
-let share st linkage node ty =
+let share st linkage node ty use =
   match (linkage, Option.bind node span) with
-  | C_symbol, Some span -> st.shared <- (span, ty) :: st.shared
+  | C_symbol, Some at ->
+      let incomplete = has_unknown_size st in
+      st.shared <- { at; ty; use; incomplete; passed_by = None } :: st.shared
   | C_symbol, None | (Native | C_header _), _ -> ()
-
-let check_shared st =
-  let structs = Elaborate.structs st.elaborate in
-  let rejected span : Ty.t -> Diagnostic.t option = function
-    | Array _ as ty -> Some (array_in_callback span ty)
-    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
-    | Slice _ | Error ->
-        None
-  in
-  let check (span, ty) =
-    Ty.passed_in structs ty
-    |> List.find_map (rejected span)
-    |> Option.iter (report st)
-  in
-  List.rev st.shared |> List.iter check
 
 let function_ st decl =
   report_all st (Annotation.attributes (Fn_decl.attributes decl));
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
   let linkage = linkage st ~extern:(Fn_decl.is_extern decl) in
   let passed node ty =
-    share st linkage node ty;
-    match (linkage, node) with
-    | C_symbol, Some node -> passed_to_c st node ty
-    | C_symbol, None | (Native | C_header _), _ -> ty
+    share st linkage node ty By_value;
+    ty
   in
   let param p = Elaborate.param st.elaborate p |> passed (Param.ty p) in
   let result =
@@ -763,7 +713,7 @@ let variables st decl =
     slot.ty
   in
   match List.map variable typed with
-  | ty :: _ -> share st linkage (Var_decl.ty decl) ty
+  | ty :: _ -> share st linkage (Var_decl.ty decl) ty Variable
   | [] -> ()
 
 (* One that is declared twice has been reported, and the first counts. *)
@@ -1481,8 +1431,7 @@ let declared_modules module_ decls =
     match Modules.written_module_with_type decl module_ with
     | Some (Declared { result; _ }) ->
         Modules.pair_with result result
-        |> List.filter_map (fun ({ declared; _ } : Modules.paired) ->
-            Modules.instance_id declared)
+        |> List.map (fun ({ declared; _ } : Modules.paired) -> declared)
     | Some (Ascribed _ | Named_parameter _) | None -> []
   in
   List.concat_map
@@ -1493,6 +1442,22 @@ let declared_modules module_ decls =
       | Decl_error _ ->
           [])
     decls
+
+(* Whether [decls], of a `.clmi`, leave it to the `.clm` to say what an abstract
+   type is. Those of a `module s : Has = impl;` stay hidden in the `.clm` too. *)
+let is_defined_in_implementation module_ decls =
+  let in_modules =
+    declared_modules module_ decls
+    |> List.concat_map Modules.entities
+    |> List.map (fun ({ symbol; _ } : Modules.entity) -> symbol)
+    |> Symbol.Set.of_list
+  in
+  fun symbol ->
+    match Symbol.owner symbol with
+    | File ->
+        Symbol.Module_id.equal (Symbol.module_id symbol) (Modules.id module_)
+    | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
+        Symbol.Set.mem symbol in_modules
 
 let declares_functor module_ decls =
   let is_without_body ({ body; _ } : Modules.functor_) = Option.is_none body in
@@ -1554,8 +1519,8 @@ let applications_in ({ realized; _ } : t) ~defined_as = function
        |
      finish                    the members of the structs that these need
        |
-     check_shared              arrays in what is shared with C, which can be in
-       |                       a member
+     Passed_to_c.check         what C cannot pass in what is shared with it,
+       |                       which can be in a member
      match_all                 each `module m : S = a;` is compared with `a`
        |
      applied                   each argument of a functor is compared with the
@@ -1571,11 +1536,7 @@ let applications_in ({ realized; _ } : t) ~defined_as = function
    of modules. Only one that has seen the `.clmi` of this module can have something
    of it. So without an interface, [included] is taken as it is. *)
 let read target module_ origin ~interface ~included ~constant file =
-  let declared =
-    Option.fold ~none:empty
-      ~some:(fun ({ declared; _ } : own_interface) -> declared)
-      interface
-  in
+  let declared = Option.value interface ~default:empty in
   let diagnostics = Diagnostics.create () in
   let values = ref Symbol.Map.empty in
   let decls = File.decls file in
@@ -1675,14 +1636,34 @@ let read target module_ origin ~interface ~included ~constant file =
   let included =
     match interface with
     | None -> included
-    | Some { users; _ } ->
-        List.iter
-          (check_passed_to_c types users)
-          (defined_types types decls @ of_modules);
-        substitute_all real included
+    | Some _ -> substitute_all real included
+  in
+  let defined_for_c =
+    let passed =
+      Symbol.Map.bindings declared.values
+      |> List.filter_map (fun (symbol, value) ->
+          shared_with_c value |> Option.map (fun ty -> (symbol, ty)))
+      |> Passed_to_c.abstract_types known.structs
+    in
+    defined_types types decls @ of_modules
+    |> List.filter_map (fun (symbol, at) ->
+        Symbol.Map.find_opt symbol passed
+        |> Option.map (fun declaration : Passed_to_c.t ->
+            {
+              at;
+              ty = (settled types symbol).ty;
+              use = By_value;
+              incomplete = Elaborate.incomplete elaborate;
+              passed_by = Some (passed_in_interface declaration symbol);
+            }))
   in
   let inherited = Symbol.Map.map (Value.substitute real) declared.values in
   values := Symbol.Map.union (fun _ value _ -> Some value) inherited !values;
+  let is_defined_later =
+    match origin with
+    | Interface -> is_defined_in_implementation module_ decls
+    | Implementation -> fun _ -> false
+  in
   let states =
     List.map
       (fun { names; elaborate; decls } ->
@@ -1692,6 +1673,7 @@ let read target module_ origin ~interface ~included ~constant file =
             diagnostics;
             elaborate;
             values;
+            is_defined_later;
             shared = [];
             externs = [];
           }
@@ -1735,7 +1717,9 @@ let read target module_ origin ~interface ~included ~constant file =
   in
   List.map given_bodies parts |> List.iter add_values;
   Elaborate.finish elaborate;
-  List.iter check_shared states;
+  defined_for_c @ List.concat_map (fun st -> List.rev st.shared) states
+  |> Passed_to_c.check (Elaborate.structs elaborate)
+  |> Diagnostics.report_all diagnostics;
   let names =
     let known = known () and incomplete = Elaborate.incomplete elaborate in
     defined_functors
@@ -1756,6 +1740,7 @@ let read target module_ origin ~interface ~included ~constant file =
     match origin with
     | Interface ->
         declared_modules module_ decls
+        |> List.filter_map Modules.instance_id
         |> List.map (fun instance -> (instance, None))
         |> List.to_seq |> Symbol.Instance_id.Map.of_seq
     | Implementation ->

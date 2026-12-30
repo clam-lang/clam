@@ -347,8 +347,6 @@ Only a module that has seen `stack.clmi` can have something of `stack`. So for a
 
 The `.clm` of a module that has a `.clmi` does go through what it is given. So the driver gives it less: what it includes, what those include, and so on (`types_reached_from` in `driver.ml`). It can name nothing else. This matters when `Mono` asks for the `.clm` of many modules, each of which reaches only a few.
 
-One check needs the others too. A module that `lib.clm` has never heard of can declare a C function that takes a type of `lib.clmi` by value, and `lib.clm` defines that type as an array. So `read` also gets the types of all files that were read, as the `users` of the interface, and looks through them when the type is an array.
-
 ### So is a module that the interface only declares
 
 ```c
@@ -427,8 +425,8 @@ error: the size of `Key` is not known
 
 Clam does, so what is shared with C needs a check. It comes in two steps:
 
-1. An array that an `extern` function takes or returns is rejected when the function is read.
-2. When the members of every struct are known, so is one in any function type that `Ty.passed_in` finds in the type of an `extern` declaration.
+1. While the declarations are read, the type of each parameter, result and variable of an `extern` declaration is noted (`share`).
+2. When the members of every struct are known, [`Passed_to_c`](../../lib/interface/passed_to_c.mli) looks at each: at the type itself if a function takes or returns it, and at what the function types in it take and return.
 
 ```c
 extern int first(int[4] xs);
@@ -437,19 +435,49 @@ extern void install(Handler* handler);
 ```
 
 ```
-error: a C function cannot take or return an array by value
+error: C cannot take or return an array by value
     ┌─ main.clm:1:18
   1 │  extern int first(int[4] xs);
     │                   ^^^^^^ has type `int[4]`
     = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
     = help: use a pointer: `int[4]*`
-error: a function type shared with C cannot take or return an array by value
+error: C cannot take or return an array by value
     ┌─ main.clm:3:21
   3 │  extern void install(Handler* handler);
     │                      ^^^^^^^^ a function type in this takes or returns `int[4]`
     = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
     = help: use a pointer: `int[4]*`
 ```
+
+A type that is hidden here is rejected in the same places, with the error that every other use by value gets (`Elaborate.incomplete`). There are two exceptions, where another file knows the type (`has_unknown_size`):
+
+| where the `extern` is | which hidden types it can take | who checks it |
+|---|---|---|
+| `lib.clmi` | those that `lib.clm` defines, also as `module s = impl;` for a `module s : Has;` | `lib.clm`, at the definition (`defined_for_c`) |
+| a module type | all | the module that is given the module type, at its own `extern` |
+
+```c
+// lib.clmi
+type Buffer;
+extern void fill(Buffer buffer);
+```
+
+```c
+// lib.clm
+type Buffer = int[4];
+```
+
+```
+error: C cannot take or return an array by value
+    ┌─ lib.clm:1:15
+  1 │  type Buffer = int[4];
+    │                ^^^^^^ has type `int[4]`
+    = note: `fill` in `lib.clmi` passes `Buffer` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+```
+
+So `lib.clm` is never wrong because of a module that it has not heard of: `extern void fill(lib::Buffer buffer);` in `main.clm` is an error there, whatever a `Buffer` is.
 
 ### Two declarations of one C symbol are compared where they meet
 

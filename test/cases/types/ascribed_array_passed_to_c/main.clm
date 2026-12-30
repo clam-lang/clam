@@ -1,0 +1,6 @@
+module type Has { type Cell; }
+
+module impl = #include "impl";
+module s : Has = impl;
+
+extern void fill(s::Cell c);

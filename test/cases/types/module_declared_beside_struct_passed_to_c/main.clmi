@@ -1,0 +1,7 @@
+module point = #include "point";
+
+module type Has { type Buffer; }
+
+module s : Has;
+
+extern void move(point::Point point);

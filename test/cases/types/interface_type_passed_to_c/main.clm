@@ -1,0 +1,13 @@
+type Buffer = int[4];
+type Callback = void(int[4])*;
+type Hidden = other::Hidden;
+type Handle = int[4];
+type Count = int;
+type Element = int[2];
+
+module s = other;
+
+extern void fill(Buffer buffer);
+extern void second(Count count, Handle* handle);
+
+int main() { return 0; }

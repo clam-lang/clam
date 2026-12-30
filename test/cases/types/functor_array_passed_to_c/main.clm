@@ -1,0 +1,10 @@
+module type Has { type Cell; }
+
+module cell(e : Has) : Has {
+    type Cell = int[4];
+}
+
+module other = #include "other";
+module a = cell(other);
+
+extern void fill(a::Cell c);

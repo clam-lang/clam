@@ -435,9 +435,8 @@ let read_implementation st id path ~(interface : interface option) : declared =
   let own_interface, known_by_others =
     match interface with
     | None -> (None, types_read st)
-    | Some ({ types = declared; _ } : interface) ->
-        ( Some { Interface.declared; users = types_read st },
-          types_reached_from st (id :: module_ids includes) )
+    | Some ({ types; _ } : interface) ->
+        (Some types, types_reached_from st (id :: module_ids includes))
   in
   let { Interface.own; included; applications; externs }, type_diagnostics =
     Interface.read target names Implementation ~interface:own_interface

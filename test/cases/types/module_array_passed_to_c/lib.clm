@@ -1,0 +1,2 @@
+module s = #include "impl";
+module t = #include "other";

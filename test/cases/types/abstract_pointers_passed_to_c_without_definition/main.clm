@@ -1,0 +1,13 @@
+module broken = #include "broken";
+module missing = #include "missing";
+
+type Node = struct { broken::T*? item; missing::T*? other; Node*? next; };
+
+extern void broken_item(broken::T* item);
+extern void missing_item(missing::T* item);
+extern void node(Node node, broken::T** item, missing::T*?* other);
+
+int main() {
+    missing_item(missing::make()!);
+    return 0;
+}
