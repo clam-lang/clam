@@ -1,0 +1,16 @@
+// `order` cannot be the parameter. That is reported once, and not again where a
+// type in `order` is used. With a module type of its own, `order` has a `T` that
+// is not the one of `elem`.
+module type Inner { type T; }
+
+module type Holds { module deep : Inner; }
+
+module aliased(elem : Holds, other : { module order = elem; }) {
+    elem::deep::T* same(other::order::deep::T* t) { return t; }
+}
+
+module own(elem : Holds, other : { module order : Holds; }) {
+    elem::deep::T* same(other::order::deep::T* t) { return t; }
+}
+
+int main() { return 0; }
