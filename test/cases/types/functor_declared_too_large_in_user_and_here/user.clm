@@ -1,0 +1,3 @@
+module main = #include "main";
+module arrays = #include "arrays";
+module a = main::cell(arrays);

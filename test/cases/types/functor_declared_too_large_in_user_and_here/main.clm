@@ -1,0 +1,15 @@
+module arrays = #include "arrays";
+module user = #include "user";
+
+module cell(e : Any) {
+    type Inner = struct { e::Key[4000000000]*? all; };
+    type Cell = struct { Inner* inner; };
+    Inner the_inner = {};
+    Cell the_only = { &the_inner };
+
+    Cell* only() { return &the_only; }
+}
+
+module mine = cell(arrays);
+
+user::a::Cell* theirs() { return user::a::only(); }

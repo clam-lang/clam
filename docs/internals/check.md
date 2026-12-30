@@ -727,7 +727,7 @@ The body also inherits types that name something of `elem`, and there they need 
 
 An application then puts the type of its argument for `e::T`, as for any other type in the body. The other way was to keep the struct of `elem` in the body. Then `cell(int_key)` would have one member type in `coll.clm` and another in `user.clm`, though it is one type.
 
-The struct of `user::a` is made in `coll.clm` only to know its members. If it is too large, that is an error of `user.clm`, at its application (`Elaborate.checked_in`).
+The struct of `user::a` is made in `coll.clm` only to know its members. If it is too large, that is an error of `user.clm`, at its application (`Elaborate.checked_in`). If `coll.clm` has an application to the same arguments, as `b` is, it is an error there too.
 
 ### An argument is compared with its parameter
 

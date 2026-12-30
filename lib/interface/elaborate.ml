@@ -52,6 +52,8 @@ type t = {
 and store = {
   mutable waiting : waiting list;
   mutable instances : instance Body_id.Map.t;  (** that are not made yet *)
+  mutable left_to_others : Body_id.Set.t;
+      (** the instances that only [Another_file] has asked for so far *)
   mutable arrays : array list;
       (** whose size is not checked yet, as an element can be waiting *)
   mutable reported : made_array list;
@@ -85,6 +87,7 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
       {
         waiting = [];
         instances = Body_id.Map.empty;
+        left_to_others = Body_id.Set.empty;
         arrays = [];
         reported = [];
         structs;
@@ -1081,14 +1084,35 @@ let rec elaborate_waiting t done_ =
       elaborate_waiting t (define_instance t id instance :: done_)
   | [], None -> done_
 
+(* This file and one that it includes can apply a functor to the same argument:
+
+     user.clm    module a = main::cell(arrays);
+     main.clm    module user = #include "user";
+                 module b = cell(arrays);
+
+   Then both ask for the same instance, in any order. It is made again if this
+   file is the second, so that its size is checked here, and with this file's
+   [substitution] so is that of each instance in it. *)
 let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
-  let { structs; enums; instances; _ } = t.store in
+  let { structs; enums; instances; left_to_others; _ } = t.store in
+  let ask left_to_others =
+    t.store.left_to_others <- left_to_others;
+    t.store.instances <-
+      Body_id.Map.add id { of_; substitution; used_at; sizes } instances
+  in
   match Body_id.Map.find_opt of_ enums with
   | Some enumerators -> t.store.enums <- Body_id.Map.add id enumerators enums
-  | None ->
-      if not (Body_id.Map.mem id structs || Body_id.Map.mem id instances) then
-        t.store.instances <-
-          Body_id.Map.add id { of_; substitution; used_at; sizes } instances
+  | None -> (
+      let is_known =
+        Body_id.Map.mem id structs || Body_id.Map.mem id instances
+      in
+      match sizes with
+      | This_file when Body_id.Set.mem id left_to_others ->
+          ask (Body_id.Set.remove id left_to_others)
+      | This_file when not is_known -> ask left_to_others
+      | Another_file when not is_known ->
+          ask (Body_id.Set.add id left_to_others)
+      | This_file | Another_file -> ())
 
 let pp_qualified ppf ty = Ty.pp_qualified ppf (Ty.mutable_ ty)
 
@@ -1166,7 +1190,15 @@ let check_sizes t bodies =
      check_sizes          each body and array has a size now, and it can be
                           worked out as none is without an end *)
 let finish t =
-  elaborate_waiting t [] |> List.rev
+  let was_made_again { id; origin; _ } =
+    match origin with
+    | Instance_of { sizes = Another_file; _ } ->
+        not (Body_id.Set.mem id t.store.left_to_others)
+    | Instance_of { sizes = This_file; _ } | Written_body -> false
+  in
+  let made = elaborate_waiting t [] in
+  List.rev made
+  |> List.filter (Fun.negate was_made_again)
   |> List.map (fun ({ id; declared; _ } as defined) ->
       let members = List.map (without_itself t id) declared in
       let body =
