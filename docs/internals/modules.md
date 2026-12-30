@@ -808,6 +808,41 @@ error: expected a module, found the functor `cell`
     = note: `cell` makes a module when it is applied to its arguments
 ```
 
+## A functor that another one defines applies it to its parameters
+
+```c
+// lib.clmi
+module type Any { type Key; }
+module keep(elem : Any) : Any<Key = elem::Key>;
+```
+```c
+// impl.clm
+module type Any { type Key; }
+module keep(e : Any) { type Key = e::Key; }
+```
+```c
+// lib.clm
+module impl = #include "impl";
+module keep = impl::keep;
+```
+
+`define_by_another` treats the last line as this, which could not be written, as `lib.clm` has no name for what is made:
+
+```
+module keep(elem : Any) {
+    module made = impl::keep(elem);      the `application` of a `defined_by_another`
+    type Key = made::Key;                `keep::Key` stands for it
+}
+```
+
+- The parameters are compared first, each with those before it in the place of its own (`compare_parameter`). Here `elem` is an argument that is right for `e`. This is what a definition with a body does as well.
+- `impl::keep(elem)` is made as any application is. It has the owner that the body of `keep` has, and `Interface` compares it with what the `.clmi` declares.
+- `defined_by_others` keeps it, by the functor that it defines. Every later phase has an application in the body of `lib::keep` to work with, and `Mono` needs no other rule.
+- In `lib.clm`, the name `keep` is bound to `impl::keep` from here on. A type of `lib::keep(int_ord)` that comes from a file which was included is found through the application (`Defined_functors`).
+- A functor that is defined as itself in one file is found by `is_defined_as`. `Mono` finds a circle through several files, with that of applications.
+
+The alternative was a table from one functor to another, with the names of the parameters and of the results on both sides. `Mono` would have had to follow it wherever it looks at a functor.
+
 ## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.
@@ -831,7 +866,7 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
 
-`module max = impl::max;` for a functor that the `.clmi` declares is reported here. An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
+An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
 
 ## Where to look
 
@@ -842,6 +877,6 @@ What is still to come ([architecture.md](architecture.md), "Order of work") is r
 5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
-8. `functor_` in `modules.ml`: the scopes of a functor, with `functor_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares.
+8. `functor_` in `modules.ml`: the scopes of a functor, with `functor_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares, and `define_by_another` is for one that another functor defines.
 9. `apply_functor` there, and `apply` in `instance.mli`: what an application makes.
 10. `include_` in `lib/driver/driver.ml`: how the files are found.

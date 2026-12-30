@@ -478,6 +478,23 @@ val defined_as_itself : string -> Source.Span.t -> Diagnostic.t
     error: module `s` is defined as itself
     v} *)
 
+val functor_defined_as_itself : string -> Source.Span.t -> Diagnostic.t
+(** [functor_defined_as_itself name span] is for the functor [name], which the
+    `.clmi` declares and the `.clm` defines at [span] as what it is itself. With
+    `module lib = #include "lib";` in `a.clm`:
+
+    {v
+    // lib.clmi
+    module type Any { type Key; }
+    module f(elem : Any) : Any<Key = elem::Key>;
+
+    // lib.clm
+    module a = #include "a";
+    module f = a::lib::f;
+
+    error: functor `f` is defined as itself
+    v} *)
+
 val functor_not_applied : string -> Source.Span.t -> Diagnostic.t
 (** [functor_not_applied name span] is for the functor [name] at [span], where a
     module is needed.

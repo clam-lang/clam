@@ -709,11 +709,10 @@ let headers_by_application applications made =
 
 (* An error about the code of a functor is at the application in the file. If the
    body of another functor applies this one, the reader has to know of that. *)
-let with_functors_between ({ application_id; applied_in; _ } : Mono.made)
+let with_functors_between ({ application_id; applied_by; _ } : Mono.made)
     (diagnostic : Source.Diagnostic.t) =
   let steps =
-    List.rev (application_id.functor_ :: applied_in)
-    |> Modules.Functor_steps.between
+    Modules.Functor_steps.to_functor application_id.functor_ applied_by
     |> List.map Modules.Functor_steps.note
   in
   { diagnostic with notes = diagnostic.notes @ steps }
@@ -810,11 +809,10 @@ let not_monomorphised st ({ parsed; types; _ } : resolved) : Mono.error -> unit
   | Applied_in_own_body { at; circle } ->
       add_diagnostics st parsed
         [
-          (let { at; in_body_of; _ } : Interface.application =
+          (let { at; applied_by; _ } : Interface.application =
              Symbol.Instance_id.Map.find at applications
            in
-           Modules.Applied_in_own_body.through_others circle
-             ~applied_in:in_body_of at);
+           Modules.Applied_in_own_body.through_others circle ~applied_by at);
         ]
   | Not_available _ when has_errors st -> ()
   | Not_available id ->
@@ -1037,7 +1035,7 @@ let check_sizes_of_program st parsed ~known_abstract_types program =
                {
                  written = instance_id;
                  application_id;
-                 applied_in = [];
+                 applied_by = [];
                  instance;
                }
              in

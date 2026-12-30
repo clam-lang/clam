@@ -1,0 +1,8 @@
+module between = #include "between";
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module max = between::max;
+module nearest = impl::nearest;
+module own = max(int_ord);
+
+int in_lib() { return own::max(1, 2) + own::uses(); }

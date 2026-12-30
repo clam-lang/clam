@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+
+module max(elem : sigs::Ord) : sigs::MaxOf<Key = elem::Key>;
+module again = max;
+module nearest(
+    elem : sigs::Ord,
+    metric : elem::Near,
+    key : sigs::KeyOf<Key = elem::Key>
+) : sigs::NearOf<Key = elem::Key>;
+int in_lib();

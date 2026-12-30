@@ -38,14 +38,15 @@ val by_functor_inside :
     v} *)
 
 val through_others :
-  Symbol.Application.functor_ list ->
-  applied_in:Symbol.Application.functor_ option ->
+  Symbol.Application.step list ->
+  applied_by:Symbol.Application.user option ->
   Source.Span.t ->
   Source.Diagnostic.t
-(** [through_others circle ~applied_in span] is for the first functor of
-    [circle], where each applies the next one, and the last one is the first
-    again. [span] is the application in the file that leads there, and
-    [applied_in] is the functor whose body that is in, if it is in one.
+(** [through_others circle ~applied_by span] is for the functor that the first
+    step of [circle] starts from, where each step starts from what the one
+    before it applies, and the last one applies the first functor. [span] is the
+    application in the file that leads there, and [applied_by] is the functor
+    that this one is a part of, if it is in one.
 
     {v
     // one.clm
@@ -59,4 +60,14 @@ val through_others :
         module f(elem : Any) { module inside = two::g(elem); }
                                                ^^^^^^^^^^^^ this leads back to `one::f`
       = note: `two::g` applies `one::f`
+    v}
+
+    If `one.clmi` and `two.clmi` declare the two, and each `.clm` defines its
+    own as the other one, there is no body:
+
+    {v
+    error: functor `f` is defined as itself
+        module f = two::g;
+                   ^^^^^^ this leads back to `one::f`
+      = note: `two::g` is defined as `one::f`
     v} *)

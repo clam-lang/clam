@@ -43,7 +43,7 @@ type error =
   | Not_available of Symbol.Module_id.t
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
-      circle : Symbol.Application.functor_ list;
+      circle : Symbol.Application.step list;
     }
 
 exception Failed of error

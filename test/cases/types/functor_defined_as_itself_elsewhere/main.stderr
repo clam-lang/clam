@@ -1,0 +1,5 @@
+error: functor `f` is defined as itself
+    ┌─ main.clm:2:12
+  2 │  module f = other::g;
+    │             ^^^^^^^^ this leads back to `main::f`
+    = note: `other::g` is defined as `main::f`

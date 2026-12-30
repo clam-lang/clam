@@ -126,19 +126,20 @@ type error = Lookup.error =
       *)
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
-      circle : Symbol.Application.functor_ list;
+      circle : Symbol.Application.step list;
     }
-      (** Each functor of [circle] has an application of the next one in its
-          body, and the last one is the first again. [at] is the module that an
-          application in the file makes, the one that leads there. *)
+      (** Each step of [circle] starts from the functor that the one before it
+          applies, and the last one applies the first functor. [at] is the
+          module that an application in the file makes, the one that leads
+          there. *)
 
 type made = {
   written : Symbol.Instance_id.t;
       (** the module of the application in the file that led to this one *)
   application_id : Symbol.Application.t;
-  applied_in : Symbol.Application.functor_ list;
-      (** The functors whose bodies led to it, the innermost first. It is [[]]
-          for the application in the file itself. *)
+  applied_by : Symbol.Application.user list;
+      (** The functors that led to it, the innermost first. It is [[]] for the
+          application in the file itself. *)
   instance : Instance.t;
 }
 (** The code of one application:
@@ -147,9 +148,9 @@ type made = {
     module map(elem : Ord) { module keys = sorted(elem); }
     module a = map(int_ord);
 
-    written    application_id     applied_in
+    written    application_id     applied_by
     a          map(int_ord)       []
-    a          sorted(int_ord)    [map]
+    a          sorted(int_ord)    [Body_of map]
     v} *)
 
 type monomorphised = {

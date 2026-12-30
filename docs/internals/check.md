@@ -815,6 +815,8 @@ An application then puts the type of its argument for `e::T`, as for any other t
 
 The struct of `user::a` is made in `coll.clm` only to know its members. If it is too large, that is an error of `user.clm`, at its application (`Elaborate.checked_in`). If `coll.clm` has an application to the same arguments, as `b` is, it is an error there too.
 
+If the `.clm` defines the functor as another one, `module max = impl::max;`, then what `impl::max` makes of the parameters is compared with the interface in the place of a body (`defined_by_another`).
+
 ### An argument is compared with its parameter
 
 `Matching.arguments` does this in order, as the module type of a parameter can use those before it. In `module two(a : Ord, b : Ord<Key = a::Key>)`, the `Key` of `b` has to be an `int` once `a` is `int_ord`:

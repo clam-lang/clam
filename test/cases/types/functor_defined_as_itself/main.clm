@@ -1,0 +1,4 @@
+module other = #include "other";
+module itself = other::main::itself;
+module f = other::main::g;
+module g = other::main::f;

@@ -18,6 +18,12 @@ and t = { functor_ : functor_; arguments : argument list }
 and argument = { identity : identity; inside : segment list }
 and segment = Name of string | Applied of t
 
+type user = Body_of of functor_ | Definition_of of functor_
+type step = { user : user; applies : functor_ }
+
+let functor_of_user = function
+  | Body_of functor_ | Definition_of functor_ -> functor_
+
 let compare_functors a b =
   match Module_id.compare a.module_id b.module_id with
   | 0 -> (

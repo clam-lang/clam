@@ -1,4 +1,0 @@
-error: another functor as the definition of one in the interface is not implemented yet
-    ┌─ main.clm:2:1
-  2 │  module max = impl::max;
-    │  ^^^^^^^^^^^^^^^^^^^^^^^ 

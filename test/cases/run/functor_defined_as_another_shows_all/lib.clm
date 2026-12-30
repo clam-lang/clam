@@ -1,0 +1,23 @@
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module user = #include "user";
+module set = impl::set;
+module mine = set(int_ord);
+module direct = impl::set(int_ord);
+module index = user::index(int_ord);
+
+direct::Set* same(mine::Set* set) { return set; }
+
+// `lib::set` in `user` is `impl::set` here, so all four have one `Set`.
+int inside() {
+    mine::Set* theirs = user::theirs::only();
+    direct::Set* keys = index::keys::only();
+    theirs.count += 100;
+    keys.count += 200;
+    mine::add(mine::only(), 1);
+    return mine::more()
+        + same(mine::only()).count
+        + user::theirs::only().count
+        + index::keys::only().count
+        + direct::more();
+}

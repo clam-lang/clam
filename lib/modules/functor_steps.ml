@@ -1,15 +1,18 @@
-type step = {
-  functor_ : Symbol.Application.functor_;
-  applies : Symbol.Application.functor_;
-}
-
-let rec between = function
-  | functor_ :: (applies :: _ as rest) -> { functor_; applies } :: between rest
-  | [ _ ] | [] -> []
-
 let text ({ module_id; _ } as functor_ : Symbol.Application.functor_) =
   Symbol.Module_id.name module_id :: Symbol.Application.path functor_
   |> String.concat "::"
 
-let note { functor_; applies } : Source.Diagnostic.note =
-  Note (Format.asprintf "`%s` applies `%s`" (text functor_) (text applies))
+let note ({ user; applies } : Symbol.Application.step) : Source.Diagnostic.note
+    =
+  let does, functor_ =
+    match user with
+    | Body_of functor_ -> ("applies", functor_)
+    | Definition_of functor_ -> ("is defined as", functor_)
+  in
+  Note (Format.asprintf "`%s` %s `%s`" (text functor_) does (text applies))
+
+let rec to_functor functor_ = function
+  | [] -> []
+  | user :: outer ->
+      to_functor (Symbol.Application.functor_of_user user) outer
+      @ [ { Symbol.Application.user; applies = functor_ } ]

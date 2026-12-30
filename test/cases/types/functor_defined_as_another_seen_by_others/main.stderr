@@ -1,0 +1,10 @@
+error: cannot find `more` in module `theirs`
+    ┌─ main.clm:5:30
+  5 │  int there() { return theirs::more() + theirs::only().count; }
+    │                               ^^^^ not found in `theirs`
+error: the size of `Set` is not known
+    ┌─ main.clm:5:39
+  5 │  int there() { return theirs::more() + theirs::only().count; }
+    │                                        ^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `set(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Set*`

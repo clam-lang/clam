@@ -1,0 +1,27 @@
+module type Any { type Key; }
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Same {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Less {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module type Holds {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    int size;
+    Key* get(Pair* pair);
+}
+
+module type KeyOf { type Key; }
+
+module type PairOf { type First; }

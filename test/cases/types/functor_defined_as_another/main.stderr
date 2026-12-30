@@ -1,0 +1,53 @@
+error: missing definition of `not_there`, a functor that the module's interface declares
+    = in main.clm
+error: expected a functor, found the module `a_module`
+    ┌─ main.clm:3:8
+  3 │  module a_module = impl;
+    │         ^^^^^^^^ not a functor
+    = note: the module's interface declares it as a functor
+error: functor does not have everything that the interface declares
+    ┌─ main.clm:4:18
+  4 │  module missing = impl::none;
+    │                   ^^^^^^^^^^ missing `Pair`, `get`, `size`
+error: functor `two` has 2 parameters but its declaration in the interface has 1
+    ┌─ main.clm:5:14
+  5 │  module two = impl::two;
+    │               ^^^^^^^^^ expected 1 parameter, found 2
+error: `e::compare` does not have the type that the interface declares
+    ┌─ main.clm:7:26
+  7 │  module other_parameter = impl::pointers;
+    │                           ^^^^^^^^^^^^^^ expected `int(Key, Key)`, found `int(Key*, Key*)`
+error: `size` is a variable in the interface
+    ┌─ main.clm:8:16
+  8 │  module kinds = impl::kinds;
+    │                 ^^^^^^^^^^^ `size` is a type here
+error: `Key` does not have the type that the interface declares
+    ┌─ main.clm:9:16
+  9 │  module types = impl::types;
+    │                 ^^^^^^^^^^^ expected `Key`, found `Key*`
+error: `Pair` is not defined as in the interface
+    ┌─ main.clm:9:16
+  9 │  module types = impl::types;
+    │                 ^^^^^^^^^^^ has another definition
+    = note: the interface has `first`, `second`, and the definition has `first`, `other`
+error: `get` does not have the type that the interface declares
+    ┌─ main.clm:9:16
+  9 │  module types = impl::types;
+    │                 ^^^^^^^^^^^ expected `Key*(Pair*)`, found `Key**(Pair*)`
+error: `size` does not have the type that the interface declares
+    ┌─ main.clm:9:16
+  9 │  module types = impl::types;
+    │                 ^^^^^^^^^^^ expected `int`, found `long`
+error: cannot find module `no_such_functor` in module `impl`
+    ┌─ main.clm:11:24
+ 11 │  module unknown = impl::no_such_functor;
+    │                         ^^^^^^^^^^^^^^^ not found in `impl`
+error: `k::Key` does not have the type that the interface declares
+    ┌─ main.clm:12:19
+ 12 │  module with_key = impl::with_key;
+    │                    ^^^^^^^^^^^^^^ expected `main::key::Key`, found `main::elem::Key`
+error: expected a functor, found the module `applied`
+    ┌─ main.clm:13:8
+ 13 │  module applied = impl::fine(int_ord);
+    │         ^^^^^^^ not a functor
+    = note: the module's interface declares it as a functor

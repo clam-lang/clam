@@ -40,9 +40,9 @@ type application = {
   application_id : Symbol.Application.t;
   owner : Symbol.Owner.t;
       (** of the functions and variables that it makes: [Module [ "a" ]] *)
-  in_body_of : Symbol.Application.functor_ option;
-      (** the functor whose body has it, or [None] for one at the top of a file
-      *)
+  applied_by : Symbol.Application.user option;
+      (** the functor that it is a part of, or [None] for one at the top of a
+          file *)
   functor_in : Symbol.Instance_id.t option;
       (** the module that the functor is in, if an application makes that. The
           body of the functor uses the variables of this one: those of `a` for

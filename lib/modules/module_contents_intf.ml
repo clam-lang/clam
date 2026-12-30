@@ -75,6 +75,7 @@ module Representation = struct
   include Types
   module Names = String.Map
   module Offsets = Map.Make (Int)
+  module Functor_map = Symbol.Application.Functor_map
 
   (** What a name is that a module does not have. *)
   type other_names =
@@ -149,6 +150,8 @@ module Representation = struct
             {!aliased}. *)
     written : written Offsets.t;
         (** what was made of a declaration of the file, by its offset *)
+    defined_by_others : defined_by_another Functor_map.t;
+        (** by the functor that each defines *)
   }
 
   and alias = {
@@ -225,13 +228,7 @@ module Representation = struct
       }
         (** a functor: [parameters] has a module for each, and [contents] is
             what the body declares, if it has one *)
-    | Applied_functor of {
-        arguments : argument list;
-        contents : t;  (** what the functor makes *)
-        around : around option;
-        result : t;
-        at : Source.Span.t;
-      }  (** `cell(int_ord)` *)
+    | Applied_functor of application  (** `cell(int_ord)` *)
 
   and functor_ascription =
     | Without_body of { base : t; result : t; at : Source.Span.t }
@@ -257,6 +254,22 @@ module Representation = struct
 
   and argument = { parameter : t; given : t; at : Source.Span.t }
   and paired = { path : string list; declared : t; other : t }
+
+  and application = {
+    application_id : Symbol.Application.t;
+    arguments : argument list;
+    around : around option;
+    result : t;
+    pairs : paired list;
+    named_parameters : paired list;
+    at : Source.Span.t;
+  }
+
+  and defined_by_another = {
+    functor_id : Symbol.Application.functor_;
+    definition : functor_definition;
+    application : application;
+  }
 
   and 'a named = { entry : 'a entry; span : Source.Span.t; source : source }
   (** What a `using` gives a name, and where. *)
@@ -295,16 +308,6 @@ module Representation = struct
   type application_around = {
     made : Symbol.Instance_id.t;
     arguments : argument list;
-  }
-
-  type application = {
-    application_id : Symbol.Application.t;
-    arguments : argument list;
-    around : around option;
-    result : t;
-    pairs : paired list;
-    named_parameters : paired list;
-    at : Source.Span.t;
   }
 
   type parameter = {
@@ -534,6 +537,34 @@ module type Reading = sig
       variable has a symbol of its own, and each type has that of the functor
       with its arguments (see [Symbol.Application]). *)
 
+  type defined_by_another = {
+    functor_id : Symbol.Application.functor_;  (** `max` *)
+    definition : functor_definition;
+        (** Its [declared] is what the interface says that `max` makes, and its
+            [shown] is the [result] of the [application]. It has no [arguments],
+            as `max` has no parameters of its own but those of the interface. *)
+    application : application;  (** `impl::max(elem)` *)
+  }
+  (** That the functor of an interface is another one:
+
+      {v
+      lib.clmi    module max(elem : Ord) : MaxOf<Key = elem::Key>;
+      lib.clm     module max = impl::max;
+      v}
+
+      For those who apply `lib::max`, this is the same as a body that applies
+      `impl::max` to the parameters, and has everything from that:
+
+      {v
+      module max(elem : Ord) {
+          module made = impl::max(elem);
+          type Key = made::Key;
+          Key max(Key a, Key b) { return made::max(a, b); }
+      }
+      v}
+
+      In `lib.clm` itself, the name `max` is `impl::max`. *)
+
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)
 
@@ -657,6 +688,10 @@ module type Reading = sig
   (** [applications m] is every application that the file of [m] writes, in
       order. *)
 
+  val defined_by_others : t -> defined_by_another list
+  (** [defined_by_others m] is each functor that the file of [m] defines as
+      another one, in the order in which the interface declares them. *)
+
   val known_module_types : t -> (string * t) list
   (** [known_module_types m] is each module type that [m] declares with the
       names that it has there, without those that were reported. *)
@@ -766,6 +801,7 @@ module type S = sig
        and type paired := paired
        and type application_around := application_around
        and type application := application
+       and type defined_by_another := defined_by_another
 
   val nothing_used : used
   (** What a file with no `using` brings in. *)
@@ -773,6 +809,17 @@ module type S = sig
   val find_module_type : string -> t -> t entry option
   (** [find_module_type name m] is what the module type [name] in [m] declares.
   *)
+
+  val application :
+    contents:t ->
+    around:around option ->
+    arguments:argument list ->
+    result:t ->
+    at:Source.Span.t ->
+    application
+  (** [application ~contents ~around ~arguments ~result ~at] is what applying a
+      functor that makes [contents] to [arguments] gives, where [result] is the
+      module that [Instance.apply] has made for it. *)
 
   (** {1 Whether two names stand for one thing}
 

@@ -1,0 +1,6 @@
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module set = impl::set;
+module mine = set(int_ord);
+
+int here() { return mine::more() + mine::only().count; }

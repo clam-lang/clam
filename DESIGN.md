@@ -1213,6 +1213,93 @@ int count() {
 
 The alternative was to give an application in the `.clm` the module type of the interface too, so that writing it or leaving it out means the same. But then a functor would hide something from the file that it is written in, which nothing else does.
 
+#### Another functor can define the one of a `.clmi`
+
+```c
+// sigs.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type MaxOf {
+    type Key;
+    Key max(Key a, Key b);
+}
+```
+```c
+// impl.clm
+module sigs = #include "sigs";
+
+module max(e : sigs::Ord) {
+    type Key = e::Key;
+    Key max(Key a, Key b) { return e::compare(a, b) > 0 ? a : b; }
+    int more() { return 1; }
+}
+
+module any(e : { type Key; }) {
+    type Key = e::Key;
+    Key max(Key a, Key b) { return a; }
+}
+
+module least(e : sigs::Ord, limit : sigs::Ord) {
+    type Key = e::Key;
+}
+```
+```c
+// lib.clmi
+module sigs = #include "sigs";
+
+module max(elem : sigs::Ord) : sigs::MaxOf<Key = elem::Key>;
+```
+```c
+// lib.clm
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module max = impl::max;
+module mine = max(int_ord);
+
+int one() { return mine::more(); }
+```
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+```c
+// main.clm
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module ints = lib::max(int_ord);
+
+int main() { return ints::max(3, 2) - 3; }
+```
+
+So a library can put its functors in files of its own, and show them in one `.clmi`. `lib::max` shows what `lib.clmi` says: `ints::more` is an error.
+
+In `lib.clm`, `max` is `impl::max`, as in OCaml. So `mine` has a `more` there, and its types are those of `impl::max(int_ord)`. If an abstract type of `lib::max(int_ord)` comes back to `lib.clm` from another file, it is that type too.
+
+For all others, `module max = impl::max;` means the same as a body that applies `impl::max` to `elem` and has everything from that. It has to match the declaration as a definition with a body does: it can ask for less, as `impl::any` does, and make more. With `module max = impl::least;` it is this error:
+
+```
+error: functor `max` has 2 parameters but its declaration in the interface has 1
+    ┌─ lib.clm:3:14
+  3 │  module max = impl::least;
+    │               ^^^^^^^^^^^ expected 1 parameter, found 2
+```
+
+A functor cannot be defined as itself, also not through another file. If `other.clm` has `module g = lib::max;`, and `other.clmi` declares that `g`, then `module max = other::g;` is an error in both files:
+
+```
+error: functor `max` is defined as itself
+    ┌─ lib.clm:2:14
+  2 │  module max = other::g;
+    │               ^^^^^^^^ this leads back to `lib::max`
+    = note: `other::g` is defined as `lib::max`
+```
+
+OCaml accepts the program above too. It compiles each file of the circle, and fails when it links the program.
+
 #### A module that a `.clmi` declares by its module type
 
 In a module type, `module m : S;` declares a module by its module type alone, as OCaml's `module M : S` does.
