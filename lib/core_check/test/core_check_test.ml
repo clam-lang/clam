@@ -709,7 +709,8 @@ let%expect_test "what Mono could leave of a functor in a module" =
 let%expect_test "a type with no size that is of no functor" =
   let hidden =
     Symbol.make ~owner:(Module [ "s" ])
-      (Symbol.Module_id.of_path (Path.of_string "main"))
+      (Symbol.Module_id.of_file ~project_root:(Path.of_string "/")
+         (Path.of_string "/main"))
       ~index:50 "Hidden"
   in
   let core = functor_body () in

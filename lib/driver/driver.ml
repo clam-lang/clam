@@ -128,9 +128,8 @@ let file_of ({ path; text; file; _ } : parsed) names =
    project's root, so that the names in the C are the same wherever the project
    is, and whichever directory this runs in. *)
 let id_of st path =
-  Fs.canonicalize_file path
-  |> Path.relative_to ~directory:st.project_root
-  |> Path.without_extension |> Module_id.of_path
+  Fs.canonicalize_file path |> Path.without_extension
+  |> Module_id.of_file ~project_root:st.project_root
 
 (* The modules that include each other in a circle, for the error. Say `main`
    includes `x`, that includes `y`, and that includes `x` again. Then
@@ -697,7 +696,10 @@ let not_monomorphised st parsed : Mono.error -> unit =
   let inside id path = String.concat "::" (Module_id.name id :: path) in
   function
   | Defined_as_itself (id, path) -> defined_as_itself "module" (inside id path)
-  | Argument_defined_as_itself { name; _ } -> defined_as_itself "module" name
+  | Argument_defined_as_itself argument ->
+      Symbol.Application.argument_text ~file_name:Symbol.Named_file.name
+        argument
+      |> defined_as_itself "module"
   | Type_defined_as_itself symbol ->
       Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
       |> inside (Symbol.module_id symbol)

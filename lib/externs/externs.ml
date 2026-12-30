@@ -56,10 +56,7 @@ let kind_texts a b =
   in
   Ty.distinguishing_texts (slot a) (slot b)
 
-let declares symbol ty =
-  Format.asprintf "`%s` declares it as `%s`"
-    (Symbol.Module_id.name (Symbol.module_id symbol))
-    ty
+let declares module_ ty = Format.asprintf "`%s` declares it as `%s`" module_ ty
 
 let different_types known ~earlier ~at symbol =
   let message =
@@ -69,8 +66,11 @@ let different_types known ~earlier ~at symbol =
   match (kind known earlier, kind known symbol) with
   | Some first, Some second -> (
       let first, second = kind_texts first second in
-      let earlier = Diagnostic.Note (declares earlier first) in
-      let label = declares symbol second in
+      let earlier = Symbol.Named_file.Module (Symbol.module_id earlier)
+      and later = Symbol.Named_file.Module (Symbol.module_id symbol) in
+      let name = Symbol.Named_file.distinguishing_names [ earlier; later ] in
+      let earlier = Diagnostic.Note (declares (name earlier) first) in
+      let label = declares (name later) second in
       match at with
       | Some at -> Diagnostic.error at ~label ~notes:[ earlier ] message
       | None -> Diagnostic.file_error ~notes:[ earlier; Note label ] message)

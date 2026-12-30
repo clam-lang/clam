@@ -25,7 +25,8 @@ let pp_commas pp =
 
 let pp_arguments ppf ({ arguments; _ } : Symbol.Application.t) =
   arguments
-  |> List.map (fun ({ name; _ } : Symbol.Application.argument) -> name)
+  |> List.map
+       (Symbol.Application.argument_text ~file_name:Symbol.Named_file.name)
   |> String.concat "," |> Format.fprintf ppf "<%s>"
 
 (* The number is where the body is in its file. If that is in a functor, the

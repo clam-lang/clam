@@ -13,16 +13,20 @@
 
 type t
 
-val of_path : Path.t -> t
-(** [of_path path] is the module whose files are [path] with `.clm` and `.clmi`
-    after it. [path] is from the root of the project, and must be made from a
-    path with no symbolic links in it, or one file would be two modules. It is
-    not absolute, as {!text} is a part of the names in the C, and those must not
-    depend on where a project is. *)
+val of_file : project_root:Path.t -> Path.t -> t
+(** [of_file ~project_root file] is the module whose files are [file] with
+    `.clm` and `.clmi` after it. Both paths are absolute and have no symbolic
+    links in them, or one file would be two modules. Two modules are compared by
+    their paths from [project_root], as {!text} is a part of the names in the C,
+    and those must not depend on where a project is. *)
+
+val file : t -> Path.t option
+(** [file t] is the file that {!of_file} was given, or [None] for a module that
+    has none. *)
 
 val built_in : string -> t
 (** [built_in name] is the module with this name that has no file, as
-    ["<constant>"]. It is never equal to one of [of_path]. *)
+    ["<constant>"]. It is never equal to one of {!of_file}. *)
 
 val c : t
 (** [c] is the module of every declaration in a C header. All headers share one
@@ -36,7 +40,8 @@ val text : t -> string
 
 val name : t -> string
 (** [name t] is the last part of the path, as `shape`, or the name of one with
-    no file. It is for messages, as another module can have it too. *)
+    no file. It is for messages. Another module can have it too, and
+    {!Named_file.distinguishing_names} tells the two apart. *)
 
 val equal : t -> t -> bool
 val compare : t -> t -> int

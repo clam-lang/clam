@@ -132,9 +132,15 @@ let headers_failed errors span =
     "failed to read C headers"
 
 let include_cycle ids span =
+  let files = List.map (fun id -> Symbol.Named_file.Module id) ids in
   Diagnostic.error span ~label:"part of the cycle"
     ~notes:
-      [ Note (ids |> List.map Module_id.name |> String.concat " includes ") ]
+      [
+        Note
+          (files
+          |> List.map (Symbol.Named_file.distinguishing_names files)
+          |> String.concat " includes ");
+      ]
     "cycle detected when including a module"
 
 let source_extension extension span =

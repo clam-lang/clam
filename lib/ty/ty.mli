@@ -610,7 +610,8 @@ val pp_qualified : Format.formatter -> slot -> unit
 (** [pp_qualified ppf slot] is [pp_slot], with the module that each struct and
     each abstract type is from, as [shape::Point*]. For one of a module that is
     in the file `main` and was given a module type, it has both:
-    [main::s::Point*]. *)
+    [main::s::Point*]. Two modules of one name have some of their paths too, as
+    [Symbol.Named_file.distinguishing_names] writes them. *)
 
 val distinguishing_texts : slot -> slot -> string * string
 (** [distinguishing_texts a b] is [a] and [b] as {!pp_slot} writes them, for a
@@ -622,6 +623,8 @@ val distinguishing_texts : slot -> slot -> string * string
     one::Node*    two::Node*?            one::Node*    two::Node*?
     one::Node*    int(two::Node, Key)*   one::Node*    int(two::Node, Key)*
     one::Node*    one::Node*?            Node*         Node*?
+    Node* of a/node.clm, Node*? of b/node.clm
+                                         a/node::Node* b/node::Node*?
     v}
 
     The first two columns say which types they are. *)

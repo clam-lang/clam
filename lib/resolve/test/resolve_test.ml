@@ -1,5 +1,9 @@
 module Module_id = Symbol.Module_id
 
+let file_module name =
+  let project_root = Path.of_string "/" in
+  Module_id.of_file ~project_root Path.(project_root / name)
+
 let print_diagnostics =
   List.iter (fun d -> print_endline (Source.Diagnostic.to_string d))
 
@@ -27,13 +31,13 @@ let show ?interface ?(included = []) src =
     match src with
     | None -> Modules.Not_found
     | Some (name, src) ->
-        let id = Module_id.of_path (Path.of_string name) in
+        let id = file_module name in
         Modules.Included
           (elaborate
              (Modules.of_interface id ~include_:(fun _ -> Not_found))
              src)
   in
-  let id = Module_id.of_path (Path.of_string "main") in
+  let id = file_module "main" in
   let interface =
     interface |> Option.map (elaborate (Modules.of_interface id ~include_))
   in

@@ -58,6 +58,10 @@ val path : t -> string list
     comes after the name of the file: `main::s::Point`. For an application it is
     the application itself, as in `coll::cell(int_ord)::Cell`. *)
 
+val segments : t -> Application.segment list
+(** [segments t] is {!path} before it is text, for a message that chooses how it
+    names the files of the arguments. *)
+
 val inside : t -> string -> t
 (** [inside t name] is the owner of what is in the module [name], where [t] is
     the owner of that module: [Module [ "s"; "inner" ]] for `inner` in

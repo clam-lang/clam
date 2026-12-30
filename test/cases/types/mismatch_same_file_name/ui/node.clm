@@ -1,0 +1,4 @@
+type Node = struct { int value; };
+type Key = int;
+
+extern int shared(Node* node);

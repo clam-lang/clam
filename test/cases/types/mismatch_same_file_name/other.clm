@@ -1,0 +1,1 @@
+type Node = struct { int value; };
