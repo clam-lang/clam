@@ -1,0 +1,11 @@
+// After the two mistakes, `q::inner` is `u` and `s::inner` is `t`, as the interface
+// says. So `t` would be `u`, and `u` would be `t`.
+module wrap(elem : Shape) {
+    module inner = elem;
+}
+
+module q = #include "missing";
+module s = #include "missing_too";
+module t = q::inner;
+module u = s::inner;
+module made = wrap(u);
