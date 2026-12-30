@@ -133,9 +133,7 @@ type outer = {
     functor `a::inner`, where `a` is made by it. *)
 
 type instance = {
-  pairs : Modules.paired list;  (** of the base with the result *)
-  around : Modules.paired list;
-      (** for a module type inside the base: the pairs of what it is in *)
+  names : Paired_names.t;  (** those of the base with those of the result *)
   given : Symbol.t list;
       (** the types of the base that it defines, and that are given all the same
       *)
@@ -161,21 +159,6 @@ type instance = {
 }
 (** What a module type declares, with symbols and bodies of its own, but for
     those of the types that are given. *)
-
-(* What [symbol] of the base is in the result. *)
-let counterpart_in { pairs; around; _ } symbol =
-  match Modules.counterpart pairs symbol with
-  | Some _ as found -> found
-  | None -> Modules.counterpart around symbol
-
-(* The module of the base that has the struct or enum [id], with its result. *)
-let pair_with_body { pairs; around; _ } id =
-  let has_body ({ declared; _ } : Modules.paired) =
-    Modules.has_body declared id
-  in
-  match List.find_opt has_body pairs with
-  | Some _ as found -> found
-  | None -> List.find_opt has_body around
 
 type definition =
   | Written of {
@@ -290,13 +273,6 @@ let body_in_outer outer id =
    held by value is reported at the argument. *)
 let with_size ~incomplete (slot : Ty.slot) =
   if Argument_type.has_size ~incomplete slot.ty then slot else Ty.mutable_ Error
-
-(* The path of the module in the [instance] that has its type [symbol]. *)
-let path_in { pairs; _ } symbol =
-  pairs
-  |> List.find_map (fun ({ path; other; _ } : Modules.paired) ->
-      let found = Modules.symbol_in other symbol in
-      if Option.exists (Symbol.equal symbol) found then Some path else None)
 
 (* The type that [symbol] stands for, whose definition is read now if it is
    [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
@@ -417,7 +393,7 @@ and define types ~cyclic symbol = function
       in
       if stays_abstract from slot then Ty.mutable_ (Abstract symbol)
       else
-        let to_define = path_in instance symbol in
+        let to_define = Paired_names.path instance.names symbol in
         Ty.substitute (substitution ?to_define types ~cyclic instance) slot
 
 (* The type [symbol] of a module type, or of a module that the interface declares by
@@ -494,8 +470,7 @@ and declared_type types ~cyclic symbol =
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution ?to_define types ~cyclic
     ({
-       pairs = _;
-       around = _;
+       names;
        arguments;
        by_functors_of_parameters;
        parameters;
@@ -512,7 +487,7 @@ and substitution ?to_define types ~cyclic
     type_of types ~cyclic symbol |> with_size ~incomplete
   in
   let abstract symbol =
-    match (counterpart_in instance symbol, inherited_by) with
+    match (Paired_names.counterpart names symbol, inherited_by) with
     | Some instantiated, None -> type_of types ~cyclic instantiated
     | Some _, Some body -> defined_by_body types ~cyclic body symbol
     | None, _ -> (
@@ -536,7 +511,7 @@ and substitution ?to_define types ~cyclic
                 else Ty.mutable_ (Abstract symbol)))
   in
   let own_instance id =
-    match pair_with_body instance id with
+    match Paired_names.with_body names id with
     | Some { other; _ } ->
         let instantiated = Modules.instance_body other id in
         if not (Symbol.Body_id.equal instantiated id) then
@@ -631,12 +606,12 @@ and defined_by_body types ~cyclic body symbol =
      module type Same = Shape<Point = shape::Point>;
 
      Point of Shape   ->   shape::Point *)
-and given_body types ~cyclic ({ given; _ } as instance) id =
+and given_body types ~cyclic { names; given; _ } id =
   let body_of symbol = Ty.body_id (type_of types ~cyclic symbol).ty in
   given
   |> List.find_opt (fun symbol ->
       Option.exists (Symbol.Body_id.equal id) (body_of symbol))
-  |> Option.and_then (counterpart_in instance)
+  |> Option.and_then (Paired_names.counterpart names)
   |> Option.and_then body_of
 
 (* The type that [path] names, where [found] is what [Modules] says of it. It
@@ -1033,8 +1008,7 @@ let check_real_names (types : types) ({ type_of; _ } : names) matched =
 let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
     ?inherited_by ({ base; result; at } : Modules.instantiated) within =
   {
-    pairs = Modules.pair_instance base result;
-    around = [];
+    names = Modules.pair_instance base result |> Paired_names.create;
     arguments;
     by_functors_of_parameters = [];
     parameters;
@@ -1075,8 +1049,7 @@ let instance_of_application pairs within
     ({ application_id; arguments; around; by_functors_of_parameters; at; _ } :
       Modules.application) =
   {
-    pairs;
-    around = [];
+    names = Paired_names.create pairs;
     arguments =
       List.concat_map paired_argument (arguments @ arguments_around around);
     by_functors_of_parameters;
@@ -1104,6 +1077,11 @@ let elaborate_inside types names elaborate owner =
   Elaborate.inside elaborate owner ~name:(named types names)
     ~tag:(tagged types names) ~declare:(enumerator types names)
 
+(* The instance of something that is declared inside the base of [instance], whose
+   names can be in there. *)
+let with_names_inside (instance : instance) pairs =
+  { instance with names = Paired_names.create ~around:instance.names pairs }
+
 (* What `u::ints` is comes from the application that makes it, and `u` only uses
    that:
 
@@ -1115,12 +1093,11 @@ let elaborate_inside types names elaborate owner =
 let rec made_by application within =
   let { pairs; applied_again; _ } : Modules.application = application in
   let instance = instance_of_application pairs within application in
-  let shown = { instance with pairs = []; around = instance.pairs } in
   List.concat_map (fun application -> made_by application within) applied_again
   @ made_by_given (Modules.given_functors application) within
   @ Instantiated { instance; bindings = [] }
     :: List.concat_map
-         (shown_functor shown ~in_module:None)
+         (shown_functor instance ~in_module:None)
          (Modules.shown_functors application)
 
 and made_by_given functors within =
@@ -1159,7 +1136,7 @@ and shown_functor instance ~in_module
             ~default:
               {
                 instance with
-                around = [];
+                names = Paired_names.create [];
                 arguments =
                   List.concat_map paired_argument
                     (arguments_around (Some around));
@@ -1168,24 +1145,19 @@ and shown_functor instance ~in_module
                 outer = outer_of (Some around);
               }
         in
-        let pairs = parameters of_parameter of_body in
-        ( Some { instance with around = pairs @ instance.around },
-          of_body,
-          [ { instance with pairs } ] )
+        let in_module =
+          parameters of_parameter of_body |> with_names_inside instance
+        in
+        (Some in_module, of_body, [ in_module ])
   in
   let pairs = parameters of_body in_result in
   let within =
-    {
-      instance with
-      around =
-        pairs
-        @ Modules.pair_with of_parameter.makes in_result.makes
-        @ instance.around;
-    }
+    pairs @ Modules.pair_with of_parameter.makes in_result.makes
+    |> with_names_inside instance
   in
   List.map
     (fun instance -> Instantiated { instance; bindings = [] })
-    (instances @ [ { instance with pairs } ])
+    (instances @ [ with_names_inside instance pairs ])
   @ made_by application instance.within
   @ Applied
       {
@@ -1457,8 +1429,8 @@ let given_types bindings =
 
    An application makes no functor of its own. The `a::inner` of a `module a =
    x::outer(int_ord);` is the `inner` that `x::outer` declares. *)
-let module_types_of ({ pairs; around; _ } as instance) =
-  let around = pairs @ around in
+let module_types_of (instance : instance) =
+  let pairs = Paired_names.pairs instance.names in
   let is_another ({ declared; other; _ } : Modules.paired_functor) =
     not (Symbol.Application.equal_functors declared.functor_ other.functor_)
   in
@@ -1466,7 +1438,7 @@ let module_types_of ({ pairs; around; _ } as instance) =
   @ (List.concat_map Modules.paired_functors pairs
     |> List.filter is_another
     |> List.map Modules.pair_functor)
-  |> List.map (fun pairs -> { instance with pairs; around })
+  |> List.map (with_names_inside instance)
 
 (* Two applications of a functor to the same argument make the same types. What
    is wrong with one is reported at the first. *)
@@ -1500,7 +1472,7 @@ let rec add_instance (types : types) { instance; bindings } =
     | [], (Needs_definition | Complete), None | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
-  instance.pairs
+  Paired_names.pairs instance.names
   |> List.iter (fun ({ path; declared; other } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
@@ -1535,7 +1507,7 @@ let rec add_instance_values (types : types) values ~included instance =
             (Value.substitute substitution value)
             !values)
   in
-  instance.pairs
+  Paired_names.pairs instance.names
   |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
@@ -1561,7 +1533,7 @@ let rec check_sizes (types : types) values ~included (instance : instance) =
     | Function | Variable | Constant ->
         value_of values ~included symbol |> Option.and_then Value.ty
   in
-  instance.pairs
+  Paired_names.pairs instance.names
   |> List.iter (fun ({ declared; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun entity -> Option.iter check (type_of entity)));
@@ -1574,7 +1546,8 @@ let match_given (types : types) known { instance; _ } =
   | [] -> instance
   | _ :: _ ->
       let same_bodies, diagnostics =
-        Matching.given_types known ~at:instance.used_at instance.pairs
+        Matching.given_types known ~at:instance.used_at
+          (Paired_names.pairs instance.names)
       in
       Diagnostics.report_all types.diagnostics diagnostics;
       { instance with same_bodies }
