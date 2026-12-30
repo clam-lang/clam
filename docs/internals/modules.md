@@ -157,8 +157,23 @@ An `extern` with a body or an initializer is reported here too. It still counts 
 | a function with two bodies | an error |
 | a variable | an error. C23 allows `int x; int x;` at file scope, as tentative definitions |
 | a type | an error, as in OCaml |
+| a module, a functor or a module type | an error |
+| two things of different kinds, as a function and an enumerator | an error |
 
 The interface and the `.clm` can both declare a function or a variable, as one declares it and the other defines it. A type that the interface already defines cannot be defined again.
+
+What is reported is then left out, and the first declaration alone counts:
+
+```c
+module type Shape {
+    type Colour = enum { RED, GREEN };
+    Colour GREEN(Colour c);
+}
+```
+
+`GREEN` is an enumerator, and a module that is matched with `Shape` needs no function of that name. The phase gives the name its symbol and its kind, and `Interface` skips a declaration of any other kind. Otherwise the symbol of an enumerator would have the type of a function.
+
+A `type Key;` with a `type Key = long;` below it is the exception: it's not clear which one is wrong. The type stands for an error, so that nothing more is said of it.
 
 ## Modules and `using`s are read in order, and the rest is not
 

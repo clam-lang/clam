@@ -1,0 +1,17 @@
+module type Any { type Key; }
+
+type Colour = enum { RED, GREEN };
+
+Colour next(Colour c) { return c; }
+
+type Key = int;
+
+int count = 0;
+
+int size() { return 1; }
+
+module inner = #include "inner";
+
+module cell(elem : Any) {
+    type Cell = elem::Key;
+}

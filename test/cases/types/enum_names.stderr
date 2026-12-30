@@ -38,6 +38,6 @@ error: cannot find module `Color` in this scope
  13 │      x = Color::RED;
     │          ^^^^^ not found in this scope
 error: expected a type
-    ┌─ enum_names.clm:14:5
- 14 │      RED r;
+    ┌─ enum_names.clm:18:5
+ 18 │      RED r;
     │      ^^^ not a type

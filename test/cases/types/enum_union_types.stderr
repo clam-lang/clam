@@ -30,11 +30,6 @@ error: expected `;`, found `(`
     ┌─ enum_union_types.clm:8:36
   8 │  type Function = enum union { void f(); };
     │                                     ^ expected `;`
-error: mismatched types
-    ┌─ enum_union_types.clm:11:21
- 11 │  Named n = { .kind = INSIDE };
-    │                      ^^^^^^ expected `enum { ... }`, found `int`
-    = help: use `#to_enum(enum { ... }, ...)`, which checks that an enumerator has the value
 error: the name `INSIDE` is declared multiple times
     ┌─ enum_union_types.clm:12:5
   9 │  type Named = enum union { enum { INSIDE } kind; int other; };
