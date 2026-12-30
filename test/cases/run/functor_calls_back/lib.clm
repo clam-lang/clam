@@ -1,0 +1,14 @@
+module type Any { type Key; }
+
+module apply(elem : Any) {
+    int calls = 0;
+
+    elem::Key count(elem::Key key) {
+        calls++;
+        return key;
+    }
+
+    elem::Key twice(elem::Key(elem::Key)* f, elem::Key key) {
+        return count(f(count(f(key))));
+    }
+}

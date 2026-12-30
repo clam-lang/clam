@@ -1,0 +1,12 @@
+module type Any {
+    type Key;
+    int number(Key key);
+}
+
+module pair(elem : Any) {
+    type Key = struct { elem::Key first; elem::Key second; };
+
+    int number(Key key) {
+        return elem::number(key.first) + elem::number(key.second);
+    }
+}

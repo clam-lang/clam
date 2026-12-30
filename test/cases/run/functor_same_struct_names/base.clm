@@ -1,0 +1,19 @@
+module any = #include "any";
+type Entry = struct { long level; };
+
+module entry(elem : any::Any) {
+    type Entry = struct { elem::Key key; char c; };
+    struct { int n; } unnamed = { 30 };
+
+    int sum(Entry* entry) {
+        return elem::number(entry.key) + entry.c + unnamed.n;
+    }
+}
+
+module pair(elem : any::Any) {
+    type Entry = struct { elem::Key first; elem::Key second; };
+
+    int sum(Entry* entry) {
+        return elem::number(entry.first) + elem::number(entry.second);
+    }
+}

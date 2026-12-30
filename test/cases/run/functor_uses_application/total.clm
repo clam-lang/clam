@@ -1,0 +1,31 @@
+module ints = #include "ints";
+
+module type Number {
+    type Key;
+    int number(Key key);
+}
+
+module counted(elem : Number) {
+    type Kind = enum { NONE, SOME };
+    type Counter = struct { int sum; Kind kind; };
+    int count = 0;
+    Counter counter = { 0, NONE };
+
+    Counter add(elem::Key key) {
+        count++;
+        counter.sum += elem::number(key);
+        counter.kind = SOME;
+        return counter;
+    }
+}
+
+module shared = counted(ints);
+
+module total(elem : Number) {
+    shared::Counter last = { 0, shared::NONE };
+
+    int add(elem::Key key) {
+        last = shared::add(elem::number(key));
+        return last.kind == shared::SOME ? last.sum : -1;
+    }
+}

@@ -1,0 +1,18 @@
+// `using` makes a functor, an application and what is in it usable by the name
+// alone. `next` of the file is found before the one of `a`.
+module lib = #include "lib";
+module ones = #include "ones";
+using lib::counter;
+module a = counter(ones);
+using module a;
+
+int next() { return 100; }
+
+int main() {
+    Count count = up();
+    count = up();
+    if (count.n != 2 || total != 2) {
+        return 1;
+    }
+    return next() + a::next() - 100 - 3;
+}

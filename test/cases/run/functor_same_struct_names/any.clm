@@ -1,0 +1,4 @@
+module type Any {
+    type Key;
+    int number(Key key);
+}

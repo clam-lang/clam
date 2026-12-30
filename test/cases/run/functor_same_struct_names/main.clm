@@ -1,0 +1,26 @@
+// Every `Entry` is a struct of its own: the one of a file, of each functor and
+// of each application, and those of functions.
+module coll = #include "coll";
+module base = #include "base";
+module ints = #include "ints";
+module user = #include "user";
+module own = coll::entry(ints);
+module other = coll::other(ints);
+module of_base = base::entry(ints);
+
+int main() {
+    own::Entry entry = { 1, 2, { 3 }, { 4, 5 } };
+    other::Entry small = { 6, 7 };
+    user::pair::Entry pair = { 9, 2 };
+    of_base::Entry from_base = { 7, 8 };
+    if (own::sum(&entry) != 1 + 2 + 3 + 4 + 5 + 10) {
+        return 1;
+    }
+    if (other::sum(&small) != 6 + 7 + 20) {
+        return 2;
+    }
+    if (of_base::sum(&from_base) != 7 + 8 + 30) {
+        return 3;
+    }
+    return user::sum(&entry, &small, &pair) == 25 + 33 + 11 ? 0 : 4;
+}

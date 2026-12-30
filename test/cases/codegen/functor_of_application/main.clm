@@ -1,0 +1,11 @@
+// The functions that `b` calls are those of `a`, and its struct holds the one of
+// `a`.
+module lib = #include "lib";
+module ints = #include "ints";
+module a = lib::pair(ints);
+module b = lib::pair(a);
+
+int main() {
+    b::Key key = { { 1, 2 }, { 3, 4 } };
+    return b::number(key) - 10;
+}

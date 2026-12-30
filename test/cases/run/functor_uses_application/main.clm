@@ -1,0 +1,18 @@
+// The body of `total` uses the struct, the enum, the function and the variable
+// of another application, which is of its file and not of its parameter.
+module total = #include "total";
+module ints = #include "ints";
+module longs = #include "longs";
+module a = total::total(ints);
+module b = total::total(longs);
+
+int main() {
+    if (a::add(3) != 3 || b::add(4L) != 7) {
+        return 1;
+    }
+    if (total::shared::count != 2) {
+        return 2;
+    }
+    total::shared::Counter counter = a::last;
+    return counter.sum - 3 + b::last.sum - 7;
+}

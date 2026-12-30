@@ -1,0 +1,14 @@
+type InSlice = struct { int n; };
+type InArray = struct { int n; };
+type InCase = struct { int n; };
+type Pointed = struct { int n; };
+type Passed = struct { int n; };
+type Cast = struct { int n; };
+type Literal = struct { int n; };
+type Inner = struct { int n; };
+type Middle = struct { Inner inner; };
+type Outer = struct { Middle middle; };
+type Flags = struct { unsigned int mode : 3; int level : 4; };
+type Number = union { int whole; float real; };
+
+int take(Passed passed) { return passed.n; }

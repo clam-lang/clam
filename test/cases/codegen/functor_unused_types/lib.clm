@@ -1,0 +1,16 @@
+module types = #include "types";
+
+module type Any { type Key; }
+
+module uses(elem : Any) {
+    type Unused = struct { elem::Key key; };
+
+    int first(int n) {
+        types::Used used = { n };
+        return used.n;
+    }
+}
+
+module other(elem : Any) {
+    int first(types::Unused unused) { return (int)unused.n; }
+}

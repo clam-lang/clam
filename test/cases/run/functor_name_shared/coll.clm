@@ -1,0 +1,23 @@
+module h = #include "h.h";
+
+module type Step { int step(); }
+
+module counter(by : Step) {
+    int count = 0;
+
+    int next() {
+        count += by::step();
+        return count;
+    }
+
+    int from_c() { return h::next(); }
+}
+
+module a(by : Step) {
+    int count = 1000;
+
+    int next() {
+        count += by::step();
+        return count;
+    }
+}

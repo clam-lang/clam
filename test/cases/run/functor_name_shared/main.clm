@@ -1,0 +1,28 @@
+// Two functors, a module, this file, another file and C each have a `next`, and
+// two applications have the names of functors.
+module coll = #include "coll";
+module step = #include "step";
+module h = #include "h.h";
+module counter = #include "counter";
+module other = coll::counter(step);
+module a = coll::counter(step);
+module b = coll::a(step);
+int count = 7;
+
+int next() { return count++; }
+
+int main() {
+    if (a::next() != 1 || a::next() != 2 || other::next() != 1) {
+        return 1;
+    }
+    if (b::next() != 1001 || counter::next() != 100 || next() != 7) {
+        return 2;
+    }
+    if (h::next() != 40 || a::from_c() != 40) {
+        return 3;
+    }
+    if (a::count != 2 || other::count != 1 || b::count != 1001) {
+        return 4;
+    }
+    return count + counter::count - 8 - 101;
+}

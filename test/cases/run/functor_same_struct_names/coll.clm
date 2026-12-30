@@ -1,0 +1,35 @@
+module any = #include "any";
+module base = #include "base";
+module ints = #include "ints";
+module of_base = base::entry(ints);
+type Entry = struct { short unused; };
+
+module entry(elem : any::Any) {
+    type Entry = struct {
+        elem::Key key;
+        long n;
+        base::Entry of_file;
+        of_base::Entry of_application;
+    };
+    struct { int n; char c; } unnamed = { 10, 'a' };
+
+    int sum(Entry* entry) {
+        return elem::number(entry.key)
+            + (int)entry.n
+            + (int)entry.of_file.level
+            + entry.of_application.key
+            + entry.of_application.c
+            + unnamed.n;
+    }
+}
+
+module other(elem : any::Any) {
+    type Entry = struct { char c; elem::Key key; };
+    struct { char c; int n; } unnamed = { 'b', 20 };
+
+    int sum(Entry* entry) {
+        type Entry = struct { int result; };
+        Entry local = { entry.c + elem::number(entry.key) + unnamed.n };
+        return local.result;
+    }
+}

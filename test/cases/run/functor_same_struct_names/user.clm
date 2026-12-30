@@ -1,0 +1,10 @@
+module coll = #include "coll";
+module base = #include "base";
+module ints = #include "ints";
+module own = coll::entry(ints);
+module other = coll::other(ints);
+module pair = base::pair(ints);
+
+int sum(own::Entry* a, other::Entry* b, pair::Entry* c) {
+    return own::sum(a) + other::sum(b) + pair::sum(c);
+}
