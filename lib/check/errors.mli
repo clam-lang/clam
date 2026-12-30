@@ -61,10 +61,10 @@ val mismatch : Source.Span.t -> expected:Ty.t -> found:Ty.slot -> Diagnostic.t
     error: mismatched types
     v}
 
-    The label is ``expected `int*`, found `int*?` ``. If the two types have the
-    same text, they are shown with their modules. Notes say what the reader can
-    do, such as to check a pointer that may be null, or which qualifier a
-    conversion would remove. *)
+    The label is ``expected `int*`, found `int*?` ``. A name that is of two
+    types here is shown with its module, as [Ty.distinguishing_texts] does.
+    Notes say what the reader can do, such as to check a pointer that may be
+    null, or which qualifier a conversion would remove. *)
 
 val operands_differ :
   Source.Span.t -> operator:string -> lhs:Ty.slot -> rhs:Ty.slot -> Diagnostic.t

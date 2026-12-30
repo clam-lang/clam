@@ -1,0 +1,28 @@
+error: mismatched types
+    ┌─ main.clm:29:31
+ 29 │      a::Node* other_argument = y;
+    │                                ^ expected `main::cell(one)::Node*`, found `main::cell(two)::Node*`
+error: mismatched types
+    ┌─ main.clm:30:30
+ 30 │      a::Node* other_functor = z;
+    │                               ^ expected `main::cell(one)::Node*`, found `main::other(one)::Node*`
+error: mismatched types
+    ┌─ main.clm:31:28
+ 31 │      d::Node* both_hidden = q;
+    │                             ^ expected `main::sealed(one)::Node*`, found `main::sealed(two)::Node*`
+error: mismatched types
+    ┌─ main.clm:32:28
+ 32 │      a::Node*? one_hidden = p;
+    │                             ^ expected `main::cell(one)::Node*?`, found `main::sealed(one)::Node*`
+error: mismatched types
+    ┌─ main.clm:33:17
+ 33 │      Node* own = x;
+    │                  ^ expected `main::Node*`, found `main::cell(one)::Node*`
+error: mismatched types
+    ┌─ main.clm:37:18
+ 37 │      Node*? own = x;
+    │                   ^ expected `Node*?`, found `struct Node*`
+error: `make` does not have the type that the module type gives it
+    ┌─ main.clm:45:23
+ 45 │  module made : Makes = maker;
+    │                        ^^^^^ expected `maker::Node*(one::Node*)`, found `maker::Node*(two::Node*)`

@@ -224,6 +224,17 @@ let match_value st wanted found : Mismatch.t option =
 
 let written_name path symbol = String.concat "::" (path @ [ Symbol.name symbol ])
 
+(* Each type of the result as the one that the implementation has for it. *)
+let counterparts st bodies : Ty.substitution =
+  {
+    abstract =
+      (fun symbol ->
+        Modules.counterpart st.pairs symbol |> Option.value ~default:symbol
+        |> fun symbol -> Ty.mutable_ (Abstract symbol));
+    body =
+      (fun id -> Body_id.Map.find_opt id bodies |> Option.value ~default:id);
+  }
+
 (* Compares the two modules of each pair. It gives what was compared, and an error
    for each that differs. *)
 let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
@@ -242,12 +253,14 @@ let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
         | Type -> Left pair
         | Function | Variable | Constant -> Right pair)
   in
+  List.iter (pair_named st) types;
+  let counterparts = counterparts st st.bodies in
   let mismatches match_ =
     List.filter_map (fun { name; wanted; found; _ } ->
         match_ st wanted found
-        |> Option.map (Mismatch.diagnostic ~name ~compared_with ~at))
+        |> Option.map
+             (Mismatch.diagnostic ~name ~compared_with ~counterparts ~at))
   in
-  List.iter (pair_named st) types;
   (types, values, mismatches match_type types @ mismatches match_value values)
 
 (* Compares the module types inside those that [st] compares:

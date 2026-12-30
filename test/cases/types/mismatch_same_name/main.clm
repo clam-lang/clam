@@ -1,0 +1,36 @@
+module one = #include "one";
+module two = #include "two";
+
+type Key = struct { int value; };
+
+int takes_two(two::Node* node) { return node.value; }
+
+int takes_both(one::Node* node, two::Node* other, Key* key) {
+    return node.value + other.value + key.value;
+}
+
+int again(one::Node* node, Key* key);
+
+int again(two::Node* node, Key* key) { return node.value + key.value; }
+
+int main() {
+    one::Node node = { 1 };
+    Key key = { 2 };
+
+    // The two types each have a `Node`, and it is not the same one.
+    two::Node*? optional = &node;
+    two::Node[] slice = &node;
+    two::Node[2] array = node;
+    int(two::Node*)* function = takes_both;
+    one::Node* pointer = takes_two;
+    bool same = optional == &node;
+    optional = (two::Node)(&node);
+
+    // One of the types has both. `Key` is one type.
+    int(one::Node*, two::Node*, int*)* both = takes_both;
+
+    // Each name stands for one type here.
+    Key* other = &node;
+    one::Node wrong = &node;
+    return 0;
+}

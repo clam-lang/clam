@@ -1,13 +1,5 @@
 module Diagnostic = Source.Diagnostic
 
-(* Two types for one message: with their modules when the names are the same. *)
-let pair a b =
-  let text = Format.asprintf "%a" Ty.pp_slot in
-  if String.equal (text a) (text b) then
-    ( Format.asprintf "%a" Ty.pp_qualified a,
-      Format.asprintf "%a" Ty.pp_qualified b )
-  else (text a, text b)
-
 let plural = function 1 -> "" | _ -> "s"
 
 (* Texts as a list in a sentence. *)
@@ -121,7 +113,9 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
       []
 
 let mismatch span ~expected ~found =
-  let expected_text, found_text = pair (Ty.mutable_ expected) found in
+  let expected_text, found_text =
+    Ty.distinguishing_texts (Ty.mutable_ expected) found
+  in
   Diagnostic.error span
     ~label:
       (Format.asprintf "expected `%s`, found `%s`" expected_text found_text)
@@ -142,7 +136,7 @@ let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) : Diagnostic.note list =
       []
 
 let operands_differ span ~operator ~lhs ~rhs =
-  let lhs_text, rhs_text = pair lhs rhs in
+  let lhs_text, rhs_text = Ty.distinguishing_texts lhs rhs in
   Diagnostic.error span ~label:"the operands have different types"
     ~notes:(operands_note ~lhs ~rhs)
     (Format.asprintf "cannot apply `%s` to `%s` and `%s`" operator lhs_text
@@ -508,12 +502,14 @@ let no_conversion span ~(from : Ty.slot) ~(into : Ty.t) =
     | (Integer _ | Floating _ | Bool), Enum _ -> [ written_to_enum into ]
     | _ -> []
   in
-  let from, into = pair from (Ty.mutable_ into) in
+  let from, into = Ty.distinguishing_texts from (Ty.mutable_ into) in
   Diagnostic.error span ~label:"invalid cast" ~notes
     (Format.asprintf "casting `%s` to `%s` is invalid" from into)
 
 let null_cast_away span ~label ~help ~from ~into =
-  let from, into = pair (Ty.mutable_ from) (Ty.mutable_ into) in
+  let from, into =
+    Ty.distinguishing_texts (Ty.mutable_ from) (Ty.mutable_ into)
+  in
   Diagnostic.error span ~label ~notes:[ Help help ]
     (Format.asprintf "casting `%s` to `%s` skips a null check" from into)
 
