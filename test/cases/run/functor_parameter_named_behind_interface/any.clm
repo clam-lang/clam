@@ -1,0 +1,15 @@
+module type Any {
+    type Key;
+    type Pair = struct { Key* key; };
+    int f(Pair* pair);
+    int calls;
+}
+
+module keep(elem : Any) {
+    module inner = elem;
+    int g(inner::Pair* pair) { return inner::f(pair) + 1; }
+}
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}

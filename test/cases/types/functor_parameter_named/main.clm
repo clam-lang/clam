@@ -1,0 +1,31 @@
+// A name for a parameter has what its module type declares, and not all of the
+// argument.
+module keep = #include "keep";
+module x = #include "x";
+module holds = #include "holds";
+module a = keep::keep(x);
+module b = keep::keep(x);
+module n = keep::nested(holds);
+
+module of_x = keep::cell(x);
+module of_inner = keep::cell(a::inner);
+module of_again = keep::cell(a::again);
+module of_b = keep::cell(b::inner);
+
+int* fine(a::inner::Key* key) { return key; }
+
+of_inner::Cell* fine_too(of_again::Cell* c) { return c; }
+
+int of_argument() { return a::inner::hidden(); }
+
+int through_alias() { return a::again::hidden(); }
+
+a::inner::Hidden type_of_argument() { return 0; }
+
+int in_a_module() { return n::order::hidden(); }
+
+of_x::Cell* not_the_argument(of_inner::Cell* c) { return c; }
+
+of_b::Cell* of_another_application(of_inner::Cell* c) { return c; }
+
+int main() { return 0; }

@@ -796,6 +796,38 @@ let ascribe decl ~name ~at base implementation st =
              }
         |> write_down decl (Ascribed { base; result; implementation; at }) )
 
+(* `module inner = elem;` in the body of a functor. An alias would be the whole
+   argument once the functor is applied, with what the module type of `elem` does
+   not have:
+
+     module type Any { int f(); }
+     module keep(elem : Any) { module inner = elem; }
+     module a = keep(shape);                              a::inner::area
+
+   So `inner` is a module of its own. A name for `inner` is an alias of it. *)
+let name_parameter decl expr (entry, st) =
+  match
+    ( entry,
+      st.owner,
+      declared_name (Module_decl.name decl),
+      module_expr_span expr )
+  with
+  | ( Known
+        (Plain
+           ({ bodies = Instance { owner = Parameter _; _ }; _ } as parameter)),
+      Functor _,
+      Some (name, _),
+      Some at ) ->
+      let { id; next_index; _ } = st.module_ in
+      let owner = Symbol.Owner.inside st.owner name in
+      let ({ instance = result; next_index } : Instance.made) =
+        Instance.of_parameter parameter ~id ~owner ~next_index
+      in
+      ( Known (Plain result),
+        { st with module_ = { st.module_ with next_index } }
+        |> write_down decl (Named_parameter { parameter; result; at }) )
+  | _ -> (entry, st)
+
 (* A module that is only declared, by its module type. *)
 let declare_module decl ~name ~span base st =
   match st.place with
@@ -1196,7 +1228,8 @@ and module_ include_ decl st =
         bound include_ decl expr st |> without_functor expr
       in
       ascribed decl expr base implementation st
-  | None, Some (Module_bound expr) -> bound include_ decl expr st
+  | None, Some (Module_bound expr) ->
+      bound include_ decl expr st |> name_parameter decl expr
   | Some ascription, Some Module_declared -> (
       let base, st =
         module_type include_ (Module_ascription.module_type ascription) st

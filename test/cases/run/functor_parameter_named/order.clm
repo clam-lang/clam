@@ -1,0 +1,3 @@
+type Key = long;
+int seen = 0;
+int next(Key* key) { return (int)*key + 1; }

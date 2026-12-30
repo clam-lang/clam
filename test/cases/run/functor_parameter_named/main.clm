@@ -1,0 +1,34 @@
+// Names for a parameter use the functions, the variables and the types of the
+// argument.
+module keep = #include "keep";
+module ints = #include "ints";
+module a = keep::keep(ints);
+
+int main() {
+    int key = 20;
+    long k = 7L;
+    int sum = a::run(&key, &k) + a::kept(0);
+    if (sum != 2 + 8 + (20 + 3 + 5) + 1000) {
+        return 1;
+    }
+    if (ints::count != 111 || a::inner::count != 111) {
+        return 2;
+    }
+    if (ints::order::seen != 5 || a::order::seen != 5) {
+        return 3;
+    }
+
+    a::inner::Pair pair = { &key, { 4 } };
+    ints::Pair* same = &pair;
+    a::more::count = 0;
+    if (ints::count != 0) {
+        return 4;
+    }
+    if (a::inner::read(same, ints::RED) != 24) {
+        return 5;
+    }
+    if (a::through::next(&k) != 8 || a::file::area() != 1000) {
+        return 6;
+    }
+    return a::inner::BLUE == ints::BLUE ? 0 : 7;
+}

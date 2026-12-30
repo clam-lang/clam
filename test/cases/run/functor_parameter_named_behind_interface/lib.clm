@@ -1,0 +1,15 @@
+module x = #include "x";
+module a = any::keep(x);
+module b = any::keep(a::inner);
+module s = b::inner;
+module t = x;
+module user = #include "user";
+int run(int n) {
+    x::Pair pair = { &n };
+    user::u::inner::Pair* same = &pair;
+    return a::g(&pair)
+        + b::g(&pair)
+        + s::f(&pair)
+        + user::use(same)
+        + x::calls * 1000;
+}

@@ -1034,6 +1034,70 @@ The alternatives:
 
 Sometimes the types should differ, as when a functor hands out numbers that index its own table. OCaml has generative functors for this: `module Fresh (X : S) () = struct ... end`, applied as `Fresh (E) ()`, gives new types each time. Clam does not have them yet, and `module fresh(p : S)() { ... }` is a syntax error. They can be added later without changing what the other functors do.
 
+#### A second name for a parameter is not an alias
+
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+int secret() { return 7; }
+```
+```c
+// coll.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted(elem : Ord) {
+    module order = elem;
+    bool before(order::Key a, elem::Key b) {       // fine, they are one type
+        return order::compare(a, b) < 0;
+    }
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}
+```
+```c
+// main.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module a = coll::sorted(int_ord);
+module x = coll::cell(int_ord);
+module y = coll::cell(a::order);
+
+int fine() { return a::order::compare(1, 2); }    // calls `int_ord::compare`
+int wrong() { return a::order::secret(); }        // error: cannot find `secret` in module `order`
+
+x::Cell* same(y::Cell* c) { return c; }            // error: mismatched types
+
+int main() { return 0; }
+```
+
+Every module has a module type: the one that it is given, or else all that it declares. That of `int_ord` has `secret`. That of `elem` is `Ord`, and so is that of `order`, which is another name for it.
+
+The application `a` says which module `elem` is. It does not change the module type:
+
+| | In the body | In `a` |
+|---|---|---|
+| the module | `elem`, not known | `int_ord` |
+| its module type | `Ord` | `Ord<Key = int>` |
+
+So `a::order::Key` is `int`, a variable of `a::order` is the one of `int_ord`, and `a::order::secret` is an error. The body is checked with what `Ord` says, and so are its users.
+
+`module order = shape;` is an alias, as everywhere. There the module is known, and its module type is all of it.
+
+The argument of `y` is `a::order`, which is not the module `int_ord`. So `y::Cell` is not `x::Cell`, as for any two arguments.
+
+- The same holds for a module in a parameter, as in `module order = elem::inner;`.
+- A name for `order` is an alias, as `order` is a module of the body.
+- Opening both with `using module elem; using module order;` makes `compare` ambiguous, as for any two modules.
+
+This is OCaml's rule. For a functor argument `E`, `module Order = E` makes a module with the signature and the types of `E`, and `A.Order.secret` is an unbound value. The alternative was to keep the alias and report it as an error, so that one has to write `module order : Ord<Key = elem::Key> = elem;`. That says the same with more to write, and has to list every type.
+
 #### An application is given a name
 
 ```c

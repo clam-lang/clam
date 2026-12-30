@@ -70,8 +70,8 @@ let written_body node m =
   match written_at (span node) m with
   | Some (Body contents, _) -> Some contents
   | Some
-      ( ( Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-        | Functor_body _ | Applied_functor _ ),
+      ( ( Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
+        | Parameter _ | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -80,8 +80,8 @@ let written_refinement node m =
   match written_at (span node) m with
   | Some (Refined { base; result }, at) -> Some { base; result; at }
   | Some
-      ( ( Body _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-        | Functor_body _ | Applied_functor _ ),
+      ( ( Body _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
+        | Parameter _ | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -90,6 +90,8 @@ let written_module_with_type decl m : module_with_type option =
   match written_at (span decl) m with
   | Some (Ascribed { base; result; implementation; at }, _) ->
       Some (Ascribed { base; result; implementation; at })
+  | Some (Named_parameter { parameter; result; at }, _) ->
+      Some (Named_parameter { parameter; result; at })
   | Some (Declared { base; result }, at) -> Some (Declared { base; result; at })
   | Some
       ( ( Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _
@@ -107,8 +109,8 @@ let written_definition decl m =
   | Some (Defined { declared; implementation; at }, _) ->
       Some { declared; implementation; at }
   | Some
-      ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Parameter _
-        | Functor_body _ | Applied_functor _ ),
+      ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
+        | Parameter _ | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -123,8 +125,8 @@ let parameter m syntax =
           seen = within ~around:m before;
         }
   | Some
-      ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
-        | Functor_body _ | Applied_functor _ ),
+      ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
+        | Defined _ | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -205,8 +207,8 @@ let applied_functor : written -> application option = function
           Some { application_id; arguments; result; pairs; at }
       | Instance { applied = None; _ } | Of_file | Written_in _ ->
           failwith "an application whose result is of none")
-  | Body _ | Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-  | Functor_body _ ->
+  | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
+  | Parameter _ | Functor_body _ ->
       None
 
 let written_application node m =

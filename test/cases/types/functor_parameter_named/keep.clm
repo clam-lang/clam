@@ -1,0 +1,21 @@
+module type Any {
+    type Key;
+    int f(Key* key);
+}
+
+module type Holds { module order : Any; }
+
+module keep(elem : Any) {
+    module inner = elem;
+    module again = inner;
+
+    inner::Key* same(elem::Key* key) { return key; }
+}
+
+module nested(elem : Holds) {
+    module order = elem::order;
+}
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}

@@ -1,0 +1,4 @@
+module any = #include "any";
+module lib = #include "lib";
+module u = any::keep(lib::t);
+int use(lib::t::Pair* pair) { return u::inner::f(pair) + u::g(pair); }

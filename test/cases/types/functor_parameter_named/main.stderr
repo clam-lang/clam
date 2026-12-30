@@ -1,0 +1,24 @@
+error: cannot find `hidden` in module `inner`
+    ┌─ main.clm:19:38
+ 19 │  int of_argument() { return a::inner::hidden(); }
+    │                                       ^^^^^^ not found in `inner`
+error: cannot find `hidden` in module `again`
+    ┌─ main.clm:21:40
+ 21 │  int through_alias() { return a::again::hidden(); }
+    │                                         ^^^^^^ not found in `again`
+error: cannot find `Hidden` in module `inner`
+    ┌─ main.clm:23:11
+ 23 │  a::inner::Hidden type_of_argument() { return 0; }
+    │            ^^^^^^ not found in `inner`
+error: cannot find `hidden` in module `order`
+    ┌─ main.clm:25:38
+ 25 │  int in_a_module() { return n::order::hidden(); }
+    │                                       ^^^^^^ not found in `order`
+error: mismatched types
+    ┌─ main.clm:27:58
+ 27 │  of_x::Cell* not_the_argument(of_inner::Cell* c) { return c; }
+    │                                                           ^ expected `keep::cell(x)::Cell*`, found `keep::cell(main::a::inner)::Cell*`
+error: mismatched types
+    ┌─ main.clm:29:64
+ 29 │  of_b::Cell* of_another_application(of_inner::Cell* c) { return c; }
+    │                                                                 ^ expected `keep::cell(main::b::inner)::Cell*`, found `keep::cell(main::a::inner)::Cell*`

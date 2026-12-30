@@ -61,6 +61,28 @@ val make :
     in the file of the module [id]. Its symbols belong to [owner], and are
     numbered from [next_index]. *)
 
+val of_parameter :
+  Module_contents.t ->
+  id:Symbol.Module_id.t ->
+  owner:Symbol.Owner.t ->
+  next_index:int ->
+  made
+(** [of_parameter parameter ~id ~owner ~next_index] is the module that a second
+    name for [parameter] stands for, in the body of a functor. The other
+    arguments are as for {!make}.
+
+    {v
+    module type Any { type Key; int f(int n); }
+
+    module keep(elem : Any) {       elem     Key#4  f#5
+        module inner = elem;        inner    Key#7  f#8
+    }
+    v}
+
+    It has what [parameter] has, with new symbols, so that it does not become
+    the whole argument in an application. The caller says that each type is the
+    one of [parameter]. A module type in [parameter] is the same one here. *)
+
 val apply :
   Module_contents.t ->
   arguments:Module_contents.argument list ->
@@ -78,7 +100,7 @@ val apply :
     module cell(elem : Ord) {         module a = cell(int_ord);
         type Cell = elem::Key*;         a::Cell    the type of cell(int_ord)
         int checks = 0;                 a::checks  a new variable
-        module order = elem;            a::order   int_ord
+        module order = elem;            a::order   a new module, by of_parameter
         module own : Ord = elem;        a::own     a new module
         module same = own;              a::same    a::own
     }
