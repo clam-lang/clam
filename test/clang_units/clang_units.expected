@@ -1,0 +1,18 @@
+a header, compiled: accepted, 3 parsed, 0 alive
+a header, analysed: 0 diagnostics, 2 parsed, 0 alive
+a mistake in the program, compiled: rejected, 2 parsed, 0 alive
+a mistake in the program, analysed: 1 diagnostics, 2 parsed, 0 alive
+a header with an error, compiled: rejected, 1 parsed, 0 alive
+a header with an error, analysed: 1 diagnostics, 1 parsed, 0 alive
+a header that is not there, compiled: rejected, 1 parsed, 0 alive
+a header that is not there, analysed: 1 diagnostics, 1 parsed, 0 alive
+two headers, compiled: accepted, 8 parsed, 0 alive
+two headers, analysed: 0 diagnostics, 4 parsed, 0 alive
+two declarations that differ, compiled: rejected, 4 parsed, 0 alive
+two declarations that differ, analysed: 1 diagnostics, 4 parsed, 0 alive
+a header that rejects the other, compiled: rejected, 5 parsed, 0 alive
+a header that rejects the other, analysed: 0 diagnostics, 4 parsed, 0 alive
+a header that the other changes, compiled: rejected, 7 parsed, 0 alive
+a header that the other changes, analysed: 0 diagnostics, 4 parsed, 0 alive
+the language server: 5 edits, 12 parsed, 0 alive
+an exception while a unit is read: raised, 1 parsed, 0 alive

@@ -43,39 +43,56 @@
     shape (the pointee)    Record of the cursor of struct point
     v}
 
-    A unit is freed only by {!dispose}. Until then, everything read from it can
-    be used. *)
+    {1 How long a unit lasts}
 
-type unit_
+    What clang keeps for `<stdio.h>` is some megabytes, and a process can read
+    headers thousands of times: the language server does for each edit. So a
+    unit can only be had inside the function that is given to {!with_unit}, and
+    is freed after it. A cursor and a type are nothing without their unit, and
+    the ['unit] in their types keeps them inside of it too. Strings, places,
+    errors and warnings are copies, and can leave it. *)
+
+type 'unit unit_
 (** A C file and all that it includes, parsed. *)
 
-type cursor
+type 'unit cursor
 (** A node of the tree: a declaration, an expression or the definition of a
-    macro. *)
+    macro. ['unit] says which unit it is of, as for a {!ty}. *)
 
-type ty
+type 'unit ty
 (** A C type, as it is written: with its typedefs, `const` and the like. *)
 
-val parse :
+val with_unit :
   ?others:(Path.t * string) list ->
   args:string list ->
   path:Path.t ->
   string ->
-  unit_ option
-(** [parse ?others ~args ~path text] parses [text] as if it were the file at
-    [path], which need not exist. [args] are options as on clang's command line.
+  ('unit. 'unit unit_ -> 'a) ->
+  'a option
+(** [with_unit ?others ~args ~path text read] parses [text] as if it were the
+    file at [path], which need not exist, and is [read unit_] for the unit that
+    this gives. The unit is freed when [read] returns or raises. [args] are
+    options as on clang's command line.
 
     [others] are more files that need not exist, each a path and its text, which
-    [text] can include. The result is [None] when clang gives nothing at all.
-    For C with a mistake in it there still is a unit, and {!errors} has the
-    mistake. *)
+    [text] can include. The result is [None], without a call of [read], when
+    clang gives nothing at all. For C with a mistake in it there still is a
+    unit, and {!errors} has the mistake.
 
-val dispose : unit_ -> unit
-(** [dispose unit_] frees [unit_]. No {!cursor} or {!ty} of it can be used
-    afterwards, nor [unit_] itself. Strings, places and warnings still can.
+    [read] has to work for any ['unit], so its result cannot have a cursor or a
+    type of the unit in it. This does not compile:
 
-    {!C_headers} keeps cursors, and so never calls this. The memory matters to a
-    process that compiles many modules, as the benchmarks do. *)
+    {[
+    with_unit ~args ~path text (fun unit_ -> declarations unit_)
+    ]}
+
+    {v
+    Error: This argument has type 'unit unit_ -> 'unit cursor list
+           which is less general than 'unit0. 'unit0 unit_ -> 'unit cursor list
+    v}
+
+    A function or a lazy value can hide a cursor from the types. So [read] must
+    not return one that uses the unit. *)
 
 type place = {
   file : Path.t option;
@@ -89,7 +106,7 @@ type place = {
 
 type error = { message : string; place : place }
 
-val errors : unit_ -> error list
+val errors : 'unit unit_ -> error list
 (** [errors unit_] is what clang rejects in the file and in what it includes. *)
 
 type warning = {
@@ -98,15 +115,15 @@ type warning = {
   place : place;
 }
 
-val warnings : unit_ -> warning list
+val warnings : 'unit unit_ -> warning list
 (** [warnings unit_] is what clang warns about. Which warnings there are depends
-    on the [args] of {!parse}. One that an option such as [-Werror=format] makes
-    an error is in {!errors} and not here. *)
+    on the [args] of {!with_unit}. One that an option such as [-Werror=format]
+    makes an error is in {!errors} and not here. *)
 
-val files : unit_ -> Path.t list
+val files : 'unit unit_ -> Path.t list
 (** [files unit_] is every file that was read, with the one that was parsed. *)
 
-val included : unit_ -> Path.t list
+val included : 'unit unit_ -> Path.t list
 (** [included unit_] is the files that the parsed one includes itself, in order,
     and not those that these include in turn. *)
 
@@ -144,55 +161,55 @@ type kind =
   | Size  (** `sizeof(x)`, `sizeof x` or `alignof(T)` *)
   | Other
 
-val declarations : unit_ -> cursor list
+val declarations : 'unit unit_ -> 'unit cursor list
 (** [declarations unit_] is what is at the top level: first the definitions of
     macros, and then the declarations in order. Those of every file that was
     included are there, and the macros that clang defines itself. *)
 
-val children : cursor -> cursor list
+val children : 'unit cursor -> 'unit cursor list
 (** [children cursor] is the nodes right below [cursor], in order: the fields of
     a struct, the enumerators of an enum, the initializer of a variable. *)
 
-val kind : cursor -> kind
+val kind : 'unit cursor -> kind
 
-val name : cursor -> string
+val name : 'unit cursor -> string
 (** [name cursor] is what [cursor] is called. It is empty for a field with no
     name, as in `int : 3;`. For a struct with no tag clang makes up a text,
     unless a typedef names it, so ask {!is_anonymous} first. *)
 
-val place : cursor -> place
+val place : 'unit cursor -> place
 
-val type_ : cursor -> ty
+val type_ : 'unit cursor -> 'unit ty
 (** [type_ cursor] is the type of the variable, function, field or expression at
     [cursor], or the type that a struct, union or enum there declares. *)
 
-val tokens : unit_ -> cursor -> string list
+val tokens : 'unit unit_ -> 'unit cursor -> string list
 (** [tokens unit_ cursor] is the words that [cursor] is written as. Those of a
     macro start with its name: `#define LIMIT 10` gives [["LIMIT"; "10"]]. *)
 
-val source : cursor -> string
+val source : 'unit cursor -> string
 (** [source cursor] is a declaration as C, with its body and with every macro
     replaced. After `#define SIZE 7`, that of `static int area = SIZE;` is
     `static int area = 7`. An enumerator that is used is only its name, whatever
     its value. *)
 
-val definition : cursor -> cursor option
+val definition : 'unit cursor -> 'unit cursor option
 (** [definition cursor] is the declaration that says what [cursor] is, wherever
     it is in the unit: that of a struct or an enum with the members, or that of
     a function with the body. It is [None] if the unit has none, as for `struct
     file;` alone. *)
 
-val parent : cursor -> cursor
+val parent : 'unit cursor -> 'unit cursor
 (** [parent cursor] is what [cursor] is written in: a struct, or the whole file.
 *)
 
-val equal : cursor -> cursor -> bool
+val equal : 'unit cursor -> 'unit cursor -> bool
 
-val referenced : cursor -> cursor
+val referenced : 'unit cursor -> 'unit cursor
 (** [referenced cursor] is the declaration that a [Reference] or a
     [Type_reference] names. *)
 
-val is_function_like : cursor -> bool
+val is_function_like : 'unit cursor -> bool
 (** [is_function_like cursor] is whether a [Macro] has parameters, as `SQUARE`
     has in `#define SQUARE(x) ((x) * (x))`. *)
 
@@ -210,17 +227,17 @@ val is_function_like : cursor -> bool
 
     The first two are inside another struct. *)
 
-val is_anonymous : cursor -> bool
+val is_anonymous : 'unit cursor -> bool
 (** [is_anonymous cursor] is whether a struct, union or enum has no tag and no
     typedef that names it. *)
 
-val is_anonymous_member : cursor -> bool
+val is_anonymous_member : 'unit cursor -> bool
 (** [is_anonymous_member cursor] is whether [cursor] is a struct or a union that
     is itself a member with no name of the one around it. *)
 
 (** {2 What is asked of one kind of cursor} *)
 
-val bit_width : cursor -> int option
+val bit_width : 'unit cursor -> int option
 (** [bit_width field] is the number of bits of a bit-field, as 3 for `int bits :
     3;`, and [None] for any other field. *)
 
@@ -231,27 +248,27 @@ type linkage =
       (** each C file has its own: it is `static`, or an `inline` function with
           no `extern` *)
 
-val linkage : cursor -> linkage
+val linkage : 'unit cursor -> linkage
 (** [linkage cursor] is that of a function or a variable. *)
 
-val is_thread_local : cursor -> bool
+val is_thread_local : 'unit cursor -> bool
 (** [is_thread_local variable] is whether each thread has its own, as with
     `_Thread_local int n;`. *)
 
-val field_bit_offset : cursor -> int
+val field_bit_offset : 'unit cursor -> int
 (** [field_bit_offset field] is where [field] starts in its struct, in bits. *)
 
-val underlying : cursor -> ty
+val underlying : 'unit cursor -> 'unit ty
 (** [underlying typedef] is the type that a typedef stands for. *)
 
-val enumerator_value : enum:cursor -> cursor -> Z.t
+val enumerator_value : enum:'unit cursor -> 'unit cursor -> Z.t
 (** [enumerator_value ~enum enumerator] is the value of [enumerator], which is
     in [enum]. The type of the enum says whether the value is read as signed. *)
 
-val enum_type : cursor -> ty
+val enum_type : 'unit cursor -> 'unit ty
 (** [enum_type enum] is the integer type that clang stores [enum] as. *)
 
-val integer_value : cursor -> Z.t option
+val integer_value : 'unit cursor -> Z.t option
 (** [integer_value variable] is the value of the initializer of [variable]. It
     is [None] when clang cannot work it out, or when it is no integer.
 
@@ -259,7 +276,7 @@ val integer_value : cursor -> Z.t option
     (tick(), 3);` this is 3, as clang needs only what is after the comma, though
     `tick()` is a call. *)
 
-val floating_value : cursor -> Floating.value option
+val floating_value : 'unit cursor -> Floating.value option
 (** [floating_value variable] is the value of the initializer of [variable],
     when clang can work it out and it has a floating type. *)
 
@@ -267,26 +284,26 @@ val floating_value : cursor -> Floating.value option
 
 (** What a type is once typedefs are looked through: with `typedef int Id;`, the
     shape of `Id` is an [Integer]. *)
-type shape =
+type 'unit shape =
   | Void
   | Bool
   | Integer of Integer.t
   | Floating of Floating.t
-  | Pointer of ty
-  | Record of cursor  (** a struct or a union *)
-  | Enumeration of cursor
+  | Pointer of 'unit ty
+  | Record of 'unit cursor  (** a struct or a union *)
+  | Enumeration of 'unit cursor
   | Function_type  (** {!signature} has its parts *)
-  | Array of { element : ty; length : int }
-  | Unsized_array of ty
+  | Array of { element : 'unit ty; length : int }
+  | Unsized_array of 'unit ty
       (** an array of these elements with no length, or one that is not constant
       *)
   | Invalid  (** the type of a declaration with an error *)
   | Unknown_shape
       (** a type that is none of these, such as `_Complex double` *)
 
-val shape : ty -> shape
+val shape : 'unit ty -> 'unit shape
 
-val text : ty -> string
+val text : 'unit ty -> string
 (** [text ty] is the type as C writes it, with the names of its typedefs. *)
 
 (** {2 Qualifiers}
@@ -294,30 +311,34 @@ val text : ty -> string
     These are about the type itself and not about what it points to: `int*
     const` is const, and `const int*` is not. *)
 
-val is_const : ty -> bool
-val is_volatile : ty -> bool
-val is_restrict : ty -> bool
+val is_const : 'unit ty -> bool
+val is_volatile : 'unit ty -> bool
+val is_restrict : 'unit ty -> bool
 
-val is_non_null : ty -> bool
+val is_non_null : 'unit ty -> bool
 (** [is_non_null ty] is whether a pointer is marked as never null, by `_Nonnull`
     or a pragma of clang. *)
 
-val size : ty -> int
+val size : 'unit ty -> int
 (** [size ty] is the size in bytes of a type that has one. *)
 
-val member_bit_offset : ty -> string -> int
+val member_bit_offset : 'unit ty -> string -> int
 (** [member_bit_offset ty name] is where the member [name] of a struct or a
     union starts, in bits. The member can also be in an anonymous one inside
     [ty], and is then still counted from the start of [ty]. The result is
     negative if there is no such member. *)
 
-val alignment : ty -> int
+val alignment : 'unit ty -> int
 (** [alignment ty] is the alignment in bytes. What a typedef on the way adds to
     it is left out. *)
 
-type signature = { result : ty; params : ty list; is_variadic : bool }
+type 'unit signature = {
+  result : 'unit ty;
+  params : 'unit ty list;
+  is_variadic : bool;
+}
 
-val signature : ty -> signature
+val signature : 'unit ty -> 'unit signature
 (** [signature ty] is the parts of a function's type. A parameter has the type
     that it is written with, so `int numbers[]` is an array here and not the
     pointer that C makes of it. *)

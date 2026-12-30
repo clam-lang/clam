@@ -49,14 +49,17 @@ let read configuration ~root ~header c =
   let directory = Path.(root / "clam-generated") in
   let path = Path.(directory / "module.c") in
   let others = [ (Path.(directory / "clam.h"), header) ] in
-  match C_headers.parse configuration ~others ~warnings:options ~path c with
+  let warnings unit_ =
+    List.iter wrong_c (Clang.errors unit_);
+    Clang.warnings unit_
+    |> List.filter (fun ({ place; _ } : Clang.warning) ->
+        Option.equal Path.equal place.file (Some path))
+  in
+  match
+    C_headers.with_unit configuration ~others ~warnings:options ~path c warnings
+  with
   | None -> failwith "clang cannot read the generated C"
-  | Some unit_ ->
-      Fun.protect ~finally:(fun () -> Clang.dispose unit_) @@ fun () ->
-      List.iter wrong_c (Clang.errors unit_);
-      Clang.warnings unit_
-      |> List.filter (fun ({ place; _ } : Clang.warning) ->
-          Option.equal Path.equal place.file (Some path))
+  | Some warnings -> warnings
 
 (* What it says about the source *)
 

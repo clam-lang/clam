@@ -1,8 +1,9 @@
-let show text =
+let with_unit text (read : 'unit. 'unit Clang.unit_ -> 'a) =
   let args = [ "-xc"; "-std=c23"; "-nostdinc" ] in
-  let unit_ =
-    Option.get (Clang.parse ~args ~path:(Path.of_string "test.c") text)
-  in
+  Clang.with_unit ~args ~path:(Path.of_string "test.c") text read |> Option.get
+
+let show text =
+  with_unit text @@ fun unit_ ->
   Clang.errors unit_
   |> List.iter (fun ({ message; place } : Clang.error) ->
       Printf.printf "%d: %s\n" place.line message);
@@ -47,8 +48,8 @@ enum { ROOMS = SIZE };
 static int area = SIZE;
 static int room(void) { struct { int a; } s = { SIZE }; return s.a + ROOMS; }|}
   in
-  Clang.parse ~args:[ "-xc"; "-std=c23" ] ~path:(Path.of_string "test.c") text
-  |> Option.get |> Clang.declarations
+  with_unit text @@ fun unit_ ->
+  Clang.declarations unit_
   |> List.filter (fun cursor -> Option.is_some (Clang.place cursor).file)
   |> List.filter (fun cursor -> Clang.kind cursor <> Clang.Macro)
   |> List.iter (fun cursor -> print_endline (Clang.source cursor));

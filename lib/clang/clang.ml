@@ -2,9 +2,9 @@ open Ctypes
 module F = C.Functions
 module T = C.Types
 
-type cursor = T.cursor structure
-type ty = T.ty structure
-type unit_ = unit ptr
+type 'unit cursor = T.cursor structure
+type 'unit ty = T.ty structure
+type 'unit unit_ = unit ptr
 
 (* The text of a string of libclang's, which is freed. *)
 let taken string =
@@ -27,7 +27,8 @@ let unsaved name contents =
     (Unsigned.ULong.of_int (CArray.length contents - 1));
   file
 
-let parse ?(others = []) ~args ~path text =
+let with_unit ?(others = []) ~args ~path text (read : 'unit. 'unit unit_ -> 'a)
+    =
   let files = (path, text) :: others in
   let args = List.map CArray.of_string args in
   let starts = CArray.of_list (ptr char) (List.map CArray.start args) in
@@ -45,9 +46,11 @@ let parse ?(others = []) ~args ~path text =
   (* C has only had the addresses of these. This use of them after the call
      keeps the garbage collector from freeing them during it. *)
   ignore (Sys.opaque_identity (args, starts, names, contents, unsaved));
-  if Ctypes.is_null unit_ then None else Some unit_
-
-let dispose = F.dispose_unit
+  if Ctypes.is_null unit_ then None
+  else
+    Fun.protect
+      ~finally:(fun () -> F.dispose_unit unit_)
+      (fun () -> Some (read unit_))
 
 type place = { file : Path.t option; line : int; offset : int }
 type error = { message : string; place : place }
@@ -268,17 +271,17 @@ let floating_value cursor =
 
 (* Types *)
 
-type shape =
+type 'unit shape =
   | Void
   | Bool
   | Integer of Integer.t
   | Floating of Floating.t
-  | Pointer of ty
-  | Record of cursor
-  | Enumeration of cursor
+  | Pointer of 'unit ty
+  | Record of 'unit cursor
+  | Enumeration of 'unit cursor
   | Function_type
-  | Array of { element : ty; length : int }
-  | Unsized_array of ty
+  | Array of { element : 'unit ty; length : int }
+  | Unsized_array of 'unit ty
   | Invalid
   | Unknown_shape
 
@@ -344,7 +347,11 @@ let size ty = Signed.LLong.to_int (F.size ty)
 let member_bit_offset ty name = Signed.LLong.to_int (F.member_offset ty name)
 let alignment ty = Signed.LLong.to_int (F.alignment (F.canonical ty))
 
-type signature = { result : ty; params : ty list; is_variadic : bool }
+type 'unit signature = {
+  result : 'unit ty;
+  params : 'unit ty list;
+  is_variadic : bool;
+}
 
 let signature ty =
   {

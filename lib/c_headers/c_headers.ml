@@ -79,7 +79,7 @@ type configuration = Header_parse.configuration = {
   defines : string list;
 }
 
-let parse = Header_parse.parse
+let with_unit = Header_parse.with_unit
 let check_compatible = Header_conflicts.check
 
 let create ~project_root =
@@ -104,10 +104,10 @@ let header_of_struct t id = Body_id.Map.find_opt id t.struct_headers
 
 (* One import *)
 
-type import = {
+type 'probes import = {
   shared : t;
   headers : C_include.t;
-  valid : Clang.cursor String.Map.t;
+  valid : 'probes Clang.cursor String.Map.t;
       (** the functions of the second reading with no error in them *)
   mutable structs : Body_id.Set.t;  (** the ones this import has given *)
   mutable conflicts : string list;  (** the last one first *)
@@ -242,7 +242,7 @@ let integer_of_enum cursor =
 let integer_of_enumerator child ~enum_type =
   match Clang.shape (Clang.type_ child) with Integer ty -> ty | _ -> enum_type
 
-type members = { members : Clang.cursor list; packing : int option }
+type 'unit members = { members : 'unit Clang.cursor list; packing : int option }
 
 let is_record cursor =
   match Clang.kind cursor with Struct | Union -> true | _ -> false
@@ -822,8 +822,8 @@ let unbalanced macros =
   |> Seq.map (fun (name, _) -> name)
   |> String.Set.of_seq |> with_users
 
-type macros = {
-  readable : (string * Clang.cursor) list;  (** those that have probes *)
+type 'unit macros = {
+  readable : (string * 'unit Clang.cursor) list;  (** those that have probes *)
   unreadable : (string * Modules.unusable_macro) list;
 }
 
@@ -970,13 +970,14 @@ let macro import declared i (name, cursor) =
 
 (* Files *)
 
-(* The headers are read again with the probes after them. The result is the
-   valid probes.
+(* The headers are read again with the probes after them, and [read] is given the
+   valid ones. The probes last until it returns.
 
    Two warnings are errors here, as each means that a macro cannot be used in
    the way that a probe asks about: returning a pointer to a variable of the
    function, as to a compound literal, and `__func__` outside of one. *)
-let second_reading configuration ~path headers { readable; unreadable } =
+let with_probes configuration ~path headers { readable; unreadable }
+    (read : 'probes. 'probes Clang.cursor String.Map.t -> 'a) =
   let names = List.map (fun (name, _) -> name) readable in
   let unreadable = List.map (fun (name, _) -> name) unreadable in
   let probes =
@@ -984,15 +985,21 @@ let second_reading configuration ~path headers { readable; unreadable } =
     @ List.map probe_defined (names @ unreadable)
     @ probes_elsewhere names
   in
-  C_include.include_lines headers ^ Probe.text_macros ^ String.concat "" probes
-  |> Header_parse.parse configuration ~path
-       ~warnings:
-         [
-           "-Wno-everything";
-           "-Werror=return-stack-address";
-           "-Werror=predefined-identifier-outside-function";
-         ]
-  |> Option.fold ~none:String.Map.empty ~some:(Probe.valid_functions ~path)
+  let text =
+    C_include.include_lines headers
+    ^ Probe.text_macros ^ String.concat "" probes
+  in
+  match
+    Header_parse.with_unit configuration ~path text
+      ~warnings:
+        [
+          "-Wno-everything";
+          "-Werror=return-stack-address";
+          "-Werror=predefined-identifier-outside-function";
+        ] (fun unit_ -> read (Probe.valid_functions ~path unit_))
+  with
+  | Some result -> result
+  | None -> read String.Map.empty
 
 let unusable_macros import { readable; unreadable } =
   let is_valid probe = String.Map.mem probe import.valid in
@@ -1035,7 +1042,7 @@ let files_read shared (headers : C_include.t) unit_ ~path =
 let module_of shared configuration ~path headers ~included unit_ =
   let declarations = Clang.declarations unit_ |> List.filter is_from_file in
   let macros = macros_of unit_ declarations in
-  let valid = second_reading configuration ~path headers macros in
+  with_probes configuration ~path headers macros @@ fun valid ->
   let import =
     {
       shared;
@@ -1081,30 +1088,29 @@ let includes_other_files included =
 let read shared configuration (headers : C_include.t) =
   let failed errors = { headers; result = Error errors } in
   let path = Path.(headers.directory / "clam-headers.c") in
-  match
-    C_include.include_lines headers
-    |> Header_parse.parse configuration ~path ~warnings:[ "-w" ]
-  with
-  | None -> failed [ "clang could not read them" ]
-  | Some unit_ -> (
-      shared.files <- header_files unit_ ~path @ shared.files;
-      match Clang.errors unit_ with
-      | _ :: _ as errors ->
-          failed (List.map (Header_parse.describe path) errors)
-      | [] -> (
-          let { included; all } = files_read shared headers unit_ ~path in
-          match Header_lists.find_opt included shared.modules with
-          | Some (earlier, imported) when List.equal Path.equal earlier all ->
-              imported
-          | Some _ -> failed [ includes_other_files included ]
-          | None ->
-              let result =
-                module_of shared configuration ~path headers ~included unit_
-              in
-              let imported = { headers; result } in
-              shared.modules <-
-                Header_lists.add included (all, imported) shared.modules;
-              imported))
+  let of_unit unit_ =
+    shared.files <- header_files unit_ ~path @ shared.files;
+    match Clang.errors unit_ with
+    | _ :: _ as errors -> failed (List.map (Header_parse.describe path) errors)
+    | [] -> (
+        let { included; all } = files_read shared headers unit_ ~path in
+        match Header_lists.find_opt included shared.modules with
+        | Some (earlier, imported) when List.equal Path.equal earlier all ->
+            imported
+        | Some _ -> failed [ includes_other_files included ]
+        | None ->
+            let result =
+              module_of shared configuration ~path headers ~included unit_
+            in
+            let imported = { headers; result } in
+            shared.modules <-
+              Header_lists.add included (all, imported) shared.modules;
+            imported)
+  in
+  Header_parse.with_unit configuration ~path ~warnings:[ "-w" ]
+    (C_include.include_lines headers)
+    of_unit
+  |> Option.value ~default:(failed [ "clang could not read them" ])
 
 let imported shared configuration headers =
   match C_include.Map.find_opt headers shared.imported with

@@ -7,14 +7,15 @@ type configuration = {
 }
 (** As {!C_headers.configuration}, which it is. *)
 
-val parse :
+val with_unit :
   ?others:(Path.t * string) list ->
   configuration ->
   warnings:string list ->
   path:Path.t ->
   string ->
-  Clang.unit_ option
-(** As {!C_headers.parse}. *)
+  ('unit. 'unit Clang.unit_ -> 'a) ->
+  'a option
+(** As {!C_headers.with_unit}. *)
 
 val describe : Path.t -> Clang.error -> string
 (** [describe path error] is [error] for people, with where it is:

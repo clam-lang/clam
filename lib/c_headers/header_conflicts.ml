@@ -1,8 +1,8 @@
 (* The same thing in two readings: of the headers of one import, and of those of
    every import. *)
-type pair =
-  | Types of Clang.ty * Clang.ty
-  | Declarations of Clang.cursor * Clang.cursor
+type ('a, 'b) pair =
+  | Types of 'a Clang.ty * 'b Clang.ty
+  | Declarations of 'a Clang.cursor * 'b Clang.cursor
 
 let only_if condition pairs = if condition then Some pairs else None
 
@@ -36,7 +36,7 @@ let all_pairs compare a b =
         | Some all, Some pairs -> Some (List.rev_append pairs all)
         | None, _ | _, None -> None)
 
-let signatures (a : Clang.signature) (b : Clang.signature) =
+let signatures (a : _ Clang.signature) (b : _ Clang.signature) =
   if a.is_variadic <> b.is_variadic then None
   else
     all_pairs parameters a.params b.params
@@ -150,9 +150,9 @@ module Compared = struct
     let compare = Stdlib.compare
   end)
 
-  type t = (Clang.cursor * Clang.cursor) list Keys.t
+  type ('a, 'b) t = ('a Clang.cursor * 'b Clang.cursor) list Keys.t
 
-  let empty : t = Keys.empty
+  let empty : _ t = Keys.empty
   let key_of cursor = (Clang.name cursor, Clang.place cursor)
 
   let mem (a, b) t =
@@ -193,17 +193,18 @@ let rec compare_all compared = function
           | None -> None
           | Some parts -> compare_all compared (List.rev_append parts rest)))
 
-type reading = {
+type 'unit reading = {
   errors : Clang.error list;  (** those in the headers *)
-  probes : Clang.cursor String.Map.t;  (** the valid ones, by name *)
+  probes : 'unit Clang.cursor String.Map.t;  (** the valid ones, by name *)
 }
 
 let file_name = Path.of_string "clam-headers.c"
 
 (* The headers of [imports], and after them a value probe of each entity, by its
-   number. The probes are in a file of their own, so that an error in one is not
-   taken for one of the headers. *)
-let read configuration ~root imports entities =
+   number. [use] is given what clang says about them. The probes are in a file of
+   their own, so that an error in one is not taken for one of the headers. *)
+let with_reading configuration ~root imports entities
+    (use : 'unit. 'unit reading -> 'a) =
   let probes = Path.join root (Path.of_string "clam-probes.c") in
   let text =
     entities
@@ -211,18 +212,38 @@ let read configuration ~root imports entities =
         Probe.value_probe i name)
     |> String.concat ""
   in
-  C_include.include_all ~root imports ^ "#include \"clam-probes.c\"\n"
-  |> Header_parse.parse configuration
-       ~others:[ (probes, text) ]
-       ~path:(Path.join root file_name) ~warnings:[ "-w" ]
-  |> Option.map (fun unit_ ->
-      {
-        errors =
-          Clang.errors unit_
-          |> List.filter (fun ({ place; _ } : Clang.error) ->
-              place.file <> Some probes);
-        probes = Probe.valid_functions ~path:probes unit_;
-      })
+  Header_parse.with_unit configuration
+    ~others:[ (probes, text) ]
+    ~path:(Path.join root file_name) ~warnings:[ "-w" ]
+    (C_include.include_all ~root imports ^ "#include \"clam-probes.c\"\n")
+    (fun unit_ ->
+      use
+        {
+          errors =
+            Clang.errors unit_
+            |> List.filter (fun ({ place; _ } : Clang.error) ->
+                place.file <> Some probes);
+          probes = Probe.valid_functions ~path:probes unit_;
+        })
+
+(* Those of the numbered [entities] whose probes are not the same in [alone] and in
+   [together]. *)
+let changed_between alone together entities =
+  let compare_probes compared i =
+    let find probes = String.Map.find_opt (Probe.value_name i) probes in
+    match (find alone, find together) with
+    | Some alone, Some together ->
+        written alone together |> Option.and_then (compare_all compared)
+    | None, _ | _, None -> None
+  in
+  (* What is the same for one entity is not compared again for the next. *)
+  let add (compared, changed) ((i, _) as entity) =
+    match compare_probes compared i with
+    | Some compared -> (compared, changed)
+    | None -> (compared, entity :: changed)
+  in
+  let _, changed = List.fold ~init:(Compared.empty, []) add entities in
+  changed
 
 (* The entities that mean something else in [together], the reading of every
    import, than after the headers of their own import.
@@ -253,25 +274,9 @@ let changed configuration ~root together entities =
   in
   let changed_in headers =
     let entities = of_import headers in
-    let alone =
-      read configuration ~root [ headers ] entities
-      |> Option.fold ~none:String.Map.empty ~some:(fun { probes; _ } -> probes)
-    in
-    let compare_probes compared i =
-      let find = String.Map.find_opt (Probe.value_name i) in
-      match (find alone, find together) with
-      | Some alone, Some together ->
-          written alone together |> Option.and_then (compare_all compared)
-      | None, _ | _, None -> None
-    in
-    (* What is the same for one entity is not compared again for the next. *)
-    let add (compared, changed) ((i, _) as entity) =
-      match compare_probes compared i with
-      | Some compared -> (compared, changed)
-      | None -> (compared, entity :: changed)
-    in
-    let _, changed = List.fold ~init:(Compared.empty, []) add entities in
-    changed
+    with_reading configuration ~root [ headers ] entities
+      (fun { probes = alone; _ } -> changed_between alone together entities)
+    |> Option.value ~default:entities
   in
   C_include.imports entities |> List.concat_map changed_in
   |> List.sort (fun (a, _) (b, _) -> Int.compare a b)
@@ -292,17 +297,16 @@ let check configuration ~root entities =
   match C_include.imports entities with
   | [] | [ _ ] -> Ok ()
   | imports -> (
-      match
-        List.mapi (fun i entity -> (i, entity)) entities
-        |> read configuration ~root imports
-      with
+      let differences { errors; probes } =
+        match errors with
+        | _ :: _ ->
+            List.map
+              (fun e -> from_root ~root e |> Header_parse.describe file_name)
+              errors
+        | [] -> changed configuration ~root probes entities
+      in
+      let numbered = List.mapi (fun i entity -> (i, entity)) entities in
+      match with_reading configuration ~root imports numbered differences with
       | None -> Error [ "clang could not read them" ]
-      | Some { errors = _ :: _ as errors; _ } ->
-          Error
-            (List.map
-               (fun e -> from_root ~root e |> Header_parse.describe file_name)
-               errors)
-      | Some { errors = []; probes } -> (
-          match changed configuration ~root probes entities with
-          | [] -> Ok ()
-          | changed -> Error changed))
+      | Some [] -> Ok ()
+      | Some differences -> Error differences)
