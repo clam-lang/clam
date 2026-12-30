@@ -38,18 +38,10 @@ module Types = struct
 
   type value = { kind : kind; linkage : linkage }
 
-  type realized = {
+  type names = {
     type_of : Ty.slot Symbol.Map.t;
     symbol_of : Symbol.t Symbol.Map.t;  (** of functions and variables *)
     body_of : Symbol.Body_id.t Symbol.Body_id.Map.t;
-    made : Symbol.Set.t;
-        (** the functions and variables that an application of a functor makes.
-            Each is one of its own, and stands for no other. *)
-    argument_of : Symbol.Application.argument option Symbol.Instance_id.Map.t;
-        (** what a module that a `.clmi` only declares is as the argument of a
-            functor. After `module s : Ord;` in `lib.clmi`, whoever includes
-            `lib` has [None] for `s`. `lib.clm` has `module s = int_ord;`, and
-            so [int_ord]. *)
   }
   (** What the names and bodies of the modules that are given a module type are
       in the modules that they are made from. For
@@ -78,44 +70,64 @@ module Types = struct
       body_of      m::Pair    ->   ints::Pair      the structs, by their bodies
       v}
 
-      `Check` does not look at it, as `m::Item` is not known to be an `int`. It
-      is for `Lower.realized`, and so for `Mono`. The module on the right can be
-      one like `m` too, and then it has entries of its own.
-
-      So has a module in the body of a functor, for each application:
+      The module on the right can be one like `m` too, and then it has entries
+      of its own. So has a module in the body of a functor:
 
       {v
       module cell(elem : Ord) {
           module order : Ord = elem;
-          int checks = 0;
       }
-      module a = cell(int_ord);
 
-      symbol_of    cell::order::compare   ->   elem::compare
-      symbol_of    a::order::compare      ->   int_ord::compare
-      made         a::checks
+      symbol_of    order::compare   ->   elem::compare
       v} *)
 
   type application = {
-    functor_id : Symbol.Application.functor_;
+    instance_id : Symbol.Instance_id.t;  (** the module that it makes, `a` *)
     application_id : Symbol.Application.t;
     owner : Symbol.Owner.t;  (** of what it declares: [Module [ "a" ]] *)
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
-    becomes : realized;
+    arguments : names;  (** what each name of a parameter is in the argument *)
+    made : Symbol.t Symbol.Map.t;
+        (** the function or variable of `a` for each that the functor shows *)
   }
-  (** What the names in the body of a functor are in one application of it, for
-      `Mono`. For `module a = cell(int_ord);`, [becomes] has
+  (** An application of a functor. After `module a = cell(int_ord);`, where the
+      functor is
 
       {v
-      type_of      elem::Key         ->   int
-      symbol_of    elem::compare     ->   int_ord::compare
-                   checks            ->   a::checks
-                   order::compare    ->   a::order::compare
-      body_of      elem::Pair        ->   int_ord::Pair
+      module cell(elem : Ord) {
+          int checks = 0;
+          bool same(elem::Key x, elem::Key y) {
+              checks++;
+              return elem::compare(x, y) == 0;
+          }
+      }
       v}
 
-      A struct of the body itself is not in it, as it only gets the application
-      ([Symbol.Body_id.apply]). *)
+      it has
+
+      {v
+      arguments    type_of      elem::Key       ->   int
+                   symbol_of    elem::compare   ->   int_ord::compare
+      made                      checks          ->   a::checks
+                                same            ->   a::same
+      v}
+
+      The types that it makes are those of the functor with [application_id]
+      ([Symbol.apply]), so they need no entries. *)
+
+  type realized = {
+    names : names;
+    argument_of : Symbol.Application.argument option Symbol.Instance_id.Map.t;
+        (** what a module that a `.clmi` only declares is as the argument of a
+            functor. After `module s : Ord;` in `lib.clmi`, whoever includes
+            `lib` has [None] for `s`. `lib.clm` has `module s = int_ord;`, and
+            so [int_ord]. *)
+    applications : application Symbol.Instance_id.Map.t;
+        (** by their [instance_id] *)
+  }
+  (** What the modules that have a module type, and those that functors make,
+      are in the program. `Check` does not look at it, as `m::Item` above is not
+      known to be an `int`. It is for `Lower.realized`, and so for `Mono`. *)
 
   type t = {
     values : value Symbol.Map.t;  (** the functions, variables and constants *)
@@ -148,7 +160,8 @@ module Types = struct
     included : t;
         (** what the modules that it includes declare, with the file's own
             definitions in it *)
-    applications : application list;  (** those that the file writes *)
+    applications : application list;
+        (** those that the file writes, in order *)
     externs : (Symbol.t * Source.Span.t) list;
         (** the names that the file itself declares `extern`, and where. Those
             in a module type are left out, as they declare nothing of C's. *)

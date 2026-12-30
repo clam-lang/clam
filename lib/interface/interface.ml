@@ -8,13 +8,11 @@ module Diagnostics = Source.Diagnostics
 
 let static_state = Value.static_state
 
-let nothing_realized : realized =
+let no_names : names =
   {
     type_of = Symbol.Map.empty;
     symbol_of = Symbol.Map.empty;
     body_of = Symbol.Body_id.Map.empty;
-    made = Symbol.Set.empty;
-    argument_of = Symbol.Instance_id.Map.empty;
   }
 
 let empty =
@@ -23,7 +21,12 @@ let empty =
     types = Symbol.Map.empty;
     structs = Symbol.Body_id.Map.empty;
     enums = Symbol.Body_id.Map.empty;
-    realized = nothing_realized;
+    realized =
+      {
+        names = no_names;
+        argument_of = Symbol.Instance_id.Map.empty;
+        applications = Symbol.Instance_id.Map.empty;
+      };
   }
 
 let prelude target =
@@ -44,16 +47,22 @@ let evaluating (slot : Ty.slot) gives : Ty.signature =
 
 let first _ a _ = Some a
 
-let union_realized a b =
+let union_names (a : names) (b : names) : names =
   {
     type_of = Symbol.Map.union first a.type_of b.type_of;
     symbol_of = Symbol.Map.union first a.symbol_of b.symbol_of;
     body_of = Symbol.Body_id.Map.union first a.body_of b.body_of;
-    made = Symbol.Set.union a.made b.made;
+  }
+
+let union_realized a b =
+  {
+    names = union_names a.names b.names;
     argument_of =
       Symbol.Instance_id.Map.union
         (fun _ a b -> Some (if Option.is_some a then a else b))
         a.argument_of b.argument_of;
+    applications =
+      Symbol.Instance_id.Map.union first a.applications b.applications;
   }
 
 let union a b =
@@ -127,10 +136,7 @@ let leads_back_to_itself symbol =
 type role = New | Completes_abstract
 
 type instance = {
-  visible : Modules.paired list;  (** of the base with the result *)
-  hidden : Modules.paired list;
-      (** the same for what the body of an applied functor has, and its module
-          type does not show *)
+  pairs : Modules.paired list;  (** of the base with the result *)
   around : Modules.paired list;
       (** for a module type inside the base: the pairs of what it is in *)
   given : Symbol.t list;
@@ -149,8 +155,6 @@ type instance = {
 }
 (** What a module type declares, with symbols and bodies of its own, but for
     those of the types that are given. *)
-
-let all_pairs { visible; hidden; _ } = visible @ hidden
 
 type definition =
   | Written of {
@@ -316,17 +320,9 @@ and define types ~cyclic symbol = function
 
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
-    ({
-       hidden;
-       around;
-       arguments;
-       inherited_by;
-       same_bodies;
-       used_at;
-       within;
-       _;
-     } as instance) : Ty.substitution =
-  let pairs = all_pairs instance @ around in
+    ({ pairs; around; arguments; inherited_by; same_bodies; used_at; within; _ }
+     as instance) : Ty.substitution =
+  let pairs = pairs @ around in
   let incomplete = Elaborate.incomplete within in
   let of_argument symbol =
     let slot = type_of types ~cyclic symbol in
@@ -349,15 +345,7 @@ and substitution types ~cyclic
     with
     | Some { other; _ } ->
         let instantiated = Modules.instance_body other id in
-        let is_hidden =
-          List.exists
-            (fun ({ declared; _ } : Modules.paired) ->
-              Modules.has_body declared id)
-            hidden
-        in
-        Elaborate.instantiate within instantiated
-          (if is_hidden then Hidden else Visible)
-          ~of_:id ~used_at
+        Elaborate.instantiate within instantiated ~of_:id ~used_at
           (substitution types ~cyclic instance);
         instantiated
     | None ->
@@ -399,12 +387,12 @@ and defined_by_body types ~cyclic body symbol =
      module type Same = Shape<Point = shape::Point>;
 
      Point of Shape   ->   shape::Point *)
-and given_body types ~cyclic ({ around; given; _ } as instance) id =
+and given_body types ~cyclic { pairs; around; given; _ } id =
   let body_of symbol = Ty.body_id (type_of types ~cyclic symbol).ty in
   given
   |> List.find_opt (fun symbol ->
       Option.exists (Symbol.Body_id.equal id) (body_of symbol))
-  |> Option.and_then (Modules.counterpart (all_pairs instance @ around))
+  |> Option.and_then (Modules.counterpart (pairs @ around))
   |> Option.and_then body_of
 
 (* The type that [path] names, where [found] is what [Modules] says of it. It
@@ -788,7 +776,7 @@ let check_real_types (types : types) ({ at; _ } as matched) =
      lib.clm      module s : Pointer = shape;       `s::Q` is an `s::Q*`
 
    A circle of several types, or through several modules, is one error. *)
-let check_realized (types : types) { type_of; _ } matched =
+let check_real_names (types : types) ({ type_of; _ } : names) matched =
   let reported = ref Symbol.Set.empty in
   let rec follow ~first ~at ~seen symbol =
     match Symbol.Map.find_opt symbol type_of with
@@ -812,8 +800,7 @@ let check_realized (types : types) { type_of; _ } matched =
 let instance_of ?(given = []) ?inherited_by
     ({ base; result; at } : Modules.instantiated) within =
   {
-    visible = Modules.pair_with base result;
-    hidden = [];
+    pairs = Modules.pair_with base result;
     around = [];
     arguments = [];
     inherited_by;
@@ -930,11 +917,10 @@ and applied types elaborate decl =
   in
   match application with
   | None -> []
-  | Some ({ arguments; visible; hidden; at; _ } as application) ->
+  | Some ({ arguments; pairs; at; _ } as application) ->
       let instance =
         {
-          visible;
-          hidden;
+          pairs;
           around = [];
           arguments = List.concat_map paired_argument arguments;
           inherited_by = None;
@@ -1028,12 +1014,10 @@ let given_types bindings =
      module x : Outer = a;
 
    `x::In` is an instance of the `In` of `Outer`, with the `T` of `x`. *)
-let module_types_of ({ visible; hidden; around; _ } as instance) =
-  let around = all_pairs instance @ around in
-  let of_visible visible = { instance with visible; hidden = []; around } in
-  let of_hidden hidden = { instance with visible = []; hidden; around } in
-  List.map of_visible (Modules.pair_module_types visible)
-  @ List.map of_hidden (Modules.pair_module_types hidden)
+let module_types_of ({ pairs; around; _ } as instance) =
+  let around = pairs @ around in
+  Modules.pair_module_types pairs
+  |> List.map (fun pairs -> { instance with pairs; around })
 
 (* Two applications of a functor to the same argument make the same types. What
    is wrong with one is reported at the first. *)
@@ -1067,7 +1051,7 @@ let rec add_instance (types : types) { instance; bindings } =
     | [], (Needs_definition | Complete), None | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
-  all_pairs instance
+  instance.pairs
   |> List.iter (fun ({ path; declared; other } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
@@ -1097,7 +1081,7 @@ let rec add_instance_values (types : types) values ~included instance =
             (Value.substitute substitution value)
             !values)
   in
-  all_pairs instance
+  instance.pairs
   |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
@@ -1105,11 +1089,12 @@ let rec add_instance_values (types : types) values ~included instance =
   module_types_of instance
   |> List.iter (add_instance_values types values ~included)
 
-(* That no array is too large in what an instance shows. What is hidden is only
-   for the code of an application, where the driver looks for it: a change in
-   there must not be an error here.
+(* That no array is too large in an instance. For an application of
 
-     module many(elem : Any) : S { ... }        only what S has is looked at *)
+     module many(elem : Any) : S { ... }
+
+   that is what `S` has. What else the body has is only in the code of the
+   application, where the driver looks for it. *)
 let rec check_sizes (types : types) values ~included instance =
   let check =
     Elaborate.check_instantiated instance.within
@@ -1122,7 +1107,7 @@ let rec check_sizes (types : types) values ~included instance =
     | Function | Variable | Constant ->
         value_of values ~included symbol |> Option.and_then Value.ty
   in
-  instance.visible
+  instance.pairs
   |> List.iter (fun ({ declared; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun entity -> Option.iter check (type_of entity)));
@@ -1135,16 +1120,29 @@ let match_given (types : types) known { instance; _ } =
   | [] -> instance
   | _ :: _ ->
       let same_bodies, diagnostics =
-        Matching.given_types known ~at:instance.used_at instance.visible
+        Matching.given_types known ~at:instance.used_at instance.pairs
       in
       Diagnostics.report_all types.diagnostics diagnostics;
       { instance with same_bodies }
 
-let substitute_realized (substitution : Ty.substitution) realized =
+let substitute_names (substitution : Ty.substitution) (names : names) : names =
   {
-    realized with
-    type_of = Symbol.Map.map (Ty.substitute substitution) realized.type_of;
-    body_of = Symbol.Body_id.Map.map substitution.body realized.body_of;
+    names with
+    type_of = Symbol.Map.map (Ty.substitute substitution) names.type_of;
+    body_of = Symbol.Body_id.Map.map substitution.body names.body_of;
+  }
+
+let substitute_realized substitution { names; argument_of; applications } =
+  let in_application (application : application) =
+    {
+      application with
+      arguments = substitute_names substitution application.arguments;
+    }
+  in
+  {
+    names = substitute_names substitution names;
+    argument_of;
+    applications = Symbol.Instance_id.Map.map in_application applications;
   }
 
 (* What the included modules declare, as the file knows it. One of them can use
@@ -1161,13 +1159,10 @@ let substitute_all (substitution : Ty.substitution) (t : t) : t =
 (* That each module is what its module type says, and what of it is which. *)
 let match_all (types : types) known matched =
   matched
-  |> List.fold ~init:nothing_realized
-       (fun realized { result; implementation; at } ->
-         let found, diagnostics =
-           Matching.run known ~at ~result ~implementation
-         in
-         Diagnostics.report_all types.diagnostics diagnostics;
-         union_realized found realized)
+  |> List.fold ~init:no_names (fun names { result; implementation; at } ->
+      let found, diagnostics = Matching.run known ~at ~result ~implementation in
+      Diagnostics.report_all types.diagnostics diagnostics;
+      union_names found names)
 
 (* The arguments of an application. An abstract type in the module type of a
    parameter is one that the body of the functor holds and assigns by value. *)
@@ -1188,10 +1183,10 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
             Modules.symbol_in other entity.symbol
             |> Option.and_then (fun real -> given_type at (entity, real))))
   in
-  let realized, diagnostics = Matching.arguments known arguments in
+  let names, diagnostics = Matching.arguments known arguments in
   Diagnostics.report_all types.diagnostics
     (diagnostics @ List.concat_map given_types arguments);
-  realized
+  names
 
 (* Reports what the functor would have another copy of than this module, for each
    variable of an argument that the module type names. [values] are those of the
@@ -1223,35 +1218,35 @@ let check_static_arguments (types : types) (known : Matching.known) ~symbol_of
       |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
           Modules.entities declared |> List.iter (check at other)))
 
-type applied = { application : Modules.application; becomes : realized }
+(* Each function and variable that the functor shows, with the one that the
+   application makes for it. *)
+let made_values pairs =
+  let in_pair ({ declared; other; _ } : Modules.paired) =
+    Modules.entities declared
+    |> List.filter_map (fun ({ symbol; kind; _ } : Modules.entity) ->
+        match kind with
+        | Function | Variable ->
+            Modules.symbol_in other symbol
+            |> Option.map (fun made -> (symbol, made))
+        | Type | Constant -> None)
+  in
+  List.concat_map in_pair pairs |> Symbol.Map.of_list
 
-let applied types known ~incomplete ~symbol_of application =
-  let abstract symbol = stays_abstract symbol (settled types symbol) in
-  let arguments = check_arguments types known ~incomplete application in
+let applied types known ~incomplete ~symbol_of
+    ({ application_id; result; pairs; at; _ } as application :
+      Modules.application) : application =
   check_static_arguments types known ~symbol_of application;
-  { application; becomes = Applied.becomes ~abstract ~arguments application }
-
-(* Each application is after those that its arguments are from, and does not need
-   what they stand for: `Mono` goes from one to the next. *)
-let realized_applications known = function
-  | [] -> nothing_realized
-  | applied ->
-      let in_functors = Applied.in_functors known in
-      applied
-      |> List.fold ~init:nothing_realized
-           (fun realized { application; becomes } ->
-             Applied.realized in_functors ~becomes application
-             |> union_realized realized)
-
-let application_for_mono { application; becomes } : application =
-  let ({ application_id; result; at; _ } : Modules.application) = application in
-  {
-    functor_id = application_id.functor_;
-    application_id;
-    owner = Modules.owner result;
-    at;
-    becomes;
-  }
+  match Modules.instance_id result with
+  | None -> failwith "an application that makes no instance"
+  | Some instance_id ->
+      {
+        instance_id;
+        application_id;
+        owner = Modules.owner result;
+        at;
+        arguments = check_arguments types known ~incomplete application;
+        made = made_values pairs;
+      }
 
 (* Adds what the types that another file made with a module of this file's interface
    are here:
@@ -1278,7 +1273,7 @@ let with_real_applications defined (t : t) : t =
   let add_real symbol slot types =
     Symbol.Map.add (symbol_of symbol) slot types
   in
-  let { type_of; body_of = real_bodies; _ } = t.realized in
+  let ({ names; _ } : realized) = t.realized in
   {
     t with
     types = Symbol.Map.fold add_type t.types t.types;
@@ -1287,8 +1282,13 @@ let with_real_applications defined (t : t) : t =
     realized =
       {
         t.realized with
-        type_of = Symbol.Map.fold add_real type_of type_of;
-        body_of = Symbol.Body_id.Map.fold add_body real_bodies real_bodies;
+        names =
+          {
+            names with
+            type_of = Symbol.Map.fold add_real names.type_of names.type_of;
+            body_of =
+              Symbol.Body_id.Map.fold add_body names.body_of names.body_of;
+          };
       };
   }
 
@@ -1355,7 +1355,7 @@ let as_declared (types : types) declared (names : Matching.names) :
      applied                   each argument of a functor is compared with the
        |                       module type of its parameter
        |
-     check_realized            a type that is defined as itself through one
+     check_real_names          a type that is defined as itself through one
 
    What the interface has given is there from the start, as if it had been read
    by this. At the end only what belongs to the module is kept, and an abstract
@@ -1489,18 +1489,14 @@ let read target module_ origin ~declared ~included ~constant file =
   List.map given_bodies parts |> List.iter add_values;
   Elaborate.finish elaborate;
   List.iter check_shared states;
-  let realized =
-    match_all types (known ()) (defined @ matched)
-    |> union_realized (substitute_realized real declared.realized)
-  in
+  let names = match_all types (known ()) (defined @ matched) in
   let applied =
     let known = known () and incomplete = Elaborate.incomplete elaborate in
-    let { symbol_of; _ } = union_realized realized included.realized in
+    let { symbol_of; _ } =
+      union_names names declared.realized.names
+      |> union_names included.realized.names
+    in
     List.map (applied types known ~incomplete ~symbol_of) applications
-  in
-  let realized =
-    realized_applications (union_realized realized included.realized) applied
-    |> union_realized realized
   in
   let argument_of =
     match origin with
@@ -1513,9 +1509,15 @@ let read target module_ origin ~declared ~included ~constant file =
         |> Symbol.Instance_id.Map.map Option.some
   in
   let realized =
-    union_realized { nothing_realized with argument_of } realized
+    let applications =
+      List.map (fun ({ instance_id; _ } as made) -> (instance_id, made)) applied
+      |> List.to_seq |> Symbol.Instance_id.Map.of_seq
+    in
+    union_realized
+      { names; argument_of; applications }
+      (substitute_realized real declared.realized)
   in
-  check_realized types realized matched;
+  check_real_names types realized.names matched;
   let applied_here =
     List.to_seq applications
     |> Seq.map (fun ({ application_id; _ } : Modules.application) ->
@@ -1548,5 +1550,5 @@ let read target module_ origin ~declared ~included ~constant file =
   in
   let own = { values = !values; types; structs; enums; realized } in
   let externs = List.concat_map (fun st -> List.rev st.externs) states in
-  let applications = List.map application_for_mono applied in
-  ({ own; included; applications; externs }, Diagnostics.to_list diagnostics)
+  ( { own; included; applications = applied; externs },
+    Diagnostics.to_list diagnostics )

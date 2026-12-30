@@ -87,13 +87,13 @@ int main() {
 **1. The Core from `Lower`.** There are three structs and three functions, as for any three modules:
 
 ```
+type main::Point@70 = struct { int; int; };
+type main::Point@70 = struct { int; int; };
 type shape::Point@13 = struct { int; int; };
-type main::Point@70 = struct { int; int; };
-type main::Point@70 = struct { int; int; };
 
-import int sum(shape::Point@13*);
 import int s::sum(main::Point@70*);
 import int t::sum(main::Point@70*);
+import int sum(shape::Point@13*);
 
 int main() {
   shape::Point@13 p;
@@ -165,6 +165,7 @@ So the phases before this one see only what the module type says. The table goes
 | `body_of` | a struct, a union or an enum union, `s::Point` | another one, `shape::Point` |
 | `global_of` | a function or a variable, `s::sum` | `shape::sum`, or something of C's |
 | `argument_of` | a module that a `.clmi` only declares, as the argument of a functor | the module that its `.clm` defines it as |
+| `applications` | `module a = cell(int_ord);` | what `elem` is, and which functions are made for `a` |
 
 The table can lead back to where it started only if a `.clmi` declares a module by its type, and that is an error (see below).
 
@@ -380,13 +381,13 @@ import bool a::holds(Cell*, int);
 **2. The Core of the body.** The driver has `coll.clm` checked, and `Lower.functors` makes Core of the body of `cell`, as of a module. `coll::Key` is the `elem::Key` of the source:
 
 ```
-type coll::Cell@108 = struct { coll::Key; };
+type Cell = struct { coll::Key; };
 
 import int elem::compare(coll::Key, coll::Key);
 
 int cell::checks = 0;
 
-bool cell::holds(coll::Cell@108* c, coll::Key k) {
+bool cell::holds(Cell* c, coll::Key k) {
   cell::checks = cell::checks + 1;
   int %2 = elem::compare(c->key, k);
   bool %3 = %2 == 0;
@@ -394,18 +395,16 @@ bool cell::holds(coll::Cell@108* c, coll::Key k) {
 }
 ```
 
-This text is shortened: it also has the `Cell` of `cell(int_ord)`, which nothing in the body uses.
+**3. The names of the application.** The table has an entry for `a` (`Realized.application`). It says what each name of `elem` is in `int_ord`, and which function of `main` is made for each one that `cell` shows. `Instance.make` puts these in the body:
 
-**3. The names of the application.** `Interface` has found what each name of the body is in `a` (`applied.mli`), and `Instance.make` puts it in its place:
+| In the body | In `a` | From |
+|---|---|---|
+| `elem::Key` | `int` | `arguments` |
+| `elem::compare` | `int_ord::compare` | `arguments` |
+| `Cell` | the `Cell` of `cell(int_ord)` | the body defines it |
+| `checks`, `holds` | `a::checks`, `a::holds` | `made` |
 
-| In the body | In `a` |
-|---|---|
-| `elem::Key` | `int` |
-| `elem::compare` | `int_ord::compare` |
-| `Cell` | the `Cell` of `cell(int_ord)` |
-| `checks`, `holds` | `a::checks`, `a::holds` |
-
-**4. The rest of `Mono`.** The argument could be an ascribed module too, or one that only a `.clm` says. So the result goes through `Mono` as `main` does:
+`int_ord` could be an ascribed module too, or one that only a `.clm` says. So `Lookup` follows what it has to the end, as for `main` itself:
 
 ```
 type Cell = struct { int; };
@@ -426,9 +425,9 @@ bool a::holds(Cell* c, int k) {
 - The body of a functor is lowered once, however many applications there are.
 - A variable that has no name in the source, as the array of `char[] name = { 'a', 'b' };`, gets a new symbol for each application (`Symbol.Supply`).
 - An application is code of the module that writes it, also if nothing uses it. Whoever uses `a::holds` through `main` has an import of it.
-- `Core_check` looks at the Core of steps 2, 3 and 4. In step 2 it is told that this is a `Functor_body`, in which an `elem::Key` is a value. The other two are a `Module`, and there it is an error if anything of a parameter or of the body of a functor is left, also behind a pointer.
+- `Core_check` looks at the Core of steps 2 and 3. In step 2 it is told that this is a `Functor_body`, in which an `elem::Key` is a value. The other is a `Module`, and there it is an error if anything of a parameter or of the body of a functor is left, also behind a pointer.
 
-### A functor with a module type makes a hidden module too
+### A name of an application is followed through the body
 
 ```c
 // int_ord.clm
@@ -448,17 +447,19 @@ module type Ord {
 module type CellOf {
     type Key;
     type Cell;
+    module order : Ord;
     bool holds(Cell* cell, Key key);
 }
 
 module cell(elem : Ord) : CellOf<Key = elem::Key> {
     type Key = elem::Key;
     type Cell = struct { Key key; };
+    module order = elem;
     int checks = 0;
 
     bool holds(Cell* cell, Key key) {
         checks++;
-        return elem::compare(cell.key, key) == 0;
+        return order::compare(cell.key, key) == 0;
     }
 }
 
@@ -467,21 +468,18 @@ module a = cell(int_ord);
 bool is_five(a::Cell* c) { return a::holds(c, 5); }
 ```
 
-`a` has only what `CellOf` lists, and the code of `holds` needs `checks` and what is in a `Cell`. So the application makes two modules, as if it were written so:
+`a` has only what `CellOf` lists. In the program, `a::Cell` is a struct, and `a::order::compare` is a function of `int_ord`. No phase before this one knows that. The table has what `CellOf` is in `cell`, as for any ascription, and what `elem` is in `a`. `Lookup` puts the two together when a name of `a` is asked for:
 
-```
-module hidden = cell(int_ord);       without the module type
-module a : CellOf<Key = int> = hidden;
-```
+| What is asked for | In `cell` | In the body | In the end |
+|---|---|---|---|
+| `a::holds` | the `holds` of `CellOf` | `holds`, which the body defines | `a::holds` itself |
+| `a::order::compare` | `order::compare` of `CellOf` | `elem::compare` | `int_ord::compare` |
+| `a::Cell`, abstract | the `Cell` of `CellOf` | a struct of the body | the struct, with `cell(int_ord)` |
 
-`Mono` then finds nothing new. The functions and variables of the body become those of the hidden module, and what is said of `a` leads there, as for any ascription (`Applied.realized`):
-
-| What `main` names | What it is |
-|---|---|
-| `a::holds` | the `holds` of the hidden module |
-| `a::Cell`, abstract | its `Cell`, a struct |
-
-The Core of `main` has the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
+- `Lookup.global_in_functor` does the middle step, and `Lookup.global_in_application` goes on with the arguments. For a type it is `types_in_application`.
+- `checks` is not in `made`, as `CellOf` does not list it. `Instance.make` gives it a new symbol of `main`. Nothing outside the code of `a` can name it.
+- The Core of `main` gets the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
+- The other way is a table with an entry for each name of `a`. Whoever makes that has to read the body of `cell`, for each module that includes `main`, and most of them ask for a few names or none.
 
 ### A type that only the code has can be too large
 
@@ -508,7 +506,7 @@ module many(elem : Any) {
 module large = many(bytes);
 ```
 
-The interface of `many` has only an `int none()`, so no phase before this one can say that `large` is wrong. The Core that `Instance.make` gives has the array with a `bytes::Key` in it. The driver looks for such types there, before the rest of `Mono` (`check_sizes_of_instances`), and has the application to report them at:
+The interface of `many` has only an `int none()`, so no phase before this one can say that `large` is wrong. The Core that `Mono` gives for `large` has the array with a `bytes::Key` in it. The driver looks for such types there (`check_sizes_of_instances`), and has the application to report them at:
 
 ```
 error: type is too large
@@ -526,7 +524,7 @@ error: type is too large
 
 ## Finding, deciding and replacing are three modules
 
-`Lookup` follows a name through the table to what it really is. `Mono` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:
+`Lookup` follows a name through the table to what it really is. `Real_core` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:
 
 ```
               what is s::Point?      body
@@ -549,8 +547,8 @@ With `-fverify-intermediate-code`, the types in the Core are compared twice. If 
 ## Where to look
 
 1. [mono.mli](../../lib/mono/mono.mli), for what goes in and what comes out, and `lib/mono/realized.ml` for the table.
-2. [instance.mli](../../lib/mono/instance.mli), for the code of an application.
-3. `core` in `lib/mono/mono.ml`, and [lookup.mli](../../lib/mono/lookup.mli), which follows a name.
+2. [lookup.mli](../../lib/mono/lookup.mli), which follows a name, and [real_core.mli](../../lib/mono/real_core.mli), which puts the result in the Core.
+3. `core` in `lib/mono/mono.ml` for a module, and [instance.mli](../../lib/mono/instance.mli) for the code of an application.
 4. [core_map.mli](../../lib/core_map/core_map.mli), for what is asked about each part of Core.
 5. `realized` in `lib/interface/interface_intf.ml`, and `Lower.realized` in `lib/lower/lower.ml`, for where the table comes from.
 6. `generate` in `lib/driver/driver.ml`, which runs `Lower`, `Mono` and the checks, and `functor_bodies` there.

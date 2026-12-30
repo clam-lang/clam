@@ -150,7 +150,6 @@ module Representation = struct
     functor_ : Symbol.Application.functor_;
     takes : taken list;
     makes : t;
-    ascribed_body : t option;
   }
 
   and taken = Module_of of { base : t; result : t } | Reported
@@ -183,9 +182,6 @@ module Representation = struct
         arguments : argument list;
         contents : t;  (** what the functor makes *)
         result : t;
-        hidden : paired option;
-            (** all that the body declares, with what it is here, if the functor
-                has a module type *)
         at : Source.Span.t;
       }  (** `cell(int_ord)` *)
 
@@ -227,9 +223,7 @@ module Representation = struct
     application_id : Symbol.Application.t;
     arguments : argument list;
     result : t;
-    made : paired;
-    visible : paired list;
-    hidden : paired list;
+    pairs : paired list;
     named_parameters : paired list;
     at : Source.Span.t;
   }
@@ -277,8 +271,6 @@ module type Reading = sig
     makes : t;
         (** what an application of it declares: what its module type lists, or
             else all that its body declares *)
-    ascribed_body : t option;
-        (** all that the body declares, if the functor has a module type *)
   }
   (** What another file has to know of a functor to apply it. *)
 
@@ -378,19 +370,14 @@ module type Reading = sig
     application_id : Symbol.Application.t;  (** which types it makes *)
     arguments : argument list;  (** one for each parameter, in order *)
     result : t;  (** the module that is made *)
-    made : paired;
-        (** what the body of the functor declares, with what it is here. If the
-            functor has no module type, that is [result]. *)
-    visible : paired list;
-        (** what the functor declares for whoever applies it, with [result], and
-            each module in it that has a module type with the one in [result] *)
-    hidden : paired list;
-        (** [made], and the modules in it, if the functor has a module type, and
-            none otherwise. Only the code of the application uses those. *)
+    pairs : paired list;
+        (** what the functor makes, which is its module type if it has one, with
+            the [result]. After it comes each module in that which has a module
+            type, with the one of its name in the [result]. *)
     named_parameters : paired list;
         (** each `module inner = elem;` in the body with the one that [result]
-            has for it. They are not in the lists above, as their names are
-            those of the argument, and not made by the application. *)
+            has for it. They are not in [pairs], as their names are those of the
+            argument, and not made by the application. *)
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
   }
   (** What `module a = cell(int_ord);` makes. In [result], each function and

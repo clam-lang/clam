@@ -677,32 +677,20 @@ let matched_arguments takes paths st =
   List.combine takes paths |> List.fold ~init:(Some [], st) match_one
 
 (* `cell(int_ord)`, once each argument is what its parameter asks for. *)
-let make_application ~at ~name
-    { functor_; makes = contents; ascribed_body; takes = _ } arguments st =
+let make_application ~at ~name { functor_; makes = contents; takes = _ }
+    arguments st =
   let application : Symbol.Application.t =
     let argument ({ given; _ } : argument) = Argument.of_module given in
     { functor_; arguments = List.map argument arguments }
   in
-  let apply contents st =
-    let { id; next_index; _ } = st.module_ in
-    let owner = Symbol.Owner.inside st.owner name in
-    let ({ instance; next_index } : Instance.made) =
-      Instance.apply contents ~arguments ~application ~id ~owner ~next_index
-    in
-    (instance, { st with module_ = { st.module_ with next_index } })
-  in
-  let result, st = apply contents st in
-  let hidden, st =
-    match ascribed_body with
-    | None -> (None, st)
-    | Some body ->
-        let other, st = apply body st in
-        (Some { path = []; declared = body; other }, st)
+  let { id; next_index; _ } = st.module_ in
+  let owner = Symbol.Owner.inside st.owner name in
+  let ({ instance = result; next_index } : Instance.made) =
+    Instance.apply contents ~arguments ~application ~id ~owner ~next_index
   in
   ( Known (Plain result),
-    write_down_at at
-      (Applied_functor { arguments; contents; result; hidden; at })
-      st )
+    { st with module_ = { st.module_ with next_index } }
+    |> write_down_at at (Applied_functor { arguments; contents; result; at }) )
 
 let apply_functor node ~at ~name ({ takes; functor_; _ } as applicable) st =
   let paths = Me_apply.args node in
@@ -1776,11 +1764,7 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
       in
       let takes = List.rev takes in
       ( Option.fold ~none:Unknown
-          ~some:(fun makes ->
-            let ascribed_body =
-              Option.map (fun _ -> made.body) made.ascription
-            in
-            Known (Functor { functor_; takes; makes; ascribed_body }))
+          ~some:(fun makes -> Known (Functor { functor_; takes; makes }))
           made.makes,
         after after_body st |> write_down decl written )
   | _ -> (Unknown, st)

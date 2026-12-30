@@ -94,6 +94,11 @@ val application : t -> Application.t option
 (** [application t] is the application that the type is from, if {!apply} made
     it. *)
 
+val unapply : t -> (Application.t * t) option
+(** [unapply t] is the application that the type is from, with the body in the
+    functor that {!apply} was given. It is [None] if the type is of no
+    application. *)
+
 val module_id : t -> Module_id.t
 (** [module_id t] is the module that the type belongs to. For one of an
     instance, it is the module that made the instance, and the body can be

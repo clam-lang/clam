@@ -119,8 +119,7 @@ let header (value : Interface.value) =
    the function or variable that another one stands for, and its declaration
    says whether it is C's. *)
 let real_names (values : Interface.value Symbols.t)
-    ({ type_of; symbol_of; body_of; made = _; argument_of = _ } :
-      Interface.realized) : Mono.Realized.names =
+    ({ type_of; symbol_of; body_of } : Interface.names) : Mono.Realized.names =
   let global symbol : Mono.Realized.real_global =
     match Symbols.find_opt symbol values with
     | None -> failwith "a symbol with no declaration"
@@ -141,19 +140,20 @@ let real_names (values : Interface.value Symbols.t)
     global_of = Symbols.map global symbol_of;
   }
 
-let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
-    =
-  {
-    names = real_names values realized;
-    made = realized.made;
-    argument_of = realized.argument_of;
-    adts = adts_of_module structs;
-  }
+let application values
+    ({ application_id; owner; arguments; made; instance_id = _; at = _ } :
+      Interface.application) : Mono.Realized.application =
+  { application_id; owner; arguments = real_names values arguments; made }
 
-let application ({ values; _ } : Interface.t)
-    ({ application_id; owner; becomes; _ } : Interface.application) :
-    Mono.Instance.application =
-  { application_id; owner; becomes = real_names values becomes }
+let realized
+    ({ realized = { names; argument_of; applications }; values; structs; _ } :
+      Interface.t) : Mono.Realized.t =
+  {
+    names = real_names values names;
+    applications = Symbol.Instance_id.Map.map (application values) applications;
+    argument_of;
+    adts = adts_without is_of_module_type structs;
+  }
 
 type definitions = {
   variables : Typed.variable list;

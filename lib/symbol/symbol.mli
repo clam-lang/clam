@@ -87,6 +87,11 @@ val apply : t -> Application.t -> t
 val application : t -> Application.t option
 (** [application t] is the application that [t] is from, if {!apply} made it. *)
 
+val unapply : t -> (Application.t * t) option
+(** [unapply t] is the application that [t] is from, with the type or enumerator
+    in the body of the functor that {!apply} was given. It is [None] if [t] is
+    of no application. *)
+
 val module_id : t -> Module_id.t
 (** [module_id t] is the module that holds the definition, which is not always
     the one that uses it. *)

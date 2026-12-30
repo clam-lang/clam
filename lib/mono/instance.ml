@@ -1,105 +1,60 @@
 open Core
 module Body_id = Symbol.Body_id
 
-type application = {
-  application_id : Symbol.Application.t;
-  owner : Symbol.Owner.t;
-  becomes : Realized.names;
-}
-
-(* What `Lower` made for the body, which [becomes] does not know. *)
-let with_new_symbols { owner; becomes; _ } symbols variables =
-  let add global_of ({ symbol; _ } : variable) =
-    if Symbol.Map.mem symbol global_of then global_of
+(* The name in the application of each function and variable that the body
+   defines. One that the functor does not show, or that has no name in the
+   source, gets a new one. *)
+let definitions lookup ({ made; owner; _ } : Realized.application) symbols
+    { variables; functions; _ } =
+  let add_shown declared made definitions =
+    match Lookup.global_in_functor lookup declared with
+    | Defined_there symbol -> Symbol.Map.add symbol made definitions
+    | Of_parameter _ | Outside _ -> definitions
+  in
+  let add_defined definitions symbol =
+    if Symbol.Map.mem symbol definitions then definitions
     else
       let own = Symbol.Supply.make symbols ~owner (Symbol.name symbol) in
-      Symbol.Map.add symbol (Realized.Clam_symbol own) global_of
+      Symbol.Map.add symbol own definitions
   in
-  { becomes with global_of = List.fold ~init:becomes.global_of add variables }
+  List.map (fun ({ symbol; _ } : variable) -> symbol) variables
+  @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
+  |> List.fold
+       ~init:(Symbol.Map.fold add_shown made Symbol.Map.empty)
+       add_defined
 
-let real_body { application_id; _ } (becomes : Realized.names) id =
-  match Body_id.owner id with
-  | Functor _ -> Body_id.apply id application_id
-  | Parameter _ -> (
-      match Body_id.Map.find_opt id becomes.body_of with
-      | Some real -> real
-      | None -> failwith "a struct of a parameter that the argument has not")
-  | File | Module _ | Module_type | Application _ -> id
-
-let mapper application (becomes : Realized.names) : Core_map.mapper =
-  let abstract symbol =
-    Symbol.Map.find_opt symbol becomes.type_of
-    |> Option.value ~default:(Abstract symbol)
+(* The structs that the body has of its own, by what they are in the
+   application. `Interface` does not know of those in functions. *)
+let own_adts (mapper : Core_map.mapper) adts =
+  let add id adt own =
+    match Body_id.owner id with
+    | Functor _ ->
+        let id = mapper.body id in
+        Body_id.Map.add id { (Core_map.adt mapper adt) with id } own
+    | File | Module _ | Module_type | Parameter _ | Application _ -> own
   in
-  let global = function
-    | Native symbol as global -> (
-        match Symbol.Map.find_opt symbol becomes.global_of with
-        | Some (Clam_symbol real) -> Native real
-        | Some (C_global { global; _ }) -> global
-        | None -> global)
-    | (C_symbol _ | Header_function _ | Header_variable _ | Header_macro _) as
-      global ->
-        global
+  Body_id.Map.fold add adts Body_id.Map.empty
+
+let make lookup (application : Realized.application) ~symbols body =
+  let definitions = definitions lookup application symbols body in
+  let definition symbol = Symbol.Map.find symbol definitions in
+  let own symbol : Lookup.global =
+    { global = Native (definition symbol); header = None }
   in
-  { abstract; body = real_body application becomes; global }
-
-let header (becomes : Realized.names) import =
-  match Core_type.imported import with
-  | Native symbol -> (
-      match Symbol.Map.find_opt symbol becomes.global_of with
-      | Some (C_global { header; _ }) -> header
-      | Some (Clam_symbol _) | None -> None)
-  | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> None
-
-let real_symbol (becomes : Realized.names) symbol =
-  match Symbol.Map.find_opt symbol becomes.global_of with
-  | Some (Clam_symbol real) -> real
-  | Some (C_global _) | None ->
-      failwith "a definition of a functor with no symbol in the application"
-
-(* What a C header declares has none. *)
-let has_import import =
-  match Core_type.imported import with
-  | Native _ | C_symbol _ -> true
-  | Header_function _ | Header_variable _ | Header_macro _ -> false
-
-(* The structs of the body, as they are in the application. The rest is in
-   [known], such as those of the argument. *)
-let own_adts { application_id; _ } mapper adts =
-  Body_id.Map.fold
-    (fun id adt own ->
-      match Body_id.owner id with
-      | Functor _ ->
-          let id = Body_id.apply id application_id in
-          Body_id.Map.add id { (Core_map.adt mapper adt) with id } own
-      | File | Module _ | Module_type | Parameter _ | Application _ -> own)
-    adts Body_id.Map.empty
-
-let make application ~symbols ~known
-    ~body:{ file; adts; imports; headers; variables; functions } =
-  let becomes = with_new_symbols application symbols variables in
-  let mapper = mapper application becomes in
-  let variable (v : variable) =
-    { (Core_map.variable mapper v) with symbol = real_symbol becomes v.symbol }
+  let global symbol =
+    if Symbol.Map.mem symbol definitions then own symbol
+    else
+      match Lookup.global_in_application lookup application symbol with
+      | Some global -> global
+      | None -> failwith "a function that the body of the functor has not"
   in
-  let fn (f : fn) =
-    { (Core_map.fn mapper f) with symbol = real_symbol becomes f.symbol }
+  let mapper =
+    Lookup.mapper_of_application lookup application.application_id ~global
   in
-  let own = own_adts application mapper adts in
-  let find id =
-    match Body_id.Map.find_opt id own with
+  let adts = own_adts mapper body.adts in
+  let adt id =
+    match Body_id.Map.find_opt id adts with
     | Some _ as adt -> adt
-    | None -> Body_id.Map.find_opt id known.Realized.adts
+    | None -> Lookup.adt lookup id
   in
-  let made =
-    {
-      file;
-      adts = own;
-      imports =
-        List.map (Core_map.import mapper) imports |> List.filter has_import;
-      headers = headers @ List.filter_map (header becomes) imports;
-      variables = List.map variable variables;
-      functions = List.map fn functions;
-    }
-  in
-  { made with adts = Used_adts.in_core ~find made }
+  Real_core.make { mapper; global; adt; definition } body

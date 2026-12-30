@@ -287,7 +287,8 @@ let rec match_module_types st ~at ~compared_with =
 
 (* What each name of the result that was compared stands for. An enumerator is only
    its value, and stands for nothing. *)
-let realized (known : known) types values bodies =
+let real_names (known : known) types values bodies : Interface_intf.Types.names
+    =
   let type_of { wanted; found; _ } = (wanted, known.found.type_of found) in
   let symbol_of { kind; wanted; found; _ } =
     match (kind : Modules.entity_kind) with
@@ -299,8 +300,6 @@ let realized (known : known) types values bodies =
     type_of = List.map type_of types |> Symbol.Map.of_list;
     symbol_of = List.filter_map symbol_of values |> Symbol.Map.of_list;
     body_of = bodies;
-    made = Symbol.Set.empty;
-    argument_of = Symbol.Instance_id.Map.empty;
   }
 
 let start known pairs =
@@ -317,7 +316,7 @@ let run known ~at ~result ~implementation =
   let types, values, diagnostics =
     match_pairs st ~at ~compared_with:Implementation
   in
-  ( realized known types values st.bodies,
+  ( real_names known types values st.bodies,
     diagnostics @ match_module_types st ~at ~compared_with:Implementation )
 
 type argued = {
@@ -385,7 +384,7 @@ let arguments known arguments =
         }
       match_one arguments
   in
-  (realized known types_before values_before bodies_before, found_wrong)
+  (real_names known types_before values_before bodies_before, found_wrong)
 
 let given_types known ~at pairs =
   let st = start known pairs in

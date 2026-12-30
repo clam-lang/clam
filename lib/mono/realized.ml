@@ -36,18 +36,29 @@ type names = {
 
     {!Lookup} follows a name to the end. *)
 
+type application = {
+  application_id : Symbol.Application.t;
+  owner : Symbol.Owner.t;
+      (** of the functions and variables that it makes: [Module [ "a" ]] *)
+  arguments : names;  (** what each name of a parameter is in the argument *)
+  made : Symbol.t Symbol.Map.t;
+      (** the function or variable that it makes for each that the functor
+          shows: `a::holds` for the `holds` of `cell` *)
+}
+(** An application of a functor, as `module a = cell(int_ord);`. What the names
+    of `a` stand for is found from what those of `cell` do. *)
+
 type t = {
   names : names;  (** What is not in it stands for itself. *)
-  made : Symbol.Set.t;
-      (** The functions and variables that an application of a functor makes, as
-          `a::checks` for `module a = cell(int_ord);`. They stand for
-          themselves, though they are in a module inside the file. *)
+  applications : application Symbol.Instance_id.Map.t;
+      (** by the module that each makes *)
   argument_of : Symbol.Application.argument option Symbol.Instance_id.Map.t;
       (** For a module that a `.clmi` only declares, which module it is as the
           argument of a functor. It is [None] until the `.clm` has been read. *)
   adts : Core.adt Symbol.Body_id.Map.t;
-      (** The members of every struct that was read. A module can use one that
-          it does not see, as {!Mono} shows for `s : Shape;`. *)
+      (** The members of every struct that was read, also of those in the bodies
+          of functors. A module can use one that it does not see, as {!Mono}
+          shows for `s : Shape;`. *)
 }
 (** What is known of the modules that have been read. *)
 
@@ -65,7 +76,8 @@ let union_names a b =
 let union a b =
   {
     names = union_names a.names b.names;
-    made = Symbol.Set.union a.made b.made;
+    applications =
+      Symbol.Instance_id.Map.union first a.applications b.applications;
     argument_of =
       Symbol.Instance_id.Map.union
         (fun _ a b -> Some (if Option.is_some a then a else b))
