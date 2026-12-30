@@ -270,7 +270,16 @@ error: mismatched types
     │                           ^^^^^ expected `int`, found `const char[]`
 ```
 
-An included module is a step of its own. With `--own-errors`, each step reports only the errors of its own module, so none is printed twice. An error that only this module has must then be in its own file. A cycle of includes is reported by each module that comes back to itself through what it includes. If a step fails and nothing is printed, `clam` says so (`failed_in_silence`).
+An included module is a step of its own. With `--own-errors FILE`, each step reports only the errors of its own module, so none is printed twice. An error that only this module has must then be in its own file. A cycle of includes is reported by each module that comes back to itself through what it includes.
+
+A step can also be stopped by an error in another file which the step of that file does not find. No error may be lost, so `clam` prints that one at the end:
+
+1. A step that fails writes a file, `main.errors` for `main.clm`. If it printed errors, the file says which. If it printed none, the file has the errors in other files, with their texts (`Errors_file`).
+2. When ninja is done, `clam` reads these files. It prints each error in another file that no step has printed, once.
+
+Most often there is nothing to print: if `lib.clm` has an error, then each module that includes it fails too, and the step of `lib.clm` has printed it. Two steps have the same error if its file, place and message are the same. The notes are not compared, as a cycle of includes starts at another module in each step.
+
+If a step fails and there is still nothing to show, `clam` says that this is a bug (`print_errors_in_other_files`).
 
 Ninja prints lines of its own about a step that failed, such as the whole command. `clam` leaves them out, except with `-v`.
 

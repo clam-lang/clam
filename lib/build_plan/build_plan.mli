@@ -117,6 +117,11 @@ val warnings : t -> Path.t list
     show the warnings of a module that did not have to be compiled again. A
     module with an error has no such file. *)
 
+val errors : t -> Path.t list
+(** [errors t] is the file with the errors of each module, the root's first. A
+    step only writes it if it fails. One from an earlier build stays there until
+    it is removed. *)
+
 val ninja : t -> string
 (** [ninja t] is the text of the file for ninja. The paths in it are from the
     directory that ninja is run in. *)

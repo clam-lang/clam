@@ -14,4 +14,5 @@
   build_plan
   flags
   manifest
+  errors_file
   warnings_file))
