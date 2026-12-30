@@ -162,6 +162,21 @@ type instance = {
 (** What a module type declares, with symbols and bodies of its own, but for
     those of the types that are given. *)
 
+(* What [symbol] of the base is in the result. *)
+let counterpart_in { pairs; around; _ } symbol =
+  match Modules.counterpart pairs symbol with
+  | Some _ as found -> found
+  | None -> Modules.counterpart around symbol
+
+(* The module of the base that has the struct or enum [id], with its result. *)
+let pair_with_body { pairs; around; _ } id =
+  let has_body ({ declared; _ } : Modules.paired) =
+    Modules.has_body declared id
+  in
+  match List.find_opt has_body pairs with
+  | Some _ as found -> found
+  | None -> List.find_opt has_body around
+
 type definition =
   | Written of {
       name : string;
@@ -437,8 +452,8 @@ and define types ~cyclic symbol = function
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
     ({
-       pairs;
-       around;
+       pairs = _;
+       around = _;
        arguments;
        by_functors_of_parameters;
        parameters;
@@ -450,13 +465,12 @@ and substitution types ~cyclic
        within;
        given = _;
      } as instance) : Ty.substitution =
-  let pairs = pairs @ around in
   let incomplete = Elaborate.incomplete within in
   let of_argument symbol =
     type_of types ~cyclic symbol |> with_size ~incomplete
   in
   let abstract symbol =
-    match (Modules.counterpart pairs symbol, inherited_by) with
+    match (counterpart_in instance symbol, inherited_by) with
     | Some instantiated, None -> type_of types ~cyclic instantiated
     | Some _, Some body -> defined_by_body types ~cyclic body symbol
     | None, _ -> (
@@ -477,11 +491,7 @@ and substitution types ~cyclic
             | None -> Ty.mutable_ (Abstract symbol)))
   in
   let own_instance id =
-    match
-      List.find_opt
-        (fun ({ declared; _ } : Modules.paired) -> Modules.has_body declared id)
-        pairs
-    with
+    match pair_with_body instance id with
     | Some { other; _ } ->
         let instantiated = Modules.instance_body other id in
         if not (Symbol.Body_id.equal instantiated id) then
@@ -571,12 +581,12 @@ and defined_by_body types ~cyclic body symbol =
      module type Same = Shape<Point = shape::Point>;
 
      Point of Shape   ->   shape::Point *)
-and given_body types ~cyclic { pairs; around; given; _ } id =
+and given_body types ~cyclic ({ given; _ } as instance) id =
   let body_of symbol = Ty.body_id (type_of types ~cyclic symbol).ty in
   given
   |> List.find_opt (fun symbol ->
       Option.exists (Symbol.Body_id.equal id) (body_of symbol))
-  |> Option.and_then (Modules.counterpart (pairs @ around))
+  |> Option.and_then (counterpart_in instance)
   |> Option.and_then body_of
 
 (* The type that [path] names, where [found] is what [Modules] says of it. It
