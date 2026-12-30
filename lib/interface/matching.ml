@@ -359,13 +359,11 @@ let start known pairs =
     bodies = Body_id.Map.empty;
   }
 
-let run known ~at ~result ~implementation =
+let run known ~at ~compared_with ~result ~implementation =
   let st = start known (Modules.pair_with result implementation) in
-  let types, values, diagnostics =
-    match_pairs st ~at ~compared_with:Implementation
-  in
+  let types, values, diagnostics = match_pairs st ~at ~compared_with in
   ( real_names known types values st.bodies,
-    diagnostics @ match_module_types st ~at ~compared_with:Implementation )
+    diagnostics @ match_module_types st ~at ~compared_with )
 
 type argued = {
   before : Modules.paired list;

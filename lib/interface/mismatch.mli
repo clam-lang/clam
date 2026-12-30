@@ -67,8 +67,9 @@ type compared_with =
   | Given_type  (** the `T` of `S<N = T>`, for an `N` that `S` defines *)
   | Definition
       (** what the definition of a functor in a `.clm` shows, for a functor that
-          the `.clmi` declares. The errors say "the interface" where they say
-          "the module type" for those above. *)
+          the `.clmi` declares, or the module type `Less` of
+          [module s : Less { ... }], for an `s` of the `.clmi`. The errors say
+          "the interface" where they say "the module type" for those above. *)
   | Parameter_declared_in of functor_declared_in
       (** the parameter `elem` of a functor that is declared there, for the
           parameter `e` of its definition, which can ask for less. What `e` asks

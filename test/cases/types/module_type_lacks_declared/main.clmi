@@ -1,0 +1,9 @@
+module written : { int get(); };
+module bound : { int get(); };
+module typed : { int get(); };
+module same : { int get(); };
+module outer : {
+    module inner : { int get(); };
+    module long_one : { int get(); };
+};
+module cell(elem : { int f(); }) : { int get(); };

@@ -257,14 +257,9 @@ val functor_declared_here : string -> Source.Span.t -> Diagnostic.t
     error: functor `twice` is declared but not defined
     v} *)
 
-(** What asks for the names: the module type `S` of `module s : S = shape;`, or
-    a `.clmi` that declares the functor which is defined at the [span]. The
-    messages name it. *)
-type asked_by = Module_type | Interface
-
-val functor_body_in : declared_in:asked_by -> Source.Span.t -> Diagnostic.t
-(** [functor_body_in ~declared_in span] is for the body at [span] of a functor
-    in a `.clmi` or in a module type.
+val functor_body_in_interface : Source.Span.t -> Diagnostic.t
+(** [functor_body_in_interface span] is for the body at [span] of a functor in a
+    `.clmi`.
 
     {v
     // main.clmi
@@ -272,6 +267,19 @@ val functor_body_in : declared_in:asked_by -> Source.Span.t -> Diagnostic.t
     module same(m : S) : S { int f() { return m::f(); } }
 
     error: functor defined in an interface
+    v} *)
+
+val functor_body_in_module_type : Source.Span.t -> Diagnostic.t
+(** [functor_body_in_module_type span] is for the body at [span] of a functor in
+    a module type.
+
+    {v
+    module type S { int f(); }
+    module type Makes {
+        module same(m : S) : S { int f() { return m::f(); } }
+    }
+
+    error: functor defined in a module type
     v} *)
 
 val module_body_in_interface : string -> Source.Span.t -> Diagnostic.t
@@ -587,8 +595,9 @@ val tag_in_using :
 val not_all_declared :
   asked_by:asked_by -> string list -> Source.Span.t -> Diagnostic.t
 (** [not_all_declared ~asked_by names span] is for a module without the [names]
-    that its module type asks for, or for a functor that does not make them. The
-    label lists them.
+    that its module type asks for, or for a functor that does not make them. It
+    is also for the module type of a definition, if that lacks what the `.clmi`
+    declares. The label lists them.
 
     {v
     module type S {

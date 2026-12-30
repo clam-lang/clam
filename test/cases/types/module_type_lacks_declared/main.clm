@@ -1,0 +1,24 @@
+module other = #include "other";
+module type Less { int more(); }
+module type Long { long get(); }
+module written : Less {
+    int more() { return 1; }
+    int get() { return 2; }
+}
+module bound : Less = other;
+module typed : Long {
+    long get() { return 2; }
+}
+module same = other;
+module outer {
+    module inner : Less {
+        int more() { return 1; }
+    }
+    module long_one : Long {
+        long get() { return 1; }
+    }
+}
+module cell(elem : { int f(); }) : Less {
+    int more() { return 1; }
+    int get() { return 2; }
+}

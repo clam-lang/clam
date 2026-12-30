@@ -577,5 +577,6 @@ let mismatches ~asked_by ~at ~definitions ~module_type ~implementation =
 
 let depends_on_awaited ~at ~definitions ~module_type ~implementation =
   let definitions = { definitions with awaited = nothing_awaited } in
-  mismatches ~asked_by:Module_type ~at ~definitions ~module_type ~implementation
+  mismatches ~asked_by:Given_module_type ~at ~definitions ~module_type
+    ~implementation
   |> List.is_empty |> not

@@ -1,0 +1,24 @@
+error: module type does not have everything that the interface declares
+    ┌─ main.clm:4:18
+  4 │  module written : Less {
+    │                   ^^^^ missing `get`
+error: module type does not have everything that the interface declares
+    ┌─ main.clm:8:16
+  8 │  module bound : Less = other;
+    │                 ^^^^ missing `get`
+error: `get` does not have the type that the interface declares
+    ┌─ main.clm:9:16
+  9 │  module typed : Long {
+    │                 ^^^^ expected `int()`, found `long()`
+error: `long_one::get` does not have the type that the module type gives it
+    ┌─ main.clm:13:8
+ 13 │  module outer {
+    │         ^^^^^ expected `int()`, found `long()`
+error: module type does not have everything that the module type of the module around it declares
+    ┌─ main.clm:14:20
+ 14 │      module inner : Less {
+    │                     ^^^^ missing `get`
+error: module type does not have everything that the interface declares
+    ┌─ main.clm:21:36
+ 21 │  module cell(elem : { int f(); }) : Less {
+    │                                     ^^^^ missing `get`

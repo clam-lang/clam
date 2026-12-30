@@ -12,10 +12,17 @@ error: module does not have everything that its module type declares
     ┌─ main.clm:3:16
   3 │  module lacks = other;
     │                 ^^^^^ missing `g`
-error: `f` does not have the type that the module type gives it
-    ┌─ main.clm:8:5
-  8 │  } = other;
-    │      ^^^^^ expected `int(Item*)`, found `int(int)`
+error: `f` does not have the type that the interface declares
+    ┌─ main.clm:4:17
+  3 │    module lacks = other;
+  4 │    module sealed : {
+    │ ╭──────────────────^
+  5 │ │      type Item;
+  6 │ │      int count;
+  7 │ │      int f(int x);
+  8 │ │  } = other;
+    │ ╰──^ expected `int(Item*)`, found `int(int)`
+  9 │    module twice = other;
 error: the name `twice` is declared multiple times
     ┌─ main.clm:10:8
   9 │  module twice = other;
