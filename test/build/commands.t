@@ -6,6 +6,20 @@ The compiler takes one module.
   $ clamc f.clm -o f.c --depfile f.d && cat f.d
   f.c: \
     f.clm
+  $ mkdir two
+  $ echo 'int one() { return 1; }' > two/one.clm
+  $ echo 'int two() { return 2; }' > two/two.clm
+  $ cat > two/main.clm <<EOF
+  > module two = #include "two";
+  > module one = #include "one";
+  > int main() { return one::one() + two::two() - 3; }
+  > EOF
+  $ clamc two/main.clm -o two/main.c --depfile two/main.d && cat two/main.d
+  two/main.c: \
+    two/main.clm \
+    two/two.clm \
+    two/one.clm
+  $ rm -r two
   $ ls
   f.c
   f.clm

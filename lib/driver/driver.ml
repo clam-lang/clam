@@ -1,7 +1,7 @@
 module Module_id = Symbol.Module_id
 module Ids = Map.Make (Module_id)
 
-type source = {
+type source = Sources.source = {
   path : Path.t;
   text : string;
   diagnostics : Source.Diagnostic.t list;
@@ -42,7 +42,7 @@ exception Failed of failure
 (* What one run of the driver has read so far. *)
 
 type interface = {
-  names : Modules.t;
+  file : file;  (** the one that they read *)
   types : Interface.t;
   externs : Externs.seen;
 }
@@ -70,7 +70,7 @@ type state = {
   project_root : Path.t;  (** without symbolic links *)
   open_files : string Path.Map.t;  (** the text of each, by its path *)
   compiled : Path.t;  (** the `.clm` or `.clmi` that the driver was given *)
-  mutable read : source list;  (** the last one first *)
+  mutable read : Sources.t;
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable implementations : declared Ids.t;
       (** the `.clm` of each module that was asked for behind its `.clmi` *)
@@ -126,10 +126,7 @@ let record_diagnostics st { path; text; parse_diagnostics; _ } diagnostics =
   let diagnostics =
     Source.Diagnostic.sort_by_position (parse_diagnostics @ diagnostics)
   in
-  let others =
-    st.read |> List.filter (fun (s : source) -> not (Path.equal s.path path))
-  in
-  st.read <- { path; text; diagnostics } :: others
+  st.read <- Sources.record { path; text; diagnostics } st.read
 
 let record_applications st path applications =
   st.applications_read <-
@@ -315,14 +312,14 @@ and include_module st ~including ~from name =
       | _ when Module_id.equal id (id_of st from) -> Modules.Cycle [ id; id ]
       | _ when List.exists (Module_id.equal id) including ->
           cycle st id including
-      | Some interface -> Modules.Included interface.names
+      | Some interface -> Modules.Included interface.file.names
       | None -> (
-          let ({ names; _ } : interface) =
+          let ({ file; _ } : interface) =
             read_interface st ~including id path
           in
           match including with
-          | [ _ ] -> cycle_or_included st names
-          | [] | _ :: _ :: _ -> Modules.Included names))
+          | [ _ ] -> cycle_or_included st file.names
+          | [] | _ :: _ :: _ -> Modules.Included file.names))
 
 (* A module as others see it, from its {!interface_file}. *)
 and read_interface st ~including id path =
@@ -349,10 +346,9 @@ and read_interface st ~including id path =
   record_diagnostics st parsed
     (name_diagnostics @ type_diagnostics @ extern_diagnostics);
   record_applications st path applications;
-  st.trees <- file_of parsed names :: st.trees;
-  let interface : interface =
-    { names; types; externs = Externs.seen sources }
-  in
+  let file = file_of parsed names in
+  st.trees <- file :: st.trees;
+  let interface : interface = { file; types; externs = Externs.seen sources } in
   add_interface st id interface;
   interface
 
@@ -386,7 +382,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
   let include_ = include_ st ~including ~from:path in
   let names, name_diagnostics =
     Modules.of_implementation id
-      ~interface:(Option.map (fun (i : interface) -> i.names) interface)
+      ~interface:(Option.map (fun (i : interface) -> i.file.names) interface)
       ~include_ parsed.file
   in
   let known_by_others = types_read st in
@@ -422,7 +418,8 @@ let resolve_module st path =
   let uses, use_diagnostics = Resolve.run names parsed.file in
   (* Kept so that this file is not read again for a module that includes it, as
      what is found in its functions would be lost. *)
-  if Option.is_none interface then add_interface st id { names; types; externs };
+  if Option.is_none interface then
+    add_interface st id { file = file_of parsed names; types; externs };
   {
     parsed;
     names;
@@ -443,14 +440,11 @@ let check_module st path =
   record_diagnostics st module_.parsed (module_.diagnostics @ diagnostics);
   { module_; typed }
 
-let has_errors st =
-  st.read
-  |> List.exists (fun (s : source) ->
-      List.exists Source.Diagnostic.is_error s.diagnostics)
+let has_errors st = Sources.have_errors st.read
 
 let outcome st output =
   {
-    sources = List.rev st.read;
+    sources = Sources.in_order st.read;
     output = (if has_errors st then None else output);
   }
 
@@ -472,7 +466,7 @@ let with_state (options : options) ~open_files ~compiled f =
       project_root;
       open_files;
       compiled;
-      read = [];
+      read = Sources.empty;
       interfaces = Ids.empty;
       implementations = Ids.empty;
       module_types = Interface.empty;
@@ -501,8 +495,7 @@ let resolve options path =
   Some ()
 
 let diagnostics_of st path =
-  st.read
-  |> List.find_opt (fun (s : source) -> Path.equal s.path path)
+  Sources.find path st.read
   |> Option.fold ~none:[] ~some:(fun (s : source) -> s.diagnostics)
 
 let analyse_implementation st path =
@@ -552,16 +545,7 @@ let analyse options ~open_files path =
 
 (* For a file that is finished, whose other diagnostics stay. *)
 let add_diagnostics_at st path diagnostics =
-  let add (s : source) =
-    if Path.equal s.path path then
-      {
-        s with
-        diagnostics =
-          Source.Diagnostic.sort_by_position (diagnostics @ s.diagnostics);
-      }
-    else s
-  in
-  st.read <- List.map add st.read
+  st.read <- Sources.add_diagnostics path diagnostics st.read
 
 let add_diagnostics st ({ path; _ } : parsed) diagnostics =
   add_diagnostics_at st path diagnostics
@@ -693,10 +677,8 @@ let check_core subject core =
 (* The [.clm] of a module whose [.clmi] has been read. A module with no [.clmi]
    has been read in full, so nothing is left to ask of it. *)
 let implementation_path st id =
-  List.find_opt
-    (fun (file : file) -> Module_id.equal id (Modules.id file.names))
-    st.trees
-  |> Option.map (fun ({ path; origin; _ } : file) ->
+  Ids.find_opt id st.interfaces
+  |> Option.map (fun ({ file = { path; origin; _ }; _ } : interface) ->
       match origin with
       | Interface -> Path.with_extension "clm" path
       | Implementation -> failwith "a module that has been read in full")
@@ -767,16 +749,14 @@ type with_functors = {
 
 (* The `.clm` of a module that has been read, by itself or behind its `.clmi`. *)
 let implementation_with_functors st id =
-  let is_it (file : file) =
-    Module_id.equal id (Modules.id file.names) && file.origin = Implementation
-  in
-  match (List.find_opt is_it st.trees, Ids.find_opt id st.interfaces) with
-  | Some file, Some _ -> Some (file, types_read st)
-  | None, Some _ ->
+  match Ids.find_opt id st.interfaces with
+  | Some { file = { origin = Implementation; _ } as file; _ } ->
+      Some (file, types_read st)
+  | Some { file = { origin = Interface; _ }; _ } ->
       implementation_behind st id
       |> Option.map (fun ({ parsed; names; types; _ } : declared) ->
           (file_of parsed names, types))
-  | _, None -> failwith "a functor of a module that was not read"
+  | None -> failwith "a functor of a module that was not read"
 
 (* The bodies of the functors in another module. An error in one is found again
    when that module is compiled, and so is a warning, which is left to that. *)
@@ -1066,8 +1046,15 @@ type compiled = {
   files : Path.t list;
 }
 
+(* The file that is compiled comes first, and then the others in the order in which
+   they were read. *)
 let files_read st =
-  List.map (fun (s : source) -> s.path) st.read @ C_headers.files st.headers
+  let compiled, others =
+    Sources.in_order st.read
+    |> List.map (fun (s : source) -> s.path)
+    |> List.partition (Path.equal st.compiled)
+  in
+  compiled @ others @ C_headers.files st.headers
 
 (* [None] if a module that must have a `main` has none. *)
 let entry_point_of_role st checked = function
@@ -1087,7 +1074,7 @@ let source_lines st (core : Core.t) =
     @ List.map (fun (f : Core.fn) -> f.file) core.functions
     |> Path.Set.of_list
   in
-  st.read
+  Sources.in_order st.read
   |> List.filter (fun (s : source) -> Path.Set.mem s.path files)
   |> List.map (fun (s : source) -> (s.path, Source.Lines.of_text s.text))
   |> Path.Map.of_list
@@ -1118,7 +1105,7 @@ let emit ?entry_point st core =
    find it in. *)
 let warnings_in_functors st { path = own; _ } { warnings; _ } =
   Path.Map.find_opt own warnings |> Option.iter (add_diagnostics_at st own);
-  st.read
+  Sources.in_order st.read
   |> List.filter_map (fun (s : source) ->
       match Path.Map.find_opt s.path warnings with
       | Some diagnostics when not (Path.equal s.path own) ->

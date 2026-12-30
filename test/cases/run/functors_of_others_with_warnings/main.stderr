@@ -1,0 +1,24 @@
+warning: function always calls itself
+    ┌─ lib2.clm:4:9
+  4 │      int next(int n) {
+    │          ^^^^ never returns
+warning: assignment of a variable to itself
+    ┌─ lib2.clm:5:9
+  5 │          n = n;
+    │          ^^^^^^ has no effect
+warning: function always calls itself
+    ┌─ lib1.clm:4:9
+  4 │      int next(int n) {
+    │          ^^^^ never returns
+warning: assignment of a variable to itself
+    ┌─ lib1.clm:5:9
+  5 │          n = n;
+    │          ^^^^^^ has no effect
+warning: function always calls itself
+    ┌─ lib3.clm:4:9
+  4 │      int next(int n) {
+    │          ^^^^ never returns
+warning: assignment of a variable to itself
+    ┌─ lib3.clm:5:9
+  5 │          n = n;
+    │          ^^^^^^ has no effect

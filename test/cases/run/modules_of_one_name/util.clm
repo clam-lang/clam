@@ -1,0 +1,4 @@
+type T = struct { int x; };
+int n = 1;
+
+int get() { return n++; }

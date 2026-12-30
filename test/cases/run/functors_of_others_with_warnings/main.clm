@@ -1,0 +1,9 @@
+module lib2 = #include "lib2";
+module lib1 = #include "lib1";
+module lib3 = #include "lib3";
+module ints = #include "ints";
+module c = lib3::have(ints);
+module a = lib1::keep(ints);
+module b = lib2::hold(ints);
+
+int main() { return 0; }

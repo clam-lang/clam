@@ -1,0 +1,9 @@
+module util = #include "util";
+module up = #include "../util";
+
+int sum() { return util::get() + up::get(); }
+
+up::T make() {
+    up::T t = { 5 };
+    return t;
+}

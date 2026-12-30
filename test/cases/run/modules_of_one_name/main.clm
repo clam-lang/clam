@@ -1,0 +1,24 @@
+module c = #include "<stdio.h>";
+module a = #include "util";
+module b = #include "./util";
+module d = #include "sub/../util";
+module e = #include "sub/util";
+module f = #include "other/util";
+module user = #include "sub/user";
+
+a::T same(b::T t) { return t; }
+
+d::T also(a::T t) { return user::make(); }
+
+int main() {
+    c::printf(
+        c"%d %d %d %d %d %d\n",
+        a::get(),
+        b::get(),
+        d::get(),
+        e::get(),
+        f::get(),
+        user::sum()
+    );
+    return 0;
+}

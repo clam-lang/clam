@@ -1,0 +1,3 @@
+type T = struct { char c; };
+
+int get() { return 1000; }
