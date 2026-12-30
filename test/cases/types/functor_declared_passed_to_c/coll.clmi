@@ -1,0 +1,4 @@
+module types = #include "types";
+
+module same(elem : types::Any) : types::CellOf;
+module shown(elem : types::Any) : types::CellOf<Cell = elem::Key>;

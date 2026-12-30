@@ -1,0 +1,25 @@
+error: the size of `Cell` is not known
+    ┌─ main.clm:8:12
+  8 │  module a = coll::same(ints);
+    │             ^^^^^^^^^^^^^^^^ abstract type
+    = note: `declared` in `main.clmi` passes `a::Cell` to C
+    = note: the module type of `same(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:12:18
+ 12 │  extern void same(a::Cell cell);
+    │                   ^^^^^^^ abstract type
+    = note: the module type of `same(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:13:25
+ 13 │  extern void hidden_here(b::Cell cell);
+    │                          ^^^^^^^ abstract type
+    = note: the module type of `own(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:14:22
+ 14 │  extern void callback(void(b::Cell)* call, void(c::Cell)* fine);
+    │                       ^^^^^^^^^^^^^^ a function type in this takes or returns `Cell`
+    = note: the module type of `own(ints)` does not say what it is
+    = help: use a pointer: `void(Cell*)*`

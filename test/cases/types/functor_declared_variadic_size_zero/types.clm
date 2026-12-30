@@ -1,0 +1,7 @@
+module type Any {
+    type Key;
+
+    Key make();
+}
+
+module type Log { void add(); }

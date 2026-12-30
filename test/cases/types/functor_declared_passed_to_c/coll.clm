@@ -1,0 +1,7 @@
+module same(e : types::Any) : types::CellOf {
+    type Cell = e::Key;
+}
+
+module shown(e : types::Any) : types::CellOf<Cell = e::Key> {
+    type Cell = e::Key;
+}
