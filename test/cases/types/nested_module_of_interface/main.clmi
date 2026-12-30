@@ -1,0 +1,26 @@
+module body {
+    int f();
+}
+
+module counter : { int add(int n); };
+
+module type Two {
+    int f();
+    int g();
+}
+
+module fewer : Two;
+module other_type : Two;
+module other_result : Two;
+
+module ord : {
+    type Key;
+    type Pair = struct { Key* a; Key* b; };
+};
+
+module given : { type Key = int; };
+
+module twice : {};
+module no_body : {};
+module functor : {};
+module applied(elem : {}) : {};

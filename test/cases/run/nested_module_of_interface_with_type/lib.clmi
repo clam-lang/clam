@@ -1,0 +1,14 @@
+module type Sized {
+    type Pair = struct { int a; };
+    int size(Pair pair);
+}
+
+module sized : Sized;
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module ints : Ord<Key = int>;
+module pointers : Ord<Key = ints::Key*>;

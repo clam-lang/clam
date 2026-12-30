@@ -1,0 +1,3 @@
+module user = #include "user";
+
+int main() { return user::use() - 4; }

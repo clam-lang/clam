@@ -1,0 +1,60 @@
+error: module defined in an interface
+    ┌─ main.clmi:1:13
+  1 │    module body {
+    │ ╭──────────────^
+  2 │ │      int f();
+  3 │ │  }
+    │ ╰──^ defined here
+  4 │    
+    = help: declare it by its module type, as `module body : S;`, and define it in the `.clm` file
+error: missing definition of `no_body`, a module that the module's interface declares
+    = in main.clm
+error: module does not have everything that its module type declares
+    ┌─ main.clm:1:8
+  1 │  module counter {
+    │         ^^^^^^^ missing `add`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:5:16
+  5 │  module fewer : { int f(); } {
+    │                 ^^^^^^^^^^^^ missing `g`
+error: `g` does not have the type that the module type gives it
+    ┌─ main.clm:11:21
+ 11 │  module other_type : Two {
+    │                      ^^^ expected `int()`, found `long()`
+error: `g` does not have the type that the module type gives it
+    ┌─ main.clm:17:8
+ 17 │  module other_result {
+    │         ^^^^^^^^^^^^ expected `int()`, found `long()`
+error: cannot find `undefined` in this scope
+    ┌─ main.clm:18:22
+ 18 │      int f() { return undefined; }
+    │                       ^^^^^^^^^ not found in this scope
+error: module does not have everything that its module type declares
+    ┌─ main.clm:23:8
+ 23 │  module ord {
+    │         ^^^ missing `Key`
+error: `Pair` is already defined by the module type of the module
+    ┌─ main.clm:24:10
+ 24 │      type Pair = struct { int a; };
+    │           ^^^^ defined again here
+error: the name `twice` is declared multiple times
+    ┌─ main.clm:33:8
+ 31 │  module twice {}
+    │         ----- previous declaration of `twice` here
+ 32 │  
+ 33 │  module twice {}
+    │         ^^^^^ `twice` redeclared here
+error: expected a module, found the functor `functor`
+    ┌─ main.clm:35:8
+ 35 │  module functor(elem : {}) {}
+    │         ^^^^^^^ functor, not a module
+    = note: `functor` makes a module when it is applied to its arguments
+error: expected a functor, found the module `applied`
+    ┌─ main.clm:37:8
+ 37 │  module applied {}
+    │         ^^^^^^^ not a functor
+    = note: the module's interface declares it as a functor
+error: cannot find `x` in module `ord`
+    ┌─ main.clm:39:43
+ 39 │  int uses() { return counter::count + ord::x; }
+    │                                            ^ not found in `ord`

@@ -347,7 +347,7 @@ Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 - `read_until_right` raises if a reading confirms none of those that it was given.
 - A module can be defined as another one of the interface: `module t = a::lib::v;` with `module v = shape;`. So a comparison follows both sides to the end (`Name_matching.follow`), and `t` is `shape`.
 - What only `user` has is `Unknown` in a wrong `b` (`Unknown_names`), so `b::extra` is not reported either. If nothing is known of what `b` is defined as, as for `module b = #include "missing";`, that goes for every name that the interface does not declare (`Not_known`).
-- Any other `module s` in the `.clm` counts as the definition too, such as `module s { int x; }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
+- `module s { ... }` in the `.clm` is a definition too. Its body starts from the instance that the `.clmi` has, and is what `s` is defined as. See the next section.
 - What is still in `awaited_modules` at the end of the `.clm` has no definition:
 
 ```
@@ -666,6 +666,8 @@ int main() { return counter::full() ? 1 : 0; }
 - `bodies_of_file` gives the file and then each module in it, at any depth. `Resolve` and `Check` go through that list, and see no difference between a function of the file and one of `counter`. A module in a functor is in the list of the functor (`bodies_of_functor`).
 - With a module type, as in `module counter : Counter { ... }`, there are the same two instances as for a functor (`inherited` and `result`, above). The body is compared with `result`, and `counter` is bound to that. Its owner is `Module ["counter"]`, as for `module counter : Counter = a;`, so `Mono` replaces `counter::full` with the function of the body, which is of `In_file ["counter"]`.
 - A module type can declare a module: `module inner : Sized;`. The body then has it among its `awaited_modules`, and `module inner { ... }` in it starts from `Sized` (`body_from_interface`), and is what `inner` is defined as (`define_module`).
+- So it is for a module that the `.clmi` declares by its module type and the `.clm` writes. There `counter` is the whole body, and those who include the file see the instance of the interface.
+- `Interface` has to make the types of that body from those of the interface, while the types of the interface are found by asking the body. So it asks for what the `.clmi` says of `Step` (`declared_type`), and not for what `Step` is in this file. In a module type in a module type, the types of the inner one are first made without looking at the body (`to_define`).
 - A path in the body that goes through `counter` finds the finished `counter` of the file. So it is what the users see, and its `Step` is another type than that of the body.
 - A functor in it has `in_modules = ["counter"]` in its id (`Symbol.Application.functor_`), so its types have the path in messages and in C.
 - It has a name in the file, and so `applies_functor` looks into its body: `clam` has to know from the source whether `clamc` makes a file for the applications.

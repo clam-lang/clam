@@ -1,0 +1,5 @@
+module counter : {
+    type Step;
+    Step* step();
+    int by(Step* step);
+};

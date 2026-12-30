@@ -1,0 +1,30 @@
+module type More {
+    type Pair = struct { int a; };
+    int size(Pair pair);
+    int more();
+}
+
+module sized : More {
+    int size(Pair pair) { return pair.a + more() + hidden(); }
+
+    int more() { return 10; }
+
+    int hidden() { return 100; }
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key a, Key b) { return a - b; }
+}
+
+module pointers {
+    type Key = ints::Key*;
+
+    int compare(Key a, Key b) { return ints::compare(*a, *b); }
+}
+
+int sizes() {
+    sized::Pair pair = { 1 };
+    return sized::more() + sized::size(pair);
+}

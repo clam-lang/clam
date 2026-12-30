@@ -1,0 +1,13 @@
+module shape = #include "shape";
+
+module s {
+    type Q = t::Q*;
+}
+
+module t {
+    type Q = s::Q*;
+}
+
+module u {
+    type Q = shape::Q;
+}

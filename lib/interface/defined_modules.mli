@@ -47,6 +47,11 @@ val symbol : t -> Symbol.t -> Symbol.t option
     `shape::Point` for `s::Point`. It is [None] for what is not of a declared
     module. *)
 
+val declared_type : t -> Symbol.t -> Ty.slot option
+(** [declared_type t declared] is what the `.clmi` gave for [declared], as
+    `Struct lib.s.Point` for `s::Point`. It is [None] for what is not of a
+    declared module. *)
+
 val arguments : t -> Symbol.Application.argument Symbol.Instance_id.Map.t
 (** [arguments t] is what each declared module is as the argument of a functor:
     `shape` for `s`. *)

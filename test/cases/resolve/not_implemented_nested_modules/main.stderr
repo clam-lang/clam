@@ -1,15 +1,8 @@
-error: a nested module that the interface declares is not implemented yet
-    ┌─ main.clm:1:1
-  1 │ ╭  module declared {
-  2 │ │      int f() { return 1; }
-  3 │ │  }
-    │ ╰──^ 
-  4 │    
 error: a nested module in a functor is not implemented yet
-    ┌─ main.clm:6:5
-  5 │    module functor(a : Any) {
-  6 │ ╭      module inside {
-  7 │ │          int g() { return a::f(); }
-  8 │ │      }
+    ┌─ main.clm:4:5
+  3 │    module functor(a : Any) {
+  4 │ ╭      module inside {
+  5 │ │          int g() { return a::f(); }
+  6 │ │      }
     │ ╰──────^ 
-  9 │    }
+  7 │    }

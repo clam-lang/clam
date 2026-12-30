@@ -1,6 +1,4 @@
-module declared {
-    int f() { return 1; }
-}
+module type Any { int f(); }
 
 module functor(a : Any) {
     module inside {

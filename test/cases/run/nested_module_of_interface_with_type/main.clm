@@ -1,0 +1,17 @@
+module lib = #include "lib";
+
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module a = cell(lib::ints);
+
+int main() {
+    lib::sized::Pair pair = { 2 };
+    a::Cell cell = { 3 };
+    int three = 3;
+    int same = lib::pointers::compare(&cell.key, &three);
+    return lib::sized::size(pair) + same - 112;
+}

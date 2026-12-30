@@ -339,7 +339,7 @@ and body_of_argument types ~cyclic ~incomplete arguments id =
     match (kind, Modules.symbol_in other symbol) with
     | Type, Some real ->
         Counterparts.paired_bodies
-          (type_of types ~cyclic symbol)
+          (declared_type types ~cyclic symbol)
           (type_of types ~cyclic real)
         |> List.find_map (fun (declared, real) ->
             if
@@ -410,11 +410,28 @@ and define types ~cyclic symbol = function
   | Written { name; written; role = Completes_abstract; within } ->
       Elaborate.definition_of_abstract within ~name written
   | Instantiated { instance; from } ->
-      let slot = type_of types ~cyclic from in
+      let slot =
+        match instance.inherited_by with
+        | Some _ -> declared_type types ~cyclic from
+        | None -> type_of types ~cyclic from
+      in
       if stays_abstract from slot then Ty.mutable_ (Abstract symbol)
       else
         let to_define = path_in instance symbol in
         Ty.substitute (substitution ?to_define types ~cyclic instance) slot
+
+(* The type [symbol] of a module type, or of a module that the interface declares by
+   one, as that says it:
+
+     lib.clmi     module counter : { type Step = struct { int by; }; };
+     lib.clm      module counter { ... }
+
+   In `lib.clm` the `Step` of the interface is the one of the body. But the body is
+   made from what the interface says, so that is what it has to be asked for. *)
+and declared_type types ~cyclic symbol =
+  match Defined_modules.declared_type types.defined symbol with
+  | Some slot -> slot
+  | None -> type_of types ~cyclic symbol
 
 (* What to put in the types of a module type to get those of an instance of it.
    With
@@ -513,7 +530,10 @@ and substitution ?to_define types ~cyclic
                 (Symbol.application symbol)
             with
             | Some ({ abstract; _ } : Ty.substitution) -> abstract symbol
-            | None -> Ty.mutable_ (Abstract symbol)))
+            | None ->
+                if Option.is_some (progress_of types symbol) then
+                  type_of types ~cyclic symbol
+                else Ty.mutable_ (Abstract symbol)))
   in
   let own_instance id =
     match pair_with_body instance id with

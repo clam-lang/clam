@@ -1,0 +1,8 @@
+module lib = #include "lib";
+
+type User = struct { lib::counter::Step* step; };
+
+int use() {
+    User user = { lib::counter::step() };
+    return lib::counter::by(user.step);
+}

@@ -1,0 +1,11 @@
+module user = #include "user";
+
+module counter {
+    type Step = struct { int by; user::User*? user; };
+
+    Step kept = { 4, nullptr };
+
+    Step* step() { return &kept; }
+
+    int by(Step* step) { return step.by; }
+}

@@ -1,0 +1,22 @@
+error: `s` is used before it is defined
+    ┌─ main.clm:5:21
+  5 │  module early = cell(s);
+    │                      ^ used before its definition
+    ·  
+  8 │  module s {
+    │         - `s` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `s` above this
+error: `again` is used before `s` is defined
+    ┌─ main.clm:6:16
+  6 │  module alias = again;
+    │                 ^^^^^ used before the definition of `s`
+  7 │  
+  8 │  module s {
+    │         - `s` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `s` above this
+error: mismatched types
+    ┌─ main.clm:26:52
+ 26 │  void differs(a::Cell cell, c::Cell other) { cell = other; }
+    │                                                     ^^^^^ expected `main::cell(main::s)::Cell`, found `main::cell(main::other)::Cell`
