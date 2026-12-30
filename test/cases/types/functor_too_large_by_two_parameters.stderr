@@ -1,0 +1,12 @@
+error: type is too large
+    ┌─ functor_too_large_by_two_parameters.clm:15:15
+ 15 │  module same = pair(big, big);
+    │                ^^^^^^^^^^^^^^ makes `functor_too_large_by_two_parameters::big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ functor_too_large_by_two_parameters.clm:16:16
+ 16 │  module apart = pair(big, larger);
+    │                 ^^^^^^^^^^^^^^^^^ makes `functor_too_large_by_two_parameters::larger::Key[2000000000]`, which has too many elements
+    = note: an element has 2000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
