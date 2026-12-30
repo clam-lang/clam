@@ -27,10 +27,6 @@ error: cannot find module type `NoSuch` in this scope
     ┌─ main.clm:14:47
  14 │      module unknown_result(elem : sigs::Any) : NoSuch;
     │                                                ^^^^^^ not found in this scope
-error: functors in the module type of a parameter are not implemented yet
-    ┌─ main.clm:15:25
- 15 │      module with_functor(elem : sigs::Same) : sigs::Any;
-    │                          ^^^^^^^^^^^^^^^^^ 
 error: functors in a functor are not implemented yet
     ┌─ main.clm:16:46
  16 │      module makes_functor(elem : sigs::Any) : sigs::Same;
@@ -62,10 +58,6 @@ error: functors in a functor are not implemented yet
     ┌─ main.clm:34:29
  34 │      module d : sigs::Same = same;
     │                              ^^^^ 
-error: functors in the module type of a parameter are not implemented yet
-    ┌─ main.clm:37:21
- 37 │  module of_parameter(e : sigs::Same) {}
-    │                      ^^^^^^^^^^^^^^ 
 error: functors in a functor are not implemented yet
     ┌─ main.clm:39:34
  39 │  module makes(elem : sigs::Any) : sigs::Same {}

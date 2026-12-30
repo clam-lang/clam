@@ -1,0 +1,2 @@
+module sigs = #include "sigs";
+module boxed(elem : sigs::Any) : sigs::BoxOf;

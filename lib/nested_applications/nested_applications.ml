@@ -7,10 +7,17 @@ module Functors = Application.Functor_map
 (* Raised for an application only while [add_those_in_bodies] looks for more. *)
 exception Not_known_yet
 
+type 'ty given_functor = {
+  applied : Application.t;
+  type_made : Symbol.t -> 'ty option;
+  body_made : Body_id.t -> Body_id.t option;
+}
+
 type 'ty arguments = {
   type_of : Symbol.t -> 'ty option;
   body_of : Body_id.t -> Body_id.t option;
   argument_of : Instance_id.t -> Application.argument option;
+  functor_of : Application.functor_ -> 'ty given_functor option;
 }
 
 type 'ty step = { abstract : Symbol.t -> 'ty; body : Body_id.t -> Body_id.t }
@@ -24,11 +31,28 @@ type ('ty, 'written) language = {
   no_argument : what:string -> unit;
 }
 
+(* Where a name is, when it is replaced. *)
+type place =
+  | In of Application.t  (** the body of the functor that is applied *)
+  | In_given of { inner : Application.t; place : place }
+      (** What is given for a functor of a parameter, where [inner] applies that
+          in [place]. With `coll::sorted(elem)` for `c::sorted`, it is the
+          `elem` in there, for the [inner] `c::sorted(int_ord)`. *)
+
+(* What a parameter is that no application has an argument for. In what is given
+   for a functor, as `coll::sorted(elem)` for `c::sorted`, the `elem` stays until
+   `c::sorted` is applied. *)
+type unknown_parameter = Is_wrong | Stays
+
 (* The arguments of an application that is not written are not worked out before
-   one is asked for: they are those of [inner], as they are in [outer]. *)
+   one is asked for: they are those of [inner], as they are in [place]. *)
 type 'written known =
   | Written of 'written
-  | Inside of { inner : 'written known; outer : Application.t }
+  | Inside of {
+      inner : 'written known;
+      place : place;
+      unknown : unknown_parameter;
+    }
 
 type 'written t = {
   mutable applications : 'written known Applications.t;
@@ -82,25 +106,24 @@ let known_by_any_name language t id =
       add_with_real_arguments language t;
       Applications.find_opt (with_real_arguments language id) t.applications
 
-(* The argument that [find] has in the application [outer] or in one around it. If
-   none has one, it is what [other_name] gives. A parameter of a functor that is
-   not applied stays [parameter], as the `elem` in [inner(elem)] of the example in
-   the interface. *)
-let given_for language ~arguments_of ~(outer : Application.t) ~parameter
-    ~other_name find =
+(* The argument that [find] has in the application [outer] or in one around it, or
+   else what [other_name] gives. *)
+let given_in_or_around ~arguments_of ~(outer : Application.t) ~other_name find =
   let rec search ({ functor_; _ } as id : Application.t) =
     match (Option.and_then find (arguments_of id), functor_.written_in) with
-    | Some argument, _ -> argument
+    | (Some _ as argument), _ -> argument
     | None, Application around -> search around
-    | None, Body_of _ -> Option.value (other_name ()) ~default:parameter
-    | None, File_top -> (
-        match other_name () with
-        | Some argument -> argument
-        | None ->
-            language.no_argument ~what:"a parameter that has no argument";
-            parameter)
+    | None, (Body_of _ | File_top) -> other_name ()
   in
   search outer
+
+(* Whether the body that has [outer] is that of a functor which is not applied, as
+   for the `inner(elem)` of the example in the interface. *)
+let rec is_in_body ({ functor_; _ } : Application.t) =
+  match functor_.written_in with
+  | File_top -> false
+  | Body_of _ -> true
+  | Application around -> is_in_body around
 
 (* The arguments of the application [id], which can have been written with other
    names for them. *)
@@ -115,77 +138,186 @@ let rec arguments_of language t id =
         language.no_argument ~what:"an application that was not read";
       known
 
+(* What [find] has for a name of a parameter in [place]. [step] says what an
+   argument of an application is there, which the arguments of [outer] have been
+   through already. If nothing is known of the name, it is [parameter]. *)
+and argument_for :
+    'found.
+    ('ty, 'written) language ->
+    'written t ->
+    place ->
+    unknown:unknown_parameter ->
+    parameter:'found ->
+    step:(place -> unknown:unknown_parameter -> 'found -> 'found) ->
+    find:('written known -> 'found option) ->
+    other_name:(unit -> 'found option) ->
+    'found =
+ fun language t place ~unknown ~parameter ~step ~find ~other_name ->
+  let arguments_of = arguments_of language t in
+  match place with
+  | In outer -> (
+      let other_name () = other_name () |> Option.map (step place ~unknown) in
+      match
+        (given_in_or_around ~arguments_of ~outer ~other_name find, unknown)
+      with
+      | Some argument, _ -> argument
+      | None, Stays -> parameter
+      | None, Is_wrong ->
+          if not (is_in_body outer) then
+            language.no_argument ~what:"a parameter that has no argument";
+          parameter)
+  | In_given { inner; place = around } -> (
+      match Option.and_then find (arguments_of inner) with
+      | Some argument -> step around ~unknown argument
+      | None ->
+          argument_for language t around ~unknown:Stays ~parameter ~step ~find
+            ~other_name)
+
 and type_in language t symbol = function
   | Written written -> (language.arguments written).type_of symbol
-  | Inside { inner; outer } ->
+  | Inside { inner; place; unknown } ->
       type_in language t symbol inner
-      |> Option.map (language.substitute (inside language t ~outer))
+      |> Option.map (type_in_place language t place ~unknown)
 
 and body_in language t id = function
   | Written written -> (language.arguments written).body_of id
-  | Inside { inner; outer } ->
-      body_in language t id inner |> Option.map (inside language t ~outer).body
+  | Inside { inner; place; unknown } ->
+      body_in language t id inner
+      |> Option.map (body_in_place language t place ~unknown)
 
 and argument_in language t instance = function
   | Written written -> (language.arguments written).argument_of instance
-  | Inside { inner; outer } ->
+  | Inside { inner; place; unknown } ->
       argument_in language t instance inner
-      |> Option.map (argument_inside language t ~outer)
+      |> Option.map (argument_in_place language t place ~unknown)
 
-and argument_inside language t ~outer (argument : Application.argument) =
+and functor_in language t functor_ = function
+  | Written written -> (language.arguments written).functor_of functor_
+  | Inside { inner; place; unknown = _ } ->
+      functor_in language t functor_ inner
+      |> Option.map (given_in_place language t place)
+
+and given_in_place language t place { applied; type_made; body_made } =
+  {
+    applied = application_in_place language t place ~unknown:Stays applied;
+    type_made =
+      (fun symbol ->
+        type_made symbol
+        |> Option.map (type_in_place language t place ~unknown:Stays));
+    body_made =
+      (fun id ->
+        body_made id
+        |> Option.map (body_in_place language t place ~unknown:Stays));
+  }
+
+(* What is given in [place] for [functor_], if that is one of a parameter. *)
+and functor_given_in language t place functor_ =
+  let find = functor_in language t functor_ in
+  let arguments_of = arguments_of language t in
+  match place with
+  | _ when not (Application.is_of_parameter functor_) -> None
+  | In outer ->
+      let other_name () =
+        language.other_names.functor_of functor_
+        |> Option.map (given_in_place language t place)
+      in
+      given_in_or_around ~arguments_of ~outer ~other_name find
+  | In_given { inner; place = around } -> (
+      match Option.and_then find (arguments_of inner) with
+      | Some given -> Some (given_in_place language t around given)
+      | None -> functor_given_in language t around functor_)
+
+and argument_in_place language t place ~unknown argument =
   match argument.identity with
   | File _ | C_headers _ | Module _ -> argument
   | Parameter instance ->
-      let other_name () =
-        language.other_names.argument_of instance
-        |> Option.map (argument_inside language t ~outer)
+      argument_for language t place ~unknown ~parameter:argument
+        ~step:(argument_in_place language t)
+        ~find:(argument_in language t instance) ~other_name:(fun () ->
+          language.other_names.argument_of instance)
+
+(* If [inner] applies a functor of a parameter, it is what the one that is given
+   for it applies, which has the parameters of both:
+
+     c::sorted(int_ord)   --->   coll::sorted(elem)   --->   coll::sorted(int_ord) *)
+and application_in_place language t place ~unknown inner =
+  match functor_given_in language t place inner.functor_ with
+  | Some { applied; _ } ->
+      application_in_place language t
+        (In_given { inner; place })
+        ~unknown applied
+  | None ->
+      let argument = argument_in_place language t place ~unknown in
+      let id =
+        match place with
+        | In outer -> Application.inside inner ~outer ~argument
+        | In_given _ -> Application.map_arguments argument inner
       in
-      argument_in language t instance
-      |> given_for language ~arguments_of:(arguments_of language t) ~outer
-           ~parameter:argument ~other_name
+      if not (Applications.mem id t.applications) then
+        arguments_of language t inner
+        |> Option.iter (fun inner ->
+            add_known t id (Inside { inner; place; unknown }));
+      id
 
-and application_inside language t ~outer inner =
-  let id =
-    Application.inside inner ~outer
-      ~argument:(argument_inside language t ~outer)
-  in
-  if not (Applications.mem id t.applications) then
-    arguments_of language t inner
-    |> Option.iter (fun inner -> add_known t id (Inside { inner; outer }));
-  id
+and type_in_place language t place ~unknown =
+  language.substitute (step language t place ~unknown)
 
-and inside language t ~outer =
+and body_in_place language t place ~unknown =
+  (step language t place ~unknown).body
+
+(* What the names in the body of a functor, or in what is given for one, are in
+   [place]. *)
+and step language t place ~unknown =
   let abstract symbol =
-    match (Symbol.unapply symbol, Symbol.owner symbol) with
-    | Some (inner, written), _ ->
-        application_inside language t ~outer inner
-        |> Symbol.apply written |> language.opaque
-    | None, Functor _ -> language.opaque (Symbol.apply symbol outer)
-    | None, Parameter _ ->
-        let other_name () =
-          language.other_names.type_of symbol
-          |> Option.map (language.substitute (inside language t ~outer))
-        in
-        type_in language t symbol
-        |> given_for language ~arguments_of:(arguments_of language t) ~outer
-             ~parameter:(language.opaque symbol) ~other_name
-    | None, (File | Module _ | Module_type | Application _) ->
+    match (Symbol.unapply symbol, Symbol.owner symbol, place) with
+    | Some (inner, written), _, _ -> (
+        match functor_given_in language t place inner.functor_ with
+        | None ->
+            application_in_place language t place ~unknown inner
+            |> Symbol.apply written |> language.opaque
+        | Some { type_made; _ } -> (
+            match type_made written with
+            | Some ty ->
+                type_in_place language t (In_given { inner; place }) ~unknown ty
+            | None ->
+                language.no_argument
+                  ~what:"a type that the given functor does not have";
+                language.opaque symbol))
+    | None, Functor _, In outer -> language.opaque (Symbol.apply symbol outer)
+    | None, Parameter _, _ ->
+        argument_for language t place ~unknown
+          ~parameter:(language.opaque symbol) ~step:(type_in_place language t)
+          ~find:(type_in language t symbol) ~other_name:(fun () ->
+            language.other_names.type_of symbol)
+    | None, Functor _, In_given _
+    | None, (File | Module _ | Module_type | Application _), _ ->
         language.opaque symbol
   in
   let body id =
-    match (Body_id.unapply id, Body_id.owner id) with
-    | Some (inner, written), _ ->
-        application_inside language t ~outer inner |> Body_id.apply written
-    | None, Functor _ -> Body_id.apply id outer
-    | None, Parameter _ ->
-        let other_name () =
-          language.other_names.body_of id
-          |> Option.map (inside language t ~outer).body
-        in
-        body_in language t id
-        |> given_for language ~arguments_of:(arguments_of language t) ~outer
-             ~parameter:id ~other_name
-    | None, (File | Module _ | Module_type | Application _) -> id
+    match (Body_id.unapply id, Body_id.owner id, place) with
+    | Some (inner, written), _, _ -> (
+        match functor_given_in language t place inner.functor_ with
+        | None ->
+            application_in_place language t place ~unknown inner
+            |> Body_id.apply written
+        | Some { body_made; _ } -> (
+            match body_made written with
+            | Some body ->
+                body_in_place language t
+                  (In_given { inner; place })
+                  ~unknown body
+            | None ->
+                language.no_argument
+                  ~what:"a struct that the given functor does not have";
+                id))
+    | None, Functor _, In outer -> Body_id.apply id outer
+    | None, Parameter _, _ ->
+        argument_for language t place ~unknown ~parameter:id
+          ~step:(body_in_place language t) ~find:(body_in language t id)
+          ~other_name:(fun () -> language.other_names.body_of id)
+    | None, Functor _, In_given _
+    | None, (File | Module _ | Module_type | Application _), _ ->
+        id
   in
   { abstract; body }
 
@@ -204,7 +336,9 @@ and add_those_in_bodies language t =
     |> List.map (fun inner -> (outer, inner))
   in
   let add_one (outer, inner) =
-    match application_inside language t ~outer inner with
+    match
+      application_in_place language t (In outer) ~unknown:Is_wrong inner
+    with
     | id -> Either.Left id
     | exception Not_known_yet -> Right (outer, inner)
   in
@@ -228,3 +362,11 @@ and add_those_in_bodies language t =
       add
         ~seen:(Application.Set.of_list known)
         (List.concat_map in_body_of known))
+
+let inside language t ~outer = step language t (In outer) ~unknown:Is_wrong
+
+let argument_inside language t ~outer =
+  argument_in_place language t (In outer) ~unknown:Is_wrong
+
+let application_inside language t ~outer =
+  application_in_place language t (In outer) ~unknown:Is_wrong

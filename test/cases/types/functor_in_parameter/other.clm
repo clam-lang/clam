@@ -1,0 +1,14 @@
+module sigs = #include "sigs";
+
+module sorted(
+    elem : {
+        type Key;
+        int compare(Key a, Key b);
+        int hash(Key key);
+    }
+) {
+    type Key = elem::Key;
+    type Set = struct { Key only; };
+
+    void put(Set* set, Key key) { *set = { key }; }
+}

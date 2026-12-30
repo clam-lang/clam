@@ -142,7 +142,7 @@ let real_names (values : Interface.value Symbols.t)
     global_of = Symbols.map global symbol_of;
   }
 
-let application values
+let rec application values
     ({
        application_id;
        owner;
@@ -152,6 +152,7 @@ let application values
        abstract_types;
        applied_by;
        functor_in;
+       functors;
        instance_id = _;
        at = _;
      } :
@@ -165,11 +166,23 @@ let application values
     argument_of;
     made;
     abstract_types;
+    functors =
+      Symbol.Application.Functor_map.map (given_functor values) functors;
+  }
+
+and given_functor values
+    ({ makes; application = given } : Interface.given_functor) :
+    Mono.Realized.given_functor =
+  {
+    instance_id = given.instance_id;
+    makes = real_names values makes;
+    application = application values given;
   }
 
 let realized
     ({
-       realized = { names; argument_of; applications; declare_functors };
+       realized =
+         { names; argument_of; functors; applications; declare_functors };
        values;
        structs;
        _;
@@ -179,6 +192,8 @@ let realized
     names = real_names values names;
     applications = Symbol.Instance_id.Map.map (application values) applications;
     argument_of;
+    functors =
+      Symbol.Application.Functor_map.map (given_functor values) functors;
     declare_functors;
     adts = adts_without is_of_module_type structs;
   }

@@ -1,0 +1,12 @@
+module sigs = #include "sigs";
+module use(c : sigs::Collections, elem : sigs::Ord) : {
+    type Set;
+    Set* put(elem::Key* key);
+    int total();
+};
+module both(d : sigs::Collections) : {
+    type Two;
+    Two* two(int* a);
+    int sum();
+};
+int own_total();

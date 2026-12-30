@@ -1,0 +1,16 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type SetOf {
+    type Key;
+    type Set;
+    Set* add(Key* key);
+    int count();
+}
+module type Collections {
+    type Id;
+    module sorted(elem : Ord) : SetOf<Key = elem::Key>;
+    Id* id();
+}
+module type Total { int total(); }

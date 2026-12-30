@@ -1,0 +1,15 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module use(given : sigs::Collections, e : sigs::Ord) {
+    module keys = given::sorted(e);
+    type Set = keys::Set;
+    Set* put(e::Key* key) { return keys::add(key); }
+    int total() { return keys::count(); }
+}
+module own = use(coll, int_ord);
+int own_total() {
+    int three = 3;
+    own::keys::Set* set = own::put(&three);
+    own::put(&three);
+    return own::total() * 10 + own::keys::count();
+}

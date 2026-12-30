@@ -1,0 +1,13 @@
+module x = #include "x";
+module app = #include "app";
+module steps = #include "steps";
+module id = #include "id";
+module a = app::app(steps, x);
+module direct = steps::f(x);
+
+int main() {
+    int three = 3;
+    a::r::Key* p = &three;
+    direct::Key* q = p;
+    return a::r::depth() - 2 + *q - 3;
+}

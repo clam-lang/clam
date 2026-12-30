@@ -1,0 +1,39 @@
+error: mismatched types
+    ┌─ main.clm:12:49
+ 12 │      p::Set* other_functor(q::Set* set) { return set; }
+    │                                                  ^^^ expected `main::c::sorted(int_ord)::Set*`, found `main::d::sorted(int_ord)::Set*`
+error: the size of `Set` is not known
+    ┌─ main.clm:15:9
+ 15 │          p::Set set;
+    │          ^^^^^^ abstract type
+    = note: the module type of `c::sorted(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Set*`
+error: cannot find `secret` in module `p`
+    ┌─ main.clm:18:30
+ 18 │      int hidden() { return p::secret(); }
+    │                               ^^^^^^ not found in `p`
+error: cannot find `secret` in module `p`
+    ┌─ main.clm:24:29
+ 24 │  int hidden() { return a::p::secret(); }
+    │                              ^^^^^^ not found in `p`
+error: cannot find `secret` in module `picked`
+    ┌─ main.clm:26:39
+ 26 │  int hidden_by_name() { return picked::secret(); }
+    │                                        ^^^^^^ not found in `picked`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:28:28
+ 28 │  module missing = two(coll, int_ord);
+    │                             ^^^^^^^ missing `sorted`
+error: parameter `sorted::elem` asks for something that the module type does not declare
+    ┌─ main.clm:29:28
+ 29 │  module asks_for_more = two(other, coll);
+    │                             ^^^^^ not every argument has this
+    = note: `hash` is not in the module type
+error: `sorted::put` does not have the type that the module type gives it
+    ┌─ main.clm:30:37
+ 30 │  module has_another_type = two(coll, wrong);
+    │                                      ^^^^^ expected `void(Set*, Key)`, found `void(Set*, Key*)`
+error: functors in a functor are not implemented yet
+    ┌─ main.clm:34:30
+ 34 │      module applied = inside::pick(int_ord);
+    │                               ^^^^ 

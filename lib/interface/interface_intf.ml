@@ -100,6 +100,15 @@ module Types = struct
     abstract_types : Symbol.t list;
         (** the types that the functor shows with no definition, as `Cell` for
             `module cell(elem : Ord) : CellOf`, if `CellOf` has `type Cell;` *)
+    functors : given_functor Symbol.Application.Functor_map.t;
+        (** what each functor of a parameter is in the argument *)
+  }
+
+  and given_functor = {
+    makes : names;
+        (** what each name that the functor of the parameter declares is in what
+            [application] makes *)
+    application : application;
   }
   (** An application of a functor. After `module a = cell(int_ord);`, where the
       functor is
@@ -124,10 +133,27 @@ module Types = struct
       v}
 
       The types that it makes are those of the functor with [application_id]
-      ([Symbol.apply]), so they need no entries. *)
+      ([Symbol.apply]), so they need no entries.
+
+      A functor in a parameter is given as if it was defined as the one of the
+      argument. With
+
+      {v
+      module type Collections { module sorted(elem : Ord) : SetOf; }
+      module use(c : Collections) { module ints = c::sorted(int_ord); }
+      module u = use(coll);
+      v}
+
+      the [application] for `c::sorted` is `coll::sorted(elem)`, and [makes]
+      says that the `Set` of `SetOf` is the one of `coll::sorted(elem)`. Both
+      are in terms of the parameters, `elem` and `c`. *)
 
   type realized = {
     names : names;
+    functors : given_functor Symbol.Application.Functor_map.t;
+        (** For a functor that the `.clmi` declares and the `.clm` defines: what
+            each functor in a parameter of the definition is in the parameter
+            that the `.clmi` has. *)
     argument_of : Symbol.Application.argument option Symbol.Instance_id.Map.t;
         (** what a module that a `.clmi` only declares is as the argument of a
             functor. After `module s : Ord;` in `lib.clmi`, whoever includes

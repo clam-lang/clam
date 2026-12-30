@@ -6,16 +6,25 @@ type specification =
   | Some_go
   | Some_module of { name : string; module_type : path }
   | Same_module of { name : string; is : path }
+  | Some_functor of {
+      name : string;
+      parameters : parameter list;
+      makes : specification list;
+    }
 
 type module_ =
   | At of path
   | Applied of { functor_ : path; arguments : path list }
 
-type type_ = Same_type of path | Struct_with_pointer_to of path
+type type_ =
+  | Same_type of path
+  | Pointer_to of path
+  | Struct_with_pointer_to of path
 
 type declaration =
   | Module_type of { name : string; declares : specification list }
   | Module of { name : string; is : module_ }
+  | Module_with_type of { name : string; module_type : path; is : module_ }
   | Functor of {
       name : string;
       parameters : parameter list;
@@ -58,11 +67,19 @@ module Unique = struct
 
   let names_of_parameters = List.map (fun ({ name; _ } : parameter) -> name)
 
-  let specification t = function
+  let rec specification t = function
     | (Some_type _ | Some_go) as unchanged -> unchanged
     | Some_module { name; module_type } ->
         Some_module { name; module_type = path t module_type }
     | Same_module { name; is } -> Same_module { name; is = path t is }
+    | Some_functor { name; parameters = takes; makes } ->
+        let inside = without (names_of_parameters takes) t in
+        Some_functor
+          {
+            name;
+            parameters = parameters t takes;
+            makes = List.map (specification inside) makes;
+          }
 
   let module_ t = function
     | At at -> At (path t at)
@@ -75,11 +92,13 @@ module Unique = struct
 
   let type_ t = function
     | Same_type at -> Same_type (path t at)
+    | Pointer_to at -> Pointer_to (path t at)
     | Struct_with_pointer_to at -> Struct_with_pointer_to (path t at)
 
   let declared = function
     | Module_type { name; _ }
     | Module { name; _ }
+    | Module_with_type { name; _ }
     | Functor { name; _ }
     | Type { name; _ }
     | Converts { name; _ } ->
@@ -92,6 +111,13 @@ module Unique = struct
           { name = name t of_; declares = List.map (specification t) declares }
     | Module { name = of_; is } ->
         Module { name = name t of_; is = module_ t is }
+    | Module_with_type { name = of_; module_type; is } ->
+        Module_with_type
+          {
+            name = name t of_;
+            module_type = path t module_type;
+            is = module_ t is;
+          }
     | Functor { name = of_; parameters = takes; body } ->
         let inside =
           without (names_of_parameters takes @ List.filter_map declared body) t
@@ -146,12 +172,17 @@ module Clam = struct
         format "%s : %s" name (path module_type))
     |> String.concat ", "
 
-  let specification = function
+  let rec specification = function
     | Some_type name -> [ format "type %s;" name ]
     | Some_go -> [ "int go();" ]
     | Some_module { name; module_type } ->
         [ format "module %s : %s;" name (path module_type) ]
     | Same_module { name; is } -> [ format "module %s = %s;" name (path is) ]
+    | Some_functor { name; parameters = takes; makes } ->
+        block
+          (format "module %s(%s) : {" name (parameters takes))
+          (List.concat_map specification makes)
+          "};"
 
   let module_ = function
     | At at -> path at
@@ -161,6 +192,7 @@ module Clam = struct
 
   let type_ = function
     | Same_type at -> path at
+    | Pointer_to at -> format "%s*" (path at)
     | Struct_with_pointer_to at -> format "struct { %s* to; }" (path at)
 
   let go calls =
@@ -181,6 +213,8 @@ module Clam = struct
           (List.concat_map specification declares)
           "}"
     | Module { name; is } -> [ format "module %s = %s;" name (module_ is) ]
+    | Module_with_type { name; module_type; is } ->
+        [ format "module %s : %s = %s;" name (path module_type) (module_ is) ]
     | Functor { name; parameters = takes; body } ->
         block
           (format "module %s(%s) {" name (parameters takes))
@@ -272,13 +306,18 @@ module Ocaml = struct
         format "(%s : %s)" (path [ name ]) (path module_type))
     |> String.concat " "
 
-  let specification = function
+  let rec specification = function
     | Some_type name -> [ format "type %s" (type_path [ name ]) ]
     | Some_go -> [ "val go : unit -> int" ]
     | Some_module { name; module_type } ->
         [ format "module %s : %s" (path [ name ]) (path module_type) ]
     | Same_module { name; is } ->
         [ format "module %s = %s" (path [ name ]) (path is) ]
+    | Some_functor { name; parameters = takes; makes } ->
+        block
+          (format "module %s %s : sig" (path [ name ]) (parameters takes))
+          (List.concat_map specification makes)
+          "end"
 
   let module_ = function
     | At at -> path at
@@ -289,6 +328,7 @@ module Ocaml = struct
 
   let type_ = function
     | Same_type at -> type_path at
+    | Pointer_to at -> format "%s ptr" (type_path at)
     | Struct_with_pointer_to at -> format "{ to_ : %s ptr }" (type_path at)
 
   let go calls =
@@ -310,6 +350,11 @@ module Ocaml = struct
           "end"
     | Module { name; is } ->
         [ format "module %s = %s" (path [ name ]) (module_ is) ]
+    | Module_with_type { name; module_type; is } ->
+        [
+          format "module %s : %s = %s" (path [ name ]) (path module_type)
+            (module_ is);
+        ]
     | Functor { name; parameters = takes; body } ->
         block
           (format "module %s %s = struct" (path [ name ]) (parameters takes))

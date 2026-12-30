@@ -1,0 +1,24 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module use(c : sigs::Collections, d : sigs::Collections) {
+    module p = c::sorted(int_ord);
+    module q = d::sorted(int_ord);
+
+    void put(p::Set* a, q::Set* b) {
+        p::put(a, 1);
+        q::put(b, 2);
+    }
+}
+
+module a = use(coll, coll);
+module b = use(coll, coll);
+
+int main() {
+    a::p::Set x = {};
+    a::q::Set y = {};
+    a::q::Set* z = &x;
+    a::put(&x, &y);
+    return x.only + y.only - 3 + z.only - 1 + a::p::count() - 1 + b::p::count();
+}

@@ -62,6 +62,7 @@ type waiting = {
   written : Symbol.Instance_id.t;
   module_ : Lookup.made_module;
   applied_by : Symbol.Application.user list;
+  around : Symbol.Application.Set.t;
 }
 
 (* Each application has the structs and the imports that it needs, which others
@@ -97,22 +98,25 @@ let together file cores =
      a::again, b                                   a, a::keys
 
    This ends, as [Lookup.check_functors_end] has seen that no functor leads back to
-   itself. If that is wrong, a functor is in its own [applied_by] here.
+   itself. If that is wrong, an application is [around] itself here. A functor can
+   be: with `module step = c::next(elem);` in the body of `twice(c : Steps, elem :
+   Any)`, a `twice(one, int_ord)` can be a part of `twice(two, int_ord)`.
 
    A functor that is defined as another one has [nothing] in its body but the
    application of that. *)
 let rec make_all lookup ~body_of ~nothing made = function
   | [] -> List.rev made
-  | { written; module_; applied_by } :: waiting ->
+  | { written; module_; applied_by; around } :: waiting ->
       let ({ functor_; _ } as application_id : Symbol.Application.t) =
-        module_.application.application_id
+        Lookup.application_id module_
       in
-      let is_it user =
-        Symbol.Application.functor_of_user user
-        |> Symbol.Application.equal_functors functor_
+      let has_body = Lookup.has_body lookup module_ in
+      if has_body && Symbol.Application.Set.mem application_id around then
+        failwith "an application that is a part of itself";
+      let around =
+        if has_body then Symbol.Application.Set.add application_id around
+        else around
       in
-      if List.exists is_it applied_by then
-        failwith "a functor that is applied in its own body";
       let inside =
         Lookup.modules_in_body lookup module_
         |> List.map (fun module_ ->
@@ -120,15 +124,16 @@ let rec make_all lookup ~body_of ~nothing made = function
               written;
               module_;
               applied_by =
-                Option.to_list module_.application.applied_by @ applied_by;
+                Option.to_list (Lookup.applied_by module_) @ applied_by;
+              around;
             })
       in
       let body =
-        if Lookup.is_defined_as_another lookup functor_ then nothing
-        else
+        if has_body then
           match body_of functor_ with
           | Some body -> body
           | None -> raise (Lookup.Failed (Not_available functor_.module_id))
+        else nothing
       in
       let instance = Instance.make lookup module_ body in
       make_all lookup ~body_of ~nothing
@@ -152,6 +157,7 @@ let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
               written;
               module_ = Lookup.made_module lookup written;
               applied_by = [];
+              around = Symbol.Application.Set.empty;
             })
         |> make_all lookup ~body_of ~nothing:(together program.file []) [];
       known_abstract_types =

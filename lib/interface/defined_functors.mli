@@ -37,6 +37,8 @@ type t
 type defined = {
   functor_id : Symbol.Application.functor_;
   definition : Modules.functor_definition;
+  given_functors : Modules.defined_by_another list;
+      (** what each functor in its parameters is in those of the `.clmi` *)
 }
 
 type in_file = {
@@ -61,8 +63,15 @@ type in_file = {
 (** What the names of the parameters are in the arguments of an application. *)
 type arguments =
   | Of_another_file of Interface_intf.Types.application
-  | Of_this_file of Modules.paired list
-      (** each parameter with its argument, whose types are not known yet *)
+  | Of_this_file of {
+      pairs : Modules.paired list;
+          (** each parameter with its argument, whose types are not known yet *)
+      functors : Modules.defined_by_another list;
+          (** what each functor in the parameters is in the arguments *)
+    }
+
+val here : Modules.application -> arguments
+(** [here application] is [Of_this_file] for an application in this file. *)
 
 type application = {
   application_id : Symbol.Application.t;
@@ -75,13 +84,17 @@ type application = {
 val create :
   defined list ->
   types:Ty.slot Symbol.Map.t ->
-  applications:application list ->
+  applications:application list Lazy.t ->
   real_argument:(Symbol.Application.argument -> Symbol.Application.argument) ->
+  real_application:(Symbol.Application.t -> Symbol.Application.t) ->
   t
-(** [create functors ~types ~applications ~real_argument] knows the [functors]
-    that the file defines. [types] is what the `.clmi` gave for each type.
-    [applications] is each application that is written in this file and in those
-    that it includes. [real_argument] is {!Defined_modules.argument}. *)
+(** [create functors ~types ~applications ~real_argument ~real_application]
+    knows the [functors] that the file defines. [types] is what the `.clmi` gave
+    for each type. [applications] is each application that is written in this
+    file and in those that it includes. There can be thousands, so it is only
+    asked for once a type needs one. [real_argument] is
+    {!Defined_modules.argument}, and [real_application] is
+    {!Defined_modules.application}. *)
 
 val makes_any : t -> bool
 (** [makes_any t] is whether there is a functor in [t]. If not, every type is

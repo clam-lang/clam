@@ -104,12 +104,7 @@ val adt : t -> Symbol.Body_id.t -> Core.adt option
                 the body                the argument
     v} *)
 
-type made_module = private {
-  instance_id : Symbol.Instance_id.t;
-  application : Realized.application;
-  outer : made_module option;
-  name : Symbol.t -> Symbol.t;
-}
+type made_module
 (** A module that an application of a functor makes. After
 
     {v
@@ -122,20 +117,51 @@ type made_module = private {
     }
     v}
 
-    the [outer] of `p` is `a`, as the functor `a::inner` uses what is in `a`:
-    its `bump` changes `a::count`. A functor at the top of a file has none.
+    the functor `a::inner` uses what is in `a`: the `bump` of `p` changes
+    `a::count`. So `p` knows which module its functor is in.
 
-    [name] gives what a function or a variable that the body defines is called
-    there: `a::count` for the `count` of `outer`. One that the module type of
-    the functor hides has a name too, which {!Symbol.instantiate} makes, and so
-    have the elements of [int[] all = { 4, 5 };], which have none in the source.
-    So another file that applies `a::inner` finds the variable of `a`. *)
+    With
+
+    {v
+    module use(c : Collections) { module ints = c::sorted(int_ord); }
+    module u = use(coll);
+    v}
+
+    `u::ints` is a module without code, as `c::sorted` has no body. In it is the
+    one that `coll::sorted` makes: see {!modules_in_body}. *)
 
 val made_module :
   ?inside:made_module -> t -> Symbol.Instance_id.t -> made_module
 (** [made_module t instance_id] is the module [instance_id], which can be of any
     file that was read. With [inside], it can also be one that the body of the
     functor of [inside] makes. *)
+
+val application_id : made_module -> Symbol.Application.t
+(** [application_id made] says which types [made] has. For `u::ints` it is
+    `coll::sorted(int_ord)`. *)
+
+val applied_by : made_module -> Symbol.Application.user option
+(** [applied_by made] is the functor that applies the one of [made], or [None]
+    at the top of a file. *)
+
+val abstract_types : made_module -> Symbol.t list
+(** [abstract_types made] is the types that the functor of [made] shows with no
+    definition, by their names there. *)
+
+val name : made_module -> Symbol.t -> Symbol.t
+(** [name made symbol] is what the function or variable [symbol], which the body
+    of the functor defines, is called in [made]: `a::count` for the `count` of
+    `outer`. One that the module type of the functor hides has a name too, which
+    {!Symbol.instantiate} makes, and so have the elements of
+    [int[] all = { 4, 5 };], which have none in the source. So another file that
+    applies `a::inner` finds the variable of `a`. *)
+
+val has_body : t -> made_module -> bool
+(** [has_body t made] is whether the functor of [made] has a body, and so [made]
+    has code. It has none if it is another functor: `lib::max` after `module max
+    = impl::max;`, `c::sorted` after `module c : Collections = coll;`, or a
+    functor of a parameter. What {!modules_in_body} gives for it is then the
+    module that the other functor makes. *)
 
 val global_in_module : t -> made_module -> Symbol.t -> global
 (** [global_in_module t made symbol] is what [symbol], which the body of the
@@ -169,12 +195,6 @@ val modules_in_body : t -> made_module -> made_module list
     What a functor in the body applies is not there, as nothing is made for that
     before it is applied itself. *)
 
-val is_defined_as_another : t -> Symbol.Application.functor_ -> bool
-(** [is_defined_as_another t functor_] is whether [functor_] has no body, as it
-    is another functor: `lib::max` after `module max = impl::max;`, or
-    `c::sorted` after `module c : Collections = coll;`. What {!modules_in_body}
-    gives for it is then the application of that functor. *)
-
 val check_functors_end : t -> Symbol.Module_id.t -> unit
 (** [check_functors_end t module_id] raises {!Failed} with [Applied_in_own_body]
     if a functor of [module_id], or one that it applies, leads back to itself:
@@ -184,8 +204,10 @@ val check_functors_end : t -> Symbol.Module_id.t -> unit
     two.clm    module g(elem : Any) { module inside = one::f(elem); }
     v}
 
-    Without such a circle, the applications inside an application come to an
-    end. Each is of a functor further on, and there are only so many.
+    A functor that is in an argument leads on too, as the functor around it can
+    apply it. Without such a circle, the applications inside an application come
+    to an end. The reason is in [docs/internals/mono.md], "The queue comes to an
+    end".
 
     A functor also leads to all that the functors in its body apply, though
     nothing is made of these before they are applied. So `inner` in the body of

@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+module boxes = #include "boxes";
+module second = #include "second";
+
+module use(c : sigs::Boxes) {
+    module inside = second::use(boxes);
+}

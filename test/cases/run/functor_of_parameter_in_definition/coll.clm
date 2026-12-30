@@ -1,0 +1,15 @@
+module sigs = #include "sigs";
+type Id = struct { int n; };
+Id the = { 7 };
+Id* id() { return &the; }
+module sorted(e : sigs::Ord) {
+    type Key = e::Key;
+    type Set = struct { Key*? only; int n; };
+    Set set = {};
+    Set* add(Key* key) {
+        set.n += e::compare(*key, *key) + 1;
+        set.only = key;
+        return &set;
+    }
+    int count() { return set.n; }
+}

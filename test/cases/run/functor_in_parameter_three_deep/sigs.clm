@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type Boxes {
+    module box(elem : Any) : {
+        type T;
+        int count();
+    };
+}

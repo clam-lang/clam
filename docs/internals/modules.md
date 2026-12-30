@@ -863,6 +863,66 @@ module c : sigs::Keeps = impl;
 
 The alternative was a table from one functor to another, with the names of the parameters and of the results on both sides. `Mono` would have had to follow it wherever it looks at a functor.
 
+## What a parameter's functor makes is made again with the one of the argument
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Boxes {
+    module boxed(elem : Any) : {
+        type Box;
+        int count(Box* box);
+    };
+}
+```
+```c
+// impl.clm
+module sigs = #include "sigs";
+
+module boxed(e : sigs::Any) {
+    type Box = struct { e::Key key; };
+    int calls = 0;
+
+    int count(Box* box) {
+        calls++;
+        return calls;
+    }
+}
+```
+```c
+// int_key.clm
+type Key = int;
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module impl = #include "impl";
+module int_key = #include "int_key";
+
+module use(c : sigs::Boxes) {
+    module ints = c::boxed(int_key);
+    module again = c::boxed;
+
+    int twice(ints::Box* box) { return ints::count(box) + ints::count(box); }
+}
+
+module a = use(impl);
+```
+
+`c` is an instance of `Boxes`, so `c::boxed` is a functor of its own (`Declared_in_parameter`). In the body, `ints` is an application of it like any other, with what `Boxes` says. `a` is made in these steps (`Instance.apply`):
+
+1. `impl` is compared with `Boxes`. For `c::boxed` this makes the application `impl::boxed(elem)`, as for a `module c : sigs::Boxes = impl;`. The application keeps it (`given_functors`), and `Mono` needs it.
+2. The body is copied. At `ints`, which `c::boxed` has made, `impl::boxed` is applied to `int_key` instead of copying (`apply_again`). So `a::ints::Box` is the `Box` of `impl::boxed(int_key)`.
+3. The result of that has `calls` too. `a::ints` shows only what the `ints` of the body has (`showing_only`), and keeps the rest in `whole`: a type that it shows can use one that it hides, and a second application around this one needs all of it.
+4. `a::again` is a functor of its own (`shown_functors`), with the parameter and the names of `c::boxed`. It is defined as `impl::boxed(elem)`, so what it makes has the types of `impl::boxed`.
+
+- If the argument is itself a parameter, as `use(d)` in the body of `outer(d : sigs::Boxes)`, step 2 applies `d::boxed`. The application of `outer` then does all of this again, with the module that is given for `d`.
+- `pairs` has only what the application itself makes. The modules of step 2 are in `by_functors_of_parameters`, as their types belong to another application.
+- A module that `impl::boxed` only has a name for, as with `module key = int_key;` in it, is not made by the application (`is_made_with`), so its functions stay those of `int_key`.
+
+The alternative was to give `a::ints` the types of `c::boxed(int_key)` with `c` replaced, and to have each later phase look up what they are. Then `a::ints::Box` and `impl::boxed(int_key)::Box` would be two types, and OCaml has one.
+
 ## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.

@@ -780,6 +780,88 @@ module max(e : sigs::Ord) {
     Key>; -> sigs.clm:2:10-2:13
     |}]
 
+let%expect_test "a functor of a parameter" =
+  let files =
+    [
+      ( "main.clm",
+        {|module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module use(c : sigs::Collections) {
+    module ints = c::max(int_ord);
+    module pick = c::max;
+    ints::Held* same(ints::Held* held) { return held; }
+}
+module a = use(coll);
+module picked = a::pick(int_ord);
+
+int f(a::ints::Held* h) { return a::ints::max(1, 2) + picked::max(3, 4); }
+|}
+      );
+      ( "sigs.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type MaxOf {
+    type Key;
+    type Held;
+    Key max(Key a, Key b);
+}
+module type Collections {
+    module max(elem : Ord) : MaxOf<Key = elem::Key>;
+}
+|}
+      );
+      ( "coll.clm",
+        {|module sigs = #include "sigs";
+module max(e : sigs::Ord) {
+    type Key = e::Key;
+    type Held = struct { int n; };
+    Key max(Key a, Key b) { return e::compare(a, b) > 0 ? a : b; }
+}
+|}
+      );
+      ( "int_ord.clm",
+        "type Key = int;\n\nint compare(int a, int b) { return a - b; }\n" );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "max(int_ord)";
+      place "main.clm" "max;";
+      place "main.clm" "Held* same";
+      place "main.clm" "pick(int_ord)";
+      place "main.clm" "Held* h)";
+      place "main.clm" "max(1";
+      place "main.clm" "max(3";
+    ]
+  in
+  hover files places;
+  [%expect
+    {|
+    max(int_ord) -> module max(elem : Ord)
+    max; -> module max(elem : Ord)
+    Held* same -> type Held;
+    pick(int_ord) -> module max(elem : Ord)
+    Held* h) -> type Held = struct {
+        int n;
+    };
+    max(1 -> int max(int, int)
+    max(3 -> int max(int, int)
+    |}];
+  definition files places;
+  [%expect
+    {|
+    max(int_ord) -> sigs.clm:11:12-11:15
+    max; -> sigs.clm:11:12-11:15
+    Held* same -> sigs.clm:7:10-7:14
+    pick(int_ord) -> sigs.clm:11:12-11:15
+    Held* h) -> sigs.clm:7:10-7:14
+    max(1 -> sigs.clm:8:9-8:12
+    max(3 -> sigs.clm:8:9-8:12
+    |}]
+
 let%expect_test "a functor that an interface declares" =
   let files =
     [

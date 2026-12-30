@@ -4,6 +4,8 @@ module Module_id = Symbol.Module_id
 module Instance_id = Symbol.Instance_id
 module Body_id = Symbol.Body_id
 
+let owner_in_functor functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
+
 let nothing_used =
   {
     named_entities = Names.empty;
@@ -32,6 +34,10 @@ let empty id =
     alias_of = None;
     written = Offsets.empty;
     defined_by_others = Functor_map.empty;
+    applied_to = [];
+    whole = None;
+    given_functors = [];
+    shown_functors = [];
   }
 
 let id m = m.id
@@ -152,7 +158,15 @@ let functor_parts decl =
 let written_functor decl ~seen m =
   match written_at (span decl) m with
   | Some
-      ( Functor_header { functor_id; parameters; contents; ascription; defines },
+      ( Functor_header
+          {
+            functor_id;
+            parameters;
+            contents;
+            ascription;
+            defines;
+            given_functors;
+          },
         _ ) ->
       let params, body = functor_parts decl in
       let around = within ~around:seen parameters in
@@ -163,7 +177,7 @@ let written_functor decl ~seen m =
         {
           syntax = decl;
           functor_id;
-          owner = Functor { functor_ = functor_id; path = [] };
+          owner = owner_in_functor functor_id;
           parameters = List.filter_map (parameter m ~seen) params;
           ascription;
           seen_by_ascription = around;
@@ -172,6 +186,7 @@ let written_functor decl ~seen m =
               (fun contents -> Option.map (with_contents contents) body)
               contents;
           defines;
+          given_functors;
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
@@ -283,7 +298,7 @@ let parameter_name module_ =
   | File | Module _ | Module_type | Functor _ | Application _ ->
       failwith "a parameter that is not one"
 
-let pair_functor ({ path; declared; other } : paired_functor) =
+let pair_parameters ({ path; declared; other } : paired_functor) =
   let pair_parameter declared other =
     match (declared, other) with
     | Module_of { result = declared; _ }, Module_of { result = other; _ } ->
@@ -291,16 +306,34 @@ let pair_functor ({ path; declared; other } : paired_functor) =
     | Reported, _ | _, Reported -> []
   in
   List.concat (List.map2 pair_parameter declared.takes other.takes)
-  @ nested_pairs path declared.makes other.makes
+
+let pair_functor ({ path; declared; other } as functors : paired_functor) =
+  pair_parameters functors @ nested_pairs path declared.makes other.makes
+
+let with_hidden m = Option.value m.whole ~default:m
+
+let is_made_with m symbol =
+  let { id; first_index; next_index; _ } = with_hidden m in
+  let index = Symbol.index symbol in
+  Module_id.equal id (Symbol.module_id symbol)
+  && first_index <= index && index < next_index
+
+let is_made_by_functor_of_parameter m =
+  match m.bodies with
+  | Instance { applied = Some { application = { functor_; _ }; _ }; _ } ->
+      Symbol.Application.is_of_parameter functor_
+  | Instance { applied = None; _ } | Of_file | Written_in _ -> false
+
+type made_by_body = Made of paired | By_functor_of_parameter of paired
 
 (* The modules that the body of a functor makes, with a module type or by an
    application, each with the one that an application of the functor has for it.
-   Those can have such modules in them. An alias of one gives the same two. The
-   second list has those that are a name for a parameter.
+   Those can have such modules in them. An alias of one gives the same two.
+   [inside_of] says whether what a module hides is a part of it.
 
    An alias of a module of the functor around it, as `mine` in {!around}, is not
    made by this application. *)
-let pairs_of_application functor_ contents result =
+let made_by_body functor_ ~inside_of contents result : made_by_body list =
   let is_of_functor { bodies; _ } =
     match bodies with
     | Instance { owner = Functor { functor_ = of_; _ }; _ } ->
@@ -325,37 +358,74 @@ let pairs_of_application functor_ contents result =
   let rec pairs path contents result =
     nested_pairs path contents result
     |> List.concat_map (fun ({ path; declared; other } as pair) ->
-        pair :: made_inside path declared other)
+        Made pair :: made_inside path declared other)
   and made_inside path contents result =
     Names.bindings contents.modules
     |> List.concat_map (fun (name, entry) ->
         match (entry, find_module name result) with
         | Known (Plain declared), Some (Known (Plain other))
           when is_of_functor declared
-               && is_made_from declared other
                && not (String.Set.mem name contents.undefined_modules) ->
-            pairs (path @ [ name ]) declared other
+            made_as (path @ [ name ]) declared other
         | _ -> [])
+  and made_as path declared other =
+    let is_given_functor =
+      Option.is_some other.whole && is_made_by_functor_of_parameter declared
+    in
+    let declared = inside_of declared and other = inside_of other in
+    if is_given_functor then
+      nested_pairs path declared other
+      |> List.map (fun pair -> By_functor_of_parameter pair)
+    else if is_made_from declared other then pairs path declared other
+    else []
   in
-  pairs [] contents result
-  |> List.partition (fun ({ declared; _ } : paired) ->
-      match declared.bodies with
-      | Instance { names = Of_parameter; _ } -> false
-      | Instance { names = Own; _ } | Of_file | Written_in _ -> true)
+  pairs [] (inside_of contents) (inside_of result)
+
+let is_name_of_parameter m =
+  match m.bodies with
+  | Instance { names = Of_parameter; _ } -> true
+  | Instance { names = Own; _ } | Of_file | Written_in _ -> false
 
 let made_by_application m =
   match m.bodies with
   | Instance { applied = Some { application; _ }; _ } -> Some application
   | Instance { applied = None; _ } | Of_file | Written_in _ -> None
 
-let application ~contents ~around ~arguments ~result ~at =
-  match made_by_application result with
-  | Some application_id ->
-      let pairs, named_parameters =
-        pairs_of_application application_id.functor_ contents result
-      in
-      { application_id; arguments; around; result; pairs; named_parameters; at }
-  | None -> failwith "an application whose result is of none"
+let application (application_id : Symbol.Application.t) ~contents ~around
+    ~arguments ~result ~applied_again ~shown_functors ~given_functors ~at =
+  let made_by_body = made_by_body application_id.functor_ in
+  let made, by_functors_of_parameters =
+    made_by_body ~inside_of:with_hidden contents result
+    |> List.partition_map (function
+      | Made pair -> Left pair
+      | By_functor_of_parameter pair -> Right pair)
+  in
+  let named_parameters, pairs =
+    List.partition
+      (fun ({ declared; _ } : paired) -> is_name_of_parameter declared)
+      made
+  in
+  let shown =
+    made_by_body ~inside_of:Fun.id contents result
+    |> List.filter_map (function
+      | Made { declared; _ } when is_name_of_parameter declared -> None
+      | Made pair | By_functor_of_parameter pair -> Some pair)
+  in
+  {
+    application_id;
+    arguments;
+    around;
+    result = { result with given_functors; shown_functors };
+    pairs;
+    named_parameters;
+    by_functors_of_parameters;
+    shown;
+    applied_again;
+    at;
+  }
+
+let given_functors ({ result; _ } : application) = result.given_functors
+let shown_functors ({ result; _ } : application) = result.shown_functors
 
 let applied_functor : written -> application option = function
   | Applied_functor application -> Some application

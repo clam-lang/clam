@@ -1,0 +1,59 @@
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+module user = #include "user";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module type Makes {
+    int calls;
+    module inner(other : sigs::Ord) : {
+        int go(other::Key* k);
+        type T;
+        T* get();
+    };
+}
+module outer(c : sigs::Collections, elem : sigs::Ord) {
+    module keys = c::sorted(elem);
+    int calls = 0;
+    module inner(o : sigs::Ord) {
+        module others = c::sorted(o);
+        type T = others::Set;
+        T*? last = nullptr;
+        int go(o::Key* k) {
+            last = others::add(k);
+            calls++;
+            return others::count() * 10 + calls;
+        }
+        T* get() { return last!; }
+    }
+}
+module with(m : Makes, k : sigs::Ord) {
+    module i = m::inner(k);
+    module j = m::inner(k);
+    int go(k::Key* a) { return i::go(a) * 100 + j::go(a); }
+    j::T* get() { return i::get(); }
+}
+module twice(m2 : Makes) {
+    module w = with(m2, long_ord);
+    module q = m2::inner;
+}
+module a = outer(coll, int_ord);
+module t = twice(a);
+module direct = coll::sorted(long_ord);
+module b = lib::both(coll);
+module ix = user::index(coll, long_ord);
+module qq = t::q(long_ord);
+int main() {
+    long four = 4;
+    int three = 3;
+    stdio::printf(c"%d\n", t::w::go(&four));
+    direct::Set* s = t::w::get();
+    stdio::printf(c"%d %d\n", s.n, a::calls);
+    stdio::printf(c"%d %d\n", qq::go(&four), a::calls);
+    b::two(&three);
+    stdio::printf(c"%d %d\n", b::sum(), lib::own_total());
+    ix::it::Set* z = ix::get(&four);
+    stdio::printf(c"%d\n", ix::it::total());
+    return 0;
+}

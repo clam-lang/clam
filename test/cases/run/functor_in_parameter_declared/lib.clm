@@ -1,0 +1,5 @@
+module use(c : sigs::Collections, e : sigs::Ord) {
+    module set = c::sorted(e);
+
+    void put(set::Set* s, e::Key k) { set::put(s, k); }
+}

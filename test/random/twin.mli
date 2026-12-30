@@ -33,6 +33,11 @@ type specification =
   | Some_module of { name : string; module_type : path }
       (** `module inner : common::Any;` *)
   | Same_module of { name : string; is : path }  (** `module again = inner;` *)
+  | Some_functor of {
+      name : string;
+      parameters : parameter list;
+      makes : specification list;
+    }  (** [module f(elem : common::Any) : { type T; };] *)
 
 type module_ =
   | At of path  (** `a::inner` *)
@@ -40,11 +45,14 @@ type module_ =
 
 type type_ =
   | Same_type of path  (** `a::T` *)
+  | Pointer_to of path  (** `a::T*` *)
   | Struct_with_pointer_to of path  (** [struct { a::T* to; }], a new type *)
 
 type declaration =
   | Module_type of { name : string; declares : specification list }
   | Module of { name : string; is : module_ }
+  | Module_with_type of { name : string; module_type : path; is : module_ }
+      (** `module a : S = b;` *)
   | Functor of {
       name : string;
       parameters : parameter list;

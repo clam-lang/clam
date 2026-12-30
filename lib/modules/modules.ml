@@ -698,21 +698,81 @@ let matched_arguments ~around takes paths st =
   in
   List.combine takes paths |> List.fold ~init:(Some [], st) match_one
 
+(* The parameters of [declared], as the arguments of [found]. It is [None] if one
+   of them was reported. *)
+let parameters_as_arguments ~(declared : applicable) ~(found : applicable) ~at =
+  let argument declared found =
+    match (declared, found) with
+    | Module_of { result = given; _ }, Module_of { result = parameter; _ } ->
+        Some ({ parameter; given; at } : argument)
+    | Reported, _ | _, Reported -> None
+  in
+  let arguments = List.map2 argument declared.takes found.takes in
+  if List.exists Option.is_none arguments then None
+  else Some (List.filter_map Fun.id arguments)
+
 (* `cell(int_ord)`, once each argument is what its parameter asks for. [owner] is
    what the names in the result belong to. *)
-let make_application ~at ~owner
+let rec make_application ~at ~owner
     { functor_; makes = contents; takes = _; around } arguments st =
   let application : Symbol.Application.t =
     let argument ({ given; _ } : argument) = Argument.of_module given in
     { functor_; arguments = List.map argument arguments }
   in
   let { id; next_index; _ } = st.module_ in
-  let ({ instance = result; next_index } : Instance.made) =
-    Instance.apply contents ~around ~arguments ~application ~id ~owner
+  let ({ result; applied_again; shown_functors; next_index } : Instance.applied)
+      =
+    Instance.apply contents ~around ~arguments ~application ~at ~id ~owner
       ~next_index
   in
-  ( Module_contents.application ~contents ~around ~arguments ~result ~at,
-    { st with module_ = { st.module_ with next_index } } )
+  let given_functors, st =
+    { st with module_ = { st.module_ with next_index } }
+    |> functors_given arguments
+  in
+  ( Module_contents.application application ~contents ~around ~arguments ~result
+      ~applied_again ~shown_functors ~given_functors ~at,
+    st )
+
+(* What each functor in a parameter is in the argument. *)
+and functors_given arguments st =
+  let define (definitions, st) (functors, at) =
+    match definition_as_functor functors ~within:None ~at st with
+    | Some (definition, st) -> (definition :: definitions, st)
+    | None -> (definitions, st)
+  in
+  let definitions, st =
+    arguments
+    |> List.concat_map (fun ({ parameter; given; at } : argument) ->
+        pair_with parameter given
+        |> List.concat_map paired_functors
+        |> List.map (fun functors -> (functors, at)))
+    |> List.fold ~init:([], st) define
+  in
+  (List.rev definitions, st)
+
+(* {!definition_by_another} with the parameters of the first functor. It is [None]
+   if one of these was reported. *)
+and definition_as_functor ({ declared; other = found; _ } as functors) ~within
+    ~at st =
+  parameters_as_arguments ~declared ~found ~at
+  |> Option.map (fun arguments ->
+      definition_by_another functors ~within ~at arguments st)
+
+(* That the first of the two functors is defined as the second, as if it had a
+   body that applies that to its parameters. [arguments] are those. *)
+and definition_by_another ({ path; declared; other = found } : paired_functor)
+    ~within ~at arguments st =
+  let owner = owner_in_functor declared.functor_ in
+  let application, st = make_application ~at ~owner found arguments st in
+  let definition : functor_definition =
+    {
+      arguments = [];
+      declared = declared.makes;
+      shown = application.result;
+      at;
+    }
+  in
+  ({ functor_id = declared.functor_; path; within; definition; application }, st)
 
 let apply_functor node ~at ~name ({ takes; functor_; around; _ } as applicable)
     st =
@@ -1170,37 +1230,6 @@ let is_defined_as definitions ~declared functor_ =
   in
   follow functor_
 
-(* The parameters of [declared], as the arguments of [found]. It is [None] if one
-   of them was reported. *)
-let parameters_as_arguments ~(declared : applicable) ~(found : applicable) ~at =
-  let argument declared found =
-    match (declared, found) with
-    | Module_of { result = given; _ }, Module_of { result = parameter; _ } ->
-        Some ({ parameter; given; at } : argument)
-    | Reported, _ | _, Reported -> None
-  in
-  let arguments = List.map2 argument declared.takes found.takes in
-  if List.exists Option.is_none arguments then None
-  else Some (List.filter_map Fun.id arguments)
-
-let owner_in_body functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
-
-(* That the first of the two functors is defined as the second, as if it had a
-   body that applies that to its parameters. [arguments] are those. *)
-let definition_by_another ({ path; declared; other = found } : paired_functor)
-    ~within ~at arguments st =
-  let owner = owner_in_body declared.functor_ in
-  let application, st = make_application ~at ~owner found arguments st in
-  let definition : functor_definition =
-    {
-      arguments = [];
-      declared = declared.makes;
-      shown = application.result;
-      at;
-    }
-  in
-  ({ functor_id = declared.functor_; path; within; definition; application }, st)
-
 (* Writes down what the functors in [module_] are, which has a module
    type:
 
@@ -1211,16 +1240,10 @@ let definition_by_another ({ path; declared; other = found } : paired_functor)
 let define_functors_in module_ ~implementation ~at st =
   pair_with module_ implementation
   |> List.concat_map paired_functors
-  |> List.fold ~init:st
-       (fun st ({ declared; other = found; _ } as functors : paired_functor) ->
-         match parameters_as_arguments ~declared ~found ~at with
-         | Some arguments ->
-             let defined, st =
-               definition_by_another functors ~within:(Some module_) ~at
-                 arguments st
-             in
-             add_defined_by_another defined st
-         | None -> st)
+  |> List.fold ~init:st (fun st (functors : paired_functor) ->
+      match definition_as_functor functors ~within:(Some module_) ~at st with
+      | Some (defined, st) -> add_defined_by_another defined st
+      | None -> st)
 
 (* Whether [implementation] leads back to [declared], as each does in
 
@@ -2279,6 +2302,7 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
             contents = Some made.body;
             ascription = made.ascription;
             defines = None;
+            given_functors = [];
           }
       in
       ( Option.fold ~none:Unknown
@@ -2302,7 +2326,7 @@ and functor_without_body include_ decl ~name ~params ~ascription st =
       | (Known base, inner), Some at ->
           let functor_ = functor_id st ~whole name in
           let makes, inner =
-            instantiate base ~owner:(owner_in_body functor_) inner
+            instantiate base ~owner:(owner_in_functor functor_) inner
           in
           let written =
             Functor_header
@@ -2312,6 +2336,7 @@ and functor_without_body include_ decl ~name ~params ~ascription st =
                 contents = None;
                 ascription = Some (Without_body { base; result = makes; at });
                 defines = None;
+                given_functors = [];
               }
           in
           ( Known (Functor { functor_; takes; makes; around = None }),
@@ -2370,8 +2395,12 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
             ((if has_all then Some shown else None), inner)
         | Some _ | None -> (None, inner)
       in
-      let defines =
-        Option.map (fun shown -> { arguments; declared; shown; at }) shown
+      let defines, (given_functors, inner) =
+        match shown with
+        | None -> (None, ([], inner))
+        | Some shown ->
+            ( Some { arguments; declared; shown; at },
+              functors_given arguments inner )
       in
       let written =
         Functor_header
@@ -2381,6 +2410,7 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
             contents = Some made.body;
             ascription = made.ascription;
             defines;
+            given_functors;
           }
       in
       let applicable =
@@ -2411,7 +2441,7 @@ and body_from_interface include_ functor_ ~at ~span body ~declared ~arguments st
    that names other parameters than the body. *)
 and inheriting_body ?arguments include_ functor_ ~span body base st =
   let inherited, st =
-    instantiate ?arguments base ~owner:(owner_in_body functor_) st
+    instantiate ?arguments base ~owner:(owner_in_functor functor_) st
   in
   let read wrong_definitions =
     let first st = inherit_from inherited { st with wrong_definitions } in
@@ -2428,8 +2458,9 @@ and read_body include_ functor_ ~span ~first body inside_parameters =
   in
   inside span inside_parameters
   |> start ~body_of:functor_ ~place:Implementation
-       ~owner:(owner_in_body functor_) ~origin:inside_parameters.origin
-       ~first_named ~definitions:inside_parameters.definitions
+       ~owner:(owner_in_functor functor_)
+       ~origin:inside_parameters.origin ~first_named
+       ~definitions:inside_parameters.definitions
   |> first |> read include_ decls
 
 (* What the body declares, and what of that the functor makes. With a module type
@@ -2469,7 +2500,7 @@ and functor_body include_ functor_ ~ascription ~span body parameters =
             inheriting_body include_ functor_ ~span body base st
           in
           let result, st =
-            matched_instance base ~owner:(owner_in_body functor_) ~at body st
+            matched_instance base ~owner:(owner_in_functor functor_) ~at body st
           in
           let body = without_undefined ~inherited body in
           ( {
@@ -2500,11 +2531,6 @@ and parameter include_ (st, takes) param =
   let base, st = module_type include_ (Functor_param.module_type param) st in
   let token = Functor_param.name param in
   match (base, declared_name token) with
-  | Known base, _ when declares_functor base ->
-      ( not_implemented_node param
-          "functors in the module type of a parameter are" st
-        |> add_module token Unknown ~completeness:Complete,
-        Reported :: takes )
   | Known base, Some (name, _) ->
       let before = contents st in
       let owner = Symbol.Owner.inside st.owner name in

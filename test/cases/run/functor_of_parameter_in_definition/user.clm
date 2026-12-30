@@ -1,0 +1,6 @@
+module sigs = #include "sigs";
+module lib = #include "lib";
+module index(x : sigs::Collections, k : sigs::Ord) {
+    module it = lib::use(x, k);
+    it::Set* get(k::Key* key) { return it::put(key); }
+}

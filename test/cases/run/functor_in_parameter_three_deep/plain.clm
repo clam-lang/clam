@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+
+module box(elem : sigs::Any) {
+    type T = struct { elem::Key* key; };
+    int n = 0;
+
+    int count() {
+        n++;
+        return n;
+    }
+}

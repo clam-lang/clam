@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type Boxes {
+    module box(elem : Any) : {
+        type Box;
+        void put(Box* box, elem::Key key);
+    };
+}

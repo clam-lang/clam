@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module type BoxOf {
+    type Box;
+    Box* box();
+    int filled(Box* box);
+}
+
+module type Boxes { module boxed(elem : Any) : BoxOf; }

@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+
+module h(s : sigs::Step, e : sigs::Any) {
+    module r = s::f(e);
+    type Key = r::Key;
+
+    int depth() { return 10 * r::depth(); }
+}

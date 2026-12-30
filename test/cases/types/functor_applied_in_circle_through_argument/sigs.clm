@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type Res {
+    type Key;
+    int depth();
+}
+
+module type Step { module f(e : Any) : Res; }
