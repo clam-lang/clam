@@ -1,0 +1,8 @@
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:13:12
+ 13 │  module q = users;
+    │             ^^^^^ has another one
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:19:16
+ 19 │      module q = users;
+    │                 ^^^^^ has another one

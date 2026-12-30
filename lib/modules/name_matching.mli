@@ -44,6 +44,22 @@ val define :
 (** [define ~declared ~implementation definitions] says that [declared], with
     each module that is declared in it, is what [implementation] has. *)
 
+val follow : definitions -> Module_contents.t -> Module_contents.t
+(** [follow definitions m] is the module that [m] is really, if the file defines
+    [m], or what that is defined as in turn:
+
+    {v
+    lib.clmi    module t : Shape;
+                module v : Shape;
+    lib.clm     module a = #include "a";        `a` includes `lib`
+                module v = shape;
+                module t = a::lib::v;           `t` is `v`, and that is `shape`
+    v}
+
+    It is [m] if the file does not define that. No definition may lead back to
+    where it starts, which [Modules.define_module] sees to, and [follow] raises
+    if one does. *)
+
 val mismatches :
   asked_by:Errors.asked_by ->
   at:Source.Span.t ->

@@ -1,0 +1,8 @@
+// `t` is `v`, and that is `one`, as the `inner` of `users` is.
+module a = #include "a";
+module users = #include "users";
+module one = #include "one";
+module v = one;
+module t = a::lib::v;
+module s = users;
+int f() { return s::inner::read(t::make()); }

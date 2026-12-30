@@ -535,26 +535,6 @@ let with_arguments arguments definitions =
 let path_text path =
   Path.segments path |> List.filter_map Token.name |> String.concat "::"
 
-(* What the module that is given as an argument is really, if this file defines
-   it: `shape` for the `s` of the interface, below `module s = shape;`.
-
-   Each step goes to another instance, as [define_module] keeps every definition
-   out that would lead back to where it starts. *)
-let defined_as definitions module_ =
-  let rec follow ~seen module_ =
-    match
-      Instance.follow_alias definitions.Name_matching.defined_as
-        (Known (Plain module_))
-    with
-    | Known (Plain other) when other != module_ -> (
-        match instance_id module_ with
-        | Some id when not (Instance_id.Set.mem id seen) ->
-            follow ~seen:(Instance_id.Set.add id seen) other
-        | Some _ | None -> failwith "a module that is defined as itself")
-    | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> module_
-  in
-  follow ~seen:Instance_id.Set.empty module_
-
 (* The instance that [module_] is, if the file has no definition of it yet. *)
 let awaited_instance ({ awaited; _ } : Name_matching.definitions) module_ =
   match instance_id module_ with
@@ -613,7 +593,7 @@ let argument_module path st =
       match found with
       | Unknown | Not_implemented _ -> (Unknown, st)
       | Known module_ -> (
-          let module_ = defined_as st.definitions module_ in
+          let module_ = Name_matching.follow st.definitions module_ in
           match awaited_instance st.definitions module_ with
           | None -> (Known module_, st)
           | Some id
@@ -1139,36 +1119,39 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
         Name_matching.define ~declared ~implementation st.definitions
       in
       match
-        ( find_defined_as_itself definitions name ~declared ~implementation,
-          Name_matching.mismatches ~asked_by:Module_type ~at ~definitions
-            ~module_type:declared ~implementation )
+        find_defined_as_itself definitions name ~declared ~implementation
       with
-      | Some (_, declared), _
+      | Some (_, declared)
         when instance_id declared |> Option.exists (is_in_undefined_module st)
         ->
           leave_wrong []
-      | Some (itself, _), _ ->
+      | Some (itself, _) ->
           let diagnostics = [ defined_as_itself itself at ] in
           leave_wrong diagnostics |> remember_wrong name diagnostics
-      | None, [] ->
-          let aliases =
-            Names.map
-              (Instance.follow_alias definitions.defined_as)
-              awaited.aliases
-          in
-          { st with definitions }
-          |> bind_awaited name
-               { declared_as = Known (Plain implementation); aliases }
-          |> compare_again
-               {
-                 module_type = declared;
-                 implementation;
-                 at;
-                 asked_by = Module_type;
-                 defines = Some definition;
-                 before = [];
-               }
-      | None, unmatched -> leave_wrong unmatched)
+      | None -> (
+          match
+            Name_matching.mismatches ~asked_by:Module_type ~at ~definitions
+              ~module_type:declared ~implementation
+          with
+          | [] ->
+              let aliases =
+                Names.map
+                  (Instance.follow_alias definitions.defined_as)
+                  awaited.aliases
+              in
+              { st with definitions }
+              |> bind_awaited name
+                   { declared_as = Known (Plain implementation); aliases }
+              |> compare_again
+                   {
+                     module_type = declared;
+                     implementation;
+                     at;
+                     asked_by = Module_type;
+                     defines = Some definition;
+                     before = [];
+                   }
+          | unmatched -> leave_wrong unmatched))
   | None, _, _, _ -> leave_wrong []
 
 (* Takes [entry], what the file declares for a functor of the interface. A functor
