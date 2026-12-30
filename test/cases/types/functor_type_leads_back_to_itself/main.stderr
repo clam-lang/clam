@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ main.clm:1:12
+  1 │  module c = #include "makes";
+    │             ^^^^^^^^^^^^^^^^ its `Key` leads back to itself

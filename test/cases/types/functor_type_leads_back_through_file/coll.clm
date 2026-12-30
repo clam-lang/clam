@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+module lib = #include "main";
+module int_key = #include "int_key";
+module made = lib::c::make(int_key);
+
+module make(elem : sigs::Any) {
+    type Key = made::Key;
+}

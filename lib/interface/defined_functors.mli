@@ -100,6 +100,11 @@ val makes_any : t -> bool
 (** [makes_any t] is whether there is a functor in [t]. If not, every type is
     what the other files say. *)
 
+val definition_of : t -> Symbol.t -> Source.Span.t option
+(** [definition_of t symbol] is where the file defines the functor whose
+    application [symbol] is from. It is [None] for a type of no application, and
+    if [t] does not have the functor. *)
+
 val in_application : t -> in_file -> Symbol.Application.t -> Ty.substitution
 (** [in_application t in_file application_id] is what the types and the structs
     in the body of a functor are in an application of it, for this file. The

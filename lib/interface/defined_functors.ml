@@ -242,6 +242,11 @@ let in_application t ({ real; _ } as in_file) outer : Ty.substitution =
 
 let makes_any t = not (Functor_map.is_empty t.defined_at)
 
+let definition_of t symbol =
+  Symbol.application symbol
+  |> Option.and_then (fun ({ functor_; _ } : Symbol.Application.t) ->
+      Functor_map.find_opt functor_ t.defined_at)
+
 let is_defined t ({ functor_; _ } : Symbol.Application.t) =
   Functor_map.mem functor_ t.defined_at
 
