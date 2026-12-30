@@ -70,19 +70,19 @@ let union a b =
 let c_string element : Ty.t =
   Ty.mutable_ (Integer element) |> Ty.inside Ty.read_only |> Ty.pointer_to
 
-let pp_kind ppf = function
-  | Function signature -> Ty.pp_signature ppf signature
-  | Variable slot -> Ty.pp_slot ppf slot
-  | Constant (Integer_constant { ty; _ }) -> Integer.pp ppf ty
-  | Constant (Floating_constant { ty; _ }) -> Floating.pp ppf ty
-  | Constant (Enumerator { enum; _ }) -> Ty.pp ppf (Enum enum)
-  | Constant (C_string { element; _ }) -> Ty.pp ppf (c_string element)
-  | Constant Null -> Ty.pp ppf Nullptr
-  | Expression { slot; _ } -> Ty.pp_slot ppf slot
+let slot_of : kind -> Ty.slot = function
+  | Function signature -> Ty.mutable_ (Function signature)
+  | Variable slot | Expression { slot; _ } -> slot
+  | Constant (Integer_constant { ty; _ }) -> Ty.mutable_ (Integer ty)
+  | Constant (Floating_constant { ty; _ }) -> Ty.mutable_ (Floating ty)
+  | Constant (Enumerator { enum; _ }) -> Ty.mutable_ (Enum enum)
+  | Constant (C_string { element; _ }) -> Ty.mutable_ (c_string element)
+  | Constant Null -> Ty.mutable_ Nullptr
 
-let type_differs name span ~earlier =
+let type_differs name span ~earlier ~later =
+  let earlier, _ = Ty.distinguishing_texts (slot_of earlier) (slot_of later) in
   Diagnostic.error span
-    ~label:(Format.asprintf "previously declared as `%a`" pp_kind earlier)
+    ~label:(Format.asprintf "previously declared as `%s`" earlier)
     (Format.asprintf "`%s` redeclared with a different type" name)
 
 let by_value_notes ty : Diagnostic.note list =
@@ -585,7 +585,9 @@ let add_symbol st symbol span value =
   | Some { kind = Constant _; _ } -> set value
   | Some earlier when agree earlier.kind value.kind -> ()
   | Some earlier ->
-      report st (type_differs (Symbol.name symbol) span ~earlier:earlier.kind);
+      report st
+        (type_differs (Symbol.name symbol) span ~earlier:earlier.kind
+           ~later:value.kind);
       set { earlier with kind = reconcile earlier.kind value.kind }
 
 let is_in_module_type symbol =

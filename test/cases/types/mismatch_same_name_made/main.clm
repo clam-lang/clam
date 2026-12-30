@@ -1,0 +1,45 @@
+module one = #include "one";
+module two = #include "two";
+module maker = #include "maker";
+module h = #include "c_node.h";
+
+module type Keyed { type Key; }
+
+module cell(elem : Keyed) {
+    type Node = struct { elem::Key*? key; };
+}
+
+module other(elem : Keyed) {
+    type Node = struct { elem::Key*? key; };
+}
+
+module sealed(elem : Keyed) : { type Node; } {
+    type Node = struct { elem::Key*? key; };
+}
+
+module a = cell(one);
+module b = cell(two);
+module c = other(one);
+module d = sealed(one);
+module e = sealed(two);
+
+type Node = struct { int mine; };
+
+void applications(a::Node* x, b::Node* y, c::Node* z, d::Node* p, e::Node* q) {
+    a::Node* other_argument = y;
+    a::Node* other_functor = z;
+    d::Node* both_hidden = q;
+    a::Node*? one_hidden = p;
+    Node* own = x;
+}
+
+void of_c(h::Node* x) {
+    Node*? own = x;
+}
+
+module type Makes {
+    type Node;
+    Node* make(one::Node* from);
+}
+
+module made : Makes = maker;

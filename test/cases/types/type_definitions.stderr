@@ -92,5 +92,5 @@ error: cannot find `P` in this scope
 error: mismatched types
     ┌─ type_definitions.clm:37:32
  37 │      struct { int a; } second = first;
-    │                                 ^^^^^ expected `type_definitions::struct { ... }`, found `type_definitions::struct { ... }`
+    │                                 ^^^^^ expected `struct { ... }`, found `struct { ... }`
     = note: each `struct { ... }` is a distinct type

@@ -49,16 +49,12 @@ let differ interface a b =
 (* Errors *)
 
 let kind_texts a b =
-  let text pp slot = Format.asprintf "%a" pp slot in
   let slot : Interface.kind -> Ty.slot = function
     | Function signature -> Ty.mutable_ (Function signature)
     | Variable slot | Expression { slot; _ } -> slot
     | Constant _ -> failwith "a constant is not declared `extern`"
   in
-  let a = slot a and b = slot b in
-  if String.equal (text Ty.pp_slot a) (text Ty.pp_slot b) then
-    (text Ty.pp_qualified a, text Ty.pp_qualified b)
-  else (text Ty.pp_slot a, text Ty.pp_slot b)
+  Ty.distinguishing_texts (slot a) (slot b)
 
 let declares symbol ty =
   Format.asprintf "`%s` declares it as `%s`"

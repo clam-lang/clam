@@ -138,7 +138,7 @@ error: casting `int` to `U` is invalid
 error: mismatched types
     ┌─ unions.clm:52:26
  52 │      union { int i; } b = a;
-    │                           ^ expected `unions::union { ... }`, found `unions::union { ... }`
+    │                           ^ expected `union { ... }`, found `union { ... }`
     = note: each `union { ... }` is a distinct type
 error: a braced initializer for `int` is not implemented yet
     ┌─ unions.clm:53:18

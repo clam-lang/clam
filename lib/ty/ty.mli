@@ -610,7 +610,21 @@ val pp_qualified : Format.formatter -> slot -> unit
 (** [pp_qualified ppf slot] is [pp_slot], with the module that each struct and
     each abstract type is from, as [shape::Point*]. For one of a module that is
     in the file `main` and was given a module type, it has both:
-    [main::s::Point*]. It is for a message about two types with one name. *)
+    [main::s::Point*]. *)
+
+val distinguishing_texts : slot -> slot -> string * string
+(** [distinguishing_texts a b] is [a] and [b] as {!pp_slot} writes them, for a
+    message about both. A name that stands for two types in them has its module,
+    as {!pp_qualified} writes it, and any other name has not:
+
+    {v
+    a             b                      the texts
+    one::Node*    two::Node*?            one::Node*    two::Node*?
+    one::Node*    int(two::Node, Key)*   one::Node*    int(two::Node, Key)*
+    one::Node*    one::Node*?            Node*         Node*?
+    v}
+
+    The first two columns say which types they are. *)
 
 val pp_signature : Format.formatter -> signature -> unit
 (** [pp_signature ppf signature] writes a function type: [int(int, bool)]. *)

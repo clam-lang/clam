@@ -23,12 +23,6 @@ type t =
 
 type compared_with = Implementation | Given_type
 
-let slot_texts wanted found =
-  let text pp = Format.asprintf "%a" pp in
-  if String.equal (text Ty.pp_slot wanted) (text Ty.pp_slot found) then
-    (text Ty.pp_qualified wanted, text Ty.pp_qualified found)
-  else (text Ty.pp_slot wanted, text Ty.pp_slot found)
-
 let member_text (member : Ty.member) =
   match member.name with
   | Some name -> Format.asprintf "`%s`" name
@@ -42,7 +36,25 @@ let compared_with_text = function
   | Implementation -> "the module"
   | Given_type -> "the type given for it"
 
-let body_text ~compared_with body =
+(* What the module type has in common with the module is not what differs, so it
+   is written as the module's own. That can give two types of one module type the
+   same text, as an owner has no name for a module type:
+
+     module type Shapes {                                  in `impl`
+         type Point = struct { int x; };                   impl::Point
+         module inner : { type Point = struct { int x; }; };     impl::Point
+     }
+
+   Then the module type's own is shown. *)
+let texts ~counterparts wanted found =
+  let wanted_text, found_text =
+    Ty.distinguishing_texts (Ty.substitute counterparts wanted) found
+  in
+  if String.equal wanted_text found_text then
+    Ty.distinguishing_texts wanted found
+  else (wanted_text, found_text)
+
+let body_text ~compared_with ~counterparts body =
   let other = compared_with_text compared_with in
   match body with
   | Enumerators -> "the enumerators or their values are different"
@@ -58,7 +70,7 @@ let body_text ~compared_with body =
       Format.asprintf "the module type has %s, and %s has %s"
         (members_text wanted) other (members_text found)
   | Member_type { member; found } ->
-      let wanted, found = slot_texts member.slot found in
+      let wanted, found = texts ~counterparts member.slot found in
       Format.asprintf "%s is `%s` in the module type, and `%s` in %s"
         (member_text member) wanted found other
   | Member_bits member ->
@@ -70,9 +82,9 @@ let type_differs ~name ~at (wanted, found) =
     (Format.asprintf "`%s` does not have the type that the module type gives it"
        name)
 
-let body_differs ~name ~compared_with ~at body =
+let body_differs ~name ~compared_with ~counterparts ~at body =
   Diagnostic.error at ~label:"has another definition"
-    ~notes:[ Note (body_text ~compared_with body) ]
+    ~notes:[ Note (body_text ~compared_with ~counterparts body) ]
     (Format.asprintf "`%s` is not defined as in the module type" name)
 
 let not_extern ~name ~at =
@@ -108,13 +120,15 @@ let function_for_abstract ~name ~at signature =
       ]
     (Format.asprintf "a function type cannot be the abstract type `%s`" name)
 
-let diagnostic ~name ~compared_with ~at = function
-  | Type { wanted; found } -> type_differs ~name ~at (slot_texts wanted found)
+let diagnostic ~name ~compared_with ~counterparts ~at = function
+  | Type { wanted; found } ->
+      type_differs ~name ~at (texts ~counterparts wanted found)
   | Signature { wanted; found } ->
       let as_slot signature = Ty.mutable_ (Function signature) in
-      type_differs ~name ~at (slot_texts (as_slot wanted) (as_slot found))
+      type_differs ~name ~at
+        (texts ~counterparts (as_slot wanted) (as_slot found))
   | Function_for_abstract signature -> function_for_abstract ~name ~at signature
-  | Body body -> body_differs ~name ~compared_with ~at body
+  | Body body -> body_differs ~name ~compared_with ~counterparts ~at body
   | Not_extern -> not_extern ~name ~at
   | Only_a_value -> only_a_value ~name ~at
   | Only_extern_in_module -> only_extern_in_module ~name ~at

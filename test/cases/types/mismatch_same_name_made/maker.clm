@@ -1,0 +1,4 @@
+module two = #include "two";
+type Node = struct { int made; };
+Node node = { 1 };
+Node* make(two::Node* from) { return &node; }

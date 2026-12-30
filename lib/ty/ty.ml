@@ -461,9 +461,43 @@ let pp_bracket ppf = function
   | Fixed length -> Format.fprintf ppf "[%d]" length
   | Unknown_length -> Format.pp_print_string ppf "[]"
 
-(* The three printers are made together, as each needs the others. [pp_module]
-   is what makes [pp_qualified] differ from [pp_slot]. A qualifier goes after a
-   type that ends in `*`, `?` or `[]`, and before any other: `int* const`,
+type named = {
+  module_id : Symbol.Module_id.t;
+  owner : Symbol.Owner.t;
+  short : string;
+}
+(** A type that is written with a name, or as [struct { ... }] if it has none.
+*)
+
+let named_body ~unnamed id =
+  {
+    module_id = Body_id.module_id id;
+    owner = Body_id.owner id;
+    short = Body_id.name id |> Option.value ~default:unnamed;
+  }
+
+let named_struct = named_body ~unnamed:"struct { ... }"
+let named_union = named_body ~unnamed:"union { ... }"
+let named_enum_union = named_body ~unnamed:"enum union { ... }"
+let named_enum = named_body ~unnamed:"enum { ... }"
+
+let named_abstract symbol =
+  {
+    module_id = Symbol.module_id symbol;
+    owner = Symbol.owner symbol;
+    short = Symbol.name symbol;
+  }
+
+let pp_short ppf { short; _ } = Format.pp_print_string ppf short
+
+let pp_with_module ppf { module_id; owner; short } =
+  Symbol.Module_id.name module_id :: Symbol.Owner.path owner
+  |> List.iter (Format.fprintf ppf "%s::");
+  Format.pp_print_string ppf short
+
+(* The three printers are made together, as each needs the others. [pp_named] is
+   what makes [pp_qualified] differ from [pp_slot]. A qualifier goes after a type
+   that ends in `*`, `?` or `[]`, and before any other: `int* const`,
    `const int`. *)
 type printers = {
   pp : Format.formatter -> t -> unit;
@@ -471,12 +505,7 @@ type printers = {
   pp_signature : Format.formatter -> signature -> unit;
 }
 
-let pp_with pp_module =
-  let pp_body ~unnamed ppf id =
-    Format.fprintf ppf "%a%s" pp_module
-      (Body_id.module_id id, Body_id.owner id)
-      (Body_id.name id |> Option.value ~default:unnamed)
-  in
+let pp_with pp_named =
   let rec pp ppf ty = pp_slot ppf (mutable_ ty)
   and pp_value ppf = function
     | Integer ty -> Integer.pp ppf ty
@@ -486,14 +515,11 @@ let pp_with pp_module =
     | Pointer pointer -> Format.fprintf ppf "%a*" pp_slot (pointee pointer)
     | Optional ty -> Format.fprintf ppf "%a?" pp ty
     | Nullptr -> Format.pp_print_string ppf "nullptr_t"
-    | Struct id -> pp_body ~unnamed:"struct { ... }" ppf id
-    | Union id -> pp_body ~unnamed:"union { ... }" ppf id
-    | Enum_union id -> pp_body ~unnamed:"enum union { ... }" ppf id
-    | Enum { id; _ } -> pp_body ~unnamed:"enum { ... }" ppf id
-    | Abstract symbol ->
-        Format.fprintf ppf "%a%s" pp_module
-          (Symbol.module_id symbol, Symbol.owner symbol)
-          (Symbol.name symbol)
+    | Struct id -> pp_named ppf (named_struct id)
+    | Union id -> pp_named ppf (named_union id)
+    | Enum_union id -> pp_named ppf (named_enum_union id)
+    | Enum { id; _ } -> pp_named ppf (named_enum id)
+    | Abstract symbol -> pp_named ppf (named_abstract symbol)
     | (Array _ | Slice _) as ty -> pp_bracketed ppf (mutable_ ty)
     | Function signature -> pp_signature ppf signature
     | Error -> Format.pp_print_char ppf '_'
@@ -555,9 +581,42 @@ let rec member_without_zero structs enums id =
           |> Option.value ~default:member
       | { name = Some _ | None; _ } -> member)
 
-let { pp; pp_slot; pp_signature } = pp_with (fun _ _ -> ())
+let { pp; pp_slot; pp_signature } = pp_with pp_short
+let { pp_slot = pp_qualified; _ } = pp_with pp_with_module
 
-let { pp_slot = pp_qualified; _ } =
-  pp_with (fun ppf (id, owner) ->
-      Symbol.Module_id.name id :: Symbol.Owner.path owner
-      |> List.iter (Format.fprintf ppf "%s::"))
+let rec named_in = function
+  | Struct id -> [ named_struct id ]
+  | Union id -> [ named_union id ]
+  | Enum_union id -> [ named_enum_union id ]
+  | Enum { id; _ } -> [ named_enum id ]
+  | Abstract symbol -> [ named_abstract symbol ]
+  | Pointer { pointee = ty; _ }
+  | Slice { element = ty; _ }
+  | Array { element = ty; _ }
+  | Optional ty ->
+      named_in ty
+  | Function { params; result; _ } -> List.concat_map named_in (result :: params)
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Error -> []
+
+(* The names that stand for more than one type in [named], as `Node` for
+   `one::Node` and `two::Node`. *)
+let ambiguous_names named =
+  let add names ({ short; _ } as named) =
+    let with_module = Format.asprintf "%a" pp_with_module named in
+    String.Map.update short
+      (fun others ->
+        Option.value others ~default:String.Set.empty
+        |> String.Set.add with_module |> Option.some)
+      names
+  in
+  List.fold ~init:String.Map.empty add named
+  |> String.Map.filter (fun _ types -> String.Set.cardinal types > 1)
+
+let distinguishing_texts (a : slot) (b : slot) =
+  let ambiguous = ambiguous_names (named_in a.ty @ named_in b.ty) in
+  let { pp_slot; _ } =
+    pp_with (fun ppf named ->
+        if String.Map.mem named.short ambiguous then pp_with_module ppf named
+        else pp_short ppf named)
+  in
+  (Format.asprintf "%a" pp_slot a, Format.asprintf "%a" pp_slot b)

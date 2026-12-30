@@ -66,11 +66,13 @@ type compared_with =
 val diagnostic :
   name:string ->
   compared_with:compared_with ->
+  counterparts:Ty.substitution ->
   at:Source.Span.t ->
   t ->
   Source.Diagnostic.t
-(** [diagnostic ~name ~compared_with ~at mismatch] is the error for what the
-    module type calls [name], at the span [at] of what is given for it:
+(** [diagnostic ~name ~compared_with ~counterparts ~at mismatch] is the error
+    for what the module type calls [name], at the span [at] of what is given for
+    it:
 
     {v
     error: `Point` is not defined as in the module type
@@ -80,5 +82,14 @@ val diagnostic :
         = note: `y` is `int` in the module type, and `long` in the module
     v}
 
-    Two types that read the same are written with the modules that they are of,
-    as `shape::Point` and `draw::Point`. *)
+    Two types with one name are written with the modules that they are of, as
+    `shape::Point` and `draw::Point`. But a type of the module type and the one
+    that the module has for it are the same here. [counterparts] gives the
+    second for the first, so that only what differs is seen:
+
+    {v
+    module type Sized {               module m : Sized = elem;
+        type Key;
+        long compare(Key a);          expected `long(Key)`, found `int(Key)`
+    }
+    v} *)

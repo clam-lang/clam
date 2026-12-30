@@ -1,0 +1,44 @@
+error: `again` redeclared with a different type
+    ┌─ main.clm:14:5
+ 14 │  int again(two::Node* node, Key* key) { return node.value + key.value; }
+    │      ^^^^^ previously declared as `int(one::Node*, Key*)`
+error: mismatched types
+    ┌─ main.clm:21:28
+ 21 │      two::Node*? optional = &node;
+    │                             ^^^^^ expected `two::Node*?`, found `one::Node*`
+error: mismatched types
+    ┌─ main.clm:22:25
+ 22 │      two::Node[] slice = &node;
+    │                          ^^^^^ expected `two::Node[]`, found `one::Node*`
+error: mismatched types
+    ┌─ main.clm:23:26
+ 23 │      two::Node[2] array = node;
+    │                           ^^^^ expected `two::Node[2]`, found `one::Node`
+error: mismatched types
+    ┌─ main.clm:24:33
+ 24 │      int(two::Node*)* function = takes_both;
+    │                                  ^^^^^^^^^^ expected `int(two::Node*)*`, found `int(one::Node*, two::Node*, Key*)*`
+error: mismatched types
+    ┌─ main.clm:25:26
+ 25 │      one::Node* pointer = takes_two;
+    │                           ^^^^^^^^^ expected `one::Node*`, found `int(two::Node*)*`
+error: cannot apply `==` to `two::Node*?` and `one::Node*`
+    ┌─ main.clm:26:17
+ 26 │      bool same = optional == &node;
+    │                  ^^^^^^^^^^^^^^^^^ the operands have different types
+error: casting `one::Node*` to `two::Node` is invalid
+    ┌─ main.clm:27:16
+ 27 │      optional = (two::Node)(&node);
+    │                 ^^^^^^^^^^^^^^^^^^ invalid cast
+error: mismatched types
+    ┌─ main.clm:30:47
+ 30 │      int(one::Node*, two::Node*, int*)* both = takes_both;
+    │                                                ^^^^^^^^^^ expected `int(one::Node*, two::Node*, int*)*`, found `int(one::Node*, two::Node*, Key*)*`
+error: mismatched types
+    ┌─ main.clm:33:18
+ 33 │      Key* other = &node;
+    │                   ^^^^^ expected `Key*`, found `Node*`
+error: mismatched types
+    ┌─ main.clm:34:23
+ 34 │      one::Node wrong = &node;
+    │                        ^^^^^ expected `Node`, found `Node*`
