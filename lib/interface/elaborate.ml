@@ -27,7 +27,7 @@ and array_origin =
       (** by an instance, from the array [from] *)
 
 type checked_in = This_file | Another_file
-type made_array = { made : Ty.t; from : Ty.t }
+type made_array = { made : Ty.t; from : Ty.t; used_at : Source.Span.t }
 
 type instance = {
   of_ : Body_id.t;
@@ -1133,7 +1133,8 @@ let pp_qualified ppf ty = Ty.pp_qualified ppf (Ty.mutable_ ty)
    An array of an instance is only reported if the one that it is made from is
    not too large, as that has been reported. An `elem::Key` has no size there.
    One that the functor has in several places, or that two applications to the
-   same argument have, is one mistake. *)
+   same argument have, is one mistake. So is one that an application makes of two
+   arrays, as of `a::Key[9]` and `b::Key[9]` in `pair(big, big)`. *)
 let check_array_size t layout_of { whole; element; origin } =
   let is_too_large ty = Layout.is_too_large (layout_of ty) in
   if is_too_large whole && not (is_too_large element) then
@@ -1141,14 +1142,17 @@ let check_array_size t layout_of { whole; element; origin } =
     | Written span -> report t (Size_errors.too_many_elements span)
     | Made { from; used_at } ->
         let is_same other =
-          Ty.agrees whole other.made && Ty.agrees from other.from
+          Ty.agrees whole other.made
+          && (Ty.agrees from other.from
+             || Source.Span.equal used_at other.used_at)
         in
         if not (is_too_large from || List.exists is_same t.store.reported) then (
           report t
             (Size_errors.made_by_application pp_qualified whole
                (Elements (layout_of element))
                used_at);
-          t.store.reported <- { made = whole; from } :: t.store.reported)
+          t.store.reported <-
+            { made = whole; from; used_at } :: t.store.reported)
 
 let check_body_size t layout_of ~type_of { id; declared; origin } =
   let is_too_large ty = Layout.is_too_large (layout_of ty) in

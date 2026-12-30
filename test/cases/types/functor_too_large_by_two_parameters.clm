@@ -1,0 +1,18 @@
+module type Any { type Key; }
+
+module pair(a : Any, b : Any) {
+    type Both = struct { a::Key[2000000000] all; b::Key[2000000000] more; };
+}
+
+module big {
+    type Key = struct { char[1000000000] all; };
+}
+
+module larger {
+    type Key = struct { char[2000000000] all; };
+}
+
+module same = pair(big, big);
+module apart = pair(big, larger);
+
+int main() { return 0; }
