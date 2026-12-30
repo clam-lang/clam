@@ -1,0 +1,6 @@
+module type Inner { type Level = enum : int { LOW = 1, HIGH }; }
+
+module type Holds {
+    type Key;
+    module deep : Inner;
+}

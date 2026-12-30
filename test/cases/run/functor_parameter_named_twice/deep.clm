@@ -1,0 +1,1 @@
+type Level = enum : int { LOW = 1, HIGH };

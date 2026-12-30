@@ -1,0 +1,16 @@
+module x = #include "x";
+
+module type Inner { type Level = enum : int { LOW = 1, HIGH }; }
+
+module keep(elem : Inner) {
+    module sealed : Inner = elem;
+}
+
+module a = keep(x);
+module b = keep(a::sealed);
+module levels : Inner = b::sealed;
+module one : Inner = a::sealed;
+
+int main() {
+    return (int)levels::HIGH - (int)one::HIGH + (int)b::sealed::LOW - 1;
+}
