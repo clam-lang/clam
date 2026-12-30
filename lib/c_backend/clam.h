@@ -8,9 +8,6 @@
 #pragma GCC diagnostic ignored "-Wsign-compare"
 #endif
 
-/* The name of the source. A module's C gives it a value after it includes this. */
-static const char* clam_file;
-
 [[noreturn]] extern void clam_fail(const char* file, int line, int column, const char* reason);
 
 /* The value of a `void`, which has size 0. That is an extension of clang and gcc. */
@@ -32,9 +29,10 @@ typedef void (*clam_function)();
 #define CLAM_HELPER static inline
 #endif
 
-#define CLAM_AT int line, int column
+/* Where a check is in the source. */
+#define CLAM_AT const char* file, int line, int column
 #define CLAM_CHECK(condition, reason) \
-    if (!(condition)) clam_fail(clam_file, line, column, reason)
+    if (!(condition)) clam_fail(file, line, column, reason)
 
 /* A negative count is converted to one that is too large. */
 #define CLAM_EVERY(T, name) \
@@ -42,7 +40,7 @@ typedef void (*clam_function)();
         CLAM_CHECK(b < 8 * sizeof(T), "shift count out of range"); \
     } \
     CLAM_HELPER T clam_shr_##name(T a, unsigned long long b, CLAM_AT) { \
-        clam_check_shift_##name(b, line, column); \
+        clam_check_shift_##name(b, file, line, column); \
         return a >> b; \
     }
 
@@ -62,15 +60,15 @@ typedef void (*clam_function)();
         CLAM_CHECK(a != -max - 1 || b != -1, "signed integer overflow"); \
     } \
     CLAM_HELPER T clam_div_##name(T a, T b, CLAM_AT) { \
-        clam_check_division_##name(a, b, line, column); \
+        clam_check_division_##name(a, b, file, line, column); \
         return a / b; \
     } \
     CLAM_HELPER T clam_rem_##name(T a, T b, CLAM_AT) { \
-        clam_check_division_##name(a, b, line, column); \
+        clam_check_division_##name(a, b, file, line, column); \
         return a % b; \
     } \
     CLAM_HELPER T clam_shl_##name(T a, unsigned long long b, CLAM_AT) { \
-        clam_check_shift_##name(b, line, column); \
+        clam_check_shift_##name(b, file, line, column); \
         CLAM_CHECK(a >= 0, "left shift of a negative number"); \
         CLAM_CHECK(a <= max >> b, "signed integer overflow"); \
         return a << b; \
@@ -94,7 +92,7 @@ typedef void (*clam_function)();
         return a % b; \
     } \
     CLAM_HELPER T clam_shl_##name(T a, unsigned long long b, CLAM_AT) { \
-        clam_check_shift_##name(b, line, column); \
+        clam_check_shift_##name(b, file, line, column); \
         return (T)((unsigned long long)a << b); \
     }
 
@@ -132,7 +130,7 @@ CLAM_TO_INTEGER(unsigned long long, long double, _long_unsigned)
     } \
     CLAM_HELPER unsigned long clam_##name##_signed(long long value, unsigned long limit, CLAM_AT) { \
         CLAM_CHECK(value >= 0, reason); \
-        return clam_##name##_unsigned((unsigned long long)value, limit, line, column); \
+        return clam_##name##_unsigned((unsigned long long)value, limit, file, line, column); \
     }
 CLAM_POSITION(index, value < limit, "index out of bounds")
 CLAM_POSITION(slice_end, value <= limit, "the end of the slice is out of bounds")

@@ -25,14 +25,14 @@ int clam_enum_unions_area(struct clam_enum_unions_Shape clam_0_s)
     clam_end_2:;
     {
         int clam_3_r = clam_0_s.clam_0;
-        int clam_4_tmp = clam_mul_int(3, clam_3_r, 9, 35);
-        int clam_5_tmp = clam_mul_int(clam_4_tmp, clam_3_r, 9, 39);
+        int clam_4_tmp = clam_mul_int(3, clam_3_r, clam_file, 9, 35);
+        int clam_5_tmp = clam_mul_int(clam_4_tmp, clam_3_r, clam_file, 9, 39);
         return clam_5_tmp;
     }
     clam_end_6:;
     {
         struct clam_enum_unions_1 clam_7_r = clam_0_s.clam_1;
-        int clam_8_tmp = clam_mul_int(clam_7_r.clam_0, clam_7_r.clam_1, 10, 35);
+        int clam_8_tmp = clam_mul_int(clam_7_r.clam_0, clam_7_r.clam_1, clam_file, 10, 35);
         return clam_8_tmp;
     }
     clam_end_9:;
@@ -51,7 +51,7 @@ void clam_enum_unions_grow(struct clam_enum_unions_Shape* clam_11_s)
     clam_end_14:;
     {
         struct clam_enum_unions_1* clam_15_r = (&(*clam_13_tmp).clam_1);
-        (*clam_15_r).clam_0 = clam_add_int((*clam_15_r).clam_0, 1, 17, 16);
+        (*clam_15_r).clam_0 = clam_add_int((*clam_15_r).clam_0, 1, clam_file, 17, 16);
         goto clam_end_12;
     }
     clam_end_16:;

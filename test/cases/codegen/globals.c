@@ -18,7 +18,7 @@ const char* clam_globals_name = ((const char*)"clam");
 
 int clam_globals_next()
 {
-    int clam_0_tmp = clam_add_int(clam_globals_count, 1, 6, 21);
+    int clam_0_tmp = clam_add_int(clam_globals_count, 1, clam_file, 6, 21);
     clam_globals_count = clam_0_tmp;
     return clam_0_tmp;
 }

@@ -45,7 +45,7 @@ void clam_defer_loops_each(int clam_0_n)
             clam_extern_done(2);
             clam_extern_done(1);
             clam_end_3:;
-            clam_1_i = clam_add_int(clam_1_i, 1, 5, 29);
+            clam_1_i = clam_add_int(clam_1_i, 1, clam_file, 5, 29);
         }
         clam_end_2:;
     }

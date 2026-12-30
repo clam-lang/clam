@@ -13,6 +13,6 @@ extern long clam_main_f(struct clam__C__struct_point*, struct clam__C__typedef_s
 long clam_main_f(struct clam__C__struct_point* clam_0_tagged, struct clam__C__typedef_struct_point* clam_1_named)
 {
     long clam_2_tmp = ((long)(*clam_0_tagged).clam_0);
-    long clam_3_tmp = clam_add_long(clam_2_tmp, (*clam_1_named).clam_0, 4, 21);
+    long clam_3_tmp = clam_add_long(clam_2_tmp, (*clam_1_named).clam_0, clam_file, 4, 21);
     return clam_3_tmp;
 }

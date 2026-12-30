@@ -13,7 +13,7 @@ extern int clam_optionals_length(struct clam_optionals_Node*);
 
 int clam_optionals_asserted(struct clam_optionals_Node* clam_0_n)
 {
-    struct clam_optionals_Node* clam_1_tmp = ((struct clam_optionals_Node*)clam_present((*clam_0_n).clam_1, 3, 38));
+    struct clam_optionals_Node* clam_1_tmp = ((struct clam_optionals_Node*)clam_present((*clam_0_n).clam_1, clam_file, 3, 38));
     return (*clam_1_tmp).clam_0;
 }
 
@@ -57,7 +57,7 @@ int clam_optionals_length(struct clam_optionals_Node* clam_10_n)
         {
             goto clam_end_12;
         }
-        clam_11_count = clam_add_int(clam_11_count, 1, 12, 14);
+        clam_11_count = clam_add_int(clam_11_count, 1, clam_file, 12, 14);
         clam_10_n = (*clam_10_n).clam_1;
     }
     clam_end_12:;

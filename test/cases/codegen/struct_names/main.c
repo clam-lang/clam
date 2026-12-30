@@ -33,8 +33,8 @@ int clam_main_f()
         clam_3_pairs = (struct clam_array2_struct_main_3_Pair){};
         if (clam_0_pair.clam_0)
         {
-            unsigned long clam_5_tmp = clam_index_signed(1, 2UL, 12, 35);
-            unsigned long clam_6_tmp = clam_index_signed(0, 2UL, 12, 44);
+            unsigned long clam_5_tmp = clam_index_signed(1, 2UL, clam_file, 12, 35);
+            unsigned long clam_6_tmp = clam_index_signed(0, 2UL, clam_file, 12, 44);
             return clam_3_pairs.clam_0[clam_5_tmp].clam_0.clam_0[clam_6_tmp];
         }
     }

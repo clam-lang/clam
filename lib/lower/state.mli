@@ -16,14 +16,16 @@ val create :
   Symbol.Module_id.t ->
   interface:Interface.t ->
   structs:Ty.structs ->
+  file:Path.t ->
   text:string ->
   next_index:int ->
   shared
-(** [create module_id ~interface ~structs ~text ~next_index] is for the module
-    [module_id], before anything of it is lowered. [interface] has the
+(** [create module_id ~interface ~structs ~file ~text ~next_index] is for the
+    module [module_id], before anything of it is lowered. [interface] has the
     declarations that it sees, and [structs] every struct, union and enum union
-    that its types name. [text] is its source, and [next_index] the first index
-    that none of its symbols has, for the ones that {!new_array} makes. *)
+    that its types name. [file] is its `.clm` and [text] what is in it.
+    [next_index] is the first index that none of its symbols has, for the ones
+    that {!new_array} makes. *)
 
 val start : shared -> Source.Span.t -> t
 (** [start shared span] is the state for the function or variable at [span]. *)
@@ -31,6 +33,9 @@ val start : shared -> Source.Span.t -> t
 val within : t -> Source.Span.t -> t
 (** [within st span] is [st] for the smaller part [span] of the source. What is
     made with it has that part as its span. *)
+
+val file : t -> Path.t
+(** [file st] is the `.clm` of the module that is being lowered. *)
 
 val position : t -> Source.Span.t -> Core.position
 (** [position st span] is the line and column where [span] starts, for the

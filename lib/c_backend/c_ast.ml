@@ -5,7 +5,7 @@
     function in `clam.h`:
 
     {v
-    clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, 2, 17)
+    clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, clam_file, 2, 17)
 
     Call
      +- Name clam_add_int

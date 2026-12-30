@@ -44,7 +44,7 @@ bool clam_short_circuit_effects(int clam_6_n)
     bool clam_10_tmp;
     if (clam_7_tmp)
     {
-        int clam_8_tmp = clam_sub_int(clam_6_n, 1, 4, 50);
+        int clam_8_tmp = clam_sub_int(clam_6_n, 1, clam_file, 4, 50);
         bool clam_9_tmp = clam_short_circuit_check(clam_8_tmp);
         clam_10_tmp = clam_9_tmp;
     }
@@ -60,11 +60,11 @@ int clam_short_circuit_chosen(bool clam_11_up, int clam_12_n)
     int clam_13_tmp;
     if (clam_11_up)
     {
-        clam_13_tmp = clam_add_int(clam_12_n, 1, 5, 44);
+        clam_13_tmp = clam_add_int(clam_12_n, 1, clam_file, 5, 44);
     }
     else
     {
-        clam_13_tmp = clam_sub_int(clam_12_n, 1, 5, 52);
+        clam_13_tmp = clam_sub_int(clam_12_n, 1, clam_file, 5, 52);
     }
     return clam_13_tmp;
 }

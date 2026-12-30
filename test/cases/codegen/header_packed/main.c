@@ -14,6 +14,6 @@ extern int clam_main_sum(struct clam__C__struct_packet, struct clam__C__struct_t
 
 int clam_main_sum(struct clam__C__struct_packet clam_0_p, struct clam__C__struct_two clam_1_t)
 {
-    int clam_2_tmp = clam_add_int(clam_0_p.clam_1, ((int)clam_1_t.clam_2), 3, 63);
+    int clam_2_tmp = clam_add_int(clam_0_p.clam_1, ((int)clam_1_t.clam_2), clam_file, 3, 63);
     return clam_2_tmp;
 }

@@ -269,8 +269,13 @@ let sign_suffix ty =
 
 let helper name suffix = call (Format.asprintf "%s_%s" name suffix)
 
+(* What the C of a function needs to know: the tags of the structs, and the C
+   variable with the name of the file that the function is from. *)
+type context = { tags : Tags.t; file : string }
+
 (* The last arguments of a helper that makes a check. *)
-let position ({ line; column } : position) = [ int line; int column ]
+let position { file; _ } ({ line; column } : position) : C_ast.expr list =
+  [ Name file; int line; int column ]
 
 (* C reads a bit-field as an `int` if that has its values, and as a type of its
    own if not. *)
@@ -288,7 +293,7 @@ let rec load at = function
   | _ :: rest -> load at rest
 
 (* The checks are made in the widest type of the operand's sign. *)
-let in_range ty { Integer.from = min; to_ = max } value ~at =
+let in_range context ty { Integer.from = min; to_ = max } value ~at =
   let widest sign value : C_ast.expr =
     Integer_literal (Ranked (Long_long, sign), value)
   in
@@ -297,11 +302,11 @@ let in_range ty { Integer.from = min; to_ = max } value ~at =
     | Signed -> [ widest Signed min; widest Unsigned max ]
     | Unsigned -> [ widest Unsigned max ]
   in
-  helper "clam_stored" (sign_suffix ty) ((value :: limits) @ position at)
+  helper "clam_stored" (sign_suffix ty) ((value :: limits) @ position context at)
   |> cast (Integer ty)
 
 (* The checks of a `float` are made as a `double`, which has its values. *)
-let to_integer ~from into value ~at =
+let to_integer context ~from into value ~at =
   let from, name =
     match (from : Floating.t) with
     | Float | Double -> (Floating.Double, "clam_to_integer")
@@ -310,7 +315,7 @@ let to_integer ~from into value ~at =
   let { Floating.greater_than; less_than } = Floating.truncatable into ~from in
   let limit value : C_ast.expr = Floating_literal (from, value) in
   helper name (sign_suffix into)
-    ([ value; limit greater_than; limit less_than ] @ position at)
+    ([ value; limit greater_than; limit less_than ] @ position context at)
   |> cast (Integer into)
 
 (* C has no value to read or write through a `void*`. *)
@@ -424,14 +429,14 @@ and static_root tags = function
 
    {v
    Core                        C
-   #check_index(i, xs.len)     clam_index_signed(i, len, line, column)
-   a + 1                       clam_add_int(a, 1, line, column)
+   #check_index(i, xs.len)     clam_index_signed(i, len, file, line, column)
+   a + 1                       clam_add_int(a, 1, file, line, column)
    a & 1                       (a & 1)
-   p!                          clam_present(p, line, column), and a cast
+   p!                          clam_present(p, file, line, column), and a cast
    v}
 
    The operands here are short for their names in C. *)
-let rvalue tags : rvalue -> C_ast.expr =
+let rvalue ({ tags; _ } as context) : rvalue -> C_ast.expr =
   let operand = operand tags in
   function
   | Use e -> operand e
@@ -439,12 +444,12 @@ let rvalue tags : rvalue -> C_ast.expr =
   | Aggregate parts -> aggregate tags operand parts
   | Check_bound { kind; ty; value; limit; at } ->
       helper (bound_helper kind) (sign_suffix ty)
-        ([ operand value; operand limit ] @ position at)
+        ([ operand value; operand limit ] @ position context at)
   | Cast (into, e) when is_implicit ~from:(Core_type.of_operand e) ~into ->
       operand e
   | Cast (ty, e) -> cast (c_ty tags ty) (operand e)
   | Assert_present { ty; pointer; at } ->
-      call "clam_present" (operand pointer :: position at)
+      call "clam_present" (operand pointer :: position context at)
       |> cast (c_ty tags ty)
   | Arith { op; ty; lhs; rhs; at } -> (
       let lhs = operand lhs and rhs = operand rhs in
@@ -452,10 +457,11 @@ let rvalue tags : rvalue -> C_ast.expr =
       | Infix -> Binary (lhs, Arith op, rhs)
       | Helper name ->
           helper name (helper_suffix ty)
-            ([ lhs; right_operand op rhs ] @ position at))
-  | In_range { ty; value; range; at } -> in_range ty range (operand value) ~at
+            ([ lhs; right_operand op rhs ] @ position context at))
+  | In_range { ty; value; range; at } ->
+      in_range context ty range (operand value) ~at
   | Floating_to_integer { from; into; value; at } ->
-      to_integer ~from into (operand value) ~at
+      to_integer context ~from into (operand value) ~at
   (* C promotes the operand, which gives bits the type does not have. *)
   | Bit_not (ty, e) -> cast (Integer ty) (Unary (Bit_not, operand e))
   | Floating_arith { op; lhs; rhs; _ } ->
@@ -479,7 +485,7 @@ let pp_initial tags ppf e =
   C_print.pp_init ppf (without_types (Value (static tags e)))
 
 let pp_operand tags ppf e = C_print.pp_expr ppf (operand tags e)
-let pp_rvalue tags ppf e = C_print.pp_expr ppf (rvalue tags e)
+let pp_rvalue context ppf e = C_print.pp_expr ppf (rvalue context e)
 let pp_place tags ppf at = C_print.pp_expr ppf (place tags at)
 
 let pp_params tags ppf { params; is_variadic; result = _ } =
@@ -579,9 +585,9 @@ let convert_header_result tags ty e =
       |> cast (Pointer (c_ty tags ty))
       |> deref
 
-let fail failure ~at =
+let fail context failure ~at =
   let text : C_ast.expr = Text (Bytes (failure_text failure)) in
-  call "clam_fail" ((C_ast.Name "clam_file" :: position at) @ [ text ])
+  call "clam_fail" (position context at @ [ text ])
 
 (* Statements
 
@@ -644,8 +650,8 @@ let write_call tags w (result : local option) callee args =
       in
       write_line "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
 
-let rec write_stmt tags w ({ kind; span } : stmt) =
-  let w = Writer.within w span in
+let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
+  let w = Writer.within_part w span in
   match kind with
   | Declare (local, None) -> Writer.line w "%a;" (pp_declaration tags) local
   (* It can be a macro, whose address is always taken by itself. *)
@@ -654,12 +660,12 @@ let rec write_stmt tags w ({ kind; span } : stmt) =
         Some
           (Address_of { root = Global { global = Header_variable _; _ }; _ } as
            e) ) ->
-      write_macro_line w "%a = %a;" (pp_declaration tags) local (pp_rvalue tags)
-        e
+      write_macro_line w "%a = %a;" (pp_declaration tags) local
+        (pp_rvalue context) e
   | Declare (local, Some e) ->
-      Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue tags) e
+      Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue context) e
   | Assign (place, e) ->
-      Writer.line w "%a = %a;" (pp_place tags) place (pp_rvalue tags) e
+      Writer.line w "%a = %a;" (pp_place tags) place (pp_rvalue context) e
   | Read_volatile (local, from) ->
       Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
         (load (place tags from) from.projections)
@@ -668,37 +674,37 @@ let rec write_stmt tags w ({ kind; span } : stmt) =
   | Call { result; callee; args } -> write_call tags w result callee args
   | If { condition; then_; else_ } ->
       Writer.line w "if (%a)" (pp_operand tags) condition;
-      write_block tags w then_;
-      write_else tags w else_
+      write_block context w then_;
+      write_else context w else_
   | Loop { label; body } ->
       Writer.line w "while (true)";
-      write_block tags w body;
+      write_block context w body;
       write_label w label
   | Labeled (label, body) ->
-      write_flat tags w body;
+      write_flat context w body;
       write_label w label
   | Break label -> write_break w label
   | Fail { failure; at } ->
-      Writer.line w "%a;" C_print.pp_expr (fail failure ~at)
+      Writer.line w "%a;" C_print.pp_expr (fail context failure ~at)
   | Switch { value; cases; default } -> write_switch tags w value cases default
-  | Block body -> write_block tags w body
+  | Block body -> write_block context w body
   | Return (Constant (Zero Void)) -> Writer.line w "return;"
   | Return e -> Writer.line w "return %a;" (pp_operand tags) e
 
-and write_else tags w = function
+and write_else context w = function
   | [] -> ()
   | body ->
       Writer.line w "else";
-      write_block tags w body
+      write_block context w body
 
 (* Without braces, as clang takes no more than 2048 pairs inside one another and
    each case of a `switch` has the ones before it in its block. Every local has a
    name of its own, and C lets a `goto` skip a declaration. *)
-and write_flat tags w body = List.iter (write_stmt tags w) body
+and write_flat context w body = List.iter (write_stmt context w) body
 
-and write_block tags w body =
+and write_block context w body =
   Writer.line w "{";
-  write_flat tags (Writer.indented w) body;
+  write_flat context (Writer.indented w) body;
   Writer.line w "}"
 
 (* Declarations *)
@@ -712,9 +718,10 @@ let write_import tags w import =
       Writer.line w "extern %a %a%a;" (pp_slot tags) slot (pp_global tags)
         import pp_symbol global
 
-let write_variable tags w ({ symbol; slot; value; span } : variable) =
-  Writer.line (Writer.within w span) "%a %a = %a;" (pp_slot tags) slot pp_native
-    symbol (pp_initial tags) value
+let write_variable tags w ({ symbol; slot; value; span; file } : variable) =
+  Writer.line
+    (Writer.within w { file; span })
+    "%a %a = %a;" (pp_slot tags) slot pp_native symbol (pp_initial tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
@@ -774,16 +781,17 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
   | Adt { packing = None; _ } | Array _ | Slice _ ->
       Writer.line w "%a;" pp_body ()
 
-let write_function tags w
-    ({ symbol; params; result; body; span; closing_brace } : fn) =
+let write_function tags file_names w
+    ({ symbol; params; result; body; span; closing_brace; file } : fn) =
   Writer.line w "";
-  let w = Writer.within w span in
+  let context = { tags; file = File_names.find file file_names } in
+  let w = Writer.within w { file; span } in
   Writer.line w "%a %a(%a)" (pp_result tags) result pp_native symbol
     (C_print.pp_commas (pp_param tags))
     params;
   Writer.line w "{";
-  write_flat tags (Writer.indented w) body;
-  Writer.line (Writer.within w closing_brace) "}"
+  write_flat context (Writer.indented w) body;
+  Writer.line (Writer.within_part w closing_brace) "}"
 
 (* Only the C made here is ours to fix, so a warning in a header is not shown. *)
 let write_includes w text =
@@ -791,14 +799,17 @@ let write_includes w text =
   | [ "" ] -> ()
   | lines -> Writer.header_lines w lines
 
+let pp_path ppf path = C_print.pp_string ppf (Path.to_string path)
+
 (* `clang-format` does not know the usual text for generated code. *)
-let write_start w file =
-  let file = Path.to_string file in
+let write_start w file file_names =
   Writer.line w "// Code generated by clam. DO NOT EDIT.";
-  Writer.line w "// Source: %a" C_print.pp_string file;
+  Writer.line w "// Source: %a" pp_path file;
   Writer.line w "// clang-format off";
   Writer.line w {|#include "clam.h"|};
-  Writer.line w "static const char* clam_file = %a;" C_print.pp_string file
+  File_names.bindings file_names
+  |> List.iter (fun (file, name) ->
+      Writer.line w "static const char* %s = %a;" name pp_path file)
 
 type parameters = No_parameters | Arguments
 type entry_point = { main : Symbol.t; parameters : parameters }
@@ -810,8 +821,8 @@ let write_entry_point w functions { main; parameters } =
     List.find_opt
       (fun ({ symbol; _ } : fn) -> Symbol.equal symbol main)
       functions
-    |> Option.fold ~none:w ~some:(fun ({ span; _ } : fn) ->
-        Writer.within w span)
+    |> Option.fold ~none:w ~some:(fun ({ span; file; _ } : fn) ->
+        Writer.within w { file; span })
   in
   let write signature pp_args =
     Writer.line w "int main(%s)" signature;
@@ -832,24 +843,20 @@ let write_entry_point w functions { main; parameters } =
 
 type emitted = { text : string; source_map : Source_map.t }
 
-let emit ?module_lines ?entry_point ~root
+let emit ?source_lines ?entry_point ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.in_definition_order core in
   let tags = Tags.make types ~imports in
-  let w =
-    Option.map
-      (fun lines : Writer.line_directives -> { file; lines })
-      module_lines
-    |> Writer.create
-  in
-  write_start w file;
+  let file_names = File_names.of_functions functions in
+  let w = Writer.create source_lines in
+  write_start w file file_names;
   C_include.include_all ~root (C_include.imports headers) |> write_includes w;
   Writer.line w "";
   List.iter (write_type_declaration tags w) types;
   List.iter (write_type_definition tags w) types;
   List.iter (write_import tags w) imports;
   List.iter (write_variable tags w) variables;
-  List.iter (write_function tags w) functions;
+  List.iter (write_function tags file_names w) functions;
   Option.iter (write_entry_point w functions) entry_point;
   { text = Writer.text w; source_map = Writer.source_map w }
 

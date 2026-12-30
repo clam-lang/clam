@@ -30,6 +30,6 @@ unsigned long clam_casts_address(int* clam_4_p)
 int* clam_casts_found(unsigned long clam_6_address)
 {
     int* clam_7_tmp = ((int*)clam_6_address);
-    int* clam_8_tmp = ((int*)clam_present(clam_7_tmp, 4, 56));
+    int* clam_8_tmp = ((int*)clam_present(clam_7_tmp, clam_file, 4, 56));
     return clam_8_tmp;
 }

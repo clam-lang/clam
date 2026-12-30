@@ -62,7 +62,7 @@ int clam_const_id(struct clam_const_Named* clam_8_named)
 int clam_const_locals(int clam_11_n)
 {
     int clam_12_twice;
-    clam_12_twice = clam_mul_int(clam_11_n, 2, 15, 25);
+    clam_12_twice = clam_mul_int(clam_11_n, 2, clam_file, 15, 25);
     struct clam_slice_int clam_13_slice;
     int* clam_14_tmp = (&clam_const_numbers.clam_0[0UL]);
     clam_13_slice = (struct clam_slice_int){clam_14_tmp, 3UL};
@@ -74,11 +74,11 @@ int clam_const_locals(int clam_11_n)
     const int* clam_19_tmp = clam_13_slice.clam_0;
     struct clam_slice_const_int clam_20_tmp = (struct clam_slice_const_int){clam_19_tmp, clam_13_slice.clam_1};
     int clam_21_tmp = clam_const_length(clam_20_tmp);
-    int clam_22_tmp = clam_add_int(clam_18_tmp, clam_21_tmp, 18, 21);
+    int clam_22_tmp = clam_add_int(clam_18_tmp, clam_21_tmp, clam_file, 18, 21);
     int* clam_23_tmp = (&clam_12_twice);
     const int* clam_24_tmp = clam_23_tmp;
     int clam_25_tmp = clam_const_read(clam_24_tmp);
-    int clam_26_tmp = clam_add_int(clam_22_tmp, clam_25_tmp, 18, 37);
+    int clam_26_tmp = clam_add_int(clam_22_tmp, clam_25_tmp, clam_file, 18, 37);
     return clam_26_tmp;
 }
 

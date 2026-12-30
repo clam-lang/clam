@@ -22,6 +22,7 @@ let equal = String.equal
 let compare = String.compare
 
 module Map = String.Map
+module Set = String.Set
 
 let join directory path =
   if is_absolute path then path

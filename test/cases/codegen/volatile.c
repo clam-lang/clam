@@ -13,13 +13,13 @@ int clam_volatile_twice()
 {
     int clam_0_tmp = clam_volatile_ticks;
     int clam_1_tmp = clam_volatile_ticks;
-    int clam_2_tmp = clam_add_int(clam_0_tmp, clam_1_tmp, 3, 28);
+    int clam_2_tmp = clam_add_int(clam_0_tmp, clam_1_tmp, clam_file, 3, 28);
     return clam_2_tmp;
 }
 
 void clam_volatile_step(volatile int* clam_3_at)
 {
     int clam_4_tmp = (*clam_3_at);
-    int clam_5_tmp = clam_add_int(clam_4_tmp, 1, 4, 35);
+    int clam_5_tmp = clam_add_int(clam_4_tmp, 1, clam_file, 4, 35);
     (*clam_3_at) = clam_5_tmp;
 }

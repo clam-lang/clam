@@ -16,7 +16,15 @@ let function_ st
   ignore (global st symbol);
   let params = List.map (param st) params in
   let body = Statement.body st body in
-  { symbol; params; result = ty result; body; span; closing_brace }
+  {
+    symbol;
+    params;
+    result = ty result;
+    body;
+    span;
+    closing_brace;
+    file = file st;
+  }
 
 let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
   let _, slot = global_variable st symbol in
@@ -25,6 +33,7 @@ let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
     slot;
     value = Constant.static st (Core_type.drop_outer_restrict slot.ty) value;
     span;
+    file = file st;
   }
 
 module Body_id = Symbol.Body_id
@@ -128,7 +137,9 @@ let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
 let run ~(interface : Interface.t) ~file ~text
     ({ module_id; next_index; functions; variables; in_functors = _; structs } :
       Typed.t) : Core.t =
-  let shared = State.create module_id ~interface ~structs ~text ~next_index in
+  let shared =
+    State.create module_id ~interface ~structs ~file ~text ~next_index
+  in
   let variables =
     List.map
       (fun (v : Typed.variable) -> variable (start shared v.span) v)

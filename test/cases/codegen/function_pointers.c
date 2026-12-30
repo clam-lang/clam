@@ -18,7 +18,7 @@ extern struct clam_array2_function0_void clam_function_pointers_others();
 
 int clam_function_pointers_add(int clam_0_a, int clam_1_b)
 {
-    int clam_2_tmp = clam_add_int(clam_0_a, clam_1_b, 3, 34);
+    int clam_2_tmp = clam_add_int(clam_0_a, clam_1_b, clam_file, 3, 34);
     return clam_2_tmp;
 }
 
