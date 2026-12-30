@@ -211,19 +211,42 @@ let module_made_from instances module_ =
   | Some _ as defined -> defined
   | None -> List.find_map in_base instances
 
-let rec functor_declared_as instances functor_ =
+let functor_copied_from instances functor_ =
   let in_base { functors; _ } =
     functors
     |> List.find_map (fun ({ declared; other; _ } : Modules.paired_functor) ->
-        if Symbol.Application.equal_functors other.functor_ functor_ then
-          Some declared.functor_
+        if
+          Symbol.Application.equal_functors other.functor_ functor_
+          && not (Symbol.Application.equal_functors declared.functor_ functor_)
+        then Some declared.functor_
         else None)
   in
-  match List.find_map in_base instances with
-  | Some declared when not (Symbol.Application.equal_functors declared functor_)
-    ->
-      functor_declared_as instances declared
-  | Some _ | None -> functor_
+  List.find_map in_base instances
+
+let rec functor_declared_as instances functor_ =
+  match functor_copied_from instances functor_ with
+  | Some declared -> functor_declared_as instances declared
+  | None -> functor_
+
+(* What [functor_] is paired with in [pairs], also inside what another functor
+   makes. *)
+let rec paired_functor functor_ pairs =
+  let in_functors ({ declared; other; _ } as functors : Modules.paired_functor)
+      =
+    if not (Symbol.Application.equal_functors declared.functor_ functor_) then
+      paired_functor functor_ (Modules.pair_functor functors)
+    else if Symbol.Application.equal_functors other.functor_ functor_ then None
+    else Some other.functor_
+  in
+  List.concat_map Modules.paired_functors pairs |> List.find_map in_functors
+
+let functor_in_code instances functor_ =
+  let in_code { module_; code; _ } =
+    Option.and_then
+      (fun code -> paired_functor functor_ (Modules.pair_with module_ code))
+      code
+  in
+  List.find_map in_code instances
 
 let rec place_of instances module_ =
   match
@@ -262,3 +285,6 @@ let definition_of file symbol =
 
 let module_definition_of file module_ =
   paired_module module_ (defined_for_interface file)
+
+let functor_definition_of file functor_ =
+  paired_functor functor_ (defined_for_interface file)

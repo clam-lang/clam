@@ -75,6 +75,18 @@ val module_made_from : t list -> Modules.t -> Modules.t option
     is defined: `int_ord` for the `s` of `module s : Ord = int_ord;`. A module
     in another goes to the one that the code has there, as in {!made_from}. *)
 
+val functor_copied_from :
+  t list -> Symbol.Application.functor_ -> Symbol.Application.functor_ option
+(** [functor_copied_from instances functor_] is one step of
+    {!functor_declared_as}, or [None] if [functor_] is no copy. *)
+
+val functor_in_code :
+  t list -> Symbol.Application.functor_ -> Symbol.Application.functor_ option
+(** [functor_in_code instances functor_] is what the code of one of [instances]
+    has for a functor of its module type: the `sorted` of `coll` for
+    `c::sorted`, after `module c : Collections = coll;`. It is [None] if none of
+    them has [functor_], or has no code in its file. *)
+
 val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
 (** [place_of instances m] is where the name of [m] is declared, if [m] is one
     of [instances]. For a module inside another, it is in the module type, or in
@@ -110,3 +122,15 @@ val module_definition_of : Driver.file -> Modules.t -> Modules.t option
 (** [module_definition_of file module_] is the module that [file] defines
     [module_] as, for one that its interface declares by a module type, or one
     inside that: the `counter` of `lib.clm` above for that of `lib.clmi`. *)
+
+val functor_definition_of :
+  Driver.file ->
+  Symbol.Application.functor_ ->
+  Symbol.Application.functor_ option
+(** [functor_definition_of file functor_] is the functor that [file] defines
+    [functor_] as, for one in a module that its interface declares by a module
+    type: the `sorted` in the braces for `lib::c::sorted`, with `module c :
+    Collections;` in `lib.clmi` and
+    [module c { module sorted(e : Ord) { ... } }] in `lib.clm`. It is [None] for
+    a functor that the `.clmi` declares itself, which is the same one in [file].
+*)
