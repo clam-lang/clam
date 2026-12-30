@@ -159,6 +159,7 @@ let written_functor decl m =
       in
       Some
         {
+          syntax = decl;
           functor_id;
           owner = Functor { name = functor_id.name; path = [] };
           parameters = List.filter_map (parameter m) params;
@@ -176,6 +177,16 @@ let written_functor decl m =
         _ )
   | None ->
       None
+
+let written_functors decls m =
+  List.filter_map
+    (function
+      | Decl_module decl -> written_functor decl m
+      | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
+      | Decl_macro _ | Decl_attr _ | Decl_using _ | Decl_module_type _
+      | Decl_error _ ->
+          None)
+    decls
 
 let entities m =
   Names.bindings m.entities

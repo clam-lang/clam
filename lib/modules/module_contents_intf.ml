@@ -253,6 +253,7 @@ module Representation = struct
   type functor_body = { names : t; decls : Ast.decl list }
 
   type functor_ = {
+    syntax : Ast.module_decl;
     functor_id : Symbol.Application.functor_;
     owner : Symbol.Owner.t;
     parameters : parameter list;
@@ -417,6 +418,7 @@ module type Reading = sig
   }
 
   type functor_ = {
+    syntax : Ast.module_decl;
     functor_id : Symbol.Application.functor_;  (** which one it is *)
     owner : Symbol.Owner.t;  (** of what the body declares *)
     parameters : parameter list;  (** without those that were reported *)
@@ -547,6 +549,10 @@ module type Reading = sig
   val written_functor : Ast.module_decl -> t -> functor_ option
   (** [written_functor decl m] is the functor that [decl] declares, with its
       body or in a `.clmi` without one. *)
+
+  val written_functors : Ast.decl list -> t -> functor_ list
+  (** [written_functors decls m] is each functor that one of [decls] declares,
+      in order. One that has been reported is not there. *)
 
   val written_application : Ast.me_apply -> t -> application option
   (** [written_application node m] is what the application [node] makes. *)

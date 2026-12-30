@@ -39,7 +39,7 @@ and inside file = function
         Module_decl.ascription decl
         |> Option.and_then Module_ascription.module_type
       in
-      in_module_type file ascription @ in_functor file decl
+      in_module_type file ascription
   | Decl_module_type decl ->
       in_module_type file (Module_type_decl.module_type decl)
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
@@ -53,18 +53,17 @@ and in_module_type file = function
           declared file contents (Mt_body.decls body))
   | Some (Mt_with _ | Mt_path _ | Mt_error _) | None -> []
 
-and in_functor file decl =
+let in_functor file ({ parameters; body; _ } : Modules.functor_) =
   let in_parameter ({ syntax; _ } : Modules.parameter) =
     in_module_type file (Functor_param.module_type syntax)
   in
-  match Modules.written_functor decl file with
-  | Some { parameters; body; _ } ->
-      let in_body ({ names; decls } : Modules.functor_body) =
-        declared file names decls
-      in
-      List.concat_map in_parameter parameters
-      @ Option.fold ~none:[] ~some:in_body body
-  | None -> []
+  let in_body ({ names; decls } : Modules.functor_body) =
+    declared file names decls
+  in
+  List.concat_map in_parameter parameters
+  @ Option.fold ~none:[] ~some:in_body body
 
-let in_file (file : Driver.file) =
-  declared file.names file.names (File.decls file.tree)
+let in_file ({ names; tree; _ } : Driver.file) =
+  let decls = File.decls tree in
+  declared names names decls
+  @ List.concat_map (in_functor names) (Modules.written_functors decls names)

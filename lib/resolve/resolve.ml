@@ -461,40 +461,42 @@ let module_variables st decl =
       expr_opt st outside_functions (Variable.initializer_ v))
 
 (* [Modules] has reported what it does not handle. *)
-let rec declaration st = function
+let declaration st = function
   | Decl_fn decl when List.is_empty (Fn_decl.type_params decl) ->
       function_ st decl
   | Decl_var decl -> module_variables st decl
-  | Decl_module decl ->
-      Modules.written_functor decl st.module_
-      |> Option.and_then (fun ({ body; _ } : Modules.functor_) -> body)
-      |> Option.iter (fun ({ names; decls } : Modules.functor_body) ->
-          List.iter (declaration { st with module_ = names }) decls)
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-  | Decl_module_type _ | Decl_using _ | Decl_error _ ->
+  | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       ()
 
-let run_on decls module_ =
-  let st =
-    {
-      module_;
-      resolved = ref { empty with next_index = Modules.next_index module_ };
-      diagnostics = Diagnostics.create ();
-    }
-  in
-  List.iter (declaration st) decls;
-  (!(st.resolved), Diagnostics.to_list st.diagnostics)
+let functor_body st ({ body; _ } : Modules.functor_) =
+  body
+  |> Option.iter (fun ({ names; decls } : Modules.functor_body) ->
+      List.iter (declaration { st with module_ = names }) decls)
 
-let run module_ file = run_on (File.decls file) module_
+let functors st decls =
+  Modules.written_functors decls st.module_ |> List.iter (functor_body st)
+
+let start module_ =
+  {
+    module_;
+    resolved = ref { empty with next_index = Modules.next_index module_ };
+    diagnostics = Diagnostics.create ();
+  }
+
+let finish st = (!(st.resolved), Diagnostics.to_list st.diagnostics)
+
+let run module_ file =
+  let st = start module_ in
+  let decls = File.decls file in
+  List.iter (declaration st) decls;
+  functors st decls;
+  finish st
 
 let in_functors module_ file =
-  let is_functor = function
-    | Decl_module decl -> Option.is_some (Modules.written_functor decl module_)
-    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
-    | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_error _ ->
-        false
-  in
-  run_on (List.filter is_functor (File.decls file)) module_
+  let st = start module_ in
+  functors st (File.decls file);
+  finish st
 
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions

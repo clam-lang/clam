@@ -240,10 +240,7 @@ let definitions st module_ decls =
 
 (* The body of a functor is checked where it is written, as a file of its own. *)
 let functors st module_ decls =
-  decls
-  |> List.filter_map (function
-    | Decl_module decl -> Modules.written_functor decl module_
-    | _ -> None)
+  Modules.written_functors decls module_
   |> List.filter_map (fun ({ functor_id; owner; body; _ } : Modules.functor_) ->
       body
       |> Option.map
