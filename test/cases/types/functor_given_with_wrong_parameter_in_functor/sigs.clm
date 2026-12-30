@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module type Inner { module g(x : Any) : Any; }
+
+module type Step { module f(m : Inner) : { int get(); }; }

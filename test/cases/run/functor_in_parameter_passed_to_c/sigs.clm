@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    type Call;
+    Cell*? none();
+}
+
+module type Maker { module make(elem : Any) : CellOf; }

@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module type BadInner { module g(x : missing::Any) : sigs::Any; }
+
+module f(m : BadInner) {
+    int get() { return 1; }
+}

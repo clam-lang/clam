@@ -1,0 +1,5 @@
+module c = #include "coll";
+
+module user(m : sigs::Maker, e : sigs::Any) {
+    module made = m::make(e);
+}

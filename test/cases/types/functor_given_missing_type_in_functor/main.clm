@@ -1,0 +1,11 @@
+module sigs = #include "sigs";
+module three = #include "three";
+module inner = #include "inner";
+
+module app(s : sigs::Step, i : sigs::Inner) {
+    module r = s::f(i);
+}
+
+module a = app(three, inner);
+
+int main() { return a::r::get() - 1; }

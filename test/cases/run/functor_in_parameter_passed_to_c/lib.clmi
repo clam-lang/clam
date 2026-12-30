@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module c : sigs::Maker;
+
+module user(m : sigs::Maker, elem : sigs::Any) : {
+    module made : sigs::CellOf;
+};
