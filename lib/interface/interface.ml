@@ -1097,14 +1097,18 @@ let instance_of_application pairs within
     within;
   }
 
-(* The types that [bindings] gives though [base] defines them. *)
+(* The types that [bindings] gives though [base] defines them. The `Shape<Point
+   int>` of someone who is still writing gives none. *)
 let given_and_defined base bindings =
   bindings
   |> List.filter_map (fun binding ->
-      match declared_symbol base (Type_binding.name binding) with
-      | Some ({ kind = Type; completeness = Complete; symbol }, _) ->
+      match
+        ( declared_symbol base (Type_binding.name binding),
+          Type_binding.ty binding )
+      with
+      | Some ({ kind = Type; completeness = Complete; symbol }, _), Some _ ->
           Some symbol
-      | Some _ | None -> None)
+      | (Some _ | None), _ -> None)
 
 (* For the types in a module type or a functor, which see [names]. *)
 let elaborate_inside types names elaborate owner =
