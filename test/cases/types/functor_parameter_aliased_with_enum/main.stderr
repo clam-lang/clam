@@ -1,0 +1,5 @@
+error: cannot alias a functor parameter in a module type
+    ┌─ main.clm:11:39
+ 11 │      module type Same { module order = elem; }
+    │                                        ^^^^ another module in each application
+    = help: write `module order : S<Color = elem::Color, Key = elem::Key>;`, where `S` is the module type of `elem`

@@ -1,0 +1,9 @@
+error: cannot alias a functor parameter in a module type
+    ┌─ main.clm:8:55
+  8 │  module aliased(elem : Holds, other : { module order = elem; }) {
+    │                                                        ^^^^ another module in each application
+    = help: give `order` a module type whose types are those of `elem`, such as `elem::deep::T`
+error: mismatched types
+    ┌─ main.clm:13:60
+ 13 │      elem::deep::T* same(other::order::deep::T* t) { return t; }
+    │                                                             ^ expected `main::elem::deep::T*`, found `main::other::order::deep::T*`

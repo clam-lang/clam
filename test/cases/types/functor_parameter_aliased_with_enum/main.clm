@@ -1,0 +1,14 @@
+// The help lists the types of the parameter, and not its enumerators, functions
+// and variables.
+module type Any {
+    type Key;
+    type Color = enum { RED, BLUE };
+    int count;
+    int read(Key* key, Color color);
+}
+
+module f(elem : Any) {
+    module type Same { module order = elem; }
+}
+
+int main() { return 0; }
