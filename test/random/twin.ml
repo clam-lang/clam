@@ -38,6 +38,8 @@ type declaration =
   | Type of { name : string; is : type_ }
   | Go of path list
   | Converts of { name : string; from : path; into : path }
+  | Function of { name : string; gives : int; adds : path list }
+  | Using of path
 
 type file = {
   name : string;
@@ -116,9 +118,10 @@ module Unique = struct
     | Functor { name; _ }
     | Written { name; _ }
     | Type { name; _ }
-    | Converts { name; _ } ->
+    | Converts { name; _ }
+    | Function { name; _ } ->
         Some name
-    | Go _ -> None
+    | Go _ | Using _ -> None
 
   (* [named] gives what the declaration itself is called. *)
   let rec declaration t ~named = function
@@ -152,6 +155,9 @@ module Unique = struct
     | Go calls -> Go (List.map (path t) calls)
     | Converts { name = of_; from; into } ->
         Converts { name = named of_; from = path t from; into = path t into }
+    | Function { name = of_; gives; adds } ->
+        Function { name = named of_; gives; adds = List.map (path t) adds }
+    | Using at -> Using (path t at)
 
   (* What [body] declares hides a name of the program from there on. *)
   and inside t body =
@@ -269,6 +275,12 @@ module Clam = struct
           format "%s* %s(%s* value) { return value; }" (path into) name
             (path from);
         ]
+    | Function { name; gives; adds } ->
+        let added = List.map (fun at -> format " + %s()" (path at)) adds in
+        [
+          format "int %s() { return %d%s; }" name gives (String.concat "" added);
+        ]
+    | Using at -> [ format "using module %s;" (path at) ]
 
   let shared =
     [
@@ -425,6 +437,12 @@ module Ocaml = struct
           format "let %s (value : %s ptr) : %s ptr = value" name
             (type_path from) (type_path into);
         ]
+    | Function { name; gives; adds } ->
+        let added =
+          List.map (fun at -> format " + %s ()" (type_path at)) adds
+        in
+        [ format "let %s () = %d%s" name gives (String.concat "" added) ]
+    | Using at -> [ format "open %s" (path at) ]
 
   let shared =
     {|type 'a ptr
@@ -530,8 +548,10 @@ let run_ocaml programs =
    and the C of a file that has nothing else is not worth the time. *)
 let has_code =
   List.exists (function
-    | Go _ | Converts _ | Written _ | Module _ | Module_with_type _ -> true
-    | Module_type _ | Functor _ | Type _ -> false)
+    | Go _ | Converts _ | Function _ | Written _ | Module _ | Module_with_type _
+      ->
+        true
+    | Module_type _ | Functor _ | Type _ | Using _ -> false)
 
 let run_clam programs =
   Checked.write "all.clm" (Clam.all programs);
