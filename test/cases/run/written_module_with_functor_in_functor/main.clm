@@ -1,0 +1,47 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module ints = #include "ints";
+
+module outer(o : sigs::Ord) {
+    module small : sigs::Collections {
+        module sorted(e : sigs::Ord) {
+            type Key = e::Key;
+            type Set = struct { Key*? last; int n; };
+            Set the = {};
+            int total = 0;
+            Set* only() { return &the; }
+            int add(Set* set, Key key) {
+                total += e::compare(key, key);
+                set.last = nullptr;
+                set.n++;
+                return set.n + total;
+            }
+        }
+    }
+    module set = small::sorted(o);
+    int go(o::Key k) { return set::add(set::only(), k); }
+}
+module a = outer(ints);
+module b = outer(ints);
+module use(c : sigs::Collections) {
+    module set = c::sorted(ints);
+    int go(int a) {
+        set::add(set::only(), a);
+        set::add(set::only(), a);
+        return set::add(set::only(), a + 1);
+    }
+}
+module u = use(a::small);
+module v = a::small::sorted(ints);
+module w = b::small::sorted(ints);
+v::Set* same(w::Set* s) { return s; }
+int main() {
+    c::printf(
+        c"%d %d %d %d\n",
+        a::go(1),
+        a::go(2),
+        b::go(3),
+        u::go(4) * 10 + v::add(v::only(), 4)
+    );
+    return 0;
+}

@@ -1,0 +1,35 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module ints = #include "ints";
+
+module small {
+    int others = 5;
+    module sorted(e : sigs::Ord) {
+        type Key = e::Key;
+        type Set = struct { Key*? last; int n; };
+        Set the = {};
+        int total = 0;
+        Set* only() { return &the; }
+        int add(Set* set, Key key) {
+            total += e::compare(key, key);
+            set.last = nullptr;
+            set.n++;
+            return set.n + total;
+        }
+    }
+}
+
+module use(c : sigs::Collections) {
+    module set = c::sorted(ints);
+    int go(int a) {
+        set::add(set::only(), a);
+        set::add(set::only(), a);
+        return set::add(set::only(), a + 1);
+    }
+}
+module a = use(small);
+module b = use(small);
+int main() {
+    c::printf(c"%d %d %d\n", a::go(1), a::go(5), b::go(1));
+    return 0;
+}

@@ -26,6 +26,9 @@ module Types = struct
             `module s = shape;` in the `.clm` *)
     | Functor_in_interface
         (** `cell` of the `.clmi`, for a definition with no module type *)
+    | Functor_in_module_type
+        (** the same, where `cell` is declared in the module type of the module
+            around it *)
     | Module_in_interface
         (** `s` of the `.clmi`, for the `Less` above. So it is for a functor. *)
     | Module_in_module_type

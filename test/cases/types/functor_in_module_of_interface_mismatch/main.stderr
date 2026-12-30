@@ -1,0 +1,5 @@
+error: parameter `a` asks for something that the module type of the module around it does not declare
+    ┌─ main.clm:2:20
+  2 │      module box(a : sigs::Box) {
+    │                     ^^^^^^^^^ not every argument has this
+    = note: `Cell` is not in the module type of the module around it

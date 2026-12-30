@@ -1,0 +1,40 @@
+error: functor `box` has 2 parameters but its declaration in the module type of the module around it has 1
+    ┌─ main.clm:21:18
+ 21 │      module box = other::box;
+    │                   ^^^^^^^^^^ expected 1 parameter, found 2
+error: functor does not have everything that the module type of the module around it declares
+    ┌─ main.clm:24:18
+ 24 │      module box = other::less;
+    │                   ^^^^^^^^^^^ missing `Cell`
+error: parameter `a` asks for something that the module type of the module around it does not declare
+    ┌─ main.clm:27:18
+ 27 │      module box = other::more;
+    │                   ^^^^^^^^^^^ not every argument has this
+    = note: `Cell` is not in the module type of the module around it
+error: `box::Key` does not have the type that the module type gives it
+    ┌─ main.clm:29:12
+ 29 │  module p : sigs::Boxes {
+    │             ^^^^^^^^^^^ expected `Key`, found `int`
+error: module type does not have everything that the module type of the module around it declares
+    ┌─ main.clm:33:33
+ 33 │      module box(a : sigs::Any) : sigs::Any {
+    │                                  ^^^^^^^^^ missing `Cell`
+error: functor does not have everything that the module type of the module around it declares
+    ┌─ main.clm:38:12
+ 38 │      module box(a : sigs::Any) {
+    │             ^^^ missing `Cell`
+error: parameter `a` asks for something that the module type of the module around it does not declare
+    ┌─ main.clm:44:13
+ 43 │        module box(
+ 44 │            a : {
+    │ ╭──────────────^
+ 45 │ │              type Key;
+ 46 │ │              int x;
+ 47 │ │          }
+    │ ╰──────────^ not every argument has this
+ 48 │        ) {
+    = note: `x` is not in the module type of the module around it
+error: `box::Key` does not have the type that the module type gives it
+    ┌─ main.clm:53:12
+ 53 │  module u : sigs::Boxes {
+    │             ^^^^^^^^^^^ expected `Key`, found `int`

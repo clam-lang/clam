@@ -930,8 +930,15 @@ type part =
   | Defined_functor of defined_functor
   | Applied of written_application
 
+let declared_in (functor_ : Symbol.Application.functor_) :
+    Mismatch.functor_declared_in =
+  match functor_.place with
+  | Written_at _ -> Interface
+  | Declared_in_instance _ | Declared_in_parameter _ -> Module_type
+
 let compared_with : Modules.asked_by -> Mismatch.compared_with = function
-  | Given_module_type | Module_in_module_type -> Implementation
+  | Given_module_type | Functor_in_module_type | Module_in_module_type ->
+      Implementation
   | Functor_in_interface | Module_in_interface -> Definition
 
 (* The modules that the interface declares, where this file defines them. *)
@@ -1704,7 +1711,7 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
    is known now. *)
 let check_functor (types : types) all_known ~incomplete
     {
-      functor_ = { definition; functor_id = _; given_functors = _ };
+      functor_ = { definition; functor_id; given_functors = _ };
       inherited;
       path;
       within;
@@ -1713,11 +1720,13 @@ let check_functor (types : types) all_known ~incomplete
   let known : Matching.known = known_within within all_known in
   let parameters =
     check_arguments types known ~incomplete
-      ~compared_with:(Parameter_declared_in Interface) ~path
-      definition.arguments
+      ~compared_with:(Parameter_declared_in (declared_in functor_id))
+      ~path definition.arguments
   in
   let compared_with : Mismatch.compared_with =
-    match within with None -> Definition | Some _ -> Implementation
+    match (within, declared_in functor_id) with
+    | None, Interface -> Definition
+    | Some _, _ | None, Module_type -> Implementation
   in
   let names, diagnostics =
     Matching.functor_definition ~compared_with ~path known ~parameters
@@ -1838,12 +1847,8 @@ and made_with_given functors =
 let compared_with_parameters :
     Symbol.Application.user option -> Mismatch.compared_with = function
   | None | Some (Body_of _) -> Implementation
-  | Some (Definition_of { place = Written_at _; _ }) ->
-      Parameter_declared_in Interface
-  | Some
-      (Definition_of
-         { place = Declared_in_instance _ | Declared_in_parameter _; _ }) ->
-      Parameter_declared_in Module_type
+  | Some (Definition_of functor_) ->
+      Parameter_declared_in (declared_in functor_)
 
 (* What an application is for `Mono`, with each argument compared with the module
    type of its parameter.

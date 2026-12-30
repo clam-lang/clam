@@ -1,0 +1,19 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module ints = #include "ints";
+module lib = #include "lib";
+module set = lib::c::sorted(ints);
+module use(c : sigs::Collections) {
+    module set = c::sorted(ints);
+    int go(int a) {
+        set::add(set::only(), a);
+        set::add(set::only(), a);
+        return set::add(set::only(), a + 1);
+    }
+}
+module a = use(lib::c);
+int main() {
+    set::add(set::only(), 1);
+    c::printf(c"%d %d\n", set::add(set::only(), 2), a::go(1));
+    return 0;
+}

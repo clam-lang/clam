@@ -1,0 +1,6 @@
+error: the size of `Cell` is not known
+    ┌─ main.clm:4:17
+  4 │  extern void bad(b::Cell cell);
+    │                  ^^^^^^^ abstract type
+    = note: the module type of `m::box(ints)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
