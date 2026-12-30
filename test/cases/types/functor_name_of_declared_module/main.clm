@@ -1,0 +1,71 @@
+// Each `again` is a name for a module that the parameter declares. It has what
+// `Any` declares, and not all that the argument has.
+module type Any { type Key; }
+
+module type Holds {
+    module order : Any;
+
+    module type In { module o = order; }
+}
+
+module from_parameter(e : Holds) {
+    module again = e::order;
+    module third = again;
+}
+
+module from_name(e : Holds) {
+    module k = e;
+    module again = k::order;
+}
+
+module from_opened(e : Holds) {
+    using module e;
+    module again = order;
+}
+
+module from_named(e : Holds) {
+    using e::order;
+    module again = order;
+}
+
+module in_module_type(e : Holds, b : e::In) {
+    module k : e::In = b;
+
+    module type Same { module o = k::o; }
+
+    module type Other { module o = b::o; }
+
+    module type Opened {
+        using module b;
+        module inner = o;
+    }
+
+    module type Last {
+        using module k;
+        using module b;
+        module inner = o;
+    }
+
+    module type Named {
+        using b::o;
+        module inner = o;
+    }
+}
+
+module h = #include "h";
+module p = from_parameter(h);
+module q = from_name(h);
+module r = from_opened(h);
+module s = from_named(h);
+
+int f(p::again::Key a, q::again::Key b, r::again::Key c) { return a + b + c; }
+
+int from_parameter_secret() { return p::again::secret(); }
+
+int third_secret() { return p::third::secret(); }
+
+int from_name_secret() { return q::again::secret(); }
+
+int from_opened_secret() { return r::again::secret(); }
+
+int from_named_secret() { return s::again::secret(); }

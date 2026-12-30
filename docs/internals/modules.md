@@ -645,6 +645,9 @@ A name stands for a module, and for what may be seen of it. An application says 
 - If `order` were `elem` itself, `Instance.apply` would put the whole of `int_ord` in its place, and `a::order::secret` would be there.
 - No later phase has to know about it. `order::Key` is `elem::Key`, and not a second type that has to be matched with it. For the same reason, `a::order` is left out of the `pairs` of the application, which are what the application makes. It is in `named_parameters`, for the language server.
 - The owner of a module says that it is of a parameter. So a module in one, as `elem::inner`, is treated the same way.
+- Only a module that the parameter declares is its own (`is_declared_there`). With `b : e::In`, where `In` has `module o = order;`, `b::o` is `e::order`, whose owner is the parameter `e`. But `In` binds `o`, so `module again = b::o;` is an alias.
+- In a module type, the start of the path decides (`starts_at_parameter`), as in OCaml. `b::o` is an error there, and `k::o` is not, after `module k : e::In = b;`.
+- Both rules need to know where a name comes from that a `using` brings in. So a `using` keeps the module that it takes names from (`source`).
 - `again` is a name for `order`, which is a module of the body. So it is an alias, and `a::again` is `a::order`.
 
 In a module type, `module order = elem;` is an error (`alias_in_module_type`). A module type that a parameter has can still have an alias in it:

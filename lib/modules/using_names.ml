@@ -18,17 +18,18 @@ let pp_segments ppf segments =
 (* Adds what a `using` names to [names], those that the `using`s before it gave.
    Naming the same thing twice is fine. A name that the file declares itself
    ([taken]), or that an earlier `using` gave another thing, is an error. *)
-let add_named ~same ~taken name { entry; span } names =
+let add_named ~same ~taken name ({ entry; span; source } as named) names =
   let twice earlier = Error (declared_twice name span ~earlier) in
   match (Names.find_opt name names, taken name, entry) with
-  | Some earlier, _, _ when same earlier.entry entry -> Ok names
+  | Some earlier, _, _ when same earlier.entry entry ->
+      Ok (Names.add name { earlier with source } names)
   | Some earlier, _, _ -> twice earlier.span
   | None, Some (Declared_at earlier), (Known _ | Not_implemented _) ->
       twice earlier
   | None, Some (Declared_in declared_by), (Known _ | Not_implemented _) ->
       Error (already_defined ~declared_by name span)
   | None, Some _, Unknown -> Ok names
-  | None, None, _ -> Ok (Names.add name { entry; span } names)
+  | None, None, _ -> Ok (Names.add name named names)
 
 type brought = {
   as_entity : entity entry option;
@@ -67,20 +68,22 @@ let brought source ~module_name (token : Token.t) name =
 (* Brings in one name of `using m::{a, b};`. A name can stand for a module, a
    module type and a function or the like, all at once, and all are brought
    in. *)
-let use_name ~(taken : taken) source ~module_name (used, diagnostics)
+let use_name ~(taken : taken) (source : source) ~module_name (used, diagnostics)
     (token : Token.t) =
   match Token.name token with
   | None -> (used, diagnostics)
   | Some name ->
       let { as_entity; as_module; as_module_type }, missing =
-        brought source ~module_name token name
+        brought source.contents ~module_name token name
       in
       let add ~same ~taken entry names =
         match entry with
         | None -> (names, [])
         | Some entry -> (
             match
-              add_named ~same ~taken name { entry; span = token.span } names
+              add_named ~same ~taken name
+                { entry; span = token.span; source }
+                names
             with
             | Ok names -> (names, [])
             | Error diagnostic -> (names, [ diagnostic ]))
@@ -106,15 +109,21 @@ let rec all_but_last = function
 let bring_in ~taken ~first_named decl module_ =
   let used = module_.used in
   let source segments =
+    let from contents =
+      let starts_at_parameter =
+        Path_lookup.starts_at_parameter segments module_
+      in
+      { contents; starts_at_parameter }
+    in
     match List.rev segments with
-    | [] -> (None, [])
+    | [] -> (from None, [])
     | last :: _ -> (
         match
           Path_lookup.module_of_path ~first_named segments module_
           |> Path_lookup.plain_module last
         with
-        | Ok source -> (source, [])
-        | Error diagnostic -> (None, [ diagnostic ]))
+        | Ok contents -> (from contents, [])
+        | Error diagnostic -> (from None, [ diagnostic ]))
   in
   let names segments tokens =
     let module_name = Format.asprintf "%a" pp_segments segments in
@@ -126,9 +135,9 @@ let bring_in ~taken ~first_named decl module_ =
   | None -> (used, [])
   | Some (Using_module path) ->
       let segments = Path.segments path in
-      let contents, diagnostics = source segments in
+      let source, diagnostics = source segments in
       let path = Format.asprintf "%a" pp_segments segments in
-      ({ used with opened = used.opened @ [ { path; contents } ] }, diagnostics)
+      ({ used with opened = used.opened @ [ { path; source } ] }, diagnostics)
   | Some (Using_names { path; names = tokens }) ->
       names (Path.segments path) tokens
   | Some (Using_name path) -> (

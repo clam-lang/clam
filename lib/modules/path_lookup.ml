@@ -47,8 +47,8 @@ and through module_name span ~last next rest ~missing = function
 let in_opened find ~same (token : Token.t) name used =
   let candidates =
     used.opened
-    |> List.filter_map (fun { path; contents } ->
-        contents
+    |> List.filter_map (fun { path; source } ->
+        source.contents
         |> Option.map (fun m -> { m with other_names = Not_declared })
         |> Option.and_then (find name)
         |> Option.map (fun entry -> (path, entry)))
@@ -90,7 +90,7 @@ let could_have_any_name = function
 let missing module_ diagnostic =
   if
     List.exists
-      (fun { contents; _ } -> could_have_any_name contents)
+      (fun { source = { contents; _ }; _ } -> could_have_any_name contents)
       (opened module_)
   then Ok None
   else Error diagnostic
@@ -142,7 +142,9 @@ let entity_at_top module_ (token : Token.t) name =
   | None, Some symbol ->
       Ok (Some { symbol; kind = Type; completeness = Complete })
   | None, None ->
-      List.filter_map (fun { contents; _ } -> contents) (opened module_)
+      List.filter_map
+        (fun { source = { contents; _ }; _ } -> contents)
+        (opened module_)
       |> explained name token ~otherwise:(not_declared name token.span)
       |> missing module_
 
@@ -172,6 +174,63 @@ let along segments module_ ~alone ~last =
 
 let lookup path module_ =
   along (Path.segments path) module_ ~alone:entity_at_top ~last:entity
+
+(* The module that the name of a module is found in by [at_top], and whether it is
+   a parameter, or a `using` brings it in by a path that starts at one. The last
+   `using` counts, as the last `open` in OCaml. *)
+let rec scope_of_module name module_ =
+  let opened { source; _ } =
+    Option.and_then (find_module name) source.contents
+    |> Option.map (fun _ -> source)
+  in
+  match
+    (find_module name module_, Names.find_opt name module_.used.named_modules)
+  with
+  | Some entry, _ ->
+      let starts_at_parameter =
+        match entry with
+        | Known (Plain { bodies = Instance { owner = Parameter [ _ ]; _ }; _ })
+          ->
+            true
+        | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> false
+      in
+      Some { contents = Some module_; starts_at_parameter }
+  | None, Some { source; _ } -> Some source
+  | None, None -> (
+      match List.rev module_.used.opened |> List.find_map opened with
+      | Some source -> Some source
+      | None -> Option.and_then (scope_of_module name) module_.around)
+
+let first_scope segments module_ =
+  match segments with
+  | [] -> None
+  | first :: _ ->
+      Token.name first
+      |> Option.and_then (fun name -> scope_of_module name module_)
+
+let starts_at_parameter segments module_ =
+  first_scope segments module_
+  |> Option.exists (fun { starts_at_parameter; _ } -> starts_at_parameter)
+
+let is_declared_there segments module_ =
+  let rec follow container = function
+    | [] -> false
+    | [ last ] ->
+        Token.name last
+        |> Option.exists (fun name ->
+            String.Set.mem name container.undefined_modules)
+    | next :: rest -> (
+        match
+          Token.name next
+          |> Option.and_then (fun name -> find_module name container)
+        with
+        | Some (Known (Plain inside)) -> follow inside rest
+        | Some (Known (Functor _) | Unknown | Not_implemented _) | None -> false
+        )
+  in
+  match first_scope segments module_ with
+  | Some { contents = Some container; _ } -> follow container segments
+  | Some { contents = None; _ } | None -> false
 
 let modules_along path module_ =
   let at_top token name =
@@ -248,7 +307,7 @@ let has_name namespace name m =
 (* A module that was reported could have had any name. *)
 let opens_name namespace name m =
   List.exists
-    (fun { contents; _ } ->
+    (fun { source = { contents; _ }; _ } ->
       could_have_any_name contents
       || Option.exists (namespace.declared name) contents)
     m.used.opened

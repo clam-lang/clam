@@ -1,0 +1,3 @@
+type Key = int;
+
+int secret() { return 7; }

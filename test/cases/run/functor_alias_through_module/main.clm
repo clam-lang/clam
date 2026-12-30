@@ -1,0 +1,56 @@
+// The module type of `b` and `k` says that their `o` is `e::order`. So a name for
+// it is an alias of that, and each `again` is all of `x`.
+module type Any { type Key; }
+
+module type Holds {
+    module order : Any;
+
+    module type In { module o = order; }
+}
+
+module pair(e : Holds, b : e::In) {
+    module k : e::In = b;
+    module again = k::o;
+    module third = again;
+    module of_parameter = b::o;
+
+    module type Same { module o = k::o; }
+
+    module same : Same = b;
+}
+
+module opened(e : Holds, b : e::In) {
+    module k : e::In = b;
+    using module k;
+    module again = o;
+
+    module type Same {
+        using module k;
+        module inner = o;
+    }
+}
+
+module named(e : Holds, b : e::In) {
+    module k : e::In = b;
+    using k::o;
+    module again = o;
+
+    module type Same { module inner = o; }
+}
+
+module h = #include "h";
+module n = #include "n";
+module p = pair(h, n);
+module q = opened(h, n);
+module r = named(h, n);
+
+int main() {
+    int sum = p::k::o::secret()
+        + p::again::secret()
+        + p::third::secret()
+        + p::of_parameter::secret()
+        + p::same::o::secret()
+        + q::again::secret()
+        + r::again::secret();
+    return sum - 7 * 7;
+}
