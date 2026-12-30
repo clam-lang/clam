@@ -3,7 +3,11 @@ module Ordered = struct
     | Written of { module_id : Module_id.t; index : int }
     | In_application of { made : t; in_body : t }
 
-  let rec compare a b =
+  (* The modules in one module share the id of that one, so most of a long path
+     is the same value. *)
+  let rec compare a b = if a == b then 0 else compare_parts a b
+
+  and compare_parts a b =
     match (a, b) with
     | Written a, Written b -> (
         match Module_id.compare a.module_id b.module_id with

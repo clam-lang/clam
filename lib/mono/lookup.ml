@@ -58,6 +58,7 @@ and made_module = {
   content : content;
   functors : given Functors.t;
   mutable found : found Symbols.t;  (** {!in_made_module} *)
+  mutable names : Symbol.t Symbols.t;  (** {!name} *)
   shown : Symbol.t Definitions.t Lazy.t;
       (** what the functor calls each function and variable that it shows *)
 }
@@ -466,6 +467,7 @@ and make_module t instance_id written ~parent =
           (fun functor_ -> { functor_; user = parent })
           written.functors;
       found = Symbols.empty;
+      names = Symbols.empty;
       shown = lazy (shown_by t made);
     }
   in
@@ -515,8 +517,13 @@ let rec name_of definition ({ written; parent; shown; _ } as made) symbol =
   | Some declared, Some parent ->
       name_of definition parent (Symbols.find declared written.made)
 
-let name ({ instance_id; _ } as made) symbol =
-  name_of (instance_id, symbol) made symbol
+let name ({ instance_id; names; _ } as made) symbol =
+  match Symbols.find_opt symbol names with
+  | Some name -> name
+  | None ->
+      let name = name_of (instance_id, symbol) made symbol in
+      made.names <- Symbols.add symbol name names;
+      name
 
 (* The functions below follow a name to its end. [seen] are the names that led
    to this one, and to come to one of them again is an error:
