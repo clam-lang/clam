@@ -1,0 +1,23 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Pairs {
+    type First;
+    type Second;
+    type Pair;
+    Pair* pair(First* a, Second* b);
+    int count();
+}
+
+module type Makes {
+    module outer(elem : Ord) : {
+        type Id;
+        Id* id(elem::Key* key);
+        module inner(other : Ord) : Pairs<
+            First = elem::Key,
+            Second = other::Key
+        >;
+    };
+}

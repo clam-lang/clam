@@ -1,30 +1,51 @@
 (* Functors in module types, and in the parameters of other functors:
 
      sigs.clm     module type S0 {
-                      module f0(elem : common::Any) : { type T; int go(); };
+                      module f0(elem : common::Any) : {
+                          type T;
+                          int go();
+                          module inner(elem1 : common::Any) : {
+                              type T;
+                              int go();
+                          };
+                      };
                   }
-     lib0.clm     module f0(elem : common::Any) { type T = elem::Key*; ... }
+     lib0.clm     module f0(elem : common::Any) {
+                      type T = elem::Key*;
+                      ...
+                      module inner(elem1 : common::Any) { ... }
+                  }
      app0.clm     module app(c0 : sigs::S0, elem : common::Any) {
                       module pick = c0::f0;
                       module again = c0;
                       module m0 = c0::f0(elem);
                       module m1 = pick(x);
+                      module n0 = m0::inner(elem);
                       type T = struct { m0::T* to; };
                       ...
                   }
+     lib1.clmi    module f0(elem : common::Any) : { type T; ... };
      main.clm     module sealed : sigs::S0 = lib0;
                   module a0 = app0::app(lib0, x);
                   module a1 = app0::app(sealed, x);
                   module a2 = a0::pick(y);
+                  module b0 = a0::m0::inner(z);
 
-   A library `lib1` can apply the functors of `lib0`, and an `app1` can give its
+   A library `lib1` can apply the functors of `lib0`. Some have a `.clmi`, which
+   declares what their module type does. And an `app1` can give its
    own parameter to `app0`. *)
 
 open Twin
 open Choice
 
 (* A functor that a module type declares. *)
-type declared = { name : string; has_pointer : bool; has_module : bool }
+type declared = {
+  name : string;
+  has_pointer : bool;
+  has_module : bool;
+  inner : declared option;  (** a functor in the module that it makes *)
+}
+
 type module_type = { signature : path; functors : declared list }
 
 (* What a module has that a functor makes. *)
@@ -45,18 +66,33 @@ let numbered letter i = Format.asprintf "%s%d" letter i
 let some random count make = List.init (below random count) make
 let bind name is = Module { name; is }
 
-let specification { name; has_pointer; has_module } =
+(* The parameter of a functor that is in [depth] others. *)
+let parameter depth = if depth = 0 then "elem" else numbered "elem" depth
+
+let rec specification ~depth { name; has_pointer; has_module; inner } =
   Some_functor
     {
       name;
-      parameters = [ { name = "elem"; module_type = any } ];
+      parameters = [ { name = parameter depth; module_type = any } ];
       makes =
-        ([ Some_type "T"; Some_go ]
+        [ Some_type "T"; Some_go ]
         @ (if has_pointer then [ Some_type "P" ] else [])
-        @
-        if has_module then [ Some_module { name = "sub"; module_type = any } ]
-        else []);
+        @ (if has_module then
+             [ Some_module { name = "sub"; module_type = any } ]
+           else [])
+        @ List.map (specification ~depth:(depth + 1)) (Option.to_list inner);
     }
+
+let rec declared random ~depth name =
+  {
+    name;
+    has_pointer = happens random ~percent:35;
+    has_module = happens random ~percent:60;
+    inner =
+      (if depth < 2 && happens random ~percent:45 then
+         Some (declared random ~depth:(depth + 1) "inner")
+       else None);
+  }
 
 let module_types random =
   List.init
@@ -65,35 +101,35 @@ let module_types random =
       let functors =
         List.init
           (1 + below random 2)
-          (fun k ->
-            {
-              name = numbered "f" k;
-              has_pointer = happens random ~percent:35;
-              has_module = happens random ~percent:60;
-            })
+          (fun k -> declared random ~depth:0 (numbered "f" k))
       in
       { signature = [ "sigs"; numbered "S" i ]; functors })
 
+let rec applicable_in at { name; has_pointer; has_module; inner } =
+  let sub = { types = [ "Key" ]; modules = []; applicable = [] } in
+  {
+    path = at @ [ name ];
+    given = [];
+    makes =
+      {
+        types = "T" :: (if has_pointer then [ "P" ] else []);
+        modules = (if has_module then [ ("sub", sub) ] else []);
+        applicable = List.map (applicable_in []) (Option.to_list inner);
+      };
+  }
+
 (* The functors of the module [at], as its module type shows them. *)
 let functors_of { at; has = { functors; _ } } =
-  List.map
-    (fun { name; has_pointer; has_module } ->
-      {
-        path = at @ [ name ];
-        given = [];
-        makes =
-          {
-            types = "T" :: (if has_pointer then [ "P" ] else []);
-            modules =
-              (if has_module then
-                 [
-                   ("sub", { types = [ "Key" ]; modules = []; applicable = [] });
-                 ]
-               else []);
-            applicable = [];
-          };
-      })
-    functors
+  List.map (applicable_in at) functors
+
+(* The functors that the modules [made], by their names, have. *)
+let functors_in made =
+  List.concat_map
+    (fun (name, { makes; _ }) ->
+      List.map
+        (fun ({ path; _ } as shown) -> { shown with path = name :: path })
+        makes.applicable)
+    made
 
 let with_module_type libraries { signature; _ } =
   List.filter
@@ -117,10 +153,14 @@ let apply { path; given; makes = _ } argument =
 
 let outside random = [ one_of random [ "x"; "y"; "z" ] ]
 
-let argument random =
-  if happens random ~percent:50 then [ "elem" ] else outside random
+(* The parameter of the functor in [depth] others, or of one around it. *)
+let own_parameter random depth = [ parameter (below random (depth + 1)) ]
 
-let own_type random modules =
+let argument ?(depth = 0) random =
+  if happens random ~percent:50 then own_parameter random depth
+  else outside random
+
+let own_type random ~depth modules =
   match modules with
   | _ :: _ when happens random ~percent:50 ->
       let name, _ = one_of random modules in
@@ -131,39 +171,65 @@ let own_type random modules =
           Struct_with_pointer_to [ name; "T" ];
         ]
   | _ ->
-      one_of random
-        [
-          Pointer_to [ "elem"; "Key" ]; Struct_with_pointer_to [ "elem"; "Key" ];
-        ]
+      let key = own_parameter random depth @ [ "Key" ] in
+      one_of random [ Pointer_to key; Struct_with_pointer_to key ]
 
 (* Applications in a body, by the names of the modules that they make. *)
-let applied random modules =
+let applied ?depth random modules =
   List.map
-    (fun (name, applicable) -> bind name (apply applicable (argument random)))
+    (fun (name, applicable) ->
+      bind name (apply applicable (argument ?depth random)))
     modules
 
-let library_functor random ~callable
-    ({ name; has_pointer; has_module } : declared) =
+(* Applications of functors that the modules [made] have. *)
+let applied_again random ~letter ~percent made =
+  functors_in made
+  |> List.filter (fun _ -> happens random ~percent)
+  |> List.mapi (fun i functor_ -> (numbered letter i, functor_))
+
+(* A functor of a library. The one in it can be that of a module in its body, if
+   that shows as much. *)
+let rec library_functor random ~depth ~callable
+    ({ name; has_pointer; has_module; inner } : declared) =
   let modules =
     match callable with
     | [] -> []
     | _ :: _ ->
-        some random 3 (fun i -> (numbered "r" i, one_of random callable))
+        some random
+          (if depth = 0 then 3 else 2)
+          (fun i -> (numbered "r" ((10 * depth) + i), one_of random callable))
+  in
+  let define_inner inner =
+    let alike =
+      List.filter
+        (fun { makes; _ } ->
+          let { makes = wanted; _ } = applicable_in [] inner in
+          makes = wanted)
+        (functors_in modules)
+    in
+    match alike with
+    | _ :: _ when happens random ~percent:60 ->
+        bind inner.name (At (one_of random alike).path)
+    | _ -> library_functor random ~depth:(depth + 1) ~callable inner
   in
   Functor
     {
       name;
-      parameters = [ { name = "elem"; module_type = any } ];
+      parameters = [ { name = parameter depth; module_type = any } ];
       body =
-        (applied random modules
+        applied random ~depth modules
         @ [
-            Type { name = "T"; is = own_type random modules };
-            Go (List.map (fun (name, _) -> [ name ]) modules @ [ [ "elem" ] ]);
+            Type { name = "T"; is = own_type random ~depth modules };
+            Go
+              (List.map (fun (name, _) -> [ name ]) modules
+              @ [ [ parameter depth ] ]);
           ]
         @ (if has_pointer then
-             [ Type { name = "P"; is = Pointer_to [ "elem"; "Key" ] } ]
+             [ Type { name = "P"; is = Pointer_to [ parameter depth; "Key" ] } ]
            else [])
-        @ if has_module then [ bind "sub" (At (argument random)) ] else []);
+        @ (if has_module then [ bind "sub" (At (argument random ~depth)) ]
+           else [])
+        @ List.map define_inner (Option.to_list inner);
     }
 
 (* What a library has for the functors of its module type. One can be that of an
@@ -174,7 +240,7 @@ let library_body random ~callable ~same { functors; _ } =
       match same with
       | _ :: _ when happens random ~percent:25 ->
           bind declared.name (At ((one_of random same).at @ [ declared.name ]))
-      | _ -> library_functor random ~callable declared)
+      | _ -> library_functor random ~depth:0 ~callable declared)
     functors
 
 (* Every module that is in the module [at], and itself. *)
@@ -220,6 +286,11 @@ let app random ~module_types ~libraries ~apps file =
     List.init
       (1 + below random 3)
       (fun i -> (numbered "m" i, one_of random callable))
+  in
+  let of_modules = applied_again random ~letter:"n" ~percent:60 modules in
+  let modules =
+    modules @ of_modules
+    @ applied_again random ~letter:"o" ~percent:60 of_modules
   in
   let inside =
     List.concat_map
@@ -275,14 +346,14 @@ let app random ~module_types ~libraries ~apps file =
   (declaration, { functor_ = [ file; "app" ]; takes; result })
 
 type so_far = {
-  files : (string * declaration list) list;  (** the last one first *)
+  files : file list;  (** the last one first *)
   libraries : library list;
   apps : app list;
 }
 
 let add_file random module_types ({ files; libraries; apps } as so_far) i =
   if i = 0 || happens random ~percent:45 then
-    let file = numbered "lib" i in
+    let name = numbered "lib" i in
     let has = one_of random module_types in
     let callable =
       List.concat_map functors_of libraries
@@ -290,15 +361,21 @@ let add_file random module_types ({ files; libraries; apps } as so_far) i =
     in
     let same = with_module_type libraries has in
     let body = library_body random ~callable ~same has in
+    let interface =
+      if happens random ~percent:40 then
+        Some (List.map (specification ~depth:0) has.functors)
+      else None
+    in
     {
       so_far with
-      files = (file, body) :: files;
-      libraries = { at = [ file ]; has } :: libraries;
+      files = { name; interface; body } :: files;
+      libraries = { at = [ name ]; has } :: libraries;
     }
   else
-    let file = numbered "app" i in
-    let declaration, app = app random ~module_types ~libraries ~apps file in
-    { so_far with files = (file, [ declaration ]) :: files; apps = app :: apps }
+    let name = numbered "app" i in
+    let declaration, app = app random ~module_types ~libraries ~apps name in
+    let file = { name; interface = None; body = [ declaration ] } in
+    { so_far with files = file :: files; apps = app :: apps }
 
 let make random =
   let module_types = module_types random in
@@ -322,17 +399,10 @@ let make random =
         in
         (numbered "a" i, one_of random choices))
   in
-  let by_functors_of_results =
-    List.concat_map
-      (fun (name, { makes; _ }) ->
-        List.map
-          (fun ({ path; _ } as shown) -> { shown with path = name :: path })
-          makes.applicable)
-      made
-    |> List.filter (fun _ -> happens random ~percent:50)
-    |> List.mapi (fun i functor_ -> (numbered "b" i, functor_))
+  let of_made = applied_again random ~letter:"b" ~percent:50 made in
+  let made =
+    made @ of_made @ applied_again random ~letter:"c" ~percent:50 of_made
   in
-  let made = made @ by_functors_of_results in
   let inside =
     List.concat_map (fun (name, { makes; _ }) -> all_in ([ name ], makes)) made
   in
@@ -352,14 +422,16 @@ let make random =
         (fun path -> List.equal String.equal (last_two path) (last_two from))
         types
     in
-    one_of random (if happens random ~percent:60 then alike else types)
+    one_of random (if happens random ~percent:80 then alike else types)
   in
   let declares { signature; functors } =
     let name = String.concat "" (List.filteri (fun i _ -> i = 1) signature) in
-    Module_type { name; declares = List.map specification functors }
+    Module_type { name; declares = List.map (specification ~depth:0) functors }
   in
   {
-    files = ("sigs", List.map declares module_types) :: List.rev files;
+    files =
+      { name = "sigs"; interface = None; body = List.map declares module_types }
+      :: List.rev files;
     main =
       Module_with_type
         {
@@ -376,4 +448,4 @@ let make random =
 
 let%expect_test "functors in module types make what OCaml's make" =
   compare_with_ocaml ~count:50 make;
-  [%expect {| 27 accepted, 23 rejected |}]
+  [%expect {| 19 accepted, 31 rejected |}]

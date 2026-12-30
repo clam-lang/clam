@@ -103,7 +103,7 @@ let make random =
     else []
   in
   {
-    files = [ ("h", argument random members) ];
+    files = [ { name = "h"; interface = None; body = argument random members } ];
     main =
       [ holds random members; use; cell; module_ "u" (applied "use" [ "h" ]) ]
       @ comparison;

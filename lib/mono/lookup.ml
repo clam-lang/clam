@@ -422,6 +422,23 @@ and made_from t in_body instance_id ~parent =
       t.made_modules <- Instance_id.Map.add instance_id made t.made_modules;
       made
 
+(* The module that [functor_] makes for [made], which is [made] itself or one that
+   is given for it. In
+
+     module use(m : Makes) { module a = m::outer(int_ord); }
+     module u = use(coll);
+
+   it is `coll::outer(int_ord)` for `u::a`, if [functor_] is `coll::outer`. That has
+   the functor `inner` of an `u::a::inner`. *)
+and with_code_of t functor_ made =
+  match made.content with
+  | Given { instance_id; _ }
+    when not
+           (Symbol.Application.equal_functors functor_
+              made.written.application_id.functor_) ->
+      module_in_body t made instance_id |> with_code_of t functor_
+  | Given _ | Body -> made
+
 and make_module t instance_id written ~parent =
   let ({ functor_; _ } as id : Symbol.Application.t) = written.application_id in
   let given =
@@ -441,12 +458,15 @@ and make_module t instance_id written ~parent =
           ~outer id
   in
   let outer =
-    match (given, written.functor_in, functor_.written_in, parent) with
-    | Some { user; _ }, _, _, _ -> user
-    | None, Some module_, _, _ -> Some (made_module ?inside:parent t module_)
-    | None, None, Body_of around, Some parent -> Some (made_by around parent)
-    | None, None, File_top, _ -> None
-    | None, None, Body_of _, None | None, None, Application _, _ ->
+    match (written.functor_in, functor_.written_in, given, parent) with
+    | Some module_, Application { functor_ = around; _ }, _, _ ->
+        Some (made_module ?inside:parent t module_ |> with_code_of t around)
+    | Some _, (File_top | Body_of _), _, _ ->
+        failwith "a functor in a module that no application makes"
+    | None, _, Some { user; _ }, _ -> user
+    | None, Body_of around, None, Some parent -> Some (made_by around parent)
+    | None, File_top, None, _ -> None
+    | None, Body_of _, None, None | None, Application _, None, _ ->
         failwith "a functor that is in no module"
   in
   let rec made =

@@ -1,0 +1,29 @@
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_key = #include "int_key";
+module hash = #include "hash";
+
+module use(m : sigs::Makes, k : sigs::Any, h : sigs::HashOf<Key = k::Key>) {
+    module a = m::outer(k);
+    module pick = a::inner;
+    module b = pick(h);
+    size_t go(k::Key* key) { return b::hash_of(a::cell(key), key); }
+}
+
+module u = use(coll, int_key, hash);
+module c : sigs::Makes = coll;
+module v = use(c, int_key, hash);
+module p = u::pick(hash);
+
+int main() {
+    int key = 6;
+    p::Key cell = u::a::cell(&key);
+    stdio::printf(
+        c"%zu %zu %zu\n",
+        u::go(&key),
+        v::go(&key),
+        p::hash_of(cell, &key)
+    );
+    return 0;
+}

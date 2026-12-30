@@ -1,0 +1,31 @@
+module coll = #include "coll";
+
+module without_a_function(e : sigs::Ord) {
+    module inner(o : sigs::Ord) {
+        int count() { return 1; }
+    }
+}
+
+module swapped(e : sigs::Ord) {
+    module inner(o : sigs::Ord) {
+        type T = struct { e::Key*? a; o::Key*? b; };
+        T t = {};
+        T* get(o::Key* a, e::Key* b) { return &t; }
+    }
+}
+
+module another_struct(e : sigs::Ord) {
+    module inner(o : sigs::Ord) {
+        type T = struct { o::Key*? a; };
+        T t = {};
+        T* get() { return &t; }
+    }
+}
+
+module asks_for_more(e : sigs::Ord) {
+    module inner(o : sigs::Ord) {
+        int count() { return 1; }
+    }
+}
+
+module as_another = coll::outer;

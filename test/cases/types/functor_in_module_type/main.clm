@@ -13,7 +13,6 @@ module type Bad {
     module unknown(elem : NoSuch) : sigs::Any;
     module unknown_result(elem : sigs::Any) : NoSuch;
     module with_functor(elem : sigs::Same) : sigs::Any;
-    module makes_functor(elem : sigs::Any) : sigs::Same;
 }
 
 module type Uses {
@@ -29,10 +28,6 @@ module too_many = c::keep(int_key, int_key);
 module not_a_key = c::keep(c);
 
 int f(c::keep::Key key) { return 0; }
-
-module in_body(elem : sigs::Any) {
-    module d : sigs::Same = same;
-}
 
 module of_parameter(e : sigs::Same) {}
 

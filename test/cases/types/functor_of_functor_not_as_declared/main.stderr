@@ -1,0 +1,79 @@
+error: parameter `outer::e` asks for something that the module type does not declare
+    ┌─ main.clm:6:41
+  6 │  module more_needed : sigs::MoreNeeded = coll;
+    │                                          ^^^^ not every argument has this
+    = note: `compare` is not in the module type
+error: parameter `outer::inner::o` asks for something that the module type does not declare
+    ┌─ main.clm:7:49
+  7 │  module more_needed_inside : sigs::InnerNeeded = coll;
+    │                                                  ^^^^ not every argument has this
+    = note: `compare` is not in the module type
+error: `outer::inner::First` does not have the type that the module type gives it
+    ┌─ main.clm:8:34
+  8 │  module swapped : sigs::Swapped = coll;
+    │                                   ^^^^ expected `main::other::Key`, found `main::elem::Key`
+error: `outer::inner::Second` does not have the type that the module type gives it
+    ┌─ main.clm:8:34
+  8 │  module swapped : sigs::Swapped = coll;
+    │                                   ^^^^ expected `main::elem::Key`, found `main::other::Key`
+error: `outer::inner::pair` does not have the type that the module type gives it
+    ┌─ main.clm:8:34
+  8 │  module swapped : sigs::Swapped = coll;
+    │                                   ^^^^ expected `Pair*(main::other::Key*, main::elem::Key*)`, found `Pair*(main::elem::Key*, main::other::Key*)`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:9:34
+  9 │  module missing : sigs::Missing = coll;
+    │                                   ^^^^ missing `outer::inner::missing`
+error: functor `outer::inner` has 1 parameter but its declaration in the module type has 2
+    ┌─ main.clm:10:43
+ 10 │  module two_parameters : sigs::TwoParams = coll;
+    │                                            ^^^^ expected 2 parameters, found 1
+error: expected a module, found the functor `outer::inner`
+    ┌─ main.clm:11:43
+ 11 │  module not_a_functor : sigs::NotFunctor = coll;
+    │                                            ^^^^ functor, not a module
+    = note: `outer::inner` makes a module when it is applied to its arguments
+error: module does not have everything that its module type declares
+    ┌─ main.clm:12:35
+ 12 │  module three_deep : sigs::Three = coll;
+    │                                    ^^^^ missing `outer::inner::third`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:15:38
+ 15 │  module hidden_before : sigs::Makes = less_again;
+    │                                       ^^^^^^^^^^ missing `outer::Id`, `outer::id`, `outer::inner::First`, `outer::inner::Pair`, `outer::inner::Second`, `outer::inner::pair`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:19:38
+ 19 │      module missing : sigs::Missing = m;
+    │                                       ^ missing `outer::inner::missing`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:23:16
+ 23 │  module v = use(less);
+    │                 ^^^^ missing `outer::Id`, `outer::id`, `outer::inner::First`, `outer::inner::Pair`, `outer::inner::Second`, `outer::inner::pair`
+error: cannot find `pair` in module `y`
+    ┌─ main.clm:28:35
+ 28 │  void hidden_function(int* p) { y::pair(p, p); }
+    │                                    ^^^^ not found in `y`
+error: cannot find `made` in module `x`
+    ┌─ main.clm:29:36
+ 29 │  int hidden_variables() { return x::made + y::calls; }
+    │                                     ^^^^ not found in `x`
+error: cannot find `calls` in module `y`
+    ┌─ main.clm:29:46
+ 29 │  int hidden_variables() { return x::made + y::calls; }
+    │                                               ^^^^^ not found in `y`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:30:32
+ 30 │  module not_an_order = x::inner(coll);
+    │                                 ^^^^ missing `Key`, `compare`
+error: functor `inner` takes 1 argument but 2 arguments were supplied
+    ┌─ main.clm:31:19
+ 31 │  module too_many = x::inner(int_ord, int_ord);
+    │                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected 1 argument, found 2
+error: cannot find module `nothing` in module `x`
+    ┌─ main.clm:32:24
+ 32 │  module no_functor = x::nothing(int_ord);
+    │                         ^^^^^^^ not found in `x`
+error: cannot find `Nope` in module `other`
+    ┌─ main.clm:36:61
+ 36 │          module inner(other : sigs::Ord) : { type T = other::Nope; };
+    │                                                              ^^^^ not found in `other`

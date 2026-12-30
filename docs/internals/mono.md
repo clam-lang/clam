@@ -688,6 +688,86 @@ a::ints           c::boxed(int_key)      no code, only the module below
 - What is given for a functor can name a parameter that nothing is known of yet, as `elem`. It stays as it is until the functor is applied (`Stays`). Anywhere else, a parameter without an argument is a bug in the compiler (`Is_wrong`).
 - The definition of `use` in a `.clm` can call its parameter `given` where the `.clmi` has `c`. Then the table has that `given::boxed` is `c::boxed(elem)` (`Realized.functors`), and an application has the rest.
 
+### A functor in what it makes is in the module that is given
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Makes {
+    module outer(elem : Any) : {
+        module inner(other : Any) : {
+            type Pair;
+            int count(Pair* pair);
+        };
+    };
+}
+```
+```c
+// impl.clm
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    int calls = 0;
+
+    module inner(o : sigs::Any) {
+        type Pair = struct { e::Key first; o::Key second; };
+        int count(Pair* pair) { return ++calls; }
+    }
+}
+```
+```c
+// int_key.clm
+type Key = int;
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module impl = #include "impl";
+module int_key = #include "int_key";
+
+module use(m : sigs::Makes, k : sigs::Any) {
+    module a = m::outer(k);
+    module b = a::inner(int_key);
+    module again = a::inner;
+    int twice(b::Pair* pair) { return b::count(pair) + b::count(pair); }
+}
+
+module u = use(impl, int_key);
+```
+
+`use(impl)` has two entries for the functors of `m`. The second is in terms of the parameters of both:
+
+| Functor | What is given for it |
+|---|---|
+| `m::outer` | `impl::outer(elem)` |
+| `m::outer::inner` | `impl::outer(elem)::inner(other)` |
+
+`u::a` and `u::b` have no code. Each has a module below it, which has the code, and the two have to be put together there:
+
+```
+u::a      m::outer(k)               u::b      m::outer(k)::inner(int_key)
+  |                                   |
+  v                                   v
+impl::outer(elem)   <-------------  impl::outer(elem)::inner(other)
+has `calls`           is in           uses `calls`
+```
+
+- The table says that the functor of `u::b` is in `u::a`. But the body of `inner` needs a module that `impl::outer` makes. `with_code_of` goes down from `u::a` until it is at one.
+- So `u::b::count` adds to the `calls` of `u::a`, which no module type shows:
+
+```
+int u::a::calls = 0;
+
+int u::b::count(Pair* pair) {
+  int %1 = u::a::calls + 1;
+  u::a::calls = %1;
+  return %1;
+}
+```
+
+- For the types, `Nested_applications` looks for `e` in the arguments of `impl::outer(elem)::inner(other)` and then in those of `impl::outer(elem)` around it (`given_in`).
+
 ### The queue comes to an end
 
 If `f` applied `g`, and `g` applied `f`, the queue would never be empty. By its own names, a file can't say that, as a body sees only what is above it. With another file it can, and only the `.clm` of each says so. Another file can also have an alias for a functor that is further down here.

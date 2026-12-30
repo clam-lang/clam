@@ -34,12 +34,13 @@ type declaration =
   | Go of path list
   | Converts of { name : string; from : path; into : path }
 
-type program = {
-  files : (string * declaration list) list;
-  main : declaration list;
-  calls : path list;
+type file = {
+  name : string;
+  interface : specification list option;
+  body : declaration list;
 }
 
+type program = { files : file list; main : declaration list; calls : path list }
 type named = { name : string; program : program }
 
 (* Gives what a program has at the top names that no other program has, so that
@@ -135,7 +136,7 @@ module Unique = struct
 
   let program unique { files; main; calls } =
     let rename name = unique ^ "_" ^ name in
-    let of_files = List.map (fun (name, _) -> name) files in
+    let of_files = List.map (fun ({ name; _ } : file) -> name) files in
     (* What a file declares has the names that it gives, as nothing else is in it. *)
     let in_file = { rename; tops = String.Set.of_list of_files } in
     let in_main =
@@ -144,9 +145,13 @@ module Unique = struct
         tops = String.Set.of_list (of_files @ List.filter_map declared main);
       }
     in
-    let file (file, body) =
+    let file { name = of_; interface; body } =
       let inside = without (List.filter_map declared body) in_file in
-      (name in_file file, List.map (declaration inside) body)
+      {
+        name = name in_file of_;
+        interface = Option.map (List.map (specification inside)) interface;
+        body = List.map (declaration inside) body;
+      }
     in
     {
       name = unique;
@@ -246,15 +251,22 @@ module Clam = struct
   let text all = lines all ^ "\n"
 
   (* The files of a program, the one with its `main` last. That one has the calls
-     too, so that an error in them is an error of this program. *)
+     too, so that an error in them is an error of this program. A `.clm` sees what
+     its `.clmi` includes. *)
   let files { name; program = { files; main; calls } } =
-    let add (above, files) (name, body) =
-      ( above @ [ name ],
-        files
-        @ [
-            ( name ^ ".clm",
-              text (includes above @ List.concat_map declaration body) );
-          ] )
+    let texts above { name; interface; body } =
+      let body = List.concat_map declaration body in
+      match interface with
+      | None -> [ (name ^ ".clm", text (includes above @ body)) ]
+      | Some declares ->
+          let declares = List.concat_map specification declares in
+          [
+            (name ^ ".clmi", text (includes above @ declares));
+            (name ^ ".clm", text body);
+          ]
+    in
+    let add (above, files) ({ name; _ } as file : file) =
+      (above @ [ name ], files @ texts above file)
     in
     let above, files = List.fold ~init:(shared_names, []) add files in
     let call at = format "%s::go();" (path at) in
@@ -271,7 +283,7 @@ module Clam = struct
      of a file for each. *)
   let all programs =
     let names { program = { files; _ }; _ } =
-      List.map (fun (name, _) -> name) files
+      List.map (fun ({ name; _ } : file) -> name) files
     in
     let print { name; program = { calls; _ } } =
       [ format {|c::printf(c"@%s");|} name ]
@@ -380,9 +392,15 @@ module Z = struct type key = int let go () = 3 end
 |}
 
   let program { name; program = { files; main; calls } } =
-    let file (name, body) =
+    let file { name; interface; body } =
+      let declares =
+        match interface with
+        | None -> []
+        | Some declares ->
+            block " : sig" (List.concat_map specification declares) "end"
+      in
       block
-        (format "module %s = struct" (path [ name ]))
+        (format "module %s%s = struct" (path [ name ]) (lines declares))
         (List.concat_map declaration body)
         "end"
     in
@@ -484,7 +502,11 @@ let compare_with_ocaml ~count make =
       let check program =
         let files = Clam.files program in
         List.iter write files;
-        (program, Checked.check (List.map (fun (name, _) -> name) files))
+        let modules =
+          List.map (fun (name, _) -> name) files
+          |> List.filter (String.ends_with ~suffix:".clm")
+        in
+        (program, Checked.check modules)
       in
       let checked = List.map check programs in
       let accepted =

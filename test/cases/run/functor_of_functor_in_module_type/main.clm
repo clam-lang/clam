@@ -1,0 +1,21 @@
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module c : sigs::Makes = coll;
+module a = c::outer(int_ord);
+module b = a::inner(long_ord);
+module b2 = a::inner(long_ord);
+
+b::Pair* same(b2::Pair* p) { return p; }
+
+int main() {
+    int three = 3;
+    long four = 4;
+    a::Id* id = a::id(&three);
+    b::Pair* p = same(b2::pair(&three, &four));
+    p = b::pair(&three, &four);
+    stdio::printf(c"%d %d\n", b::count(), b2::count());
+    return 0;
+}

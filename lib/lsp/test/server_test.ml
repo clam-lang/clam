@@ -327,6 +327,64 @@ module pick(elem : Ord) {
     pick( -> nothing
     |}]
 
+let%expect_test "in a functor that a functor of a parameter makes" =
+  let files =
+    [
+      ( "main.clm",
+        {|module sigs = #include "sigs";
+module coll = #include "coll";
+module int_key = #include "int_key";
+
+module use(c : sigs::Makes) {
+    module pick = c::outer;
+    module a = c::outer(int_key);
+}
+
+module u = use(coll);
+module picked = u::pick(int_key);
+module by_pick = picked::inner(int_key);
+module by_module = u::a::inner(int_key);
+
+int f() { return by_pick::count(1) + by_module::count(2); }
+|}
+      );
+      ( "sigs.clm",
+        {|module type Any { type Key; }
+
+module type Makes {
+    module outer(elem : Any) : {
+        module inner(other : Any) : { int count(int start); };
+    };
+}
+|}
+      );
+      ( "coll.clm",
+        {|module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    module inner(o : sigs::Any) {
+        int count(int start) { return start; }
+    }
+}
+|}
+      );
+      ("int_key.clm", "type Key = int;\n");
+    ]
+  in
+  let places = [ place "main.clm" "count(1"; place "main.clm" "count(2" ] in
+  hover files places;
+  definition files places;
+  declaration files places;
+  [%expect
+    {|
+    count(1 -> int count(int)
+    count(2 -> int count(int)
+    count(1 -> sigs.clm:5:43-5:48
+    count(2 -> sigs.clm:5:43-5:48
+    count(1 -> sigs.clm:5:43-5:48
+    count(2 -> sigs.clm:5:43-5:48
+    |}]
+
 let%expect_test "in a module of a module with a module type" =
   let files =
     [

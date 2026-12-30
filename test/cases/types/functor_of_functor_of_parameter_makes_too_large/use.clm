@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+
+module use(m : sigs::M, k : sigs::Any) {
+    module a = m::outer(k);
+    module b = a::inner(k);
+
+    b::T* get() { return b::get(); }
+}

@@ -1,0 +1,18 @@
+// main.clmcore
+
+
+// main.functors.clmcore
+type Pair = struct { int*; long*; };
+
+int used::by_int::calls = 0;
+
+int used::count() {
+  int %0 = used::both::count(nullptr);
+  return %0;
+}
+
+int used::both::count(Pair* last) {
+  int %1 = used::by_int::calls + 1;
+  used::by_int::calls = %1;
+  return %1;
+}

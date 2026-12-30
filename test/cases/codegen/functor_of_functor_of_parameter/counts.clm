@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+
+module by(e : sigs::Any) {
+    int calls = 0;
+
+    module also(o : sigs::Any) {
+        type Pair = struct { e::Key*? first; o::Key*? second; };
+        int count(Pair*? last) { return ++calls; }
+    }
+}

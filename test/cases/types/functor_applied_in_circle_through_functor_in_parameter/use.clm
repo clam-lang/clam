@@ -1,0 +1,6 @@
+module use(m : sigs::G, k : sigs::Ord) {
+    module x = m::g(k);
+    module y = x::h(k);
+
+    int go() { return y::go(); }
+}

@@ -1,0 +1,18 @@
+module type Any { type Key; }
+
+module type HashOf {
+    type Key;
+    size_t hash(Key* key);
+}
+
+module type Makes {
+    module outer(elem : Any) : {
+        type Cell;
+        Cell* cell(elem::Key* key);
+
+        module inner(other : HashOf<Key = elem::Key>) : {
+            type Key = Cell*;
+            size_t hash_of(Key key, elem::Key* expected);
+        };
+    };
+}

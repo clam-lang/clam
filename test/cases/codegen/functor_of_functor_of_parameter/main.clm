@@ -1,0 +1,12 @@
+module sigs = #include "sigs";
+module counts = #include "counts";
+module int_key = #include "int_key";
+module long_key = #include "long_key";
+
+module use(c : sigs::Counts) {
+    module by_int = c::by(int_key);
+    module both = by_int::also(long_key);
+    int count() { return both::count(nullptr); }
+}
+
+module used = use(counts);

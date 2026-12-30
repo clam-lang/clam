@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    module inner(o : sigs::Any) {
+        type T = struct { o::Key[4]*? k; };
+        T t = {};
+        T* get() { return &t; }
+    }
+}

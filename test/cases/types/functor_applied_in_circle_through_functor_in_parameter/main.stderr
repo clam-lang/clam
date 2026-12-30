@@ -1,0 +1,7 @@
+error: functor `g` is applied in its own body
+    ┌─ main.clm:4:12
+  4 │  module u = use::use(self, int_ord);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^ this leads to `self::g`
+    = note: `self::g` gives `back::g` to `use::use`
+    = note: `back::g` is defined as `self::g`
+    = note: a functor cannot be applied in its own body, also not through others

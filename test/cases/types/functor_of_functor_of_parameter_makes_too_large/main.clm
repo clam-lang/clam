@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module use = #include "use";
+module big = #include "big";
+module u = use::use(coll, big);
+module c : sigs::M = coll;
+module x = c::outer(big);
+module y = x::inner(big);
+
+int main() { return 0; }

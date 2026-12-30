@@ -1,0 +1,77 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module outer(e : sigs::Ord) {
+    type Id = struct { e::Key*? key; };
+    Id the = {};
+    int made = 0;
+
+    Id* id(e::Key* key) {
+        the.key = key;
+        made++;
+        return &the;
+    }
+
+    module inner(o : sigs::Ord) {
+        type First = e::Key;
+        type Second = o::Key;
+        type Pair = struct { First*? a; Second*? b; };
+        int calls = 0;
+        Pair cell = {};
+
+        Pair* pair(First* a, Second* b) {
+            made += 10;
+            calls++;
+            cell.a = a;
+            cell.b = b;
+            return &cell;
+        }
+
+        int count() { return made * 100 + calls; }
+    }
+}
+
+module as_another = coll::outer;
+module c = coll;
+
+module holds(n : sigs::Makes) : {
+    module again : sigs::Makes;
+    module inner(other : sigs::Ord) : sigs::Pairs<
+        First = other::Key,
+        Second = other::Key
+    >;
+
+    int go(int* a);
+} {
+    module again : sigs::Makes = n;
+    module x = again::outer(int_ord);
+    module y = x::inner(int_ord);
+
+    module inner(p : sigs::Ord) {
+        module out = n::outer(p);
+        module inn = out::inner(p);
+
+        type First = p::Key;
+        type Second = p::Key;
+        type Pair = inn::Pair;
+        Pair* pair(First* a, Second* b) { return inn::pair(a, b); }
+        int count() { return inn::count(); }
+    }
+
+    module used = inner(int_ord);
+
+    int go(int* a) {
+        used::pair(a, a);
+        y::pair(a, a);
+        return used::count() * 10000 + y::count();
+    }
+}
+
+module a = outer(int_ord);
+module b = a::inner(int_ord);
+
+int own() {
+    int three = 3;
+    b::Pair* p = b::pair(&three, &three);
+    return *p.a! + *p.b! + b::count() + b::calls;
+}

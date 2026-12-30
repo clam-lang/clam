@@ -153,14 +153,22 @@ module Representation = struct
         (** what was made of a declaration of the file, by its offset *)
     defined_by_others : defined_by_another Functor_map.t;
         (** by the functor that each defines *)
-    applied_to : t list;
-        (** the arguments of the application that made it, if one did *)
+    applied_as : applied_as option;
+        (** for one that a functor makes. The functor itself is in [bodies]. *)
     whole : t option;
         (** The same module with what it hides. A functor of a parameter shows
             what its declaration says, and not all that the one has which is
             given for it. Types that it shows can use what it hides. *)
     given_functors : defined_by_another list;  (** see {!given_functors} *)
     shown_functors : shown_functor list;  (** see {!shown_functors} *)
+  }
+
+  and applied_as = {
+    arguments : t list;
+    functor_in : Symbol.Instance_id.t option;
+        (** the module that the functor is in: `a`, for `module p =
+            a::inner(int_ord);` *)
+    made : Symbol.Instance_id.t;  (** as in {!around} *)
   }
 
   and alias = {
@@ -187,6 +195,10 @@ module Representation = struct
   and around = {
     application : Symbol.Application.t;
     made : Symbol.Instance_id.t;
+    module_ : Symbol.Instance_id.t;
+        (** the same module, as [bodies] has it. In an application, the modules
+            of the body are made again: they are numbered as all that is made
+            there, and [made] says which of the body each is. *)
     made_in : Symbol.Application.functor_ option;
         (** the functor whose body has the application, if one has *)
     arguments : argument list;
@@ -293,9 +305,13 @@ module Representation = struct
 
   and shown_functor = {
     of_parameter : applicable;
+    in_module : in_module option;
     in_result : applicable;
     made_by : application;
+    inside : shown_functor list;
   }
+
+  and in_module = { takes : taken list; around : around }
 
   and defined_by_another = {
     functor_id : Symbol.Application.functor_;
@@ -340,6 +356,7 @@ module Representation = struct
   type defined_module = { declared : t; implementation : t; at : Source.Span.t }
 
   type application_around = {
+    application_id : Symbol.Application.t;
     made : Symbol.Instance_id.t;
     arguments : argument list;
   }
@@ -577,10 +594,34 @@ module type Reading = sig
       variable has a symbol of its own, and each type has that of the functor
       with its arguments (see [Symbol.Application]). *)
 
+  type in_module = { takes : taken list; around : around }
+  (** The module in which the body of a functor names one of a parameter, and
+      the parameters that the functor has there:
+
+      {v
+      module type Any { type Key; }
+      module type Makes {
+          module outer(elem : Any) : {
+              module inner(other : Any<Key = elem::Key>) : Any;
+          };
+      }
+      module use(m : Makes, k : Any) {
+          module a = m::outer(k);
+          module pick = a::inner;
+      }
+      v}
+
+      The `other` of `a::inner` has the `Key` of `k`, and that of
+      `m::outer::inner` the one of `elem`. *)
+
   type shown_functor = {
     of_parameter : applicable;  (** `c::sorted` *)
+    in_module : in_module option;
+        (** for one that the body names in a module, as `a::inner` *)
     in_result : applicable;  (** `u::pick` *)
     made_by : application;  (** `coll::sorted(elem)` *)
+    inside : shown_functor list;
+        (** the functors that are declared in what `c::sorted` makes *)
   }
   (** What a name for a functor of a parameter is in an application:
 
@@ -763,12 +804,13 @@ module type Reading = sig
       One that has been reported is not there, and neither is what is in it. *)
 
   type application_around = {
+    application_id : Symbol.Application.t;
     made : Symbol.Instance_id.t;  (** the module that it makes *)
     arguments : argument list;
   }
 
-  val applications_around : application -> application_around list
-  (** [applications_around application] is those that the functor of
+  val applications_around : around option -> application_around list
+  (** [applications_around application.around] is those that the functor of
       [application] got its names from, the innermost first. After
 
       {v
@@ -951,6 +993,7 @@ module type S = sig
        and type application_around := application_around
        and type paired_functor := paired_functor
        and type application := application
+       and type in_module := in_module
        and type shown_functor := shown_functor
        and type defined_by_another := defined_by_another
        and type functor_ := functor_

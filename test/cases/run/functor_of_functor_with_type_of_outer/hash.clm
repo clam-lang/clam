@@ -1,0 +1,3 @@
+type Key = int;
+
+size_t hash(Key* key) { return *key == 6 ? 42 : 1; }

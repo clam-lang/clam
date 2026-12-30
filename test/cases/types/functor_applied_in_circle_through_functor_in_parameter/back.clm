@@ -1,0 +1,2 @@
+module self = #include "self";
+module g = self::g;

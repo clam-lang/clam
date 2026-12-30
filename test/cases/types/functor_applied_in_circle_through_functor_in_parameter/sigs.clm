@@ -1,0 +1,3 @@
+module type Ord { type Key; }
+
+module type G { module g(a : Ord) : { module h(b : Ord) : { int go(); }; }; }

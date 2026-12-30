@@ -18,10 +18,22 @@ let nothing_becomes =
 type applying = {
   application : Symbol.Application.t;
   made : Instance_id.t;
+  module_ : Instance_id.t;
   made_in : Symbol.Application.functor_ option;
   arguments : argument list;
   around : around option;
 }
+
+(* A functor that the body of another one names, by its declaration and the module
+   that it is in: `a` for `a::inner`. *)
+module Functors_in_modules = Map.Make (struct
+  type t = Symbol.Application.functor_ * Instance_id.t option
+
+  let compare (a, in_a) (b, in_b) =
+    match Symbol.Application.compare_functors a b with
+    | 0 -> Option.compare Instance_id.compare in_a in_b
+    | order -> order
+end)
 
 (* An alias sees only what is above it. So what is in a module type is made in the
    order in which it is written, and each alias finds its own in [becomes] or in
@@ -32,7 +44,7 @@ type progress = {
   module_types : t Module_types.t;
   applying : applying option;
   applied_again : application list;  (** the last one first *)
-  shown_functors : shown_functor Functor_map.t;
+  shown_functors : shown_functor Functors_in_modules.t;
       (** by the functor of the parameter *)
 }
 
@@ -43,7 +55,7 @@ let nothing_made ~next_index =
     module_types = Module_types.empty;
     applying = None;
     applied_again = [];
-    shown_functors = Functor_map.empty;
+    shown_functors = Functors_in_modules.empty;
   }
 
 (* Which symbols the names of an instance have. In what an application makes, a
@@ -272,53 +284,106 @@ let rec add_made ~from ~into made =
   }
   |> Names.fold module_ from.modules
 
+(* The functor at [path] in [m]. *)
+let rec functor_at path m =
+  match path with
+  | [] -> None
+  | name :: rest -> (
+      match (find_module name m, rest) with
+      | Some (Known (Functor functor_)), [] -> Some functor_
+      | Some (Known (Plain inner)), _ :: _ -> functor_at rest inner
+      | Some (Known (Functor _)), _ :: _
+      | Some (Known (Plain _)), []
+      | (Some (Unknown | Not_implemented _) | None), _ ->
+          None)
+
+(* The functor that is given for [functor_], one of a parameter. [in_] is the
+   module that it is in, if an application of another functor made that:
+
+     module use(m : Makes, k : Ord) {
+         module a = m::outer(k);
+         module b = a::inner(k);
+     }
+     module u = use(coll, int_ord);
+
+   For `m::outer` it is `coll::outer`. For the `inner` in `a` it is the one in
+   what `a` has become, `coll::outer(int_ord)`. *)
+let functor_given { becomes; _ } functor_ ~in_ =
+  match (Symbol.Application.is_of_parameter functor_, in_) with
+  | false, _ -> None
+  | true, None -> Functor_map.find_opt functor_ becomes.functors
+  | true, Some module_ ->
+      Instance_id.Map.find_opt module_ becomes.instances
+      |> Option.and_then (fun m ->
+          functor_at (Symbol.Application.own_path functor_) (with_hidden m))
+      |> Option.and_then (fun (given : applicable) ->
+          if Symbol.Application.equal_functors given.functor_ functor_ then None
+          else Some given)
+
 (* The functor that is given for the one of a parameter which makes [m]. *)
-let functor_given_for { becomes; _ } m =
+let functor_given_for made m =
   made_by_application m
   |> Option.and_then (fun ({ functor_; _ } : Symbol.Application.t) ->
-      Functor_map.find_opt functor_ becomes.functors)
+      let in_ =
+        Option.and_then (fun { functor_in; _ } -> functor_in) m.applied_as
+      in
+      functor_given made functor_ ~in_)
+
+let module_of_functor ({ around; _ } : applicable) =
+  Option.map (fun ({ module_; _ } : around) -> module_) around
 
 let is_shown_in_part made m =
   Option.is_some m.whole || Option.is_some (functor_given_for made m)
 
 (* [m] with the names of [shown] only. A module in it that hides nothing stays the
-   one that it is. *)
-let rec showing_only shown m =
+   one that it is. [functor_] says what a functor of [shown] is, where [found] is
+   the one of that name in [m]. *)
+let rec showing_only made ~functor_ ~owner shown m =
   let only names all = Names.filter (fun name _ -> Names.mem name names) all in
-  let hides =
-    let has_more all names =
-      Names.exists (fun name _ -> not (Names.mem name names)) all
-    in
-    has_more m.entities shown.entities
-    || has_more m.modules shown.modules
-    || has_more m.module_types shown.module_types
+  let has_more all names =
+    Names.exists (fun name _ -> not (Names.mem name names)) all
   in
-  let module_ name entry =
-    match (entry, Names.find_opt name shown.modules) with
-    | Known (Plain m), Some (Known (Plain shown)) ->
-        Known (Plain (showing_only shown m))
-    | (Known _ | Unknown | Not_implemented _), _ -> entry
-  in
-  let modules = only shown.modules m.modules |> Names.mapi module_ in
-  let is_same name entry =
+  let show name entry (modules, made, is_same) =
     match (entry, Names.find_opt name m.modules) with
-    | Known (Plain a), Some (Known (Plain b)) -> a == b
-    | (Known _ | Unknown | Not_implemented _), _ -> true
+    | _, None -> (modules, made, is_same)
+    | Known (Plain shown), Some (Known (Plain inner)) ->
+        let owner = Symbol.Owner.inside owner name in
+        let result, made = showing_only made ~functor_ ~owner shown inner in
+        ( Names.add name (Known (Plain result)) modules,
+          made,
+          is_same && result == inner )
+    | Known (Functor shown), Some (Known (Functor found)) ->
+        let result, made = functor_ made ~owner shown ~found in
+        (Names.add name (Known (Functor result)) modules, made, false)
+    | (Known _ | Unknown | Not_implemented _), Some entry ->
+        (Names.add name entry modules, made, is_same)
   in
-  if hides || not (Names.for_all is_same modules) then
-    {
-      m with
-      entities = only shown.entities m.entities;
-      modules;
-      module_types = only shown.module_types m.module_types;
-      undefined_modules =
-        String.Set.filter
-          (fun name -> Names.mem name shown.modules)
-          m.undefined_modules;
-    }
-  else m
+  let modules, made, is_same =
+    Names.fold show shown.modules (Names.empty, made, true)
+  in
+  if
+    is_same
+    && not
+         (has_more m.entities shown.entities
+         || has_more m.modules shown.modules
+         || has_more m.module_types shown.module_types)
+  then (m, made)
+  else
+    ( {
+        m with
+        entities = only shown.entities m.entities;
+        modules;
+        module_types = only shown.module_types m.module_types;
+        undefined_modules =
+          String.Set.filter
+            (fun name -> Names.mem name shown.modules)
+            m.undefined_modules;
+      },
+      made )
 
-let shown_in_part ~shown m = { (showing_only shown m) with whole = Some m }
+let shown_in_part made ~functor_ ~owner ~shown m =
+  let result, made = showing_only made ~functor_ ~owner shown m in
+  ({ result with whole = Some m }, made)
 
 (* The modules and the module types of an instance, while they are made. *)
 type inside = {
@@ -372,6 +437,27 @@ let applied_with becomes ~application base =
   | Instance { applied = None; _ } | Of_file | Written_in _ ->
       { application; of_ = base.bodies }
 
+(* What the module [instance] of a body is in the instance. *)
+let instance_inside becomes instance =
+  Instance_id.Map.find_opt instance becomes.instances
+  |> Option.and_then instance_id
+  |> Option.value ~default:instance
+
+(* How a module that the body makes is made in the instance. *)
+let applied_as_inside { becomes; applying; _ } { arguments; functor_in; made } =
+  {
+    arguments =
+      List.map
+        (fun argument ->
+          made_from becomes argument |> Option.value ~default:argument)
+        arguments;
+    functor_in = Option.map (instance_inside becomes) functor_in;
+    made =
+      Option.fold applying ~none:made
+        ~some:(fun ({ made = outer; _ } : applying) ->
+          Instance_id.in_application ~made:outer made);
+  }
+
 let equal_functors = Symbol.Application.equal_functors
 
 (* The application of [functor_], as something around what is applied. *)
@@ -385,10 +471,12 @@ let rec around_of functor_ : around option -> around option = function
 let around_inside { becomes; module_types; applying; _ } =
   applying
   |> Option.map
-       (fun { application; made; made_in; arguments; around } : around ->
+       (fun
+         { application; made; module_; made_in; arguments; around } : around ->
          {
            application;
            made;
+           module_;
            made_in;
            arguments;
            becomes;
@@ -424,6 +512,7 @@ let rec moved_inside made ~(outer : around) ({ made_in; _ } as moved : around) =
           application_inside made.becomes ~outer:outer.application
             moved.application;
         made = Instance_id.in_application ~made:of_body.made moved.made;
+        module_ = instance_inside made.becomes moved.module_;
         made_in = of_body.made_in;
         arguments =
           List.map
@@ -474,14 +563,18 @@ and functor_inside made ~(outer : around)
       in
       { applicable with functor_; around }
 
+let bound_functor_inside made applicable =
+  match around_inside made with
+  | Some outer -> functor_inside made ~outer applicable
+  | None ->
+      functor_became made.becomes applicable |> Option.value ~default:applicable
+
 let bound_inside made =
-  let around = around_inside made in
-  fun entry ->
-    match (entry, around) with
-    | Known (Functor applicable), Some outer ->
-        Known (Functor (functor_inside made ~outer applicable))
-    | (Known (Plain _ | Functor _) | Unknown | Not_implemented _), _ ->
-        follow_alias made.becomes entry
+  let functor_inside = bound_functor_inside made in
+  function
+  | Known (Functor applicable) -> Known (Functor (functor_inside applicable))
+  | (Known (Plain _) | Unknown | Not_implemented _) as entry ->
+      follow_alias made.becomes entry
 
 let add_given given ({ declared; other; _ } : paired) =
   let add name entry given =
@@ -662,11 +755,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
         (match symbols with
         | Kept_by_alias { start } -> Some { module_ = base; start }
         | New | Kept | Kept_for_types | Applied _ -> None);
-      applied_to =
-        List.map
-          (fun argument ->
-            made_from made.becomes argument |> Option.value ~default:argument)
-          base.applied_to;
+      applied_as = Option.map (applied_as_inside made) base.applied_as;
       bodies =
         Instance
           {
@@ -729,10 +818,19 @@ and parameters_from made takes ~whole ~id =
 
 (* A new functor of the name of the given one, in the module [inside_of]. *)
 and declare_functor made functor_ ~id ~inside_of =
-  let index = made.next_index and inside = Symbol.Owner.path inside_of in
+  let index = made.next_index in
+  let inside =
+    match inside_of with
+    | Functor { path; _ } -> path
+    | File | Module _ | Module_type | Parameter _ | Application _ ->
+        Symbol.Owner.path inside_of
+  in
   let place : Symbol.Application.functor_place =
     match inside_of with
     | Parameter _ -> Declared_in_parameter { index; inside }
+    | Functor { functor_; _ } when Symbol.Application.is_of_parameter functor_
+      ->
+        Declared_in_parameter { index; inside }
     | File | Module _ | Module_type | Functor _ | Application _ ->
         Declared_in_instance { index; inside }
   in
@@ -754,43 +852,113 @@ and show_functors made modules ~whole ~id ~owner ~symbols =
       let show name entry (modules, made) =
         match entry with
         | Known (Functor ({ functor_; _ } as of_parameter)) -> (
-            match Functor_map.find_opt functor_ made.becomes.functors with
-            | Some given when Symbol.Application.is_of_parameter functor_ ->
-                let entry, made =
+            match
+              functor_given made functor_ ~in_:(module_of_functor of_parameter)
+            with
+            | Some given ->
+                let in_result, made =
                   shown_functor made of_parameter ~given ~whole ~id ~owner ~at
                 in
-                (Names.add name entry modules, made)
-            | Some _ | None -> (modules, made))
+                (Names.add name (Known (Functor in_result)) modules, made)
+            | None -> (modules, made))
         | Known (Plain _) | Unknown | Not_implemented _ -> (modules, made)
       in
       Names.fold show modules (modules, made)
 
-and shown_functor made ({ functor_; takes; makes; around = _ } as of_parameter)
-    ~given ~whole ~id ~owner ~at =
-  match (Functor_map.find_opt functor_ made.shown_functors, owner) with
-  | Some { in_result; _ }, _ -> (Known (Functor in_result), made)
-  | None, Functor _ -> (Not_implemented "functors in a functor are", made)
-  | None, (File | Module _ | Module_type | Parameter _ | Application _) ->
-      let made, takes = parameters_from made takes ~whole ~id in
-      let functor_, made = declare_functor made functor_ ~id ~inside_of:owner in
-      let (made_by : application), made =
-        apply_given made given
-          (List.map
-             (function
-               | Module_of { result; base = _ } -> result
-               | Reported -> failwith "a parameter that was reported")
-             takes)
-          ~at ~id
-          ~owner:(owner_in_functor functor_)
+(* Two names for one functor of the body are one functor in the result. *)
+and shown_functor made of_parameter ~given ~whole ~id ~owner ~at =
+  let key = (of_parameter.functor_, module_of_functor of_parameter) in
+  match Functors_in_modules.find_opt key made.shown_functors with
+  | Some { in_result; _ } -> (in_result, made)
+  | None ->
+      let ({ in_result; _ } as shown), made =
+        show_functor made of_parameter ~given
+          ~in_module:
+            (Option.map
+               (fun ({ becomes; module_types; _ } as around : around) ->
+                 (around, { made with becomes; module_types }))
+               of_parameter.around)
+          ~whole ~id ~owner ~at
       in
-      let makes = shown_in_part ~shown:makes made_by.result in
-      let in_result : applicable = { functor_; takes; makes; around = None } in
       let shown_functors =
-        Functor_map.add of_parameter.functor_
-          { of_parameter; in_result; made_by }
-          made.shown_functors
+        Functors_in_modules.add key shown made.shown_functors
       in
-      (Known (Functor in_result), { made with shown_functors })
+      (in_result, { made with shown_functors })
+
+(* [in_module] is for one that the body names in a module, as `a::inner`: what made
+   `a`, and what the names around `inner` are there. A functor in what `inner` makes
+   is in that module too. *)
+and show_functor made ({ functor_; takes; makes; around = _ } as of_parameter)
+    ~given ~in_module ~whole ~id ~owner ~at =
+  let in_module, named, made =
+    match in_module with
+    | None -> (None, takes, made)
+    | Some (around, there) ->
+        let there, takes =
+          parameters_from
+            { there with next_index = made.next_index }
+            takes ~whole ~id
+        in
+        ( Some (around, there),
+          takes,
+          { made with next_index = there.next_index } )
+  in
+  let made, takes = parameters_from made named ~whole ~id in
+  let functor_, made = declare_functor made functor_ ~id ~inside_of:owner in
+  let owner = owner_in_functor functor_ in
+  let (made_by : application), made =
+    apply_given made given
+      (List.map
+         (function
+           | Module_of { result; base = _ } -> result
+           | Reported -> failwith "a parameter that was reported")
+         takes)
+      ~at ~id ~owner
+  in
+  let outside = made.shown_functors in
+  let functor_inside made ~owner shown ~found =
+    let ({ in_result; _ } as shown), made =
+      show_functor made shown ~given:found ~in_module ~whole ~id ~owner ~at
+    in
+    let key = (shown.of_parameter.functor_, None) in
+    ( in_result,
+      {
+        made with
+        shown_functors = Functors_in_modules.add key shown made.shown_functors;
+      } )
+  in
+  let makes, made =
+    shown_in_part
+      {
+        (add_made ~from:makes ~into:made_by.result made) with
+        shown_functors = Functors_in_modules.empty;
+      }
+      ~functor_:functor_inside ~owner ~shown:makes made_by.result
+  in
+  let in_result : applicable = { functor_; takes; makes; around = None } in
+  ( {
+      of_parameter;
+      in_module =
+        Option.map (fun (around, _) -> { takes = named; around }) in_module;
+      in_result;
+      made_by;
+      inside = shown_in_order made.shown_functors;
+    },
+    { made with shown_functors = outside } )
+
+and shown_in_order shown_functors =
+  Functors_in_modules.bindings shown_functors
+  |> List.map (fun (_, shown) -> shown)
+
+(* What a functor in a module that is only shown in part is, where [found] is the
+   one of that name in the whole module. *)
+and functor_in_part ~whole ~id ~at made ~owner ({ functor_; _ } as shown) ~found
+    =
+  if not (Symbol.Application.is_of_parameter functor_) then
+    (bound_functor_inside made shown, made)
+  else if Symbol.Application.equal_functors functor_ found.functor_ then
+    (found, made)
+  else shown_functor made shown ~given:found ~whole ~id ~owner ~at
 
 (* Makes the module [shown] of the body of a functor again, where it does not show
    all that it has (see [t.whole] in `module_contents_intf.ml`). It is made by a
@@ -809,25 +977,35 @@ and shown_in_part_from made shown ~whole ~id ~owner ~symbols ~aliases =
         instantiate_from made with_hidden ~whole ~id ~owner ~symbols ~aliases
     | None, None -> failwith "a module that shows all that it has"
   in
-  add_made ~from:shown ~into:(shown_in_part ~shown with_hidden) made
+  let result, made =
+    shown_in_part
+      (add_made ~from:shown ~into:with_hidden made)
+      ~functor_:(functor_in_part ~whole ~id ~at:(applied_at symbols))
+      ~owner ~shown with_hidden
+  in
+  add_made ~from:shown ~into:result made
+
+and applied_at = function
+  | Applied { at; _ } -> at
+  | New | Kept | Kept_by_alias _ | Kept_for_types ->
+      failwith "a module of a functor's body in an instance"
 
 and apply_again made functor_ shown ~id ~owner ~symbols =
-  let at =
-    match symbols with
-    | Applied { at; _ } -> at
-    | New | Kept | Kept_by_alias _ | Kept_for_types ->
-        failwith "a module of a functor's body in an instance"
-  in
-  let real given =
-    made_from made.becomes given |> Option.value ~default:given
+  let ({ arguments; made = made_as; _ } : applied_as) =
+    match shown.applied_as with
+    | Some applied_as -> applied_as_inside made applied_as
+    | None -> failwith "a module of a functor's body that nothing makes"
   in
   let (applied : application), made =
-    apply_given made functor_ (List.map real shown.applied_to) ~at ~id ~owner
+    apply_given ~made_as made functor_ arguments ~at:(applied_at symbols) ~id
+      ~owner
   in
   (applied.result, { made with applied_again = applied :: made.applied_again })
 
-(* Applies [functor_], which an argument has, to the modules [given]. *)
-and apply_given made { functor_; takes; makes; around } given ~at ~id ~owner =
+(* Applies [functor_], which an argument has, to the modules [given]. [made_as] is
+   for a module that the body of a functor makes. *)
+and apply_given ?made_as made { functor_; takes; makes; around } given ~at ~id
+    ~owner =
   let ({ next_index; _ } : progress) = made in
   let argument taken given =
     match taken with
@@ -846,7 +1024,8 @@ and apply_given made { functor_; takes; makes; around } given ~at ~id ~owner =
     }
   in
   let { result; applied_again; shown_functors; next_index } =
-    apply makes ~around ~arguments ~application ~at ~id ~owner ~next_index
+    apply ?made_as makes ~around ~arguments ~application ~at ~id ~owner
+      ~next_index
   in
   ( Module_contents.application application ~contents:makes ~around ~arguments
       ~result ~applied_again ~shown_functors ~given_functors:[] ~at,
@@ -898,15 +1077,18 @@ and copy made module_ ~id ~owner ~symbols ~aliases =
   in
   (instance, next_index)
 
-and apply contents ~around ~arguments ~application ~at ~id ~owner ~next_index =
+and apply ?made_as contents ~around ~arguments ~application ~at ~id ~owner
+    ~next_index =
   let pairs = paired_arguments arguments in
   let given =
     given_around around @ pairs |> List.fold ~init:Symbol.Map.empty add_given
   in
+  let module_ = Instance_id.make id ~index:next_index in
   let applying =
     {
       application;
-      made = Instance_id.make id ~index:next_index;
+      made = Option.value made_as ~default:module_;
+      module_;
       made_in =
         (match (owner : Symbol.Owner.t) with
         | Functor { functor_; _ } -> Some functor_
@@ -916,7 +1098,7 @@ and apply contents ~around ~arguments ~application ~at ~id ~owner ~next_index =
     }
   in
   let whole = with_hidden contents in
-  let result, { next_index; applied_again; shown_functors; _ } =
+  let result, made =
     instantiate_from
       {
         (with_arguments ?around pairs ~next_index) with
@@ -926,21 +1108,35 @@ and apply contents ~around ~arguments ~application ~at ~id ~owner ~next_index =
       ~symbols:(Applied { application; given; at })
       ~aliases:Same_module
   in
-  let applied_to =
-    List.map (fun ({ given; _ } : argument) -> given) arguments
-  in
-  let result =
+  let result, { next_index; applied_again; shown_functors; _ } =
     match contents.whole with
-    | None -> result
-    | Some _ -> shown_in_part ~shown:contents result
+    | None -> (result, made)
+    | Some _ ->
+        shown_in_part made
+          ~functor_:(functor_in_part ~whole ~id ~at)
+          ~owner ~shown:contents result
+  in
+  let applied_as =
+    match result.applied_as with
+    (* What `u::pick` makes is what `coll::sorted` does. *)
+    | Some applied_as -> { applied_as with made = applying.made }
+    | None ->
+        {
+          arguments =
+            List.map (fun ({ given; _ } : argument) -> given) arguments;
+          functor_in =
+            Option.map (fun ({ module_; _ } : around) -> module_) around;
+          made = applying.made;
+        }
   in
   {
-    result = { result with applied_to };
+    result = { result with applied_as = Some applied_as };
     applied_again = List.rev applied_again;
-    shown_functors =
-      Functor_map.bindings shown_functors |> List.map (fun (_, shown) -> shown);
+    shown_functors = shown_in_order shown_functors;
     next_index;
   }
+
+let apply = apply ?made_as:None
 
 let make ?(arguments = []) base ~id ~owner ~next_index =
   let instance, next_index =

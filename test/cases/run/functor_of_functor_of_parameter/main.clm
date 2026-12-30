@@ -1,0 +1,77 @@
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module use(m : sigs::Makes, k : sigs::Ord) {
+    module a = m::outer(k);
+    module b = a::inner(long_ord);
+    module pick = a::inner;
+    module bigger = m::outer;
+
+    int go(k::Key* key, long* other) {
+        a::id(key);
+        b::Pair* p = b::pair(key, other);
+        return b::count();
+    }
+
+    module deep(z : sigs::Ord) {
+        module d = a::inner(z);
+
+        int count(k::Key* a, z::Key* b) {
+            d::pair(a, b);
+            return d::count();
+        }
+    }
+
+    module own = deep(k);
+}
+
+module twice(n : sigs::Makes) {
+    module u = use(n, int_ord);
+    module x = u::a::inner(int_ord);
+    module y = u::pick(int_ord);
+
+    int go(int* i) {
+        x::Pair* p = y::pair(i, i);
+        return x::count() * 10000 + y::count();
+    }
+}
+
+module u = use(coll, int_ord);
+module c : sigs::Makes = coll;
+module v = use(c, int_ord);
+module real = coll::outer(int_ord);
+module real_inner = real::inner(long_ord);
+module p = u::pick(long_ord);
+module q = u::a::inner(long_ord);
+module r = u::bigger(int_ord);
+module s = r::inner(long_ord);
+module e = u::deep(long_ord);
+module t = twice(coll);
+module tt = t::u::a::inner(long_ord);
+
+real_inner::Pair* real_of_picked(p::Pair* p) { return p; }
+p::Pair* picked_of_inner(q::Pair* p) { return p; }
+q::Pair* inner_of_own(u::b::Pair* p) { return p; }
+q::Pair* inner_of_bigger(s::Pair* p) { return p; }
+q::Pair* inner_of_twice(tt::Pair* p) { return p; }
+q::Pair* inner_of_deep(e::d::Pair* p) { return p; }
+
+int main() {
+    int three = 3;
+    long four = 4;
+    stdio::printf(c"%d\n", u::go(&three, &four));
+    stdio::printf(c"%d\n", v::go(&three, &four));
+    stdio::printf(c"%d\n", u::own::count(&three, &three));
+    stdio::printf(c"%d\n", e::count(&three, &four));
+    p::pair(&three, &four);
+    stdio::printf(c"%d %d\n", p::count(), q::count());
+    s::pair(&three, &four);
+    stdio::printf(c"%d %d\n", s::count(), u::b::count());
+    stdio::printf(c"%d\n", t::go(&three));
+    tt::pair(&three, &four);
+    stdio::printf(c"%d %d\n", tt::count(), t::x::count());
+    return 0;
+}

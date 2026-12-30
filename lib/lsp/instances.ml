@@ -34,15 +34,16 @@ let with_modules_inside file name ({ base; result; at } : Modules.instantiated)
   Modules.pair_instance base result |> of_pairs file name at
 
 (* `u::pick` for `module u = use(coll);`, if the body of `use` has `module pick =
-   c::sorted;`. *)
-let of_shown_functor file at
-    ({ of_parameter; in_result; _ } : Modules.shown_functor) =
+   c::sorted;`, and each functor in what that makes. *)
+let rec of_shown_functor file at
+    ({ of_parameter; in_result; inside; _ } : Modules.shown_functor) =
   {
     file;
     name = None;
     made = { base = of_parameter.makes; result = in_result.makes; at };
     functors = [ { path = []; declared = of_parameter; other = in_result } ];
   }
+  :: List.concat_map (of_shown_functor file at) inside
 
 (* What a functor makes, and each module in that which has a module type. *)
 let of_application (file : Driver.file) name node =
@@ -50,7 +51,8 @@ let of_application (file : Driver.file) name node =
   | None -> []
   | Some ({ shown; named_parameters; at; _ } as application) ->
       of_pairs file name at (shown @ named_parameters)
-      @ List.map (of_shown_functor file at) (Modules.shown_functors application)
+      @ List.concat_map (of_shown_functor file at)
+          (Modules.shown_functors application)
 
 let rec of_decl (file : Driver.file) = function
   | Decl_module decl ->

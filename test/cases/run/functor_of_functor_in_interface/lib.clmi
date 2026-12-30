@@ -1,0 +1,32 @@
+module sigs = #include "sigs";
+
+module outer(elem : sigs::Ord) : {
+    type Id;
+    Id* id(elem::Key* key);
+    int made;
+    module inner(other : sigs::Ord) : sigs::Pairs<
+        First = elem::Key,
+        Second = other::Key
+    >;
+};
+
+module as_another(elem : sigs::Ord) : {
+    module inner(other : sigs::Ord) : sigs::Pairs<
+        First = elem::Key,
+        Second = other::Key
+    >;
+};
+
+module c : sigs::Makes;
+
+module holds(m : sigs::Makes) : {
+    module again : sigs::Makes;
+    module inner(other : sigs::Ord) : sigs::Pairs<
+        First = other::Key,
+        Second = other::Key
+    >;
+
+    int go(int* a);
+};
+
+int own();
