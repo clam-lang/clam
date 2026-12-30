@@ -1,0 +1,5 @@
+error: functor `c::make` is defined as itself
+    ┌─ main.clm:2:22
+  2 │  module c : sigs::C = other::c;
+    │                       ^^^^^^^^ this leads back to `main::c::make`
+    = note: `other::c::make` is defined as `main::c::make`

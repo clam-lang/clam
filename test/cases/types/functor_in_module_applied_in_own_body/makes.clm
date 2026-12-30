@@ -1,0 +1,7 @@
+module main = #include "main";
+module sigs = #include "sigs";
+
+module make(elem : sigs::Any) {
+    module inside = main::c::make(elem);
+    type Key = inside::Key;
+}

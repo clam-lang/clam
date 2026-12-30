@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+
+module type Both { module inner : sigs::Collections; }
+
+module c : sigs::Collections;
+module b : Both;
+module pick = c::sorted;
+int in_lib();

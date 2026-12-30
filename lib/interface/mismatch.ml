@@ -21,7 +21,13 @@ type t =
   | Only_a_value
   | Only_extern_in_module
 
-type compared_with = Implementation | Given_type | Definition | Parameter
+type functor_declared_in = Interface | Module_type
+
+type compared_with =
+  | Implementation
+  | Given_type
+  | Definition
+  | Parameter_declared_in of functor_declared_in
 
 let member_text (member : Ty.member) =
   match member.name with
@@ -85,12 +91,19 @@ let sides = function
         right = Wanted;
         gives = "the interface declares";
       }
-  | Parameter ->
+  | Parameter_declared_in Interface ->
       {
         wanted_in = "the definition";
         found_in = "the interface";
         right = Found;
         gives = "the interface declares";
+      }
+  | Parameter_declared_in Module_type ->
+      {
+        wanted_in = "the definition";
+        found_in = "the module type";
+        right = Found;
+        gives = "the module type gives it";
       }
 
 let body_text { wanted_in; found_in; right = _; gives = _ } ~counterparts body =

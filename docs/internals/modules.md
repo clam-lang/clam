@@ -835,11 +835,31 @@ module keep(elem : Any) {
 }
 ```
 
-- The parameters are compared first, each with those before it in the place of its own (`compare_parameter`). Here `elem` is an argument that is right for `e`. This is what a definition with a body does as well.
+- The parameters are compared first, each with those before it in the place of its own (`compare_parameter`, and `parameter_differences` in `name_matching.ml` for a functor in a module type). Here `elem` is an argument that is right for `e`. This is what a definition with a body does as well.
 - `impl::keep(elem)` is made as any application is. It has the owner that the body of `keep` has, and `Interface` compares it with what the `.clmi` declares.
 - `defined_by_others` keeps it, by the functor that it defines. Every later phase has an application in the body of `lib::keep` to work with, and `Mono` needs no other rule.
 - In `lib.clm`, the name `keep` is bound to `impl::keep` from here on. A type of `lib::keep(int_ord)` that comes from a file which was included is found through the application (`Defined_functors`).
 - A functor that is defined as itself in one file is found by `is_defined_as`. `Mono` finds a circle through several files, with that of applications.
+
+The same is done for a functor that a module type declares (`define_functors_in`):
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Keeps { module keep(elem : Any) : Any<Key = elem::Key>; }
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module impl = #include "impl";
+module c : sigs::Keeps = impl;
+```
+
+- `c` is an instance of `Keeps`, so `c::keep` gets an id of its own, with new parameters and a new result (`functor_from` in `instance.ml`). A functor is known by where it is written, or by the instance that it is in (`Symbol.Application.functor_place`).
+- `c::keep` is then defined as `impl::keep`, with the application that is shown above.
+- `c::keep` can use the types that `Keeps` declares around it. For this one comparison they are those of `impl`, though they are abstract for everybody else. `Interface.match_all` keeps what each module with a module type stands for.
+- Two module types that have to be the same are compared with their functors in them, and nothing can be more or less there (`Exactly`).
 
 The alternative was a table from one functor to another, with the names of the parameters and of the results on both sides. `Mono` would have had to follow it wherever it looks at a functor.
 

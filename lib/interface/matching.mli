@@ -44,6 +44,11 @@ type known = {
     the module that `s` is defined as. What is wanted of that module is still
     what the `.clmi` says. *)
 
+val known_with : Interface_intf.Types.names -> known -> known
+(** [known_with names known] is what is [known] where each type and body in
+    [names] is what it stands for there: the first result of {!run}, for what is
+    inside the module that this compared. *)
+
 val run :
   known ->
   at:Source.Span.t ->
@@ -60,10 +65,11 @@ val run :
 
 val arguments :
   compared_with:Mismatch.compared_with ->
+  path:string list ->
   known ->
   Modules.argument list ->
   Interface_intf.Types.names * Source.Diagnostic.t list
-(** [arguments ~compared_with known arguments] compares each argument of a
+(** [arguments ~compared_with ~path known arguments] compares each argument of a
     functor with the module type of its parameter, which is an [Implementation].
     It gives what each name of the parameters is in the arguments, and the
     errors for those that differ. A module type can use the parameters before
@@ -82,8 +88,10 @@ val arguments :
 
     {v error: `Key` does not have the type that the module type gives it v}
 
-    For the definition of a functor that the `.clmi` declares, the arguments are
-    the parameters there, and [compared_with] is a [Parameter]. *)
+    For the definition of a functor that is only declared, the arguments are the
+    parameters there, and [compared_with] is a [Parameter_declared_in]. In the
+    errors a name then starts with [path], which is where the functor is in its
+    module, and the name of the parameter: `sorted::elem::Key`. *)
 
 val given_types :
   known ->
@@ -103,14 +111,17 @@ val given_types :
     for each type that is given and is not the same. *)
 
 val functor_definition :
+  compared_with:Mismatch.compared_with ->
+  path:string list ->
   known ->
   parameters:Interface_intf.Types.names ->
   Modules.functor_definition ->
   Interface_intf.Types.names * Source.Diagnostic.t list
-(** [functor_definition known ~parameters definition] compares what the
-    definition of a functor shows with what the `.clmi` declares that the
-    functor makes. [parameters] is what {!arguments} gave for the parameters of
-    the definition.
+(** [functor_definition ~compared_with ~path known ~parameters definition]
+    compares what the definition of a functor shows with what the `.clmi`, or
+    the module type of the module that has it, declares that the functor makes.
+    [compared_with] and [path] are for the errors, as in {!arguments}.
+    [parameters] is what {!arguments} gave for the parameters of the definition.
 
     {v
     // coll.clmi

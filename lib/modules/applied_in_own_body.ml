@@ -43,9 +43,7 @@ let through_others (circle : Symbol.Application.step list) ~applied_by span =
   let is_definition ({ user; _ } : Symbol.Application.step) =
     match user with Definition_of _ -> true | Body_of _ -> false
   in
-  let steps =
-    List.filter (Fun.negate is_shown) circle |> List.map Functor_steps.note
-  in
+  let steps = List.filter (Fun.negate is_shown) circle |> Functor_steps.notes in
   match circle with
   | [] -> failwith "a circle of no functors"
   | { user; _ } :: _ ->
@@ -53,16 +51,17 @@ let through_others (circle : Symbol.Application.step list) ~applied_by span =
       let leads =
         if List.exists is_shown circle then "leads back" else "leads"
       in
+      let name = String.concat "::" (Symbol.Application.path first) in
       let label =
         Format.asprintf "this %s to `%s`" leads (Functor_steps.text first)
       in
       if List.for_all is_definition circle then
         Diagnostic.error span ~label ~notes:steps
-          (Format.asprintf "functor `%s` is defined as itself" first.name)
+          (Format.asprintf "functor `%s` is defined as itself" name)
       else
         let rule : Diagnostic.note =
           Note
             "a functor cannot be applied in its own body, also not through \
              others"
         in
-        error first.name span ~label ~notes:(steps @ [ rule ])
+        error name span ~label ~notes:(steps @ [ rule ])

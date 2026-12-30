@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+module impl = #include "impl";
+module c : sigs::S<Id = long> = impl;
+module hidden : sigs::S = impl;

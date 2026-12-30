@@ -1,0 +1,8 @@
+int value = 3;
+long last_id = 4;
+
+int* get() { return &value; }
+
+long* id() { return &last_id; }
+
+int more() { return 1; }

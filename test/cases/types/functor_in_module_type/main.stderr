@@ -1,0 +1,72 @@
+error: functor defined in a module type
+    ┌─ main.clm:6:50
+  5 │    module type Bad {
+  6 │        module defined(elem : sigs::Any) : sigs::Any {
+    │ ╭───────────────────────────────────────────────────^
+  7 │ │          type Key = int;
+  8 │ │      }
+    │ ╰──────^ defined here
+  9 │    
+    = help: define it in a module that has the module type, and end the declaration with a `;` after the module type
+error: the name `twice` is declared multiple times
+    ┌─ main.clm:11:12
+ 10 │      module twice(elem : sigs::Any) : sigs::Any;
+    │             ----- previous declaration of `twice` here
+ 11 │      module twice(elem : sigs::Any) : sigs::Any;
+    │             ^^^^^ `twice` redeclared here
+error: functor application in a module type
+    ┌─ main.clm:12:22
+ 12 │      module applied = same::keep(int_key);
+    │                       ^^^^^^^^^^^^^^^^^^^ makes a module with code of its own
+    = help: declare the module by its module type, `module applied : S;`, and apply the functor where it is defined
+error: cannot find module type `NoSuch` in this scope
+    ┌─ main.clm:13:27
+ 13 │      module unknown(elem : NoSuch) : sigs::Any;
+    │                            ^^^^^^ not found in this scope
+error: cannot find module type `NoSuch` in this scope
+    ┌─ main.clm:14:47
+ 14 │      module unknown_result(elem : sigs::Any) : NoSuch;
+    │                                                ^^^^^^ not found in this scope
+error: functors in the module type of a parameter are not implemented yet
+    ┌─ main.clm:15:25
+ 15 │      module with_functor(elem : sigs::Same) : sigs::Any;
+    │                          ^^^^^^^^^^^^^^^^^ 
+error: functors in a functor are not implemented yet
+    ┌─ main.clm:16:46
+ 16 │      module makes_functor(elem : sigs::Any) : sigs::Same;
+    │                                               ^^^^^^^^^^ 
+error: expected a module, found the functor `keep`
+    ┌─ main.clm:21:5
+ 21 │      keep::Key* key();
+    │      ^^^^ functor, not a module
+    = note: `keep` makes a module when it is applied to its arguments
+error: expected a module, found the functor `keep`
+    ┌─ main.clm:23:21
+ 23 │      module inside = keep::order;
+    │                      ^^^^ functor, not a module
+    = note: `keep` makes a module when it is applied to its arguments
+error: functor `keep` takes 1 argument but 2 arguments were supplied
+    ┌─ main.clm:28:19
+ 28 │  module too_many = c::keep(int_key, int_key);
+    │                    ^^^^^^^^^^^^^^^^^^^^^^^^^ expected 1 argument, found 2
+error: module does not have everything that its module type declares
+    ┌─ main.clm:29:28
+ 29 │  module not_a_key = c::keep(c);
+    │                             ^ missing `Key`
+error: expected a module, found the functor `keep`
+    ┌─ main.clm:31:10
+ 31 │  int f(c::keep::Key key) { return 0; }
+    │           ^^^^ functor, not a module
+    = note: `keep` makes a module when it is applied to its arguments
+error: functors in a functor are not implemented yet
+    ┌─ main.clm:34:29
+ 34 │      module d : sigs::Same = same;
+    │                              ^^^^ 
+error: functors in the module type of a parameter are not implemented yet
+    ┌─ main.clm:37:21
+ 37 │  module of_parameter(e : sigs::Same) {}
+    │                      ^^^^^^^^^^^^^^ 
+error: functors in a functor are not implemented yet
+    ┌─ main.clm:39:34
+ 39 │  module makes(elem : sigs::Any) : sigs::Same {}
+    │                                   ^^^^^^^^^^ 

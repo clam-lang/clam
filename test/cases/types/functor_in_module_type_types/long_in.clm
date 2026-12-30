@@ -1,0 +1,2 @@
+long three = 3;
+long* get() { return &three; }

@@ -26,6 +26,21 @@ module any(e : sigs::Any) {
     Key* get(Pair* pair) { return pair.first; }
 }
 
+module type Hashed {
+    type Key;
+    int compare(Key a, Key b);
+    int hash(Key key);
+}
+
+module hashed(e : Hashed) {
+    type Key = e::Key;
+    type Pair = struct { Key* first; Key* second; };
+
+    int size = 0;
+
+    Key* get(Pair* pair) { return pair.first; }
+}
+
 module pointers(e : sigs::Less) {
     type Key = e::Key;
     type Pair = struct { Key* first; Key* second; };

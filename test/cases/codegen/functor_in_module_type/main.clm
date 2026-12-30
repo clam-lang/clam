@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+module impl = #include "impl";
+module int_key = #include "int_key";
+module c : sigs::Cells = impl;
+module ints = c::cell(int_key);
+
+void put_twice(ints::Cell* cell) {
+    ints::put(cell);
+    ints::put(cell);
+}

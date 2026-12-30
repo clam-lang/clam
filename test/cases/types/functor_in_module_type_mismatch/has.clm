@@ -1,0 +1,5 @@
+module sigs = #include "sigs";
+
+module type Inside {
+    module sorted(elem : sigs::Any) : sigs::SetOf<Key = elem::Key>;
+}

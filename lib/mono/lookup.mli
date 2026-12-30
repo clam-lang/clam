@@ -169,6 +169,12 @@ val modules_in_body : t -> made_module -> made_module list
     What a functor in the body applies is not there, as nothing is made for that
     before it is applied itself. *)
 
+val is_defined_as_another : t -> Symbol.Application.functor_ -> bool
+(** [is_defined_as_another t functor_] is whether [functor_] has no body, as it
+    is another functor: `lib::max` after `module max = impl::max;`, or
+    `c::sorted` after `module c : Collections = coll;`. What {!modules_in_body}
+    gives for it is then the application of that functor. *)
+
 val check_functors_end : t -> Symbol.Module_id.t -> unit
 (** [check_functors_end t module_id] raises {!Failed} with [Applied_in_own_body]
     if a functor of [module_id], or one that it applies, leads back to itself:

@@ -1,0 +1,32 @@
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:7:20
+  7 │  module x = c::make(key, long_in);
+    │                     ^^^ expected `Id`, found `int`
+error: `get` does not have the type that the module type gives it
+    ┌─ main.clm:7:25
+  7 │  module x = c::make(key, long_in);
+    │                          ^^^^^^^ expected `Id*()`, found `long*()`
+error: `get` does not have the type that the module type gives it
+    ┌─ main.clm:8:25
+  8 │  module y = d::make(key, long_in);
+    │                          ^^^^^^^ expected `int*()`, found `long*()`
+error: `Id` does not have the type that the module type gives it
+    ┌─ main.clm:9:33
+  9 │  module z : sigs::C<Id = long> = impl;
+    │                                  ^^^^ expected `long`, found `int`
+error: `In::get` does not have the type that the module type gives it
+    ┌─ main.clm:9:33
+  9 │  module z : sigs::C<Id = long> = impl;
+    │                                  ^^^^ expected `long*()`, found `int*()`
+error: `make::choose` does not have the type that the module type gives it
+    ┌─ main.clm:9:33
+  9 │  module z : sigs::C<Id = long> = impl;
+    │                                  ^^^^ expected `long*(long*)`, found `int*(int*)`
+error: `make::e::Key` does not have the type that the module type gives it
+    ┌─ main.clm:9:33
+  9 │  module z : sigs::C<Id = long> = impl;
+    │                                  ^^^^ expected `long`, found `int`
+error: `make::i::get` does not have the type that the module type gives it
+    ┌─ main.clm:9:33
+  9 │  module z : sigs::C<Id = long> = impl;
+    │                                  ^^^^ expected `long*()`, found `int*()`

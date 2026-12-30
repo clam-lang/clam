@@ -1,0 +1,24 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type S {
+    type Id;
+    module order : Ord;
+
+    module keep(
+        a : {
+            module of_keys = order;
+            type T;
+        },
+        b : {
+            a::T* get();
+            Id* id();
+            int more();
+        }
+    ) : {
+        a::T* get();
+        Id* id();
+    };
+}

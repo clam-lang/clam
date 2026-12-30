@@ -58,6 +58,8 @@ type t =
           [module type In { extern int f(); }]. Two module types have to be the
           same. *)
 
+type functor_declared_in = Interface | Module_type
+
 (** What the module type was compared with. The errors say "in the module" for
     the first and "in the type given for it" for the second. *)
 type compared_with =
@@ -67,10 +69,11 @@ type compared_with =
       (** what the definition of a functor in a `.clm` shows, for a functor that
           the `.clmi` declares. The errors say "the interface" where they say
           "the module type" for those above. *)
-  | Parameter
-      (** the parameter `elem` in the `.clmi`, for the parameter `e` of the
-          definition in the `.clm`, which can ask for less. What `e` asks for is
-          wanted, and yet the interface is right: a label expects its type. *)
+  | Parameter_declared_in of functor_declared_in
+      (** the parameter `elem` of a functor that is declared there, for the
+          parameter `e` of its definition, which can ask for less. What `e` asks
+          for is wanted, and yet the declaration is right: a label expects its
+          type. *)
 
 val diagnostic :
   name:string ->

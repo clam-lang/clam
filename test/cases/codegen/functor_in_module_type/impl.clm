@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module cell(elem : sigs::Any) {
+    type Cell = struct { elem::Key* key; };
+    int count = 0;
+    void put(Cell* cell) { count += 1; }
+}

@@ -1,7 +1,10 @@
+type functor_place =
+  | Written_at of { origin : Origin.t; start : int }
+  | Declared_in_instance of { index : int; inside : string list }
+
 type functor_ = {
   module_id : Module_id.t;
-  origin : Origin.t;
-  start : int;
+  place : functor_place;
   name : string;
   written_in : written_in;
 }
@@ -24,21 +27,32 @@ type step = { user : user; applies : functor_ }
 let functor_of_user = function
   | Body_of functor_ | Definition_of functor_ -> functor_
 
-let compare_functors a b =
-  match Module_id.compare a.module_id b.module_id with
-  | 0 -> (
+let compare_places a b =
+  match (a, b) with
+  | Written_at a, Written_at b -> (
       match Stdlib.compare a.origin b.origin with
       | 0 -> Int.compare a.start b.start
       | order -> order)
+  | Declared_in_instance a, Declared_in_instance b ->
+      Int.compare a.index b.index
+  | Written_at _, Declared_in_instance _ -> -1
+  | Declared_in_instance _, Written_at _ -> 1
+
+let compare_functors a b =
+  match Module_id.compare a.module_id b.module_id with
+  | 0 -> compare_places a.place b.place
   | order -> order
 
 let equal_functors a b = compare_functors a b = 0
 
-module Functor_map = Map.Make (struct
+module Ordered_functors = struct
   type t = functor_
 
   let compare = compare_functors
-end)
+end
+
+module Functor_map = Map.Make (Ordered_functors)
+module Functor_set = Set.Make (Ordered_functors)
 
 let compare_identities a b =
   match (a, b) with
@@ -94,8 +108,13 @@ let rec functors_around functor_ =
   | None -> []
   | Some around -> around :: functors_around around
 
+let own_path { place; name; _ } =
+  match place with
+  | Written_at _ -> [ name ]
+  | Declared_in_instance { inside; _ } -> inside @ [ name ]
+
 let path functor_ =
-  functor_ :: functors_around functor_ |> List.rev_map (fun { name; _ } -> name)
+  functor_ :: functors_around functor_ |> List.rev |> List.concat_map own_path
 
 let rec is_in_functor { functor_ = { written_in; _ }; arguments } =
   (match written_in with
@@ -157,7 +176,7 @@ let rec text ~file_name { functor_; arguments } =
     | Application around -> [ text ~file_name around ]
   in
   Format.asprintf "%s(%s)"
-    (String.concat "::" (around @ [ functor_.name ]))
+    (String.concat "::" (around @ own_path functor_))
     (List.map (argument_text ~file_name) arguments |> String.concat ", ")
 
 and argument_text ~file_name ({ inside; _ } as argument) =
@@ -206,7 +225,8 @@ let rec arguments_text { functor_; arguments } =
     match functor_.written_in with
     | File_top -> []
     | Body_of around -> [ String.concat "::" (path around) ]
-    | Application ({ functor_ = { name; _ }; _ } as around) ->
+    | Application ({ functor_; _ } as around) ->
+        let name = String.concat "::" (own_path functor_) in
         [ Format.asprintf "in %s\n%s" name (arguments_text around) ]
   in
   around @ List.map identity_text arguments |> String.concat "\n"

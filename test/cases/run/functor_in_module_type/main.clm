@@ -1,0 +1,30 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module c : sigs::Collections = coll;
+module x = c::sorted(int_ord);
+module y = c::again(int_ord);
+module direct = coll::sorted(int_ord);
+module from_lib = lib::c::sorted(int_ord);
+module picked = lib::pick(int_ord);
+module inner = lib::b::inner::sorted(int_ord);
+
+int main() {
+    // One functor gives one type, by whichever name it is applied.
+    y::Set* set = x::single(3);
+    int key = 4;
+    x::Pair pair = { &key, set };
+    if (y::only(&pair) != 4) return 1;
+
+    // Each application has variables of its own.
+    direct::single(1);
+    direct::single(1);
+    if (x::uses() != 1 || y::uses() != 0 || direct::uses() != 2) return 2;
+
+    from_lib::Set* other = picked::single(5);
+    from_lib::Pair other_pair = { &key, other };
+    if (from_lib::only(&other_pair) != 4 || from_lib::uses() != 0) return 3;
+    if (picked::uses() != 1 || inner::uses() != 0) return 4;
+    return lib::in_lib() - 4;
+}

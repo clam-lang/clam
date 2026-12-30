@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+module impl = #include "impl";
+module long_in = #include "long_in";
+module key = #include "key";
+module c : sigs::C = impl;
+module d : sigs::Ints = impl;
+module x = c::make(key, long_in);
+module y = d::make(key, long_in);
+module z : sigs::C<Id = long> = impl;

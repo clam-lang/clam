@@ -18,9 +18,19 @@ val to_functor :
     [functor_], from the outside. The first of [users] applies [functor_], and
     each one after it the functor of the one before. *)
 
-val note : Symbol.Application.step -> Source.Diagnostic.note
-(** [note step] says what the functor of [step] applies or is defined as, as
-    above. *)
+val notes : Symbol.Application.step list -> Source.Diagnostic.note list
+(** [notes steps] says for each of [steps] what its functor applies or is
+    defined as, as above. A step between two functors of one name is left out:
+
+    {v
+    // lib.clmi
+    module c : Collections;
+    // lib.clm
+    module c : Collections = coll;
+    v}
+
+    Here `lib::c::sorted` of the `.clmi` is defined as the one that the `.clm`
+    has for `lib::c::sorted`, and that one as `coll::sorted`. *)
 
 val text : Symbol.Application.functor_ -> string
 (** [text functor_] is its name with that of its file, `coll::sorted`. *)

@@ -1,0 +1,8 @@
+error: type is too large
+    ┌─ main.clm:5:16
+  5 │  module large = c::make(bytes);
+    │                 ^^^^^^^^^^^^^^ makes `bytes::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `make` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+    = note: `main::c::make` is defined as `coll::make`

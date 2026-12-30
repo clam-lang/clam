@@ -711,6 +711,75 @@ module outer(elem : Ord) {
     elem); -> coll.clm:2:14-2:18
     |}]
 
+let%expect_test "a functor that a module type declares" =
+  let files =
+    [
+      ( "main.clm",
+        {|module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module c : sigs::Collections = coll;
+module a = c::max(int_ord);
+
+int f(a::Held* h) { return a::max(1, 2); }
+|}
+      );
+      ( "sigs.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type MaxOf {
+    type Key;
+    type Held;
+    Key max(Key a, Key b);
+}
+module type Collections {
+    module max(elem : Ord) : MaxOf<Key = elem::Key>;
+}
+|}
+      );
+      ( "coll.clm",
+        {|module sigs = #include "sigs";
+module max(e : sigs::Ord) {
+    type Key = e::Key;
+    type Held = struct { int n; };
+    Key max(Key a, Key b) { return e::compare(a, b) > 0 ? a : b; }
+}
+|}
+      );
+      ( "int_ord.clm",
+        "type Key = int;\n\nint compare(int a, int b) { return a - b; }\n" );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "max(int_ord)";
+      place "main.clm" "Held*";
+      place "main.clm" "max(1";
+      place "sigs.clm" "elem::Key>";
+      place "sigs.clm" "Key>;";
+    ]
+  in
+  hover files places;
+  [%expect
+    {|
+    max(int_ord) -> module max(elem : Ord)
+    Held* -> type Held;
+    max(1 -> int max(int, int)
+    elem::Key> -> module elem
+    Key>; -> type Key;
+    |}];
+  definition files places;
+  [%expect
+    {|
+    max(int_ord) -> sigs.clm:11:12-11:15
+    Held* -> sigs.clm:7:10-7:14
+    max(1 -> sigs.clm:8:9-8:12
+    elem::Key> -> sigs.clm:11:16-11:20
+    Key>; -> sigs.clm:2:10-2:13
+    |}]
+
 let%expect_test "a functor that an interface declares" =
   let files =
     [

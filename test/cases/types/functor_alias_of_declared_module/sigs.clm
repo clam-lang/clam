@@ -1,0 +1,3 @@
+module type Any { type Key; }
+
+module type C { module make(elem : Any) : Any<Key = elem::Key>; }

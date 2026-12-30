@@ -7,13 +7,19 @@ type t = {
 }
 
 (* The instance called [name], and each module in it, which has no name of its
-   own here. *)
-let of_pairs file name at pairs =
+   own here. So have the parameters and the results of the functors in them. *)
+let rec of_pairs file name at pairs =
+  let of_functors pair =
+    Modules.paired_functors pair
+    |> List.concat_map (fun functors ->
+        Modules.pair_functor functors |> of_pairs file None at)
+  in
   pairs
-  |> List.map
-       (fun ({ path; declared = base; other = result } : Modules.paired) ->
+  |> List.concat_map
+       (fun
+         ({ path; declared = base; other = result } as pair : Modules.paired) ->
          let name = if List.is_empty path then name else None in
-         { file; name; made = { base; result; at } })
+         { file; name; made = { base; result; at } } :: of_functors pair)
 
 (* `s` and `s::order` for `module s : S = a;`, where `S` declares `order`. *)
 let with_modules_inside file name ({ base; result; at } : Modules.instantiated)
@@ -109,6 +115,20 @@ let rec declared_as instances symbol =
   | Some declared when not (Symbol.equal declared symbol) ->
       declared_as instances declared
   | Some _ | None -> symbol
+
+let rec functor_declared_as instances functor_ =
+  let in_base { made = { base; result; at = _ }; _ } =
+    Modules.paired_functors { path = []; declared = base; other = result }
+    |> List.find_map (fun ({ declared; other; _ } : Modules.paired_functor) ->
+        if Symbol.Application.equal_functors other.functor_ functor_ then
+          Some declared.functor_
+        else None)
+  in
+  match List.find_map in_base instances with
+  | Some declared when not (Symbol.Application.equal_functors declared functor_)
+    ->
+      functor_declared_as instances declared
+  | Some _ | None -> functor_
 
 let rec place_of instances module_ =
   let is_made id { made; _ } =

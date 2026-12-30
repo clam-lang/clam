@@ -204,7 +204,8 @@ val run :
     [applications] are the modules that applications in [own] make, by which one
     of the [applications] in [realized] each is. [body_of] gives the body of a
     functor as `Lower.functors` does, or [None] if its file has errors or is not
-    there. *)
+    there. It is not asked for a functor that is defined as another one, which
+    has no body. *)
 
 val together : Path.t -> Core.t list -> Core.t
 (** [together file instances] is all of [instances] as one module, for one C

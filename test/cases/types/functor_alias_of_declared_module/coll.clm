@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+module make(elem : sigs::Any) {
+    type Key = elem::Key;
+}
+module other(elem : sigs::Any) {
+    type Key = elem::Key;
+}

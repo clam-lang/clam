@@ -1,0 +1,14 @@
+module sigs = #include "sigs";
+module impl = #include "impl";
+module in = #include "in";
+module key = #include "key";
+module c : sigs::Ints = impl;
+module d : sigs::C<Id = int> = c;
+module x = c::make(key, in);
+module y = d::make(key, in);
+
+int main() {
+    int four = 4;
+    int one = 1;
+    return *x::choose(&four) - 4 + *y::choose(&one) - 3;
+}

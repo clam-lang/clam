@@ -1,0 +1,13 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module c = coll;
+module b = #include "both";
+module own = c::sorted(int_ord);
+module more = pick(int_ord);
+
+// In this file `c` is `coll`, with all that `coll` has.
+int in_lib() {
+    own::Set same = { 3 };
+    more::Set* other = &same;
+    return other.only + own::secret();
+}

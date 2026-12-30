@@ -1,0 +1,39 @@
+module sigs = #include "sigs";
+module same = #include "same";
+module int_key = #include "int_key";
+
+module type Bad {
+    module defined(elem : sigs::Any) : sigs::Any {
+        type Key = int;
+    }
+
+    module twice(elem : sigs::Any) : sigs::Any;
+    module twice(elem : sigs::Any) : sigs::Any;
+    module applied = same::keep(int_key);
+    module unknown(elem : NoSuch) : sigs::Any;
+    module unknown_result(elem : sigs::Any) : NoSuch;
+    module with_functor(elem : sigs::Same) : sigs::Any;
+    module makes_functor(elem : sigs::Any) : sigs::Same;
+}
+
+module type Uses {
+    module keep(elem : sigs::Any) : sigs::Any<Key = elem::Key>;
+    keep::Key* key();
+    module alias = keep;
+    module inside = keep::order;
+}
+
+module c : sigs::Same = same;
+module without_arguments = c::keep;
+module too_many = c::keep(int_key, int_key);
+module not_a_key = c::keep(c);
+
+int f(c::keep::Key key) { return 0; }
+
+module in_body(elem : sigs::Any) {
+    module d : sigs::Same = same;
+}
+
+module of_parameter(e : sigs::Same) {}
+
+module makes(elem : sigs::Any) : sigs::Same {}

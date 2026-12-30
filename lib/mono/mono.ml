@@ -64,6 +64,23 @@ type waiting = {
   applied_by : Symbol.Application.user list;
 }
 
+(* Each application has the structs and the imports that it needs, which others
+   can have too. *)
+let together file cores =
+  let all part = List.concat_map part cores in
+  let first _ a _ = Some a in
+  {
+    file;
+    adts =
+      List.fold ~init:Body_id.Map.empty
+        (fun adts (core : Core.t) -> Body_id.Map.union first adts core.adts)
+        cores;
+    imports = all (fun core -> core.imports) |> Real_core.once;
+    headers = all (fun core -> core.headers);
+    variables = all (fun core -> core.variables);
+    functions = all (fun core -> core.functions);
+  }
+
 (* Makes the code of [waiting], and of each application in the body of a functor
    that is made there:
 
@@ -80,8 +97,11 @@ type waiting = {
      a::again, b                                   a, a::keys
 
    This ends, as [Lookup.check_functors_end] has seen that no functor leads back to
-   itself. If that is wrong, a functor is in its own [applied_by] here. *)
-let rec make_all lookup ~body_of made = function
+   itself. If that is wrong, a functor is in its own [applied_by] here.
+
+   A functor that is defined as another one has [nothing] in its body but the
+   application of that. *)
+let rec make_all lookup ~body_of ~nothing made = function
   | [] -> List.rev made
   | { written; module_; applied_by } :: waiting ->
       let ({ functor_; _ } as application_id : Symbol.Application.t) =
@@ -93,12 +113,6 @@ let rec make_all lookup ~body_of made = function
       in
       if List.exists is_it applied_by then
         failwith "a functor that is applied in its own body";
-      let body =
-        match body_of functor_ with
-        | Some body -> body
-        | None -> raise (Lookup.Failed (Not_available functor_.module_id))
-      in
-      let instance = Instance.make lookup module_ body in
       let inside =
         Lookup.modules_in_body lookup module_
         |> List.map (fun module_ ->
@@ -109,7 +123,15 @@ let rec make_all lookup ~body_of made = function
                 Option.to_list module_.application.applied_by @ applied_by;
             })
       in
-      make_all lookup ~body_of
+      let body =
+        if Lookup.is_defined_as_another lookup functor_ then nothing
+        else
+          match body_of functor_ with
+          | Some body -> body
+          | None -> raise (Lookup.Failed (Not_available functor_.module_id))
+      in
+      let instance = Instance.make lookup module_ body in
+      make_all lookup ~body_of ~nothing
         ({ written; application_id; applied_by; instance } :: made)
         (inside @ waiting)
 
@@ -131,7 +153,7 @@ let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
               module_ = Lookup.made_module lookup written;
               applied_by = [];
             })
-        |> make_all lookup ~body_of [];
+        |> make_all lookup ~body_of ~nothing:(together program.file []) [];
       known_abstract_types =
         (fun instance_id ->
           Lookup.application lookup instance_id
@@ -140,20 +162,3 @@ let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
   with
   | monomorphised -> Ok monomorphised
   | exception Lookup.Failed error -> Error error
-
-(* Each application has the structs and the imports that it needs, which others
-   can have too. *)
-let together file cores =
-  let all part = List.concat_map part cores in
-  let first _ a _ = Some a in
-  {
-    file;
-    adts =
-      List.fold ~init:Body_id.Map.empty
-        (fun adts (core : Core.t) -> Body_id.Map.union first adts core.adts)
-        cores;
-    imports = all (fun core -> core.imports) |> Real_core.once;
-    headers = all (fun core -> core.headers);
-    variables = all (fun core -> core.variables);
-    functions = all (fun core -> core.functions);
-  }

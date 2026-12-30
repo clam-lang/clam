@@ -1,0 +1,14 @@
+module sigs = #include "sigs";
+
+module type Pointers {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module sorted(e : Pointers) {
+    type Key = e::Key;
+    type Set = int;
+    type Pair = struct { Key* first; Set* second; };
+    int size = 0;
+    Set* single(Key key) { return &size; }
+}

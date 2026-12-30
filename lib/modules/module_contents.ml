@@ -126,14 +126,14 @@ let written_definition decl m =
   | None ->
       None
 
-let parameter m ~around syntax =
+let parameter m ~seen syntax =
   match written_at (span syntax) m with
   | Some (Parameter { before; base; result }, at) ->
       Some
         {
           syntax;
           module_type = { base; result; at };
-          seen = within ~around before;
+          seen = within ~around:seen before;
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
@@ -149,7 +149,7 @@ let functor_parts decl =
   | Some (Module_with_body _ | Module_bound _ | Module_declared) | None ->
       failwith "a functor that is not declared as one"
 
-let written_functor decl ~around:seen m =
+let written_functor decl ~seen m =
   match written_at (span decl) m with
   | Some
       ( Functor_header { functor_id; parameters; contents; ascription; defines },
@@ -164,7 +164,7 @@ let written_functor decl ~around:seen m =
           syntax = decl;
           functor_id;
           owner = Functor { functor_ = functor_id; path = [] };
-          parameters = List.filter_map (parameter m ~around:seen) params;
+          parameters = List.filter_map (parameter m ~seen) params;
           ascription;
           seen_by_ascription = around;
           body =
@@ -180,21 +180,45 @@ let written_functor decl ~around:seen m =
   | None ->
       None
 
-let written_functors decls m =
-  let rec written around = function
-    | Decl_module decl ->
-        written_functor decl ~around m
-        |> Option.fold ~none:[] ~some:(fun functor_ ->
-            functor_ :: inside functor_)
-    | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
-    | Decl_attr _ | Decl_using _ | Decl_module_type _ | Decl_error _ ->
-        []
-  and inside { body; _ } =
-    body
-    |> Option.fold ~none:[] ~some:(fun ({ names; decls } : functor_body) ->
-        List.concat_map (written names) decls)
+let rec functors_in ~seen decls m =
+  let in_module_type ~seen = function
+    | Some (Mt_body node) ->
+        written_body node m
+        |> Option.fold ~none:[] ~some:(fun contents ->
+            functors_in
+              ~seen:(within ~around:seen contents)
+              (Mt_body.decls node) m)
+    | Some (Mt_path _ | Mt_with _ | Mt_error _) | None -> []
   in
-  List.concat_map (written m) decls
+  let in_parameter ({ syntax; seen; _ } : parameter) =
+    in_module_type ~seen (Functor_param.module_type syntax)
+  in
+  let in_body ({ names; decls } : functor_body) =
+    functors_in ~seen:names decls m
+  in
+  let in_module decl =
+    let ascription =
+      Module_decl.ascription decl
+      |> Option.and_then Module_ascription.module_type
+    in
+    match written_functor decl ~seen m with
+    | None -> in_module_type ~seen ascription
+    | Some ({ parameters; seen_by_ascription; body; _ } as functor_) ->
+        (functor_ :: List.concat_map in_parameter parameters)
+        @ in_module_type ~seen:seen_by_ascription ascription
+        @ Option.fold ~none:[] ~some:in_body body
+  in
+  List.concat_map
+    (function
+      | Decl_module decl -> in_module decl
+      | Decl_module_type decl ->
+          in_module_type ~seen (Module_type_decl.module_type decl)
+      | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
+      | Decl_macro _ | Decl_attr _ | Decl_using _ | Decl_error _ ->
+          [])
+    decls
+
+let written_functors decls m = functors_in ~seen:m decls m
 
 let entities m =
   Names.bindings m.entities
@@ -244,6 +268,30 @@ let pair_module_types pairs =
   |> List.concat_map (fun pair ->
       Names.bindings pair.declared.module_types
       |> List.filter_map (fun (name, wanted) -> module_type_of pair name wanted))
+
+let paired_functors ({ path; declared; other } : paired) =
+  String.Set.elements declared.undefined_modules
+  |> List.filter_map (fun name ->
+      match (find_module name declared, find_module name other) with
+      | Some (Known (Functor declared)), Some (Known (Functor other)) ->
+          Some ({ path = path @ [ name ]; declared; other } : paired_functor)
+      | _ -> None)
+
+let parameter_name module_ =
+  match owner module_ with
+  | Parameter path -> String.concat "::" path
+  | File | Module _ | Module_type | Functor _ | Application _ ->
+      failwith "a parameter that is not one"
+
+let pair_functor ({ path; declared; other } : paired_functor) =
+  let pair_parameter declared other =
+    match (declared, other) with
+    | Module_of { result = declared; _ }, Module_of { result = other; _ } ->
+        nested_pairs (path @ [ parameter_name declared ]) declared other
+    | Reported, _ | _, Reported -> []
+  in
+  List.concat (List.map2 pair_parameter declared.takes other.takes)
+  @ nested_pairs path declared.makes other.makes
 
 (* The modules that the body of a functor makes, with a module type or by an
    application, each with the one that an application of the functor has for it.

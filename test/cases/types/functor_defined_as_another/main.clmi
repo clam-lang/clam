@@ -4,6 +4,7 @@ module a_module(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
 module missing(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
 module two(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
 module less(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module more(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
 module other_parameter(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
 module kinds(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
 module types(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;

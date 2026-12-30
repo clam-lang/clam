@@ -1,0 +1,3 @@
+module shared = #include "shared";
+module of_keys = shared::c::order;
+type T = int;

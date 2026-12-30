@@ -94,7 +94,7 @@ Something can also go wrong outside the language, such as a file that cannot be 
 | a type in a declaration at the top level | `shape::Point` | `Modules.lookup`, or `Modules.lookup_tag` for a tag of C |
 | a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
 
-In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`. A functor is a subject of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second.
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`. A functor is a subject of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
 `Declarations` exists because a `Modules.t` has no positions. It goes through the syntax of a file and finds where the name of each symbol is.
 

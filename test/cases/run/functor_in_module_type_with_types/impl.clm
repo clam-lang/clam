@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+type Id = int;
+
+module type In { int* get(); }
+
+module make(e : sigs::Any<Key = int>, i : In) {
+    int* choose(int* key) { return *key > 3 ? key : i::get(); }
+}

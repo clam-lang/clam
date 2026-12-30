@@ -1,0 +1,23 @@
+module sigs = #include "sigs";
+
+module sorted(e : sigs::Ord) {
+    type Key = e::Key;
+    type Set = struct { int only; };
+    type Pair = struct { Key* first; Set* second; };
+    int count = 0;
+    Set current = { 0 };
+
+    Set* single(Key key) {
+        count = count + 1;
+        current = { e::compare(key, key) + count };
+        return &current;
+    }
+
+    Key only(Pair* pair) { return *pair.first; }
+
+    int uses() { return count; }
+
+    int secret() { return 1; }
+}
+
+module again = sorted;

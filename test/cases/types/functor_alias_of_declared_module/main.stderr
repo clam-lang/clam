@@ -1,0 +1,4 @@
+error: functor `p` is not the one in the module type
+    ┌─ main.clm:3:12
+  3 │  module d = #include "bad";
+    │             ^^^^^^^^^^^^^^ has another one

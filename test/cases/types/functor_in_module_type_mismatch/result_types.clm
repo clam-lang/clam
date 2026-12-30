@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+
+module sorted(e : sigs::Ord) {
+    type Key = e::Key*;
+    type Set = int;
+    type Pair = struct { Key* first; Set* other; };
+    long size = 0;
+    Set* single(e::Key key) { return nullptr; }
+}
