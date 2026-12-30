@@ -23,6 +23,7 @@ let written_as_c_string : Diagnostic.note =
   Help "write a C string as `c\"...\"`"
 
 let use_nullptr : Diagnostic.note = Help "write the null pointer as `nullptr`"
+let only_optional_is_null : Diagnostic.note = Note "only a `T*?` can be null"
 
 let may_be_null : Diagnostic.note =
   Help "check it first, as in `if (p)`, or use `p!` if it is never null"
@@ -80,12 +81,14 @@ let is_char : Ty.t -> bool = function
   | Integer (Plain_char _) -> true
   | _ -> false
 
-let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
-    =
+let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) ~is_null_constant :
+    Diagnostic.note list =
   match (expected, found.ty) with
   | (Integer _ | Floating _ | Bool), Enum _ -> [ written_as expected ]
   | Enum _, Integer _ -> [ written_to_enum expected ]
-  | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
+  | Pointer _, Integer _ when is_null_constant ->
+      [ use_nullptr; only_optional_is_null ]
+  | Optional _, Integer _ when is_null_constant -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
   | ( (Pointer { pointee; _ } | Optional (Pointer { pointee; _ })),
       Slice { element; _ } )
@@ -97,7 +100,7 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
       |> List.map (fun qualifier ->
           Diagnostic.Note
             (Format.asprintf "a conversion cannot remove `%s`" qualifier))
-  | Pointer _, Nullptr -> [ Note "only a `T*?` can be null" ]
+  | Pointer _, Nullptr -> [ only_optional_is_null ]
   | Struct a, Struct b
     when Option.is_none (Ty.Body_id.name a)
          && Option.is_none (Ty.Body_id.name b) ->
@@ -112,19 +115,22 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
       _ ) ->
       []
 
-let mismatch span ~expected ~found =
+let mismatch span ~expected ~found ~is_null_constant =
   let expected_text, found_text =
     Ty.distinguishing_texts (Ty.mutable_ expected) found
   in
   Diagnostic.error span
     ~label:
       (Format.asprintf "expected `%s`, found `%s`" expected_text found_text)
-    ~notes:(conversion_note ~expected ~found)
+    ~notes:(conversion_note ~expected ~found ~is_null_constant)
     "mismatched types"
 
-let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) : Diagnostic.note list =
+let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) ~has_null_constant :
+    Diagnostic.note list =
   match (lhs.ty, rhs.ty) with
-  | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
+  | (Pointer _, Integer _ | Integer _, Pointer _) when has_null_constant ->
+      [ use_nullptr; only_optional_is_null ]
+  | (Optional _, Integer _ | Integer _, Optional _) when has_null_constant ->
       [ use_nullptr ]
   | Enum { underlying; _ }, Integer _ | Integer _, Enum { underlying; _ } ->
       [ through_integer underlying ]
@@ -135,10 +141,10 @@ let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) : Diagnostic.note list =
       _ ) ->
       []
 
-let operands_differ span ~operator ~lhs ~rhs =
+let operands_differ span ~operator ~lhs ~rhs ~has_null_constant =
   let lhs_text, rhs_text = Ty.distinguishing_texts lhs rhs in
   Diagnostic.error span ~label:"the operands have different types"
-    ~notes:(operands_note ~lhs ~rhs)
+    ~notes:(operands_note ~lhs ~rhs ~has_null_constant)
     (Format.asprintf "cannot apply `%s` to `%s` and `%s`" operator lhs_text
        rhs_text)
 

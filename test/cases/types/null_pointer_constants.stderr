@@ -1,0 +1,141 @@
+error: mismatched types
+    ┌─ null_pointer_constants.clm:6:9
+  6 │      q = 0;
+    │          ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:7:9
+  7 │      q = 0L;
+    │          ^^ expected `int*?`, found `long`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:8:9
+  8 │      q = 1 - 1;
+    │          ^^^^^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: cannot apply `==` to `int*?` and `int`
+    ┌─ null_pointer_constants.clm:9:5
+  9 │      q == 0;
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+error: cannot apply `!=` to `int` and `int*?`
+    ┌─ null_pointer_constants.clm:10:5
+ 10 │      0 != q;
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+error: cannot apply `?:` to `int*?` and `int`
+    ┌─ null_pointer_constants.clm:11:5
+ 11 │      b ? q : 0;
+    │      ^^^^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:14:9
+ 14 │      p = 0;
+    │          ^ expected `int*`, found `int`
+    = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
+error: cannot apply `==` to `int*` and `int`
+    ┌─ null_pointer_constants.clm:15:5
+ 15 │      p == 0;
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
+error: cannot apply `!=` to `int` and `int*`
+    ┌─ null_pointer_constants.clm:16:5
+ 16 │      0 != p;
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
+error: mismatched types
+    ┌─ null_pointer_constants.clm:23:31
+ 23 │  int*? taken(int*? p) { return 0; }
+    │                                ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:26:9
+ 26 │      q = 0x0;
+    │          ^^^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:27:9
+ 27 │      q = '\0';
+    │          ^^^^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:28:9
+ 28 │      q = (int)0;
+    │          ^^^^^^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:29:9
+ 29 │      q = -0;
+    │          ^^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:30:11
+ 30 │      taken(0);
+    │            ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:31:23
+ 31 │      Holder holder = { 0, .q = 0 };
+    │                        ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:31:31
+ 31 │      Holder holder = { 0, .q = 0 };
+    │                                ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:32:28
+ 32 │      void(int)*? function = 0;
+    │                             ^ expected `void(int)*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:37:9
+ 37 │      q = zero;
+    │          ^^^^ expected `int*?`, found `int`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:38:9
+ 38 │      q = SAD;
+    │          ^^^ expected `int*?`, found `Mood`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:39:9
+ 39 │      q = 0.0;
+    │          ^^^ expected `int*?`, found `double`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:40:9
+ 40 │      q = false;
+    │          ^^^^^ expected `int*?`, found `bool`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:44:9
+ 44 │      p = one();
+    │          ^^^^^ expected `int*`, found `int`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:45:9
+ 45 │      q = one();
+    │          ^^^^^ expected `int*?`, found `int`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:46:9
+ 46 │      q = n;
+    │          ^ expected `int*?`, found `int`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:47:9
+ 47 │      q = byte;
+    │          ^^^^ expected `int*?`, found `unsigned char`
+error: mismatched types
+    ┌─ null_pointer_constants.clm:48:9
+ 48 │      q = 1;
+    │          ^ expected `int*?`, found `int`
+error: cannot apply `==` to `int*` and `int`
+    ┌─ null_pointer_constants.clm:49:5
+ 49 │      p == n;
+    │      ^^^^^^ the operands have different types
+error: cannot apply `!=` to `int` and `int*?`
+    ┌─ null_pointer_constants.clm:50:5
+ 50 │      n != q;
+    │      ^^^^^^ the operands have different types
+error: cannot apply `?:` to `int*?` and `int`
+    ┌─ null_pointer_constants.clm:51:5
+ 51 │      b ? q : n;
+    │      ^^^^^^^^^ the operands have different types

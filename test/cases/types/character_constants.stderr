@@ -54,22 +54,18 @@ error: mismatched types
     ┌─ character_constants.clm:15:19
  15 │  int* plain_type = 'a';
     │                    ^^^ expected `int*`, found `int`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ character_constants.clm:16:18
  16 │  int* utf8_type = u8'a';
     │                   ^^^^^ expected `int*`, found `unsigned char`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ character_constants.clm:17:19
  17 │  int* utf16_type = u'a';
     │                    ^^^^ expected `int*`, found `unsigned short`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ character_constants.clm:18:19
  18 │  int* utf32_type = U'a';
     │                    ^^^^ expected `int*`, found `unsigned int`
-    = help: write the null pointer as `nullptr`
 error: constant does not fit in `unsigned char`
     ┌─ character_constants.clm:20:20
  20 │  char8_t narrowed = u'Ā';

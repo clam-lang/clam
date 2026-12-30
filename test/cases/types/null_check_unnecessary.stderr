@@ -74,3 +74,4 @@ error: cannot apply `==` to `int*` and `int`
  30 │      if (p == 0) return;
     │          ^^^^^^ the operands have different types
     = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null

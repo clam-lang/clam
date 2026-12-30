@@ -51,9 +51,14 @@ module Diagnostic = Source.Diagnostic
 
 (** {1 Types that do not agree} *)
 
-val mismatch : Source.Span.t -> expected:Ty.t -> found:Ty.slot -> Diagnostic.t
-(** [mismatch span ~expected ~found] is for a value of another type than the one
-    required:
+val mismatch :
+  Source.Span.t ->
+  expected:Ty.t ->
+  found:Ty.slot ->
+  is_null_constant:bool ->
+  Diagnostic.t
+(** [mismatch span ~expected ~found ~is_null_constant] is for a value of another
+    type than the one required:
 
     {v
     int* r = maybe;
@@ -64,12 +69,21 @@ val mismatch : Source.Span.t -> expected:Ty.t -> found:Ty.slot -> Diagnostic.t
     The label is ``expected `int*`, found `int*?` ``. A name that is of two
     types here is shown with its module, as [Ty.distinguishing_texts] does.
     Notes say what the reader can do, such as to check a pointer that may be
-    null, or which qualifier a conversion would remove. *)
+    null, or which qualifier a conversion would remove.
+
+    [is_null_constant] is what {!Constant.is_null_constant} says of the value,
+    and only then is there a help to write `nullptr`: for `maybe = 0;`, and not
+    for `maybe = n;`. *)
 
 val operands_differ :
-  Source.Span.t -> operator:string -> lhs:Ty.slot -> rhs:Ty.slot -> Diagnostic.t
-(** [operands_differ span ~operator ~lhs ~rhs] is for two operands that no
-    conversion gives one type:
+  Source.Span.t ->
+  operator:string ->
+  lhs:Ty.slot ->
+  rhs:Ty.slot ->
+  has_null_constant:bool ->
+  Diagnostic.t
+(** [operands_differ span ~operator ~lhs ~rhs ~has_null_constant] is for two
+    operands that no conversion gives one type:
 
     {v
     color == 1;
@@ -77,7 +91,9 @@ val operands_differ :
     error: cannot apply `==` to `Color` and `int`
     v}
 
-    It is also for the two branches of a `?:`, with ["?:"] as the operator. *)
+    It is also for the two branches of a `?:`, with ["?:"] as the operator.
+    [has_null_constant] is whether one of the two is a null pointer constant in
+    C, as in `maybe == 0`, which gets a help to write `nullptr`. *)
 
 val no_arithmetic : Source.Span.t -> Ty.t -> Diagnostic.t
 (** [no_arithmetic span ty] is for an operand that is not a number:

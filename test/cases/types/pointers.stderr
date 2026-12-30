@@ -13,6 +13,7 @@ error: mismatched types
   6 │      p = 0;
     │          ^ expected `int*`, found `int`
     = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
 error: mismatched types
     ┌─ pointers.clm:7:9
   7 │      q = 0;
@@ -122,6 +123,7 @@ error: cannot apply `==` to `int*` and `int`
  41 │      p == 0;
     │      ^^^^^^ the operands have different types
     = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
 error: cannot apply `!=` to `int*?` and `int`
     ┌─ pointers.clm:42:5
  42 │      q != 0;
@@ -135,7 +137,6 @@ error: cannot apply `==` to `int*` and `int`
     ┌─ pointers.clm:44:5
  44 │      p == n;
     │      ^^^^^^ the operands have different types
-    = help: write the null pointer as `nullptr`
 error: cannot apply `?:` to `int*` and `bool*`
     ┌─ pointers.clm:46:5
  46 │      n ? p : b;

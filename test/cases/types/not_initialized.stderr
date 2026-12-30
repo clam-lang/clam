@@ -34,7 +34,6 @@ error: mismatched types
     ┌─ not_initialized.clm:17:22
  17 │      P r = { 1, true, 2, 3 };
     │                       ^ expected `int*?`, found `int`
-    = help: write the null pointer as `nullptr`
 error: too many values for `P`
     ┌─ not_initialized.clm:17:25
  17 │      P r = { 1, true, 2, 3 };

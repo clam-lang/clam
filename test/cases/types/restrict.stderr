@@ -113,7 +113,6 @@ error: mismatched types
     ┌─ restrict.clm:42:14
  42 │      all[0] = 1;
     │               ^ expected `int*`, found `int`
-    = help: write the null pointer as `nullptr`
 error: type `int` cannot be `restrict`
     ┌─ restrict.clm:44:25
  44 │      restrict auto one = 1;
@@ -138,7 +137,6 @@ error: mismatched types
     ┌─ restrict.clm:51:15
  51 │      pointer = 1;
     │                ^ expected `int*`, found `int`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ restrict.clm:52:15
  52 │      take_deep(&pointer);

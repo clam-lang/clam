@@ -47,7 +47,6 @@ error: mismatched types
     ┌─ integer_mistakes.clm:40:9
  40 │      p = byte;
     │          ^^^^ expected `int*`, found `unsigned char`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ integer_mistakes.clm:48:21
  48 │      size_t* wrong = &l;

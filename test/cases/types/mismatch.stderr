@@ -18,12 +18,12 @@ error: mismatched types
     ┌─ mismatch.clm:10:9
  10 │      r = n;
     │          ^ expected `int*`, found `int`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ mismatch.clm:11:9
  11 │      r = 0;
     │          ^ expected `int*`, found `int`
     = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
 error: mismatched types
     ┌─ mismatch.clm:12:9
  12 │      s = d;
@@ -89,7 +89,6 @@ error: cannot apply `==` to `int` and `int*`
     ┌─ mismatch.clm:26:9
  26 │      if (n == r) {}
     │          ^^^^^^ the operands have different types
-    = help: write the null pointer as `nullptr`
 error: cannot apply `<` to `int` and `Color`
     ┌─ mismatch.clm:27:9
  27 │      if (n < c) {}

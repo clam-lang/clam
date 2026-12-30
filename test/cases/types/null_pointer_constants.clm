@@ -1,0 +1,52 @@
+// The help to write `nullptr` is for what C takes for a null pointer: an integer
+// constant that is zero.
+int one() { return 1; }
+
+void constants(int* p, int*? q, bool b) {
+    q = 0;
+    q = 0L;
+    q = 1 - 1;
+    q == 0;
+    0 != q;
+    b ? q : 0;
+
+    // `nullptr` alone is not enough here.
+    p = 0;
+    p == 0;
+    0 != p;
+}
+
+type Mood = enum { SAD, GLAD };
+type Holder = struct { int*? p; int*? q; };
+const int zero = 0;
+
+int*? taken(int*? p) { return 0; }
+
+void written_in_other_ways(int*? q) {
+    q = 0x0;
+    q = '\0';
+    q = (int)0;
+    q = -0;
+    taken(0);
+    Holder holder = { 0, .q = 0 };
+    void(int)*? function = 0;
+}
+
+// These are zero, but no null pointer constants.
+void other_zeros(int*? q) {
+    q = zero;
+    q = SAD;
+    q = 0.0;
+    q = false;
+}
+
+void others(int* p, int*? q, bool b, int n, unsigned char byte) {
+    p = one();
+    q = one();
+    q = n;
+    q = byte;
+    q = 1;
+    p == n;
+    n != q;
+    b ? q : n;
+}
