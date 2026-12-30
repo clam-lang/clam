@@ -1,0 +1,57 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module lib = #include "lib";
+
+module keys {
+    type Key = int;
+
+    module rows {
+        type Key = int[2];
+    }
+}
+
+module local : sigs::Maker {
+    module make(e : sigs::Any) {
+        type Key = e::Key;
+        type Cell = struct { int n; };
+        type Call = Key*(Cell*)*;
+
+        Cell*? none() { return nullptr; }
+
+        int size(Cell* cell) { return cell.n + 100; }
+    }
+}
+
+module by_tools = lib::apply(lib::tools, keys);
+module by_local = lib::apply(local, keys::rows);
+module again = lib::apply(lib::tools, keys);
+module direct = lib::tools::make(keys::rows);
+
+extern void right(
+    by_tools::made::Cell* cell,
+    by_tools::made::Call* call,
+    by_local::made::Cell* local,
+    by_local::made::Call* local_call
+);
+extern void right_pointers(
+    direct::Call* call,
+    lib::Total* total,
+    lib::tools::Hidden* hidden
+);
+
+lib::Total* first() { return lib::total(); }
+
+int main() {
+    by_tools::made::Cell*? none = again::made::none();
+    auto hidden = lib::tools::hidden();
+    c::printf(
+        c"%d %d %d %d %d\n",
+        by_tools::count(),
+        again::count(),
+        by_local::count(),
+        none == nullptr ? 1 : 0,
+        (first() == lib::total() ? 1 : 0)
+            + (hidden == lib::tools::hidden() ? 1 : 0)
+    );
+    return 0;
+}

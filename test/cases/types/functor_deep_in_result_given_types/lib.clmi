@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module outer(elem : sigs::Any) : {
+    module helper : { int one(); };
+    module make(other : sigs::Any) : sigs::CellOf<Key = other::Key>;
+    module nested : { module tools : sigs::Maker; };
+};

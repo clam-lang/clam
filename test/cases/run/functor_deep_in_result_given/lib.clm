@@ -1,0 +1,30 @@
+module outer(e : sigs::Any) {
+    module helper {
+        type Pair = struct { e::Key*? first; int n; };
+
+        int calls = 0;
+
+        int one() {
+            calls++;
+            return calls;
+        }
+    }
+
+    module make(f : sigs::Any) {
+        type Key = f::Key;
+        type Cell = struct { helper::Pair pair; Key*? key; };
+
+        int size(Cell*? cell) { return helper::one() + 10; }
+    }
+
+    module nested {
+        module tools {
+            module make(g : sigs::Any) {
+                type Key = g::Key;
+                type Cell = struct { e::Key*? outer; g::Key*? inner; };
+
+                int size(Cell*? cell) { return helper::one() + 100; }
+            }
+        }
+    }
+}

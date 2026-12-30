@@ -1,0 +1,32 @@
+module tools {
+    module make(e : sigs::Any) {
+        type Key = e::Key;
+        type Cell = struct { Key*? key; int n; };
+        type Call = void(Key)*;
+
+        Cell*? none() { return nullptr; }
+
+        int size(Cell* cell) { return cell.n; }
+    }
+
+    type Hidden = int[2];
+
+    Hidden kept = { 1, 2 };
+
+    Hidden* hidden() { return &kept; }
+}
+
+module apply(m : sigs::Maker, e : sigs::Any) {
+    module made = m::make(e);
+
+    int calls = 0;
+
+    int count() {
+        calls++;
+        return calls + (made::none() == nullptr ? 10 : 0);
+    }
+}
+
+type Total = tools::Hidden;
+
+Total* total() { return tools::hidden(); }

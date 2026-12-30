@@ -1,0 +1,11 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Call;
+    Cell*? none();
+    int size(Cell* cell);
+}
+
+module type Maker { module make(elem : Any) : CellOf<Key = elem::Key>; }

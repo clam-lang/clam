@@ -1,0 +1,31 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell*? none();
+}
+
+module type Maker { module make(elem : Any) : CellOf<Key = elem::Key>; }
+
+module big {
+    type Key = struct { char[1000000000] all; };
+}
+
+module tools {
+    module make(e : Any) {
+        type Key = e::Key;
+        type Cell = struct { Key[2000000000] keys; };
+        Cell*? none() { return nullptr; }
+    }
+}
+
+module sealed : Maker = tools;
+
+module user(m : Maker, e : Any) {
+    module r = m::make(e);
+}
+
+module a = user(sealed, big);
+
+int main() { return a::r::none() == nullptr ? 0 : 1; }

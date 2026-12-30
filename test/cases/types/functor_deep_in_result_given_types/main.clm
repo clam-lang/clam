@@ -1,0 +1,30 @@
+module sigs = #include "sigs";
+module lib = #include "lib";
+
+module keys {
+    module ints {
+        type Key = int;
+    }
+
+    module longs {
+        type Key = long;
+    }
+}
+
+module top(m : sigs::Maker, e : sigs::Any) {
+    module inner {
+        module made = m::make(e);
+    }
+}
+
+module o = lib::outer(keys::ints);
+module p = lib::outer(keys::longs);
+module through = top(o::nested::tools, keys::longs);
+module other = top(p::nested::tools, keys::longs);
+module direct = o::make(keys::longs);
+
+through::inner::made::Cell*? mixed(other::inner::made::Cell*? cell) {
+    return cell;
+}
+direct::Cell*? also(through::inner::made::Cell*? cell) { return cell; }
+int hidden() { return o::helper::calls; }

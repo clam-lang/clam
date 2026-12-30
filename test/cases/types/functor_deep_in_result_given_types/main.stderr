@@ -1,0 +1,12 @@
+error: mismatched types
+    ┌─ main.clm:27:12
+ 27 │      return cell;
+    │             ^^^^ expected `lib::outer(main::keys::ints)::nested::tools::make(main::keys::longs)::Cell*?`, found `lib::outer(main::keys::longs)::nested::tools::make(main::keys::longs)::Cell*?`
+error: mismatched types
+    ┌─ main.clm:29:65
+ 29 │  direct::Cell*? also(through::inner::made::Cell*? cell) { return cell; }
+    │                                                                  ^^^^ expected `lib::outer(main::keys::ints)::make(main::keys::longs)::Cell*?`, found `lib::outer(main::keys::ints)::nested::tools::make(main::keys::longs)::Cell*?`
+error: cannot find `calls` in module `helper`
+    ┌─ main.clm:30:34
+ 30 │  int hidden() { return o::helper::calls; }
+    │                                   ^^^^^ not found in `helper`

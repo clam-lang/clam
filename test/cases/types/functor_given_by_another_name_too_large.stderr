@@ -1,0 +1,10 @@
+error: type is too large
+    ┌─ functor_given_by_another_name_too_large.clm:29:12
+ 29 │  module a = user(sealed, big);
+    │             ^^^^^^^^^^^^^^^^^ makes `functor_given_by_another_name_too_large::big::Key[2000000000]`, which has too many elements
+    = note: an element has 1000000000 bytes
+    = note: only the code of `tools::make` has this type
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+    = note: `functor_given_by_another_name_too_large::user` applies `functor_given_by_another_name_too_large::m::make`
+    = note: `functor_given_by_another_name_too_large::m::make` is defined as `functor_given_by_another_name_too_large::sealed::make`
+    = note: `functor_given_by_another_name_too_large::sealed::make` is defined as `functor_given_by_another_name_too_large::tools::make`

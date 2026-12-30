@@ -1,0 +1,26 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell*? none();
+}
+
+module type Maker { module make(elem : Any) : CellOf<Key = elem::Key>; }
+
+module ints {
+    type Key = int;
+}
+
+module tools : Maker {
+    module make(e : Any) {
+        type Key = e::Key;
+        type Cell = struct { int n; };
+        Cell*? none() { return nullptr; }
+        int extra() { return 1; }
+    }
+}
+
+module a = tools::make(ints);
+
+int main() { return a::extra(); }

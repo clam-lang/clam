@@ -1,0 +1,4 @@
+error: cannot find `extra` in module `a`
+    ┌─ functor_in_written_module_hides.clm:26:24
+ 26 │  int main() { return a::extra(); }
+    │                         ^^^^^ not found in `a`
