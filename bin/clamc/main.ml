@@ -25,6 +25,10 @@ let fail message =
   Format.eprintf "clamc: %s@." message;
   failed
 
+(* Runs [f], which writes the output, and gives the exit status. *)
+let writing f =
+  match f () with () -> 0 | exception Sys_error message -> fail message
+
 (* Whose errors are printed. *)
 type reported =
   | Every_file
@@ -48,6 +52,8 @@ let remove path = if Fs.exists path then Fs.remove path
      a failure             the message    is removed               2
      errors                all of them    is removed               2
      an output             nothing        gets the warnings        0
+     an output that        the message    gets the warnings        2
+       can't be written
 
    [others] gives more files with warnings, which are shown whatever [reported]
    is. With no file [warnings], they are printed also when there is an output. The
@@ -69,11 +75,11 @@ let finish ?warnings ?(others = fun _ -> []) reported path ~f result =
           without_result ()
       | Some output ->
           let found = found @ others output in
+          writing @@ fun () ->
           (match warnings with
           | None -> print found
           | Some path -> Warnings_file.write path (List.concat_map render found));
-          f output;
-          0)
+          f output)
 
 (* A path in a makefile, as a C compiler writes one: `my\ file.clm`. *)
 let escape path =
@@ -181,8 +187,7 @@ let write_shared output shared =
   let text =
     match shared with Runtime -> Driver.runtime | Header -> Driver.header
   in
-  write_output output text;
-  0
+  writing (fun () -> write_output output text)
 
 (* How far a file is taken. *)
 type action = Parse | Resolve | Check | Compile

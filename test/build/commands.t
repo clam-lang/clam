@@ -165,3 +165,28 @@ first line to be read:
   > while read -r line; do echo "$line"; touch seen; done
   first
   second
+
+A file that `clamc` can't write is an error, also the second one of a module that
+applies a functor:
+
+  $ echo 'int f() { return 1; }' > one.clm
+  $ clamc one.clm -o missing/one.c
+  clamc: missing/one.c: No such file or directory
+  [2]
+  $ clamc --runtime -o missing/runtime.c
+  clamc: missing/runtime.c: No such file or directory
+  [2]
+  $ cat > applies.clm <<END
+  > module one = #include "one";
+  > module type One {
+  >     int f();
+  > }
+  > module twice(it : One) {
+  >     int g() { return 2 * it::f(); }
+  > }
+  > module a = twice(one);
+  > END
+  $ mkdir applies.functors.c
+  $ clamc applies.clm -o applies.c
+  clamc: applies.functors.c: Is a directory
+  [2]
