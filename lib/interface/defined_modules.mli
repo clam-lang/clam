@@ -51,6 +51,10 @@ val arguments : t -> Symbol.Application.argument Symbol.Instance_id.Map.t
 (** [arguments t] is what each declared module is as the argument of a functor:
     `shape` for `s`. *)
 
+val argument : t -> Symbol.Application.argument -> Symbol.Application.argument
+(** [argument t written] is the module that defines [written], if that is a
+    declared module, and [written] if it is not. *)
+
 val application : t -> Symbol.Application.t -> Symbol.Application.t
 (** [application t written] is [written] with the modules that define its
     arguments in their place. *)

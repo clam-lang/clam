@@ -143,6 +143,8 @@ type instance = {
           inherits from the interface: each parameter there with the one of the
           body. *)
   parameters : parameters;
+  application : Symbol.Application.t option;
+      (** the one that makes it, for a module that a functor makes *)
   outer : outer option;
   inherited_by : Modules.paired list option;
       (** for what the body of a functor inherits from its module type: that
@@ -278,6 +280,10 @@ let rec type_of types ~cyclic symbol =
       set types symbol (Defined slot);
       slot
   | Some Being_defined -> cyclic symbol
+  | None when Option.is_some (Symbol.application symbol) ->
+      (* No file names the application: see [Defined_functors.in_application]. *)
+      set types symbol (Waiting (Given (Ty.mutable_ (Abstract symbol))));
+      type_of types ~cyclic symbol
   | None -> failwith "a type with no definition"
 
 (* What the struct or enum [id] of a parameter is in the argument. With
@@ -427,6 +433,7 @@ and substitution types ~cyclic
        around;
        arguments;
        parameters;
+       application;
        outer;
        inherited_by;
        same_bodies;
@@ -449,7 +456,14 @@ and substitution types ~cyclic
         with
         | Some argument, _ -> of_argument argument
         | None, Some made -> type_of types ~cyclic made
-        | None, None -> Ty.mutable_ (Abstract symbol))
+        | None, None -> (
+            match
+              ( Symbol.application symbol,
+                in_application types ~cyclic application )
+            with
+            | Some _, Some ({ abstract; _ } : Ty.substitution) ->
+                abstract symbol
+            | None, _ | _, None -> Ty.mutable_ (Abstract symbol)))
   in
   let own_instance id =
     match
@@ -470,7 +484,13 @@ and substitution types ~cyclic
         with
         | Some argument, _ -> argument
         | None, Some made -> made
-        | None, None -> (real types ~cyclic).body id)
+        | None, None -> (
+            match
+              ( Symbol.Body_id.application id,
+                in_application types ~cyclic application )
+            with
+            | Some _, Some ({ body; _ } : Ty.substitution) -> body id
+            | None, _ | _, None -> (real types ~cyclic).body id))
   in
   let modules_of_body =
     List.filter
@@ -503,6 +523,19 @@ and substitution types ~cyclic
           | Missing _ -> Some (Ty.mutable_ Error))
   in
   { whole; abstract; body }
+
+(* What a type that only the body of a functor names is in an application of it. It
+   matters if this file defines a functor of its interface, as others do not know
+   what that makes. *)
+and in_application types ~cyclic application =
+  match (types.functors, application) with
+  | Some ({ made; _ } as functors), Some id when Defined_functors.makes_any made
+    ->
+      Some
+        (Defined_functors.in_application made
+           (in_file types ~cyclic functors)
+           (Defined_modules.application types.defined id))
+  | (Some _ | None), _ -> None
 
 (* What the [body] of a functor defines the abstract type [symbol] of its module
    type as. If it does not, or has a function of that name, that is reported, and
@@ -921,6 +954,7 @@ let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
     around = [];
     arguments;
     parameters;
+    application = None;
     outer = None;
     inherited_by;
     given;
@@ -954,13 +988,15 @@ let outer_of ({ application_id; _ } as application : Modules.application) =
 
 (* What an application makes, in which [pairs] become the names of the result. *)
 let instance_of_application pairs within
-    ({ arguments; at; _ } as application : Modules.application) =
+    ({ application_id; arguments; at; _ } as application : Modules.application)
+    =
   {
     pairs;
     around = [];
     arguments =
       List.concat_map paired_argument (arguments @ arguments_around application);
     parameters = Of_this_file;
+    application = Some application_id;
     outer = outer_of application;
     inherited_by = None;
     given = [];
@@ -1627,15 +1663,36 @@ let as_declared (types : types) declared (names : Matching.names) :
   { type_of; value }
 
 (* Each application in the files that are included, as this file knows its
-   arguments, with what the names of the parameters are in them. Only the functors
-   that the file defines need them. There can be thousands, so without one they are
-   not gone through. *)
+   arguments, for the functors that the file defines. There can be thousands, so
+   without one they are not gone through. *)
 let applications_in ({ realized; _ } : t) ~defined_as = function
   | [] -> []
   | _ :: _ ->
       Symbol.Instance_id.Map.bindings realized.applications
-      |> List.map (fun (_, ({ application_id; arguments; _ } : application)) ->
-          (Defined_modules.application defined_as application_id, arguments))
+      |> List.map
+           (fun
+             (_, ({ application_id; in_body_of; _ } as written : application))
+             :
+             Defined_functors.application
+           ->
+             {
+               application_id =
+                 Defined_modules.application defined_as application_id;
+               in_body_of;
+               arguments = Of_another_file written;
+             })
+
+let application_here ~defined_as
+    {
+      application = ({ application_id; arguments; _ } : Modules.application);
+      in_body_of;
+      _;
+    } : Defined_functors.application =
+  {
+    application_id = Defined_modules.application defined_as application_id;
+    in_body_of;
+    arguments = Of_this_file (List.concat_map paired_argument arguments);
+  }
 
 (* A file is read in this order, as each step needs the ones before it:
 
@@ -1753,7 +1810,9 @@ let read target module_ origin ~interface ~included ~constant file =
             (List.map (fun { functor_; _ } -> functor_) defined_functors)
             ~types:declared.types
             ~applications:
-              (applications_in included ~defined_as defined_functors);
+              (applications_in included ~defined_as defined_functors
+              @ List.map (application_here ~defined_as) applications)
+            ~real_argument:(Defined_modules.argument defined_as);
         made_in = elaborate;
       };
   List.iter (define_as_real types) defined;

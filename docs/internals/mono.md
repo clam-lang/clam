@@ -553,7 +553,7 @@ void a::right::add(int* key) {
 ```
 
 - `Lookup.modules_in_body` says what `left` is in `a`: it takes the arguments of `counter(elem)`, and puts what `a` has for `elem` in them. The result is an application like one that is written, so everything after that is the same.
-- A type can lead to such an application before its code is made, as `a::left::T` would. `Lookup.arguments_of` then goes through the bodies of those that are known (`add_those_in_bodies`). One of these can need another that is found only later, so it waits for that.
+- A type can lead to such an application before its code is made, as `a::left::T` would. [Nested_applications](../../lib/nested_applications/nested_applications.mli) then goes through the bodies of those that are known (`add_those_in_bodies`). One of these can need another that is found only later, so it waits for that.
 - `Symbol.Instance_id` has a constructor for the module `left` in `a`, `In_application`. It is known by the module `a` and the `left` of the body, and so is the same for every module that includes `main`.
 - What is wrong with the code of `a::left` is reported at `two(int_key)`, as no other line of `main.clm` leads there. Notes say how: "`main::two` applies `main::counter`" (`with_functors_between` in the driver).
 

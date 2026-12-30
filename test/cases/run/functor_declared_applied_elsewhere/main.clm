@@ -1,0 +1,9 @@
+module coll = #include "coll";
+module user = #include "user";
+module int_ord = #include "int_ord";
+module set = coll::sorted(int_ord);
+int main() {
+    user::b::own::rows::Set* same = set::only();
+    same = user::a::get();
+    return coll::check() == 8 + 11 ? 0 : 1;
+}

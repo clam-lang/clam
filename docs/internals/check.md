@@ -773,6 +773,34 @@ If the `.clmi` declares a functor and the `.clm` defines it, there is one more t
 - **Compare** (`check_functor`). `elem` has to be right as an argument for `e` (`Matching.arguments`). Then the types of the definition, with `elem` for `e`, are compared with the declared ones (`Matching.functor_definition`). [Inherited_parts](../../lib/interface/inherited_parts.mli) looks for a type of `elem` that the body inherits something with, and that `e` has not.
 - **Translate** ([Defined_functors](../../lib/interface/defined_functors.mli)). `user.clm` was read with `coll.clmi` alone, so there `user::a::Cell` is the abstract `Cell` of `cell(int_key)`. In `coll.clm` it becomes the struct, and so it is `b::Cell`. That is done where any type of an included file is read, as for a module that the `.clmi` declares with `module s : S;`.
 
+The second also has to work if no file has the application. Say `user.clm` has a functor that applies `cell`, and `coll.clm` applies that:
+
+```c
+// user.clm
+module coll = #include "coll";
+module index(key : { type Key; }) { module cells = coll::cell(key); }
+```
+```c
+// coll.clm
+module user = #include "user";
+module int_key = #include "int_key";
+module cell(e : { type Key; }) {
+    type Cell = struct { int count; };
+    Cell the_only = {};
+    Cell* only() { return &the_only; }
+}
+module theirs = user::index(int_key);
+int count() { return theirs::cells::only().count; }
+```
+
+| Step | The type of `theirs::cells::only` |
+|---|---|
+| `user.clm` says, for `cells` | `cell(key)::Cell*()` |
+| in `index(int_key)`, `key` is `int_key` | `cell(int_key)::Cell*()` |
+| the definition of `cell` says | a pointer to the struct, `count` and all |
+
+[Nested_applications](../../lib/nested_applications/nested_applications.mli) does the middle step, also through several functors, and `Defined_functors.in_application` puts the last one after it. `Mono` has the same question for the types of Core, and uses the same library ([mono.md](mono.md)). If the file defines no functor of its interface, all this is left out, as the abstract type is then all that it knows.
+
 The body also inherits types that name something of `elem`, and there they need what `e` has. An abstract `elem::Key` becomes `e::Key`. But `e` can have an abstract type where `elem` has a struct, so not only the parts of a type are replaced. [Parameter_types](../../lib/interface/parameter_types.mli) also finds a name that stands for a whole type:
 
 | The parameter `elem` | The parameter `e` | `elem::T*` in what is inherited |

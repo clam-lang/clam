@@ -26,11 +26,11 @@ val symbol : t -> Symbol.t -> Symbol.t option
     what is not of a declared module. *)
 
 val body :
-  t ->
   type_of:(Symbol.t -> Ty.slot) ->
+  t ->
   Symbol.Body_id.t ->
   Symbol.Body_id.t option
-(** [body t ~type_of id] is the struct, union, enum or enum union that the
+(** [body ~type_of t id] is the struct, union, enum or enum union that the
     `.clm` has for [id], or [None] if [id] is not of a declared module.
     [type_of] is asked for the type of a symbol that {!symbol} gave.
 

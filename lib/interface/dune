@@ -18,4 +18,5 @@
   ty
   layout
   size_errors
-  modules))
+  modules
+  nested_applications))

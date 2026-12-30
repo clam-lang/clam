@@ -1,0 +1,22 @@
+module int_ord = #include "int_ord";
+module other_ord = #include "other_ord";
+module user = #include "user";
+module sorted(e : sigs::HasKey) {
+    type Set = struct { int count; };
+    Set the_only = { 3 };
+    Set* only() { return &the_only; }
+}
+module other = sorted(other_ord);
+module table(k : sigs::Ord) {
+    module rows = user::index(k);
+    module mine = sorted(k);
+    int missing() { return rows::get().missing; }
+    other::Set* wrong() { return rows::get(); }
+    mine::Set* right() { return rows::get(); }
+}
+module t = table(int_ord);
+int main() {
+    other::Set* wrong = t::rows::get();
+    other::Set* also_wrong = user::b::own::rows::get();
+    return user::a::keys::the_only.count;
+}

@@ -58,19 +58,53 @@ type in_file = {
 (** What this module has to ask of the file, for the types that are not known
     before they are needed. *)
 
+(** What the names of the parameters are in the arguments of an application. *)
+type arguments =
+  | Of_another_file of Interface_intf.Types.application
+  | Of_this_file of Modules.paired list
+      (** each parameter with its argument, whose types are not known yet *)
+
+type application = {
+  application_id : Symbol.Application.t;
+      (** with the modules that this file defines in the place of those that the
+          `.clmi` declares *)
+  in_body_of : Symbol.Application.functor_ option;
+  arguments : arguments;
+}
+
 val create :
   defined list ->
   types:Ty.slot Symbol.Map.t ->
-  applications:(Symbol.Application.t * Interface_intf.Types.names) list ->
+  applications:application list ->
+  real_argument:(Symbol.Application.argument -> Symbol.Application.argument) ->
   t
-(** [create functors ~types ~applications] knows the [functors] that the file
-    defines. [types] is what the `.clmi` gave for each type. [applications] is
-    each application in the files that are included, with what the names of the
-    parameters are in its arguments. *)
+(** [create functors ~types ~applications ~real_argument] knows the [functors]
+    that the file defines. [types] is what the `.clmi` gave for each type.
+    [applications] is each application that is written in this file and in those
+    that it includes. [real_argument] is {!Defined_modules.argument}. *)
+
+val makes_any : t -> bool
+(** [makes_any t] is whether there is a functor in [t]. If not, every type is
+    what the other files say. *)
+
+val in_application : t -> in_file -> Symbol.Application.t -> Ty.substitution
+(** [in_application t in_file application_id] is what the types and the structs
+    in the body of a functor are in an application of it, for this file. The
+    functor can be one of another file, whose body applies one of [t]:
+
+    {v
+    // user.clm
+    module g(x : Ord) { module q = coll::cell(x); }
+
+    // coll.clm
+    module b = user::g(int_ord);       `b::q::Cell` is the struct of `cell`
+    v}
+
+    `user.clm` has `cell(x)`, and `cell(int_ord)` need not be in any file. *)
 
 val type_of : t -> in_file -> Symbol.t -> Ty.slot option
-(** [type_of t in_file symbol] is what [symbol] is, a type of an application in
-    another file, if a functor of [t] makes it. It is [None] for any other. *)
+(** [type_of t in_file symbol] is what [symbol], a type of an application, is by
+    the definitions in [t]. It is [None] if they say nothing new of it. *)
 
 val body : t -> in_file -> Symbol.Body_id.t -> Symbol.Body_id.t option
 (** [body t in_file id] does for a struct or an enum what {!type_of} does for a

@@ -1,0 +1,15 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module index(key : coll::sigs::Ord) {
+    module keys = coll::sorted(key);
+    type Set = keys::Set;
+    Set* get() { return keys::only(); }
+}
+module outer(key : coll::sigs::Ord) {
+    module inner(other : coll::sigs::Ord) {
+        module rows = index(other);
+    }
+    module own = inner(key);
+}
+module a = index(int_ord);
+module b = outer(int_ord);

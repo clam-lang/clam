@@ -43,7 +43,7 @@ let create modules ~types =
 
 let symbol t declared = Symbol.Map.find_opt declared t.symbols
 
-let body t ~type_of id =
+let body ~type_of t id =
   Body_id.Map.find_opt id t.bodies
   |> Option.map (fun { real; declared } ->
       paired_bodies declared (type_of real)
