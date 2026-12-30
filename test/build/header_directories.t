@@ -53,3 +53,28 @@ A module with no C headers does not need it, also if it applies a functor:
   > END
   $ PATH=$PWD/broken:$PATH clamc -o ints.c ints.clm
   $ PATH=$PWD/broken:$PATH clamc -o plain.c plain.clm
+  $ PATH=$PWD/broken:$PATH clamc -fsyntax-only plain.clm
+
+One that has them only through a functor of another module does:
+
+  $ cat > magnitude.clm <<END
+  > module c = #include "<stdlib.h>";
+  > module type Num { int value(); }
+  > module magnitude(n : Num) {
+  >     int get() { return c::abs(n::value()); }
+  > }
+  > END
+  $ cat > minus.clm <<END
+  > int value() { return -3; }
+  > END
+  $ cat > applies.clm <<END
+  > module magnitude = #include "magnitude";
+  > module minus = #include "minus";
+  > module three = magnitude::magnitude(minus);
+  > int get() { return three::get(); }
+  > END
+  $ clamc -o applies.c applies.clm
+  $ PATH=$PWD/broken:$PATH clamc -o applies.c applies.clm
+  clamc: `cc -E -v` failed:
+  cc: no developer tools were found
+  [2]
