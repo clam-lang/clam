@@ -1,0 +1,24 @@
+module type Any {
+    type Key;
+    int f(Key key);
+    int counter;
+}
+
+module keep(elem : Any) {
+    module inner = elem;
+    module again = inner;
+    int(inner::Key)* chosen = inner::f;
+    int* watched = &inner::counter;
+
+    int call(elem::Key key) {
+        inner::counter += 1;
+        return again::f(key) + elem::counter;
+    }
+}
+
+module doubled(elem : Any) {
+    type Key = elem::Key;
+    int counter = 100;
+
+    int f(Key key) { return 2 * elem::f(key); }
+}

@@ -1,0 +1,5 @@
+warning: unnecessary `!`
+    ┌─ lib.clm:6:28
+  6 │          return elem::next(*place!);
+    │                             ^^^^^ cannot be null here
+    = help: remove the `!`

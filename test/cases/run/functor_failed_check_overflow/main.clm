@@ -1,0 +1,7 @@
+// The function of the argument fails, and the message has its file and not the
+// one of the functor that calls it.
+module sums = #include "sums";
+module ints = #include "ints";
+module a = sums::sums(ints);
+
+int main() { return a::add(2147483647); }

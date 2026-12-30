@@ -1,0 +1,7 @@
+type Key = int;
+int calls = 0;
+
+int number(Key key) {
+    calls++;
+    return key;
+}

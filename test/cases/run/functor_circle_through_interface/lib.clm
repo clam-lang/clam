@@ -1,0 +1,16 @@
+module node = #include "node";
+
+module list(elem : Any) {
+    type Node = elem::Node;
+
+    int sum(Node* first) { return elem::value(first) + elem::rest(first); }
+}
+
+module s = node;
+module of_node = list(node);
+
+int sum() {
+    node::Node last = { 2, nullptr };
+    node::Node first = { 1, &last };
+    return of_node::sum(&first);
+}

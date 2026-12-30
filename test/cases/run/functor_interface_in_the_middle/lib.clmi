@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module ord : coll::Ord<Key = int>;
+int calls();
+ord::Key* small();
+ord::Key* large();

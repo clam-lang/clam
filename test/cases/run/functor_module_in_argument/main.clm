@@ -1,0 +1,24 @@
+// The argument can be a module inside another, one that an interface declares,
+// and one that `using` names. All of them are `ints`.
+module lib = #include "lib";
+module holds = #include "holds";
+module ints = #include "ints";
+using holds::inner;
+module a = lib::counter(ints);
+module b = lib::counter(holds::inner);
+module c = lib::counter(inner);
+module d = lib::counter(holds::declared);
+
+int main() {
+    a::Seen seen = { 1 };
+    b::Seen same = seen;
+    c::Seen also_same = same;
+    a::add(seen);
+    b::add(same);
+    c::add(also_same);
+    d::add({ 4 });
+    if (a::sum != 1 || b::sum != 1 || c::sum != 1 || d::sum != 4) {
+        return 1;
+    }
+    return ints::calls - 4;
+}

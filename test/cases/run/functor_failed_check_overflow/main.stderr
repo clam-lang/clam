@@ -1,0 +1,2 @@
+ints.clm:1:32: check failed: signed integer overflow
+exit status 134

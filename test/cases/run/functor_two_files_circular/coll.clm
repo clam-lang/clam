@@ -1,0 +1,31 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Key;
+    type Cell;
+    int count;
+    Cell*? keep(Key key);
+    Key read(Cell* cell);
+}
+
+module cell(elem : Any) {
+    type Key = elem::Key;
+    type Cell = struct { Key key; };
+    type Store = enum union {
+        void none;
+        Cell some;
+    };
+    Store store = { .none = {} };
+    int count = 0;
+
+    Cell*? keep(Key key) {
+        count++;
+        store = { .some = { key } };
+        switch (store) {
+            case .none: return nullptr;
+            case .some(*cell): return cell;
+        }
+    }
+
+    Key read(Cell* cell) { return cell.key; }
+}

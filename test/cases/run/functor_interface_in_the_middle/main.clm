@@ -1,0 +1,21 @@
+// The interface of `lib` hides that `ord` is an application. It is then the
+// argument of an application here, and that one of another.
+module coll = #include "coll";
+module lib = #include "lib";
+module once = coll::reversed(lib::ord);
+module twice = coll::reversed(once);
+
+int main() {
+    lib::ord::Key* small = lib::small();
+    lib::ord::Key* large = lib::large();
+    if (lib::ord::compare(small, large) <= 0) {
+        return 1;
+    }
+    if (once::compare(small, large) >= 0) {
+        return 2;
+    }
+    if (twice::compare(small, large) <= 0) {
+        return 3;
+    }
+    return lib::calls() + once::calls + twice::calls - 3 - 2 - 1;
+}

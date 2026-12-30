@@ -1,0 +1,16 @@
+// `main` and `user` include each other, and each applies the functor to the
+// module that the interface of `main` declares.
+module user = #include "user";
+module ints = #include "ints";
+module s = ints;
+module own = coll::cell(s);
+
+own::Cell*? make(int key) { return own::keep(key); }
+
+int main() {
+    if (user::twice(4) != 8) {
+        return 1;
+    }
+    own::keep(1);
+    return own::count + user::own::count - 2 - 1;
+}

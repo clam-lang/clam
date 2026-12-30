@@ -1,0 +1,5 @@
+module type Number { int plus_one(int n); }
+
+module sums(elem : Number) {
+    int add(int n) { return elem::plus_one(n); }
+}
