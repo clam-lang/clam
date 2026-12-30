@@ -540,7 +540,7 @@ There is one difference. For users of a `.clmi`, its `Cell` and that of the `.cl
 - What the body leaves out is reported once. Then its name is unknown in the body, and so is an alias of it in the module type (`without_undefined`). Otherwise it could stand for something around the functor, such as a parameter called `order` where the module type has `module order : Ord;`, and the types would not match for no reason that a reader can see.
 - The module type sees the parameters, and nothing of the body.
 
-An application makes an instance of `result` and, if there is a module type, one of the whole body too (`hidden`). No name leads to the second one. It is there because `a::holds` needs code, and that code uses `checks`.
+An application makes an instance of `result`, and nothing says that there is a `checks`. `Mono` finds that in the body, when it makes the code ([mono.md](mono.md)).
 
 The alternative was one instance, with a mark on what is hidden. Then `Cell` would have to be a struct or abstract depending on who asks, in every phase that looks at a type.
 

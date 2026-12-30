@@ -104,11 +104,10 @@
     {1 The code of functors}
 
     The code of a functor is made here too, once for each application.
-    {!Instance} puts the names of an application in the body of the functor, and
-    {!run} then goes through the result as through the module itself. *)
+    [Instance] puts what the names of an application really are in the body of
+    the functor. *)
 
 module Realized = Realized
-module Instance = Instance
 
 type error = Lookup.error =
   | Defined_as_itself of Symbol.Module_id.t * string list
@@ -125,23 +124,32 @@ type error = Lookup.error =
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)
 
+type application = {
+  instance_id : Symbol.Instance_id.t;
+      (** which one of the [applications] in {!Realized.t} it is *)
+  body : Core.t;  (** of the functor, as `Lower.functors` gives it *)
+}
+
 type monomorphised = {
   program : Core.t;  (** what is written in the module *)
-  instances : Core.t list;  (** the applications in it, as they were given *)
+  instances : Core.t list;
+      (** the code of the applications in it, as they were given *)
 }
 
 val run :
   Realized.t ->
   implementation:(Symbol.Module_id.t -> Realized.t option) ->
   own:Symbol.Module_id.t ->
-  instances:Core.t list ->
+  symbols:Symbol.Supply.t ->
+  applications:application list ->
   Core.t ->
   (monomorphised, error) result
-(** [run realized ~implementation ~own ~instances core] is the module [core],
-    whose id is [own], and what {!Instance.make} gave for each application in
-    it, with what each thing in [realized] stands for in its place, wherever one
-    is used: in types, in calls and in what variables start as. [realized] is
-    from the module and the interfaces that it sees.
+(** [run realized ~implementation ~own ~symbols ~applications core] is the
+    module [core], whose id is [own], and the code of each of the [applications]
+    in it, with what each thing in [realized] stands for in its place, wherever
+    one is used: in types, in calls and in what variables start as. [realized]
+    is from the module and the interfaces that it sees. [symbols] gives new
+    symbols of the module, for what a functor does not show.
 
     - The [adts] are the structs that the module uses, and those inside them.
       One that stands for another is not among them, and neither is one that

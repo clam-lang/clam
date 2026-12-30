@@ -217,29 +217,12 @@ let pairs_of_application contents result =
       | Instance { names = Own; _ } | Of_file | Written_in _ -> true)
 
 let applied_functor : written -> application option = function
-  | Applied_functor { arguments; contents; result; hidden; at } -> (
+  | Applied_functor { arguments; contents; result; at } -> (
       match result.bodies with
       | Instance { applied = Some { application = application_id; _ }; _ } ->
-          let of_result = { path = []; declared = contents; other = result } in
-          let made = Option.value hidden ~default:of_result in
-          let pairs, named_parameters =
-            pairs_of_application made.declared made.other
-          in
-          let visible, hidden =
-            if Option.is_some hidden then (pair_with contents result, pairs)
-            else (pairs, [])
-          in
+          let pairs, named_parameters = pairs_of_application contents result in
           Some
-            {
-              application_id;
-              arguments;
-              result;
-              made;
-              visible;
-              hidden;
-              named_parameters;
-              at;
-            }
+            { application_id; arguments; result; pairs; named_parameters; at }
       | Instance { applied = None; _ } | Of_file | Written_in _ ->
           failwith "an application whose result is of none")
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _

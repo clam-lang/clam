@@ -73,6 +73,7 @@ val equal : t -> t -> bool
 val compare : t -> t -> int
 
 module Set : Set.S with type elt = t
+module Map : Map.S with type key = t
 
 val arguments_text : t -> string
 (** [arguments_text t] is a text for the arguments of [t] that is another one

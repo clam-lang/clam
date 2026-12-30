@@ -24,6 +24,11 @@ let instantiate t instance ~owner =
 
 let apply t application = { t with owner = Owner.apply t.owner application }
 let application t = Owner.application t.owner
+
+let unapply t =
+  Owner.unapply t.owner
+  |> Option.map (fun (application, owner) -> (application, { t with owner }))
+
 let module_id t = t.module_id
 let place t = t.place
 let owner t = t.owner

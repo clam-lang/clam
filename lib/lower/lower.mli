@@ -63,12 +63,6 @@ val realized : Interface.t -> Mono.Realized.t
     It raises if [interface] has no declaration for a function or a variable
     that another one stands for. *)
 
-val application :
-  Interface.t -> Interface.application -> Mono.Instance.application
-(** [application interface applied] is what {!Mono} needs to know of [applied],
-    with the types and names of Core. [interface] has the declarations of what
-    the arguments of [applied] have. *)
-
 val run :
   symbols:Symbol.Supply.t ->
   interface:Interface.t ->
@@ -98,5 +92,5 @@ val functors :
     each functor of the module [typed] that [is_applied] is true for, as the
     Core of a module. The other arguments are as for {!run}. What a body has of
     a parameter is in it by its name there, as an [Abstract] `elem::Key` and a
-    call of `elem::compare`. {!Mono.Instance} makes the code of an application
-    from it. *)
+    call of `elem::compare`. {!Mono.run} makes the code of an application from
+    it. *)

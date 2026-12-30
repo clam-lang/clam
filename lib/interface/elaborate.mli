@@ -236,32 +236,21 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 
 (** {1 Bodies} *)
 
-(** Whether an instance is a part of what the module declares. *)
-type visibility =
-  | Visible
-  | Hidden
-      (** What the body of an applied functor has, and its module type does not
-          show. If it is too large, that is not reported here, as the interface
-          of the functor does not say so. The driver finds it in the code of the
-          application, with [Core_layout]. *)
-
 val instantiate :
   t ->
   Symbol.Body_id.t ->
-  visibility ->
   of_:Symbol.Body_id.t ->
   used_at:Source.Span.t ->
   Ty.substitution ->
   unit
-(** [instantiate t id visibility ~of_ ~used_at substitution] makes the struct,
-    union, enum or enum union [id] an instance of [of_]: it has the same
-    members, with the [substitution] applied to the type of each. For
-    [Ord<Key = int>] it turns [Key*] into [int*].
+(** [instantiate t id ~of_ ~used_at substitution] makes the struct, union, enum
+    or enum union [id] an instance of [of_]: it has the same members, with the
+    [substitution] applied to the type of each. For [Ord<Key = int>] it turns
+    [Key*] into [int*].
 
     The [substitution] is not used before [finish], when the members of [of_]
     are known. What is wrong with a member then, such as a type that is too
-    large if it is [Visible], is reported at [used_at]. Only the first call for
-    an [id] counts. *)
+    large, is reported at [used_at]. Only the first call for an [id] counts. *)
 
 val check_instantiated :
   t -> Ty.substitution -> used_at:Source.Span.t -> Ty.t -> unit

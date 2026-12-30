@@ -32,6 +32,11 @@ let application = function
   | Application { application; _ } -> Some application
   | File | Module _ | Module_type | Parameter _ | Functor _ -> None
 
+let unapply = function
+  | Application { application; path } ->
+      Some (application, Functor { name = application.functor_.name; path })
+  | File | Module _ | Module_type | Parameter _ | Functor _ -> None
+
 let apply t application =
   match t with
   | Functor { path; _ } -> Application { application; path }

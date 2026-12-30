@@ -49,7 +49,7 @@ val run :
   at:Source.Span.t ->
   result:Modules.t ->
   implementation:Modules.t ->
-  Interface_intf.Types.realized * Source.Diagnostic.t list
+  Interface_intf.Types.names * Source.Diagnostic.t list
 (** [run known ~at ~result ~implementation] compares [result], the `m` above,
     with [implementation], which is `ints`. It gives what each type, function,
     variable, struct and enum of [result] stands for, and an error at [at] for
@@ -61,7 +61,7 @@ val run :
 val arguments :
   known ->
   Modules.argument list ->
-  Interface_intf.Types.realized * Source.Diagnostic.t list
+  Interface_intf.Types.names * Source.Diagnostic.t list
 (** [arguments known arguments] compares each argument of a functor with the
     module type of its parameter. It gives what each name of the parameters is
     in the arguments, and the errors for those that differ. A module type can

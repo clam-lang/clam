@@ -23,6 +23,10 @@ let name s = s.name
 let application s = Owner.application s.owner
 let apply s application = { s with owner = Owner.apply s.owner application }
 
+let unapply s =
+  Owner.unapply s.owner
+  |> Option.map (fun (application, owner) -> (application, { s with owner }))
+
 let compare a b =
   match Module_id.compare a.module_id b.module_id with
   | 0 -> (

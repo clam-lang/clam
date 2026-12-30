@@ -75,3 +75,7 @@ val apply : t -> Application.t -> t
 (** [apply t application] is the owner of what [t], a [Functor], has in it, once
     that is applied. For an [Application] it replaces the arguments. It raises
     for any other. *)
+
+val unapply : t -> (Application.t * t) option
+(** [unapply t] is the application of an [Application], with the [Functor] that
+    [apply] was given, and [None] for any other. *)

@@ -34,28 +34,18 @@
     application of `cell` to `int_ord` has the same one.
 
     `int_ord::compare` can stand for something else again, if `int_ord` was
-    given a module type. That is not looked at here: {!Mono} goes through the
-    result as it does through any other module. *)
-
-type application = {
-  application_id : Symbol.Application.t;
-  owner : Symbol.Owner.t;
-      (** of the functions and variables that it makes: [Module [ "a" ]] *)
-  becomes : Realized.names;
-      (** what each name in the body of the functor is in the application, but
-          for the structs of the body itself *)
-}
+    given a module type. {!Lookup} follows it to the end. *)
 
 val make :
-  application ->
+  Lookup.t ->
+  Realized.application ->
   symbols:Symbol.Supply.t ->
-  known:Realized.t ->
-  body:Core.t ->
+  Core.t ->
   Core.t
-(** [make application ~symbols ~known ~body] is the Core of [body], a functor's,
-    for [application]. It has only the structs that it uses. One that is not
-    written in [body], such as a struct that is the `Key` of `int_ord`, is taken
-    from [known], what the module with the application knows. A variable of
-    [body] that has no name in the source, as the elements of
-    [int[] all = { 4, 5 };], gets a new symbol from [symbols], as each
-    application has its own. *)
+(** [make lookup application ~symbols body] is the Core of [body], a functor's,
+    for [application]. It has only the structs that it uses.
+
+    A function or a variable that the functor shows gets the symbol that the
+    module with the application has for it. Any other gets a new one from
+    [symbols]: one that the module type of the functor does not list, and the
+    elements of [int[] all = { 4, 5 };], which have no name in the source. *)

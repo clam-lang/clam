@@ -653,7 +653,8 @@ end)
    One that a functor uses is one mistake, however often it is applied. *)
 let check_static_state_of_instances st parsed instances =
   let check seen
-      (({ functor_id; at; _ } : Interface.application), (core : Core.t)) =
+      (({ application_id; at; _ } : Interface.application), (core : Core.t)) =
+    let functor_id = application_id.functor_ in
     let report seen ({ name; static_state; _ } as entity : C_include.entity) =
       match static_state with
       | Some static when not (Static_uses.mem (functor_id, entity) seen) ->
@@ -773,8 +774,8 @@ let functor_bodies st { module_; typed } applications =
   let modules =
     applications
     |> List.fold ~init:Ids.empty
-         (fun modules ({ functor_id; _ } : Interface.application) ->
-           let { Symbol.Application.module_id; _ } = functor_id in
+         (fun modules ({ application_id; _ } : Interface.application) ->
+           let { Symbol.Application.module_id; _ } = application_id.functor_ in
            if Ids.mem module_id modules then modules
            else
              let checked =
@@ -787,7 +788,8 @@ let functor_bodies st { module_; typed } applications =
   in
   let applied =
     List.map
-      (fun ({ functor_id; _ } : Interface.application) -> (functor_id, ()))
+      (fun ({ application_id; _ } : Interface.application) ->
+        (application_id.functor_, ()))
       applications
     |> List.to_seq |> Functors.of_seq
   in
@@ -835,19 +837,19 @@ type generated = {
       (** the code of all applications in the module, if it has any *)
 }
 
-let instances st checked ~symbols applications =
-  let types = checked.module_.types in
-  let known = Lower.realized types in
+(* The applications in the module, each with the Core of its functor's body. *)
+let applications_with_bodies st checked =
+  let { applications; _ } : resolved = checked.module_ in
   functor_bodies st checked applications
   |> Option.map (fun bodies ->
+      let checked_bodies =
+        Functors.map (checked_core st Core_check.Functor_body) bodies
+      in
       List.map
-        (fun (application : Interface.application) ->
-          let body = Functors.find application.functor_id bodies in
-          Mono.Instance.make
-            (Lower.application types application)
-            ~symbols ~known
-            ~body:(checked_core st Core_check.Functor_body body)
-          |> checked_core st Core_check.Module)
+        (fun ({ instance_id; application_id; _ } : Interface.application) :
+             Mono.application ->
+          let body = Functors.find application_id.functor_ checked_bodies in
+          { instance_id; body })
         applications)
 
 (* From a file to the Core that the C is made of, or [None] if there is an
@@ -868,15 +870,12 @@ let generate st path =
       Lower.run ~symbols ~interface:types ~file:path ~text typed
       |> checked_core st Module
     in
-    instances st checked ~symbols applications
-    |> Option.and_then (fun instances ->
-        check_sizes_of_instances st parsed (List.combine applications instances);
-        if has_errors st then None else Some instances)
-    |> Option.and_then (fun instances ->
+    applications_with_bodies st checked
+    |> Option.and_then (fun with_bodies ->
         match
           Mono.run (Lower.realized types)
             ~implementation:(realized_by_implementation st)
-            ~own:(Modules.id names) ~instances core
+            ~own:(Modules.id names) ~symbols ~applications:with_bodies core
         with
         | Error error ->
             not_monomorphised st parsed error;
@@ -890,6 +889,7 @@ let generate st path =
             let applied = List.combine applications instances in
             check_headers_of_instances st parsed applied;
             check_static_state_of_instances st parsed applied;
+            check_sizes_of_instances st parsed applied;
             checked_headers st checked program
             |> Option.and_then (fun program ->
                 if has_errors st then None

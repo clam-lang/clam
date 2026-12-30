@@ -34,11 +34,14 @@ let compare a b =
 
 let equal a b = compare a b = 0
 
-module Set = Set.Make (struct
+module Ordered = struct
   type nonrec t = t
 
   let compare = compare
-end)
+end
+
+module Set = Set.Make (Ordered)
+module Map = Map.Make (Ordered)
 
 let files_of { identity; _ } =
   match identity with

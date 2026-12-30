@@ -54,22 +54,66 @@ val create :
     [implementation] for another module than [own], at most once for each, when
     a name of a module in it is not in [realized]. *)
 
-val global : t -> Symbol.t -> Core.global * C_include.entity option
-(** [global t symbol] is the function or variable that [symbol] is, and the
-    header that has it if that is one of C's. *)
+type global = {
+  global : Core.global;
+  header : C_include.entity option;  (** the one that has it, if it is C's *)
+}
+(** What a function or a variable really is. *)
+
+val global : t -> Symbol.t -> global
+(** [global t symbol] is the function or variable that [symbol] is. One that an
+    application of a functor makes, as `a::holds`, is itself. *)
 
 val mapper : t -> Core_map.mapper
 (** [mapper t] puts what each type, struct and global is in its place. *)
 
 val adt : t -> Symbol.Body_id.t -> Core.adt option
-(** [adt t id] is what is in the struct [id], as far as it has been read. It is
-    [None] for a struct that its C header does not define. *)
+(** [adt t id] is what is in the struct [id], as far as it has been read, with
+    the types that [mapper t] puts in it. It is [None] for a struct that its C
+    header does not define. *)
 
-val with_real_arguments :
-  t -> Core.adt Symbol.Body_id.Map.t -> Core.adt Symbol.Body_id.Map.t
-(** [with_real_arguments t adts] is [adts] with each struct that a functor made
-    under the id that {!mapper} gives it: what is there for the `Cell` of
-    [cell(lib::s)] is that of [cell(int_ord)] after it. *)
+(** {1 The body of a functor}
+
+    A name in there can be one of a parameter, or of a module in the body, such
+    as [order] in
+
+    {v
+    module cell(elem : Ord) {
+        module order : Ord = elem;
+        int checks = 0;
+        ...
+    }
+    v}
+
+    So it is followed in the body first, and then from the argument on:
+
+    {v
+    order::compare   ---->   elem::compare   ---->   int_ord::compare
+                the body                the argument
+    v} *)
+
+(** What a name in the body of a functor is, without the arguments. *)
+type in_functor =
+  | Defined_there of Symbol.t
+      (** [checks]: each application makes one of its own *)
+  | Of_parameter of Symbol.t  (** `elem::compare` *)
+  | Outside of Realized.real_global  (** what the functor uses of its file *)
+
+val global_in_functor : t -> Symbol.t -> in_functor
+(** [global_in_functor t symbol] is the function or variable that [symbol] is in
+    the body of its functor: `elem::compare` for `order::compare`. *)
+
+val global_in_application :
+  t -> Realized.application -> Symbol.t -> global option
+(** [global_in_application t application symbol] is what [symbol], which the
+    body of the functor names, is in [application]. It is [None] for one that
+    the application makes itself, as [checks]. *)
+
+val mapper_of_application :
+  t -> Symbol.Application.t -> global:(Symbol.t -> global) -> Core_map.mapper
+(** [mapper_of_application t application_id ~global] is {!mapper} for Core that
+    has the names of the body of a functor. [global] says what each function and
+    variable is. *)
 
 val follow_all_of : t -> Symbol.Module_id.t -> unit
 (** [follow_all_of t module_id] follows every name of [module_id] to its end,
