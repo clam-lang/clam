@@ -163,6 +163,53 @@ let functor_files n = List.init n functor_file
 let applications_of_others n =
   repeat n @@ fun i -> Format.asprintf "module down%d = m%d::reversed(key);" i i
 
+(* Each functor passes its parameter on to the one before it, and applies the
+   functor in it too. So `m::make` in the first leads through all of them to
+   `makers::make`. *)
+let makers_file =
+  ( "makers.clm",
+    {|module type Any { type Key; }
+
+module type Made {
+    type Cell;
+    Cell*? none();
+}
+
+module type Makes { module make(elem : Any) : Made; }
+
+module make(elem : Any) {
+    type Cell = struct { elem::Key* key; };
+
+    Cell*? none() {
+        return nullptr;
+    }
+}|}
+  )
+
+let functor_passed_on i =
+  let below =
+    if i = 0 then ""
+    else Format.asprintf "\n    module below = pass%d(m, elem);" (i - 1)
+  in
+  Format.asprintf
+    {|module pass%d(m : makers::Makes, elem : makers::Any) {%s
+    module made = m::make(elem);
+
+    made::Cell*? none() {
+        return made::none();
+    }
+}|}
+    i below
+
+let functors_passed_on n =
+  String.concat "\n\n"
+    [
+      {|module key = #include "key";
+module makers = #include "makers";|};
+      repeat n functor_passed_on;
+      Format.asprintf "module all = pass%d(makers, key);" (n - 1);
+    ]
+
 (* The interface of each module only declares its `s`, so its `.clm` is read too, to
    find out which module that is. *)
 let declaring_files i =
@@ -275,6 +322,15 @@ let constructs =
           ]
           |> String.concat "\n\n"
           |> main ~others:(argument_file :: functor_files n)
+          |> compiles);
+    };
+    {
+      name = "functors-passed-on";
+      sizes = [ 25; 50; 100 ];
+      program =
+        (fun n ->
+          functors_passed_on n
+          |> main ~others:[ argument_file; makers_file ]
           |> compiles);
     };
     {

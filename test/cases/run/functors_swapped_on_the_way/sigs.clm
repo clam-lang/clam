@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module type Made {
+    type Cell;
+    int tag();
+    Cell*? none();
+}
+
+module type Makes { module make(elem : Any) : Made; }

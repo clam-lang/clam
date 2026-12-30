@@ -98,14 +98,33 @@ So it grows as the applications do. The largest of these takes a few seconds, wi
 
 A name such as `a::b::a::bump` is looked up in the body of each functor on the way, and all the longer names ask for the same steps again. So `Lookup` has a value for each module that is made (`made_module`), and keeps in it what it finds for each name.
 
-In a chain, where each functor applies the one before it once and has such a type, it grows faster than the chain:
+In a chain, each functor applies the one before it once. If it has such a type, 100 levels allocate 0.3 GB, 200 allocate 1.1 GB and 400 allocate 6.1 GB, and the last take 3.2 s. It costs more if each functor also passes on a parameter that has a functor in it, and applies that (`scaling/functors-passed-on`):
 
-| Levels | Allocated | Largest heap |
-| --- | --- | --- |
-| 100 | 0.3 GB | 0.03 GB |
-| 200 | 1.3 GB | 0.2 GB |
-| 400 | 8 GB | 1.3 GB |
+```c
+module type Any { type Key; }
 
-The last functor has a module in it for each level, `a::a::a`, and so has each one before it. Each of these modules has its whole path as a list of names, so the memory grows with the cube of the levels. No program that someone writes is that deep, so the paths are not shared.
+module type Made { type Cell; }
 
-Several applications beside each other cost the same each: 1,000 in one body, each with a type, allocate 0.3 GB, and 4,000 allocate 1.2 GB.
+module type Makes { module make(elem : Any) : Made; }
+
+module pass0(m : Makes, elem : Any) {
+    module made = m::make(elem);
+}
+
+module pass1(m : Makes, elem : Any) {
+    module below = pass0(m, elem);
+    module made = m::make(elem);
+}
+```
+
+| Levels | Allocated | Heap | Time |
+| --- | --- | --- | --- |
+| 100 | 0.7 GB | 0.1 GB | 0.2 s |
+| 200 | 2.8 GB | 0.4 GB | 1.0 s |
+| 400 | 13.3 GB | 2.9 GB | 6.2 s |
+
+The `m::make` of `pass0` is that of `pass1`, and so on up to the module that is given to the last functor. Each type that `m::make` makes needs the answer in each functor on the way, so `Nested_applications` looks for it once in each (`functors_given_in`). Without that, 200 levels allocate 28 GB.
+
+The rest is the same in both chains. The last functor has a module in it for each level, `a::a::a`, and so has each one before it, which is 80,000 modules for 400 levels. Each has its whole path, as a list of names and as an `Instance_id`, so the memory grows with the cube of the levels. The list of the modules in a functor is also copied for each level around them. No program that someone writes is that deep, so the paths are not shared.
+
+Several applications beside each other cost the same each: 4,000 in one body, each with a type, take 0.4 s.

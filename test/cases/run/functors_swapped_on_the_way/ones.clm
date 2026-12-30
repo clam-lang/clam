@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+
+module make(elem : sigs::Any) {
+    type Cell = struct { elem::Key* key; };
+
+    int tag() { return 1; }
+
+    Cell*? none() { return nullptr; }
+}

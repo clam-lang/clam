@@ -1,0 +1,56 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module ones = #include "ones";
+module twos = #include "twos";
+module key = #include "key";
+
+module pass0(a : sigs::Makes, b : sigs::Makes, elem : sigs::Any) {
+    module first = a::make(elem);
+    module second = b::make(elem);
+
+    int tags() { return first::tag() * 10 + second::tag(); }
+}
+
+module pass1(a : sigs::Makes, b : sigs::Makes, elem : sigs::Any) {
+    module below = pass0(b, a, elem);
+    module first = a::make(elem);
+    module second = b::make(elem);
+
+    int tags() {
+        return below::tags() * 100 + first::tag() * 10 + second::tag();
+    }
+}
+
+module pass2(a : sigs::Makes, b : sigs::Makes, elem : sigs::Any) {
+    module below = pass1(b, a, elem);
+    module first = a::make(elem);
+    module second = b::make(elem);
+
+    int tags() {
+        return below::tags() * 100 + first::tag() * 10 + second::tag();
+    }
+}
+
+module all = pass2(ones, twos, key);
+module same = pass2(twos, twos, key);
+module of_ones = ones::make(key);
+module of_twos = twos::make(key);
+
+int main() {
+    of_ones::Cell*? a = all::first::none();
+    of_twos::Cell*? b = all::below::first::none();
+    of_ones::Cell*? d = all::below::below::first::none();
+    of_twos::Cell*? e = all::below::below::second::none();
+    of_twos::Cell*? f = same::below::below::first::none();
+    c::printf(
+        c"%d %d %d\n",
+        all::tags(),
+        same::tags(),
+        a == nullptr
+            && b == nullptr
+            && d == nullptr
+            && e == nullptr
+            && f == nullptr
+    );
+    return 0;
+}
