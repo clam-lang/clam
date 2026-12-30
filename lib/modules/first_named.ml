@@ -1,9 +1,11 @@
 open Ast
 module Names = String.Map
 
+type given = { by : string; at : Source.Span.t }
+
 type t = {
-  for_modules : Source.Span.t Names.t;
-  for_module_types : Source.Span.t Names.t;
+  for_modules : given Names.t;
+  for_module_types : given Names.t;
   around : t option;
 }
 
@@ -34,7 +36,7 @@ let of_declarations decls =
   let add names (token : Token.t) =
     match Token.name token with
     | Some name when not (Names.mem name names) ->
-        Names.add name token.span names
+        Names.add name { by = name; at = token.span } names
     | Some _ | None -> names
   in
   decls |> List.map names_given
@@ -48,5 +50,14 @@ let of_declarations decls =
            for_modules = List.fold ~init:for_modules add modules;
            for_module_types = List.fold ~init:for_module_types add module_types;
          })
+
+let with_aliases_of name aliases t =
+  let add for_modules alias =
+    match Names.find_opt name for_modules with
+    | Some given when not (Names.mem alias for_modules) ->
+        Names.add alias given for_modules
+    | Some _ | None -> for_modules
+  in
+  { t with for_modules = List.fold ~init:t.for_modules add aliases }
 
 let within ~around t = { t with around = Some around }

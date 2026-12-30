@@ -1,0 +1,13 @@
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module t : Shape;
+module u : Shape;
+module s : { module inner = t; };
+module again = s;
+module inside = s::inner;
+module pick(elem : Shape) : { int f(); };
+module other = pick;

@@ -332,7 +332,7 @@ Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 
 - In the `.clmi`, `s` is an instance of `Shape`, as for `module s : Shape = shape;`. It is `Declared` in `written`, and one of the `undefined_modules`.
 - In the `.clm`, `module s = shape;` is what defines it. From there on `s` is an alias of `shape`, as any other: `s::area` is the symbol of `shape::area`. `written` has the instance and `shape` together (`Defined`), and `Interface` compares them.
-- Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error.
+- Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error. An alias of it in the interface waits too. Its use above the definition is an error that names the definition of `s` (`First_named.with_aliases_of`).
 - A file can include one that includes its interface: `module s = a::lib::s;` in `lib.clm`, where `a` includes `lib`. That names the `s` of `lib.clmi`, so `s` would be defined as itself, which is an error (`leads_back_to`). Two can lead to each other in the same way, and the error is at the one that closes the circle.
 - Such a definition is never among the `definitions` of the state (`define_module`). So following them from one module to the next always ends, and `defined_as` raises if it meets a module twice.
 - A circle can also come from a mistake. If `module q = #include "missing";` has to have `u` as its `inner`, then `q::inner` is `u` after the error, and `module u = q::inner;` is `u` too. That is not reported.
