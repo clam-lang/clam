@@ -1,0 +1,10 @@
+module sigs = #include "sigs";
+
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { Key only; };
+
+    Set* single(Key key) {
+        while (true) {}
+    }
+}

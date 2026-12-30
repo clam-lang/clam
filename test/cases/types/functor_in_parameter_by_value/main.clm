@@ -1,0 +1,37 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module index(c : sigs::Collections, elem : sigs::Ord) {
+    module sorted = c::sorted;
+    module keys = c::sorted(elem);
+    module again = sorted(elem);
+    type Set = keys::Set;
+    type Fine = struct { elem::Key key; keys::Set* set; };
+    type Holds = struct { keys::Set set; };
+
+    keys::Set* pointer(elem::Key key) {
+        elem::Key own = key;
+        return keys::single(own);
+    }
+
+    keys::Set result(elem::Key key) { return *keys::single(key); }
+
+    void parameter(keys::Set set) {}
+
+    void variables(elem::Key key) {
+        keys::Set own;
+        again::Set by_other_name = *again::single(key);
+        Set by_alias = *keys::single(key);
+        keys::Set[2] array;
+        auto inferred = *keys::single(key);
+        *keys::single(key) = *keys::single(key);
+    }
+}
+
+module a = index(coll, int_ord);
+
+int outside() {
+    a::keys::Set known = *a::pointer(1);
+    return known.only;
+}
