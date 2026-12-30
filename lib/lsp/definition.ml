@@ -109,7 +109,7 @@ let of_module goal doc analysis module_ =
   | files, _ ->
       List.filter_map
         (fun header ->
-          in_header { file = Symbol.Header_id.path header; offset = 0 })
+          in_header { file = Symbol.Header_id.file header; offset = 0 })
         files
 
 let location (doc : Document.t) { path; text; span } =

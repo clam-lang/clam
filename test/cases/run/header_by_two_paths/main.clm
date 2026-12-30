@@ -1,0 +1,25 @@
+// One header, by three paths. It is one argument of a functor, its `counter` is one
+// variable in this file, and the C includes it once.
+module stdio = #include "<stdio.h>";
+module functors = #include "holds";
+module page = #include "ui/page";
+module counter = #include "inc/counter.h";
+module dotted = #include "./ui/../inc/counter.h";
+module held = functors::holds(counter);
+module again = functors::holds(dotted);
+
+int main() {
+    held::Held held = { { 7 } };
+    again::Held* same = &held;
+    dotted::Item* item = &same.item;
+    counter::bump();
+    dotted::bump();
+    stdio::printf(
+        c"%d %d %d %d\n",
+        page::read(same),
+        item.value,
+        counter::counter,
+        dotted::NEXT
+    );
+    return &counter::counter == &dotted::counter ? 0 : 1;
+}
