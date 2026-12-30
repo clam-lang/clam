@@ -1,0 +1,90 @@
+error: the name `GREEN` is declared multiple times
+    ┌─ main.clmi:3:9
+  2 │      type Colour = enum { RED, GREEN };
+    │                                ----- previous declaration of `GREEN` here
+  3 │      int GREEN();
+    │          ^^^^^ `GREEN` redeclared here
+error: the name `size` is declared multiple times
+    ┌─ main.clmi:5:9
+  4 │      int size();
+    │          ---- previous declaration of `size` here
+  5 │      int size;
+    │          ^^^^ `size` redeclared here
+error: the name `ONE` is declared multiple times
+    ┌─ main.clmi:8:5
+  7 │  type Same = enum { ONE };
+    │                     --- previous declaration of `ONE` here
+  8 │  int ONE;
+    │      ^^^ `ONE` redeclared here
+error: the name `ONE` is declared multiple times
+    ┌─ main.clmi:9:5
+  7 │  type Same = enum { ONE };
+    │                     --- previous declaration of `ONE` here
+  8 │  int ONE;
+  9 │  int ONE();
+    │      ^^^ `ONE` redeclared here
+error: the name `GREEN` is declared multiple times
+    ┌─ main.clm:7:12
+  6 │      type Colour = enum { RED, GREEN };
+    │                                ----- previous declaration of `GREEN` here
+  7 │      Colour GREEN(Colour c);
+    │             ^^^^^ `GREEN` redeclared here
+error: the name `RED` is declared multiple times
+    ┌─ main.clm:14:9
+ 12 │      type Colour = enum { RED, GREEN };
+    │                           --- previous declaration of `RED` here
+ 13 │      int count;
+ 14 │      int RED;
+    │          ^^^ `RED` redeclared here
+error: the name `Key` is declared multiple times
+    ┌─ main.clm:19:9
+ 18 │      type Key;
+    │           --- previous declaration of `Key` here
+ 19 │      int Key();
+    │          ^^^ `Key` redeclared here
+error: the name `count` is declared multiple times
+    ┌─ main.clm:21:9
+ 20 │      int count;
+    │          ----- previous declaration of `count` here
+ 21 │      int count();
+    │          ^^^^^ `count` redeclared here
+error: the name `size` is declared multiple times
+    ┌─ main.clm:23:9
+ 22 │      int size();
+    │          ---- previous declaration of `size` here
+ 23 │      int size;
+    │          ^^^^ `size` redeclared here
+error: the name `Key` is declared multiple times
+    ┌─ main.clm:28:10
+ 27 │      type Key;
+    │           --- previous declaration of `Key` here
+ 28 │      type Key = long;
+    │           ^^^ `Key` redeclared here
+error: the name `Colour` is declared multiple times
+    ┌─ main.clm:30:10
+ 29 │      type Colour = enum { RED, GREEN };
+    │           ------ previous declaration of `Colour` here
+ 30 │      type Colour;
+    │           ^^^^^^ `Colour` redeclared here
+error: `size` redeclared with a different type
+    ┌─ main.clm:32:9
+ 32 │      int size(int more);
+    │          ^^^^ previously declared as `int()`
+error: the name `inner` is declared multiple times
+    ┌─ main.clm:37:12
+ 36 │      module inner : Any;
+    │             ----- previous declaration of `inner` here
+ 37 │      module inner : { int missing(); };
+    │             ^^^^^ `inner` redeclared here
+error: the name `cell` is declared multiple times
+    ┌─ main.clm:39:12
+ 38 │      module cell(elem : Any) : { type Cell; };
+    │             ---- previous declaration of `cell` here
+ 39 │      module cell : { int missing(); };
+    │             ^^^^ `cell` redeclared here
+error: the name `Key` is declared multiple times
+    ┌─ main.clm:52:13
+ 51 │          type Key;
+    │               --- previous declaration of `Key` here
+ 52 │          int Key;
+    │              ^^^ `Key` redeclared here

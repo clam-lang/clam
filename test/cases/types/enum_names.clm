@@ -11,6 +11,9 @@ int main() {
     x = INNER;
     Color BLUE = RED;
     x = Color::RED;
-    RED r;
     return BLUE == RED;
+}
+
+void typed() {
+    RED r;
 }

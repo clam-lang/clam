@@ -668,10 +668,9 @@ let declared_symbol module_ (token : Token.t option) =
       | Some (Known entity) -> Some (entity, name)
       | Some (Unknown | Not_implemented _) | None -> None)
 
-(* A type that is defined twice has been reported, and the first counts. *)
-let add_definition types names within decl =
-  match (declared_symbol names (Type_def.name decl), Type_def.ty decl) with
-  | Some ({ symbol; kind = Type; _ }, name), Some written -> (
+let add_definition types within ~name symbol written =
+  match written with
+  | Some written -> (
       let wait role =
         set types symbol (Waiting (Written { name; written; role; within }))
       in
@@ -681,9 +680,7 @@ let add_definition types names within decl =
         when stays_abstract symbol slot ->
           wait Completes_abstract
       | Some (Defined _ | Waiting _ | Being_defined) -> ())
-  | Some ({ symbol; kind = Type; _ }, _), None ->
-      set types symbol (Defined (Ty.mutable_ (Abstract symbol)))
-  | _ -> ()
+  | None -> set types symbol (Defined (Ty.mutable_ (Abstract symbol)))
 
 (* An abstract type of the module's own that nothing defines has been reported, and
    so has a module that the interface declares, with the abstract types in it:
@@ -781,20 +778,17 @@ let reconcile earlier later =
   | Variable a, Variable b -> Variable (Ty.reconcile_slots a b)
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> earlier
 
-(* A function and a variable of one name have been reported by [Modules]. *)
 let agree a b =
   match (a, b) with
   | Function a, Function b -> Ty.signatures_agree a b
   | Variable a, Variable b -> Ty.slots_agree a b
-  | (Function _ | Variable _ | Constant _ | Expression _), _ -> true
+  | (Function _ | Variable _ | Constant _ | Expression _), _ ->
+      failwith "declarations of two kinds with one symbol"
 
 let add_symbol st symbol span value =
   let set value = st.values := Symbol.Map.add symbol value !(st.values) in
   match Symbol.Map.find_opt symbol !(st.values) with
   | None -> set value
-  (* An enumerator with the name has been reported. The function counts, so that
-     its body is checked. *)
-  | Some { kind = Constant _; _ } -> set value
   | Some earlier when agree earlier.kind value.kind -> ()
   | Some earlier ->
       report st
@@ -812,11 +806,17 @@ let add_extern st symbol span = function
       st.externs <- (symbol, span) :: st.externs
   | { linkage = C_symbol | Native | C_header _; _ } -> ()
 
-let add st (token : Token.t option) value =
+(* The name can be that of something else, as of an enumerator above:
+
+     type Colour = enum { RED, GREEN };
+     Colour GREEN(Colour c);                   declared multiple times
+
+   [Modules] has reported it, and the first of the two counts. *)
+let add st (token : Token.t option) (kind : Modules.entity_kind) value =
   match (token, declared_symbol st.module_ token) with
-  | Some token, Some ({ symbol; _ }, _) ->
-      add_symbol st symbol token.span value;
-      add_extern st symbol token.span value
+  | Some token, Some (entity, _) when entity.kind = kind ->
+      add_symbol st entity.symbol token.span value;
+      add_extern st entity.symbol token.span value
   | _ -> ()
 
 (* [Modules] has reported an `extern` in the body of a functor. It is then as
@@ -860,7 +860,7 @@ let function_ st decl =
     |> passed written
   in
   let params = List.map param (Fn_decl.params decl) in
-  add st (Fn_decl.name decl)
+  add st (Fn_decl.name decl) Function
     { kind = Function { params; result; is_variadic = false }; linkage }
 
 let variables st decl =
@@ -874,7 +874,7 @@ let variables st decl =
     | None -> List.map (fun v -> (v, Ty.mutable_ Error)) variables
   in
   let variable (v, (slot : Ty.slot)) =
-    add st (Variable.name v) { kind = Variable slot; linkage };
+    add st (Variable.name v) Variable { kind = Variable slot; linkage };
     slot.ty
   in
   match List.map variable typed with
@@ -1436,14 +1436,42 @@ and instances_of_ascription elaborate ~body (ascription : Modules.ascription) =
       let arguments = List.concat_map paired_argument arguments in
       [ for_body ~arguments ~parameters:Of_interface declared inherited at ]
 
+(* A type that is declared twice has been reported, and the first definition
+   counts. If the first declaration has none, nothing is known of the type, so that
+   nothing more is said of it:
+
+     module type S {
+         type Key;
+         type Key = long;
+     }
+
+   A `type Key = long;` in a `.clm` defines the one of the interface, and is the
+   first there. *)
 let add_definitions (types : types) { names; elaborate; decls } =
+  let add declared decl =
+    Diagnostics.report_all types.diagnostics
+      (Annotation.attributes (Type_def.attributes decl));
+    match declared_symbol names (Type_def.name decl) with
+    | Some ({ symbol; kind = Type; _ }, name) -> (
+        let written = Type_def.ty decl in
+        match Symbol.Map.find_opt symbol declared with
+        | None ->
+            add_definition types elaborate ~name symbol written;
+            Symbol.Map.add symbol written declared
+        | Some None ->
+            set types symbol (Defined (Ty.mutable_ Error));
+            declared
+        | Some (Some _) -> declared)
+    | Some _ | None -> declared
+  in
   decls
-  |> List.iter (function
-    | Decl_type decl ->
-        Diagnostics.report_all types.diagnostics
-          (Annotation.attributes (Type_def.attributes decl));
-        add_definition types names elaborate decl
-    | _ -> ())
+  |> List.filter_map (function
+    | Decl_type decl -> Some decl
+    | Decl_fn _ | Decl_var _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
+    | Decl_using _ | Decl_module _ | Decl_module_type _ | Decl_error _ ->
+        None)
+  |> List.fold ~init:Symbol.Map.empty add
+  |> ignore
 
 (* The first that a refinement gives a type counts. *)
 let given_types bindings =

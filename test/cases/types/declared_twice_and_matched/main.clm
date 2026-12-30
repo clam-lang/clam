@@ -1,0 +1,61 @@
+module more = #include "more";
+
+module type Any { type Key; }
+
+module type Shape {
+    type Colour = enum { RED, GREEN };
+    Colour GREEN(Colour c);
+    Colour next(Colour c);
+}
+
+module type After {
+    type Colour = enum { RED, GREEN };
+    int count;
+    int RED;
+}
+
+module type Kinds {
+    type Key;
+    int Key();
+    int count;
+    int count();
+    int size();
+    int size;
+}
+
+module type Types {
+    type Key;
+    type Key = long;
+    type Colour = enum { RED, GREEN };
+    type Colour;
+    int size();
+    int size(int more);
+}
+
+module type Modules {
+    module inner : Any;
+    module inner : { int missing(); };
+    module cell(elem : Any) : { type Cell; };
+    module cell : { int missing(); };
+}
+
+module again : Shape = more;
+module after : After = more;
+module kinds : Kinds = more;
+module types : Types = more;
+module modules : Modules = more;
+
+module use(
+    elem : Kinds,
+    other : {
+        type Key;
+        int Key;
+    }
+) {
+    elem::Key*? none() { return nullptr; }
+}
+
+module used = use(more, more);
+module declared = more;
+
+int main() { return kinds::size() + (int)again::GREEN; }

@@ -1,0 +1,54 @@
+error: the name `GREEN` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:5:12
+  4 │      type Colour = enum { RED, GREEN };
+    │                                ----- previous declaration of `GREEN` here
+  5 │      Colour GREEN(Colour c);
+    │             ^^^^^ `GREEN` redeclared here
+error: `RED` is declared as a constant in the module type of the module
+    ┌─ module_in_braces_declares_twice.clm:17:12
+ 17 │      Colour RED(Colour c) { return c; }
+    │             ^^^ expected a constant
+error: the name `Key` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:22:10
+ 21 │      type Key = int;
+    │           --- previous declaration of `Key` here
+ 22 │      type Key = long;
+    │           ^^^ `Key` redeclared here
+error: the name `ONE` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:26:9
+ 24 │      enum { ONE } first = ONE;
+    │             --- previous declaration of `ONE` here
+ 25 │  
+ 26 │      int ONE() { return 1; }
+    │          ^^^ `ONE` redeclared here
+error: the name `Key` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:28:9
+ 21 │      type Key = int;
+    │           --- previous declaration of `Key` here
+    ·  
+ 28 │      int Key() { return 2; }
+    │          ^^^ `Key` redeclared here
+error: the name `inner` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:34:12
+ 30 │      module inner {
+    │             ----- previous declaration of `inner` here
+    ·  
+ 34 │      module inner {
+    │             ^^^^^ `inner` redeclared here
+error: module does not have everything that its module type declares
+    ┌─ module_in_braces_declares_twice.clm:42:23
+ 42 │  module inside : Any = twice::inner;
+    │                        ^^^^^^^^^^^^ missing `Key`
+error: the name `Cell` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:46:9
+ 45 │      type Cell;
+    │           ---- previous declaration of `Cell` here
+ 46 │      int Cell();
+    │          ^^^^ `Cell` redeclared here
+error: the name `Cell` is declared multiple times
+    ┌─ module_in_braces_declares_twice.clm:50:9
+ 48 │      type Cell = elem::Key;
+    │           ---- previous declaration of `Cell` here
+ 49 │  
+ 50 │      int Cell() { return 1; }
+    │          ^^^^ `Cell` redeclared here

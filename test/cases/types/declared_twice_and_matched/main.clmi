@@ -1,0 +1,9 @@
+module declared : {
+    type Colour = enum { RED, GREEN };
+    int GREEN();
+    int size();
+    int size;
+};
+type Same = enum { ONE };
+int ONE;
+int ONE();

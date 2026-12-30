@@ -1,0 +1,55 @@
+module type Any { type Key; }
+
+module type Shape {
+    type Colour = enum { RED, GREEN };
+    Colour GREEN(Colour c);
+}
+
+module more {
+    type Colour = enum { RED, GREEN };
+
+    Colour next(Colour c) { return c; }
+}
+
+module again : Shape = more;
+
+module written : Shape {
+    Colour RED(Colour c) { return c; }
+}
+
+module twice {
+    type Key = int;
+    type Key = long;
+
+    enum { ONE } first = ONE;
+
+    int ONE() { return 1; }
+
+    int Key() { return 2; }
+
+    module inner {
+        int size = 1;
+    }
+
+    module inner {
+        type Key = int;
+    }
+
+    int inner = 3;
+}
+
+module key : Any = twice;
+module inside : Any = twice::inner;
+
+module cell(elem : Any) : {
+    type Cell;
+    int Cell();
+} {
+    type Cell = elem::Key;
+
+    int Cell() { return 1; }
+}
+
+module ints = cell(twice);
+
+int main() { return (int)twice::ONE + (int)again::GREEN; }
