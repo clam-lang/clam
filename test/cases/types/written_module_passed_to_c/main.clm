@@ -1,0 +1,39 @@
+module lib = #include "lib";
+
+module type Shown {
+    type Own;
+
+    extern int in_type(Own own);
+}
+
+module m {
+    type Own = int[2];
+
+    extern int first(lib::Buffer buffer);
+    extern int own(Own own);
+
+    module n {
+        extern int second(void(lib::Buffer)* visit);
+        extern int third(lib::Buffer* buffer);
+    }
+}
+
+module sealed : {
+    type Hidden;
+    extern int fourth(Hidden hidden);
+} {
+    type Hidden = int;
+
+    extern int fourth(Hidden hidden);
+    extern int fifth(lib::Buffer buffer);
+}
+
+module sealed_array : Shown {
+    type Own = int[3];
+
+    extern int in_type(Own own);
+}
+
+extern int outside(sealed::Hidden hidden);
+
+int main() { return 0; }

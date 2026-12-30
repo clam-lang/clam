@@ -1,0 +1,36 @@
+error: the size of `Buffer` is not known
+    ┌─ main.clm:12:22
+ 12 │      extern int first(lib::Buffer buffer);
+    │                       ^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:13:20
+ 13 │      extern int own(Own own);
+    │                     ^^^ has type `int[2]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[2]*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:16:27
+ 16 │          extern int second(void(lib::Buffer)* visit);
+    │                            ^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Buffer`
+    = note: only `lib.clm` knows its definition
+    = help: use a pointer: `void(Buffer*)*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:28:22
+ 28 │      extern int fifth(lib::Buffer buffer);
+    │                       ^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:34:24
+ 34 │      extern int in_type(Own own);
+    │                         ^^^ has type `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: the size of `Hidden` is not known
+    ┌─ main.clm:37:20
+ 37 │  extern int outside(sealed::Hidden hidden);
+    │                     ^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `sealed` does not say what it is
+    = help: use it behind a pointer: `Hidden*`
