@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:41:25
+ 41 │      of_ones::Cell*? b = all::below::first::none();
+    │                          ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `ones::make(key)::Cell*?`, found `twos::make(key)::Cell*?`
+error: mismatched types
+    ┌─ main.clm:43:25
+ 43 │      of_ones::Cell*? e = all::below::below::second::none();
+    │                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `ones::make(key)::Cell*?`, found `twos::make(key)::Cell*?`

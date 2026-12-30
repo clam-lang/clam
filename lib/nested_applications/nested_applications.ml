@@ -218,17 +218,35 @@ and functor_in language t functor_ = function
       |> Option.map (given_in_place language t place)
 
 and given_in_place language t place { applied; type_made; body_made } =
+  let given = functors_given_in language t place in
+  let step = step language t place ~given ~unknown:Stays in
   {
-    applied = application_in_place language t place ~unknown:Stays applied;
+    applied =
+      application_in_place language t place ~given ~unknown:Stays applied;
     type_made =
-      (fun symbol ->
-        type_made symbol
-        |> Option.map (type_in_place language t place ~unknown:Stays));
-    body_made =
-      (fun id ->
-        body_made id
-        |> Option.map (body_in_place language t place ~unknown:Stays));
+      (fun symbol -> type_made symbol |> Option.map (language.substitute step));
+    body_made = (fun id -> body_made id |> Option.map step.body);
   }
+
+(* [functor_given_in], but it looks for each functor only once. What is given in a
+   place can lead through all the applications around it, as in a chain:
+
+     module f1(m : Makes, e : Any) { module below = f0(m, e); }
+     module f2(m : Makes, e : Any) { module below = f1(m, e); }
+     module a = f2(coll, ints);
+
+   There the `m::make` of `f0` is that of `f1`, then that of `f2`, and at last
+   `coll::make`. An application, and each type and struct that it makes, ask for
+   the same one, and so they are given one of these as [given]. *)
+and functors_given_in language t place =
+  let found = ref Functors.empty in
+  fun functor_ ->
+    match Functors.find_opt functor_ !found with
+    | Some given -> given
+    | None ->
+        let given = functor_given_in language t place functor_ in
+        found := Functors.add functor_ given !found;
+        given
 
 (* What is given in [place] for [functor_], if that is one of a parameter. *)
 and functor_given_in language t place functor_ =
@@ -271,7 +289,7 @@ and argument_in_place language t place ~unknown argument =
          }
          module ints = keys(int_ord);         ints::Set, c::sorted(int_ord)::Set
      } *)
-and application_in_place language t place ~unknown inner =
+and application_in_place language t place ~given ~unknown inner =
   let argument = argument_in_place language t place ~unknown in
   let id =
     match place with
@@ -282,28 +300,33 @@ and application_in_place language t place ~unknown inner =
     arguments_of language t inner
     |> Option.iter (fun inner ->
         add_known t id (Inside { inner; place; unknown }));
-  match functor_given_in language t place inner.functor_ with
+  match given inner.functor_ with
   | None -> id
   | Some { applied; _ } ->
-      application_in_place language t
-        (In_given { inner; place })
+      let place = In_given { inner; place } in
+      application_in_place language t place
+        ~given:(functors_given_in language t place)
         ~unknown applied
 
 and type_in_place language t place ~unknown =
-  language.substitute (step language t place ~unknown)
+  language.substitute (step_in_place language t place ~unknown)
 
 and body_in_place language t place ~unknown =
-  (step language t place ~unknown).body
+  (step_in_place language t place ~unknown).body
+
+and step_in_place language t place ~unknown =
+  let given = functors_given_in language t place in
+  step language t place ~given ~unknown
 
 (* What the names in the body of a functor, or in what is given for one, are in
    [place]. *)
-and step language t place ~unknown =
+and step language t place ~given ~unknown =
   let abstract symbol =
     match (Symbol.unapply symbol, Symbol.owner symbol, place) with
     | Some (inner, written), _, _ -> (
-        match functor_given_in language t place inner.functor_ with
+        match given inner.functor_ with
         | None ->
-            application_in_place language t place ~unknown inner
+            application_in_place language t place ~given ~unknown inner
             |> Symbol.apply written |> language.opaque
         | Some { type_made; _ } -> (
             match type_made written with
@@ -326,9 +349,9 @@ and step language t place ~unknown =
   let body id =
     match (Body_id.unapply id, Body_id.owner id, place) with
     | Some (inner, written), _, _ -> (
-        match functor_given_in language t place inner.functor_ with
+        match given inner.functor_ with
         | None ->
-            application_in_place language t place ~unknown inner
+            application_in_place language t place ~given ~unknown inner
             |> Body_id.apply written
         | Some { body_made; _ } -> (
             match body_made written with
@@ -351,6 +374,12 @@ and step language t place ~unknown =
   in
   { abstract; body }
 
+and application_inside language t ~outer =
+  let place = In outer in
+  application_in_place language t place
+    ~given:(functors_given_in language t place)
+    ~unknown:Is_wrong
+
 (* Adds the applications that those which are known have in them, at any depth.
 
    One can need another that is not known yet, as [f(int_ord)::g(elem)] below
@@ -366,9 +395,7 @@ and add_those_in_bodies language t =
     |> List.map (fun inner -> (outer, inner))
   in
   let add_one (outer, inner) =
-    match
-      application_in_place language t (In outer) ~unknown:Is_wrong inner
-    with
+    match application_inside language t ~outer inner with
     | id -> Either.Left id
     | exception Not_known_yet -> Right (outer, inner)
   in
@@ -393,10 +420,8 @@ and add_those_in_bodies language t =
         ~seen:(Application.Set.of_list known)
         (List.concat_map in_body_of known))
 
-let inside language t ~outer = step language t (In outer) ~unknown:Is_wrong
+let inside language t ~outer =
+  step_in_place language t (In outer) ~unknown:Is_wrong
 
 let argument_inside language t ~outer =
   argument_in_place language t (In outer) ~unknown:Is_wrong
-
-let application_inside language t ~outer =
-  application_in_place language t (In outer) ~unknown:Is_wrong
