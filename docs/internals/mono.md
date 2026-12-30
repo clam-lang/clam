@@ -969,6 +969,65 @@ Nothing else about such an argument can change here. These are all the rules for
 | a struct | an error if it has size 0 | yes, its members can get size 0 |
 | `short`, `bool`, `float` | fine, and C promotes it | no, as the type is written |
 
+## A type that is defined as itself is reported at its definition
+
+A definition can lead back to its own type through several files:
+
+```c
+// types.clm
+module type Any { type Key; }
+
+module type CellOf { type Cell; }
+```
+
+```c
+// ints.clm
+type Key = int;
+```
+
+```c
+// coll.clmi
+module types = #include "types";
+
+module same(elem : types::Any) : types::CellOf;
+```
+
+```c
+// coll.clm
+module main = #include "main";
+
+module same(e : types::Any) : types::CellOf {
+    type Cell = main::Two;
+}
+```
+
+```c
+// main.clmi
+type Two;
+```
+
+```c
+// main.clm
+module coll = #include "coll";
+module ints = #include "ints";
+module same = coll::same(ints);
+
+type Two = same::Cell;
+```
+
+`main.clm` alone does not show it, as the module type of `same` hides what `Cell` is. `Mono` reads `coll.clm`, and comes from `Two` over `Cell` back to `Two`:
+
+```
+error: type is defined as itself
+    ┌─ main.clm:5:12
+  5 │  type Two = same::Cell;
+    │             ^^^^^^^^^^ refers to the type being defined
+```
+
+- `Lookup` notes each type that it follows ([`Followed`](../../lib/mono/followed.mli)), so the error has the whole circle and not only the type where it closed.
+- `Mono` knows symbols and not places. The driver looks for one in the syntax ([`Type_places`](../../lib/type_places/type_places.mli)).
+- A definition in the file that is compiled comes first. If it has none, the error is at a definition in one of the other `.clm` files that were read (`circle_in_others`). The user of a type does not have to look for the file that is wrong.
+
 ## Finding, deciding and replacing are three modules
 
 `Lookup` follows a name through the table to what it really is. `Real_core` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:

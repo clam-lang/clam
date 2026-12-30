@@ -38,7 +38,7 @@ type t
 
 type error =
   | Defined_as_itself of Symbol.Module_id.t * string list
-  | Type_defined_as_itself of Symbol.t
+  | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
   | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Symbol.Module_id.t
   | Applied_in_own_body of {

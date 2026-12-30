@@ -785,8 +785,42 @@ let realized_by_implementation st id =
   |> Option.and_then (fun ({ types; _ } : declared) ->
       if has_errors st then None else Some (Lower.realized types))
 
-let not_monomorphised st ({ parsed; types; _ } : resolved) : Mono.error -> unit
-    =
+(* The error for a [circle] of types that are each defined as the next one, at the
+   first of them that one file defines, or [None] if it defines none. Say the
+   file has
+
+     type Two = same::Cell;     where the `Cell` of `same` is `two::Two`
+
+   A type that a functor made is looked for in the body of the functor. *)
+let circle_in_file ({ file; _ } as parsed) names circle =
+  let places = Type_places.in_file (Ast.File.decls file) names in
+  circle
+  |> List.find_map (fun symbol ->
+      let written =
+        match Symbol.unapply symbol with
+        | Some (_, written) -> written
+        | None -> symbol
+      in
+      Symbol.Map.find_opt written places
+      |> Option.map (fun (place : Type_places.t) ->
+          match place with
+          | Written at -> Interface.defined_as_itself at
+          | By_module at -> Interface.leads_back_to_itself written at))
+  |> Option.map (fun error -> (parsed, error))
+
+(* [circle_in_file] for the other files whose `.clm` was read to find it. *)
+let circle_in_others st circle =
+  List.map Symbol.module_id circle
+  |> Module_id.Set.of_list |> Module_id.Set.to_list
+  |> List.find_map (fun id ->
+      Ids.find_opt id st.implementations
+      |> Option.and_then (fun ({ parsed; names; _ } : declared) ->
+          circle_in_file parsed names circle))
+
+(* A type that is defined as itself is reported at its definition: in this file if
+   it is there, and otherwise in one of the others. *)
+let not_monomorphised st ({ parsed; names; types; _ } : resolved) :
+    Mono.error -> unit =
   let { applications; _ } : Interface.realized = types.realized in
   let defined_as_itself what name =
     add_diagnostics st parsed
@@ -802,10 +836,19 @@ let not_monomorphised st ({ parsed; types; _ } : resolved) : Mono.error -> unit
       Symbol.Application.argument_text ~file_name:Symbol.Named_file.name
         argument
       |> defined_as_itself "module"
-  | Type_defined_as_itself symbol ->
-      Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
-      |> inside (Symbol.module_id symbol)
-      |> defined_as_itself "type"
+  | Type_defined_as_itself { symbol; through } -> (
+      let circle = symbol :: through in
+      let defined =
+        match circle_in_file parsed names circle with
+        | Some _ as here -> here
+        | None -> circle_in_others st circle
+      in
+      match defined with
+      | Some (file, error) -> add_diagnostics st file [ error ]
+      | None ->
+          Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
+          |> inside (Symbol.module_id symbol)
+          |> defined_as_itself "type")
   | Applied_in_own_body { at; circle } ->
       add_diagnostics st parsed
         [

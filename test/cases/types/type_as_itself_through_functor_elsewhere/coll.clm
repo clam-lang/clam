@@ -1,0 +1,5 @@
+module main = #include "main";
+
+module same(e : types::Any) : types::CellOf {
+    type Cell = main::Two;
+}

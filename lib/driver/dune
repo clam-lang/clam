@@ -23,6 +23,7 @@
   c_include
   resolve
   interface
+  type_places
   externs
   typed
   check

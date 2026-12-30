@@ -1,2 +1,4 @@
-error: type `lib::s::Q` is defined as itself
-    = in main.clm
+error: type is defined as itself
+    ┌─ lib.clm:2:12
+  2 │  module s = shape;
+    │             ^^^^^ its `Q` leads back to itself
