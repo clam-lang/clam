@@ -3,15 +3,18 @@ type functor_ = {
   origin : Origin.t;
   start : int;
   name : string;
+  written_in : written_in;
 }
 
-type identity =
+and written_in = File_top | Body_of of functor_ | Application of t
+
+and identity =
   | File of Module_id.t
   | C_headers of Header_id.t list
   | Module of Instance_id.t
   | Parameter of Instance_id.t
 
-type t = { functor_ : functor_; arguments : argument list }
+and t = { functor_ : functor_; arguments : argument list }
 and argument = { identity : identity; inside : segment list }
 and segment = Name of string | Applied of t
 
@@ -45,13 +48,24 @@ let compare_identities a b =
   | Parameter _, (File _ | C_headers _ | Module _) ->
       1
 
-let compare a b =
+let rec compare a b =
   match compare_functors a.functor_ b.functor_ with
-  | 0 ->
-      List.compare
-        (fun a b -> compare_identities a.identity b.identity)
-        a.arguments b.arguments
+  | 0 -> (
+      match compare_written_in a.functor_.written_in b.functor_.written_in with
+      | 0 ->
+          List.compare
+            (fun a b -> compare_identities a.identity b.identity)
+            a.arguments b.arguments
+      | order -> order)
   | order -> order
+
+(* The two are of one functor, so what is around that is one functor too. *)
+and compare_written_in a b =
+  match (a, b) with
+  | File_top, File_top | Body_of _, Body_of _ -> 0
+  | Application a, Application b -> compare a b
+  | File_top, (Body_of _ | Application _) | Body_of _, Application _ -> -1
+  | Body_of _, File_top | Application _, (File_top | Body_of _) -> 1
 
 let equal a b = compare a b = 0
 
@@ -64,15 +78,62 @@ end
 module Set = Set.Make (Ordered)
 module Map = Map.Make (Ordered)
 
-let is_in_functor { arguments; _ } =
-  List.exists
-    (fun { identity; _ } ->
-      match identity with
-      | Parameter _ -> true
-      | File _ | C_headers _ | Module _ -> false)
-    arguments
+let functor_around { written_in; _ } =
+  match written_in with
+  | File_top -> None
+  | Body_of functor_ | Application { functor_; _ } -> Some functor_
 
-let map_arguments f t = { t with arguments = List.map f t.arguments }
+let rec functors_around functor_ =
+  match functor_around functor_ with
+  | None -> []
+  | Some around -> around :: functors_around around
+
+let path functor_ =
+  functor_ :: functors_around functor_ |> List.rev_map (fun { name; _ } -> name)
+
+let rec is_in_functor { functor_ = { written_in; _ }; arguments } =
+  (match written_in with
+    | File_top -> false
+    | Body_of _ -> true
+    | Application around -> is_in_functor around)
+  || List.exists
+       (fun { identity; _ } ->
+         match identity with
+         | Parameter _ -> true
+         | File _ | C_headers _ | Module _ -> false)
+       arguments
+
+let rec map_arguments f { functor_; arguments } =
+  let written_in =
+    match functor_.written_in with
+    | (File_top | Body_of _) as written_in -> written_in
+    | Application around -> Application (map_arguments f around)
+  in
+  { functor_ = { functor_ with written_in }; arguments = List.map f arguments }
+
+let rec of_functor functor_ t =
+  if equal_functors functor_ t.functor_ then Some t
+  else
+    match t.functor_.written_in with
+    | File_top | Body_of _ -> None
+    | Application around -> of_functor functor_ around
+
+let rec functor_inside functor_ ~outer ~argument =
+  let written_in =
+    match functor_.written_in with
+    | File_top -> File_top
+    | Body_of around as written_in ->
+        of_functor around outer
+        |> Option.fold ~none:written_in ~some:(fun t -> Application t)
+    | Application around -> Application (inside around ~outer ~argument)
+  in
+  { functor_ with written_in }
+
+and inside { functor_; arguments } ~outer ~argument =
+  {
+    functor_ = functor_inside functor_ ~outer ~argument;
+    arguments = List.map argument arguments;
+  }
 
 let files_of { identity; _ } =
   match identity with
@@ -83,7 +144,14 @@ let files_of { identity; _ } =
       List.map (fun header -> Named_file.Header header) headers
 
 let rec text ~file_name { functor_; arguments } =
-  Format.asprintf "%s(%s)" functor_.name
+  let around =
+    match functor_.written_in with
+    | File_top -> []
+    | Body_of around -> path around
+    | Application around -> [ text ~file_name around ]
+  in
+  Format.asprintf "%s(%s)"
+    (String.concat "::" (around @ [ functor_.name ]))
     (List.map (argument_text ~file_name) arguments |> String.concat ", ")
 
 and argument_text ~file_name ({ inside; _ } as argument) =
@@ -99,14 +167,20 @@ and segment_text ~file_name = function
   | Applied application -> text ~file_name application
 
 let rec named_files segments =
+  List.concat_map
+    (function Name _ -> [] | Applied application -> files_in application)
+    segments
+
+and files_in { functor_; arguments } =
   let in_argument ({ inside; _ } as argument) =
     files_of argument @ named_files inside
   in
-  List.concat_map
-    (function
-      | Name _ -> []
-      | Applied { arguments; _ } -> List.concat_map in_argument arguments)
-    segments
+  let around =
+    match functor_.written_in with
+    | File_top | Body_of _ -> []
+    | Application around -> files_in around
+  in
+  around @ List.concat_map in_argument arguments
 
 let identity_text ({ identity; _ } as argument) =
   match identity with
@@ -121,5 +195,12 @@ let identity_text ({ identity; _ } as argument) =
       |> Format.asprintf "module %s in %s"
            (argument_text ~file_name:Named_file.name argument)
 
-let arguments_text { arguments; _ } =
-  List.map identity_text arguments |> String.concat "\n"
+let rec arguments_text { functor_; arguments } =
+  let around =
+    match functor_.written_in with
+    | File_top -> []
+    | Body_of around -> [ String.concat "::" (path around) ]
+    | Application ({ functor_ = { name; _ }; _ } as around) ->
+        [ Format.asprintf "in %s\n%s" name (arguments_text around) ]
+  in
+  around @ List.map identity_text arguments |> String.concat "\n"

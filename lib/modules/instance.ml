@@ -224,8 +224,8 @@ type inside = {
 
      module map(elem : Ord) { module keys = sorted(elem); }
      module a = map(int_ord);                                  sorted(int_ord) *)
-let application_with_arguments becomes =
-  Symbol.Application.map_arguments (fun argument ->
+let application_inside becomes ~outer inner =
+  Symbol.Application.inside inner ~outer ~argument:(fun argument ->
       match argument.identity with
       | Parameter instance ->
           Instance_id.Map.find instance becomes |> Argument.of_module
@@ -237,7 +237,7 @@ let application_with_arguments becomes =
 let applied_with becomes ~application base =
   match base.bodies with
   | Instance { applied = Some { application = inner; of_ }; _ } ->
-      { application = application_with_arguments becomes inner; of_ }
+      { application = application_inside becomes ~outer:application inner; of_ }
   | Instance { applied = None; _ } | Of_file | Written_in _ ->
       { application; of_ = base.bodies }
 
@@ -272,7 +272,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
             let application =
               Symbol.application symbol
               |> Option.fold ~none:application
-                   ~some:(application_with_arguments made.becomes)
+                   ~some:(application_inside made.becomes ~outer:application)
             in
             Known { entity with symbol = Symbol.apply symbol application }
         | None, Own, (Function | Variable) ->

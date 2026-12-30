@@ -162,7 +162,7 @@ let written_functor decl m =
         {
           syntax = decl;
           functor_id;
-          owner = Functor { name = functor_id.name; path = [] };
+          owner = Functor { functor_ = functor_id; path = [] };
           parameters = List.filter_map (parameter m) params;
           ascription;
           seen_by_ascription = around;

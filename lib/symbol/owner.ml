@@ -3,7 +3,7 @@ type t =
   | Module of string list
   | Module_type
   | Parameter of string list
-  | Functor of { name : string; path : string list }
+  | Functor of { functor_ : Application.functor_; path : string list }
   | Application of { application : Application.t; path : string list }
 
 let segments t : Application.segment list =
@@ -11,7 +11,7 @@ let segments t : Application.segment list =
   match t with
   | File | Module_type -> []
   | Module path | Parameter path -> names path
-  | Functor { name; path } -> names (name :: path)
+  | Functor { functor_; path } -> names (Application.path functor_ @ path)
   | Application { application; path } -> Applied application :: names path
 
 let path t =
@@ -23,8 +23,7 @@ let inside t name =
   | Module path -> Module (path @ [ name ])
   | Module_type -> Module_type
   | Parameter path -> Parameter (path @ [ name ])
-  | Functor { name = functor_; path } ->
-      Functor { name = functor_; path = path @ [ name ] }
+  | Functor { functor_; path } -> Functor { functor_; path = path @ [ name ] }
   | Application { application; path } ->
       Application { application; path = path @ [ name ] }
 
@@ -40,12 +39,15 @@ let application = function
 
 let unapply = function
   | Application { application; path } ->
-      Some (application, Functor { name = application.functor_.name; path })
+      Some (application, Functor { functor_ = application.functor_; path })
   | File | Module _ | Module_type | Parameter _ | Functor _ -> None
 
 let apply t application =
   match t with
-  | Functor { path; _ } -> Application { application; path }
+  | Functor { functor_; path } ->
+      Application.of_functor functor_ application
+      |> Option.fold ~none:t ~some:(fun application ->
+          Application { application; path })
   | Application { path; _ } -> Application { application; path }
   | File | Module _ | Module_type | Parameter _ ->
       failwith "a type that is not from the body of a functor"
