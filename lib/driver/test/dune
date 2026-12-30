@@ -1,8 +1,0 @@
-(library
- (name driver_test)
- (inline_tests)
- (flags
-  (:standard -open Stdx))
- (libraries stdx fs source driver)
- (preprocess
-  (pps ppx_expect)))
