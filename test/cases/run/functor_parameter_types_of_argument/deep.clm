@@ -1,0 +1,4 @@
+type Depth = struct { int d; };
+type Number = union { int whole; long large; };
+
+int depth(Depth* d) { return d.d; }

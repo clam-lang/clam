@@ -1,0 +1,26 @@
+// The enum, the union and the enum union of an argument have to be as the module
+// type of the parameter defines them.
+module fine = #include "fine";
+module renamed = #include "renamed";
+module valued = #include "valued";
+module fewer = #include "fewer";
+
+module type Kinds {
+    type Color = enum : int { RED, BLUE = 5 };
+    type Number = union { int whole; float real; };
+    type Found = enum union {
+        int at;
+        void none;
+    };
+}
+
+module f(kinds : Kinds) {
+    int value(kinds::Color color) { return (int)color; }
+}
+
+module a = f(fine);
+module b = f(renamed);
+module c = f(valued);
+module d = f(fewer);
+
+int main() { return a::value(fine::BLUE); }

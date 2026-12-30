@@ -1,0 +1,4 @@
+module h = #include "types.h";
+type Key = h::Packed;
+
+int number(Key* key) { return key.letter + key.n; }

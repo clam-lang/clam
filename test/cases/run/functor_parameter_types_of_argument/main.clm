@@ -1,0 +1,13 @@
+// The module type has an unnamed struct, an enum union, a union and a variable
+// of an enum. The body uses and stores each, and calls another application.
+module draw = #include "draw";
+module square = #include "square";
+module ints = #include "ints";
+module a = draw::draw(square, ints, ints);
+
+int main() {
+    a::Line line = { { { 2, 2 }, { 9, 5 } }, { .whole = 6 } };
+    square::Box box = line.box;
+    int expected = 7000000 + 300000 + 20000 + 7000 + 110 + 21;
+    return a::area(&line, 3) + box.min.x - 2 == expected ? 0 : 1;
+}

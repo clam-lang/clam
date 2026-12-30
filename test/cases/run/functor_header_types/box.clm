@@ -1,0 +1,14 @@
+module type Any {
+    type Key;
+    int number(Key* key);
+}
+
+module box(elem : Any) {
+    type Box = struct { elem::Key key; elem::Key[2] pair; };
+
+    int last(elem::Key first, elem::Key second) {
+        Box box = { first, { first, second } };
+        box.key = box.pair[1];
+        return elem::number(&box.key);
+    }
+}

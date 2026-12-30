@@ -1,0 +1,16 @@
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:30:26
+ 30 │  module of_longs = of_int(longs);
+    │                           ^^^^^ expected `int`, found `long`
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:31:27
+ 31 │  module of_hidden = of_int(hidden);
+    │                            ^^^^^^ expected `int`, found `Key`
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:32:34
+ 32 │  module of_like_points = of_point(like_points);
+    │                                   ^^^^^^^^^^^ expected `Point`, found `Key`
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:33:29
+ 33 │  module of_points = of_local(points);
+    │                              ^^^^^^ expected `Local`, found `Point`

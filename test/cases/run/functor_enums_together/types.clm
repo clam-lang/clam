@@ -1,0 +1,13 @@
+module type Inner {
+    type Level = enum : int { LOW = 1, HIGH };
+    int rank(Level level);
+}
+
+module type Holds {
+    type Key;
+    type Color = enum : int { RED = 3, BLUE = 9 };
+    int count;
+    int paint(Color color);
+    module deep : Inner;
+    module again = deep;
+}

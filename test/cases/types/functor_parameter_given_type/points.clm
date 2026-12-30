@@ -1,0 +1,2 @@
+module point = #include "point";
+type Key = point::Point;

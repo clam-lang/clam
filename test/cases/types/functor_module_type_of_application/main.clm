@@ -1,0 +1,16 @@
+// The module type `Reader` in the body asks for the argument's type, so it is
+// another one for each application.
+module lib = #include "lib";
+module ints = #include "ints";
+module longs = #include "longs";
+module a = lib::reads(ints);
+module b = lib::reads(longs);
+module fine : a::Reader = #include "int_reader";
+module same : a::Reader = fine;
+module wrong : b::Reader = #include "int_reader";
+module wrong_name : a::Missing = fine;
+
+int main() {
+    int n = same::read(1);
+    return n;
+}

@@ -1,0 +1,38 @@
+// The parameter says which type `Key` is: `int`, a struct of another file, or a
+// struct of this file.
+module point = #include "point";
+module ints = #include "ints";
+module longs = #include "longs";
+module points = #include "points";
+module like_points = #include "like_points";
+
+module type Any { type Key; }
+
+type Local = struct { int x; };
+
+module of_int(elem : Any<Key = int>) {
+    int next(elem::Key key) { return key + 1; }
+}
+
+module of_point(elem : Any<Key = point::Point>) {
+    int x(elem::Key key) { return key.x; }
+}
+
+module of_local(elem : Any<Key = Local>) {
+    int x(elem::Key key) { return key.x; }
+}
+
+module sealed : Any<Key = int> = ints;
+module hidden : Any = ints;
+module fine = of_int(ints);
+module fine_sealed = of_int(sealed);
+module fine_point = of_point(points);
+module of_longs = of_int(longs);
+module of_hidden = of_int(hidden);
+module of_like_points = of_point(like_points);
+module of_points = of_local(points);
+
+int main() {
+    point::Point p = { 1 };
+    return fine::next(1) + fine_sealed::next(1) + fine_point::x(p);
+}

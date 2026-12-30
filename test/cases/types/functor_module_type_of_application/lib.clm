@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module reads(elem : Any) {
+    module type Reader { elem::Key read(int at); }
+}

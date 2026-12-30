@@ -1,0 +1,13 @@
+type Key = int;
+type Fn = int(Key*);
+type Alias = Fn;
+type Pointer = Fn*;
+type Array = Fn*[2];
+Array table = { same, next };
+Pointer[] slice = { next, same };
+
+int same(Key* key) { return *key; }
+
+int next(Key* key) { return *key + 1; }
+
+Fn* get() { return same; }

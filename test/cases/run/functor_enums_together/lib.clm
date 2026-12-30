@@ -1,0 +1,15 @@
+module keep = #include "keep";
+module x = #include "x";
+module a = keep::keep(x);
+module b = keep::keep(a::sealed);
+module holds = b::inner;
+module levels = b::levels;
+int initial = (int)levels::HIGH + (int)a::inner::RED;
+
+int sum() {
+    switch (levels::HIGH) {
+        case b::levels::LOW: return -1;
+        case levels::HIGH: break;
+    }
+    return initial + holds::paint(holds::BLUE) + levels::rank(levels::LOW);
+}

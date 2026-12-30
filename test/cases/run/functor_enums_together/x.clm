@@ -1,0 +1,10 @@
+module deep = #include "deep";
+module again = deep;
+type Key = long;
+type Color = enum : int { RED = 3, BLUE = 9 };
+int count = 0;
+
+int paint(Color color) {
+    count++;
+    return (int)color;
+}

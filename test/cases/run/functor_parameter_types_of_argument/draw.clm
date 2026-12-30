@@ -1,0 +1,67 @@
+module ints = #include "ints";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Deep {
+    type Depth = struct { int d; };
+    type Number = union { int whole; long large; };
+    int depth(Depth* d);
+}
+
+module type Shape {
+    module deep : Deep;
+    type Point = struct { int x; int y; };
+    type Box = struct { Point min; Point max; };
+    type Kind = enum { ONE, TWO };
+    type Place = enum union {
+        void none;
+        Point at;
+    };
+    struct { int v; } origin;
+    Kind kind;
+    int norm(Point p);
+}
+
+module reversed(elem : Ord) {
+    int calls = 0;
+
+    int compare(elem::Key a, elem::Key b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+}
+
+module base = reversed(ints);
+
+module draw(shape : Shape, order : Ord, again : Ord<Key = order::Key>) {
+    type Line = struct { shape::Box box; shape::deep::Number number; };
+    shape::Kind first = shape::ONE;
+    shape::Place place = { .at = { 3, 4 } };
+    shape::deep::Depth depth = { 21 };
+
+    int kind(shape::Kind kind) {
+        switch (kind) {
+            case shape::ONE: return 1;
+            case shape::TWO: return 2;
+        }
+    }
+
+    int at() {
+        switch (place) {
+            case .none: return -1;
+            case .at(p): return shape::norm(p);
+        }
+    }
+
+    int area(Line* line, order::Key key) {
+        int sum = (line.box.max.x - line.box.min.x) * 1000000;
+        sum += (base::compare(1, 3) + base::calls) * 100000;
+        sum += kind(shape::kind) * 10000 + at() * 1000;
+        sum += shape::origin.v * 10 + shape::deep::depth(&depth);
+        sum += order::compare(key, key) + again::compare(key, key);
+        return sum + (int)first;
+    }
+}

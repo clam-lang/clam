@@ -1,0 +1,1 @@
+int read(int at) { return at; }

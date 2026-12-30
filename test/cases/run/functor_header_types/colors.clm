@@ -1,0 +1,4 @@
+module h = #include "types.h";
+type Key = h::Color;
+
+int number(Key* key) { return (int)*key; }

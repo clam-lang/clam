@@ -1,0 +1,19 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:22:14
+ 22 │  module b = f(renamed);
+    │               ^^^^^^^ missing `BLUE`
+error: `Color` is not defined as in the module type
+    ┌─ main.clm:23:14
+ 23 │  module c = f(valued);
+    │               ^^^^^^ has another definition
+    = note: the enumerators or their values are different
+error: `Found` is not defined as in the module type
+    ┌─ main.clm:24:14
+ 24 │  module d = f(fewer);
+    │               ^^^^^ has another definition
+    = note: the module type has `at`, `none`, and the module has `at`
+error: `Number` is not defined as in the module type
+    ┌─ main.clm:24:14
+ 24 │  module d = f(fewer);
+    │               ^^^^^ has another definition
+    = note: the module type has `whole`, `real`, and the module has `whole`

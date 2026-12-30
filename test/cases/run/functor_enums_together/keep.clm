@@ -1,0 +1,46 @@
+module types = #include "types";
+
+module keep(elem : types::Holds) {
+    module inner = elem;
+    module sealed : types::Holds<Key = elem::Key> = elem;
+    module levels = elem::deep;
+    module sealed_levels : types::Inner = inner::again;
+    int initial = (int)sealed::RED * 100 + (int)levels::LOW;
+
+    int run(
+        elem::Color color,
+        sealed::Color hidden,
+        sealed_levels::Level level
+    ) {
+        switch (color) {
+            case inner::RED: return -1;
+            case elem::BLUE: break;
+        }
+        switch (hidden) {
+            case sealed::RED: break;
+            case sealed::BLUE: return -2;
+        }
+        switch (level) {
+            case sealed_levels::LOW: return -3;
+            case sealed_levels::HIGH: break;
+        }
+        return initial
+            + sealed::paint(hidden)
+            + sealed_levels::rank(level)
+            + levels::rank(levels::HIGH);
+    }
+}
+
+module two(left : types::Holds, right : types::Holds<Key = left::Key>) {
+    module first = left;
+    module second : types::Holds = right;
+    module levels = first::deep;
+
+    int sum() {
+        return (int)first::BLUE
+            + (int)second::RED
+            + (int)levels::HIGH
+            + first::paint(left::RED)
+            + second::paint(second::BLUE);
+    }
+}
