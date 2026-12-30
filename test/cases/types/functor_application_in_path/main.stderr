@@ -1,0 +1,25 @@
+error: a functor application cannot be used in a path
+    ┌─ main.clmi:15:23
+ 15 │  int bump(cell(int_ord)::Cell* c);
+    │                        ^^ not allowed here
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
+    ┌─ main.clm:14:27
+ 14 │  type Named = cell(int_ord)::Cell;
+    │                            ^^ not allowed here
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
+    ┌─ main.clm:15:35
+ 15 │  type Held = struct { cell(int_ord)::Cell cell; };
+    │                                    ^^ not allowed here
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
+    ┌─ main.clm:17:14
+ 17 │  cell(int_ord)::Cell* make() { return mine::only(); }
+    │               ^^ not allowed here
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
+    ┌─ main.clm:20:18
+ 20 │      cell(int_ord)::Cell* c = make();
+    │                   ^^ not allowed here
+    = help: bind the application first: `module m = f(a);`

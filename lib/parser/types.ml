@@ -331,10 +331,11 @@ module Make (E : EXPR) (D : DECL) = struct
       (fun () ->
         let m = open_ st in
         let before = qualifiers st in
+        let start = mark st in
         let tag = specifier st in
         let after = qualifiers st in
         let { qualifier; last } =
-          suffixes st ~previous:Neither ~qualifier:(first before after)
+          suffixes st ~start ~previous:Neither ~qualifier:(first before after)
         in
         finish st m C.Type;
         { qualifier; kind = kind_of tag last })
@@ -573,12 +574,14 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.Alignas
 
   (* [qualifier] is that of the type so far. An array has the one of its
-     elements, and any other suffix makes a type with none:
+     elements, and any other suffix makes a type with none. [start] is the mark
+     of the specifier:
 
        const int          const
        const int[3]       const
        const int[3]*      none, as the pointer can change *)
-  and suffixes st ~previous ~qualifier =
+  and suffixes st ~start ~previous ~qualifier =
+    let suffixes = suffixes ~start in
     match (nth st 0, nth st 1) with
     | Token.Star, _ ->
         ignore (leaf st C.PointerSuffix);
@@ -599,19 +602,23 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.LParen, Token.Star -> { qualifier; last = previous }
     | Token.LParen, _ ->
         fn_suffix st;
-        after_fn_suffix st;
-        suffixes st ~previous:Parameters ~qualifier:None
+        if at st Token.ColonColon then (
+          application_in_path st ~start;
+          suffixes st ~previous:Neither ~qualifier:None)
+        else suffixes st ~previous:Parameters ~qualifier:None
     | _ when at_qualifier st ->
         let added = qualifiers st in
         qualifiers_after_suffix st ~previous;
         suffixes st ~previous:Neither ~qualifier:(first qualifier added)
     | _ -> { qualifier; last = previous }
 
-  (* `f(a)::T` can only be a member of a functor application. *)
-  and after_fn_suffix st =
-    if at st Token.ColonColon then (
-      Unnamed_application.in_path st;
-      if at st Token.Lt then type_args st)
+  (* `f(a)::T` can only be a member of a functor application. All of it is the
+     error, as `f` is not a type and `a` is not one of a parameter. *)
+  and application_in_path st ~start =
+    let m = open_before st start in
+    Unnamed_application.in_path st;
+    if at st Token.Lt then type_args st;
+    finish st m C.ErrorTree
 
   and qualifiers_after_suffix st ~previous =
     match previous with

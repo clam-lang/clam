@@ -1,0 +1,15 @@
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    Cell* only();
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+int bump(cell(int_ord)::Cell* c);
