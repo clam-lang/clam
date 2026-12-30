@@ -1,0 +1,5 @@
+(library
+ (name nested_applications)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol))

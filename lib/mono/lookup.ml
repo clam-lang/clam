@@ -17,10 +17,6 @@ type error =
 
 exception Failed of error
 
-(* Raised for an application only while [add_those_in_bodies] looks for more. *)
-exception Not_known_yet
-
-module Applications = Symbol.Application.Map
 module Functors = Symbol.Application.Functor_map
 
 type application = {
@@ -29,15 +25,6 @@ type application = {
 }
 
 type made = { application : application; declared : Symbol.t }
-
-type arguments = {
-  type_of : ty Symbols.t;
-  body_of : Body_id.t Body_id.Map.t;
-  argument_of : Symbol.Application.argument Instance_id.Map.t;
-}
-(** What the names, structs and modules of the parameters are, for the types
-    that an application makes. *)
-
 type in_body = { instance_id : Instance_id.t; application : application }
 
 type made_module = {
@@ -54,10 +41,7 @@ type t = {
   mutable made : made Symbols.t;
       (** for a function or a variable of an application, as `a::holds`, what
           the functor calls it *)
-  mutable applications : arguments Applications.t;
-  mutable without_real_arguments : Symbol.Application.t list;
-      (** those in [applications] that are only there as they are written *)
-  mutable is_adding : bool;  (** whether [add_those_in_bodies] is running *)
+  applications : Realized.application Nested_applications.t;
   mutable in_bodies : in_body list Functors.t;
       (** the applications in the body of each functor, also in a functor in
           there, the last one first *)
@@ -66,10 +50,6 @@ type t = {
   mutable made_modules : made_module Instance_id.Map.t;
       (** those that were asked for *)
 }
-
-let add_application t application_id arguments =
-  t.applications <- Applications.add application_id arguments t.applications;
-  t.without_real_arguments <- application_id :: t.without_real_arguments
 
 type in_functor =
   | Defined_there of Symbol.t
@@ -129,9 +109,8 @@ and ask t module_id =
 and index_applications t applications =
   Instance_id.Map.iter
     (fun instance_id (written : Realized.application) ->
-      let { Realized.arguments; argument_of; _ } = written in
-      let { type_of; body_of; _ } : Realized.names = arguments in
-      add_application t written.application_id { type_of; body_of; argument_of };
+      Nested_applications.add t.applications ~in_body_of:written.in_body_of
+        written.application_id written;
       let application =
         { application = written; shown = lazy (shown t written) }
       in
@@ -277,9 +256,7 @@ let create known ~implementation ~own =
       known;
       asked = Ids.singleton own;
       made = Symbols.empty;
-      applications = Applications.empty;
-      without_real_arguments = [];
-      is_adding = false;
+      applications = Nested_applications.create ();
       in_bodies = Functors.empty;
       by_module = Instance_id.Map.empty;
       made_modules = Instance_id.Map.empty;
@@ -330,184 +307,35 @@ let rec argument_from t ~seen (written : Symbol.Application.argument) =
 let with_real_arguments_of t =
   Symbol.Application.map_arguments (argument_from t ~seen:Instance_id.Set.empty)
 
-(* Adds each application of [without_real_arguments] by its real arguments too. *)
-let rec add_with_real_arguments t =
-  match t.without_real_arguments with
-  | [] -> ()
-  | written :: rest ->
-      let real = with_real_arguments_of t written in
-      let arguments = Applications.find written t.applications in
-      t.without_real_arguments <- rest;
-      t.applications <- Applications.add real arguments t.applications;
-      add_with_real_arguments t
-
-(* What the parameters of the application [id] are, which can have been written
-   with other names for its arguments. *)
-let rec arguments_of t id =
-  match known_arguments_of t id with
-  | Some arguments -> arguments
-  | None when t.is_adding -> raise Not_known_yet
-  | None -> (
-      add_those_in_bodies t;
-      match known_arguments_of t id with
-      | Some arguments -> arguments
-      | None -> failwith "an application that was not read")
-
-and known_arguments_of t id =
-  match Applications.find_opt id t.applications with
-  | Some _ as known -> known
-  | None ->
-      add_with_real_arguments t;
-      Applications.find_opt (with_real_arguments_of t id) t.applications
-
-(* What [find] gives for the arguments of the application [id], or for those of one
-   around it. If none has something for the parameter, it is what [next] gives: what
-   the parameter of a definition in a `.clm` is called in the `.clmi`. A parameter
-   of a functor that is not applied stays [parameter], as the `elem` in
-   `inner(elem)` below. *)
-and given_for : type a.
-    t ->
-    Symbol.Application.t ->
-    parameter:a ->
-    next:(unit -> a option) ->
-    (arguments -> a option) ->
-    a =
- fun t id ~parameter ~next find ->
-  let rec search ({ functor_; _ } as id : Symbol.Application.t) =
-    match (find (arguments_of t id), functor_.written_in) with
-    | (Some _ as argument), _ -> argument
-    | None, Application around -> search around
-    | None, Body_of _ ->
-        next () |> Option.value ~default:parameter |> Option.some
-    | None, File_top -> next ()
-  in
-  match search id with
-  | Some argument -> argument
-  | None -> failwith "a parameter that has no argument"
-
-and argument_in t ~outer (argument : Symbol.Application.argument) =
-  match argument.identity with
-  | File _ | C_headers _ | Module _ -> argument
-  | Parameter instance ->
-      let next () =
-        Instance_id.Map.find_opt instance t.known.argument_of
-        |> Option.join
-        |> Option.map (argument_in t ~outer)
-      in
-      given_for t outer ~parameter:argument ~next (fun { argument_of; _ } ->
-          Instance_id.Map.find_opt instance argument_of)
-
-and type_of_parameter t ~outer symbol =
-  let next () =
-    next_type t symbol |> Option.map (Core_map.ty (one_step t ~outer))
-  in
-  given_for t outer ~parameter:(Core.Abstract symbol) ~next
-    (fun { type_of; _ } -> Symbols.find_opt symbol type_of)
-
-and body_of_parameter t ~outer id =
-  let next () = next_body t id |> Option.map (one_step t ~outer).body in
-  given_for t outer ~parameter:id ~next (fun { body_of; _ } ->
-      Body_id.Map.find_opt id body_of)
-
-(* The application [inner], from the body of the functor of [outer], as it is in
-   [outer]:
-
-     module map(elem : Ord) { module keys = sorted(elem); }
-
-   For `map(int_ord)` and `sorted(elem)` it is `sorted(int_ord)`. The arguments
-   only go one step here, as those of an application that is written do.
-
-   [outer] can be in the body of a functor itself, and then so is the result:
-
-     module outer(elem : Ord) {
-         module inner(other : Ord) { module keys = sorted(other); }
-         module own = inner(elem);
-     }
-
-   For `inner(elem)` and `sorted(other)` it is `sorted(elem)`. *)
-and application_in t ~outer inner =
-  let id =
-    Symbol.Application.inside inner ~outer ~argument:(argument_in t ~outer)
-  in
-  if not (Applications.mem id t.applications) then
-    add_application t id (arguments_in t ~outer (arguments_of t inner));
-  id
-
-and arguments_in t ~outer ({ type_of; body_of; argument_of } : arguments) =
-  let mapper = one_step t ~outer in
+(* What the applications are made of here. The parameter of a definition in a
+   `.clm` is known as that of the `.clmi`: see [in_application]. *)
+let language t : (ty, Realized.application) Nested_applications.language =
   {
-    type_of = Symbols.map (Core_map.ty mapper) type_of;
-    body_of = Body_id.Map.map mapper.body body_of;
-    argument_of = Instance_id.Map.map (argument_in t ~outer) argument_of;
+    arguments =
+      (fun { arguments = { type_of; body_of; _ }; argument_of; _ } ->
+        {
+          type_of = Fun.flip Symbols.find_opt type_of;
+          body_of = Fun.flip Body_id.Map.find_opt body_of;
+          argument_of = Fun.flip Instance_id.Map.find_opt argument_of;
+        });
+    opaque = (fun symbol -> Abstract symbol);
+    substitute =
+      (fun { abstract; body } ->
+        Core_map.ty { abstract; body; global = Fun.id });
+    real_argument = argument_from t ~seen:Instance_id.Set.empty;
+    other_names =
+      {
+        type_of = next_type t;
+        body_of = next_body t;
+        argument_of =
+          (fun instance ->
+            Instance_id.Map.find_opt instance t.known.argument_of |> Option.join);
+      };
+    no_argument = (fun ~what -> failwith what);
   }
 
-and one_step t ~outer : Core_map.mapper =
-  let abstract symbol =
-    match (Symbol.unapply symbol, Symbol.owner symbol) with
-    | Some (inner, written), _ ->
-        Abstract (Symbol.apply written (application_in t ~outer inner))
-    | None, Functor _ -> Abstract (Symbol.apply symbol outer)
-    | None, Parameter _ -> type_of_parameter t ~outer symbol
-    | None, (File | Module _ | Module_type | Application _) -> Abstract symbol
-  in
-  let body id =
-    match (Body_id.unapply id, Body_id.owner id) with
-    | Some (inner, written), _ ->
-        Body_id.apply written (application_in t ~outer inner)
-    | None, Functor _ -> Body_id.apply id outer
-    | None, Parameter _ -> body_of_parameter t ~outer id
-    | None, (File | Module _ | Module_type | Application _) -> id
-  in
-  { abstract; body; global = Fun.id }
-
-(* Adds the applications that those which are known have in them, at any depth.
-   `Interface` can give a type of one:
-
-     module a = map(int_ord);        `a::keys::Set` is that of `sorted(int_ord)`
-
-   One can need another that is not known yet, as `f(int_ord)::g(elem)` below
-   needs `f(int_ord)`:
-
-     module map(elem : Ord) { module k = f(elem); module m = k::g(elem); }
-
-   It then waits until there are more. *)
-and add_those_in_bodies t =
-  let inside (outer : Symbol.Application.t) =
-    Functors.find_opt outer.functor_ t.in_bodies
-    |> Option.value ~default:[]
-    |> List.filter_map (fun ({ application; _ } : in_body) ->
-        let ({ application; _ } : application) = application in
-        if is_in_body_of outer.functor_ application then
-          Some (outer, application.application_id)
-        else None)
-  in
-  let add_one (outer, inner) =
-    match application_in t ~outer inner with
-    | id -> Either.Left id
-    | exception Not_known_yet -> Right (outer, inner)
-  in
-  let rec add ~seen applications =
-    let before = t.applications in
-    let added, waiting = List.partition_map add_one applications in
-    if t.applications != before then
-      let added =
-        Symbol.Application.Set.diff (Symbol.Application.Set.of_list added) seen
-      in
-      add
-        ~seen:(Symbol.Application.Set.union seen added)
-        (List.rev_append waiting
-           (List.concat_map inside (Symbol.Application.Set.elements added)))
-  in
-  let known =
-    Applications.bindings t.applications |> List.map (fun (id, _) -> id)
-  in
-  t.is_adding <- true;
-  Fun.protect
-    ~finally:(fun () -> t.is_adding <- false)
-    (fun () ->
-      add
-        ~seen:(Symbol.Application.Set.of_list known)
-        (List.concat_map inside known))
+let step_inside t outer =
+  Nested_applications.inside (language t) t.applications ~outer
 
 type global = { global : Core.global; header : C_include.entity option }
 
@@ -542,14 +370,12 @@ let rec body_from t ~seen id =
 and body_in_application t ~seen application_id id =
   match Body_id.owner id with
   | File | Module _ | Module_type -> body_from t ~seen id
-  | Application _ ->
-      body_from t ~seen ((one_step t ~outer:application_id).body id)
+  | Application _ | Parameter _ ->
+      body_from t ~seen ((step_inside t application_id).body id)
   | Functor _ -> (
       match next_body t id with
       | Some other -> body_in_application t ~seen application_id other
       | None -> Body_id.apply id (with_real_arguments_of t application_id))
-  | Parameter _ ->
-      body_of_parameter t ~outer:application_id id |> body_from t ~seen
 
 let mapped_global global = function
   | Native symbol ->
@@ -592,16 +418,13 @@ let rec mapper_from t ~seen : Core_map.mapper =
 and type_in_application t ~seen application_id symbol =
   match Symbol.owner symbol with
   | File | Module _ | Module_type -> (mapper_from t ~seen).abstract symbol
-  | Application _ ->
-      (one_step t ~outer:application_id).abstract symbol
+  | Application _ | Parameter _ ->
+      (step_inside t application_id).abstract symbol
       |> Core_map.ty (mapper_from t ~seen)
   | Functor _ -> (
       match next_type t symbol with
       | Some ty -> Core_map.ty (types_in_application t ~seen application_id) ty
       | None -> failwith "a type of a functor that stands for nothing")
-  | Parameter _ ->
-      type_of_parameter t ~outer:application_id symbol
-      |> Core_map.ty (mapper_from t ~seen)
 
 and types_in_application t ~seen application_id : Core_map.mapper =
   {
@@ -736,11 +559,14 @@ let global_in_module t made symbol =
    that functor makes. *)
 let application_inside t outer (inner : Realized.application) :
     Realized.application =
+  let language = language t in
+  let outer_id = outer.application.application_id in
   let application_id =
-    application_in t ~outer:outer.application.application_id
-      inner.application_id
+    Nested_applications.application_inside language t.applications
+      ~outer:outer_id inner.application_id
   in
-  let { type_of; body_of; argument_of } = arguments_of t application_id in
+  let step = step_inside t outer_id in
+  let { type_of; body_of; _ } : Realized.names = inner.arguments in
   let argument : Realized.real_global -> Realized.real_global = function
     | C_global _ as global -> global
     | Clam_symbol symbol -> (
@@ -762,11 +588,15 @@ let application_inside t outer (inner : Realized.application) :
     functor_in = None;
     arguments =
       {
-        type_of;
-        body_of;
+        type_of = Symbols.map (language.substitute step) type_of;
+        body_of = Body_id.Map.map step.body body_of;
         global_of = Symbols.map argument inner.arguments.global_of;
       };
-    argument_of;
+    argument_of =
+      Instance_id.Map.map
+        (Nested_applications.argument_inside language t.applications
+           ~outer:outer_id)
+        inner.argument_of;
     made = Symbols.filter_map made inner.made;
     abstract_types = inner.abstract_types;
   }
