@@ -55,13 +55,27 @@ let made_by_application ?only_in_code_of pp ty reason =
     ~label:(Format.asprintf "makes `%a`, %s" pp ty why)
     ~notes:(part_size :: where)
 
+let not_in_c : Diagnostic.note =
+  Note "standard C has no type of size 0, and an empty struct has size 1 in C++"
+
+let has_size_zero pp ty =
+  Diagnostic.error ~label:"has size 0"
+    ~notes:[ not_in_c; Help (Format.asprintf "use a pointer: `%a*`" pp ty) ]
+
 let zero_passed_to_c pp ty span =
-  Diagnostic.error span ~label:"has size 0"
-    ~notes:
-      [
-        Note
-          "standard C has no type of size 0, and an empty struct has size 1 in \
-           C++";
-        Help (Format.asprintf "use a pointer: `%a*`" pp ty);
-      ]
-    "C cannot take or return a value of size 0"
+  has_size_zero pp ty span "C cannot take or return a value of size 0"
+
+let variadic pp ty =
+  Format.asprintf "cannot pass `%a` to a variadic function" pp ty
+
+let zero_for_dots pp ty span = has_size_zero pp ty span (variadic pp ty)
+
+let zero_for_dots_in_code_of functor_ pp ty span =
+  let passes_one =
+    Format.asprintf "the code of `%s` passes one to a variadic function"
+      functor_
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "makes `%a`, which has size 0" pp ty)
+    ~notes:[ Note passes_one; not_in_c ]
+    (variadic pp ty)

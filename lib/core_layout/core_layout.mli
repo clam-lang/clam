@@ -31,3 +31,19 @@ val too_large : ?also:Core.ty list -> Core.t -> too_large list
 (** [too_large ~also core] is each type in the module [core] or in [also] that
     is too large, once. [core] has the structs of [also] among its [adts]. A
     type that has another one of these in it by value is not among them. *)
+
+val zero_for_dots : Core.t -> Core.ty list
+(** [zero_for_dots core] is each struct and union of size 0, once, that a
+    function in [core] passes to the `...` of another. `Check` reports one that
+    is written. This finds those of an application, as an `Entry` here if a
+    `Key` is a [struct {}]:
+
+    {v
+    module log(elem : Any) {
+        type Entry = struct { elem::Key key; };
+
+        void add(Entry entry) {
+            stdio::printf(c"%d", entry, 1);
+        }
+    }
+    v} *)

@@ -1,0 +1,15 @@
+module c = #include "<stdio.h>";
+module log = #include "log";
+module empty = #include "empty";
+module number = #include "number";
+
+module a = log::log(empty);
+module same = log::log(empty);
+module b = log::log(number);
+module d = log::fine(empty);
+module e = log::hidden(empty);
+
+int main() {
+    b::add(4);
+    return 0;
+}

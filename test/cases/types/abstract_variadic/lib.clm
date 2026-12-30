@@ -1,0 +1,5 @@
+type Token = struct {};
+
+Token the_token = {};
+
+Token* token() { return &the_token; }

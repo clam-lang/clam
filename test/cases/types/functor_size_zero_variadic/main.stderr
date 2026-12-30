@@ -1,0 +1,18 @@
+error: cannot pass `log::log(empty)::Entry` to a variadic function
+    ┌─ main.clm:6:12
+  6 │  module a = log::log(empty);
+    │             ^^^^^^^^^^^^^^^ makes `log::log(empty)::Entry`, which has size 0
+    = note: the code of `log` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+error: cannot pass `log::log(empty)::Pair` to a variadic function
+    ┌─ main.clm:6:12
+  6 │  module a = log::log(empty);
+    │             ^^^^^^^^^^^^^^^ makes `log::log(empty)::Pair`, which has size 0
+    = note: the code of `log` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+error: cannot pass `log::hidden(empty)::Entry` to a variadic function
+    ┌─ main.clm:10:12
+ 10 │  module e = log::hidden(empty);
+    │             ^^^^^^^^^^^^^^^^^^ makes `log::hidden(empty)::Entry`, which has size 0
+    = note: the code of `hidden` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++

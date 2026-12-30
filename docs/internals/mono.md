@@ -571,6 +571,65 @@ If `coll.clmi` declares `cell` and `coll.clm` has the body, then nothing in the 
 - If there is no `coll.clm`, an application is an error, and only including `coll` is not.
 - What is wrong with the code of an application only for these arguments is found after `Mono`, as for any functor: a type that is too large, or a `static` variable of a C header. It is reported at the application, in `main.clm`. `Interface` reports what `coll.clmi` says already, as with `module many(elem : Any) : CellOf<Cell = elem::Key[2000000000]>;`.
 
+### An application can pass a value of size 0 to `...`
+
+```c
+// log.clm
+module stdio = #include "<stdio.h>";
+
+module type Any {
+    type Key;
+
+    Key make();
+}
+
+module log(elem : Any) {
+    type Entry = struct { elem::Key key; };
+
+    void add() {
+        Entry entry = { elem::make() };
+        stdio::printf(c"%d", entry, 1);
+    }
+}
+```
+
+```c
+// empty.clm
+type Key = struct {};
+
+Key make() {
+    return {};
+}
+```
+
+```c
+// main.clm
+module log = #include "log";
+module empty = #include "empty";
+
+module a = log::log(empty);
+```
+
+`Check` rejects what C cannot take for `...` where it is written, and an `Entry` is fine there: for most arguments it is a struct with something in it. Only the Core of `a` shows that it has size 0. [`Core_layout`](../../lib/core_layout/core_layout.mli) finds such an argument among the calls in it (`zero_for_dots`), and the driver reports it at the application, with the types that are too large (`check_sizes_of_instances`):
+
+```
+error: cannot pass `log::log(empty)::Entry` to a variadic function
+    ┌─ main.clm:4:12
+  4 │  module a = log::log(empty);
+    │             ^^^^^^^^^^^^^^^ makes `log::log(empty)::Entry`, which has size 0
+    = note: the code of `log` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+```
+
+Nothing else about such an argument can change here. These are all the rules for one:
+
+| argument for `...` | in `Check` | can an application change it? |
+|---|---|---|
+| `int[2]`, `int[]` | an error | no |
+| `elem::Key` | an error, also if every `Key` is an `int` | no |
+| a struct | an error if it has size 0 | yes, its members can get size 0 |
+| `short`, `bool`, `float` | fine, and C promotes it | no, as the type is written |
+
 ## Finding, deciding and replacing are three modules
 
 `Lookup` follows a name through the table to what it really is. `Real_core` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:

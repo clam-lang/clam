@@ -19,4 +19,5 @@
   modules
   resolve
   interface
+  size_errors
   typed))

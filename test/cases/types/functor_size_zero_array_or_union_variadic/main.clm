@@ -1,0 +1,18 @@
+module stdio = #include "<stdio.h>";
+module log = #include "log";
+module empty = #include "empty";
+module ints = #include "ints";
+
+module local(k : log::Any) {
+    type Box = struct { k::Key[3] keys; };
+    Box*? box = nullptr;
+
+    void show() { stdio::printf(c"%d", *box!); }
+}
+
+module fine = local(ints);
+module a = local(empty);
+module b = log::log(empty);
+module again = local(empty);
+
+int main() { return 0; }

@@ -1,0 +1,51 @@
+module c = #include "<stdio.h>";
+
+module type Any {
+    type Key;
+
+    Key make();
+}
+
+module log(elem : Any) {
+    type Entry = struct { elem::Key key; };
+    type Pair = struct { Entry a; elem::Key[2] b; };
+    type Named = struct { Entry entry; int id; };
+
+    void add(int n) {
+        Entry entry = { elem::make() };
+        for (int i = 0; i < n; i++) {
+            if (i == 3) {
+                c::printf(c"%d", entry, 1);
+            } else {
+                Pair pair = { entry, { elem::make(), elem::make() } };
+                c::printf(c"%d", i, pair);
+            }
+        }
+    }
+
+    void fine() {
+        Entry entry = { elem::make() };
+        Named named = { entry, 1 };
+        c::printf(c"%d", named, &entry);
+    }
+}
+
+module type Shown { void fine(); }
+
+module fine(elem : Any) : Shown {
+    type Entry = struct { elem::Key key; int id; };
+
+    void fine() {
+        Entry entry = { elem::make(), 1 };
+        c::printf(c"%d", entry);
+    }
+}
+
+module hidden(elem : Any) : Shown {
+    type Entry = struct { elem::Key key; };
+
+    void fine() {
+        Entry entry = { elem::make() };
+        c::printf(c"%d", entry);
+    }
+}

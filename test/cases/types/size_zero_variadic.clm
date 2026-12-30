@@ -1,0 +1,33 @@
+module c = #include "<stdio.h>";
+
+type Empty = struct {};
+type Nested = struct { Empty a; union { Empty b; Empty[2] c; } d; };
+type Point = struct { int x; Empty mark; };
+type Maybe = enum union {
+    void none;
+    Empty some;
+};
+
+Empty make() { return {}; }
+
+void wrong(Empty empty, Nested nested, Empty* pointer) {
+    c::printf(c"%d", empty, 1);
+    c::printf(c"%d", 1, nested, make());
+    c::printf(c"%d", *pointer);
+    c::printf(c"%d", (struct {}){});
+    c::printf(c"%d", nested.d);
+    c::printf(c"%d", *&empty, 2);
+    auto printer = &c::printf;
+    (*printer)(c"%d", empty);
+}
+
+void fine(
+    Point point,
+    Maybe maybe,
+    Empty* pointer,
+    struct { int[2] all; } array
+) {
+    c::printf(c"%d", point, maybe, pointer, array);
+}
+
+int main() { return 0; }

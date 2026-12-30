@@ -1,0 +1,48 @@
+error: cannot pass `Empty` to a variadic function
+    ┌─ size_zero_variadic.clm:14:22
+ 14 │      c::printf(c"%d", empty, 1);
+    │                       ^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: cannot pass `Nested` to a variadic function
+    ┌─ size_zero_variadic.clm:15:25
+ 15 │      c::printf(c"%d", 1, nested, make());
+    │                          ^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Nested*`
+error: cannot pass `Empty` to a variadic function
+    ┌─ size_zero_variadic.clm:15:33
+ 15 │      c::printf(c"%d", 1, nested, make());
+    │                                  ^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: cannot pass `Empty` to a variadic function
+    ┌─ size_zero_variadic.clm:16:22
+ 16 │      c::printf(c"%d", *pointer);
+    │                       ^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: cannot pass `struct { ... }` to a variadic function
+    ┌─ size_zero_variadic.clm:17:22
+ 17 │      c::printf(c"%d", (struct {}){});
+    │                       ^^^^^^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `struct { ... }*`
+error: cannot pass `union { ... }` to a variadic function
+    ┌─ size_zero_variadic.clm:18:22
+ 18 │      c::printf(c"%d", nested.d);
+    │                       ^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `union { ... }*`
+error: cannot pass `Empty` to a variadic function
+    ┌─ size_zero_variadic.clm:19:22
+ 19 │      c::printf(c"%d", *&empty, 2);
+    │                       ^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: cannot pass `Empty` to a variadic function
+    ┌─ size_zero_variadic.clm:21:23
+ 21 │      (*printer)(c"%d", empty);
+    │                        ^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`

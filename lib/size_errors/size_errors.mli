@@ -107,3 +107,37 @@ val zero_passed_to_c :
        = note: standard C has no type of size 0, and an empty struct has size 1 in C++
        = help: use a pointer: `Empty*`
     v} *)
+
+val zero_for_dots :
+  (Format.formatter -> 'ty -> unit) ->
+  'ty ->
+  Source.Span.t ->
+  Source.Diagnostic.t
+(** [zero_for_dots pp ty span] is the error for the argument at [span] for the
+    `...` of a function, whose type [ty] has size 0:
+
+    {v
+    error: cannot pass `Empty` to a variadic function
+     6 │      stdio::printf(c"%d", empty, 1);
+       │                           ^^^^^ has size 0
+       = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+       = help: use a pointer: `Empty*`
+    v} *)
+
+val zero_for_dots_in_code_of :
+  string ->
+  (Format.formatter -> 'ty -> unit) ->
+  'ty ->
+  Source.Span.t ->
+  Source.Diagnostic.t
+(** [zero_for_dots_in_code_of functor_ pp ty span] is the error for such an
+    argument in the code of [functor_], where the application at [span] makes
+    [ty] a type of size 0:
+
+    {v
+    error: cannot pass `log::log(empty)::Entry` to a variadic function
+     4 │  module a = log::log(empty);
+       │             ^^^^^^^^^^^^^^^ makes `log::log(empty)::Entry`, which has size 0
+       = note: the code of `log` passes one to a variadic function
+       = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    v} *)
