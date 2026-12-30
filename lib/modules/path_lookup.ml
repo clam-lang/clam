@@ -48,7 +48,9 @@ let in_opened find ~same (token : Token.t) name used =
   let candidates =
     used.opened
     |> List.filter_map (fun { path; contents } ->
-        Option.bind contents (find name)
+        contents
+        |> Option.map (fun m -> { m with other_names = Not_declared })
+        |> Option.and_then (find name)
         |> Option.map (fun entry -> (path, entry)))
   in
   match candidates with
@@ -80,11 +82,15 @@ let used_module_type token =
 let rec opened { used; around; _ } =
   used.opened @ Option.fold ~none:[] ~some:opened around
 
+let could_have_any_name = function
+  | None | Some { other_names = Not_known; _ } -> true
+  | Some { other_names = Not_declared; _ } -> false
+
 (* A module that was not found could have had any name. *)
 let missing module_ diagnostic =
   if
     List.exists
-      (fun { contents; _ } -> Option.is_none contents)
+      (fun { contents; _ } -> could_have_any_name contents)
       (opened module_)
   then Ok None
   else Error diagnostic
@@ -191,6 +197,7 @@ let tag written module_ ~module_name (token : Token.t) name =
   | Some { kind; entry } when kind = written -> entity_of token entry
   | Some { kind = declared; _ } ->
       Error (tag_kind_differs name token.span ~written ~declared)
+  | None when could_have_any_name (Some module_) -> Ok None
   | None ->
       let is_name = Option.is_some (find name module_) in
       Error (no_tag written name token.span ~module_name ~is_name)
@@ -242,7 +249,8 @@ let has_name namespace name m =
 let opens_name namespace name m =
   List.exists
     (fun { contents; _ } ->
-      Option.fold ~none:true ~some:(namespace.declared name) contents)
+      could_have_any_name contents
+      || Option.exists (namespace.declared name) contents)
     m.used.opened
 
 (* The error for a name that the file gives only further down:

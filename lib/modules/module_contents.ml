@@ -20,6 +20,7 @@ let empty id =
     modules = Names.empty;
     undefined_modules = String.Set.empty;
     module_types = Names.empty;
+    other_names = Not_declared;
     given_types = String.Set.empty;
     tags = Names.empty;
     unusable_macros = Names.empty;
@@ -42,9 +43,16 @@ let pp_name ppf m =
       Format.pp_print_string ppf (Module_id.name m.id)
 
 let header_files m = m.header_files
-let find name m = Names.find_opt name m.entities
-let find_module name m = Names.find_opt name m.modules
-let find_module_type name m = Names.find_opt name m.module_types
+
+let entry_of name m names =
+  match (Names.find_opt name names, m.other_names) with
+  | (Some _ as entry), _ -> entry
+  | None, Not_known -> Some Unknown
+  | None, Not_declared -> None
+
+let find name m = entry_of name m m.entities
+let find_module name m = entry_of name m m.modules
+let find_module_type name m = entry_of name m m.module_types
 let within ~around m = { m with around = Some around }
 let next_index m = m.next_index
 

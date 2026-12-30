@@ -79,6 +79,13 @@ module Representation = struct
   type 'a named = { entry : 'a entry; span : Source.Span.t }
   (** What a `using` gives a name, and where. *)
 
+  (** What a name is that a module does not have. *)
+  type other_names =
+    | Not_declared
+    | Not_known
+        (** as in the `s` of `module s = #include "missing";`, which the
+            interface declares. It could have any name. *)
+
   type t = {
     id : Symbol.Module_id.t;
     header_files : Symbol.Header_id.t list;
@@ -89,6 +96,7 @@ module Representation = struct
             `.clm` is read, those that it does not define, or not rightly, which
             is reported. *)
     module_types : t entry Names.t;
+    other_names : other_names;
     given_types : String.Set.t;
         (** `Key` for `S<Key = int>`: a body with this module type defines it
             all the same *)
@@ -413,7 +421,9 @@ module type Reading = sig
 
   val find : string -> t -> entity entry option
   (** [find name m] is the function, variable, type or constant [name] in [m].
-  *)
+      It is [Unknown] for a name that [m] does not have if it could have any
+      name, as `module m = #include "missing";` that the interface declares. So
+      are {!find_module} and {!find_module_type}. *)
 
   val entities : t -> entity list
   (** [entities m] is the functions, variables, types and constants of [m], in

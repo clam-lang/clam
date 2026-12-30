@@ -1,0 +1,16 @@
+// `s` could have an `extra`, but it hides nothing that is there.
+module shape = #include "shape";
+module s = #include "missing";
+
+using module s;
+using module shape;
+
+int global = 2;
+
+int f() {
+    size_t size = 1;
+    int n = value + global;
+    int* wrong = 1.5;
+    extra(size);
+    return n;
+}

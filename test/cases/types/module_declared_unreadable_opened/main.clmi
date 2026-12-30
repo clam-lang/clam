@@ -1,0 +1,6 @@
+module type Shape {
+    type T;
+    T* make();
+}
+
+module s : Shape;
