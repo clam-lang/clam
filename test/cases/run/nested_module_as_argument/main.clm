@@ -1,0 +1,29 @@
+module coll = #include "coll";
+
+module int_ord {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; }
+}
+
+module down : coll::Ord<Key = int> {
+    type Key = int_ord::Key;
+
+    int compare(Key a, Key b) { return int_ord::compare(b, a); }
+}
+
+module others {
+    module up = int_ord;
+    module b = coll::sorted(up);
+}
+
+module a = coll::sorted(int_ord);
+module c = coll::sorted(down);
+
+int main() {
+    a::Set up = { 1 };
+    others::b::insert(&up, 5);
+    c::Set lowest = { 1 };
+    c::insert(&lowest, 5);
+    return up.top * 10 + lowest.top - 51;
+}

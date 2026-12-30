@@ -1,0 +1,58 @@
+module type Sized {
+    type Key;
+    int size(Key key);
+}
+
+module m {
+    module ints {
+        type Key = int;
+
+        int size(int key) { return key; }
+    }
+
+    module box(elem : Sized) {
+        type Box = struct { elem::Key key; };
+
+        int made = 0;
+
+        Box make(elem::Key key) {
+            made++;
+            total++;
+            return { key };
+        }
+
+        int size(Box box) { return elem::size(box.key); }
+
+        module both(other : Sized) {
+            int sizes(elem::Key a, other::Key b) {
+                return elem::size(a) + other::size(b);
+            }
+        }
+
+        module own = both(elem);
+    }
+
+    int total = 0;
+
+    module a = box(ints);
+    module b = box(ints);
+    module c = a::both(ints);
+
+    int sizes() {
+        a::Box box = b::make(4);
+        return a::size(box) + a::own::sizes(1, 2) + c::sizes(1, 1);
+    }
+}
+
+module out = m::box(m::ints);
+
+int main() {
+    m::a::Box box = out::make(3);
+    if (m::sizes() != 9) {
+        return 1;
+    }
+    if (out::size(box) != 3) {
+        return 2;
+    }
+    return m::total * 100 + m::a::made * 10 + m::b::made + out::made - 202;
+}

@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ nested_module_as_argument.clm:41:24
+ 41 │      d::Cell of_alike = cell;
+    │                         ^^^^ expected `nested_module_as_argument::cell(nested_module_as_argument::alike)::Cell`, found `nested_module_as_argument::cell(nested_module_as_argument::n)::Cell`
+error: mismatched types
+    ┌─ nested_module_as_argument.clm:42:20
+ 42 │      a::Cell of_n = of_own;
+    │                     ^^^^^^ expected `nested_module_as_argument::cell(nested_module_as_argument::n)::Cell`, found `nested_module_as_argument::cell(nested_module_as_argument::m::own)::Cell`

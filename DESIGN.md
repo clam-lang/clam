@@ -2137,6 +2137,31 @@ module d = coll::cell(sealed);
 bool five(a::Cell* x) { return d::holds(x, 5); }    // error: `a::Cell` is not `d::Cell`
 ```
 
+A module that is written in the file is an argument like any other. Two that are written alike are two:
+
+```c
+// main.clm
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module one { type Key = int; }
+module two { type Key = int; }
+
+module a = cell(one);
+module b = cell(two);
+
+int key(a::Cell cell) { return cell.key; }
+int main() {
+    b::Cell cell = { 1 };
+    return key(cell);                               // error: `b::Cell` is not `a::Cell`
+}
+```
+
+This is OCaml's rule. To compare what is in the two would make them the same until one of them gets another line.
+
 The alternatives:
 
 - **One module for the same arguments.** `a::checks` and `b::checks` would be one variable. Two modules that know nothing of each other would then change each other's state.

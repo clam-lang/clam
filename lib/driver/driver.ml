@@ -1333,7 +1333,7 @@ let scan_module st implementation =
     own_interface @ List.filter_map (interface_file st) included
     |> List.sort_uniq Path.compare
   in
-  let applies_functors = List.exists Modules.is_application decls in
+  let applies_functors = List.exists Modules.applies_functor decls in
   ({ implementation; interfaces; applies_functors }, included)
 
 let modules_of_program path =

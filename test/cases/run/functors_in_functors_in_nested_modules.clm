@@ -1,0 +1,35 @@
+module type Any { type Key; }
+
+module x {
+    type Key = int;
+}
+
+module one {
+    module outer(elem : Any) {
+        module inner(other : Any) {
+            type Pair = struct { elem::Key a; other::Key b; };
+            int number = 1;
+        }
+    }
+}
+
+module two {
+    module outer(elem : Any) {
+        module inner(other : Any) {
+            type Pair = struct { elem::Key a; };
+            int number = 2;
+        }
+    }
+}
+
+module a = one::outer(x);
+module b = two::outer(x);
+module c = a::inner(x);
+module d = b::inner(x);
+
+int main() {
+    c::Pair first = { 1, 2 };
+    d::Pair second = { 3 };
+    c::number++;
+    return first.b + second.a + c::number + d::number - 9;
+}

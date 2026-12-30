@@ -1,0 +1,22 @@
+// functor_in_nested_module.clmcore
+type Cell = struct { int; };
+
+import Cell m::a::make(int);
+
+int m::one() {
+  Cell cell;
+  Cell %1 = m::a::make(1);
+  cell = %1;
+  return cell.key;
+}
+
+// functor_in_nested_module.functors.clmcore
+type Cell = struct { int; };
+
+int m::a::made = 0;
+
+Cell m::a::make(int key) {
+  m::a::made = m::a::made + 1;
+  Cell %1 = (Cell){key};
+  return %1;
+}

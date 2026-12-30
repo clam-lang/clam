@@ -1,0 +1,35 @@
+module type Any { type Key; }
+
+module x {
+    type Key = int;
+}
+
+module small {
+    module cell(elem : Any) {
+        type Cell = struct { elem::Key key; };
+        int made = 1;
+    }
+}
+
+module big {
+    module cell(elem : Any) {
+        type Cell = struct { elem::Key key; elem::Key other; };
+        int made = 2;
+    }
+}
+
+type Cell = struct { char only; };
+
+module a = small::cell(x);
+module b = big::cell(x);
+
+int main() {
+    a::Cell one = { 1 };
+    b::Cell two = { 1, 2 };
+    Cell three = { 'a' };
+    a::made++;
+    if (three.only != 'a') {
+        return 1;
+    }
+    return one.key + two.other + a::made + b::made - 7;
+}

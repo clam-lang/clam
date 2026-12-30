@@ -317,7 +317,7 @@ let functor_given { becomes; _ } functor_ ~in_ =
   | true, Some module_ ->
       Instance_id.Map.find_opt module_ becomes.instances
       |> Option.and_then (fun m ->
-          functor_at (Symbol.Application.own_path functor_) (with_hidden m))
+          functor_at (Symbol.Application.path_in_body functor_) (with_hidden m))
       |> Option.and_then (fun (given : applicable) ->
           if Symbol.Application.equal_functors given.functor_ functor_ then None
           else Some given)
@@ -821,7 +821,7 @@ and parameters_from made takes ~whole ~id =
 (* A new functor of the name of the given one, in the module [inside_of]. *)
 and declare_functor made functor_ ~id ~inside_of =
   let index = made.next_index in
-  let inside =
+  let in_modules =
     match inside_of with
     | Functor { path; _ } -> path
     | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
@@ -829,12 +829,12 @@ and declare_functor made functor_ ~id ~inside_of =
   in
   let place : Symbol.Application.functor_place =
     match inside_of with
-    | Parameter _ -> Declared_in_parameter { index; inside }
+    | Parameter _ -> Declared_in_parameter { index }
     | Functor { functor_; _ } when Symbol.Application.is_of_parameter functor_
       ->
-        Declared_in_parameter { index; inside }
+        Declared_in_parameter { index }
     | In_file _ | Module _ | Module_type | Functor _ | Application _ ->
-        Declared_in_instance { index; inside }
+        Declared_in_instance { index }
   in
   let written_in : Symbol.Application.written_in =
     match inside_of with
@@ -842,7 +842,7 @@ and declare_functor made functor_ ~id ~inside_of =
     | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
         File_top
   in
-  ( ({ functor_ with module_id = id; place; written_in }
+  ( ({ functor_ with module_id = id; place; in_modules; written_in }
       : Symbol.Application.functor_),
     { made with next_index = index + 1 } )
 

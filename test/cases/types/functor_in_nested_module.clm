@@ -1,0 +1,40 @@
+module type Any { type Key; }
+
+module ints {
+    type Key = int;
+}
+
+module small {
+    module cell(elem : Any) {
+        type Cell = struct { elem::Key key; };
+
+        module again = cell(elem);
+    }
+
+    module early = late(ints);
+
+    module late(elem : Any) {}
+}
+
+module big {
+    module cell(elem : Any) {
+        type Cell = struct { elem::Key key; };
+    }
+
+    module by_path = small::cell(ints);
+    module own = cell(ints);
+}
+
+module type Hides { module type Any { type Key; } }
+
+module hidden : Hides {
+    module cell(elem : Any) {}
+}
+
+module a = hidden::cell(ints);
+module b = cell(ints);
+module c = small(ints);
+
+int wrong() { return small::cell::f(); }
+
+void others(big::by_path::Cell small, big::own::Cell big) { small = big; }

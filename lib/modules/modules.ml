@@ -469,14 +469,15 @@ let included_module = function
           None)
   | Me_macro _ | Me_path _ | Me_apply _ | Me_switch _ | Me_error _ -> None
 
-let is_application = function
+let rec applies_functor = function
   | Decl_module decl -> (
       match Module_decl.form decl with
       | Some (Module_bound (Me_apply _)) -> true
+      | Some (Module_with_body body) ->
+          List.exists applies_functor (Module_body.decls body)
       | Some
           ( Module_bound (Me_path _ | Me_macro _ | Me_switch _ | Me_error _)
-          | Module_with_body _ | Functor_with_body _ | Functor_declared _
-          | Module_declared )
+          | Functor_with_body _ | Functor_declared _ | Module_declared )
       | None ->
           false)
   | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
@@ -885,11 +886,7 @@ let application decl node st =
               (Unknown, report (applied_in ~place:"an interface" ~name at) st)
           | Module_type, _ ->
               (Unknown, report (applied_in ~place:"a module type" ~name at) st)
-          | Implementation, In_file (_ :: _) ->
-              ( Unknown,
-                not_implemented at "applying a functor in a nested module is" st
-              )
-          | Implementation, (In_file [] | Functor _) ->
+          | Implementation, (In_file _ | Functor _) ->
               apply_functor node ~at ~name applicable st
           | ( Implementation,
               (Parameter _ | Module _ | Module_type | Application _) ) ->
@@ -2220,11 +2217,20 @@ let as_parameters_of_definition =
   List.map (fun { parameter; given; at } ->
       { parameter = given; given = parameter; at })
 
+(* The modules that what has the owner is in, up to the file, the functor or the
+   module type. *)
+let modules_in_body : Symbol.Owner.t -> string list = function
+  | In_file modules | Functor { path = modules; _ } -> modules
+  | Module_type -> []
+  | Module _ | Parameter _ | Application _ ->
+      failwith "a functor that is written in a module with a module type"
+
 let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
   {
     module_id = st.module_.id;
     place = Written_at { origin = st.origin; start = whole.start };
     name;
+    in_modules = modules_in_body st.owner;
     written_in =
       Option.fold (functor_around st) ~none:Symbol.Application.File_top
         ~some:(fun functor_ -> Symbol.Application.Body_of functor_);
@@ -2268,7 +2274,6 @@ and in_order include_ st = function
       st
 
 and module_ include_ decl st =
-  let not_implemented what = (Unknown, not_implemented_node decl what st) in
   let misplaced_body body ~declared_in =
     ( Unknown,
       Option.fold ~none:st
@@ -2292,7 +2297,7 @@ and module_ include_ decl st =
       | ( Implementation,
           (Parameter _ | Module _ | Module_type | Application _),
           _ ) ->
-          failwith "a functor in neither a file nor a functor"
+          failwith "a functor that is written in a module with a module type"
       | ( Implementation,
           In_file _,
           Some
@@ -2300,9 +2305,7 @@ and module_ include_ decl st =
              definition) ) ->
           functor_of_interface include_ decl definition declared ~params
             ~ascription ~body st
-      | Implementation, In_file (_ :: _), (Some _ | None) ->
-          not_implemented "functors in a nested module are"
-      | Implementation, (In_file [] | Functor _), (Some _ | None) -> (
+      | Implementation, (In_file _ | Functor _), (Some _ | None) -> (
           match declared_name (Module_decl.name decl) with
           | Some (name, _) ->
               functor_ include_ decl ~name ~params ~ascription ~body st

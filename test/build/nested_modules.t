@@ -47,3 +47,24 @@ So is an interface that is new:
       │                               ^^^^^^^^^^^^^^^^^^^^^ expected 1, found 0
       = note: the function has type `int(int)`
   [2]
+
+A functor can be applied in it, also if nothing at the top of the file does. The
+file of the applications is a part of the plan then:
+
+  $ cat > main.clm <<EOF
+  > module type Any { type Key; }
+  > module cell(elem : Any) { int made = 0; }
+  > module outer {
+  >     module ints { type Key = int; }
+  >     module inner {
+  >         module a = cell(ints);
+  >     }
+  > }
+  > int main() { return outer::inner::a::made; }
+  > EOF
+  $ build
+  [1/4] clamc main.clm
+  [2/4] cc target/main/main-3c4f3b90.c
+  [3/4] cc target/main/main-3c4f3b90.functors.c
+  [4/4] link target/main/main
+  $ ./target/main/main
