@@ -322,7 +322,7 @@ let instance_body m id =
   | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 
 let rec aliased m =
-  match m.alias_of with None -> m | Some other -> aliased other
+  match m.alias_of with None -> m | Some { module_; _ } -> aliased module_
 
 (* Headers share one set of names, so what is not implemented is the same as
    anything else of C's by its name. *)
@@ -338,11 +338,14 @@ let same_entity a b =
    module type has that of its file. *)
 let same_module a b =
   match (a, b) with
-  | ( Known (Plain ({ bodies = Of_file; _ } as a)),
-      Known (Plain ({ bodies = Of_file; _ } as b)) ) ->
+  | Known (Plain a), Known (Plain b) -> (
+      let a = aliased a and b = aliased b in
       a == b
-      || (Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c))
-  | Known (Plain a), Known (Plain b) -> aliased a == aliased b
+      ||
+      match (a.bodies, b.bodies) with
+      | Of_file, Of_file ->
+          Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c)
+      | (Of_file | Instance _ | Written_in _), _ -> false)
   | Known (Functor a), Known (Functor b) ->
       Symbol.Application.equal_functors a.functor_ b.functor_
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->

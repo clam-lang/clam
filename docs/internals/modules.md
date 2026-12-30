@@ -698,7 +698,8 @@ So a module type has to keep that `again` is a second name. If its entry were `o
 - For `e`, `again` is one of the `undefined_modules` of the instance, though not of `Holds`. So `pair_with` compares it with the `again` of an argument, and no other phase has to know of it. `pair_instance` pairs a module type with an instance by what the instance has.
 - `e::order::Key` is then compared twice, and stands for two types of the argument. They have to be one type (`Matching.match_abstract`). `order` is written first, so the error is at `again`.
 - For a functor of a `.clmi`, the module type that the `.clm` writes for a parameter is compared with the one that is written in the `.clmi`, and not with the parameter there, whose `again` is a module of its own (`declared_parameter`).
-- An alias of what the module type does not declare is found in no instance that is made (`followed_alias`), and stays what it is.
+- An alias from outside of the module type, as `module o = x;`, has such a copy too. For `module p = o;` beside it, `p` is a module of its own in a parameter, and `o` is not. So an alias also keeps the module that its path starts at (`alias.start`), which for `module q = o::inner;` is `o`. `follow` in `instance.ml` says whether that is in the instance.
+- The copy of a file has the functions of the file, but shares the modules inside it (`shares_modules`). It is made once for each such alias, and a file can include many others.
 
 ## A functor has a name among the modules, and is no module
 

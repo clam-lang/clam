@@ -1,0 +1,83 @@
+// What a parameter's module type says of types, enumerators, variables and
+// constants, seen through an alias.
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module type In { module o = order; }
+}
+
+module type Rich {
+    type Key = int;
+    int counter;
+    const int LIMIT;
+    int rank(Key key);
+}
+
+module type Twice {
+    module order : Rich;
+    module again = order;
+}
+
+module type Hidden {
+    type Pair;
+    type Color;
+}
+
+module type Hidden_twice {
+    module order : Hidden;
+    module again = order;
+}
+
+module pair(e : Holds, b : e::In) {
+    module bound = b::o;
+    module declared = e::order;
+}
+
+module counts(e : Twice) {
+    int ranks(int key) {
+        return e::again::rank(key) * 10 + e::order::rank(key);
+    }
+
+    int limits() { return e::again::LIMIT * 10 + e::order::LIMIT; }
+
+    int counters() { return e::again::counter * 100 + e::order::counter; }
+}
+
+module pointers(e : Hidden_twice) {
+    e::again::Pair*? kept = nullptr;
+
+    e::order::Pair*? keep(e::again::Pair*? pair) {
+        kept = pair;
+        return kept;
+    }
+
+    e::again::Color* color(e::order::Color* color) { return color; }
+}
+
+module x = #include "x";
+module h = #include "h";
+module n = #include "n";
+module one_module = #include "one_module";
+module two_modules = #include "two_modules";
+module p = pair(h, n);
+module c = counts(two_modules);
+module s = pointers(one_module);
+
+int main() {
+    p::bound::Pair value = (x::Pair){ 1, 2 };
+    p::bound::Color green = x::GREEN;
+    if (green != p::bound::GREEN || p::bound::LIMIT != 7) {
+        return 1;
+    }
+    if (p::bound::secret() + p::declared::rank(value.b) != 102) {
+        return 2;
+    }
+    if (c::ranks(1) != 21 || c::limits() != 87 || c::counters() != 1102) {
+        return 3;
+    }
+    return s::keep(&value) == &value && *s::color(&green) == x::GREEN ? 0 : 4;
+}

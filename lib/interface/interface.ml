@@ -1142,7 +1142,10 @@ let rec add_instance (types : types) { instance; bindings } =
       |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
           match (kind, Modules.symbol_in other symbol) with
           | Type, Some instantiated ->
-              if not (is_instantiated types instantiated) then
+              (* In a parameter with `module o = x; module again = o;`, a type of
+                 `again` is the one of `x`, which is defined there. *)
+              let is_same = Symbol.equal symbol instantiated in
+              if not (is_same || is_instantiated types instantiated) then
                 set types instantiated (Waiting (definition ~path entity))
           | Type, None | (Function | Variable | Constant), _ -> ()));
   module_types_of instance

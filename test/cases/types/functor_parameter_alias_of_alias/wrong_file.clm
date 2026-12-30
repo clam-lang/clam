@@ -1,0 +1,2 @@
+module o = #include "y";
+module again = o;

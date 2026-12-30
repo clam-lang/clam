@@ -175,9 +175,10 @@ let along segments module_ ~alone ~last =
 let lookup path module_ =
   along (Path.segments path) module_ ~alone:entity_at_top ~last:entity
 
-(* The module that the name of a module is found in by [at_top], and whether it is
-   a parameter, or a `using` brings it in by a path that starts at one. The last
-   `using` counts, as the last `open` in OCaml. *)
+(* The module that the name of a module is found in by [at_top], and the module
+   that a path with this name starts at. If a `using` brings the name in, that is
+   where the path of the `using` starts. The last `using` counts, as the last
+   `open` in OCaml. *)
 let rec scope_of_module name module_ =
   let opened { source; _ } =
     Option.and_then (find_module name) source.contents
@@ -187,14 +188,12 @@ let rec scope_of_module name module_ =
     (find_module name module_, Names.find_opt name module_.used.named_modules)
   with
   | Some entry, _ ->
-      let starts_at_parameter =
+      let start =
         match entry with
-        | Known (Plain { bodies = Instance { owner = Parameter [ _ ]; _ }; _ })
-          ->
-            true
-        | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> false
+        | Known (Plain start) -> Some start
+        | Known (Functor _) | Unknown | Not_implemented _ -> None
       in
-      Some { contents = Some module_; starts_at_parameter }
+      Some { contents = Some module_; start }
   | None, Some { source; _ } -> Some source
   | None, None -> (
       match List.rev module_.used.opened |> List.find_map opened with
@@ -208,9 +207,13 @@ let first_scope segments module_ =
       Token.name first
       |> Option.and_then (fun name -> scope_of_module name module_)
 
+let start segments module_ =
+  first_scope segments module_ |> Option.and_then (fun { start; _ } -> start)
+
 let starts_at_parameter segments module_ =
-  first_scope segments module_
-  |> Option.exists (fun { starts_at_parameter; _ } -> starts_at_parameter)
+  match start segments module_ with
+  | Some { bodies = Instance { owner = Parameter [ _ ]; _ }; _ } -> true
+  | Some { bodies = Instance _ | Of_file | Written_in _; _ } | None -> false
 
 let is_declared_there segments module_ =
   let rec follow container = function

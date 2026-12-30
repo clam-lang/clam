@@ -1,0 +1,12 @@
+type Key = int;
+type Pair = struct { int a; int b; };
+type Color = enum { RED, GREEN };
+int counter = 0;
+const int LIMIT = 7;
+
+int secret() { return 100; }
+
+int rank(Key key) {
+    counter++;
+    return key;
+}

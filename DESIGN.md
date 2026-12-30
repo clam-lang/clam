@@ -1599,6 +1599,7 @@ int main() { return 0; }
 
 - It is so at any depth, and for an alias of an alias. In `module type In { module o = again; }` inside `Holds`, `o` is `e::again` for a parameter `b : e::In`.
 - An alias of a module from outside of the parameter stays an alias, and the argument must have that very module: `module order = shape;`, or the `o = order` of an `e::In`, where `e` is a parameter before it.
+- Only the path of the alias decides. After `module order = shape;`, a `module again = order;` is a module of its own, and so is a `module deep = order::deep;`. The argument can have another module for `again`, if that has all that `shape` has, with the types of `shape`. With `module again = shape;` it must be `shape`.
 - It is so only for parameters. In `module s : Holds = h;`, and in what a functor with the module type `Holds` makes, `again` is `order`. So the `h` of the first program is no `Holds` there.
 - To give `e` a module type in the body, write one that does not say that the two are the same, as `module type Both { module order : Any; module again : Any; }`.
 

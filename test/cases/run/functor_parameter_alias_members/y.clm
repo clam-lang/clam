@@ -1,0 +1,8 @@
+type Key = int;
+int counter = 10;
+const int LIMIT = 8;
+
+int rank(Key key) {
+    counter++;
+    return key + 1;
+}

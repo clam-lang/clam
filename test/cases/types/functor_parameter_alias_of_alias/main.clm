@@ -1,0 +1,42 @@
+// `again` is a module of its own in a parameter, and has all of `x` with its
+// types. Elsewhere it is an alias, and so is the `o` of an `e::In`.
+module x = #include "x";
+
+module type Of_file {
+    module o = x;
+    module again = o;
+}
+
+module take(b : Of_file) {
+    module not_an_alias : Of_file = b;
+}
+
+module type Outer {
+    module k = x;
+    module type In { module o = k; }
+}
+
+module both(e : Outer, b : e::In) {}
+
+module same = #include "same";
+module different = #include "different";
+module lacks = #include "lacks";
+module longs = #include "longs";
+module wrong_file = #include "wrong_file";
+module outer = #include "outer";
+module y_inside = #include "y_inside";
+
+module empty(b : Of_file) {
+    int f() { return b::again::secret(); }
+}
+
+module a1 = empty(same);
+module a2 = empty(different);
+module a3 = empty(lacks);
+module a4 = empty(longs);
+module a5 = empty(wrong_file);
+module a6 = both(outer, y_inside);
+module s1 : Of_file = same;
+module s2 : Of_file = different;
+
+int main() { return 0; }

@@ -1,0 +1,5 @@
+type Key = long;
+
+int rank(Key key) { return 0; }
+
+int secret() { return 9; }

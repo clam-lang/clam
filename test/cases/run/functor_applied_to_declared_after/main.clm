@@ -1,0 +1,14 @@
+// A type of `s` can be used above its definition, by a path through a file that
+// includes this one. Only an argument has to be below it.
+module users = #include "users";
+module int_ord = #include "int_ord";
+users::main::s::Key early = 1;
+module s = int_ord;
+module by_path = coll::cell(users::main::s);
+module direct = coll::cell(int_ord);
+
+int main() {
+    by_path::Cell cell = { early };
+    direct::Cell* same = &cell;
+    return same.key - 1;
+}

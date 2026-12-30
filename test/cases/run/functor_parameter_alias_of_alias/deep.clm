@@ -1,0 +1,3 @@
+module o = #include "holds_x";
+module again = #include "y";
+module opened = #include "y";

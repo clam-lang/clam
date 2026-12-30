@@ -1,0 +1,29 @@
+error: module `again` is not the one in the module type
+    ┌─ main.clm:11:37
+ 11 │      module not_an_alias : Of_file = b;
+    │                                      ^ has another one
+    = note: in a functor parameter, an alias in the module type is a module of its own
+error: module does not have everything that its module type declares
+    ┌─ main.clm:35:19
+ 35 │  module a3 = empty(lacks);
+    │                    ^^^^^ missing `again::rank`, `again::secret`
+error: `again::Key` does not have the type that the module type gives it
+    ┌─ main.clm:36:19
+ 36 │  module a4 = empty(longs);
+    │                    ^^^^^ expected `int`, found `long`
+error: `again::rank` does not have the type that the module type gives it
+    ┌─ main.clm:36:19
+ 36 │  module a4 = empty(longs);
+    │                    ^^^^^ expected `int(int)`, found `int(long)`
+error: module `o` is not the one in the module type
+    ┌─ main.clm:37:19
+ 37 │  module a5 = empty(wrong_file);
+    │                    ^^^^^^^^^^ has another one
+error: module `o` is not the one in the module type
+    ┌─ main.clm:38:25
+ 38 │  module a6 = both(outer, y_inside);
+    │                          ^^^^^^^^ has another one
+error: module `again` is not the one in the module type
+    ┌─ main.clm:40:23
+ 40 │  module s2 : Of_file = different;
+    │                        ^^^^^^^^^ has another one
