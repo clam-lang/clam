@@ -1,0 +1,24 @@
+module type Stack {
+    type Item;
+    int value(Item* item);
+}
+
+module stack : Stack {
+    type Item = struct { int value; };
+
+    int value(Item* item) { return item.value; }
+
+    int twice(Item* item) { return 2 * value(item); }
+
+    int again(Item* item) { return 2 * stack::value(item); }
+}
+
+module other : Stack {
+    type Item = struct { int value; };
+
+    int value(Item* item) { return item.value; }
+
+    int of_another(Item* item, stack::Item* theirs) {
+        return stack::value(item) + value(theirs) + other::value(theirs);
+    }
+}

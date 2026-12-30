@@ -33,6 +33,13 @@ let with_body t name =
   | Module _ | Module_type | Parameter _ | Application _ ->
       failwith "a module that is written in neither a file nor a functor"
 
+let seen_from_outside = function
+  | In_file (_ :: _ as path) -> Module path
+  | Functor _ as t -> t
+  | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
+      failwith
+        "a module type for what is the body of neither a module nor a functor"
+
 let in_application t ~made =
   match t with
   | Functor { path; _ } -> List.fold ~init:made inside path

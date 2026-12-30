@@ -1,0 +1,34 @@
+module type S {
+    type Pair = struct { int a; };
+
+    int first(Pair pair);
+}
+
+module twice : S {
+    type Pair = struct { int a; };
+
+    int first(Pair pair) { return pair.a; }
+}
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module other_key : Ord<Key = int> {
+    type Key = long;
+
+    int compare(Key a, Key b) { return 0; }
+}
+
+module no_key : Ord<Key = int> {
+    int compare(int a, int b) { return a - b; }
+}
+
+module lib {
+    int first() { return 1; }
+}
+
+module by_using : S {
+    using lib::first;
+}

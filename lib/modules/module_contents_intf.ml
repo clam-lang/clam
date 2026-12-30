@@ -257,7 +257,9 @@ module Representation = struct
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
     | Parameter of { before : t; base : t; result : t }
         (** `elem : Ord` of a functor. [before] has the parameters before it. *)
-    | Module_header of { contents : t }  (** [module counter { ... }] *)
+    | Module_header of { contents : t; ascription : ascription option }
+        (** [module counter { ... }], where [contents] is what the body declares
+        *)
     | Functor_header of {
         functor_id : Symbol.Application.functor_;
         parameters : t;
@@ -381,6 +383,7 @@ module Representation = struct
   }
 
   type body = { names : t; owner : Symbol.Owner.t; decls : Ast.decl list }
+  type module_with_body = { ascription : ascription option; body : body }
 
   type functor_ = {
     syntax : Ast.module_decl;
@@ -486,8 +489,8 @@ module type Reading = sig
   }
   (** An argument in `cell(int_ord)`. *)
 
-  (** The module type of a functor, where `CellOf<Key = elem::Key>` is that of
-      `cell`:
+  (** The module type that is written for a body in braces, or in a `.clmi`,
+      where `CellOf<Key = elem::Key>` is that of `cell`:
 
       {v
       // coll.clmi
@@ -496,11 +499,12 @@ module type Reading = sig
       // coll.clm
       module cell(elem : Ord) { ... }                               Of_interface
       module other(elem : Ord) : CellOf<Key = elem::Key> { ... }    With_body
+      module counter : { int add(int n); } { ... }                  With_body
       v}
 
       A body has an instance of the module type, [inherited]: the types,
       constants, modules and module types that the module type defines. Another
-      instance is what the users of the functor see.
+      instance is what the users of the functor or the module see.
 
       [at] is where the module type is written, or the name of the functor if it
       has none. *)
@@ -562,6 +566,9 @@ module type Reading = sig
           int count = 0;                    around them, the file: limit and
       }                                       counter
       v} *)
+
+  type module_with_body = { ascription : ascription option; body : body }
+  (** [module counter { ... }] or [module counter : S { ... }]. *)
 
   type paired_functor = {
     path : string list;
@@ -815,10 +822,10 @@ module type Reading = sig
   (** [written_definition decl m] is for `module m = a;` in a `.clm` whose
       `.clmi` declares `m` by its module type. *)
 
-  val written_module : Ast.module_decl -> seen:t -> t -> body option
-  (** [written_module decl ~seen m] is the body of the module that [decl]
-      writes, as [module counter { ... }] does. [seen] is the names that it
-      sees: those of the file, or of the body that [decl] is in. *)
+  val written_module : Ast.module_decl -> seen:t -> t -> module_with_body option
+  (** [written_module decl ~seen m] is the module that [decl] writes, as
+      [module counter { ... }] does. [seen] is the names that it sees: those of
+      the file, or of the body that [decl] is in. *)
 
   val bodies_of_file : Ast.decl list -> t -> body list
   (** [bodies_of_file decls m] is what is defined once in the file with [decls]:
@@ -1030,6 +1037,7 @@ module type S = sig
        and type ascription := ascription
        and type functor_definition := functor_definition
        and type body := body
+       and type module_with_body := module_with_body
        and type paired := paired
        and type application_around := application_around
        and type paired_functor := paired_functor

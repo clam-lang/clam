@@ -1,0 +1,15 @@
+module shapes = #include "shapes";
+module shape = shapes::shape;
+
+type Pair = struct { char other; };
+
+int main() {
+    shape::Pair pair = { 1, 2 };
+    shape::left = 6;
+    int sum = shape::sum(pair) + shape::again::size() + (int)shape::Small;
+    Pair own = { 'a' };
+    if (own.other != 'a') {
+        return 1;
+    }
+    return sum + shapes::seven() - (3 + 6 + 7 + 10 + 20 + 10 + 1 + 7);
+}

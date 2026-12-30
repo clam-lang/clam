@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ nested_module_types_with_types_apart.clm:31:18
+ 31 │          + a::put(b::get(), pair)
+    │                   ^^^^^^^^ expected `nested_module_types_with_types_apart::a::T*`, found `nested_module_types_with_types_apart::b::T*`
+error: mismatched types
+    ┌─ nested_module_types_with_types_apart.clm:32:28
+ 32 │          + b::put(b::get(), pair);
+    │                             ^^^^ expected `nested_module_types_with_types_apart::b::Pair`, found `nested_module_types_with_types_apart::a::Pair`

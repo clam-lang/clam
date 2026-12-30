@@ -1,0 +1,45 @@
+module type Sized { int size(); }
+
+module type S {
+    module inner : Sized;
+    module again = inner;
+    module missing : Sized;
+}
+
+module wrong : S {
+    module other = again;
+
+    module inner {
+        long size() { return 1; }
+    }
+
+    module missing {
+        int other_name() { return 1; }
+    }
+
+    int not_reported() { return missing::size() + again::size(); }
+}
+
+module left_out : S {
+    module inner {
+        int size() { return 1; }
+        int hidden() { return 1; }
+    }
+}
+
+int hidden() { return left_out::inner::hidden(); }
+
+module both : S {
+    module missing {
+        int size() { return 1; }
+        int more() { return 1; }
+    }
+
+    module inner {
+        int size() { return 1; }
+    }
+
+    int uses_more() { return missing::more(); }
+}
+
+int hidden_again() { return both::missing::more(); }

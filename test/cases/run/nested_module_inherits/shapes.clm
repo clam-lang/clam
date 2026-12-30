@@ -1,0 +1,33 @@
+module type Shape {
+    type Pair = struct { int a; int b; };
+    type Kind = enum { Small = 1, Large };
+
+    int left;
+    int sum(Pair pair);
+
+    module type Sized { int size(); }
+
+    module inner : Sized;
+    module again = inner;
+}
+
+module shape : Shape {
+    int left = 5;
+    int hidden = 7;
+
+    int sum(Pair pair) {
+        return pair.a + pair.b + left + hidden + inner::size() + again::twice();
+    }
+
+    module inner {
+        int size() { return 10; }
+        int twice() { return 2 * size(); }
+    }
+
+    Kind kind() { return Large; }
+}
+
+int seven() {
+    shape::Pair pair = { 3, 4 };
+    return pair.a + pair.b;
+}

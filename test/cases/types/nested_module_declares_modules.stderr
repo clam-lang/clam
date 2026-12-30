@@ -1,0 +1,25 @@
+error: `inner::size` does not have the type that the module type gives it
+    ┌─ nested_module_declares_modules.clm:9:16
+  9 │  module wrong : S {
+    │                 ^ expected `int()`, found `long()`
+error: `again` is used before `inner` is defined
+    ┌─ nested_module_declares_modules.clm:10:20
+ 10 │      module other = again;
+    │                     ^^^^^ used before the definition of `inner`
+ 11 │  
+ 12 │      module inner {
+    │             ----- `inner` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `inner` above this
+error: module does not have everything that its module type declares
+    ┌─ nested_module_declares_modules.clm:16:12
+ 16 │      module missing {
+    │             ^^^^^^^ missing `size`
+error: module does not have everything that its module type declares
+    ┌─ nested_module_declares_modules.clm:23:19
+ 23 │  module left_out : S {
+    │                    ^ missing `missing`
+error: cannot find `more` in module `missing`
+    ┌─ nested_module_declares_modules.clm:45:44
+ 45 │  int hidden_again() { return both::missing::more(); }
+    │                                             ^^^^ not found in `missing`

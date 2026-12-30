@@ -1,0 +1,42 @@
+error: mismatched types
+    ┌─ nested_module_with_type.clm:16:27
+ 16 │      Item* same() { return m::get(); }
+    │                            ^^^^^^^^ expected `int*`, found `Item*`
+error: cannot find `kept` in module `m`
+    ┌─ nested_module_with_type.clm:19:26
+ 19 │  int hidden() { return m::kept; }
+    │                           ^^^^ not found in `m`
+error: the size of `Item` is not known
+    ┌─ nested_module_with_type.clm:21:25
+ 21 │  int abstract() { return *m::get(); }
+    │                          ^^^^^^^^^ abstract type
+    = note: the module type of `m` does not say what it is
+    = help: use it behind a pointer: `Item*`
+error: module does not have everything that its module type declares
+    ┌─ nested_module_with_type.clm:23:15
+ 23 │  module half : Has {
+    │                ^^^ missing `get`
+error: `get` does not have the type that the module type gives it
+    ┌─ nested_module_with_type.clm:29:21
+ 29 │  module other_type : Has {
+    │                      ^^^ expected `Item*()`, found `int*(int)`
+error: cannot find `own` in module `m`
+    ┌─ nested_module_with_type.clm:32:33
+ 32 │      int* get(int n) { return m::own(); }
+    │                                  ^^^ not found in `m`
+error: `get` is a function in the module type
+    ┌─ nested_module_with_type.clm:35:22
+ 35 │  module other_kinds : Has {
+    │                       ^^^ `get` is a variable here
+error: `Item` is a type in the module type
+    ┌─ nested_module_with_type.clm:35:22
+ 35 │  module other_kinds : Has {
+    │                       ^^^ `Item` is a function here
+error: cannot find module type `NoSuchType` in this scope
+    ┌─ nested_module_with_type.clm:41:18
+ 41 │  module no_type : NoSuchType {
+    │                   ^^^^^^^^^^ not found in this scope
+error: cannot find `undefined` in this scope
+    ┌─ nested_module_with_type.clm:44:22
+ 44 │      int g() { return undefined; }
+    │                       ^^^^^^^^^ not found in this scope

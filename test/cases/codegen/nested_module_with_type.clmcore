@@ -1,0 +1,15 @@
+type Step = struct { int; };
+
+int counter::count = 0;
+
+int twice() {
+  Step step;
+  step = (Step){2};
+  int %1 = counter::add(step);
+  return %1;
+}
+
+int counter::add(Step step) {
+  counter::count = counter::count + step.by;
+  return counter::count;
+}

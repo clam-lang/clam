@@ -1,0 +1,44 @@
+module type Outer {
+    module inner : {
+        type Pair = struct { int a; Pair*? next; };
+        int first(Pair pair);
+
+        module last : {
+            type Triple = struct { Pair pair; int c; };
+            int third(Triple triple);
+        };
+    };
+
+    type Both = struct { inner::Pair pair; inner::last::Triple triple; };
+    int sum(Both both);
+}
+
+module m : Outer {
+    module inner {
+        int first(Pair pair) {
+            Pair*? next = pair.next;
+            if (next) {
+                return next.a;
+            }
+            return pair.a;
+        }
+
+        int more() { return 100; }
+
+        module last {
+            int third(Triple triple) { return triple.c + first(triple.pair); }
+        }
+    }
+
+    int sum(Both both) {
+        return inner::first(both.pair)
+            + inner::last::third(both.triple)
+            + inner::more();
+    }
+}
+
+int main() {
+    m::inner::Pair pair = { 1, nullptr };
+    m::inner::last::Triple triple = { { 2, &pair }, 4 };
+    return m::sum({ pair, triple }) + m::inner::last::third(triple) - 111;
+}

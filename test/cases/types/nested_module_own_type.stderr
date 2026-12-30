@@ -1,0 +1,16 @@
+error: mismatched types
+    ┌─ nested_module_own_type.clm:13:53
+ 13 │      int again(Item* item) { return 2 * stack::value(item); }
+    │                                                      ^^^^ expected `nested_module_own_type::stack::Item*`, found `Item*`
+error: mismatched types
+    ┌─ nested_module_own_type.clm:22:29
+ 22 │          return stack::value(item) + value(theirs) + other::value(theirs);
+    │                              ^^^^ expected `nested_module_own_type::stack::Item*`, found `nested_module_own_type::other::Item*`
+error: mismatched types
+    ┌─ nested_module_own_type.clm:22:43
+ 22 │          return stack::value(item) + value(theirs) + other::value(theirs);
+    │                                            ^^^^^^ expected `nested_module_own_type::other::Item*`, found `nested_module_own_type::stack::Item*`
+error: mismatched types
+    ┌─ nested_module_own_type.clm:22:66
+ 22 │          return stack::value(item) + value(theirs) + other::value(theirs);
+    │                                                                   ^^^^^^ expected `nested_module_own_type::other::Item*`, found `nested_module_own_type::stack::Item*`

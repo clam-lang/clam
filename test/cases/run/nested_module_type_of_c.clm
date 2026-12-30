@@ -1,0 +1,20 @@
+module type Absolute {
+    extern int abs(int n);
+    int twice(int n);
+}
+
+module m : Absolute {
+    extern int abs(int n);
+
+    int twice(int n) { return 2 * abs(n); }
+}
+
+module hides_header : { int positive(int n); } {
+    module stdlib = #include "<stdlib.h>";
+
+    int positive(int n) { return stdlib::abs(n); }
+}
+
+int main() {
+    return m::abs(-2) + m::twice(-1) + hides_header::positive(-1) - 5;
+}

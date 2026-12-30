@@ -135,9 +135,10 @@ val extern_with_initializer : Source.Span.t -> Diagnostic.t
 
 (** {1 The interface and its file} *)
 
-(** What has the names that a file or the body of a functor has to define: the
-    `.clmi`, or the `CellOf` of `module cell(elem : Ord) : CellOf`. *)
-type declared_by = Interface | Module_type_of_functor
+(** What has the names that a body has to define: for a file the `.clmi`, and
+    the `CellOf` of [module cell(elem : Ord) : CellOf { ... }] or
+    [module c : CellOf { ... }]. *)
+type declared_by = Interface | Module_type_of_functor | Module_type_of_module
 
 val already_defined :
   declared_by:declared_by -> string -> Source.Span.t -> Diagnostic.t

@@ -137,8 +137,9 @@ let complete name (entity : entity) =
 (* What the names are from that are there before anything is read. *)
 let declared_by st : declared_by =
   match st.owner with
-  | Functor _ -> Module_type_of_functor
-  | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
+  | Functor { path = []; _ } -> Module_type_of_functor
+  | Functor { path = _ :: _; _ } | In_file (_ :: _) -> Module_type_of_module
+  | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
       Interface
 
 (* A function or a variable is complete in an interface only if it is
@@ -1189,8 +1190,8 @@ let with_unknown_names ~found { declared_as; aliases } =
 (* For a module that the file does not define, or not rightly, which is reported. It
    is there as the interface declares it, and which types it has is not known.
 
-   In the body of a functor the name is unknown, as it can be the one of a
-   parameter too, whose types the module type of the functor can have:
+   In the body of a functor or a module the name is unknown, as it can be the one
+   of a parameter or of the file too, whose types the module type can have:
 
      module cell(order : Ord) : S<Key = order::Key> {
          module order = no_such_module;
@@ -1202,11 +1203,11 @@ let with_unknown_names ~found { declared_as; aliases } =
    and the names are those of the interface. *)
 let leave_undefined name awaited ~found st =
   match st.owner with
-  | Functor _ ->
+  | Functor _ | In_file (_ :: _) ->
       st
       |> bind_unknown_modules
            (Names.add name awaited.declared_as awaited.aliases)
-  | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
+  | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
       let undefined_modules =
         String.Set.add name st.module_.undefined_modules
       in
@@ -1893,12 +1894,21 @@ let awaited_definition decl st =
       Names.find_opt name st.awaited_modules
       |> Option.map (fun awaited -> { name; span; awaited }))
 
+(* Where the module type is that the body in [decl] is compared with. *)
+let ascription_span decl =
+  Module_decl.ascription decl
+  |> Option.and_then Module_ascription.module_type
+  |> Option.and_then module_type_span
+
 let define_awaited_module ({ name; span; _ } as definition) decl entry st =
   let define = define_module definition in
   match (entry, Module_decl.form decl) with
   | _, Some (Module_bound expr) ->
       let entry, st = without_functor expr (entry, st) in
       define ~at:(module_expr_span expr) entry st
+  | Known (Plain body), Some (Module_with_body _) ->
+      let at = ascription_span decl |> Option.value ~default:span in
+      define ~at:(Some at) (Known body) st
   | Known (Functor _), _ ->
       st |> report (functor_not_applied name span) |> define ~at:None Unknown
   | Known (Plain _), _ -> failwith "a module that is bound to nothing"
@@ -2151,11 +2161,15 @@ let inherit_from inherited st =
     | Known { kind = Constant; _ } | Unknown | Not_implemented _ -> true
     | Known { kind = Function | Variable; _ } -> false
   in
+  let with_inherited braces =
+    { braces with inherited = instance_id inherited }
+  in
   let bodies =
     match st.module_.bodies with
-    | Written_in written ->
-        Written_in { written with inherited = instance_id inherited }
-    | (Of_file | Module_body _ | Instance _) as bodies -> bodies
+    | Written_in braces -> Written_in (with_inherited braces)
+    | Module_body ({ braces; _ } as body) ->
+        Module_body { body with braces = with_inherited braces }
+    | (Of_file | Instance _) as bodies -> bodies
   in
   let entities = Names.filter is_inherited inherited.entities in
   let module_types = inherited.module_types in
@@ -2329,18 +2343,36 @@ and module_with_body include_ decl ~ascription body st =
       (Unknown, report (module_body_in_interface name span) st)
   | Module_type, _, Some (name, _), Some span, _ ->
       (Unknown, report (module_body_in_module_type name span) st)
-  | Implementation, Some _, _, _, _ ->
-      not_implemented "a nested module with a module type is"
-  | Implementation, None, _, _, Some _ ->
+  | Implementation, _, _, _, Some _ when st.owner = In_file [] ->
       not_implemented "a nested module that the interface declares is"
-  | Implementation, None, Some (name, _), Some span, None
+  | Implementation, _, Some (name, name_span), Some span, awaited
     when Option.is_none (functor_around st) ->
       let owner = Symbol.Owner.with_body st.owner name in
-      let { body = contents; _ }, st =
-        read_body include_ ~owner ~ascription ~span body st
+      let { body = contents; shown; ascription }, st =
+        match (ascription, awaited) with
+        | ( None,
+            Some { awaited = { declared_as = Known (Plain declared); _ }; _ } )
+          ->
+            body_from_interface include_ ~owner ~at:name_span ~span body
+              ~declared ~arguments:[] st
+        | Some _, _
+        | ( None,
+            ( None
+            | Some
+                {
+                  awaited =
+                    {
+                      declared_as =
+                        Known (Functor _) | Unknown | Not_implemented _;
+                      _;
+                    };
+                  _;
+                } ) ) ->
+            read_body include_ ~owner ~ascription ~span body st
       in
-      (Known (Plain contents), write_down decl (Module_header { contents }) st)
-  | Implementation, None, Some _, Some _, None ->
+      ( Option.fold shown ~none:Unknown ~some:(fun shown -> Known (Plain shown)),
+        write_down decl (Module_header { contents; ascription }) st )
+  | Implementation, _, Some _, Some _, _ ->
       not_implemented "a nested module in a functor is"
   | _, _, None, _, _ | _, _, _, None, _ -> (Unknown, st)
 
@@ -2482,12 +2514,7 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
             body_from_interface include_ ~owner ~at:name_span ~span body
               ~declared ~arguments parameters
       in
-      let at =
-        ascription
-        |> Option.and_then Module_ascription.module_type
-        |> Option.and_then module_type_span
-        |> Option.value ~default:name_span
-      in
+      let at = ascription_span decl |> Option.value ~default:name_span in
       let shown, inner =
         match made.shown with
         | Some shown when not has_mismatch ->
@@ -2526,8 +2553,9 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
       (Known (Functor applicable), after inner st |> write_down decl written)
   | _ -> (Unknown, st)
 
-(* What the body of a functor declares that has no module type but the one in the
-   interface, which is [declared]. *)
+(* What the body of a functor or a module declares that has no module type but the
+   one in the interface, which is [declared]. For a module it can also be the one
+   in the module type of the module around it. *)
 and body_from_interface include_ ~owner ~at ~span body ~declared ~arguments st =
   let arguments = as_parameters_of_definition arguments in
   let inherited, body, inner =
@@ -2595,7 +2623,11 @@ and read_body include_ ~owner ~ascription ~span body around =
           let inherited, body, st =
             inheriting_body include_ ~owner ~span body base st
           in
-          let result, st = matched_instance base ~owner ~at body st in
+          let result, st =
+            matched_instance base
+              ~owner:(Symbol.Owner.seen_from_outside owner)
+              ~at body st
+          in
           let st =
             Option.fold result ~none:st ~some:(fun result ->
                 define_functors_in result ~is_sealed:true ~implementation:body
