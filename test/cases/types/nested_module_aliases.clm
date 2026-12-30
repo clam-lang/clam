@@ -1,0 +1,38 @@
+module a {
+    int f() { return 1; }
+}
+
+module early = d;
+
+module d {
+    int g() { return 2; }
+}
+
+module x {
+    module y {
+        int v() { return 1; }
+    }
+
+    module z = y;
+    module w = x::y;
+}
+
+module h {
+    module first = a;
+
+    module a {
+        int f() { return 20; }
+    }
+}
+
+module c = #include "<stdio.h>";
+
+module c {
+    int f() { return 1; }
+}
+
+module a = d;
+
+int a() { return 3; }
+
+int main() { return a() + h::first::f(); }

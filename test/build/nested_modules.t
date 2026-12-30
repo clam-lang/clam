@@ -68,3 +68,15 @@ file of the applications is a part of the plan then:
   [3/4] cc target/main/main-3c4f3b90.functors.c
   [4/4] link target/main/main
   $ ./target/main/main
+
+A `main` in it is a function like any other, and no program starts there:
+
+  $ cat > main.clm <<EOF
+  > module only {
+  >     int main() { return 0; }
+  > }
+  > EOF
+  $ clam build main.clm
+  error: `main` function not found
+      = in main.clm
+  [2]

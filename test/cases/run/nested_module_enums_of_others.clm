@@ -1,0 +1,45 @@
+module c = #include "<stdio.h>";
+
+type Color = enum { RED, GREEN = 5, BLUE };
+m::Size first = m::LARGE;
+m::n::Size chosen = m::n::TINY;
+Color file_red = RED;
+
+module m {
+    type Size = enum { SMALL = 7, LARGE, RED };
+    Color start = GREEN;
+    Size mine = RED;
+
+    module n {
+        type Size = enum { TINY = 16 };
+        m::Size[2] both = { LARGE, SMALL };
+        Size own = TINY;
+
+        int pick(Color color) {
+            switch (color) {
+                case GREEN: return (int)LARGE;
+                case BLUE: return (int)TINY;
+                default: return (int)SMALL;
+            }
+        }
+    }
+}
+
+int main() {
+    c::printf(
+        c"%d %d %d %d\n",
+        (int)first,
+        (int)chosen,
+        (int)m::start,
+        (int)file_red
+    );
+    c::printf(
+        c"%d %d %d %d %d\n",
+        (int)m::mine,
+        (int)m::n::both[0],
+        (int)m::n::both[1],
+        m::n::pick(GREEN),
+        m::n::pick(RED)
+    );
+    return 0;
+}

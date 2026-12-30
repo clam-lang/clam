@@ -1,0 +1,23 @@
+error: `value` is ambiguous
+    ┌─ nested_module_using.clm:13:24
+ 13 │      int get() { return value(); }
+    │                         ^^^^^ ambiguous name
+    = note: it is in both `shapes` and `shapes::round`
+    = help: write its path, or choose one with `using shapes::value;`
+error: `late` is used before it is defined
+    ┌─ nested_module_using.clm:17:18
+ 17 │      using module late;
+    │                   ^^^^ used before its definition
+    ·  
+ 22 │  module late {
+    │         ---- `late` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `late` above this
+error: cannot find `value` in module `member`
+    ┌─ nested_module_using.clm:30:30
+ 30 │  int wrong() { return member::value() + shapes::get(); }
+    │                               ^^^^^ not found in `member`
+error: cannot find `get` in module `shapes`
+    ┌─ nested_module_using.clm:30:48
+ 30 │  int wrong() { return member::value() + shapes::get(); }
+    │                                                 ^^^ not found in `shapes`

@@ -1,0 +1,3 @@
+module main = #include "main";
+
+int back() { return main::m_f() + main::m::g_h(); }

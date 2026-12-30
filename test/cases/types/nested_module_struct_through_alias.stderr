@@ -1,0 +1,14 @@
+error: recursive type has infinite size
+    ┌─ nested_module_struct_through_alias.clm:6:25
+  6 │      type B = struct { A a; };
+    │                          ^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: type is defined as itself
+    ┌─ nested_module_struct_through_alias.clm:7:17
+  7 │      type Back = Alias;
+    │                  ^^^^^ refers to the type being defined
+error: recursive type has infinite size
+    ┌─ nested_module_struct_through_alias.clm:10:38
+ 10 │          type Leaf = struct { Deep[2] deep; };
+    │                                       ^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle

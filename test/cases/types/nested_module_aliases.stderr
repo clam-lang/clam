@@ -1,0 +1,36 @@
+error: `d` is used before it is defined
+    ┌─ nested_module_aliases.clm:5:16
+  5 │  module early = d;
+    │                 ^ used before its definition
+  6 │  
+  7 │  module d {
+    │         - `d` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `d` above this
+error: cannot find module `x` in this scope
+    ┌─ nested_module_aliases.clm:17:16
+ 17 │      module w = x::y;
+    │                 ^ not found in this scope
+error: `a` is used before it is defined
+    ┌─ nested_module_aliases.clm:21:20
+ 21 │      module first = a;
+    │                     ^ used before its definition
+ 22 │  
+ 23 │      module a {
+    │             - `a` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `a` above this
+error: the name `c` is declared multiple times
+    ┌─ nested_module_aliases.clm:30:8
+ 28 │  module c = #include "<stdio.h>";
+    │         - previous declaration of `c` here
+ 29 │  
+ 30 │  module c {
+    │         ^ `c` redeclared here
+error: the name `a` is declared multiple times
+    ┌─ nested_module_aliases.clm:34:8
+  1 │  module a {
+    │         - previous declaration of `a` here
+    ·  
+ 34 │  module a = d;
+    │         ^ `a` redeclared here

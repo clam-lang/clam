@@ -1,0 +1,55 @@
+module c = #include "<stdio.h>";
+
+type Node = struct { int value; edges::Edge*? first; };
+type Pair = struct { inside::Half left; inside::Half right; };
+const int top = 6;
+
+module edges {
+    type Edge = struct { Node* to; Edge*? next; };
+
+    int count(Node* node) {
+        int n = 0;
+        Edge*? edge = node.first;
+        while (edge != nullptr) {
+            n += 1 + even(edge.to.value);
+            edge = edge.next;
+        }
+        return n;
+    }
+}
+
+module inside {
+    type Half = struct { int n; deeper::Leaf leaf; };
+    const int deep = 5;
+    int twice_top() { return top * 2 + deep; }
+
+    module deeper {
+        type Leaf = struct { Node*? node; int[6] values; };
+
+        bool odd_here(int n) { return n == 0 ? false : even(n - 1) == 1; }
+    }
+}
+
+int even(int n) {
+    return n == 0 ? 1 : (inside::deeper::odd_here(n - 1) ? 1 : 0);
+}
+
+int main() {
+    Node leaf = { 2, nullptr };
+    edges::Edge second = { &leaf, nullptr };
+    edges::Edge first = { &leaf, &second };
+    Node root = { 1, &first };
+    Pair pair = {
+        { 1, { &root, { 1, 2, 3, 4, 5, 6 } } },
+        { 2, { nullptr, { 0, 0, 0, 0, 0, 0 } } }
+    };
+    c::printf(
+        c"%d %d %d %d\n",
+        edges::count(&root),
+        top,
+        inside::twice_top(),
+        pair.left.leaf.values[5]
+    );
+    c::printf(c"%d %d\n", even(10), even(7));
+    return 0;
+}

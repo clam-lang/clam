@@ -1,0 +1,110 @@
+type main::m_T@150 = struct { int; };
+type main::T@178 = struct { long; long; };
+type main::T@231 = struct { int; int; int; };
+type main::m_T@279 = struct { char; };
+type main::T@415 = struct { char; };
+
+import int f();
+import int m::m_f#1();
+import int m::m::f#3();
+import int extern::abs(int);
+import int extern::abs(int);
+import int back();
+
+int main::m_f#0() {
+  return 2;
+}
+
+int m_g_h() {
+  return 3;
+}
+
+int g() {
+  return 4;
+}
+
+int m() {
+  return 11;
+}
+
+int main() {
+  main::T@178 t;
+  t = (main::T@178){1, 2};
+  main::T@231 mt;
+  mt = (main::T@231){1, 2, 3};
+  main::T@415 gt;
+  gt = (main::T@415){120};
+  main::m_T@150 file_t;
+  file_t = (main::m_T@150){4};
+  main::m_T@279 inner_t;
+  inner_t = (main::m_T@279){121};
+  int %5 = main::m::f#11();
+  int %6 = main::m_f#0();
+  int %7 = m_g_h();
+  int %8 = g();
+  int %9 = m::g_h();
+  int %10 = m::m();
+  header::printf(c"%d %d %d %d %d %d\n", %5, %6, %7, %8, %9, %10);
+  int %11 = m::g::h();
+  int %12 = m::m::f();
+  int %13 = m::m::main();
+  int %14 = m::main();
+  int %15 = m();
+  header::printf(c"%d %d %d %d %d\n", %11, %12, %13, %14, %15);
+  int %16 = f();
+  int %17 = m::m_f#1();
+  int %18 = m::m::f#3();
+  int %19 = m::inc::back();
+  header::printf(c"%d %d %d %d\n", %16, %17, %18, %19);
+  long %20 = t.b + t.c;
+  int %21 = mt.a + mt.b;
+  int %22 = %21 + mt.c;
+  char %26 = gt.only;
+  int %25 = file_t.a;
+  char %24 = inner_t.z;
+  int %23 = extern::abs(-5);
+  header::printf(c"%ld %d %c %d %c %d\n", %20, %22, %26, %25, %24, %23);
+  m::inc::say();
+  return 0;
+}
+
+int main::m::f#11() {
+  return 1;
+}
+
+int m::g_h() {
+  return 5;
+}
+
+int m::m() {
+  return 6;
+}
+
+int m::main() {
+  return 10;
+}
+
+int m::g::h() {
+  return 7;
+}
+
+int m::m::f() {
+  return 8;
+}
+
+int m::m::main() {
+  return 9;
+}
+
+int m::inc::back() {
+  int %27 = back();
+  int %28 = extern::abs(-1);
+  int %29 = %27 + %28;
+  int %30 = header::abs(-2);
+  int %31 = %29 + %30;
+  return %31;
+}
+
+void m::inc::say() {
+  header::printf(c"inside\n");
+}

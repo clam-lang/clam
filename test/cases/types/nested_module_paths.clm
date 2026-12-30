@@ -1,0 +1,53 @@
+int file_only = 1;
+
+module counter {
+    int count = 0;
+
+    int get() { return count + file_only; }
+
+    module deep {
+        int hidden = 2;
+    }
+}
+
+module early {
+    module again = late;
+    module up = counter;
+
+    int f() { return up::get() + late::value(); }
+}
+
+module late {
+    module itself = late;
+
+    int value() { return late::other(); }
+
+    int other() { return 4; }
+}
+
+module counter {
+    int second = 0;
+}
+
+int count_twice;
+int count_twice;
+
+module shadow {
+    int file_only = 5;
+    int counter = 6;
+
+    int read() { return file_only + counter; }
+
+    int path() { return counter::get(); }
+}
+
+int wrong() {
+    return count
+        + hidden
+        + deep::hidden
+        + counter::hidden
+        + counter::deep::hidden
+        + get();
+}
+
+int main() { return early::f() + shadow::read(); }

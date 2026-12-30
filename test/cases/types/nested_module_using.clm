@@ -1,0 +1,32 @@
+module shapes {
+    int value() { return 2; }
+
+    module round {
+        int value() { return 3; }
+    }
+}
+
+module both {
+    using module shapes;
+    using module shapes::round;
+
+    int get() { return value(); }
+}
+
+module early {
+    using module late;
+
+    int get() { return 1; }
+}
+
+module late {
+    int f() { return 1; }
+}
+
+module member {
+    using shapes::value;
+}
+
+int wrong() { return member::value() + shapes::get(); }
+
+int main() { return both::get(); }

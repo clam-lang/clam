@@ -1,0 +1,69 @@
+module c = #include "<stdio.h>";
+
+int value() { return 1; }
+
+int other() { return 10; }
+
+type Size = int;
+
+module shapes {
+    type Size = long;
+
+    int value() { return 2; }
+
+    Size area() { return 5000000000; }
+
+    module round {
+        int value() { return 3; }
+
+        int radius() { return 4; }
+    }
+}
+
+module user {
+    using module shapes;
+
+    int get() { return value() + other() + round::radius(); }
+
+    Size big() { return area(); }
+}
+
+module picky {
+    using shapes::round;
+    using shapes::{area, Size};
+
+    int get() { return value() + round::value(); }
+
+    Size big() { return area() + 1; }
+}
+
+module both {
+    using module shapes;
+    using module shapes::round;
+
+    int get() { return radius() + other(); }
+}
+
+module own {
+    using module shapes;
+
+    int value() { return 6; }
+
+    int get() { return value(); }
+}
+
+using shapes::round::radius;
+
+int main() {
+    Size small = 7;
+    c::printf(
+        c"%d %d %d %d %d\n",
+        user::get(),
+        picky::get(),
+        both::get(),
+        own::get(),
+        radius() + small
+    );
+    c::printf(c"%ld %ld\n", user::big(), picky::big());
+    return 0;
+}

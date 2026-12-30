@@ -1,0 +1,35 @@
+module coll = #include "coll";
+
+module keys {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module alias = keys;
+
+module alike {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module outer {
+    module keys {
+        type Key = int;
+
+        int compare(Key* a, Key* b) { return *a - *b; }
+    }
+}
+
+module a = coll::cell(keys);
+module b = coll::cell(alias);
+module d = coll::cell(alike);
+module e = coll::cell(outer::keys);
+
+int main() {
+    a::Cell* same = &b::the_only;
+    a::Cell* alike_cell = &d::the_only;
+    a::Cell* outer_cell = &e::the_only;
+    return 0;
+}

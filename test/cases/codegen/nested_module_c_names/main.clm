@@ -1,0 +1,95 @@
+module c = #include "<stdio.h>";
+module file_m = #include "m";
+
+int m_f() { return 2; }
+
+int m_g_h() { return 3; }
+
+int g() { return 4; }
+
+type m_T = struct { int a; };
+type T = struct { long b; long c; };
+
+module m {
+    type T = struct { int a; int b; int c; };
+    type m_T = struct { char z; };
+
+    int f() { return 1; }
+
+    int g_h() { return 5; }
+
+    int m() { return 6; }
+
+    module g {
+        type T = struct { char only; };
+
+        int h() { return 7; }
+    }
+
+    module m {
+        int f() { return 8; }
+
+        int main() { return 9; }
+    }
+
+    int main() { return 10; }
+
+    module inc {
+        module other = #include "other";
+        module stdio = #include "<stdio.h>";
+        module math = #include "<stdlib.h>";
+
+        extern int abs(int n);
+
+        int back() { return other::back() + abs(-1) + math::abs(-2); }
+
+        void say() { stdio::printf(c"inside\n"); }
+    }
+}
+
+int m() { return 11; }
+
+extern int abs(int n);
+
+int main() {
+    T t = { 1, 2 };
+    m::T mt = { 1, 2, 3 };
+    m::g::T gt = { 'x' };
+    m_T file_t = { 4 };
+    m::m_T inner_t = { 'y' };
+    c::printf(
+        c"%d %d %d %d %d %d\n",
+        m::f(),
+        m_f(),
+        m_g_h(),
+        g(),
+        m::g_h(),
+        m::m()
+    );
+    c::printf(
+        c"%d %d %d %d %d\n",
+        m::g::h(),
+        m::m::f(),
+        m::m::main(),
+        m::main(),
+        m()
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        file_m::f(),
+        file_m::m_f(),
+        file_m::m::f(),
+        m::inc::back()
+    );
+    c::printf(
+        c"%ld %d %c %d %c %d\n",
+        t.b + t.c,
+        mt.a + mt.b + mt.c,
+        gt.only,
+        file_t.a,
+        inner_t.z,
+        abs(-5)
+    );
+    m::inc::say();
+    return 0;
+}

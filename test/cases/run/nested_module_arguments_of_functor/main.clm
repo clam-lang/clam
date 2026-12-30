@@ -1,0 +1,63 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+
+int calls = 0;
+
+module keys {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        calls += 1;
+        return *a - *b;
+    }
+}
+
+module alias = keys;
+
+module alike {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        calls += 100;
+        return *b - *a;
+    }
+}
+
+module outer {
+    module keys {
+        type Key = struct { int major; int minor; };
+
+        int compare(Key* a, Key* b) {
+            return a.major != b.major ? a.major - b.major : a.minor - b.minor;
+        }
+    }
+}
+
+module a = coll::cell(keys);
+module b = coll::cell(alias);
+module d = coll::cell(alike);
+module e = coll::cell(outer::keys);
+
+int main() {
+    int one = 1;
+    int two = 2;
+    outer::keys::Key low = { 1, 5 };
+    outer::keys::Key high = { 1, 7 };
+    a::Cell* first = &b::the_only;
+    first.key = &one;
+    c::printf(
+        c"%d %d %d %d\n",
+        a::bigger(&two, &one),
+        b::bigger(&two, &one),
+        d::bigger(&two, &one),
+        e::bigger(&high, &low)
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        calls,
+        a::the_only.uses,
+        b::the_only.uses,
+        d::the_only.uses
+    );
+    return 0;
+}

@@ -1,0 +1,18 @@
+error: cannot find module `impl` in module `lib`
+    ┌─ main.clm:4:10
+  4 │      lib::impl::T* t = lib::impl::get();
+    │           ^^^^ not found in `lib`
+error: cannot find module `impl` in module `lib`
+    ┌─ main.clm:4:28
+  4 │      lib::impl::T* t = lib::impl::get();
+    │                             ^^^^ not found in `lib`
+error: cannot find module `impl` in module `lib`
+    ┌─ main.clm:5:17
+  5 │      return lib::impl::made + lib::make().n;
+    │                  ^^^^ not found in `lib`
+error: the size of `Handle` is not known
+    ┌─ main.clm:5:30
+  5 │      return lib::impl::made + lib::make().n;
+    │                               ^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Handle*`
