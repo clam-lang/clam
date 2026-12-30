@@ -86,14 +86,26 @@ module f1(e : Any) {
 }
 ```
 
-With an `f2` that applies `f1` twice, and so on, one application of the last functor makes this much. The times are those of the processor. In the last two columns, each functor also has a `type T = a::T;`, which leads through all of them to a struct in `f0`:
+With an `f2` that applies `f1` twice, and so on, one application of the last functor makes this much. In the last two columns, each functor also has a `type T = a::T;`, which leads through all of them to a struct in `f0`. The numbers are what the compiler allocates, as `OCAMLRUNPARAM=v=0x400` prints it. They are the same in each run, and times are not:
 
 | Levels | Applications made | `clamc` | `clamc`, with the type | `ocamlc`, with the type |
 | --- | --- | --- | --- | --- |
-| 10 | 2,047 | 0.2 s | 0.2 s | 0.3 s |
-| 12 | 8,191 | 0.7 s | 0.9 s | 1.2 s |
-| 14 | 32,767 | 3.0 s | 4.0 s | 5.4 s |
+| 10 | 2,047 | 0.5 GB | 0.7 GB | 0.6 GB |
+| 12 | 8,191 | 2.1 GB | 2.9 GB | 2.5 GB |
+| 14 | 32,767 | 9 GB | 12 GB | 11 GB |
+
+So it grows as the applications do. The largest of these takes a few seconds, with either compiler.
 
 A name such as `a::b::a::bump` is looked up in the body of each functor on the way, and all the longer names ask for the same steps again. So `Lookup` has a value for each module that is made (`made_module`), and keeps in it what it finds for each name.
 
-In a chain, where each functor applies the one before it once and has such a type, 100 levels take 0.1 s, 200 take 0.8 s and 400 take 5.4 s and 1.1 GB. The last functor has a module in it for each level, `a::a::a`, and so has each one before it. Each of these modules has its whole path as a list of names, so the memory grows with the cube of the levels. No program that someone writes is that deep, so the paths are not shared. Several applications beside each other cost the same each: 4,000 in one body, each with a type, take 0.4 s.
+In a chain, where each functor applies the one before it once and has such a type, it grows faster than the chain:
+
+| Levels | Allocated | Largest heap |
+| --- | --- | --- |
+| 100 | 0.3 GB | 0.03 GB |
+| 200 | 1.3 GB | 0.2 GB |
+| 400 | 8 GB | 1.3 GB |
+
+The last functor has a module in it for each level, `a::a::a`, and so has each one before it. Each of these modules has its whole path as a list of names, so the memory grows with the cube of the levels. No program that someone writes is that deep, so the paths are not shared.
+
+Several applications beside each other cost the same each: 1,000 in one body, each with a type, allocate 0.3 GB, and 4,000 allocate 1.2 GB.
