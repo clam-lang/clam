@@ -8,10 +8,11 @@ type t = {
   name : string option;
   instance : Instance_id.t option;
   owner : Owner.t;
+  header : Header_id.t option;
 }
 
-let make ?(owner = Owner.File) module_id place ~start ~name =
-  { module_id; place; start; name; instance = None; owner }
+let make ?(owner = Owner.File) ?header module_id place ~start ~name =
+  { module_id; place; start; name; instance = None; owner; header }
 
 let instantiate t instance ~owner =
   {
@@ -28,6 +29,12 @@ let place t = t.place
 let owner t = t.owner
 let instance t = t.instance
 let start t = t.start
+
+let file t =
+  match t.header with
+  | Some header -> Named_file.Header header
+  | None -> Module t.module_id
+
 let name t = t.name
 
 let place_rank = function

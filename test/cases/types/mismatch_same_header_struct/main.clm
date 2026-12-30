@@ -1,0 +1,37 @@
+// A header is named only if a message has two types of one name.
+module a = #include "a/item.h";
+module b = #include "b/item.h";
+
+type Item = struct { int value; };
+
+void two_types(
+    a::Item* item,
+    a::Either* either,
+    a::Inner* inner,
+    struct a::outer_a* outer
+) {
+    b::Item* other_item = item;
+    b::Either* other_either = either;
+
+    // This one is in a header that the two include.
+    b::Inner* other_inner = inner;
+
+    // The structs in these have no name at all.
+    auto inside = &outer.inside;
+    struct b::outer_b other = { { 1 } };
+    inside = &other.inside;
+    Item* own = item;
+}
+
+// These are written as what they stand for.
+void other_names(a::Number* number, a::Item* item) {
+    b::Number* other_number = number;
+    int* no_struct = item;
+}
+
+// An enum is an integer here, and a tag is one type for all headers.
+void one_type(a::Level* level, struct a::tagged* tagged, enum a::mood* mood) {
+    b::Level* same_level = level;
+    struct b::tagged* same_tagged = tagged;
+    enum b::mood* same_mood = mood;
+}

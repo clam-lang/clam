@@ -1,0 +1,28 @@
+error: mismatched types
+    ┌─ main.clm:13:27
+ 13 │      b::Item* other_item = item;
+    │                            ^^^^ expected `<b/item.h>::Item*`, found `<a/item.h>::Item*`
+error: mismatched types
+    ┌─ main.clm:14:31
+ 14 │      b::Either* other_either = either;
+    │                                ^^^^^^ expected `<b/item.h>::Either*`, found `<a/item.h>::Either*`
+error: mismatched types
+    ┌─ main.clm:17:29
+ 17 │      b::Inner* other_inner = inner;
+    │                              ^^^^^ expected `<b/inner.h>::Inner*`, found `<a/inner.h>::Inner*`
+error: mismatched types
+    ┌─ main.clm:22:14
+ 22 │      inside = &other.inside;
+    │               ^^^^^^^^^^^^^ expected `<a/item.h>::struct { ... }*`, found `<b/item.h>::struct { ... }*`
+error: mismatched types
+    ┌─ main.clm:23:17
+ 23 │      Item* own = item;
+    │                  ^^^^ expected `main::Item*`, found `<item.h>::Item*`
+error: mismatched types
+    ┌─ main.clm:28:31
+ 28 │      b::Number* other_number = number;
+    │                                ^^^^^^ expected `long*`, found `int*`
+error: mismatched types
+    ┌─ main.clm:29:22
+ 29 │      int* no_struct = item;
+    │                       ^^^^ expected `int*`, found `Item*`
