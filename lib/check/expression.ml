@@ -1980,6 +1980,8 @@ and arguments st params args =
 and variable_argument st e =
   let found = infer_non_void st ~within:(expr_span e) (Some e) in
   match found.ty with
+  | (Struct _ | Union _) as ty when Ty.has_size_zero (structs st) ty ->
+      reject st e (Size_errors.zero_for_dots Ty.pp ty)
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Error ->
       found

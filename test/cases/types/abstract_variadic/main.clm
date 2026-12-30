@@ -1,0 +1,18 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+module type Any {
+    type Key;
+
+    Key make();
+}
+
+module log(elem : Any) {
+    void add() { c::printf(c"%d", elem::make()); }
+}
+
+int main() {
+    c::printf(c"%d", *lib::token());
+    c::printf(c"%p", lib::token());
+    return 0;
+}

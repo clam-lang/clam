@@ -19,11 +19,10 @@ let rec of_type known : ty -> Layout.t = function
         symbol
 
 let of_member known packing member =
-  let ty =
-    match member with
-    | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } -> ty
-  in
-  of_type known ty |> Layout.packed packing
+  match member with
+  | Bits { width = 0; _ } | Padding { width = 0; _ } -> Layout.nothing
+  | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } ->
+      of_type known ty |> Layout.packed packing
 
 let members known { body; packing; _ } =
   match body with
@@ -44,9 +43,9 @@ let if_too_large ty ~whole ~largest reason =
     [ { ty; reason } ]
   else []
 
-(* Each type comes after those that it has in it by value, so their layouts are
-   there. *)
-let too_large ?also core =
+(* The layout of each struct, and the types that are too large. Each type comes
+   after those that it has in it by value, so their layouts are there. *)
+let lay_out ?also core =
   let add (known, found) : Aggregates.t -> _ = function
     | Incomplete _ | Slice _ -> (known, found)
     | Array { element; length } ->
@@ -61,8 +60,47 @@ let too_large ?also core =
         ( Body_id.Map.add id whole known,
           if_too_large (Adt id) ~whole ~largest (Members largest) @ found )
   in
-  let _, found =
-    Aggregates.in_definition_order ?also core
-    |> List.fold ~init:(Body_id.Map.empty, []) add
-  in
+  Aggregates.in_definition_order ?also core
+  |> List.fold ~init:(Body_id.Map.empty, []) add
+
+let too_large ?also core =
+  let _, found = lay_out ?also core in
   List.rev found
+
+(* The structs that [stmts] pass to a `...`. *)
+let rec for_dots stmts = List.concat_map for_dots_in stmts
+
+and for_dots_in { kind; _ } =
+  match kind with
+  | Call { callee; args; result = _ } ->
+      let { params; is_variadic; _ } =
+        Core_type.of_operand callee |> Core_type.signature
+      in
+      if is_variadic then
+        List.drop (List.length params) args
+        |> List.filter_map (fun arg ->
+            match Core_type.of_operand arg with
+            | Adt id -> Some id
+            | Integer _ | Floating _ | Bool | Void | Pointer _
+            | Function_pointer _ | Array _ | Slice _ | Abstract _ ->
+                None)
+      else []
+  | If { then_; else_; condition = _ } -> for_dots then_ @ for_dots else_
+  | Loop { body; label = _ } | Labeled (_, body) | Block body -> for_dots body
+  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Break _
+  | Switch _ | Fail _ | Return _ ->
+      []
+
+(* Few modules pass a struct to a `...`, and to lay out all structs takes time. *)
+let zero_for_dots core =
+  match
+    List.concat_map (fun ({ body; _ } : fn) -> for_dots body) core.functions
+  with
+  | [] -> []
+  | passed ->
+      let known, _ = lay_out core in
+      Body_id.Set.of_list passed
+      |> Body_id.Set.filter (fun id ->
+          Z.equal (Body_id.Map.find id known : Layout.t).size Z.zero)
+      |> Body_id.Set.elements
+      |> List.map (fun id -> Adt id)

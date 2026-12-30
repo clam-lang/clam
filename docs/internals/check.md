@@ -467,6 +467,8 @@ error: C cannot take or return a value of size 0
 
 This has to wait for the members, as an `Empty` has size 0 only if nothing in it takes space (`Ty.has_size_zero`).
 
+An argument for the `...` of a C function is checked at the call (`variable_argument`). A struct in the body of a functor can get size 0 when the functor is applied, and that is found after `Mono`: see [mono.md](mono.md), "An application can pass a value of size 0 to `...`".
+
 A type that is hidden here is rejected in the same places, with the error that every other use by value gets (`Elaborate.incomplete`). There are two exceptions, where another file knows the type (`has_unknown_size`):
 
 | where the `extern` is | which hidden types it can take | who checks it |

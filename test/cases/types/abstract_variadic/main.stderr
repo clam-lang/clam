@@ -1,0 +1,10 @@
+error: cannot pass `Key` to a variadic function
+    ┌─ main.clm:11:35
+ 11 │      void add() { c::printf(c"%d", elem::make()); }
+    │                                    ^^^^^^^^^^^^ expected a number, a `bool`, a pointer, or a struct
+error: the size of `Token` is not known
+    ┌─ main.clm:15:22
+ 15 │      c::printf(c"%d", *lib::token());
+    │                       ^^^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Token*`

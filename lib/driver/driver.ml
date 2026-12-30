@@ -877,7 +877,8 @@ let checked_core st subject core =
 
 (* What only the code of an application has can be too large too, and so can what
    an abstract type of it is. Both are there once `Mono` has put the arguments
-   in the body of the functor, and no phase before it may look at the body.
+   in the body of the functor, and no phase before it may look at the body. The
+   same goes for a struct of size 0 that the code passes to a `...`.
 
    Each application is with the file that it is in. Two applications of a
    functor to the same arguments have the same types, so only the first is
@@ -901,11 +902,19 @@ let check_sizes_of_instances st instances =
             Symbol.Body_id.Map.union (fun _ adt _ -> Some adt) all adts)
           abstract_types
       in
-      Core_layout.too_large ~also:types { code with adts }
-      |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
-          Size_errors.made_by_application ~only_in_code_of:functor_
-            Core_text.pp_qualified_ty ty reason at)
-      |> add_diagnostics_at st path;
+      let too_large =
+        Core_layout.too_large ~also:types { code with adts }
+        |> List.map (fun ({ ty; reason } : Core_layout.too_large) ->
+            Size_errors.made_by_application ~only_in_code_of:functor_
+              Core_text.pp_qualified_ty ty reason at)
+      in
+      let size_zero =
+        Core_layout.zero_for_dots code
+        |> List.map (fun ty ->
+            Size_errors.zero_for_dots_in_code_of functor_
+              Core_text.pp_qualified_ty ty at)
+      in
+      add_diagnostics_at st path (too_large @ size_zero);
       Symbol.Application.Set.add application_id seen
   in
   List.fold ~init:Symbol.Application.Set.empty check instances |> ignore

@@ -1,0 +1,18 @@
+error: cannot pass `main::local(empty)::Box` to a variadic function
+    ┌─ main.clm:14:12
+ 14 │  module a = local(empty);
+    │             ^^^^^^^^^^^^ makes `main::local(empty)::Box`, which has size 0
+    = note: the code of `local` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+error: cannot pass `log::log(empty)::Entry` to a variadic function
+    ┌─ main.clm:15:12
+ 15 │  module b = log::log(empty);
+    │             ^^^^^^^^^^^^^^^ makes `log::log(empty)::Entry`, which has size 0
+    = note: the code of `log` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+error: cannot pass `log::log(empty)::Pair` to a variadic function
+    ┌─ main.clm:15:12
+ 15 │  module b = log::log(empty);
+    │             ^^^^^^^^^^^^^^^ makes `log::log(empty)::Pair`, which has size 0
+    = note: the code of `log` passes one to a variadic function
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++

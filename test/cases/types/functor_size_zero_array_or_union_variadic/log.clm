@@ -1,0 +1,22 @@
+module stdio = #include "<stdio.h>";
+
+module type Any {
+    type Key;
+    Key make();
+}
+
+module log(e : Any) {
+    type Entry = struct { e::Key key; };
+    type Pair = union { e::Key a; Entry b; };
+    type Fine = struct { e::Key key; int n; };
+
+    void add() {
+        Entry entry = { e::make() };
+        Pair pair = { e::make() };
+        Fine fine = { e::make(), 1 };
+        stdio::printf(c"%d", entry, 1);
+        stdio::printf(c"%d", pair, 2);
+        stdio::printf(c"%d", fine, 3);
+        stdio::printf(c"%d", &entry);
+    }
+}
