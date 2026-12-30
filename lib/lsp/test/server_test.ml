@@ -831,7 +831,7 @@ module max(e : sigs::Ord) {
   definition files places;
   [%expect
     {|
-    max(int_ord) -> sigs.clm:11:12-11:15
+    max(int_ord) -> coll.clm:2:8-2:11
     Held* -> sigs.clm:7:10-7:14
     max(1 -> sigs.clm:8:9-8:12
     elem::Key> -> sigs.clm:11:16-11:20
@@ -1768,6 +1768,82 @@ int main() { return a::m::f(); }
   [%expect {|
     m::f -> a.clmi:5:8-5:9
     f(); -> b.clmi:2:9-2:10
+    |}]
+
+let%expect_test "a functor of a module type, and the code behind it" =
+  let files =
+    [
+      ( "sigs.clm",
+        {|module type Any { type Key; }
+
+module type Boxes {
+    module box(elem : Any) : { int size(elem::Key* key); };
+}
+|}
+      );
+      ( "main.clm",
+        {|module sigs = #include "sigs";
+module lib = #include "lib";
+module ints = #include "ints";
+
+module own : sigs::Boxes {
+    module box(e : sigs::Any) {
+        int size(e::Key* key) { return 1; }
+    }
+}
+
+module again : sigs::Boxes = own;
+module theirs : sigs::Boxes = lib::boxes;
+
+module a = again::box(ints);
+module b = theirs::box(ints);
+module c = lib::boxes::box(ints);
+
+module use(m : sigs::Boxes) {
+    module d = m::box(ints);
+}
+|}
+      );
+      ( "lib.clmi",
+        {|module sigs = #include "sigs";
+
+module boxes : sigs::Boxes;
+|} );
+      ( "lib.clm",
+        {|module boxes {
+    module box(k : sigs::Any) {
+        int size(k::Key* key) { return 2; }
+    }
+}
+|}
+      );
+      ("ints.clm", {|type Key = int;
+|});
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "box(ints);";
+      place "main.clm" "box(ints);" ~nth:1;
+      place "main.clm" "box(ints);" ~nth:2;
+      place "main.clm" "box(ints);" ~nth:3;
+    ]
+  in
+  declaration files places;
+  [%expect
+    {|
+    box(ints); -> sigs.clm:4:12-4:15
+    box(ints); -> sigs.clm:4:12-4:15
+    box(ints); -> sigs.clm:4:12-4:15
+    box(ints); -> sigs.clm:4:12-4:15
+    |}];
+  definition files places;
+  [%expect
+    {|
+    box(ints); -> main.clm:6:12-6:15
+    box(ints); -> lib.clm:2:12-2:15
+    box(ints); -> lib.clm:2:12-2:15
+    box(ints); -> sigs.clm:4:12-4:15
     |}]
 
 let%expect_test "in a file with errors" =

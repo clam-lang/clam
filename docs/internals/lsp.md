@@ -163,6 +163,8 @@ The declaration of `one::next` is line 2, and its definition is line 8. For `mod
 
 `next` of `Counter`, of `one` for its users and in the braces are three symbols. `Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. A parameter of a functor has no code, so `elem::compare` is defined in the module type.
 
+A functor in a module type follows the rule too. After `module c : Collections = coll;` the declaration of `c::sorted` is the `sorted` of `Collections`, and its definition is that of `coll` (`Instances.functor_in_code`).
+
 The last step that has a place is the answer. A type that only the module type has is defined there.
 
 ### What a module of an interface has is defined where the `.clm` says
@@ -186,7 +188,7 @@ module counter {
 }
 ```
 
-For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes. It remembers where it has been, as two files with a mistake can define a module as each other.
+For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes, and for a functor in the module type of `counter`. It remembers where it has been, as two files with a mistake can define a module as each other.
 
 ### A C name goes to its header
 

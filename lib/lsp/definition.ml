@@ -141,14 +141,59 @@ let of_instance (analysis : Driver.analysis) module_ =
   Instances.place_of (Instances.in_files analysis.files) module_
   |> Option.map (fun (file, (name : Token.t)) -> in_source file name.span)
 
-let of_functor goal doc (analysis : Driver.analysis) functor_ =
-  let functor_ =
-    Instances.functor_declared_as (Instances.in_files analysis.files) functor_
-  in
+let written_functor goal doc (analysis : Driver.analysis) functor_ =
   in_files goal doc analysis (fun file ->
       Functors.in_file functor_ file
       |> List.map (fun ({ file; name; _ } : Functors.t) ->
           in_source file name.span))
+
+(* The functor in the code behind the module type that declares [functor_], one
+   step closer, with the check that knows it. *)
+let functor_in_code doc (analysis : Driver.analysis)
+    (functor_ : Symbol.Application.functor_) =
+  match
+    defined_beside_interface doc analysis functor_.module_id (fun file ->
+        Instances.functor_definition_of file functor_)
+  with
+  | Some _ as beside -> beside
+  | None ->
+      Instances.functor_in_code (Instances.in_files analysis.files) functor_
+      |> Option.map (fun found -> (analysis, found))
+
+(* The body of a module with a module type defines the functors in the instance of
+   that which it starts from. So a functor is where it is written, and only one
+   that is written nowhere is looked for in what it is a copy of:
+
+     module c : Collections {
+         module sorted(e : Ord) { ... }      a copy of the one in `Collections`
+     }
+
+   [followed] is as for {!of_symbol}. *)
+let rec functor_definition ~followed doc (analysis : Driver.analysis) functor_ =
+  let followed = Symbol.Application.Functor_set.add functor_ followed in
+  let further (known_by, found) =
+    if Symbol.Application.Functor_set.mem found followed then None
+    else functor_definition ~followed doc known_by found
+  in
+  match functor_in_code doc analysis functor_ |> Option.and_then further with
+  | Some target -> Some target
+  | None -> (
+      match written_functor Definition doc analysis functor_ with
+      | Some target -> Some target
+      | None ->
+          Instances.functor_copied_from
+            (Instances.in_files analysis.files)
+            functor_
+          |> Option.and_then (fun base -> further (analysis, base)))
+
+let of_functor goal doc (analysis : Driver.analysis) functor_ =
+  match goal with
+  | Declaration ->
+      Instances.functor_declared_as (Instances.in_files analysis.files) functor_
+      |> written_functor goal doc analysis
+  | Definition ->
+      functor_definition ~followed:Symbol.Application.Functor_set.empty doc
+        analysis functor_
 
 let of_module_type (analysis : Driver.analysis) ~name declares =
   Module_types.written_as analysis.files
