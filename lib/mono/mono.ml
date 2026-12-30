@@ -49,20 +49,19 @@ type monomorphised = {
   known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
 }
 
-let instance lookup ({ applications; _ } : Realized.t) ~symbols
-    { instance_id; body } =
+let instance lookup ({ applications; _ } : Realized.t) { instance_id; body } =
   let application = Symbol.Instance_id.Map.find instance_id applications in
-  Instance.make lookup application ~symbols body
+  Instance.make lookup instance_id application body
 
 (* The names of [own] are followed first, so that a module which is defined as
    itself is an error also if nothing uses it. *)
-let run realized ~implementation ~own ~symbols ~applications program =
+let run realized ~implementation ~own ~applications program =
   match
     let lookup = Lookup.create realized ~implementation ~own in
     Lookup.follow_all_of lookup own;
     {
       program = core lookup program;
-      instances = List.map (instance lookup realized ~symbols) applications;
+      instances = List.map (instance lookup realized) applications;
       known_abstract_types =
         (fun instance_id ->
           Lookup.application lookup instance_id

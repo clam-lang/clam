@@ -11,10 +11,19 @@ type t = {
   owner : Owner.t;
   index : int;
   name : string;
+  instance : Instance_id.t option;
 }
 
 let make ?(owner = Owner.File) module_id ~index name =
-  { module_id; owner; index; name }
+  { module_id; owner; index; name; instance = None }
+
+let instantiate s instance ~owner =
+  {
+    s with
+    module_id = Instance_id.module_id instance;
+    instance = Some instance;
+    owner;
+  }
 
 let module_id s = s.module_id
 let owner s = s.owner
@@ -31,10 +40,13 @@ let compare a b =
   match Module_id.compare a.module_id b.module_id with
   | 0 -> (
       match Int.compare a.index b.index with
-      | 0 ->
-          Option.compare Application.compare
-            (Owner.application a.owner)
-            (Owner.application b.owner)
+      | 0 -> (
+          match Option.compare Instance_id.compare a.instance b.instance with
+          | 0 ->
+              Option.compare Application.compare
+                (Owner.application a.owner)
+                (Owner.application b.owner)
+          | order -> order)
       | order -> order)
   | order -> order
 
@@ -46,10 +58,10 @@ module Supply = struct
 
   let create module_id ~next_index = { module_id; next_index }
 
-  let make ?owner t name =
+  let make t name =
     let index = t.next_index in
     t.next_index <- index + 1;
-    make ?owner t.module_id ~index name
+    make t.module_id ~index name
 end
 
 module Ordered = struct

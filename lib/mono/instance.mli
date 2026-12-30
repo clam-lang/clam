@@ -52,14 +52,15 @@ type t = {
 }
 
 val make :
-  Lookup.t -> Realized.application -> symbols:Symbol.Supply.t -> Core.t -> t
-(** [make lookup application ~symbols body] is what [application] makes from the
-    Core [body] of its functor.
+  Lookup.t -> Symbol.Instance_id.t -> Realized.application -> Core.t -> t
+(** [make lookup instance_id application body] is what [application], which
+    makes the module [instance_id], has for the Core [body] of its functor.
 
     A function or a variable that the functor shows gets the symbol that the
-    module with the application has for it. Any other gets a new one from
-    [symbols]: one that the module type of the functor does not list, and the
-    elements of [int[] all = { 4, 5 };], which have no name in the source. *)
+    module with the application has for it. Any other gets one from
+    {!Symbol.instantiate}: one that the module type of the functor does not
+    list, and the elements of [int[] all = { 4, 5 };], which have no name in the
+    source. *)
 
 val known_abstract_types :
   Lookup.t -> Realized.application -> abstract_type list

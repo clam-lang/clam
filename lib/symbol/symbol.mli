@@ -58,9 +58,14 @@
     a module type. It says where something is from and not what it is, so it is
     not an id, and two symbols are compared without it.
 
-    There is one exception. A type in the body of a functor is written once, and
-    is another type for other arguments. So its symbol and its body also have
-    the {!Application} that they are from, which is compared. *)
+    What is in the body of a functor is written once, and stands for several
+    things. Two more parts of a symbol say which, and are compared too:
+
+    {v
+    a type                      another for other arguments    {!Application}
+    a function or a variable    another in each module that    {!Instance_id}
+                                the functor makes
+    v} *)
 
 module Module_id = Module_id
 module Instance_id = Instance_id
@@ -77,6 +82,21 @@ val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
     [module_id]. No other definition of [module_id] can have the same index,
     also if it has another [owner], as neither [owner] nor [name] is looked at
     when two symbols are compared. [owner] is [File] if it is left out. *)
+
+val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
+(** [instantiate t instance ~owner] is what [t], a function or a variable that
+    the body of a functor defines, is in [instance], a module that the functor
+    makes. It belongs to [owner] in the module with the application:
+
+    {v
+    module cell(elem : Ord) { int checks = 0; }
+    module a = cell(int_ord);              a::checks
+    module b = cell(int_ord);              b::checks, another variable
+    v}
+
+    It is equal only to the one of the same [t] and [instance]. So whoever knows
+    these two can name the variable, also where the module type of the functor
+    does not list it. *)
 
 val apply : t -> Application.t -> t
 (** [apply t application] is what [t], a type or an enumerator in the body of a
@@ -126,9 +146,8 @@ module Supply : sig
   (** [create module_id ~next_index] is for the module [module_id], in which no
       definition has the index [next_index] or one after it. *)
 
-  val make : ?owner:Owner.t -> t -> string -> symbol
-  (** [make ?owner supply name] is a definition that is no other one. [owner] is
-      [File] if it is left out. *)
+  val make : t -> string -> symbol
+  (** [make supply name] is a definition of the file that is no other one. *)
 end
 
 module Map : Map.S with type key = t

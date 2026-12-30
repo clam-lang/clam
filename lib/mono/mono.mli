@@ -145,16 +145,14 @@ val run :
   Realized.t ->
   implementation:(Symbol.Module_id.t -> Realized.t option) ->
   own:Symbol.Module_id.t ->
-  symbols:Symbol.Supply.t ->
   applications:application list ->
   Core.t ->
   (monomorphised, error) result
-(** [run realized ~implementation ~own ~symbols ~applications core] is the
-    module [core], whose id is [own], and the code of each of the [applications]
-    in it, with what each thing in [realized] stands for in its place, wherever
-    one is used: in types, in calls and in what variables start as. [realized]
-    is from the module and the interfaces that it sees. [symbols] gives new
-    symbols of the module, for what a functor does not show.
+(** [run realized ~implementation ~own ~applications core] is the module [core],
+    whose id is [own], and the code of each of the [applications] in it, with
+    what each thing in [realized] stands for in its place, wherever one is used:
+    in types, in calls and in what variables start as. [realized] is from the
+    module and the interfaces that it sees.
 
     - The [adts] are the structs that the module uses, and those inside them.
       One that stands for another is not among them, and neither is one that

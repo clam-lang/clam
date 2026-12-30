@@ -3,8 +3,8 @@ module Body_id = Symbol.Body_id
 
 (* The name in the application of each function and variable that the body
    defines. One that the functor does not show, or that has no name in the
-   source, gets a new one. *)
-let definitions lookup ({ made; owner; _ } : Realized.application) symbols
+   source, is known by its name in the body and the module that is made. *)
+let definitions lookup instance_id ({ made; owner; _ } : Realized.application)
     { variables; functions; _ } =
   let add_shown declared made definitions =
     match Lookup.global_in_functor lookup declared with
@@ -14,8 +14,9 @@ let definitions lookup ({ made; owner; _ } : Realized.application) symbols
   let add_defined definitions symbol =
     if Symbol.Map.mem symbol definitions then definitions
     else
-      let own = Symbol.Supply.make symbols ~owner (Symbol.name symbol) in
-      Symbol.Map.add symbol own definitions
+      Symbol.Map.add symbol
+        (Symbol.instantiate symbol instance_id ~owner)
+        definitions
   in
   List.map (fun ({ symbol; _ } : variable) -> symbol) variables
   @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
@@ -54,8 +55,8 @@ let known_abstract_types lookup (application : Realized.application) =
       | ty -> Some ty
       | exception Lookup.Failed _ -> None)
 
-let make lookup (application : Realized.application) ~symbols body =
-  let definitions = definitions lookup application symbols body in
+let make lookup instance_id application body =
+  let definitions = definitions lookup instance_id application body in
   let definition symbol = Symbol.Map.find symbol definitions in
   let own symbol : Lookup.global =
     { global = Native (definition symbol); header = None }
