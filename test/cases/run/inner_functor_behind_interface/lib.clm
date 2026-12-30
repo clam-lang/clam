@@ -1,0 +1,19 @@
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module outer(elem : Ord) {
+    int count = 0;
+
+    module inner(o : Ord) {
+        int mine = 10;
+        int bump() { return ++count + ++mine; }
+    }
+}
+
+module int_ord = #include "int_ord";
+module a = outer(int_ord);
+module own = a::inner(int_ord);
+module two = a::inner(int_ord);
+int total() { return a::count; }

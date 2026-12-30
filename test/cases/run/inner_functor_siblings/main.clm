@@ -1,0 +1,49 @@
+// `two` applies `one`, the functor above it, and has another name for it. All of
+// them count in the same `n`.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    int n = 0;
+
+    module one(o : Ord) {
+        type T = struct { elem::Key a; o::Key b; };
+
+        int f() {
+            n += 1;
+            return n;
+        }
+    }
+
+    module two(o : Ord) {
+        module w = one(o);
+        module again = one;
+        int g() { return w::f() + 1; }
+    }
+
+    module three = two(elem);
+}
+
+module a = outer(int_ord);
+module p = a::two(long_ord);
+module q = p::again(long_ord);
+module r = a::one(long_ord);
+
+p::w::T id(q::T t) {
+    r::T u = t;
+    return u;
+}
+
+int main() {
+    p::g();
+    a::three::g();
+    q::f();
+    r::f();
+    return a::n - 4;
+}

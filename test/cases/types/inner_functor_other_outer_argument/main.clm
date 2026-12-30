@@ -1,0 +1,22 @@
+// The arguments of `outer` differ, so the two `T` do too.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    module inner(o : Ord) {
+        type T = struct { elem::Key a; };
+    }
+}
+
+module a = outer(int_ord);
+module b = outer(long_ord);
+module p = a::inner(int_ord);
+module q = b::inner(int_ord);
+q::T bad(p::T t) { return t; }
+int main() { return 0; }

@@ -1,0 +1,15 @@
+// A header with a `static` variable is given to either functor.
+module type Has { int counter; }
+module h = #include "h.h";
+
+module outer(e : Has) {
+    module inner(o : Has) {
+        int f() { return o::counter; }
+    }
+}
+
+module good = #include "good";
+module a = outer(good);
+module b = a::inner(h);
+module c = outer(h);
+int main() { return 0; }

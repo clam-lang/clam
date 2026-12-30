@@ -1,0 +1,14 @@
+// The body of the functor in the functor uses a `static` variable of a header.
+module type Reads { int read(); }
+module h = #include "h.h";
+
+module outer(e : Reads) {
+    module inner(o : Reads) {
+        int f() { return h::counter; }
+    }
+}
+
+module r = #include "r";
+module a = outer(r);
+module b = a::inner(r);
+int main() { return 0; }

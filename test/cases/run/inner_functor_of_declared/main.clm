@@ -1,0 +1,18 @@
+// The `.clmi` declares `outer` without its body, so nothing here says that there
+// is an `inner` in it.
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = coll::outer(int_ord);
+module b = coll::outer(int_ord);
+module c = coll::outer(long_ord);
+
+int main() {
+    b::own::Pair*? z = nullptr;
+    a::own::Pair*? z2 = z;
+    return a::other::cmp(3, 3)
+        + a::total()
+        + a::own::count()
+        + b::total()
+        + c::total();
+}

@@ -1,0 +1,2 @@
+type Key = long;
+int num(Key a) { return (int)a; }

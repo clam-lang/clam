@@ -1,0 +1,67 @@
+// A functor in a functor in a functor. Each application of `h` has the variables
+// of the `g` and the `f` that it is from.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module f(a : Ord) {
+    int nf = 0;
+    type A = struct { a::Key a; };
+
+    module g(b : Ord) {
+        int ng = 0;
+        type B = struct { A a; b::Key b; };
+
+        module h(c : Ord) {
+            int nh = 0;
+            type C = struct { B b; c::Key c; };
+
+            int bump(C v) {
+                nf++;
+                ng++;
+                nh++;
+                return a::num(v.b.a.a) * 100
+                    + b::num(v.b.b) * 10
+                    + c::num(v.c)
+                    + a::compare(v.b.a.a, v.b.a.a);
+            }
+
+            int all() { return nf * 100 + ng * 10 + nh; }
+        }
+
+        module own = h(a);
+    }
+
+    module mid = g(a);
+    module deep = mid::h(a);
+}
+
+module x = f(int_ord);
+module y = x::g(long_ord);
+module z = y::h(int_ord);
+module z2 = y::h(int_ord);
+module w = x::mid::h(int_ord);
+module v = f(int_ord);
+module vg = v::g(long_ord);
+module vh = vg::h(int_ord);
+z::C same(vh::C c) { return c; }
+x::deep::C same2(w::C c) { return c; }
+
+int main() {
+    z::C c = { { { 1 }, 2l }, 3 };
+    if (z::bump(c) != 123) return 1;
+    z2::bump(c);
+    if (z::all() != 221) return 2;
+    w::C d = { { { 4 }, 5 }, 6 };
+    if (x::deep::bump(d) != 456) return 3;
+    if (w::bump(d) != 456) return 4;
+    if (w::all() != 421) return 5;
+    if (x::deep::all() != 421) return 6;
+    if (vh::all() != 0) return 7;
+    return x::mid::own::all() - 420;
+}

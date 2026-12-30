@@ -1,0 +1,14 @@
+// The argument `given` has the types of `a::inner` from an application of its own.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module coll = #include "coll";
+module a = coll::outer(int_ord);
+module p = a::inner(long_ord);
+module g = #include "given";
+module t = p::third(g);
+int main() { return t::go({ 3 }, 4l) - 34; }

@@ -1,0 +1,57 @@
+// The body of `inner` applies `cell` to modules in either parameter.
+module type Any {
+    type Key;
+    int num(Key k);
+}
+
+module type Two {
+    module x : Any;
+    module y = x;
+    module z : Any<Key = x::Key>;
+}
+
+module cell(e : Any) {
+    type C = struct { e::Key k; };
+    int n = 0;
+    int hit() { return ++n; }
+}
+
+module outer(t : Two) {
+    module cx = cell(t::x);
+
+    module inner(u : Two) {
+        module dx = cell(t::x);
+        module dz = cell(u::z);
+        module mix = cell(t::z);
+        module mine = t;
+
+        type R = struct {
+            cx::C a;
+            dx::C b;
+            dz::C c;
+            mix::C d;
+            mine::x::Key k;
+        };
+
+        int sum(R r) {
+            cx::hit();
+            return t::x::num(r.a.k)
+                + t::x::num(r.b.k)
+                + u::z::num(r.c.k)
+                + t::z::num(r.d.k)
+                + mine::x::num(r.k);
+        }
+    }
+}
+
+module two = #include "two";
+module other = #include "other";
+module a = outer(two);
+module p = a::inner(other);
+module cc = cell(two::x);
+
+int main() {
+    cc::C c = { 1 };
+    p::R r = { c, c, { 5l }, { 1 }, 1 };
+    return p::sum(r) - 9 + a::cx::n - 1;
+}

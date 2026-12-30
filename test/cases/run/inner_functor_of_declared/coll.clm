@@ -1,0 +1,24 @@
+module outer(elem : Ord) {
+    type Key = elem::Key;
+    int all = 0;
+    int total() { return all; }
+
+    module inner(e : Ord<Key = elem::Key>) {
+        type Key = e::Key;
+        type Pair = struct { e::Key first; elem::Key second; };
+        int n = 0;
+
+        void make(Pair* p, Key a, Key b) {
+            p.first = a;
+            p.second = b;
+            n++;
+            all++;
+        }
+
+        int cmp(Key a, Key b) { return e::compare(a, b); }
+        int count() { return n; }
+    }
+
+    module own = inner(elem);
+    module other = inner(elem);
+}

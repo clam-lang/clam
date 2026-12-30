@@ -1,0 +1,29 @@
+// A module type cannot declare a functor yet, so none can ask for one that is in
+// a functor.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module type S { module f(o : Ord) : Ord; }
+
+module type G {
+    module outer(elem : Ord) {
+        module inner(o : Ord) {}
+    }
+}
+
+module outer(elem : Ord) {
+    module type T { module inner(o : Ord) : Ord; }
+    module inner(o : Ord) {}
+}
+
+module a : S = outer(int_ord);
+
+module take(p : S) {
+    module x = p::f(int_ord);
+}
+
+int main() { return 0; }

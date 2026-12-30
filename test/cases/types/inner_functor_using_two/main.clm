@@ -1,0 +1,23 @@
+// Both `a` and `b` have an `inner`, with the same types and other variables.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module outer(elem : Ord) {
+    int n = 0;
+
+    module inner(o : Ord) {
+        int f() { return ++n; }
+    }
+}
+
+module a = outer(int_ord);
+module b = outer(int_ord);
+using module a;
+using module b;
+module p = inner(int_ord);
+int main() { return p::f(); }

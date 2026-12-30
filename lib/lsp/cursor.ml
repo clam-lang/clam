@@ -30,8 +30,11 @@ let is_in_ascription decl token =
 (* The names that [token] sees in the functor [decl]: those of the body, for the
    module type of a parameter the parameters before it, and for the module type
    of the functor all of its parameters. *)
-let names_in_functor file decl token =
-  Modules.written_functor decl file
+let names_in_functor functors decl token =
+  let is_it ({ syntax; _ } : Modules.functor_) =
+    Option.equal Source.Span.equal (span syntax) (span decl)
+  in
+  List.find_opt is_it functors
   |> Option.and_then
        (fun ({ parameters; seen_by_ascription; body; _ } : Modules.functor_) ->
          let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
@@ -60,11 +63,12 @@ let names_in_functor file decl token =
          type Cell = elem::Key*;          `elem` is the parameter
      } *)
 let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
-  let file = analysis.root.names in
+  let { names = file; tree; _ } : Driver.file = analysis.root in
+  let functors = Modules.written_functors (File.decls tree) file in
   Cst.Node.token_ancestors at
   |> List.filter_map Ast.decl
   |> List.find_map (function
-    | Decl_module decl -> names_in_functor file decl at.token
+    | Decl_module decl -> names_in_functor functors decl at.token
     | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
     | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
         None)

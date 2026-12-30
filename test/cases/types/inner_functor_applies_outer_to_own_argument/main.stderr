@@ -1,0 +1,6 @@
+error: functor `tree` is applied in its own body
+    ┌─ main.clm:18:25
+ 18 │          module target = tree(other);
+    │                          ^^^^ this is in the body of `tree`
+    = note: a functor cannot be applied in its own body, also not in the body of a functor inside it, as `map_to` is
+    = help: declare a functor outside `tree` that takes the arguments of both

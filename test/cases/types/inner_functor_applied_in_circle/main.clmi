@@ -1,0 +1,2 @@
+module type Any {}
+module f(e : Any) : Any;

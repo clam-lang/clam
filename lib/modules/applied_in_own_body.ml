@@ -1,22 +1,44 @@
 module Diagnostic = Source.Diagnostic
 
 let error name ~label ~notes span =
-  let never_ends : Diagnostic.note =
-    Note
-      "each application is compiled separately, and these would never come to \
-       an end"
-  in
-  Diagnostic.error span ~label ~notes:(notes @ [ never_ends ])
+  Diagnostic.error span ~label ~notes
     (Format.asprintf "functor `%s` is applied in its own body" name)
 
-let by_itself ~name =
-  error name ~label:(Format.asprintf "this is the body of `%s`" name) ~notes:[]
+let by_itself ~name span =
+  error name span
+    ~label:(Format.asprintf "this is the body of `%s`" name)
+    ~notes:
+      [
+        Note
+          "each application is compiled separately, and these would never come \
+           to an end";
+      ]
+
+let by_functor_inside ~name ~inside span =
+  error name span
+    ~label:(Format.asprintf "this is in the body of `%s`" name)
+    ~notes:
+      [
+        Note
+          (Format.asprintf
+             "a functor cannot be applied in its own body, also not in the \
+              body of a functor inside it, as `%s` is"
+             inside);
+        Help
+          (Format.asprintf
+             "declare a functor outside `%s` that takes the arguments of both"
+             name);
+      ]
 
 let through_others circle ~applied_in span =
-  let is_shown functor_ =
-    Option.exists (Symbol.Application.equal_functors functor_) applied_in
+  let shown =
+    Option.fold applied_in ~none:[] ~some:(fun functor_ ->
+        functor_ :: Symbol.Application.functors_around functor_)
   in
-  let notes =
+  let is_shown functor_ =
+    List.exists (Symbol.Application.equal_functors functor_) shown
+  in
+  let steps =
     Functor_steps.between circle
     |> List.filter (fun ({ functor_; _ } : Functor_steps.step) ->
         not (is_shown functor_))
@@ -25,9 +47,13 @@ let through_others circle ~applied_in span =
   match circle with
   | [] -> failwith "a circle of no functors"
   | first :: _ ->
+      let rule : Diagnostic.note =
+        Note
+          "a functor cannot be applied in its own body, also not through others"
+      in
       let leads =
         if List.exists is_shown circle then "leads back" else "leads"
       in
-      error first.name span ~notes
+      error first.name span ~notes:(steps @ [ rule ])
         ~label:
           (Format.asprintf "this %s to `%s`" leads (Functor_steps.text first))

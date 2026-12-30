@@ -1,0 +1,4 @@
+module type Counter { int bump(); }
+module own : Counter;
+module two : Counter;
+int total();

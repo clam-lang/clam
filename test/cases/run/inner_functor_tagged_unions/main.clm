@@ -1,0 +1,47 @@
+// An enum union of `inner` holds one of `outer`, which holds an enum of `outer`.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    type Kind = enum { One, Two };
+
+    type U = enum union {
+        elem::Key k;
+        Kind kind;
+    };
+
+    module inner(o : Ord) {
+        type V = enum union {
+            U u;
+            o::Key o;
+        };
+
+        int f(V v) {
+            switch (v) {
+                case .u(u): return g(u);
+                case .o(o): return 1;
+            }
+        }
+
+        int g(U u) {
+            switch (u) {
+                case .k(k): return elem::num(k);
+                case .kind(k): return k == Two ? 7 : 8;
+            }
+        }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+int main() {
+    a::U key = { .k = 3 };
+    a::U two = { .kind = a::Two };
+    int sum = p::f({ .u = key }) + p::f({ .u = two }) + p::f({ .o = 9l });
+    return sum - 11;
+}

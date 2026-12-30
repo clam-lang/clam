@@ -1,0 +1,28 @@
+// The body of `inner` cannot use a module of either body as an argument.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module sorted(e : Ord) {
+    type S = struct { e::Key k; };
+}
+
+module outer(elem : Ord) {
+    module down = sorted(elem);
+
+    module cast : Ord = elem;
+    module same = elem;
+
+    module inner(o : Ord) {
+        module b = sorted(cast);
+        module c = sorted(same);
+        module inside : Ord = o;
+        module d = sorted(inside);
+    }
+
+    module x = inner(cast);
+}
+
+int main() { return 0; }

@@ -3,4 +3,4 @@ error: functor `f` is applied in its own body
  10 │      module inside = f(elem);
     │                      ^^^^^^^ this leads back to `main::f`
     = note: `main::f` applies `main::g`
-    = note: each application is compiled separately, and these would never come to an end
+    = note: a functor cannot be applied in its own body, also not through others

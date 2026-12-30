@@ -1,0 +1,35 @@
+// A struct of `inner` has pointers to functions with the types of both
+// parameters.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    type Cmp = int(elem::Key, elem::Key);
+    int n = 0;
+
+    module inner(o : Ord) {
+        type P = struct { Cmp* c; int(o::Key)* num; };
+
+        int go(P p, elem::Key a, o::Key b) {
+            n++;
+            return p.c(a, a) + p.num(b);
+        }
+
+        P make() {
+            P p = { &elem::compare, &o::num };
+            return p;
+        }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+module b = outer(int_ord);
+module q = b::inner(long_ord);
+int main() { return q::go(p::make(), 1, 7l) - 7 + a::n * 10 + b::n - 1; }

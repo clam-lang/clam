@@ -1,0 +1,2 @@
+module inside = #include "int_ord";
+int extra = 7;

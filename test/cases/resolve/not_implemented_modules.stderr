@@ -9,40 +9,36 @@ error: functors in a module type are not implemented yet
     ┌─ not_implemented_modules.clm:6:5
   6 │      module g(p : S) : S;
     │      ^^^^^^^^^^^^^^^^^^^^ 
-error: functors in a functor are not implemented yet
-    ┌─ not_implemented_modules.clm:9:5
-  9 │      module inner(q : S) {}
-    │      ^^^^^^^^^^^^^^^^^^^^^^ 
 error: module switches are not implemented yet
-    ┌─ not_implemented_modules.clm:12:1
- 11 │    module applied = functor(nested);
- 12 │ ╭  module chosen = switch (1) {
- 13 │ │      default: nested;
- 14 │ │  };
+    ┌─ not_implemented_modules.clm:10:1
+  9 │    module applied = functor(nested);
+ 10 │ ╭  module chosen = switch (1) {
+ 11 │ │      default: nested;
+ 12 │ │  };
     │ ╰───^ 
- 15 │    module failed = #error "no";
+ 13 │    module failed = #error "no";
 error: this macro as a module is not implemented yet
-    ┌─ not_implemented_modules.clm:15:1
- 15 │  module failed = #error "no";
+    ┌─ not_implemented_modules.clm:13:1
+ 13 │  module failed = #error "no";
     │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: generic types are not implemented yet
-    ┌─ not_implemented_modules.clm:16:8
- 16 │  type T<A> = A;
+    ┌─ not_implemented_modules.clm:14:8
+ 14 │  type T<A> = A;
     │         ^ 
 error: abstract type outside of an interface or a module type
-    ┌─ not_implemented_modules.clm:17:1
- 17 │  type U;
+    ┌─ not_implemented_modules.clm:15:1
+ 15 │  type U;
     │  ^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: generic functions are not implemented yet
-    ┌─ not_implemented_modules.clm:18:11
- 18 │  void swap<A>(A* a, A* b) {}
+    ┌─ not_implemented_modules.clm:16:11
+ 16 │  void swap<A>(A* a, A* b) {}
     │            ^ 
 error: `static_assert` is not implemented yet
-    ┌─ not_implemented_modules.clm:19:1
- 19 │  static_assert(1);
+    ┌─ not_implemented_modules.clm:17:1
+ 17 │  static_assert(1);
     │  ^^^^^^^^^^^^^^^^^ 
 error: `constexpr` at module level is not implemented yet
-    ┌─ not_implemented_modules.clm:20:1
- 20 │  constexpr int limit = 3;
+    ┌─ not_implemented_modules.clm:18:1
+ 18 │  constexpr int limit = 3;
     │  ^^^^^^^^^ 

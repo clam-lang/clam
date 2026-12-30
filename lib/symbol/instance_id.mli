@@ -32,6 +32,14 @@ val in_application : made:t -> t -> t
 
     So `a` has a `keys` of its own, also if a module type hides it. *)
 
+type in_application = { made : t; in_body : t }
+
+val application_that_made : t -> in_application option
+(** [application_that_made t] is what {!in_application} was given last to make
+    [t], or [None] for an instance that is written. For the `x` in `a::keys`,
+    where the functor `sorted` makes an `x`, [made] is `a::keys` and [in_body]
+    is the `x` of `sorted`. *)
+
 val module_id : t -> Module_id.t
 (** [module_id t] is the module that made the instance, by writing `S<N = T>` or
     `module m : S = a;`. The module type `S` can be from another module. For

@@ -1,0 +1,44 @@
+// The body of `map` applies `outer`, and then the functor in what that makes.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module outer(elem : Ord) {
+    int n = 0;
+    type E = struct { elem::Key e; };
+    module keep : Ord<Key = elem::Key> = elem;
+
+    module inner(o : Ord) {
+        type T = struct { E e; o::Key o; keep::Key k; };
+        int f(T t) { return ++n + keep::compare(t.k, t.k); }
+    }
+}
+
+module map(m : Ord) {
+    module k = outer(m);
+    module i = k::inner(m);
+    module bound = k::inner;
+
+    int go(m::Key x) {
+        i::T t = { { x }, x, x };
+        return i::f(t);
+    }
+}
+
+module a = map(int_ord);
+module b = map(int_ord);
+module c = a::bound(int_ord);
+module d = a::k::inner(int_ord);
+
+int main() {
+    a::go(1);
+    b::go(1);
+    c::T t = { { 1 }, 2, 3 };
+    a::i::T u = t;
+    d::f(u);
+    return c::f(t) * 10 + a::k::n + b::k::n - 34;
+}

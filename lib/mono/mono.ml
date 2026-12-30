@@ -60,8 +60,7 @@ type monomorphised = {
 
 type waiting = {
   written : Symbol.Instance_id.t;
-  instance_id : Symbol.Instance_id.t;
-  application : Realized.application;
+  module_ : Lookup.made_module;
   applied_in : Symbol.Application.functor_ list;
 }
 
@@ -84,9 +83,9 @@ type waiting = {
    itself. If that is wrong, a functor is in its own [applied_in] here. *)
 let rec make_all lookup ~body_of made = function
   | [] -> List.rev made
-  | { written; instance_id; application; applied_in } :: waiting ->
+  | { written; module_; applied_in } :: waiting ->
       let ({ functor_; _ } as application_id : Symbol.Application.t) =
-        application.application_id
+        module_.application.application_id
       in
       if List.exists (Symbol.Application.equal_functors functor_) applied_in
       then failwith "a functor that is applied in its own body";
@@ -95,16 +94,11 @@ let rec make_all lookup ~body_of made = function
         | Some body -> body
         | None -> raise (Lookup.Failed (Not_available functor_.module_id))
       in
-      let instance = Instance.make lookup instance_id application body in
+      let instance = Instance.make lookup module_ body in
       let inside =
-        Instance.inside lookup instance_id application
-        |> List.map (fun (instance_id, application) ->
-            {
-              written;
-              instance_id;
-              application;
-              applied_in = functor_ :: applied_in;
-            })
+        Lookup.modules_in_body lookup module_
+        |> List.map (fun module_ ->
+            { written; module_; applied_in = functor_ :: applied_in })
       in
       make_all lookup ~body_of
         ({ written; application_id; applied_in; instance } :: made)
@@ -114,22 +108,21 @@ let rec make_all lookup ~body_of made = function
    itself is an error also if nothing uses it. *)
 let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
     program =
-  let waiting instance_id =
-    {
-      written = instance_id;
-      instance_id;
-      application =
-        Symbol.Instance_id.Map.find instance_id realized.applications;
-      applied_in = [];
-    }
-  in
   match
     let lookup = Lookup.create realized ~implementation ~own in
     Lookup.check_functors_end lookup own;
     Lookup.follow_all_of lookup own;
     {
       program = core lookup program;
-      made = List.map waiting applications |> make_all lookup ~body_of [];
+      made =
+        applications
+        |> List.map (fun written ->
+            {
+              written;
+              module_ = Lookup.made_module lookup written;
+              applied_in = [];
+            })
+        |> make_all lookup ~body_of [];
       known_abstract_types =
         (fun instance_id ->
           Lookup.application lookup instance_id

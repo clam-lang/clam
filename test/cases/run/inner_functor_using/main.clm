@@ -1,0 +1,28 @@
+// `using` brings in the functor in the functor, as it does any other name.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module outer(elem : Ord) {
+    int n = 0;
+
+    module inner(o : Ord) {
+        int f() { return ++n; }
+    }
+}
+
+module a = outer(int_ord);
+using a::inner;
+module p = inner(int_ord);
+using module a;
+module q = inner(int_ord);
+
+int main() {
+    p::f();
+    q::f();
+    return n - 2;
+}

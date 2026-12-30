@@ -1,0 +1,18 @@
+// main.clmcore
+
+
+// main.functors.clmcore
+type Pair = struct { int; int; };
+
+import int num(int);
+
+int a::count = 0;
+
+int p::add(Pair* pair) {
+  int %4 = a::count;
+  int %1 = num(pair->first);
+  int %2 = num(pair->second);
+  int %3 = %1 + %2;
+  a::count = %4 + %3;
+  return a::count;
+}

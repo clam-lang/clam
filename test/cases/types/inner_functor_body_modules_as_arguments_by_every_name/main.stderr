@@ -1,0 +1,55 @@
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:24:28
+ 24 │          module f1 = sorted(down);
+    │                             ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:26:28
+ 26 │          module f2 = sorted(mine);
+    │                             ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:28:28
+ 28 │          module f5 = sorted(al);
+    │                             ^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:31:28
+ 31 │          module f9 = sorted(local);
+    │                             ^^^^^ 
+    = note: the language has not decided this yet
+error: a functor application cannot be used as an argument
+    ┌─ main.clm:32:29
+ 32 │          module f10 = sorted(reversed(other));
+    │                              ^^^^^^^^^^^^^^^ not allowed here
+    = help: bind the application first: `module m = f(a);`
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:36:24
+ 36 │      module f6 = sorted(own::mine);
+    │                         ^^^^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:37:23
+ 37 │      module f7 = inner(down);
+    │                        ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:38:23
+ 38 │      module f8 = inner(own::mine);
+    │                        ^^^^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:44:18
+ 44 │      module g = f(k::down);
+    │                   ^^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:46:23
+ 46 │      module i = sorted(h::mine);
+    │                        ^^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:47:25
+ 47 │      module j = k::inner(h::mine);
+    │                          ^^^^^^^ 
+    = note: the language has not decided this yet

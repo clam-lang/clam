@@ -1,0 +1,20 @@
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:19:27
+ 19 │          module b = sorted(cast);
+    │                            ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:20:27
+ 20 │          module c = sorted(same);
+    │                            ^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:22:27
+ 22 │          module d = sorted(inside);
+    │                            ^^^^^^ 
+    = note: the language has not decided this yet
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:25:22
+ 25 │      module x = inner(cast);
+    │                       ^^^^ 
+    = note: the language has not decided this yet

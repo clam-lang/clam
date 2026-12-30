@@ -529,11 +529,63 @@ module a = row(int_ord);
 module own = cell(int_ord);
 ```
 
-In the body of `row`, `first` is made as `a` is, and its `Cell` has the application `cell(elem)`. In `a`, `first` is a module of the body like any other, so it is made again as an instance. Only its types are special: `cell(elem)` becomes `cell(int_ord)` (`application_with_arguments` in `instance.ml`), and not a `cell(elem)` in a `row(int_ord)`. So `a::first::Cell` is equal to `own::Cell`.
+In the body of `row`, `first` is made as `a` is, and its `Cell` has the application `cell(elem)`. In `a`, `first` is a module of the body like any other, so it is made again as an instance. Only its types are special: `cell(elem)` becomes `cell(int_ord)` (`application_inside` in `instance.ml`), and not a `cell(elem)` in a `row(int_ord)`. So `a::first::Cell` is equal to `own::Cell`.
 
 - An argument that is a parameter is marked as one (`Symbol.Application.Parameter`), also a module in a parameter. That is what an outer application replaces. Another argument is the same in each.
 - An argument that the body itself makes is not decided (`DESIGN.md`, "A functor can apply another one"). `is_made_in_functor` in `modules.ml` finds it by the owner of the instance.
 - A functor that is applied in its own body is found here by its id, so that an alias from another file does not hide it (`own_functor`). A circle through the bodies of other files can't be seen from here. `Mono` reports it ([mono.md](mono.md), "The queue comes to an end").
+
+### A functor in a functor knows which application it is from
+
+```c
+// int_ord.clm
+type Key = int;
+```
+
+```c
+// long_ord.clm
+type Key = long;
+```
+
+```c
+// main.clm
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Ord {
+    type Key;
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key last; };
+}
+
+module outer(elem : Ord) {
+    module keys = sorted(elem);
+
+    module inner(other : Ord) {
+        module mine = keys;
+        type Entry = struct { mine::Set set; other::Key key; };
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+```
+
+What `inner` declares was read once, with the names of the body of `outer` in it. So `mine` is the `keys` of `outer`, and has to become `a::keys` in `p`. The entry for `inner` in `a` therefore has more than the one in `outer`:
+
+| | `inner` in the body of `outer` | `a::inner` |
+|---|---|---|
+| `functor_.written_in` | `Body_of outer` | `Application outer(int_ord)` |
+| `around` | nothing | the application that made `a`, and what each module of the body became: `elem` is `int_ord`, `keys` is `a::keys` |
+
+`bound_inside` in `instance.ml` makes the second from the first when `a` is made. `Instance.apply` starts from `around` for `p`, and adds `other`, which is `long_ord`.
+
+- `Entry` has the application `outer(int_ord)::inner(long_ord)`. The one around the functor is a part of the application, so two of them are equal only if the arguments of both functors are.
+- `written_in` says which types a functor makes, and `around` which module it is from. For `module b = outer(int_ord);`, `b::inner` has the same `written_in`, and another `around`. `same_functor` compares both, as `b::inner` uses the variables of `b`.
+- A body can name such a functor too, as in `module map(e : Ord) { module k = outer(e); module f = k::inner; }`. Then `around` has names of the body of `map`. It is moved into the module that `map` makes, as everything in there is (`moved_inside`). This also adds what the body of `map` became, as `k` did not have that yet.
+- Every functor in the bodies is found by `written_functors`, at any depth. A later phase goes through that list, and not through the bodies.
 
 ## The body of a functor starts from its module type
 

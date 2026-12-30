@@ -1,0 +1,8 @@
+// The interface of `lib` shows only what the functor in the functor made.
+module lib = #include "lib";
+
+int main() {
+    int x = lib::own::bump();
+    int y = lib::two::bump();
+    return x * 100 + y - 1213 + lib::total() - 2;
+}

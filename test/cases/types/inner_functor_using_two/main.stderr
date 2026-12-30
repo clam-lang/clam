@@ -1,0 +1,6 @@
+error: `inner` is ambiguous
+    ┌─ main.clm:22:12
+ 22 │  module p = inner(int_ord);
+    │             ^^^^^ ambiguous name
+    = note: it is in both `a` and `b`
+    = help: write its path, or choose one with `using a::inner;`

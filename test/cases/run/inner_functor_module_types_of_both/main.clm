@@ -1,0 +1,59 @@
+// `inner` has the module type `Local` of `outer`, which lists no `third`. That one
+// takes a module of a module type that is in `inner`.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module cell(e : Ord) {
+    type Cell = struct { e::Key k; };
+    int n = 0;
+
+    int put(Cell c) {
+        n++;
+        return e::num(c.k);
+    }
+}
+
+module outer(elem : Ord) {
+    module keys = cell(elem);
+
+    module type Local {
+        module k = keys;
+        type T;
+        T* get(T* t);
+        int count();
+    }
+
+    module inner(o : Ord) : Local {
+        type T = struct { keys::Cell c; o::Key o; };
+
+        T* get(T* t) {
+            keys::put(t.c);
+            return t;
+        }
+
+        int count() { return k::n; }
+
+        module type Deep {
+            type D = struct { T t; o::Key k; };
+            int f(D d);
+        }
+
+        module third(d : Deep) {
+            int go(T t, o::Key v) {
+                d::D x = { t, v };
+                return d::f(x);
+            }
+        }
+    }
+
+    module own = inner(elem);
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+int main() { return 0; }

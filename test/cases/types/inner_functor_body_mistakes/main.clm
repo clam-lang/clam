@@ -1,0 +1,15 @@
+// The body of a functor in a functor is checked where it is written.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    module inner(o : Ord) {
+        elem::Key f(o::Key k) { return k; }
+        int g() { return elem::missing(); }
+    }
+}
+
+int main() { return 0; }

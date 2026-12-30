@@ -122,6 +122,14 @@ type parameters =
       (** those of the `.clmi`, for the body of a functor in the `.clm`. That
           can have fewer types in them. *)
 
+type outer = {
+  application : Symbol.Application.t;
+  argument_of : Symbol.Application.argument Symbol.Instance_id.Map.t;
+      (** what each parameter is in it, and in those around it *)
+}
+(** The application of the functor around another one: `outer(int_ord)` for the
+    functor `a::inner`, where `a` is made by it. *)
+
 type instance = {
   pairs : Modules.paired list;  (** of the base with the result *)
   around : Modules.paired list;
@@ -130,10 +138,12 @@ type instance = {
       (** the types of the base that it defines, and that are given all the same
       *)
   arguments : Modules.paired list;
-      (** For a module that a functor makes: each parameter with its argument.
-          For what the body of a functor inherits from the interface: each
-          parameter there with the one of the body. *)
+      (** For a module that a functor makes: each parameter with its argument,
+          also those of the functors around it. For what the body of a functor
+          inherits from the interface: each parameter there with the one of the
+          body. *)
   parameters : parameters;
+  outer : outer option;
   inherited_by : Modules.paired list option;
       (** for what the body of a functor inherits from its module type: that
           with what the body has, and each module in the one with that in the
@@ -220,6 +230,36 @@ let progress_of types symbol =
 
 let stays_abstract symbol (slot : Ty.slot) =
   Option.exists (Symbol.equal symbol) (Ty.abstract slot.ty)
+
+(* What a type that the functor around an applied one has is there, where [inner]
+   is the application that made it, if one did, and [apply] puts another in its
+   place. *)
+let in_outer outer ~(owner : Symbol.Owner.t) ~inner ~apply =
+  match (outer, inner, owner) with
+  | Some { application; argument_of }, Some inner, _ ->
+      let argument (written : Symbol.Application.argument) =
+        match written.identity with
+        | Parameter instance ->
+            Symbol.Instance_id.Map.find_opt instance argument_of
+            |> Option.value ~default:written
+        | File _ | C_headers _ | Module _ -> written
+      in
+      let made = Symbol.Application.inside inner ~outer:application ~argument in
+      if Symbol.Application.equal made inner then None else Some (apply made)
+  | Some { application; _ }, None, Functor { functor_; _ }
+    when Option.is_some (Symbol.Application.of_functor functor_ application) ->
+      Some (apply application)
+  | Some _, None, _ | None, _, _ -> None
+
+let symbol_in_outer outer symbol =
+  in_outer outer ~owner:(Symbol.owner symbol)
+    ~inner:(Symbol.application symbol)
+    ~apply:(Symbol.apply symbol)
+
+let body_in_outer outer id =
+  in_outer outer ~owner:(Symbol.Body_id.owner id)
+    ~inner:(Symbol.Body_id.application id)
+    ~apply:(Symbol.Body_id.apply id)
 
 (* What the body of a functor has for [slot] of an argument. One that cannot be
    held by value is reported at the argument. *)
@@ -369,6 +409,17 @@ and define types ~cyclic symbol = function
    [Parameter_types]. What they do not ask for is an [Error] too, and
    [Inherited_parts] reports it.
 
+   The body of a functor can use the types of the one around it. For
+
+     module outer(elem : Ord) {
+         type Id = struct { elem::Key key; };
+         module inner(other : Ord) { type Pair = struct { Id id; other::Key key; }; }
+     }
+     module a = outer(int_ord);
+     module p = a::inner(int_ord);
+
+   the `Id` in `Pair` is that of `outer(int_ord)`, which `a` has made already.
+
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
     ({
@@ -376,11 +427,12 @@ and substitution types ~cyclic
        around;
        arguments;
        parameters;
+       outer;
        inherited_by;
        same_bodies;
        used_at;
        within;
-       _;
+       given = _;
      } as instance) : Ty.substitution =
   let pairs = pairs @ around in
   let incomplete = Elaborate.incomplete within in
@@ -392,9 +444,12 @@ and substitution types ~cyclic
     | Some instantiated, None -> type_of types ~cyclic instantiated
     | Some _, Some body -> defined_by_body types ~cyclic body symbol
     | None, _ -> (
-        match Modules.counterpart arguments symbol with
-        | Some argument -> of_argument argument
-        | None -> Ty.mutable_ (Abstract symbol))
+        match
+          (Modules.counterpart arguments symbol, symbol_in_outer outer symbol)
+        with
+        | Some argument, _ -> of_argument argument
+        | None, Some made -> type_of types ~cyclic made
+        | None, None -> Ty.mutable_ (Abstract symbol))
   in
   let own_instance id =
     match
@@ -408,9 +463,14 @@ and substitution types ~cyclic
           Elaborate.instantiate within instantiated ~of_:id ~used_at
             (substitution types ~cyclic instance);
         instantiated
-    | None ->
-        body_of_argument types ~cyclic ~incomplete arguments id
-        |> Option.value ~default:((real types ~cyclic).body id)
+    | None -> (
+        match
+          ( body_of_argument types ~cyclic ~incomplete arguments id,
+            body_in_outer outer id )
+        with
+        | Some argument, _ -> argument
+        | None, Some made -> made
+        | None, None -> (real types ~cyclic).body id)
   in
   let modules_of_body =
     List.filter
@@ -768,6 +828,7 @@ type defined_functor = {
 type written_application = {
   application : Modules.application;
   in_body_of : Symbol.Application.functor_ option;
+  elaborate : Elaborate.t;
 }
 
 type part =
@@ -860,6 +921,7 @@ let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
     around = [];
     arguments;
     parameters;
+    outer = None;
     inherited_by;
     given;
     same_bodies = Symbol.Body_id.Map.empty;
@@ -869,6 +931,43 @@ let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
 
 let paired_argument ({ parameter; given; _ } : Modules.argument) =
   Modules.pair_with parameter given
+
+let argument_of_parameters arguments =
+  List.concat_map paired_argument arguments
+  |> List.filter_map (fun ({ declared; other; _ } : Modules.paired) ->
+      Modules.instance_id declared
+      |> Option.map (fun instance -> (instance, Modules.as_argument other)))
+  |> Symbol.Instance_id.Map.of_list
+
+(* The arguments of the applications around the functor that is applied. *)
+let arguments_around application =
+  Modules.applications_around application
+  |> List.concat_map (fun ({ arguments; _ } : Modules.application_around) ->
+      arguments)
+
+let outer_of ({ application_id; _ } as application : Modules.application) =
+  match application_id.functor_.written_in with
+  | File_top | Body_of _ -> None
+  | Application outer ->
+      let argument_of = argument_of_parameters (arguments_around application) in
+      Some { application = outer; argument_of }
+
+(* What an application makes, in which [pairs] become the names of the result. *)
+let instance_of_application pairs within
+    ({ arguments; at; _ } as application : Modules.application) =
+  {
+    pairs;
+    around = [];
+    arguments =
+      List.concat_map paired_argument (arguments @ arguments_around application);
+    parameters = Of_this_file;
+    outer = outer_of application;
+    inherited_by = None;
+    given = [];
+    same_bodies = Symbol.Body_id.Map.empty;
+    used_at = at;
+    within;
+  }
 
 (* The types that [bindings] gives though [base] defines them. *)
 let given_and_defined base bindings =
@@ -914,7 +1013,7 @@ let rec parts ?in_body_of (types : types) names elaborate decls =
           Module_decl.ascription decl
           |> Option.and_then Module_ascription.module_type
         in
-        match Modules.written_functor decl names with
+        match Modules.written_functor decl ~around:names types.module_ with
         | Some functor_ -> in_functor types elaborate decl functor_
         | None ->
             of_module_type module_type
@@ -974,23 +1073,11 @@ and applied ?in_body_of types elaborate decl =
   in
   match application with
   | None -> []
-  | Some ({ arguments; pairs; at; _ } as application) ->
-      let instance =
-        {
-          pairs;
-          around = [];
-          arguments = List.concat_map paired_argument arguments;
-          parameters = Of_this_file;
-          inherited_by = None;
-          given = [];
-          same_bodies = Symbol.Body_id.Map.empty;
-          used_at = at;
-          within = elaborate;
-        }
-      in
+  | Some ({ pairs; _ } as application) ->
+      let instance = instance_of_application pairs elaborate application in
       [
         Instantiated { instance; bindings = [] };
-        Applied { application; in_body_of };
+        Applied { application; in_body_of; elaborate };
       ]
 
 and in_functor types elaborate decl
@@ -1387,19 +1474,37 @@ let abstract_types types pairs =
   in
   List.concat_map in_pair pairs
 
-let argument_of_parameters arguments =
-  List.concat_map paired_argument arguments
-  |> List.filter_map (fun ({ declared; other; _ } : Modules.paired) ->
-      Modules.instance_id declared
-      |> Option.map (fun instance -> (instance, Modules.as_argument other)))
-  |> Symbol.Instance_id.Map.of_list
+(* The module types of the parameters can have types of the functors around this
+   one. *)
+let with_types_around types ({ wanted; _ } as known : Matching.known) within
+    application : Matching.known =
+  match outer_of application with
+  | None -> known
+  | Some _ ->
+      let around =
+        instance_of_application [] within { application with arguments = [] }
+        |> substitution types ~cyclic:not_cyclic
+      in
+      {
+        known with
+        wanted =
+          {
+            type_of =
+              (fun symbol -> Ty.substitute around (wanted.type_of symbol));
+            value =
+              (fun symbol ->
+                wanted.value symbol |> Option.map (Value.substitute around));
+          };
+      }
 
 let applied types known ~incomplete ~symbol_of
     {
       application =
         { application_id; result; pairs; at; arguments; _ } as application;
       in_body_of;
+      elaborate;
     } : application =
+  let known = with_types_around types known elaborate application in
   check_static_arguments types known ~symbol_of application;
   match Modules.instance_id result with
   | None -> failwith "an application that makes no instance"
@@ -1410,6 +1515,10 @@ let applied types known ~incomplete ~symbol_of
         owner = Modules.owner result;
         at;
         in_body_of;
+        functor_in =
+          (match Modules.applications_around application with
+          | { made; _ } :: _ -> Some made
+          | [] -> None);
         arguments =
           check_arguments types known ~incomplete ~compared_with:Implementation
             arguments;

@@ -1,0 +1,57 @@
+// `inner` has a name for a module of `outer`, which is that of `a` in each
+// application of `a::inner`.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module sorted(e : Ord) {
+    type Set = struct { e::Key last; };
+    int n = 0;
+
+    int insert(Set* s, e::Key k) {
+        s.last = k;
+        return ++n;
+    }
+}
+
+module outer(elem : Ord) {
+    module keys = sorted(elem);
+
+    module inner(other : Ord) {
+        module same = keys;
+        module mine = sorted(other);
+        keys::Set*? last = nullptr;
+
+        int go(elem::Key k, other::Key l) {
+            mine::Set s = { l };
+            keys::Set o = { k };
+            mine::insert(&s, l);
+            return same::insert(&o, k) * 10 + mine::n;
+        }
+    }
+
+    module own = inner(elem);
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+module s2 = sorted(int_ord);
+
+int main() {
+    s2::Set y = { 0 };
+    s2::Set* x = &y;
+    a::own::go(1, 2);
+    p::go(1, 2l);
+    p::go(4, 2l);
+    return p::same::insert(x, 9) * 100
+        + a::keys::n * 10
+        + p::mine::n
+        - 442
+        + x.last
+        - 9;
+}

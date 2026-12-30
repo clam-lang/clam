@@ -1,0 +1,28 @@
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    type E = struct { elem::Key e; };
+
+    module inner(o : Ord) {
+        type T = struct { E e; o::Key o; };
+
+        module type Deep {
+            type D;
+            D make(T t);
+            int f(D d);
+        }
+
+        module third(d : Deep) {
+            int go(E e, o::Key v) {
+                T t = { e, v };
+                return d::f(d::make(t));
+            }
+        }
+    }
+}

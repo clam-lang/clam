@@ -1,0 +1,4 @@
+error: cannot find module `inner` in module `a`
+    ┌─ main.clm:21:15
+ 21 │  module p = a::inner(int_ord);
+    │                ^^^^^ not found in `a`

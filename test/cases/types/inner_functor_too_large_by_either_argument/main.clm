@@ -1,0 +1,10 @@
+module lib = #include "lib";
+module big = #include "big";
+module small = #include "small";
+module a = lib::outer(small);
+module fine = a::inner(small);
+module b = lib::outer(big);
+module x = a::inner(big);
+module y = b::inner(small);
+
+int main() { return fine::count(); }

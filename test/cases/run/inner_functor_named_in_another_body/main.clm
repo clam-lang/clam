@@ -1,0 +1,41 @@
+// The body of `b` has a name for the functor in what it makes, and applies it in
+// a functor of its own.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module type Has { int f(); }
+
+module outer(elem : Ord) {
+    int n = 5;
+
+    module inner(o : Ord) : Has {
+        int hidden = 2;
+        int f() { return n + hidden++; }
+    }
+
+    module g = inner;
+}
+
+module b(e : Ord) {
+    module k = outer(e);
+    module g = k::g;
+
+    module h(z : Ord) {
+        module r = g(z);
+        int f() { return r::f(); }
+    }
+}
+
+module x = b(int_ord);
+module y = x::h(long_ord);
+module w : Has = x::g(int_ord);
+
+int main() {
+    x::k::n = 7;
+    y::f();
+    return y::f() + w::f() - 19;
+}

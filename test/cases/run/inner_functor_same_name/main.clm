@@ -1,0 +1,45 @@
+// Both functors have an `inner`, with the same argument. The names of the two
+// `Item` and of the two `add` are not the same in C.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+
+module list(elem : Ord) {
+    int count = 0;
+
+    module inner(other : Ord) {
+        type Item = struct { elem::Key key; other::Key value; };
+
+        int add(Item item) {
+            count += other::num(item.value);
+            return count;
+        }
+    }
+}
+
+module tree(elem : Ord) {
+    int count = 0;
+
+    module inner(other : Ord) {
+        type Item = struct { other::Key value; };
+
+        int add(Item item) {
+            count -= other::num(item.value);
+            return count;
+        }
+    }
+}
+
+module numbers = list(int_ord);
+module names = tree(int_ord);
+module of_list = numbers::inner(int_ord);
+module of_tree = names::inner(int_ord);
+
+int main() {
+    int up = of_list::add({ 1, 5 });
+    int down = of_tree::add({ 5 });
+    return up + down;
+}

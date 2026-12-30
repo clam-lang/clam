@@ -51,32 +51,9 @@ type t = {
           `a::Cell*? none = nullptr;`. *)
 }
 
-val make :
-  Lookup.t -> Symbol.Instance_id.t -> Realized.application -> Core.t -> t
-(** [make lookup instance_id application body] is what [application], which
-    makes the module [instance_id], has for the Core [body] of its functor.
-
-    A function or a variable that the functor shows gets the symbol that the
-    module with the application has for it. Any other gets one from
-    {!Symbol.instantiate}: one that the module type of the functor does not
-    list, and the elements of [int[] all = { 4, 5 };], which have no name in the
-    source. *)
-
-val inside :
-  Lookup.t ->
-  Symbol.Instance_id.t ->
-  Realized.application ->
-  (Symbol.Instance_id.t * Realized.application) list
-(** [inside lookup instance_id application] is what the body of the functor of
-    [application] applies, as it is in the module [instance_id] that
-    [application] makes. Each needs code of its own:
-
-    {v
-    module map(elem : Ord) { module keys = sorted(elem); }
-    module a = map(int_ord);
-    v}
-
-    For `a` it is `sorted(int_ord)`, whose functions are those of `a::keys`. *)
+val make : Lookup.t -> Lookup.made_module -> Core.t -> t
+(** [make lookup module_ body] is the code of [module_], where [body] is the
+    Core of the body of its functor. *)
 
 val known_abstract_types :
   Lookup.t -> Realized.application -> abstract_type list

@@ -1,0 +1,3 @@
+module x = #include "long_ord";
+module y = x;
+module z = x;

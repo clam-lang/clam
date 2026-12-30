@@ -110,16 +110,18 @@ val of_parameter :
 
 val apply :
   Module_contents.t ->
+  around:Module_contents.around option ->
   arguments:Module_contents.argument list ->
   application:Symbol.Application.t ->
   id:Symbol.Module_id.t ->
   owner:Symbol.Owner.t ->
   next_index:int ->
   made
-(** [apply contents ~arguments ~application ~id ~owner ~next_index] is the
-    module that a functor makes, whose body declares [contents]. It is in the
-    file of the module [id], where its functions and variables belong to [owner]
-    and are numbered from [next_index].
+(** [apply contents ~around ~arguments ~application ~id ~owner ~next_index] is
+    the module that a functor makes, whose body declares [contents]. [around] is
+    for a functor in a module that another application made. It is in the file
+    of the module [id], where its functions and variables belong to [owner] and
+    are numbered from [next_index].
 
     {v
     module cell(elem : Ord) {         module a = cell(int_ord);

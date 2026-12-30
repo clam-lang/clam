@@ -1,0 +1,7 @@
+module main = #include "main";
+
+module g(e : Any) {
+    module h(x : Any) {
+        module inside = main::f(e);
+    }
+}

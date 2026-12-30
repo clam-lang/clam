@@ -1,0 +1,9 @@
+error: `later` is used before it is defined
+    ┌─ main.clm:16:24
+ 16 │          module again = later;
+    │                         ^^^^^ used before its definition
+    ·  
+ 19 │      module later = sorted(elem);
+    │             ----- `later` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `later` above this

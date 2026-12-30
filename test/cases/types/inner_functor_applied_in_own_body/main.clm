@@ -1,0 +1,18 @@
+// Neither functor can be applied in the body of `inner`, and `outer` also not in
+// its own.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    module inner(o : Ord) {
+        module x = inner(o);
+        module y = outer(o);
+    }
+
+    module z = outer(elem);
+}
+
+int main() { return 0; }

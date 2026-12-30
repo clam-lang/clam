@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:21:27
+ 21 │  q::T bad(p::T t) { return t; }
+    │                            ^ expected `main::outer(long_ord)::inner(int_ord)::T`, found `main::outer(int_ord)::inner(int_ord)::T`

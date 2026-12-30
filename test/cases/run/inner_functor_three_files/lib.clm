@@ -1,0 +1,4 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::outer(int_ord);
+int total() { return a::total(); }

@@ -1,25 +1,6 @@
 open Core
 module Body_id = Symbol.Body_id
 
-(* The name in the application of a function or a variable that the body makes.
-   One that the functor does not show, or that has no name in the source, is known
-   by its name in the body and the module that is made. *)
-let name_in_application lookup instance_id (application : Realized.application)
-    =
-  let shown = Lookup.shown lookup application in
-  fun symbol ->
-    match Symbol.Map.find_opt symbol shown with
-    | Some made -> made
-    | None ->
-        let owner : Symbol.Owner.t =
-          match Symbol.owner symbol with
-          | File -> application.owner
-          | (Module _ | Module_type | Parameter _ | Functor _ | Application _)
-            as owner ->
-              Symbol.Owner.in_application owner ~made:application.owner
-        in
-        Symbol.instantiate symbol instance_id ~owner
-
 (* The structs that the body has of its own, by what they are in the
    application. `Interface` does not know of those in functions. *)
 let own_adts (mapper : Core_map.mapper) adts =
@@ -56,19 +37,14 @@ let known_abstract_types lookup (application : Realized.application) =
       | ty -> Some ty
       | exception Lookup.Failed _ -> None)
 
-let make lookup instance_id (application : Realized.application) (body : Core.t)
-    =
-  let definition = name_in_application lookup instance_id application in
-  let own symbol : Lookup.global =
-    { global = Native (definition symbol); header = None }
-  in
+let make lookup
+    ({ application; name = definition; _ } as module_ : Lookup.made_module)
+    (body : Core.t) =
   let defined = defined_in body in
-  let global symbol =
-    if Symbol.Set.mem symbol defined then own symbol
-    else
-      match Lookup.global_in_application lookup application symbol with
-      | Is global -> global
-      | Made_there symbol -> own symbol
+  let global symbol : Lookup.global =
+    if Symbol.Set.mem symbol defined then
+      { global = Native (definition symbol); header = None }
+    else Lookup.global_in_module lookup module_ symbol
   in
   let mapper =
     Lookup.mapper_of_application lookup application.application_id ~global
@@ -84,10 +60,3 @@ let make lookup instance_id (application : Realized.application) (body : Core.t)
     abstract_types =
       List.map (abstract_type lookup application) application.abstract_types;
   }
-
-let inside lookup instance_id (application : Realized.application) =
-  let name = name_in_application lookup instance_id application in
-  Lookup.applications_in_body lookup application.application_id.functor_
-  |> List.map (fun (in_body, inner) ->
-      ( Symbol.Instance_id.in_application ~made:instance_id in_body,
-        Lookup.inside_application lookup ~name application inner ))

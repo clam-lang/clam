@@ -1,0 +1,33 @@
+// A module that the body of `outer` makes is no argument in there, also not for a
+// functor in the same body. Outside, `a::down` can be one.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module sorted(e : Ord) {
+    type Set = struct { e::Key k; };
+}
+
+module rev(e : Ord) {
+    type Key = e::Key;
+    int num(Key a) { return e::num(a); }
+    int compare(Key a, Key b) { return e::compare(b, a); }
+}
+
+module outer(elem : Ord) {
+    module down = rev(elem);
+
+    module inner(o : Ord) {
+        module s = sorted(down);
+    }
+
+    module x = inner(down);
+}
+
+module a = outer(int_ord);
+module p = a::inner(a::down);
+int main() { return 0; }

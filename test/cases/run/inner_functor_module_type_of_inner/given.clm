@@ -1,0 +1,13 @@
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module coll = #include "coll";
+module mine = coll::outer(int_ord);
+module own = mine::inner(long_ord);
+type D = int;
+D make(own::T t) { return t.e.e * 10 + (int)t.o; }
+int f(D d) { return d; }

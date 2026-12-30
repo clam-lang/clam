@@ -20,7 +20,17 @@ end
 include Ordered
 
 let make module_id ~index = Written { module_id; index }
-let in_application ~made in_body = In_application { made; in_body }
+
+let rec in_application ~made = function
+  | Written _ as in_body -> In_application { made; in_body }
+  | In_application { made = inside; in_body } ->
+      In_application { made = in_application ~made inside; in_body }
+
+type in_application = { made : t; in_body : t }
+
+let application_that_made = function
+  | Written _ -> None
+  | In_application { made; in_body } -> Some { made; in_body }
 
 let rec module_id = function
   | Written { module_id; _ } -> module_id

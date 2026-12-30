@@ -1,0 +1,40 @@
+// The struct of `inner` points to the one of `outer` and to itself.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    type Node = struct { elem::Key key; Node*? next; };
+
+    module inner(o : Ord) {
+        type Tree = struct { Node* node; o::Key k; Tree*? left; };
+
+        int sum(Tree*? t) {
+            int s = 0;
+            Tree*? at = t;
+            while (at) {
+                s += elem::num(at.node.key) * 10 + o::num(at.k);
+                at = at.left;
+            }
+            return s;
+        }
+    }
+}
+
+module a = outer(int_ord);
+module b = outer(int_ord);
+module p = a::inner(long_ord);
+module q = b::inner(long_ord);
+
+int main() {
+    a::Node n = { 1, nullptr };
+    b::Node m = { 2, &n };
+    p::Tree t = { &m, 3l, nullptr };
+    q::Tree u = { &n, 4l, &t };
+    return p::sum(&u) - 14 - 23;
+}

@@ -1,0 +1,16 @@
+// The size is only known in the application of the functor in the functor.
+module type Any { type T; }
+module bytes = #include "bytes";
+
+module outer(e : Any) {
+    module inner(o : Any) {
+        type Big = struct {
+            e::T[576460752303423488] a;
+            o::T[576460752303423488] b;
+        };
+    }
+}
+
+module a = outer(bytes);
+module p = a::inner(bytes);
+int main() { return 0; }

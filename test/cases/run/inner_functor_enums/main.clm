@@ -1,0 +1,27 @@
+// `inner` uses the enumerators of `outer`, and has an enum of its own.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module outer(elem : Ord) {
+    type Color = enum { Red = 1, Blue = 5 };
+
+    module inner(o : Ord) {
+        type E = enum { X = 6 };
+        Color c = Blue;
+        int f(Color d) { return d == Blue ? (int)X : (int)Red; }
+    }
+}
+
+module a = outer(int_ord);
+module b = outer(int_ord);
+module p = a::inner(int_ord);
+
+int main() {
+    b::Color k = a::Blue;
+    return p::f(k) + p::f(b::Red) + (int)p::c - 12 + (int)p::X - 6;
+}

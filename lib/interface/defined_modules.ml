@@ -27,9 +27,7 @@ let rec argument t (written : Symbol.Application.argument) =
       Symbol.Instance_id.Map.find_opt instance t.arguments
       |> Option.fold ~none:written ~some:(argument t)
 
-let application t ({ functor_; arguments } : Symbol.Application.t) :
-    Symbol.Application.t =
-  { functor_; arguments = List.map (argument t) arguments }
+let application t = Symbol.Application.map_arguments (argument t)
 
 let applied_symbol t symbol =
   Symbol.application symbol
