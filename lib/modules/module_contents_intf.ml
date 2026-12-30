@@ -533,10 +533,10 @@ module type Reading = sig
         (** The body has no module type of its own, so users in this file see
             all of it. *)
     | Of_declaration of { declared : t; inherited : t; at : Source.Span.t }
-        (** The same for `module counter { ... }`, where `module counter : S;` in
-            the `.clmi`, or in the module type of the module around it, is the
-            [declared] one. What that says can name the parameters of a functor
-            around the module, and it has none itself. *)
+        (** The same for [module counter { ... }], where `module counter : S;`
+            in the `.clmi`, or in the module type of the module around it, is
+            the [declared] one. What that says can name the parameters of a
+            functor around the module, and it has none itself. *)
 
   type functor_definition = {
     arguments : argument list;

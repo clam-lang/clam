@@ -158,7 +158,7 @@ type nested =
   | Declared_functor of applicable
   | Alias of alias  (** `module again = order;` in a module type *)
   | Module_of_functor of { name : string }
-      (** `module name : S = b;` or `module name { ... }` in the body of a
+      (** [module name : S = b;] or [module name { ... }] in the body of a
           functor *)
   | Nested_module_type
 
