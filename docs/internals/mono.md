@@ -477,7 +477,7 @@ bool is_five(a::Cell* c) { return a::holds(c, 5); }
 | `a::order::compare` | `order::compare` of `CellOf` | `elem::compare` | `int_ord::compare` |
 | `a::Cell`, abstract | the `Cell` of `CellOf` | a struct of the body | the struct, with `cell(int_ord)` |
 
-- `Lookup.global_in_functor` does the middle step, and `Lookup.global_in_application` goes on with the arguments. For a type it is `types_in_application`.
+- `Lookup.global_in_functor` does the middle step, and `Lookup.global_in_module` goes on with the arguments. For a type it is `types_in_application`.
 - `checks` is not in `made`, as `CellOf` does not list it. `Instance.make` gives it a symbol of `main` that is known by two things: the `checks` of the body, and the module `a` (`Symbol.instantiate`). No other code can name it, as `a` does not show it.
 - The Core of `main` gets the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
 - The other way is a table with an entry for each name of `a`. Whoever makes that has to read the body of `cell`, for each module that includes `main`, and most of them ask for a few names or none.
@@ -552,10 +552,66 @@ void a::right::add(int* key) {
 }
 ```
 
-- `Lookup.inside_application` says what `left` is in `a`: it takes the arguments of `counter(elem)`, and puts what `a` has for `elem` in them. The result is an application like one that is written, so everything after that is the same.
-- A type can lead to such an application before its code is made, as `a::left::T` would. `Lookup.arguments_of` then goes through the bodies of those that are known (`add_those_in_bodies`).
+- `Lookup.modules_in_body` says what `left` is in `a`: it takes the arguments of `counter(elem)`, and puts what `a` has for `elem` in them. The result is an application like one that is written, so everything after that is the same.
+- A type can lead to such an application before its code is made, as `a::left::T` would. `Lookup.arguments_of` then goes through the bodies of those that are known (`add_those_in_bodies`). One of these can need another that is found only later, so it waits for that.
 - `Symbol.Instance_id` has a constructor for the module `left` in `a`, `In_application`. It is known by the module `a` and the `left` of the body, and so is the same for every module that includes `main`.
 - What is wrong with the code of `a::left` is reported at `two(int_key)`, as no other line of `main.clm` leads there. Notes say how: "`main::two` applies `main::counter`" (`with_functors_between` in the driver).
+
+### The body of a functor in a functor uses the module around it
+
+```c
+// int_key.clm
+type Key = int;
+```
+
+```c
+// main.clm
+module type Any {
+    type Key;
+}
+
+module outer(elem : Any) {
+    int count = 0;
+
+    module inner(other : Any) {
+        void add(elem::Key* a, other::Key* b) { count++; }
+    }
+
+    module own = inner(elem);
+}
+
+module int_key = #include "int_key";
+module a = outer(int_key);
+module p = a::inner(int_key);
+```
+
+The body of `inner` has names of its own and names of `outer`. Its Core is made once, and for `p` each name in there has to be found:
+
+| In the body | Whose it is | In `p` | In `a::own` |
+|---|---|---|---|
+| `add` | `inner` | `p::add` | `a::own::add` |
+| `count` | `outer` | `a::count` | `a::count` |
+| `other::Key` | the parameter of `inner` | `int` | `int` |
+| `elem::Key` | the parameter of `outer` | `int` | `int` |
+
+```
+int a::count = 0;
+
+void a::own::add(int* a, int* b) {
+  a::count = a::count + 1;
+}
+
+void p::add(int* a, int* b) {
+  a::count = a::count + 1;
+}
+```
+
+- A `Lookup.made_module` has the module around its functor, `outer`: that is `a` for both. A name goes outwards along these until it comes to the functor that declares it (`made_by`), or to the one that has the parameter (`argument`).
+- For `p`, the table says that its functor is in `a` (`functor_in`). For `own`, the functor is written in the body that `own` is in, so the module around it is the one that is being made.
+- `a::count` can be hidden by a module type, and then no table has a name for it. `Lookup.name_in` makes one from the `count` of the body and the module `a`. So `p` and `a::own` get the same name for it, also if `p` is in another file.
+- A type goes the same way by the application alone, which has the one around it in it: `outer(int_key)::inner(int_key)`. `given_for` looks for a parameter in the inner arguments, and then in those around them.
+- In the body of `outer`, `own` has the application `inner(elem)`, and `outer` is not applied yet. A parameter of `outer` then stays what it is.
+- What the body of `inner` applies is not made for `a`, as `inner` is not applied by that. It is made for `p` and for `a::own`.
 
 ### The queue comes to an end
 
@@ -569,6 +625,7 @@ main::a  ---->  one::f  ---->  two::g
                   +--------------+      error: functor `f` is applied in its own body
 ```
 
+- `a::inner` and `b::inner` are one functor here, the declaration `inner`. A functor that is declared in the body of `f` counts as a part of it: what `inner` applies is also what `outer` leads to. So `outer(x)` in the body of `inner` is a circle, though making `outer` does not make anything for `inner`. More arrows than needed are no danger, as a program without a circle among these has none among fewer.
 - What a body applies is always a functor with a name, and never one that an argument gives. So the arrows do not depend on the arguments, and there is one for each application that is written.
 - Without a circle, a way along the arrows has each functor at most once. So an application has others in it at most as deep as there are functors, and each body has only so many. That is all that the queue gets.
 - If a module type can ask for a functor one day, an argument decides where an arrow leads, and this is no longer enough.

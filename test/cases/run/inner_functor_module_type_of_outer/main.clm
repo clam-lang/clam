@@ -1,0 +1,25 @@
+// The module type of the parameter of `inner` is in `outer`, and has the key of
+// `outer`.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module outer(elem : Ord) {
+    module type Has {
+        module inside : Ord<Key = elem::Key>;
+        int extra;
+    }
+
+    module inner(h : Has) {
+        int go(elem::Key a) { return h::inside::compare(a, a) + h::extra; }
+    }
+}
+
+module a = outer(int_ord);
+module given = #include "given";
+module p = a::inner(given);
+int main() { return p::go(4) - 7; }

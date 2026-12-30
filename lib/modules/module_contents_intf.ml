@@ -166,9 +166,39 @@ module Representation = struct
     functor_ : Symbol.Application.functor_;
     takes : taken list;
     makes : t;
+    around : around option;
+        (** for one in a module that an application makes, as `a::inner` *)
   }
 
   and taken = Module_of of { base : t; result : t } | Reported
+
+  and around = {
+    application : Symbol.Application.t;
+    made : Symbol.Instance_id.t;
+    made_in : Symbol.Application.functor_ option;
+        (** the functor whose body has the application, if one has *)
+    arguments : argument list;
+    modules : t Symbol.Instance_id.Map.t;
+    module_types : t Module_types.t;
+    outer : around option;  (** the application around the functor `outer` *)
+  }
+  (** The application of the functor around another one:
+
+      {v
+      module outer(elem : Ord) {
+          module keys = sorted(elem);
+          module inner(other : Ord) {
+              module mine = keys;
+          }
+      }
+      module a = outer(int_ord);
+      module p = a::inner(long_ord);
+      v}
+
+      For `a::inner`, [application] is `outer(int_ord)` and [made] is `a`. What
+      `inner` declares has the names of the body of `outer` in it, and [modules]
+      says what the modules there have become: `elem` is `int_ord`, and `keys`
+      is `a::keys`, which is what `p::mine` stands for. *)
 
   (** What was made of a declaration, for the phases that read it again. *)
   and written =
@@ -198,6 +228,7 @@ module Representation = struct
     | Applied_functor of {
         arguments : argument list;
         contents : t;  (** what the functor makes *)
+        around : around option;
         result : t;
         at : Source.Span.t;
       }  (** `cell(int_ord)` *)
@@ -261,9 +292,15 @@ module Representation = struct
 
   type defined_module = { declared : t; implementation : t; at : Source.Span.t }
 
+  type application_around = {
+    made : Symbol.Instance_id.t;
+    arguments : argument list;
+  }
+
   type application = {
     application_id : Symbol.Application.t;
     arguments : argument list;
+    around : around option;
     result : t;
     pairs : paired list;
     named_parameters : paired list;
@@ -300,6 +337,10 @@ module type Reading = sig
 
       A module type is a [t] too: what a module of it declares. *)
 
+  type around
+  (** The application that made the module which a functor is in: that of `a`
+      for `a::inner`. *)
+
   (** What the name of a module stands for. A functor has its name among those
       of modules, so that a file can't have a module and a functor of one name.
   *)
@@ -316,6 +357,9 @@ module type Reading = sig
     makes : t;
         (** what an application of it declares: what its module type lists, or
             else all that its body declares *)
+    around : around option;
+        (** for a functor in a module that an application makes, what
+            {!applications_around} gives *)
   }
   (** What another file has to know of a functor to apply it. *)
 
@@ -473,6 +517,8 @@ module type Reading = sig
   type application = {
     application_id : Symbol.Application.t;  (** which types it makes *)
     arguments : argument list;  (** one for each parameter, in order *)
+    around : around option;
+        (** for the functor `a::inner`, the application that made `a` *)
     result : t;  (** the module that is made *)
     pairs : paired list;
         (** what the functor makes, which is its module type if it has one, with
@@ -572,13 +618,37 @@ module type Reading = sig
   (** [written_definition decl m] is for `module m = a;` in a `.clm` whose
       `.clmi` declares `m` by its module type. *)
 
-  val written_functor : Ast.module_decl -> t -> functor_ option
-  (** [written_functor decl m] is the functor that [decl] declares, with its
-      body or in a `.clmi` without one. *)
+  val written_functor : Ast.module_decl -> around:t -> t -> functor_ option
+  (** [written_functor decl ~around m] is the functor that [decl] declares, with
+      its body or in a `.clmi` without one. [around] is the names that the
+      functor sees: those of the file, or of the body that [decl] is in. *)
 
   val written_functors : Ast.decl list -> t -> functor_ list
-  (** [written_functors decls m] is each functor that one of [decls] declares,
-      in order. One that has been reported is not there. *)
+  (** [written_functors decls m] is each functor that the file with [decls]
+      declares, in order. After one come those in its body, at any depth. One
+      that has been reported is not there, and neither is what is in it. *)
+
+  type application_around = {
+    made : Symbol.Instance_id.t;  (** the module that it makes *)
+    arguments : argument list;
+  }
+
+  val applications_around : application -> application_around list
+  (** [applications_around application] is those that the functor of
+      [application] got its names from, the innermost first. After
+
+      {v
+      module outer(elem : Ord) {
+          module inner(other : Ord) {
+              type Pair = struct { elem::Key first; other::Key second; };
+          }
+      }
+      module a = outer(int_ord);
+      module p = a::inner(long_ord);
+      v}
+
+      it is the one that makes `a`, for that of `p`. It is empty for a functor
+      at the top of a file, and for `inner` in the body of `outer`. *)
 
   val written_application : Ast.me_apply -> t -> application option
   (** [written_application node m] is what the application [node] makes. *)
@@ -680,6 +750,7 @@ module type S = sig
   include
     Reading
       with type t := t
+       and type around := around
        and type taken := taken
        and type applicable := applicable
        and type module_ := module_
@@ -693,6 +764,7 @@ module type S = sig
        and type functor_body := functor_body
        and type functor_ := functor_
        and type paired := paired
+       and type application_around := application_around
        and type application := application
 
   val nothing_used : used

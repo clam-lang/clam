@@ -1,0 +1,26 @@
+// The body of `inner` sees what a `using` brings into the one of `outer`.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    using module elem;
+    int n = 0;
+
+    module inner(o : Ord) {
+        using o::num;
+
+        int f(Key k, o::Key j) {
+            n++;
+            return elem::num(k) * 10 + num(j);
+        }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+int main() { return p::f(3, 4l) - 34 + a::n - 1; }

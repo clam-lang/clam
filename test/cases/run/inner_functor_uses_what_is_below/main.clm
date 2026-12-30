@@ -1,0 +1,72 @@
+// `inner` uses functions and variables of `outer` that are declared below it, and has
+// an `elem`, an `above` and a type of its own that hide those of `outer`.
+module c = #include "<stdio.h>";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? top; };
+    int n = 0;
+
+    int add() { return ++n; }
+}
+
+module outer(elem : Ord) {
+    int above = 1;
+    type Above = struct { elem::Key*? key; };
+    module keys = sorted(elem);
+
+    int helper() { return above * 2; }
+
+    module inner(elem : Ord) {
+        type Pair = struct { elem::Key*? first; Above up; };
+        type Mine = struct { elem::Key*? only; };
+        module mine = sorted(elem);
+        int above = 100;
+
+        int get() {
+            return above
+                + below
+                + helper()
+                + later()
+                + keys::add() * 1000
+                + mine::add() * 10000;
+        }
+    }
+
+    int below = 20;
+
+    int later() { return below * 2; }
+}
+
+module a = outer(int_ord);
+module b = outer(int_ord);
+module l = outer(long_ord);
+module p = a::inner(long_ord);
+module q = b::inner(long_ord);
+module r = l::inner(long_ord);
+module direct = sorted(long_ord);
+
+q::Pair* same1(p::Pair* pair) { return pair; }
+q::Mine* same2(p::Mine* m) { return m; }
+direct::Set* same3(p::mine::Set* s) { return s; }
+r::mine::Set* same4(q::mine::Set* s) { return s; }
+
+int main() {
+    a::above = 5;
+    b::below = 7;
+    c::printf(
+        c"%d %d %d %d %d\n",
+        p::get(),
+        p::get(),
+        q::get(),
+        r::get(),
+        a::keys::n * 10 + p::mine::n
+    );
+    return 0;
+}

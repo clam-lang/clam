@@ -5,6 +5,15 @@ module Module_id = Symbol.Module_id
 type made = { instance : t; next_index : int }
 type becomes = t Instance_id.Map.t
 
+(* The application that a module is made for. *)
+type applying = {
+  application : Symbol.Application.t;
+  made : Instance_id.t;
+  made_in : Symbol.Application.functor_ option;
+  arguments : argument list;
+  around : around option;
+}
+
 (* An alias sees only what is above it. So what is in a module type is made in the
    order in which it is written, and each alias finds its own in [becomes] or in
    [module_types]. *)
@@ -12,6 +21,7 @@ type progress = {
   next_index : int;
   becomes : becomes;
   module_types : t Module_types.t;
+  applying : applying option;
 }
 
 let nothing_made ~next_index =
@@ -19,6 +29,7 @@ let nothing_made ~next_index =
     next_index;
     becomes = Instance_id.Map.empty;
     module_types = Module_types.empty;
+    applying = None;
   }
 
 (* Which symbols the names of an instance have. In what an application makes, a
@@ -96,7 +107,7 @@ let name_in_functor made =
    which they are written: each starts with the first index that was free there.
    One that declares nothing takes no index, and comes before what has the same
    one. Several names for a module with a module type give it several times. *)
-let nested_in_order (made : progress) whole base =
+let nested_in_order (made : progress) whole (base : t) =
   let module_ name =
     match Names.find_opt name base.modules with
     | Some (Known (Plain ({ bodies = Instance _; _ } as nested))) ->
@@ -222,12 +233,15 @@ type inside = {
 
      module map(elem : Ord) { module keys = sorted(elem); }
      module a = map(int_ord);                                  sorted(int_ord) *)
-let application_inside becomes ~outer inner =
-  Symbol.Application.inside inner ~outer ~argument:(fun argument ->
-      match argument.identity with
-      | Parameter instance ->
-          Instance_id.Map.find instance becomes |> Argument.of_module
-      | File _ | C_headers _ | Module _ -> argument)
+let argument_inside becomes (argument : Symbol.Application.argument) =
+  match argument.identity with
+  | Parameter instance ->
+      Instance_id.Map.find_opt instance becomes
+      |> Option.fold ~none:argument ~some:Argument.of_module
+  | File _ | C_headers _ | Module _ -> argument
+
+let application_inside becomes ~outer =
+  Symbol.Application.inside ~outer ~argument:(argument_inside becomes)
 
 (* What makes the module that [base] is in the body of a functor, once that is
    applied, by [application]. For the `keys` above it is `sorted(int_ord)`, and
@@ -238,6 +252,106 @@ let applied_with becomes ~application base =
       { application = application_inside becomes ~outer:application inner; of_ }
   | Instance { applied = None; _ } | Of_file | Written_in _ ->
       { application; of_ = base.bodies }
+
+let equal_functors = Symbol.Application.equal_functors
+
+(* The application of [functor_], as something around what is applied. *)
+let rec around_of functor_ : around option -> around option = function
+  | Some ({ application; outer; _ } as around) ->
+      if equal_functors functor_ application.functor_ then Some around
+      else around_of functor_ outer
+  | None -> None
+
+(* What is around the functors that the body of an applied one has in it. *)
+let around_inside { becomes; module_types; applying; _ } =
+  applying
+  |> Option.map
+       (fun { application; made; made_in; arguments; around } : around ->
+         {
+           application;
+           made;
+           made_in;
+           arguments;
+           modules = becomes;
+           module_types;
+           outer = around;
+         })
+
+(* What the application that made the module `k` of a body is, once that body is
+   applied:
+
+     module map(elem : Ord) {
+         module k = outer(elem);         outer(elem) made k
+         module mine = k::inner;
+     }
+     module a = map(int_ord);            outer(int_ord) made a::k *)
+let rec moved_inside made ~(outer : around) ({ made_in; _ } as moved : around) =
+  match Option.and_then (fun by -> around_of by (Some outer)) made_in with
+  | None -> moved
+  | Some of_body ->
+      let module_ (m : t) =
+        match follow_alias made.becomes (Known (Plain m)) with
+        | Known (Plain m) -> m
+        | Known (Functor _) | Unknown | Not_implemented _ ->
+            failwith "a module that has become something else"
+      in
+      let module_type (m : t) =
+        Module_types.find_opt m.bodies made.module_types
+        |> Option.value ~default:m
+      in
+      let of_the_application _ _of_body moved = Some moved in
+      {
+        application =
+          application_inside made.becomes ~outer:outer.application
+            moved.application;
+        made = Instance_id.in_application ~made:of_body.made moved.made;
+        made_in = of_body.made_in;
+        arguments =
+          List.map
+            (fun ({ given; _ } as argument : argument) ->
+              { argument with given = module_ given })
+            moved.arguments;
+        modules =
+          Instance_id.Map.map module_ moved.modules
+          |> Instance_id.Map.union of_the_application made.becomes;
+        module_types =
+          Module_types.map module_type moved.module_types
+          |> Module_types.union of_the_application made.module_types;
+        outer =
+          around_functor_inside made ~outer moved.application.functor_
+            moved.outer;
+      }
+
+(* What is around [functor_] in the module that is made, where [around] is what
+   there is in the body. That is nothing if this body, or one around it, declares
+   [functor_] itself. *)
+and around_functor_inside made ~(outer : around)
+    ({ written_in; _ } : Symbol.Application.functor_) around =
+  match (around, written_in) with
+  | Some around, _ -> Some (moved_inside made ~outer around)
+  | None, Body_of functor_ -> around_of functor_ (Some outer)
+  | None, (File_top | Application _) -> None
+
+(* What a functor that the body of an applied one names is in the module that is
+   made. `inner` is `a::inner` there, if that body or one around it declares
+   it. *)
+let functor_inside made ~(outer : around)
+    ({ functor_; around; _ } as applicable) =
+  let around = around_functor_inside made ~outer functor_ around in
+  let functor_ =
+    Symbol.Application.functor_inside functor_ ~outer:outer.application
+      ~argument:(argument_inside made.becomes)
+  in
+  { applicable with functor_; around }
+
+let bound_inside made =
+  let around = around_inside made in
+  fun entry ->
+    match (entry, around) with
+    | Known (Functor applicable), Some outer ->
+        Known (Functor (functor_inside made ~outer applicable))
+    | (Known (Plain _ | Functor _) | Unknown | Not_implemented _), _ ->
+        follow_alias made.becomes entry
 
 (* With an [application], [base] is what the body of a functor declares, or a
    module with a module type in there. Then a type keeps its symbol, which only
@@ -353,7 +467,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
       next_index = made.next_index;
       module_types = types;
       entities;
-      modules = Names.map (follow_alias made.becomes) modules;
+      modules = Names.map (bound_inside made) modules;
       undefined_modules =
         (if shares_modules then String.Set.empty
          else String.Set.union own_aliases base.undefined_modules);
@@ -426,21 +540,27 @@ and copy made module_ ~id ~owner ~symbols ~aliases =
 
 (* A module type can have an alias of a parameter, which is then the argument. A
    module type of a parameter is the one that the argument has for it. *)
-let with_arguments pairs ~next_index =
+let with_arguments ?around pairs ~next_index =
+  let made = nothing_made ~next_index in
+  let becomes, module_types =
+    match around with
+    | None -> (made.becomes, made.module_types)
+    | Some ({ modules; module_types; _ } : around) -> (modules, module_types)
+  in
   let becomes =
-    List.fold ~init:Instance_id.Map.empty
+    List.fold ~init:becomes
       (fun becomes ({ declared; other; _ } : paired) ->
         add_becomes ~from:declared ~into:other becomes)
       pairs
   in
   let module_types =
     pair_module_types pairs
-    |> List.fold ~init:Module_types.empty (fun module_types -> function
+    |> List.fold ~init:module_types (fun module_types -> function
       | ({ declared; other; _ } : paired) :: _ ->
           Module_types.add declared.bodies other module_types
       | [] -> module_types)
   in
-  { next_index; becomes; module_types }
+  { made with becomes; module_types }
 
 let paired_arguments =
   List.concat_map (fun ({ parameter; given; _ } : argument) ->
@@ -490,12 +610,35 @@ let add_given given ({ declared; other; _ } : paired) =
   in
   Names.fold add declared.entities given
 
-let apply contents ~arguments ~application ~id ~owner ~next_index =
+(* The arguments of the applications around a functor. *)
+let rec given_around : around option -> paired list = function
+  | None -> []
+  | Some { arguments; outer; _ } ->
+      paired_arguments arguments @ given_around outer
+
+let apply contents ~around ~arguments ~application ~id ~owner ~next_index =
   let pairs = paired_arguments arguments in
-  let given = List.fold ~init:Symbol.Map.empty add_given pairs in
+  let given =
+    given_around around @ pairs |> List.fold ~init:Symbol.Map.empty add_given
+  in
+  let applying =
+    {
+      application;
+      made = Instance_id.make id ~index:next_index;
+      made_in =
+        (match (owner : Symbol.Owner.t) with
+        | Functor { functor_; _ } -> Some functor_
+        | File | Module _ | Module_type | Parameter _ | Application _ -> None);
+      arguments;
+      around;
+    }
+  in
   let instance, { next_index; _ } =
     instantiate_from
-      (with_arguments pairs ~next_index)
+      {
+        (with_arguments ?around pairs ~next_index) with
+        applying = Some applying;
+      }
       contents ~whole:contents ~id ~owner
       ~symbols:(Applied { application; given })
       ~aliases:Same_module

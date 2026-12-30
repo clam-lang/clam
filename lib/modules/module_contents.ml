@@ -54,7 +54,7 @@ let entry_of name m names =
 let find name m = entry_of name m m.entities
 let find_module name m = entry_of name m m.modules
 let find_module_type name m = entry_of name m m.module_types
-let within ~around m = { m with around = Some around }
+let within ~around (m : t) = { m with around = Some around }
 let next_index m = m.next_index
 
 let instance_id m =
@@ -125,14 +125,14 @@ let written_definition decl m =
   | None ->
       None
 
-let parameter m syntax =
+let parameter m ~around syntax =
   match written_at (span syntax) m with
   | Some (Parameter { before; base; result }, at) ->
       Some
         {
           syntax;
           module_type = { base; result; at };
-          seen = within ~around:m before;
+          seen = within ~around before;
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
@@ -148,13 +148,13 @@ let functor_parts decl =
   | Some (Module_with_body _ | Module_bound _ | Module_declared) | None ->
       failwith "a functor that is not declared as one"
 
-let written_functor decl m =
+let written_functor decl ~around:seen m =
   match written_at (span decl) m with
   | Some
       ( Functor_header { functor_id; parameters; contents; ascription; defines },
         _ ) ->
       let params, body = functor_parts decl in
-      let around = within ~around:m parameters in
+      let around = within ~around:seen parameters in
       let with_contents contents body =
         { names = within ~around contents; decls = Module_body.decls body }
       in
@@ -163,7 +163,7 @@ let written_functor decl m =
           syntax = decl;
           functor_id;
           owner = Functor { functor_ = functor_id; path = [] };
-          parameters = List.filter_map (parameter m) params;
+          parameters = List.filter_map (parameter m ~around:seen) params;
           ascription;
           seen_by_ascription = around;
           body =
@@ -180,14 +180,20 @@ let written_functor decl m =
       None
 
 let written_functors decls m =
-  List.filter_map
-    (function
-      | Decl_module decl -> written_functor decl m
-      | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
-      | Decl_macro _ | Decl_attr _ | Decl_using _ | Decl_module_type _
-      | Decl_error _ ->
-          None)
-    decls
+  let rec written around = function
+    | Decl_module decl ->
+        written_functor decl ~around m
+        |> Option.fold ~none:[] ~some:(fun functor_ ->
+            functor_ :: inside functor_)
+    | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
+    | Decl_attr _ | Decl_using _ | Decl_module_type _ | Decl_error _ ->
+        []
+  and inside { body; _ } =
+    body
+    |> Option.fold ~none:[] ~some:(fun ({ names; decls } : functor_body) ->
+        List.concat_map (written names) decls)
+  in
+  List.concat_map (written m) decls
 
 let entities m =
   Names.bindings m.entities
@@ -195,7 +201,7 @@ let entities m =
     | _, Known entity -> Some entity
     | _, (Unknown | Not_implemented _) -> None)
 
-let known_module_types m =
+let known_module_types (m : t) =
   Names.bindings m.module_types
   |> List.filter_map (function
     | name, Known module_type -> Some (name, module_type)
@@ -241,8 +247,23 @@ let pair_module_types pairs =
 (* The modules that the body of a functor makes, with a module type or by an
    application, each with the one that an application of the functor has for it.
    Those can have such modules in them. An alias of one gives the same two. The
-   second list has those that are a name for a parameter. *)
-let pairs_of_application contents result =
+   second list has those that are a name for a parameter.
+
+   An alias of a module of the functor around it, as `mine` in {!around}, is not
+   made by this application. *)
+let pairs_of_application functor_ contents result =
+  let is_of_functor { bodies; _ } =
+    match bodies with
+    | Instance { owner = Functor { functor_ = of_; _ }; _ } ->
+        Symbol.Application.equal_functors functor_ of_
+    | Instance
+        {
+          owner = File | Module _ | Module_type | Parameter _ | Application _;
+          _;
+        }
+    | Of_file | Written_in _ ->
+        false
+  in
   let is_made_from declared made =
     match (declared.bodies, made.bodies) with
     | ( Instance { applied = Some { of_; _ }; instance; _ },
@@ -261,7 +282,8 @@ let pairs_of_application contents result =
     |> List.concat_map (fun (name, entry) ->
         match (entry, find_module name result) with
         | Known (Plain declared), Some (Known (Plain other))
-          when is_made_from declared other
+          when is_of_functor declared
+               && is_made_from declared other
                && not (String.Set.mem name contents.undefined_modules) ->
             pairs (path @ [ name ]) declared other
         | _ -> [])
@@ -273,12 +295,22 @@ let pairs_of_application contents result =
       | Instance { names = Own; _ } | Of_file | Written_in _ -> true)
 
 let applied_functor : written -> application option = function
-  | Applied_functor { arguments; contents; result; at } -> (
+  | Applied_functor { arguments; contents; around; result; at } -> (
       match result.bodies with
       | Instance { applied = Some { application = application_id; _ }; _ } ->
-          let pairs, named_parameters = pairs_of_application contents result in
+          let pairs, named_parameters =
+            pairs_of_application application_id.functor_ contents result
+          in
           Some
-            { application_id; arguments; result; pairs; named_parameters; at }
+            {
+              application_id;
+              arguments;
+              around;
+              result;
+              pairs;
+              named_parameters;
+              at;
+            }
       | Instance { applied = None; _ } | Of_file | Written_in _ ->
           failwith "an application whose result is of none")
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
@@ -297,6 +329,13 @@ let written_application node m =
 let applications m =
   Offsets.bindings m.written
   |> List.filter_map (fun (_, written) -> applied_functor written)
+
+let applications_around ({ around; _ } : application) =
+  let rec from : around option -> application_around list = function
+    | None -> []
+    | Some { made; arguments; outer; _ } -> { made; arguments } :: from outer
+  in
+  from around
 
 let symbol_in m symbol =
   match find (Symbol.name symbol) m with
@@ -327,7 +366,14 @@ let rec bodies_have ~module_id bodies id =
       Instance_id.equal instance other
   | Written_in { inherited = None; _ }, Some _ | Instance _, None -> false
 
-let has_body m id = bodies_have ~module_id:m.id m.bodies id
+(* The body of `outer` can have the application `inner(elem)`, where `inner` is
+   written in it too. A struct of `inner` belongs to that application, though it
+   is in the span of `outer`. *)
+let has_body m id =
+  match (m.bodies, Body_id.application id) with
+  | Written_in _, Some _ -> false
+  | (Written_in _ | Of_file | Instance _), _ ->
+      bodies_have ~module_id:m.id m.bodies id
 
 let instance_body m id =
   match m.bodies with
@@ -350,6 +396,15 @@ let same_entity a b =
       Module_id.equal (Symbol.module_id symbol) Module_id.c
   | Not_implemented _, Not_implemented _ | Unknown, _ | _, Unknown -> true
 
+(* `a::inner` and `b::inner` are two, also if `a` and `b` are made by `outer` with
+   the same argument: each uses the variables of its own module. *)
+let same_functor a b =
+  let made ({ around; _ } : applicable) =
+    Option.map (fun ({ made; _ } : around) -> made) around
+  in
+  Symbol.Application.equal_functors a.functor_ b.functor_
+  && Option.equal Instance_id.equal (made a) (made b)
+
 (* Every list of headers is a module with the one id, and one that is given a
    module type has that of its file. *)
 let same_module a b =
@@ -362,8 +417,7 @@ let same_module a b =
       | Of_file, Of_file ->
           Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c)
       | (Of_file | Instance _ | Written_in _), _ -> false)
-  | Known (Functor a), Known (Functor b) ->
-      Symbol.Application.equal_functors a.functor_ b.functor_
+  | Known (Functor a), Known (Functor b) -> same_functor a b
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
       false
   | (Known _ | Unknown | Not_implemented _), _ -> true

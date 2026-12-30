@@ -1,0 +1,21 @@
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module outer(elem : Ord) {
+    int count = 0;
+
+    module inner(other : Ord) {
+        type Pair = struct { elem::Key first; other::Key second; };
+
+        int add(Pair* pair) {
+            count += elem::num(pair.first) + other::num(pair.second);
+            return count;
+        }
+    }
+}
+
+module int_ord = #include "int_ord";
+module a = outer(int_ord);
+module p = a::inner(int_ord);

@@ -49,6 +49,7 @@ type comparison = {
   before : argument list;
       (** for an argument of a functor, those before it, which its module type
           can name *)
+  around : around option;  (** and what is around the functor *)
 }
 (** That [implementation] has what [module_type] asks for, as far as the file
     could tell when it came to it. A definition below can show that it has not.
@@ -536,6 +537,20 @@ let write_down_at ({ start; _ } : Source.Span.t) written st =
 let write_down node written st =
   match span node with None -> st | Some span -> write_down_at span written st
 
+(* What the modules of the functors around one are, as if the file defined
+   them. *)
+let with_modules_around around (definitions : Name_matching.definitions) =
+  match around with
+  | None -> definitions
+  | Some ({ modules; _ } : around) ->
+      {
+        definitions with
+        defined_as =
+          Instance_id.Map.union
+            (fun _ around _ -> Some around)
+            modules definitions.defined_as;
+      }
+
 (* What the parameters of a functor are, as if the file defined them. *)
 let with_arguments arguments definitions =
   List.fold ~init:definitions
@@ -653,13 +668,15 @@ let rec has_unknown_module ~(wanted : t) given =
 
    where the `o` of the second has to be the `order` of the first. It gives
    [None] if something has been reported. *)
-let matched_arguments takes paths st =
+let matched_arguments ~around takes paths st =
   let match_one (matched, st) (taken, path) =
     let entry, st = argument_module path st in
     match (matched, taken, entry, span path) with
     | Some before, Module_of { result = parameter; _ }, Known given, Some at
       -> (
-        let definitions = with_arguments before st.definitions in
+        let definitions =
+          with_modules_around around st.definitions |> with_arguments before
+        in
         match
           Name_matching.mismatches ~asked_by:Module_type ~at ~definitions
             ~module_type:parameter ~implementation:given
@@ -677,6 +694,7 @@ let matched_arguments takes paths st =
                 asked_by = Module_type;
                 defines = None;
                 before;
+                around;
               }
             in
             ( Some (before @ [ argument ]),
@@ -686,7 +704,7 @@ let matched_arguments takes paths st =
   List.combine takes paths |> List.fold ~init:(Some [], st) match_one
 
 (* `cell(int_ord)`, once each argument is what its parameter asks for. *)
-let make_application ~at ~name { functor_; makes = contents; takes = _ }
+let make_application ~at ~name { functor_; makes = contents; takes = _; around }
     arguments st =
   let application : Symbol.Application.t =
     let argument ({ given; _ } : argument) = Argument.of_module given in
@@ -695,13 +713,16 @@ let make_application ~at ~name { functor_; makes = contents; takes = _ }
   let { id; next_index; _ } = st.module_ in
   let owner = Symbol.Owner.inside st.owner name in
   let ({ instance = result; next_index } : Instance.made) =
-    Instance.apply contents ~arguments ~application ~id ~owner ~next_index
+    Instance.apply contents ~around ~arguments ~application ~id ~owner
+      ~next_index
   in
   ( Known (Plain result),
     { st with module_ = { st.module_ with next_index } }
-    |> write_down_at at (Applied_functor { arguments; contents; result; at }) )
+    |> write_down_at at
+         (Applied_functor { arguments; contents; around; result; at }) )
 
-let apply_functor node ~at ~name ({ takes; functor_; _ } as applicable) st =
+let apply_functor node ~at ~name ({ takes; functor_; around; _ } as applicable)
+    st =
   let paths = Me_apply.args node in
   let wanted = List.length takes and found = List.length paths in
   (* The parser has reported an application to nothing. *)
@@ -710,14 +731,14 @@ let apply_functor node ~at ~name ({ takes; functor_; _ } as applicable) st =
     ( Unknown,
       report (wrong_number_of_arguments functor_.name at ~wanted ~found) st )
   else
-    match matched_arguments takes paths st with
+    match matched_arguments ~around takes paths st with
     | Some arguments, st -> make_application ~at ~name applicable arguments st
     | None, st -> (Unknown, st)
 
-(* The functor whose body this is, if [path], where [found] is what it leads to, is
-   a name for it. That is not among the names that the body sees, as an alias in
-   there sees only what is above it. But a file that includes this one can have
-   another name for it. *)
+(* The functor whose body this is, or one around that, if [path] is a name for it,
+   where [found] is what [path] leads to. That is not among the names that the body
+   sees, as an alias in there sees only what is above it. But a file that includes
+   this one can have another name for it. *)
 let own_functor path found st =
   let is_it ({ name; _ } as own : Symbol.Application.functor_) =
     match (found, Path.segments path) with
@@ -726,7 +747,19 @@ let own_functor path found st =
     | Error _, [ only ] -> Token.name only |> Option.exists (String.equal name)
     | (Ok (Some (Plain _) | None) | Error _), _ -> false
   in
-  Option.and_then (fun own -> if is_it own then Some own else None) st.body_of
+  st.body_of
+  |> Option.fold ~none:[] ~some:(fun own ->
+      own :: Symbol.Application.functors_around own)
+  |> List.find_opt is_it
+
+(* The error for an application of [own], which the body that is being read is a
+   part of. *)
+let applied_in_own_body (own : Symbol.Application.functor_) ~at st =
+  match st.body_of with
+  | Some inside when not (Symbol.Application.equal_functors own inside) ->
+      Applied_in_own_body.by_functor_inside ~name:own.name ~inside:inside.name
+        at
+  | Some _ | None -> Applied_in_own_body.by_itself ~name:own.name at
 
 let application decl node st =
   match
@@ -738,8 +771,8 @@ let application decl node st =
           st.module_
       in
       match (own_functor path found st, found, span path) with
-      | Some { name; _ }, _, Some at ->
-          (Unknown, report (Applied_in_own_body.by_itself ~name at) st)
+      | Some own, _, Some at ->
+          (Unknown, report (applied_in_own_body own ~at st) st)
       | _, Ok (Some (Plain _)), Some span ->
           (Unknown, report (applied_to_module (path_text path) span) st)
       | _, Ok (Some (Functor applicable)), _ -> (
@@ -886,7 +919,15 @@ let has_all_of module_type ~asked_by ~before ~at implementation st =
   | [] ->
       ( true,
         compare_again
-          { module_type; implementation; at; asked_by; defines = None; before }
+          {
+            module_type;
+            implementation;
+            at;
+            asked_by;
+            defines = None;
+            before;
+            around = None;
+          }
           st )
 
 (* The instance of [base] that a module gets which is made from
@@ -1177,6 +1218,7 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
             asked_by = Module_type;
             defines = Some definition;
             before = [];
+            around = None;
           }
     | _ -> None
   in
@@ -1254,8 +1296,10 @@ let write_down_definition { module_type; implementation; at; defines; _ } st =
 type outcome = Right | Wrong of Diagnostic.t list | Depends_on_awaited
 
 let compare_again_with definitions
-    { module_type; implementation; at; asked_by; defines = _; before } =
-  let definitions = with_arguments before definitions in
+    { module_type; implementation; at; asked_by; defines = _; before; around } =
+  let definitions =
+    with_modules_around around definitions |> with_arguments before
+  in
   match
     Name_matching.mismatches ~asked_by ~at ~definitions ~module_type
       ~implementation
@@ -1856,6 +1900,7 @@ let compare_parameter param ~declared ~taken (({ arguments; _ } as compared), st
               asked_by = Interface;
               defines = None;
               before = arguments;
+              around = None;
             }
           in
           let arguments = arguments @ [ { parameter; given; at } ] in
@@ -1893,7 +1938,9 @@ let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
     origin = st.origin;
     start = whole.start;
     name;
-    written_in = File_top;
+    written_in =
+      Option.fold st.body_of ~none:Symbol.Application.File_top
+        ~some:(fun functor_ -> Symbol.Application.Body_of functor_);
   }
 
 let owner_in_body functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
@@ -1956,9 +2003,9 @@ and module_ include_ decl st =
               ~some:(fun span -> report (functor_body_in_interface span) st)
               (span body) )
       | ( Implementation,
-          (Functor _ | Parameter _ | Module _ | Module_type | Application _),
+          (Parameter _ | Module _ | Module_type | Application _),
           _ ) ->
-          not_implemented "functors in a functor are"
+          failwith "a functor in neither a file nor a functor"
       | ( Implementation,
           File,
           Some
@@ -1966,7 +2013,7 @@ and module_ include_ decl st =
              definition) ) ->
           functor_of_interface include_ decl definition declared ~params
             ~ascription ~body st
-      | Implementation, File, (Some _ | None) -> (
+      | Implementation, (File | Functor _), (Some _ | None) -> (
           match declared_name (Module_decl.name decl) with
           | Some (name, _) ->
               functor_ include_ decl ~name ~params ~ascription ~body st
@@ -2058,7 +2105,8 @@ and functor_ include_ decl ~name ~params ~ascription ~body st =
           }
       in
       ( Option.fold ~none:Unknown
-          ~some:(fun makes -> Known (Functor { functor_; takes; makes }))
+          ~some:(fun makes ->
+            Known (Functor { functor_; takes; makes; around = None }))
           made.makes,
         after after_body st |> write_down decl written )
   | _ -> (Unknown, st)
@@ -2087,7 +2135,7 @@ and functor_without_body include_ decl ~name ~params ~ascription st =
                 defines = None;
               }
           in
-          ( Known (Functor { functor_; takes; makes }),
+          ( Known (Functor { functor_; takes; makes; around = None }),
             after inner st |> write_down decl written )
       | (_, inner), _ -> (Unknown, after inner st))
   | _ -> (Unknown, st)
@@ -2110,8 +2158,8 @@ and functor_without_body include_ decl ~name ~params ~ascription st =
    If it is not right, which is reported, it is what the interface says in this
    file too. *)
 and functor_of_interface include_ decl { name; span = name_span; _ }
-    ({ functor_; makes = declared; takes = declared_parameters } as applicable)
-    ~params ~ascription ~body st =
+    ({ functor_; makes = declared; takes = declared_parameters; around = _ } as
+     applicable) ~params ~ascription ~body st =
   match (span decl, span body) with
   | Some whole, Some span ->
       let parameters, takes = parameters include_ ~whole st params in
@@ -2158,7 +2206,7 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
       in
       let applicable =
         Option.fold ~none:applicable
-          ~some:(fun makes -> { functor_; takes; makes })
+          ~some:(fun makes -> { functor_; takes; makes; around = None })
           shown
       in
       (Known (Functor applicable), after inner st |> write_down decl written)

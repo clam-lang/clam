@@ -1,0 +1,9 @@
+// The functor in `f` leads to `g`, and the one in `g` back to `f`. That is an error
+// although nothing applies them.
+module two = #include "two";
+
+module f(e : Any) {
+    module i(x : Any) {
+        module inside = two::g(e);
+    }
+}

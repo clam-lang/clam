@@ -1,0 +1,17 @@
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    int count = 0;
+    int total() { return count; }
+
+    module inner(other : Ord) {
+        int bump(other::Key k) {
+            count += other::num(k);
+            return count;
+        }
+    }
+}

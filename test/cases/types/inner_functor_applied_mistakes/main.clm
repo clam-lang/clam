@@ -1,0 +1,22 @@
+// What is wrong with an application of a functor in a functor.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    module inner(o : Ord<Key = elem::Key>) {
+        int f() { return 0; }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+module q = a::inner(int_ord, int_ord);
+module r = outer::inner(int_ord);
+int g() { return a::inner::f(); }
+int main() { return a::missing::f(); }

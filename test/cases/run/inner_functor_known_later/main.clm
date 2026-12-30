@@ -1,0 +1,23 @@
+// The types of `outer::one::last` depend on an application that is made in the
+// body of another file's functor, and is only known once others are.
+module lib = #include "lib";
+module type Any { type Key; }
+module x = #include "x";
+module y = #include "y";
+module a = lib::start(y);
+module b = a::first::user(x);
+
+module c(e : Any) {
+    module d(o : Any) {
+        module p = b::bound(o);
+    }
+}
+
+module e = c(x);
+module f = e::d(y);
+b::made::last::T* same(f::p::last::T* p) { return p; }
+
+int main() {
+    f::p::last::T t = { 3l, nullptr };
+    return same(&t).a == 3l ? 0 : 1;
+}

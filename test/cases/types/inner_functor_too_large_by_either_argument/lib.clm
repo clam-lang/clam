@@ -1,0 +1,32 @@
+module type Any { type Key; }
+
+module type Counts { int counter; }
+
+module outer(elem : Any) {
+    module inner(other : Any) {
+        type Keys = struct { elem::Key[2000000000] all; };
+        type Others = struct { other::Key[2000000000] all; };
+        Keys*? first = nullptr;
+        Others*? second = nullptr;
+
+        int count() {
+            return (first == nullptr ? 0 : 1) + (second == nullptr ? 0 : 1);
+        }
+    }
+}
+
+module steps(by : Counts) {
+    module inner(other : Any) {
+        int step() {
+            by::counter += 1;
+            return by::counter;
+        }
+    }
+
+    module again(with : Counts) {
+        int step() {
+            with::counter += 1;
+            return with::counter;
+        }
+    }
+}

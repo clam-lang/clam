@@ -1,0 +1,27 @@
+// The parameter of `inner` hides the one of `outer`, and `K` is still the key of
+// the outer one.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module outer(elem : Ord) {
+    type K = elem::Key;
+
+    module inner(elem : Ord) {
+        type P = struct { K a; elem::Key b; };
+        int go(P p) { return elem::num(p.b); }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+
+int main() {
+    p::P v = { 1, 2l };
+    return p::go(v) - 2 + v.a - 1;
+}

@@ -1,0 +1,13 @@
+// The functor is in one file, `a` in another, and `a::inner` is applied here.
+// Both applications change the `count` of `a`.
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module p = lib::a::inner(int_ord);
+module q = lib::a::inner(long_ord);
+
+int main() {
+    int x = p::bump(3);
+    int y = q::bump(4);
+    return lib::total() - 7 + x - 3 + y - 7;
+}

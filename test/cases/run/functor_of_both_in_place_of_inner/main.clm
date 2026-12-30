@@ -1,0 +1,33 @@
+// A functor inside `tree` cannot apply `tree`. One outside can, with the arguments
+// of both.
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module tree(elem : Ord) {
+    type Tree = struct { elem::Key*? root; int size; };
+
+    int size(Tree* tree) { return tree.size; }
+}
+
+module map_to(elem : Ord, other : Ord) {
+    module source = tree(elem);
+    module target = tree(other);
+
+    void map(source::Tree* from, target::Tree* into) { into.size = from.size; }
+}
+
+module ints = tree(int_ord);
+module longs = tree(long_ord);
+module to_longs = map_to(int_ord, long_ord);
+
+int main() {
+    ints::Tree a = { nullptr, 3 };
+    longs::Tree b = { nullptr, 0 };
+    to_longs::map(&a, &b);
+    return longs::size(&b) - 3;
+}

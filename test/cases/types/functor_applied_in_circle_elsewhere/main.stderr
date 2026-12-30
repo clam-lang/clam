@@ -4,4 +4,4 @@ error: functor `f` is applied in its own body
     │                      ^^^^^^^^^^^^ this leads to `one::f`
     = note: `one::f` applies `two::g`
     = note: `two::g` applies `one::f`
-    = note: each application is compiled separately, and these would never come to an end
+    = note: a functor cannot be applied in its own body, also not through others

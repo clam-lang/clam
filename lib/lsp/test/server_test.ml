@@ -628,6 +628,89 @@ int f(a::keys::Set* o) { return a::keys::size(o); }
     size(o) -> main.clm:8:9-8:13
     |}]
 
+let%expect_test "in a functor in a functor, and in what it makes" =
+  let main =
+    {|module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::outer(int_ord);
+module p = a::inner(int_ord);
+int main() {
+    p::Pair pair = { { 1 }, 2 };
+    return p::bump(&pair) + a::own::bump(&pair) + a::count;
+}
+|}
+  in
+  let coll =
+    {|module type Ord { type Key; }
+module outer(elem : Ord) {
+    type Id = struct { elem::Key key; };
+    int count = 0;
+    module inner(other : Ord) {
+        type Pair = struct { Id id; other::Key value; };
+        int bump(Pair* pair) { return ++count; }
+    }
+    module own = inner(elem);
+}
+|}
+  in
+  let files =
+    [
+      ("main.clm", main);
+      ("coll.clm", coll);
+      ("int_ord.clm", "type Key = int;\n");
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "inner(int_ord)";
+      place "main.clm" "Pair pair";
+      place "main.clm" "bump(&pair) + a::own";
+      place "main.clm" "own::bump";
+      place "main.clm" "bump(&pair) + a::count";
+      place "main.clm" "count;";
+      place "coll.clm" "Id id";
+      place "coll.clm" "other::Key";
+      place "coll.clm" "Key value";
+      place "coll.clm" "count; }";
+      place "coll.clm" "inner(elem)";
+      place "coll.clm" "elem);";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    inner(int_ord) -> module inner(other : Ord)
+    Pair pair -> type Pair = struct {
+        Id id;
+        int value;
+    };
+    bump(&pair) + a::own -> int bump(Pair*)
+    own::bump -> module a::own
+    bump(&pair) + a::count -> int bump(Pair*)
+    count; -> int count
+    Id id -> type Id = struct {
+        Key key;
+    };
+    other::Key -> module other
+    Key value -> type Key;
+    count; } -> int count
+    inner(elem) -> module inner(other : Ord)
+    elem); -> module elem
+    inner(int_ord) -> coll.clm:5:12-5:17
+    Pair pair -> coll.clm:6:14-6:18
+    bump(&pair) + a::own -> coll.clm:7:13-7:17
+    own::bump -> coll.clm:9:12-9:15
+    bump(&pair) + a::count -> coll.clm:7:13-7:17
+    count; -> coll.clm:4:9-4:14
+    Id id -> coll.clm:3:10-3:12
+    other::Key -> coll.clm:5:18-5:23
+    Key value -> coll.clm:1:24-1:27
+    count; } -> coll.clm:4:9-4:14
+    inner(elem) -> coll.clm:5:12-5:17
+    elem); -> coll.clm:2:14-2:18
+    |}]
+
 let%expect_test "a functor that an interface declares" =
   let files =
     [

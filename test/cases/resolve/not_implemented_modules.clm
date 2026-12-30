@@ -5,9 +5,7 @@ module type S {
     int f();
     module g(p : S) : S;
 }
-module functor(p : S) {
-    module inner(q : S) {}
-}
+module functor(p : S) {}
 module applied = functor(nested);
 module chosen = switch (1) {
     default: nested;

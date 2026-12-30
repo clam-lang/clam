@@ -104,33 +104,42 @@ val adt : t -> Symbol.Body_id.t -> Core.adt option
                 the body                the argument
     v} *)
 
-(** What a name in the body of a functor is, without the arguments. *)
-type in_functor =
-  | Defined_there of Symbol.t
-      (** [checks]: each application makes one of its own *)
-  | Of_parameter of Symbol.t  (** `elem::compare` *)
-  | Outside of Realized.real_global  (** what the functor uses of its file *)
+type made_module = private {
+  instance_id : Symbol.Instance_id.t;
+  application : Realized.application;
+  outer : made_module option;
+  name : Symbol.t -> Symbol.t;
+}
+(** A module that an application of a functor makes. After
 
-val global_in_functor : t -> Symbol.t -> in_functor
-(** [global_in_functor t symbol] is the function or variable that [symbol] is in
-    the body of its functor: `elem::compare` for `order::compare`. *)
+    {v
+    // coll.clm                               // main.clm
+    module outer(elem : Ord) {                module coll = #include "coll";
+        int count = 0;                        module a = coll::outer(int_ord);
+        module inner(other : Ord) {           module p = a::inner(int_ord);
+            int bump() { return ++count; }
+        }
+    }
+    v}
 
-val shown : t -> Realized.application -> Symbol.t Symbol.Map.t
-(** [shown t application] is the functions and variables that [application]
-    makes and that its functor shows, by what the body calls them. The result
-    has `a::holds` for the `holds` of `cell`. *)
+    the [outer] of `p` is `a`, as the functor `a::inner` uses what is in `a`:
+    its `bump` changes `a::count`. A functor at the top of a file has none.
 
-(** What a name in the body of a functor is in an application. *)
-type 'global in_application =
-  | Made_there of Symbol.t
-      (** The application makes it, as [checks]. This is its name in the body,
-          where [Defined_there] has it. *)
-  | Is of 'global
+    [name] gives what a function or a variable that the body defines is called
+    there: `a::count` for the `count` of `outer`. One that the module type of
+    the functor hides has a name too, which {!Symbol.instantiate} makes, and so
+    have the elements of [int[] all = { 4, 5 };], which have none in the source.
+    So another file that applies `a::inner` finds the variable of `a`. *)
 
-val global_in_application :
-  t -> Realized.application -> Symbol.t -> global in_application
-(** [global_in_application t application symbol] is what [symbol], which the
-    body of the functor names, is in [application]. *)
+val made_module :
+  ?inside:made_module -> t -> Symbol.Instance_id.t -> made_module
+(** [made_module t instance_id] is the module [instance_id], which can be of any
+    file that was read. With [inside], it can also be one that the body of the
+    functor of [inside] makes. *)
+
+val global_in_module : t -> made_module -> Symbol.t -> global
+(** [global_in_module t made symbol] is what [symbol], which the body of the
+    functor names, is in [made]. *)
 
 val mapper_of_application :
   t -> Symbol.Application.t -> global:(Symbol.t -> global) -> Core_map.mapper
@@ -151,26 +160,14 @@ val mapper_of_application :
     `map` has the application `sorted(elem)`. In `a` it is `sorted(int_ord)`,
     and makes the functions of `a::keys`. *)
 
-val applications_in_body :
-  t ->
-  Symbol.Application.functor_ ->
-  (Symbol.Instance_id.t * Realized.application) list
-(** [applications_in_body t functor_] is what the body of [functor_] applies, in
-    the order in which it is written, each with the module that it makes there:
-    `sorted(elem)` with `keys`. It asks for the implementation of the module if
-    its interface only declares the functor. *)
+val modules_in_body : t -> made_module -> made_module list
+(** [modules_in_body t made] is what the body of the functor of [made] applies,
+    in the order in which it is written, as it is in [made]. For `a` it is
+    `a::keys`. It asks for the implementation of the module with the functor if
+    its interface only declares that.
 
-val inside_application :
-  t ->
-  name:(Symbol.t -> Symbol.t) ->
-  Realized.application ->
-  Realized.application ->
-  Realized.application
-(** [inside_application t ~name outer inner] is [inner], which the body of a
-    functor has, as it is in [outer], an application of that functor. For
-    `map(int_ord)` and `sorted(elem)` it is `sorted(int_ord)`, which makes the
-    functions of `a::keys`. [name] gives the symbol that a function or a
-    variable of the body has in [outer]. *)
+    What a functor in the body applies is not there, as nothing is made for that
+    before it is applied itself. *)
 
 val check_functors_end : t -> Symbol.Module_id.t -> unit
 (** [check_functors_end t module_id] raises {!Failed} with [Applied_in_own_body]
@@ -182,7 +179,11 @@ val check_functors_end : t -> Symbol.Module_id.t -> unit
     v}
 
     Without such a circle, the applications inside an application come to an
-    end. Each is of a functor further on, and there are only so many. *)
+    end. Each is of a functor further on, and there are only so many.
+
+    A functor also leads to all that the functors in its body apply, though
+    nothing is made of these before they are applied. So `inner` in the body of
+    `outer` cannot lead to `outer`, as it cannot name it either. *)
 
 val follow_all_of : t -> Symbol.Module_id.t -> unit
 (** [follow_all_of t module_id] follows every name of [module_id] to its end,

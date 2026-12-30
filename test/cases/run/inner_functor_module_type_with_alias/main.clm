@@ -1,0 +1,50 @@
+// The module type of `inner` names a module of `outer`, so `p::k` and `a::own::k`
+// are both `a::keys`.
+module type Ord {
+    type Key;
+    int num(Key a);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module cell(e : Ord) {
+    type Cell = struct { e::Key k; };
+    int n = 0;
+
+    int put(Cell c) {
+        n++;
+        return e::num(c.k);
+    }
+}
+
+module outer(elem : Ord) {
+    module keys = cell(elem);
+
+    module type Local {
+        module k = keys;
+        int count();
+    }
+
+    module inner(o : Ord) : Local {
+        int count() {
+            keys::n++;
+            return k::n;
+        }
+    }
+
+    module own = inner(elem);
+}
+
+module a = outer(int_ord);
+module p = a::inner(long_ord);
+module q : a::Local = p;
+module r : a::Local = a::own;
+
+int main() {
+    int x = p::count();
+    a::keys::Cell c = { 4 };
+    int y = q::k::put(c);
+    r::count();
+    return x * 100 + y * 10 + a::keys::n - 143;
+}

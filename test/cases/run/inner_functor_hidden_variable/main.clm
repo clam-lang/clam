@@ -1,0 +1,45 @@
+// The module type of `outer` hides `count` and `inner`. The modules that its body
+// makes with `inner` still share the `count` of their `outer`.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module type Counter { int bump(); }
+
+module type Two {
+    module x : Counter;
+    module y : Counter;
+    int total();
+}
+
+module outer(elem : Ord) : Two {
+    int count = 0;
+    int total() { return count; }
+
+    module inner(other : Ord) {
+        int mine = 0;
+
+        int bump() {
+            mine++;
+            return ++count;
+        }
+
+        int own() { return mine; }
+    }
+
+    module x = inner(elem);
+    module y = inner(elem);
+}
+
+module int_ord = #include "int_ord";
+module a = outer(int_ord);
+module b = outer(int_ord);
+
+int main() {
+    a::x::bump();
+    a::y::bump();
+    b::x::bump();
+    return a::total() * 10 + b::total() - 21;
+}

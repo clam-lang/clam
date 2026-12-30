@@ -1,0 +1,22 @@
+// The module type of `outer` hides the functor in it.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module type Total { int total(); }
+
+module outer(elem : Ord) : Total {
+    int n = 3;
+    int total() { return n; }
+
+    module inner(o : Ord) {
+        int f() { return n; }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(int_ord);
+int main() { return 0; }

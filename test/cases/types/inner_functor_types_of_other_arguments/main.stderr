@@ -1,0 +1,20 @@
+error: mismatched types
+    ┌─ main.clm:23:49
+ 23 │  r::Pair* outer_argument(p::Pair* pair) { return pair; }
+    │                                                  ^^^^ expected `lib::outer(long_ord)::inner(int_ord)::Pair*`, found `lib::outer(int_ord)::inner(int_ord)::Pair*`
+error: mismatched types
+    ┌─ main.clm:24:63
+ 24 │  user::from_user::Pair* inner_argument(p::Pair* pair) { return pair; }
+    │                                                                ^^^^ expected `lib::outer(int_ord)::inner(long_ord)::Pair*`, found `lib::outer(int_ord)::inner(int_ord)::Pair*`
+error: mismatched types
+    ┌─ main.clm:25:52
+ 25 │  l::own::Pair* own_argument(r::Pair* pair) { return pair; }
+    │                                                     ^^^^ expected `lib::outer(long_ord)::inner(long_ord)::Pair*`, found `lib::outer(long_ord)::inner(int_ord)::Pair*`
+error: mismatched types
+    ┌─ main.clm:26:68
+ 26 │  a::own_deep::Triple* deepest_argument(d1::Triple* triple) { return triple; }
+    │                                                                     ^^^^^^ expected `lib::outer(int_ord)::inner(int_ord)::deepest(int_ord)::Triple*`, found `lib::outer(int_ord)::inner(int_ord)::deepest(long_ord)::Triple*`
+error: mismatched types
+    ┌─ main.clm:27:49
+ 27 │  sp::Pair* other_functor(p::Pair* pair) { return pair; }
+    │                                                  ^^^^ expected `lib::second(int_ord)::inner(int_ord)::Pair*`, found `lib::outer(int_ord)::inner(int_ord)::Pair*`

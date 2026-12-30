@@ -1,0 +1,26 @@
+module type Any { type Key; }
+module y = #include "y";
+type Shared = struct { y::Key a; };
+
+module outer(e : Any) {
+    module middle(m : Any) {
+        module one(o : Any) {
+            type T = struct { e::Key a; Shared*? b; };
+        }
+
+        module two(o : Any) {
+            module last = one(e);
+        }
+    }
+
+    module user(u : Any) {
+        module own = middle(y);
+        module made = own::two(y);
+        type U = struct { u::Key a; made::last::T*? b; };
+        module bound = own::two;
+    }
+}
+
+module start(s : Any) {
+    module first = outer(y);
+}

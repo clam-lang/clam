@@ -1,0 +1,32 @@
+// `first` and `second` are made two functors further in than `f`, one with a file
+// and one with the parameter `e` that stands for it.
+module type Any {
+    type Key;
+    int num(Key k);
+}
+
+module x = #include "x";
+
+module f(e : Any) {
+    type T = struct { e::Key key; };
+}
+
+module outer(e : Any) {
+    module middle(o : Any) {
+        module inner(i : Any) {
+            module first = f(x);
+            module second = f(e);
+        }
+    }
+
+    module made = middle(e);
+}
+
+module a = outer(x);
+module b = a::made::inner(x);
+b::first::T* same(b::second::T* p) { return p; }
+
+int main() {
+    b::second::T t = { 3 };
+    return x::num(same(&t).key) - 3;
+}

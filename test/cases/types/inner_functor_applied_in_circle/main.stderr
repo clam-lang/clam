@@ -1,0 +1,6 @@
+error: functor `f` is applied in its own body
+    ┌─ main.clm:7:25
+  7 │          module inside = two::g(e);
+    │                          ^^^^^^^^^ this leads back to `main::f`
+    = note: `two::g` applies `main::f`
+    = note: a functor cannot be applied in its own body, also not through others

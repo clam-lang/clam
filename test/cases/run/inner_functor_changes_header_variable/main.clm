@@ -1,0 +1,26 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module small = #include "small";
+module sh = #include("<stdlib.h>", "<unistd.h>");
+
+module type Shared {
+    int optind;
+    int abs(int v);
+}
+
+module outer(by : Shared) {
+    module inner(other : lib::Any) {
+        int step() {
+            by::optind -= 3;
+            return by::abs(by::optind);
+        }
+    }
+}
+
+module o = outer(sh);
+module i = o::inner(small);
+
+int main() {
+    c::printf(c"%d %d %d\n", i::step(), i::step(), sh::optind);
+    return 0;
+}

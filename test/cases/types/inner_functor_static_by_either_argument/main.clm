@@ -1,0 +1,12 @@
+module lib = #include "lib";
+module small = #include "small";
+module h = #include "state.h";
+module own = #include "own";
+module ok = lib::steps(own);
+module fine = ok::inner(small);
+module fine2 = ok::again(own);
+module s = lib::steps(h);
+module x = s::inner(small);
+module y = ok::again(h);
+
+int main() { return fine::step() + fine2::step(); }

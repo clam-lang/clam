@@ -1,0 +1,16 @@
+error: functor `inner` is applied in its own body
+    ┌─ main.clm:11:20
+ 11 │          module x = inner(o);
+    │                     ^^^^^ this is the body of `inner`
+    = note: each application is compiled separately, and these would never come to an end
+error: functor `outer` is applied in its own body
+    ┌─ main.clm:12:20
+ 12 │          module y = outer(o);
+    │                     ^^^^^ this is in the body of `outer`
+    = note: a functor cannot be applied in its own body, also not in the body of a functor inside it, as `inner` is
+    = help: declare a functor outside `outer` that takes the arguments of both
+error: functor `outer` is applied in its own body
+    ┌─ main.clm:15:16
+ 15 │      module z = outer(elem);
+    │                 ^^^^^ this is the body of `outer`
+    = note: each application is compiled separately, and these would never come to an end

@@ -1,0 +1,33 @@
+// Making `tree` makes nothing for `map_to`, so this would come to an end. It is
+// rejected all the same, as in OCaml. `run/functor_of_both_in_place_of_inner` has
+// what works.
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module tree(elem : Ord) {
+    type Tree = struct { elem::Key*? root; int size; };
+
+    int size(Tree* tree) { return tree.size; }
+
+    module map_to(other : Ord) {
+        module target = tree(other);
+
+        void map(Tree* from, target::Tree* into) { into.size = from.size; }
+    }
+}
+
+module ints = tree(int_ord);
+module to_longs = ints::map_to(long_ord);
+module longs = tree(long_ord);
+
+int main() {
+    ints::Tree a = { nullptr, 3 };
+    longs::Tree b = { nullptr, 0 };
+    to_longs::map(&a, &b);
+    return longs::size(&b) - 3;
+}

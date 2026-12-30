@@ -1,0 +1,32 @@
+// `made` is an application of the `inner` of `outer`, and not of the one that it is
+// in, which has the same name.
+module c = #include "<stdio.h>";
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    module inner(other : Ord) {
+        int which() { return 1; }
+    }
+
+    module wrap(other : Ord) {
+        module inner(third : Ord) {
+            module made = inner(third);
+
+            int which() { return 2 + 10 * made::which(); }
+        }
+    }
+}
+
+module a = outer(int_ord);
+module w = a::wrap(int_ord);
+module i = w::inner(int_ord);
+
+int main() {
+    c::printf(c"%d\n", i::which());
+    return 0;
+}

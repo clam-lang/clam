@@ -1,0 +1,29 @@
+// Each pair of types differs in one thing: the argument of `outer`, that of `inner`,
+// that of `deepest`, or the functor.
+module lib = #include "lib";
+module user = #include "user";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = lib::outer(int_ord);
+module b = lib::outer(int_ord);
+module l = lib::outer(long_ord);
+module p = a::inner(int_ord);
+module q = b::inner(int_ord);
+module r = l::inner(int_ord);
+module ua = user::a;
+module up = ua::inner(long_ord);
+module alias = a::inner;
+module p2 = alias(int_ord);
+module d1 = p::deepest(long_ord);
+module d2 = q::deepest(long_ord);
+module d3 = p2::deepest(long_ord);
+module s = lib::second(int_ord);
+module sp = s::inner(int_ord);
+
+r::Pair* outer_argument(p::Pair* pair) { return pair; }
+user::from_user::Pair* inner_argument(p::Pair* pair) { return pair; }
+l::own::Pair* own_argument(r::Pair* pair) { return pair; }
+a::own_deep::Triple* deepest_argument(d1::Triple* triple) { return triple; }
+sp::Pair* other_functor(p::Pair* pair) { return pair; }
+
+int main() { return 0; }

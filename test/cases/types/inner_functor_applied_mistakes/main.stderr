@@ -1,0 +1,30 @@
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:18:21
+ 18 │  module p = a::inner(long_ord);
+    │                      ^^^^^^^^ expected `int`, found `long`
+error: `compare` does not have the type that the module type gives it
+    ┌─ main.clm:18:21
+ 18 │  module p = a::inner(long_ord);
+    │                      ^^^^^^^^ expected `int(int, int)`, found `int(long, long)`
+error: `num` does not have the type that the module type gives it
+    ┌─ main.clm:18:21
+ 18 │  module p = a::inner(long_ord);
+    │                      ^^^^^^^^ expected `int(int)`, found `int(long)`
+error: functor `inner` takes 1 argument but 2 arguments were supplied
+    ┌─ main.clm:19:12
+ 19 │  module q = a::inner(int_ord, int_ord);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected 1 argument, found 2
+error: expected a module, found the functor `outer`
+    ┌─ main.clm:20:12
+ 20 │  module r = outer::inner(int_ord);
+    │             ^^^^^ functor, not a module
+    = note: `outer` makes a module when it is applied to its arguments
+error: expected a module, found the functor `inner`
+    ┌─ main.clm:21:21
+ 21 │  int g() { return a::inner::f(); }
+    │                      ^^^^^ functor, not a module
+    = note: `inner` makes a module when it is applied to its arguments
+error: cannot find module `missing` in module `a`
+    ┌─ main.clm:22:24
+ 22 │  int main() { return a::missing::f(); }
+    │                         ^^^^^^^ not found in `a`

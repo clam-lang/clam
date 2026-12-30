@@ -1,0 +1,3 @@
+type Key = long;
+int num(Key a) { return (int)a; }
+int compare(Key a, Key b) { return (a > b) - (a < b); }

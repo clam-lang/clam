@@ -1,0 +1,22 @@
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module type Pairs {
+    type Pair;
+    type Key;
+    void make(Pair* p, Key a, Key b);
+    int cmp(Key a, Key b);
+    int count();
+}
+
+module type Out {
+    type Key;
+    module own : Pairs<Key = Key>;
+    module other : Pairs<Key = Key>;
+    int total();
+}
+
+module outer(elem : Ord) : Out<Key = elem::Key>;

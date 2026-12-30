@@ -1,0 +1,44 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    int count = 0;
+
+    module inner(other : Ord) {
+        type Pair = struct { elem::Key*? first; other::Key*? second; };
+        int mine = 0;
+
+        int bump() {
+            mine += 1;
+            count += 10;
+            return count + mine;
+        }
+
+        module deepest(third : Ord) {
+            type Triple = struct { Pair pair; third::Key*? last; };
+
+            int bump() {
+                mine += 100;
+                count += 1000;
+                return count + mine;
+            }
+        }
+    }
+
+    module own = inner(elem);
+    module own_deep = own::deepest(elem);
+
+    int total() { return count + own::mine; }
+}
+
+module second(elem : Ord) {
+    int count = 5;
+
+    module inner(other : Ord) {
+        type Pair = struct { other::Key*? first; elem::Key*? second; int tag; };
+
+        int bump() { return ++count; }
+    }
+}

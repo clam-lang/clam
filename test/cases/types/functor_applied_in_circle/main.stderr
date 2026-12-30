@@ -3,4 +3,4 @@ error: functor `f` is applied in its own body
   4 │      module inside = two::g(elem);
     │                      ^^^^^^^^^^^^ this leads back to `main::f`
     = note: `two::g` applies `main::f`
-    = note: each application is compiled separately, and these would never come to an end
+    = note: a functor cannot be applied in its own body, also not through others

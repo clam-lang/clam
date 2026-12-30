@@ -1,0 +1,48 @@
+// Every way to name a module that a body makes, as an argument in that body.
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type List = struct { elem::Key*? first; };
+    int n = 0;
+}
+
+module outer(elem : Ord) {
+    module down = reversed(elem);
+
+    module inner(other : Ord) {
+        module f1 = sorted(down);
+        module mine = reversed(other);
+        module f2 = sorted(mine);
+        module al = down;
+        module f5 = sorted(al);
+        using module f1;
+        module local = other;
+        module f9 = sorted(local);
+        module f10 = sorted(reversed(other));
+    }
+
+    module own = inner(elem);
+    module f6 = sorted(own::mine);
+    module f7 = inner(down);
+    module f8 = inner(own::mine);
+}
+
+module map(e : Ord) {
+    module k = outer(e);
+    module f = k::inner;
+    module g = f(k::down);
+    module h = k::inner(e);
+    module i = sorted(h::mine);
+    module j = k::inner(h::mine);
+}

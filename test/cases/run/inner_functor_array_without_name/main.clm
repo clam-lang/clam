@@ -1,0 +1,33 @@
+// The array that a slice points to has no name. Those of `outer` are shared, and
+// each application of `inner` has its own.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module outer(elem : Ord) {
+    int[] all = { 4, 5 };
+
+    module inner(o : Ord) {
+        int[] mine = { 1, 2, 3 };
+
+        int f() {
+            all[0] += 1;
+            mine[1] += 1;
+            return all[0] * 10 + mine[1];
+        }
+    }
+}
+
+module a = outer(int_ord);
+module p = a::inner(int_ord);
+module q = a::inner(int_ord);
+
+int main() {
+    p::f();
+    p::f();
+    return q::f() - 73;
+}

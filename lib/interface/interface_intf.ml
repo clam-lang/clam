@@ -88,6 +88,9 @@ module Types = struct
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
     in_body_of : Symbol.Application.functor_ option;
         (** the functor whose body it is in, or [None] at the top of a file *)
+    functor_in : Symbol.Instance_id.t option;
+        (** the module that the functor is in, if an application makes that: `a`
+            for `a::inner(int_ord)` *)
     arguments : names;  (** what each name of a parameter is in the argument *)
     argument_of : Symbol.Application.argument Symbol.Instance_id.Map.t;
         (** the argument for a parameter, and what each module in the parameter

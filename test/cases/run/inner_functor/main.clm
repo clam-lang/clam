@@ -1,0 +1,32 @@
+// `a::inner` and `b::inner` make the same types, and each counts in the
+// module that it is from.
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    int count = 0;
+
+    module inner(other : Ord) {
+        type Pair = struct { elem::Key first; other::Key second; };
+        int bump() { return ++count; }
+    }
+
+    module own = inner(elem);
+}
+
+module int_ord = #include "int_ord";
+module a = outer(int_ord);
+module b = outer(int_ord);
+module p = a::inner(int_ord);
+module q = b::inner(int_ord);
+
+q::Pair same(p::Pair pair) { return pair; }
+
+int main() {
+    int first = a::own::bump();
+    int second = p::bump();
+    int third = q::bump();
+    return first * 100 + second * 10 + third - 121;
+}

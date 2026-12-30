@@ -1,0 +1,55 @@
+// `inner` has a module type itself, whose types are those of its parameter.
+module type Ord {
+    type Key;
+    int num(Key a);
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+
+module type Set {
+    type Elt;
+    type S;
+    int make(Elt e);
+    int get(S* s);
+    module back : Ord<Key = Elt>;
+}
+
+module outer(elem : Ord) {
+    int made = 0;
+
+    module inner(o : Ord) : Set<Elt = o::Key> {
+        type Elt = o::Key;
+        type S = struct { elem::Key*? other; Elt e; };
+
+        int make(Elt e) {
+            made++;
+            S s = { nullptr, e };
+            return get(&s);
+        }
+
+        int get(S* s) { return o::num(s.e); }
+        module back = o;
+    }
+
+    module own = inner(elem);
+    int go(elem::Key k) { return own::make(k); }
+}
+
+module a = outer(int_ord);
+module b = outer(int_ord);
+module p = a::inner(long_ord);
+module q = b::inner(long_ord);
+
+int main() {
+    p::S*? s = nullptr;
+    q::S*? u = s;
+    return q::make(5l)
+        + a::go(6)
+        - 11
+        + a::made * 10
+        + b::made
+        - 11
+        + p::back::compare(1l, 1l);
+}

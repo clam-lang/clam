@@ -1356,6 +1356,96 @@ Say `a` and `b` are both `both(int_ord)`. The question is whether `a::falling::L
 
 Until this is decided, `both` can take `down` as a second parameter, `module both(elem : Ord, down : Ord<Key = elem::Key>)`, and whoever applies it makes the module.
 
+#### A functor in a functor uses the module that it is from
+
+```c
+// int_ord.clm
+type Key = int;
+
+int compare(int a, int b) { return a - b; }
+```
+```c
+// main.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    int count = 0;
+
+    module inner(other : Ord) {
+        type Pair = struct { elem::Key first; other::Key second; };
+
+        int bump() { return ++count; }
+    }
+
+    module own = inner(elem);
+}
+
+module int_ord = #include "int_ord";
+module a = outer(int_ord);
+module b = outer(int_ord);
+module p = a::inner(int_ord);
+module q = b::inner(int_ord);
+
+q::Pair same(p::Pair pair) { return pair; } // fine: one type
+
+int main() {
+    int first = a::own::bump(); // 1, in `a::count`
+    int second = p::bump();     // 2, in `a::count` too
+    int third = q::bump();      // 1, in `b::count`
+    return first * 100 + second * 10 + third - 121;
+}
+```
+
+`inner` sees what `outer` has, as any body sees what is around it. So there is an `inner` in each module that `outer` makes, and `a::inner` uses what is in `a`:
+
+- `count` is a variable of `a`. Everything that `a::inner` makes shares it, and so does what the body of `outer` itself made with `inner`, as `a::own`. `b` has another one.
+- `elem::Key` is the `int` that `outer` was applied to.
+
+`a::inner` and `b::inner` make the same types, as `outer` has the same argument in both. With `module b = outer(long_ord);`, `p::Pair` and `q::Pair` would be two types:
+
+```c
+// long_ord.clm
+type Key = long;
+
+int compare(long a, long b) { return a < b ? -1 : a > b; }
+```
+```c
+// other.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module outer(elem : Ord) {
+    module inner(other : Ord) {
+        type Pair = struct { elem::Key first; other::Key second; };
+    }
+}
+
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = outer(int_ord);
+module b = outer(long_ord);
+module p = a::inner(int_ord);
+module q = b::inner(int_ord);
+
+q::Pair same(p::Pair pair) { return pair; }
+```
+
+```
+error: mismatched types
+    ┌─ other.clm:20:37
+ 20 │  q::Pair same(p::Pair pair) { return pair; }
+    │                                      ^^^^ expected `other::outer(long_ord)::inner(int_ord)::Pair`, found `other::outer(int_ord)::inner(int_ord)::Pair`
+```
+
+All of this is as in OCaml, where the path of the type is `Outer(Int_ord).Inner(Int_ord).pair` for both `P` and `Q` of the first program. `outer::inner(int_ord)` is an error in both languages, as `outer` is no module.
+
+If the module type of `outer` does not list `inner`, no module that `outer` makes has it. The body can use it all the same.
+
 #### A functor is not applied in its own body
 
 ```c
@@ -1418,12 +1508,54 @@ error: functor `f` is applied in its own body
   4 │      module inside = two::g(elem);
     │                      ^^^^^^^^^^^^ this leads back to `one::f`
     = note: `two::g` applies `one::f`
-    = note: each application is compiled separately, and these would never come to an end
+    = note: a functor cannot be applied in its own body, also not through others
 ```
 
 Only `two.clm` says that `g` applies `f`, and not `two.clmi`. So a change to a body in one file can give another file this error. That can't be avoided: to put it into the interface, a `.clmi` would have to list what each body applies. A module that a `.clmi` declares has the same exception, if it is defined as itself. OCaml has no such case, as its files can't depend on each other in a circle.
 
 It is an error also if nothing applies `f`, as it could never be applied.
+
+The body of a functor in a functor is a part of both bodies, so it can apply neither:
+
+```c
+module type Any { type Key; }
+
+module outer(elem : Any) {
+    module inner(other : Any) {
+        module x = inner(other); // error: `inner` is applied in its own body
+        module y = outer(other); // error: `outer` is applied in its own body
+    }
+}
+```
+
+Applying `outer` there can come to an end, as making `outer` makes nothing for `inner`. This would, if it were accepted:
+
+```c
+module type Any { type Key; }
+
+module tree(elem : Any) {
+    type Tree = struct { elem::Key*? root; int size; };
+
+    module map_to(other : Any) {
+        module target = tree(other);
+
+        void map(Tree* from, target::Tree* into) {
+            into.size = from.size;
+        }
+    }
+}
+```
+
+```
+error: functor `tree` is applied in its own body
+    ┌─ main.clm:7:25
+  7 │          module target = tree(other);
+    │                          ^^^^ this is in the body of `tree`
+    = note: a functor cannot be applied in its own body, also not in the body of a functor inside it, as `map_to` is
+    = help: declare a functor outside `tree` that takes the arguments of both
+```
+
+It is rejected as in OCaml, where `tree` is not in scope in its own body. The alternative is to accept it if each application needs only a finite number of others, which is known only once all bodies are read. Nothing is lost, as a functor `map_to(elem : Any, other : Any)` below `tree` can apply it to both.
 
 #### Each application has its own variables, and shares its types
 
