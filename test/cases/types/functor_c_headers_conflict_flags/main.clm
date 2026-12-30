@@ -5,6 +5,4 @@ module one = #include "one";
 module a = u::u(one);
 module c = t::t(one);
 
-int main() {
-    return a::g() + c::g();
-}
+int main() { return a::g() + c::g(); }
