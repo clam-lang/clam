@@ -778,27 +778,34 @@ let refined node st =
 let compare_again comparison st =
   { st with comparisons = comparison :: st.comparisons }
 
-let ascribe decl ~name ~at base implementation st =
+(* The instance of [base] that a module gets which is made from
+   [implementation], or [None] if that has not all the names. *)
+let matched_instance base ~owner ~at implementation st =
   match
     Name_matching.mismatches ~at ~definitions:st.definitions ~module_type:base
       ~implementation
   with
-  | _ :: _ as unmatched ->
-      (Unknown, List.fold ~init:st (Fun.flip report) unmatched)
+  | _ :: _ as unmatched -> (None, List.fold ~init:st (Fun.flip report) unmatched)
   | [] ->
-      let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
+      ( Some result,
+        compare_again
+          {
+            module_type = base;
+            implementation;
+            at;
+            defines = None;
+            before = [];
+          }
+          st )
+
+let ascribe decl ~name ~at base implementation st =
+  let owner = Symbol.Owner.inside st.owner name in
+  match matched_instance base ~owner ~at implementation st with
+  | None, st -> (Unknown, st)
+  | Some result, st ->
       ( Known (Plain result),
-        st
-        |> compare_again
-             {
-               module_type = base;
-               implementation;
-               at;
-               defines = None;
-               before = [];
-             }
-        |> write_down decl (Ascribed { base; result; implementation; at }) )
+        write_down decl (Ascribed { base; result; implementation; at }) st )
 
 (* `module inner = elem;` in the body of a functor. An alias would be the whole
    argument once the functor is applied, with what the module type of `elem` does
@@ -1194,6 +1201,74 @@ let definitions_owed st =
       | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
     st.module_.entities st
 
+(* The modules that [declared_in] only declares, each with its aliases. It is an
+   interface or a module type. *)
+let awaited_modules declared_in =
+  let is_declared name _ = String.Set.mem name declared_in.undefined_modules in
+  let declared, bound = Names.partition is_declared declared_in.modules in
+  let names_of_instances =
+    Names.fold
+      (fun name entry names ->
+        match entry with
+        | Known (Plain module_) ->
+            pair_with module_ module_
+            |> List.fold ~init:names (fun names ({ declared; _ } : paired) ->
+                match declared.bodies with
+                | Instance { instance; _ } ->
+                    Instance_id.Map.add instance name names
+                | Of_file | Written_in _ -> names)
+        | Known (Functor _) | Unknown | Not_implemented _ -> names)
+      declared Instance_id.Map.empty
+  in
+  let alias_of = function
+    | Known (Plain { bodies = Instance { instance; _ }; _ }) ->
+        Instance_id.Map.find_opt instance names_of_instances
+    | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> None
+  in
+  let add_alias alias entry awaited =
+    match alias_of entry with
+    | None -> awaited
+    | Some name ->
+        Names.update name
+          (Option.map (fun ({ aliases; _ } as module_) ->
+               { module_ with aliases = Names.add alias entry aliases }))
+          awaited
+  in
+  Names.map (fun declared_as -> { declared_as; aliases = Names.empty }) declared
+  |> Names.fold add_alias bound
+
+(* The modules of [declared_in] have their names from the start, but for those that
+   it only declares, and their aliases: what is read next defines them. *)
+let with_modules_of declared_in st =
+  let awaited_modules = awaited_modules declared_in in
+  let is_awaited =
+    Names.fold
+      (fun name { aliases; _ } names ->
+        Names.fold (fun alias _ -> String.Set.add alias) aliases names
+        |> String.Set.add name)
+      awaited_modules String.Set.empty
+  in
+  let definitions =
+    Names.fold
+      (fun _ { declared_as; _ } definitions ->
+        match declared_as with
+        | Known (Plain declared) -> Name_matching.await declared definitions
+        | Known (Functor _) | Unknown | Not_implemented _ -> definitions)
+      awaited_modules st.definitions
+  in
+  let modules =
+    Names.filter
+      (fun name _ -> not (String.Set.mem name is_awaited))
+      declared_in.modules
+  in
+  {
+    st with
+    module_ = { st.module_ with modules; undefined_modules = String.Set.empty };
+    interface_modules = declared_in.modules;
+    awaited_modules;
+    definitions;
+  }
+
 (* Goes through the declarations of a file, a module type or the body of a functor
    twice:
 
@@ -1389,41 +1464,6 @@ let of_interface id ~include_ file =
     ~definitions:Name_matching.nothing_declared (empty id) decls
   |> result
 
-(* The modules that [interface] only declares, each with its aliases. *)
-let awaited_modules interface =
-  let is_declared name _ = String.Set.mem name interface.undefined_modules in
-  let declared, bound = Names.partition is_declared interface.modules in
-  let names_of_instances =
-    Names.fold
-      (fun name entry names ->
-        match entry with
-        | Known (Plain module_) ->
-            pair_with module_ module_
-            |> List.fold ~init:names (fun names ({ declared; _ } : paired) ->
-                match declared.bodies with
-                | Instance { instance; _ } ->
-                    Instance_id.Map.add instance name names
-                | Of_file | Written_in _ -> names)
-        | Known (Functor _) | Unknown | Not_implemented _ -> names)
-      declared Instance_id.Map.empty
-  in
-  let alias_of = function
-    | Known (Plain { bodies = Instance { instance; _ }; _ }) ->
-        Instance_id.Map.find_opt instance names_of_instances
-    | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> None
-  in
-  let add_alias alias entry awaited =
-    match alias_of entry with
-    | None -> awaited
-    | Some name ->
-        Names.update name
-          (Option.map (fun ({ aliases; _ } as module_) ->
-               { module_ with aliases = Names.add alias entry aliases }))
-          awaited
-  in
-  Names.map (fun declared_as -> { declared_as; aliases = Names.empty }) declared
-  |> Names.fold add_alias bound
-
 (* The names of the interface are there from the start, but for the modules that
    it only declares and their aliases:
 
@@ -1434,41 +1474,9 @@ let awaited_modules interface =
 let of_implementation id ~interface ~include_ file =
   let decls = File.decls file in
   let interface = Option.value interface ~default:(empty id) in
-  let awaited_modules = awaited_modules interface in
-  let is_awaited =
-    Names.fold
-      (fun name { aliases; _ } names ->
-        Names.fold (fun alias _ -> String.Set.add alias) aliases names
-        |> String.Set.add name)
-      awaited_modules String.Set.empty
-  in
-  let definitions =
-    Names.fold
-      (fun _ { declared_as; _ } definitions ->
-        match declared_as with
-        | Known (Plain declared) -> Name_matching.await declared definitions
-        | Known (Functor _) | Unknown | Not_implemented _ -> definitions)
-      awaited_modules Name_matching.nothing_declared
-  in
-  let module_ =
-    {
-      interface with
-      modules =
-        Names.filter
-          (fun name _ -> not (String.Set.mem name is_awaited))
-          interface.modules;
-      undefined_modules = String.Set.empty;
-      used = nothing_used;
-      written = Offsets.empty;
-    }
-  in
-  {
-    (start ~place:Implementation ~owner:File ~origin:Implementation
-       ~first_named:(First_named.of_declarations decls)
-       ~definitions module_)
-    with
-    interface_modules = interface.modules;
-    awaited_modules;
-  }
-  |> read include_ decls |> compare_with_definitions |> definitions_owed
-  |> result
+  start ~place:Implementation ~owner:File ~origin:Implementation
+    ~first_named:(First_named.of_declarations decls)
+    ~definitions:Name_matching.nothing_declared
+    { interface with used = nothing_used; written = Offsets.empty }
+  |> with_modules_of interface |> read include_ decls
+  |> compare_with_definitions |> definitions_owed |> result
