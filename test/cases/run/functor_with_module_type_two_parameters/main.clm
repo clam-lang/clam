@@ -1,0 +1,39 @@
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type Map {
+    type Key;
+    type Value;
+    type Entry = struct { Key* key; Value* value; };
+    module order : Ord<Key = Key>;
+    module same = order;
+    bool is(Entry* entry, Key key);
+    Value value(Entry* entry);
+}
+module map(key : Ord, value : Ord) : Map<Key = key::Key, Value = value::Key> {
+    type Key = key::Key;
+    type Value = value::Key;
+    module order = key;
+    bool is(Entry* entry, Key key) {
+        return same::compare(*entry.key, key) == 0;
+    }
+    Value value(Entry* entry) { return *entry.value; }
+}
+module a = map(int_ord, long_ord);
+module b = map(long_ord, int_ord);
+module c = map(int_ord, long_ord);
+int main() {
+    int one = 1;
+    int two = 2;
+    long long_one = 1L;
+    long long_two = 2L;
+    a::Entry e = { &one, &long_two };
+    b::Entry f = { &long_one, &two };
+    c::Entry* same = &e;
+    if (!a::is(same, 1) || !c::is(&e, 1) || !b::is(&f, 1L)) return 1;
+    if (a::value(&e) != 2L || b::value(&f) != 2) return 2;
+    return a::order::compare(1, 1) + a::same::compare(2, 2);
+}

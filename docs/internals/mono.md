@@ -428,6 +428,61 @@ bool a::holds(Cell* c, int k) {
 - An application is code of the module that writes it, also if nothing uses it. Whoever uses `a::holds` through `main` has an import of it.
 - `Core_check` looks at the Core of steps 2, 3 and 4. In step 2 it is told that this is a `Functor_body`, in which an `elem::Key` is a value. The other two are a `Module`, and there it is an error if anything of a parameter or of the body of a functor is left, also behind a pointer.
 
+### A functor with a module type makes a hidden module too
+
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+
+```c
+// main.clm
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    bool holds(Cell* cell, Key key);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { Key key; };
+    int checks = 0;
+
+    bool holds(Cell* cell, Key key) {
+        checks++;
+        return elem::compare(cell.key, key) == 0;
+    }
+}
+
+module a = cell(int_ord);
+
+bool is_five(a::Cell* c) { return a::holds(c, 5); }
+```
+
+`a` has only what `CellOf` lists, and the code of `holds` needs `checks` and what is in a `Cell`. So the application makes two modules, as if it were written so:
+
+```
+module hidden = cell(int_ord);       without the module type
+module a : CellOf<Key = int> = hidden;
+```
+
+`Mono` then finds nothing new. The functions and variables of the body become those of the hidden module, and what is said of `a` leads there, as for any ascription (`Applied.realized`):
+
+| What `main` names | What it is |
+|---|---|
+| `a::holds` | the `holds` of the hidden module |
+| `a::Cell`, abstract | its `Cell`, a struct |
+
+The Core of `main` has the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
+
 ## Finding, deciding and replacing are three modules
 
 `Lookup` follows a name through the table to what it really is. `Mono` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:

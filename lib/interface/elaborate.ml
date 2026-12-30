@@ -264,6 +264,13 @@ let incomplete_in_c ty span =
 let abstract_type symbol ~note span =
   size_not_known (Symbol.name symbol) span ~label:"abstract type" ~note
 
+let abstract_in path symbol =
+  let note =
+    Format.asprintf "the module type of `%s` does not say what it is"
+      (String.concat "::" path)
+  in
+  abstract_type symbol ~note
+
 (* The code of a functor is made when it is applied, and then the types of its
    parameters are known. *)
 let incomplete_in_module symbol =
@@ -275,12 +282,10 @@ let incomplete_in_module symbol =
           (Symbol.Module_id.name (Symbol.module_id symbol))
       in
       Some (abstract_type symbol ~note)
-  | Module path | Functor { path; _ } | Application { path; _ } ->
-      let note =
-        Format.asprintf "the module type of `%s` does not say what it is"
-          (String.concat "::" path)
-      in
-      Some (abstract_type symbol ~note)
+  | Module path | Functor { path = _ :: _ as path; _ } ->
+      Some (abstract_in path symbol)
+  | (Functor { path = []; _ } | Application _) as owner ->
+      Some (abstract_in (Symbol.Owner.path owner) symbol)
   | Module_type ->
       let note = "the module type does not say what it is" in
       Some (abstract_type symbol ~note)

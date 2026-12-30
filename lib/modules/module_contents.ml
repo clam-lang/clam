@@ -20,6 +20,7 @@ let empty id =
     modules = Names.empty;
     undefined_modules = String.Set.empty;
     module_types = Names.empty;
+    given_types = String.Set.empty;
     tags = Names.empty;
     unusable_macros = Names.empty;
     used = nothing_used;
@@ -134,13 +135,16 @@ let parameter m syntax =
 let written_functor decl m =
   match (Module_decl.form decl, written_at (span decl) m) with
   | ( Some (Functor_with_body { params; body }),
-      Some (Functor_body { functor_id; parameters; contents }, _) ) ->
+      Some (Functor_body { functor_id; parameters; contents; ascription }, _) )
+    ->
       let around = within ~around:m parameters in
       Some
         {
           functor_id;
           owner = Functor { name = functor_id.name; path = [] };
           parameters = List.filter_map (parameter m) params;
+          ascription;
+          seen_by_ascription = around;
           names = within ~around contents;
           decls = Module_body.decls body;
         }
@@ -205,12 +209,28 @@ let pairs_of_application contents result =
       | Instance { names = Own; _ } | Of_file | Written_in _ -> true)
 
 let applied_functor : written -> application option = function
-  | Applied_functor { arguments; contents; result; at } -> (
+  | Applied_functor { arguments; contents; result; hidden; at } -> (
       match result.bodies with
       | Instance { applied = Some { application = application_id; _ }; _ } ->
-          let pairs, named_parameters = pairs_of_application contents result in
+          let of_result = { path = []; declared = contents; other = result } in
+          let made = Option.value hidden ~default:of_result in
+          let pairs, named_parameters =
+            pairs_of_application made.declared made.other
+          in
+          let visible =
+            if Option.is_some hidden then pair_with contents result else []
+          in
+          let pairs = visible @ pairs in
           Some
-            { application_id; arguments; result; pairs; named_parameters; at }
+            {
+              application_id;
+              arguments;
+              result;
+              made;
+              pairs;
+              named_parameters;
+              at;
+            }
       | Instance { applied = None; _ } | Of_file | Written_in _ ->
           failwith "an application whose result is of none")
   | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
@@ -245,12 +265,14 @@ let rec bodies_have ~module_id bodies id =
       && bodies_have ~module_id:application.functor_.module_id of_ id
   | _, _ when not (Module_id.equal module_id (Body_id.module_id id)) -> false
   | Of_file, _ -> true
-  | Written_in { origin; span }, None ->
+  | Written_in { origin; span; inherited = _ }, None ->
       let start = Body_id.start id in
       Body_id.place id = Top_level origin
       && span.start <= start && start < span.stop
-  | Instance { instance; _ }, Some other -> Instance_id.equal instance other
-  | Written_in _, Some _ | Instance _, None -> false
+  | Instance { instance; _ }, Some other
+  | Written_in { inherited = Some instance; _ }, Some other ->
+      Instance_id.equal instance other
+  | Written_in { inherited = None; _ }, Some _ | Instance _, None -> false
 
 let has_body m id = bodies_have ~module_id:m.id m.bodies id
 

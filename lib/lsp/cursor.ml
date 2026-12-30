@@ -23,15 +23,17 @@ let is_in node (token : Token.t) =
   |> Option.exists (fun ({ start; stop } : Source.Span.t) ->
       start <= token.span.start && token.span.stop <= stop)
 
-(* The names that [token] sees in the functor [decl]: those of the body, or for
-   the module type of a parameter, the parameters before it. *)
+let is_in_ascription decl token =
+  Module_decl.ascription decl
+  |> Option.exists (fun ascription -> is_in ascription token)
+
+(* The names that [token] sees in the functor [decl]: those of the body, for the
+   module type of a parameter the parameters before it, and for the module type
+   of the functor all of its parameters. *)
 let names_in_functor file decl token =
   Modules.written_functor decl file
   |> Option.and_then
-       (fun
-         ({ parameters; names; decls = _; owner = _; functor_id = _ } :
-           Modules.functor_)
-       ->
+       (fun ({ parameters; seen_by_ascription; names; _ } : Modules.functor_) ->
          let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
            if is_in syntax token then Some seen else None
          in
@@ -41,6 +43,8 @@ let names_in_functor file decl token =
          | Some seen, _ -> Some seen
          | None, Some (Functor_with_body { body; _ }) when is_in body token ->
              Some names
+         | None, Some (Functor_with_body _) when is_in_ascription decl token ->
+             Some seen_by_ascription
          | ( None,
              ( Some
                  ( Functor_with_body _ | Functor_declared _ | Module_with_body _

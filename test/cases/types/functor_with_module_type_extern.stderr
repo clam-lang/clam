@@ -1,0 +1,16 @@
+error: `abs` is `extern` in the module type
+    ┌─ functor_with_module_type_extern.clm:5:31
+  5 │  module declares(elem : Ord) : S {
+    │                                ^ not `extern` in this module
+    = help: leave `extern` out of the module type, which allows a C function
+error: `extern` declaration in a functor
+    ┌─ functor_with_module_type_extern.clm:6:5
+  6 │      extern int abs(int a);
+    │      ^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
+    = note: each application of a functor has functions and variables of its own, and C has only one of this name
+    = help: declare it outside of the functor
+error: `abs` is `extern` in the module type
+    ┌─ functor_with_module_type_extern.clm:9:30
+  9 │  module defines(elem : Ord) : S {
+    │                               ^ not `extern` in this module
+    = help: leave `extern` out of the module type, which allows a C function

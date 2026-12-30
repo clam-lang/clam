@@ -11,9 +11,17 @@ let pp_kind ppf = function
 let declared_twice name span ~earlier =
   Diagnostic.redeclared ~what:"name" name span ~earlier
 
-let supplied_by_interface name span =
+type declared_by = Interface | Module_type_of_functor
+
+let pp_declared_by ppf = function
+  | Interface -> Format.pp_print_string ppf "the module's interface"
+  | Module_type_of_functor ->
+      Format.pp_print_string ppf "the module type of the functor"
+
+let already_defined ~declared_by name span =
   Diagnostic.error span ~label:"defined again here"
-    (Format.asprintf "`%s` is already defined by the module's interface" name)
+    (Format.asprintf "`%s` is already defined by %a" name pp_declared_by
+       declared_by)
 
 let extern_not_in_interface name span =
   Diagnostic.error span ~label:"not `extern` in the interface"
@@ -36,11 +44,11 @@ let extern_only_in_interface name span =
     (Format.asprintf "`%s` is `extern` in the module's interface but not here"
        name)
 
-let kind_differs name span ~interface_kind =
+let kind_differs ~declared_by name span ~declared_kind =
   Diagnostic.error span
-    ~label:(Format.asprintf "expected %a" pp_kind interface_kind)
-    (Format.asprintf "`%s` is declared as %a in the module's interface" name
-       pp_kind interface_kind)
+    ~label:(Format.asprintf "expected %a" pp_kind declared_kind)
+    (Format.asprintf "`%s` is declared as %a in %a" name pp_kind declared_kind
+       pp_declared_by declared_by)
 
 let never_defined name span =
   Diagnostic.error span ~label:"missing a definition"

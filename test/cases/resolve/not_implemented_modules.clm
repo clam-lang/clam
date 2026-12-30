@@ -8,9 +8,6 @@ module type S {
 module functor(p : S) {
     module inner(q : S) {}
 }
-module typed(p : S) : S {
-    int f() { return 1; }
-}
 module applied = functor(nested);
 module chosen = switch (1) {
     default: nested;

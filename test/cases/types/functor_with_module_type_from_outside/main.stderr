@@ -1,0 +1,34 @@
+error: the size of `Cell` is not known
+    ┌─ main.clm:7:31
+  7 │  int peek(a::Cell* c) { return c.count; }
+    │                                ^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: cannot find `checks` in module `a`
+    ┌─ main.clm:8:25
+  8 │  int count() { return a::checks; }
+    │                          ^^^^^^ not found in `a`
+error: cannot find `same` in module `a`
+    ┌─ main.clm:9:25
+  9 │  bool same() { return a::same(1, 2); }
+    │                          ^^^^ not found in `a`
+error: mismatched types
+    ┌─ main.clm:10:37
+ 10 │  a::Cell* other(l::Cell* c) { return c; }
+    │                                      ^ expected `coll::cell(int_ord)::Cell*`, found `coll::cell(long_ord)::Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:12:5
+ 12 │      a::Cell held = *c;
+    │      ^^^^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:12:20
+ 12 │      a::Cell held = *c;
+    │                     ^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: mismatched types
+    ┌─ main.clm:16:35
+ 16 │  int limit(a::Pair* pair) { return pair.first; }
+    │                                    ^^^^^^^^^^ expected `int`, found `int*`

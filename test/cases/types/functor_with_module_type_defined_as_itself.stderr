@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ functor_with_module_type_defined_as_itself.clm:10:14
+ 10 │      type A = B;
+    │               ^ refers to the type being defined

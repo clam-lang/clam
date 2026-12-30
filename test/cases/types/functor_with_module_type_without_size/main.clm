@@ -1,0 +1,37 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type Box {
+    type Key;
+    type Cell;
+    Cell* only();
+    int get(Cell* c);
+}
+module box(elem : Ord) : Box<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { int n; };
+    Cell the_only = { 4 };
+    Cell* only() { return &the_only; }
+    int get(Cell* c) { return c.n; }
+}
+module type User {
+    type Holder;
+    int total();
+}
+module user(inner : Box) : User {
+    type Holder = struct { inner::Cell* cell; };
+    int total() {
+        Holder h = { inner::only() };
+        return inner::get(h.cell);
+    }
+}
+module int_ord = #include "int_ord";
+module a = box(int_ord);
+module s : Box = a;
+module u = user(a);
+module v = user(s);
+int main() {
+    s::Cell* c = s::only();
+    return a::get(a::only()) + u::total() + v::total() + s::get(c) - 16;
+}

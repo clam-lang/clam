@@ -1,0 +1,8 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::cell(int_ord);
+
+bool main_holds(a::Cell* cell, int* key) {
+    a::Pair pair = { key, cell };
+    return a::holds(&pair);
+}

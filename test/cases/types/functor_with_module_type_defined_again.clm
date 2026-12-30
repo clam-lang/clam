@@ -1,0 +1,29 @@
+module type Ord { type Key; }
+
+module type S {
+    type Pair = struct { int a; };
+    type Level = enum { LOW };
+    module type M { int f(); }
+    module order : Ord;
+    module same = order;
+}
+
+module again(elem : Ord) : S {
+    type Pair = struct { int a; };
+    type Level = enum { LOW };
+    module type M { int f(); }
+    module order = elem;
+    module same = elem;
+}
+
+module as_another(elem : Ord) : S {
+    int Pair() { return 1; }
+    int LOW = 1;
+    module order = elem;
+}
+
+module undefined(elem : Ord) : S {}
+
+module wrong(elem : Ord) : S {
+    module order : S = elem;
+}

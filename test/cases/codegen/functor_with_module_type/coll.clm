@@ -1,0 +1,24 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Pair = struct { Key* key; Cell* cell; };
+    bool holds(Pair* pair);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { Key key; };
+    int checks = 0;
+
+    bool same(Key a, Key b) {
+        checks++;
+        return elem::compare(a, b) == 0;
+    }
+
+    bool holds(Pair* pair) { return same(pair.cell.key, *pair.key); }
+}

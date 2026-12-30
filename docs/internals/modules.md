@@ -490,6 +490,53 @@ That the argument has the names that the module type asks for is checked here. T
 
 An argument that the `.clmi` declares, and that the `.clm` defines further down, is not known to be the module that defines it yet. The two would make different types, so this is not implemented. If its definition is wrong or missing, only that is reported.
 
+## The body of a functor starts from its module type
+
+```c
+// coll.clm
+module type Ord {
+    type Key;
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Pair = struct { Key* key; Cell* cell; };
+    bool holds(Pair* pair);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { int count; };
+    int checks = 0;
+
+    bool holds(Pair* pair) {
+        checks++;
+        return pair.cell.count > 0;
+    }
+}
+```
+
+`cell` is to `CellOf` what a `.clm` is to its `.clmi`. So the body is read in the same way (`with_modules_of`, `definitions_owed`): `Pair` is there from the start, and `Cell` and `holds` have to be defined.
+
+There is one difference. For users of a `.clmi`, its `Cell` and that of the `.clm` are never seen in one file. Here they are: in `coll.clm`, `Cell` is a struct inside the body, and hidden in what `cell` makes. So there are two instances of the module type (`functor_ascription`):
+
+| | `inherited` | `result` |
+|---|---|---|
+| who sees it | the body | whoever applies `cell` |
+| `Pair` | a type of the body | a type of its own |
+| `Key`, `Cell` | not there: the body defines them | abstract, `Key` is `elem::Key` |
+| `checks` | the body declares it | not there |
+
+- `result` is compared with the body as `s` is with `a` in `module s : S = a;` (`matched_instance`). What is missing or of another kind is found here, and the types are compared in `Interface`.
+- A type that is given, as `Key` in `CellOf<Key = elem::Key>`, is not inherited, also if `CellOf` defines it. `given_types` says which those are. It is a part of the module type, so an alias of `CellOf<Key = int>` has it too.
+- What the body leaves out is reported once. Then its name is unknown in the body, and so is an alias of it in the module type (`without_undefined`). Otherwise it could stand for something around the functor, such as a parameter called `order` where the module type has `module order : Ord;`, and the types would not match for no reason that a reader can see.
+- The module type sees the parameters, and nothing of the body.
+
+An application makes an instance of `result` and, if there is a module type, one of the whole body too (`hidden`). No name leads to the second one. It is there because `a::holds` needs code, and that code uses `checks`.
+
+The alternative was one instance, with a mark on what is hidden. Then `Cell` would have to be a struct or abstract depending on who asks, in every phase that looks at a type.
+
 ## A name for a parameter is a module of its own
 
 ```c
@@ -599,6 +646,6 @@ An application in a functor is reported here. One in a module type or in a `.clm
 5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
-8. `functor_` in `modules.ml`: the scopes of a functor.
+8. `functor_` in `modules.ml`: the scopes of a functor, with `functor_body` and `inherit_from` for one with a module type.
 9. `apply_functor` there, and `apply` in `instance.mli`: what an application makes.
 10. `include_` in `lib/driver/driver.ml`: how the files are found.

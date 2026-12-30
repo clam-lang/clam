@@ -606,6 +606,45 @@ module a = cell(int_ord);
 - The interface of `main` has the types of `cell(int_ord)`, though `Cell` is written in the functor. A module that includes only `main` needs them.
 - If the `.clmi` declares `module s : Ord;` and the `.clm` defines it as `int_ord`, `cell(s)` is `cell(int_ord)` there. What other files made with `s` is added under both ids (`with_real_applications`).
 
+### What the body of a functor inherits has the types of the body
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+}
+
+module type CellOf {
+    type Cell;
+    type Pair = struct { Cell* first; Cell* second; };
+    int sum(Pair* pair);
+}
+
+module cell(elem : Ord) : CellOf {
+    type Cell = struct { int count; };
+
+    int sum(Pair* pair) { return pair.first.count + pair.second.count; }
+}
+```
+
+There are two instances of `CellOf` ([modules.md](modules.md), "The body of a functor starts from its module type"). `functor_ascription` gives them different types for `Cell`:
+
+| | The `first` of its `Pair` |
+|---|---|
+| inherited by the body | a pointer to the struct `Cell` of the body, so `pair.first.count` is fine |
+| seen by who applies `cell` | a pointer to an abstract `Cell` |
+
+For the first, `defined_by_body` pairs each name of `CellOf` with what the body has for it. The second is compared with the body by `Matching`, as `s` is with `a` in `module s : S = a;`. So a wrong type is reported at the module type:
+
+```
+error: `count` does not have the type that the module type gives it
+    ┌─ functor_with_module_type_mistakes.clm:25:34
+ 25 │  module other_types(elem : Ord) : S {
+    │                                   ^ expected `int`, found `long`
+```
+
+This one is from `test/cases/types/functor_with_module_type_mistakes`.
+
 ### An argument is compared with its parameter
 
 `Matching.arguments` does this in order, as the module type of a parameter can use those before it. In `module two(a : Ord, b : Ord<Key = a::Key>)`, the `Key` of `b` has to be an `int` once `a` is `int_ord`:

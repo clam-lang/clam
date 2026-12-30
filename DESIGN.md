@@ -810,6 +810,30 @@ end
 
 `CellOf<Key = elem::Key>` does the job of `CELL_OF with type key = Elem.key`, in the syntax of Rust's `Iterator<Item = u32>`, because a reader of C has seen the angle brackets and not `with type`.
 
+The body has from the start what the module type defines in full, as a `.clm` has it from its `.clmi`. Defining it again is an error:
+
+```c
+module type Ord {
+    type Key;
+}
+
+module type CellOf {
+    type Cell;
+    type Pair = struct { Cell* first; Cell* second; };
+    bool both(Pair* pair);
+}
+
+module cell(elem : Ord) : CellOf {
+    type Cell = struct { elem::Key*? key; };
+    type Pair = struct { Cell* first; Cell* second; };              // error: `Pair` is already defined by the module type of the functor
+    bool both(Pair* pair) { return pair.first == pair.second; }
+}
+```
+
+In OCaml the body writes `Pair` again, and the two are compared. Clam has one rule for a `.clmi`, a module and a functor, and a definition is written once.
+
+An `extern` function in the module type of a functor is an error, as the body can't declare one.
+
 A module type can also be written in place, which is OCaml's `sig ... end`: `module cell(elem : { type Key; int compare(Key a, Key b); })`. This saves a name that is used once.
 
 #### A functor in a `.clmi`

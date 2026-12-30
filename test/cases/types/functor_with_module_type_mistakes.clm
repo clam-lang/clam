@@ -1,0 +1,56 @@
+module type Ord { type Key; }
+
+module type S {
+    type Key;
+    type Pair = struct { Key* first; };
+    int count;
+    int one(Pair* pair);
+    int two(Key* key);
+}
+
+module misses(elem : Ord) : S {
+    int one(Pair* pair) {
+        auto key = *pair.first;
+        return 1;
+    }
+}
+
+module other_kinds(elem : Ord) : S {
+    int Key() { return 1; }
+    int count() { return 1; }
+    type one = int;
+    int two = 1;
+}
+
+module other_types(elem : Ord) : S {
+    type Key = elem::Key;
+    long count = 1L;
+    long one(Pair* pair) { return 1L; }
+    int two(int* key) { return *key; }
+}
+
+module given_missing(elem : Ord) : S<Key = elem::Key> {
+    int count = 0;
+    int one(Pair* pair) { return 1; }
+    int two(elem::Key* key) { return 2; }
+}
+
+module given_wrong(elem : Ord) : S<Key = elem::Key> {
+    type Key = int;
+    int count = 0;
+    int one(Pair* pair) { return 1; }
+    int two(Key* key) { return 2; }
+}
+
+module repeated(elem : Ord) : S {
+    type Key = int;
+    type Key = long;
+    int count = 0;
+    int one(Pair* pair) { return 1; }
+    int two(Key* key) { return 2; }
+    int two(Key* key) { return 3; }
+}
+
+module nothing(elem : Ord) : Unknown {
+    int one() { return 1; }
+}

@@ -1,0 +1,8 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:15:27
+ 15 │  module ints(elem : Ord) : Again {
+    │                            ^^^^^ missing `Key`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:19:30
+ 19 │  module counted(elem : Ord) : Counted {
+    │                               ^^^^^^^ missing `Count`

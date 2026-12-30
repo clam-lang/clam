@@ -1,0 +1,31 @@
+module int_ord = #include "int_ord";
+
+module type Ord { type Key; }
+
+module type S {
+    type Key;
+    type Count = int;
+    Count count(Key* key);
+}
+
+module type Ints = S<Key = int>;
+module type Again = Ints;
+module type Counted = S<Count = int>;
+
+module ints(elem : Ord) : Again {
+    Count count(Key* key) { return *key; }
+}
+
+module counted(elem : Ord) : Counted {
+    type Key = elem::Key;
+    Count count(Key* key) { return 2; }
+}
+
+module a = ints(int_ord);
+module b = counted(int_ord);
+
+int main() {
+    int three = 3;
+    if (a::count(&three) != 3) return 1;
+    return 0;
+}

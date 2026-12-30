@@ -1,0 +1,58 @@
+module int_ord = #include "int_ord";
+module sized = #include "sized";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type S {
+    module order : Ord;
+    module same = order;
+    module type Sized {
+        type Item;
+        int size(Item* item);
+    }
+    order::Key*? kept();
+    void keep(order::Key* key);
+    int check(same::Key* key);
+}
+
+module cell(elem : Ord) : S {
+    module order = elem;
+    elem::Key*? the_kept = nullptr;
+
+    order::Key*? kept() { return the_kept; }
+
+    void keep(order::Key* key) { the_kept = key; }
+
+    int check(same::Key* key) { return order::compare(*key, *key); }
+}
+
+module type Numbers {
+    type Key;
+    module order : Ord<Key = Key>;
+}
+
+module numbers(elem : Ord) : Numbers<Key = elem::Key> {
+    type Key = elem::Key;
+    module order = elem;
+}
+
+module a = cell(int_ord);
+module b = cell(int_ord);
+module n = numbers(int_ord);
+module z : a::Sized = sized;
+
+int check_kept() {
+    a::order::Key*? kept = a::kept();
+    if (kept) return b::check(kept);
+    return 0;
+}
+
+int main() {
+    if (n::order::compare(5, 3) != 2) return 1;
+    if (check_kept() != 0) return 2;
+    z::Item*? none = nullptr;
+    return none ? 3 : 0;
+}

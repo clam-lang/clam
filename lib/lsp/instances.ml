@@ -73,9 +73,16 @@ and of_functor (file : Driver.file) decl =
     of_module_type file (Functor_param.module_type syntax)
     @ with_modules_inside file (Functor_param.name syntax) module_type
   in
+  let of_ascription
+      ({ base; inherited; result; at } : Modules.functor_ascription) =
+    inherited :: Option.to_list result
+    |> List.concat_map (fun result ->
+        with_modules_inside file None { base; result; at })
+  in
   match Modules.written_functor decl file.names with
-  | Some { parameters; decls; names = _; owner = _; functor_id = _ } ->
+  | Some { parameters; ascription; decls; _ } ->
       List.concat_map of_parameter parameters
+      @ Option.fold ~none:[] ~some:of_ascription ascription
       @ List.concat_map (of_decl file) decls
   | None -> []
 

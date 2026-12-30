@@ -1,0 +1,2 @@
+type Item = int;
+int size(int* item) { return *item; }

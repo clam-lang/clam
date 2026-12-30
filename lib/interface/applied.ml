@@ -84,12 +84,9 @@ let in_application becomes application : Ty.substitution =
   { abstract; body }
 
 let realized { names; bodies } ~becomes
-    ({ pairs; application_id; _ } : Modules.application) =
+    ({ made; pairs; application_id; _ } : Modules.application) =
   let ({ body; _ } as substitution : Ty.substitution) =
     in_application becomes application_id
-  in
-  let own, inside =
-    List.partition (fun ({ path; _ } : Modules.paired) -> path = []) pairs
   in
   let real_symbol symbol =
     Symbol.Map.find_opt symbol becomes.symbol_of |> Option.value ~default:symbol
@@ -105,10 +102,10 @@ let realized { names; bodies } ~becomes
   let ({ functor_; _ } : Symbol.Application.t) = application_id in
   {
     type_of =
-      List.concat_map paired_types inside
+      List.concat_map paired_types pairs
       |> List.filter_map real_type |> Symbol.Map.of_list;
     symbol_of =
-      List.concat_map paired_values inside
+      List.concat_map paired_values pairs
       |> List.filter_map real_value |> Symbol.Map.of_list;
     body_of =
       Functors.find_opt (functor_.module_id, functor_.name) bodies
@@ -117,7 +114,7 @@ let realized { names; bodies } ~becomes
           (Body_id.apply id application_id, body real))
       |> Body_id.Map.of_list;
     made =
-      List.concat_map paired_values own
+      paired_values made
       |> List.map (fun (_, applied) -> applied)
       |> Symbol.Set.of_list;
     argument_of = Symbol.Instance_id.Map.empty;

@@ -1,0 +1,33 @@
+// main.clmcore
+type Pair = struct { int*; Cell*; };
+type Cell = struct { int; };
+
+import bool a::holds(Pair*);
+
+bool main_holds(Cell* cell, int* key) {
+  Pair pair;
+  pair = (Pair){key, cell};
+  Pair* %3 = &pair;
+  bool %4 = a::holds(%3);
+  return %4;
+}
+
+// main.functors.clmcore
+type Pair = struct { int*; Cell*; };
+type Cell = struct { int; };
+
+import int compare(int, int);
+
+int a::checks = 0;
+
+bool a::same(int a, int b) {
+  a::checks = a::checks + 1;
+  int %2 = compare(a, b);
+  bool %3 = %2 == 0;
+  return %3;
+}
+
+bool a::holds(Pair* pair) {
+  bool %5 = a::same(pair->cell->key, *pair->key);
+  return %5;
+}

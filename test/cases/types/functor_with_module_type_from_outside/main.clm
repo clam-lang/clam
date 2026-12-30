@@ -1,0 +1,16 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = coll::cell(int_ord);
+module l = coll::cell(long_ord);
+
+int peek(a::Cell* c) { return c.count; }
+int count() { return a::checks; }
+bool same() { return a::same(1, 2); }
+a::Cell* other(l::Cell* c) { return c; }
+int value(a::Cell* c) {
+    a::Cell held = *c;
+    return 0;
+}
+
+int limit(a::Pair* pair) { return pair.first; }

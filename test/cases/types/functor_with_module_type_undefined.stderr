@@ -1,0 +1,45 @@
+error: abstract type outside of an interface or a module type
+    ┌─ functor_with_module_type_undefined.clm:21:5
+ 21 │      type T;
+    │      ^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: abstract type outside of an interface or a module type
+    ┌─ functor_with_module_type_undefined.clm:22:5
+ 22 │      type U;
+    │      ^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: abstract type outside of an interface or a module type
+    ┌─ functor_with_module_type_undefined.clm:32:5
+ 32 │      type U;
+    │      ^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: abstract type outside of an interface or a module type
+    ┌─ functor_with_module_type_undefined.clm:38:5
+ 38 │      type T;
+    │      ^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_undefined.clm:51:33
+ 51 │  module parameter(order : Ord) : Modules<Key = order::Key> {
+    │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ missing `check`, `order`
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_undefined.clm:55:68
+ 54 │    
+ 55 │    module two_parameters(order : Ord, elem : Ord<Key = order::Key>) : Modules<
+    │ ╭─────────────────────────────────────────────────────────────────────^
+ 56 │ │      Key = elem::Key
+ 57 │ │  > {
+    │ ╰──^ missing `order`
+ 58 │        type Key = order::Key;
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_undefined.clm:74:39
+ 74 │  module name_of_the_file(elem : Ord) : Keyed {
+    │                                        ^^^^^ missing `Key`, `length`, `limit`
+error: cannot find module `no_such_module` in this scope
+    ┌─ functor_with_module_type_undefined.clm:95:20
+ 95 │      module order = no_such_module;
+    │                     ^^^^^^^^^^^^^^ not found in this scope
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_undefined.clm:101:20
+101 │      module order = order;
+    │                     ^^^^^ missing `compare`

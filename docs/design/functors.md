@@ -1,6 +1,6 @@
 # Compiling functors
 
-Status: steps 1 and 2 are done.
+Status: steps 1 and 2 are done, and of step 3 a functor with a body. One that a `.clmi` declares is still to come.
 
 What a functor means is in [DESIGN.md](../../DESIGN.md), "Functors". This is how to compile one, and in which steps to build it.
 

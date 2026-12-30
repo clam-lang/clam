@@ -1,0 +1,15 @@
+error: the size of `Cell` in this argument is not known
+    ┌─ main.clm:32:17
+ 32 │  module u = user(a);
+    │                  ^ its `Cell` is `main::box(int_ord)::Cell`, whose size is not known
+    = note: the body of the functor can hold a `Cell` by value
+error: the size of `Cell` in this argument is not known
+    ┌─ main.clm:33:17
+ 33 │  module v = user(s);
+    │                  ^ its `Cell` is `main::s::Cell`, whose size is not known
+    = note: the body of the functor can hold a `Cell` by value
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:33:17
+ 33 │  module v = user(s);
+    │                  ^ its `Key` is `main::s::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value

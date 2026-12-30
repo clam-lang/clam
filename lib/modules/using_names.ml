@@ -2,7 +2,7 @@ open Module_contents
 open Ast
 open Errors
 
-type earlier = Declared_at of Source.Span.t | In_interface
+type earlier = Declared_at of Source.Span.t | Declared_in of declared_by
 
 type taken = {
   entity : string -> earlier option;
@@ -25,8 +25,8 @@ let add_named ~same ~taken name { entry; span } names =
   | Some earlier, _, _ -> twice earlier.span
   | None, Some (Declared_at earlier), (Known _ | Not_implemented _) ->
       twice earlier
-  | None, Some In_interface, (Known _ | Not_implemented _) ->
-      Error (supplied_by_interface name span)
+  | None, Some (Declared_in declared_by), (Known _ | Not_implemented _) ->
+      Error (already_defined ~declared_by name span)
   | None, Some _, Unknown -> Ok names
   | None, None, _ -> Ok (Names.add name { entry; span } names)
 
