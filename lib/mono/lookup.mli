@@ -169,6 +169,12 @@ val abstract_types : made_module -> Symbol.t list
 (** [abstract_types made] is the types that the functor of [made] shows with no
     definition, by their names there. *)
 
+val is_of_given_functor : made_module -> bool
+(** [is_of_given_functor made] is whether the functor of [made] is one of a
+    parameter, as for `m::box(ints)` in the body of `use(m : Boxes)`. It then
+    has nothing of its own. {!modules_in_body} gives the module that it stands
+    for, which the functor in the argument makes. *)
+
 val name : made_module -> Symbol.t -> Symbol.t
 (** [name made symbol] is what the function or variable [symbol], which the body
     of the functor defines, is called in [made]: `a::count` for the `count` of

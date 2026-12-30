@@ -748,10 +748,10 @@ let applications_anywhere_in t (functor_ : Symbol.Application.functor_) =
 
 let application_id { application_id; _ } = application_id
 let applied_by { written = { applied_by; _ }; _ } = applied_by
+let abstract_types { written = { abstract_types; _ }; _ } = abstract_types
 
-(* What is given for a functor of a parameter has those of its own. *)
-let abstract_types { written = { abstract_types; _ }; content; _ } =
-  match content with Body -> abstract_types | Given _ -> []
+let is_of_given_functor { content; _ } =
+  match content with Given _ -> true | Body -> false
 
 let modules_in_body t ({ written; content; _ } as made) =
   match content with
