@@ -1,0 +1,10 @@
+module lib = #include "lib";
+module sigs = #include "sigs";
+
+module make(elem : sigs::Any) {
+    module again(other : sigs::Any) {
+        module first = lib::d::make(elem);
+        module inside = first::again(other);
+        type Key = inside::Key;
+    }
+}

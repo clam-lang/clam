@@ -1,0 +1,9 @@
+module lib = #include "lib";
+module ints = #include "ints";
+
+module m = lib::c::make(ints);
+module a = m::again(ints);
+
+a::Key*? none() { return nullptr; }
+
+int main() { return none() == nullptr ? 0 : 1; }

@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ lib.clm:3:12
+  3 │  module d = #include "back";
+    │             ^^^^^^^^^^^^^^^ its `Key` leads back to itself
