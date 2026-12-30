@@ -982,21 +982,25 @@ let bind_unknown_modules names =
 (* An alias can be of a module inside the one that is declared, and gets the names
    of what was found for that. *)
 let with_unknown_names ~found { declared_as; aliases } =
-  let found_for =
+  let from_found =
     match (declared_as, found) with
     | Known (Plain declared), Known found ->
-        pair_with declared found
-        |> List.filter_map (fun ({ declared; other; _ } : paired) ->
-            instance_id declared |> Option.map (fun id -> (id, other)))
-        |> Instance_id.Map.of_list
-    | (Known _ | Unknown | Not_implemented _), _ -> Instance_id.Map.empty
+        let found_for =
+          pair_with declared found
+          |> List.filter_map (fun ({ declared; other; _ } : paired) ->
+              instance_id declared |> Option.map (fun id -> (id, other)))
+          |> Instance_id.Map.of_list
+        in
+        fun declared ->
+          instance_id declared
+          |> Option.and_then (fun id -> Instance_id.Map.find_opt id found_for)
+          |> Option.fold ~none:declared ~some:(fun found ->
+              Unknown_names.add_from found declared)
+    | _, (Unknown | Not_implemented _) -> Unknown_names.with_any_name
+    | (Known (Functor _) | Unknown | Not_implemented _), Known _ -> Fun.id
   in
   let add = function
-    | Known (Plain declared) as entry ->
-        instance_id declared
-        |> Option.and_then (fun id -> Instance_id.Map.find_opt id found_for)
-        |> Option.fold ~none:entry ~some:(fun found ->
-            Known (Plain (Unknown_names.add_from found declared)))
+    | Known (Plain declared) -> Known (Plain (from_found declared))
     | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
   in
   { declared_as = add declared_as; aliases = Names.map add aliases }
@@ -1012,7 +1016,9 @@ let with_unknown_names ~found { declared_as; aliases } =
          type Key = order::Key;               not another type than in `S<...>`
      }
 
-   A name that only [found] has, which it was defined as, is unknown. *)
+   A name that only [found] has, which it was defined as, is unknown. So is any
+   other name if [found] is unknown. With no definition at all, [found] is [None]
+   and the names are those of the interface. *)
 let leave_undefined name awaited ~found st =
   match st.owner with
   | Functor _ ->
@@ -1024,7 +1030,10 @@ let leave_undefined name awaited ~found st =
         String.Set.add name st.module_.undefined_modules
       in
       { st with module_ = { st.module_ with undefined_modules } }
-      |> bind_awaited name (with_unknown_names ~found awaited)
+      |> bind_awaited name
+           (Option.fold ~none:awaited
+              ~some:(fun found -> with_unknown_names ~found awaited)
+              found)
 
 (* Whether two readings of the file, or of the body of a functor, found one module
    for a definition of what is [declared], with the same modules in it. *)
@@ -1130,7 +1139,7 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
   in
   let leave_wrong diagnostics =
     List.fold
-      ~init:(leave_undefined name awaited ~found:entry st)
+      ~init:(leave_undefined name awaited ~found:(Some entry) st)
       (Fun.flip report) diagnostics
   in
   match (known_to_be_wrong, awaited.declared_as, entry, at) with
@@ -1467,7 +1476,7 @@ let definitions_owed st =
     Names.fold
       (fun name awaited st ->
         report (module_not_defined name) st
-        |> leave_undefined name awaited ~found:Unknown)
+        |> leave_undefined name awaited ~found:None)
       st.awaited_modules st
   in
   Names.fold

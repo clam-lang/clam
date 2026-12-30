@@ -1,0 +1,37 @@
+error: missing definition of `undefined`, a module that the module's interface declares
+    = in main.clm
+error: cannot find `missing.clmi` or `missing.clm`
+    ┌─ main.clm:4:12
+  4 │  module s = #include "missing";
+    │             ^^^^^^^^^^^^^^^^^^ module not found
+error: cannot find module `nowhere` in this scope
+    ┌─ main.clm:7:16
+  7 │  module holds = nowhere;
+    │                 ^^^^^^^ not found in this scope
+error: this function takes 0 arguments but 1 argument was supplied
+    ┌─ main.clm:26:5
+ 26 │      s::make(1);
+    │      ^^^^^^^^^^ expected 0, found 1
+    = note: the function has type `_*()`
+error: this function takes 0 arguments but 1 argument was supplied
+    ┌─ main.clm:27:5
+ 27 │      local::make(2);
+    │      ^^^^^^^^^^^^^^ expected 0, found 1
+    = note: the function has type `_*()`
+error: this function takes 0 arguments but 1 argument was supplied
+    ┌─ main.clm:28:5
+ 28 │      holds::inner::make(3);
+    │      ^^^^^^^^^^^^^^^^^^^^^ expected 0, found 1
+    = note: the function has type `_*()`
+error: cannot find `extra` in module `shape`
+    ┌─ main.clm:29:12
+ 29 │      shape::extra();
+    │             ^^^^^ not found in `shape`
+error: cannot find `extra` in module `undefined`
+    ┌─ main.clm:30:16
+ 30 │      undefined::extra();
+    │                 ^^^^^ not found in `undefined`
+error: cannot find `not_declared` in this scope
+    ┌─ main.clm:31:12
+ 31 │      return not_declared;
+    │             ^^^^^^^^^^^^ not found in this scope

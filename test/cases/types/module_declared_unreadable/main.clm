@@ -1,0 +1,32 @@
+// Nobody knows what is in `missing`, so any name that `s` is said to have can be
+// right.
+module shape = #include "shape";
+module s = #include "missing";
+module local = s;
+module wide = s;
+module holds = nowhere;
+
+using s::extra;
+
+int unknown(s::Extra* p) {
+    s::inside::f();
+    holds::inner::extra();
+    return s::extra()
+        + again::extra()
+        + local::extra()
+        + wide::other()
+        + extra();
+}
+
+module from_module : s::Type = shape;
+
+// What the interface says of `s` is known, and so is what `shape` has. Nothing
+// but the interface says what `undefined` is.
+int known() {
+    s::make(1);
+    local::make(2);
+    holds::inner::make(3);
+    shape::extra();
+    undefined::extra();
+    return not_declared;
+}

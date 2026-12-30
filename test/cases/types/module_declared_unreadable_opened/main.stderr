@@ -1,0 +1,8 @@
+error: cannot find `missing.clmi` or `missing.clm`
+    ┌─ main.clm:3:12
+  3 │  module s = #include "missing";
+    │             ^^^^^^^^^^^^^^^^^^ module not found
+error: mismatched types
+    ┌─ main.clm:13:18
+ 13 │      int* wrong = 1.5;
+    │                   ^^^ expected `int*`, found `double`
