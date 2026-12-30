@@ -1,0 +1,6 @@
+error: functor `f` is applied in its own body
+    ┌─ main.clm:2:12
+  2 │  module f = other::g;
+    │             ^^^^^^^^ this leads back to `main::f`
+    = note: `other::g` applies `main::f`
+    = note: a functor cannot be applied in its own body, also not through others

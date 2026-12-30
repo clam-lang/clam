@@ -31,6 +31,7 @@ let empty id =
     around = None;
     alias_of = None;
     written = Offsets.empty;
+    defined_by_others = Functor_map.empty;
   }
 
 let id m = m.id
@@ -294,33 +295,25 @@ let pairs_of_application functor_ contents result =
       | Instance { names = Of_parameter; _ } -> false
       | Instance { names = Own; _ } | Of_file | Written_in _ -> true)
 
-let applied_functor : written -> application option = function
-  | Applied_functor { arguments; contents; around; result; at } -> (
-      match result.bodies with
-      | Instance { applied = Some { application = application_id; _ }; _ } ->
-          let pairs, named_parameters =
-            pairs_of_application application_id.functor_ contents result
-          in
-          Some
-            {
-              application_id;
-              arguments;
-              around;
-              result;
-              pairs;
-              named_parameters;
-              at;
-            }
-      | Instance { applied = None; _ } | Of_file | Written_in _ ->
-          failwith "an application whose result is of none")
-  | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
-  | Parameter _ | Functor_header _ ->
-      None
-
 let made_by_application m =
   match m.bodies with
   | Instance { applied = Some { application; _ }; _ } -> Some application
   | Instance { applied = None; _ } | Of_file | Written_in _ -> None
+
+let application ~contents ~around ~arguments ~result ~at =
+  match made_by_application result with
+  | Some application_id ->
+      let pairs, named_parameters =
+        pairs_of_application application_id.functor_ contents result
+      in
+      { application_id; arguments; around; result; pairs; named_parameters; at }
+  | None -> failwith "an application whose result is of none"
+
+let applied_functor : written -> application option = function
+  | Applied_functor application -> Some application
+  | Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _ | Defined _
+  | Parameter _ | Functor_header _ ->
+      None
 
 let written_application node m =
   written_at (span node) m
@@ -329,6 +322,10 @@ let written_application node m =
 let applications m =
   Offsets.bindings m.written
   |> List.filter_map (fun (_, written) -> applied_functor written)
+
+let defined_by_others m =
+  Functor_map.bindings m.defined_by_others
+  |> List.map (fun (_, defined) -> defined)
 
 let applications_around ({ around; _ } : application) =
   let rec from : around option -> application_around list = function

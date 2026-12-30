@@ -1,0 +1,2 @@
+module impl = #include "impl";
+module many = impl::many;

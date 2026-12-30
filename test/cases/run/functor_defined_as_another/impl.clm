@@ -1,0 +1,34 @@
+module sigs = #include "sigs";
+module counter = #include "counter";
+
+module max(e : sigs::Ord) {
+    module calls = counter::counter(e);
+    type Key = e::Key;
+    type Pair = struct { Key* first; Key* second; };
+    type Seen = struct { int times; };
+
+    int count = 0;
+    Seen current = { 0 };
+
+    Key max(Key a, Key b) {
+        count = calls::bump();
+        current.times = count;
+        return e::compare(a, b) > 0 ? a : b;
+    }
+
+    Key max_of(Pair* pair) { return max(*pair.first, *pair.second); }
+
+    int uses() { return count; }
+
+    Seen* seen() { return &current; }
+
+    int only_here() { return 1; }
+}
+
+module nearest(e : sigs::Ord, near : e::Near, k : sigs::KeyOf<Key = e::Key>) {
+    type Key = k::Key;
+
+    e::Key nearest(e::Key to_, Key a, Key b) {
+        return near::distance(to_, a) < near::distance(to_, b) ? a : b;
+    }
+}

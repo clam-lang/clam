@@ -1,0 +1,23 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+
+    module type Near { int distance(Key a, Key b); }
+}
+
+module type KeyOf { type Key; }
+
+module type MaxOf {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    type Seen;
+    Key max(Key a, Key b);
+    Key max_of(Pair* pair);
+    int uses();
+    Seen* seen();
+}
+
+module type NearOf {
+    type Key;
+    Key nearest(Key to_, Key a, Key b);
+}

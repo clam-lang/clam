@@ -1,0 +1,57 @@
+module sigs = #include "sigs";
+
+module fine(e : sigs::Same) {
+    type Key = e::Key;
+    type Pair = struct { Key* first; Key* second; };
+
+    int size = 0;
+
+    Key* get(Pair* pair) { return pair.first; }
+}
+
+module none(e : sigs::Ord) {
+    type Key = e::Key;
+}
+
+module two(e : sigs::Ord, other : sigs::Ord) {
+    type Key = e::Key;
+}
+
+module any(e : sigs::Any) {
+    type Key = e::Key;
+    type Pair = struct { Key* first; Key* second; };
+
+    int size = 0;
+
+    Key* get(Pair* pair) { return pair.first; }
+}
+
+module pointers(e : sigs::Less) {
+    type Key = e::Key;
+    type Pair = struct { Key* first; Key* second; };
+
+    int size = 0;
+
+    Key* get(Pair* pair) { return pair.first; }
+}
+
+module kinds(e : sigs::Ord) {
+    type Key = e::Key;
+    type Pair = struct { Key* first; Key* second; };
+    type size = int;
+
+    Key* get(Pair* pair) { return pair.first; }
+}
+
+module types(e : sigs::Ord) {
+    type Key = e::Key*;
+    type Pair = struct { Key* first; Key* other; };
+
+    long size = 0;
+
+    Key* get(Pair* pair) { return pair.first; }
+}
+
+module with_key(e : sigs::Any, k : sigs::KeyOf<Key = e::Key>) {
+    type First = e::Key;
+}

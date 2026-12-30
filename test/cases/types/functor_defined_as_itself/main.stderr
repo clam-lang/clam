@@ -1,0 +1,8 @@
+error: functor `itself` is defined as itself
+    ┌─ main.clm:2:17
+  2 │  module itself = other::main::itself;
+    │                  ^^^^^^^^^^^^^^^^^^^ leads back to the functor being defined
+error: functor `g` is defined as itself
+    ┌─ main.clm:4:12
+  4 │  module g = other::main::f;
+    │             ^^^^^^^^^^^^^^ leads back to the functor being defined

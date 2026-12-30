@@ -1,0 +1,17 @@
+module impl = #include "impl";
+module int_ord = #include "int_ord";
+module a_module = impl;
+module missing = impl::none;
+module two = impl::two;
+module less = impl::any;
+module other_parameter = impl::pointers;
+module kinds = impl::kinds;
+module types = impl::types;
+module fine = impl::fine;
+module unknown = impl::no_such_functor;
+module with_key = impl::with_key;
+module applied = impl::fine(int_ord);
+
+module a = fine(int_ord);
+module b = less(int_ord);
+module c = types(int_ord);

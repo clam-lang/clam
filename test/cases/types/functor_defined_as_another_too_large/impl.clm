@@ -1,0 +1,8 @@
+module sigs = #include "sigs";
+
+module many(elem : sigs::Any) {
+    int none() {
+        elem::Key[2000000000]*? all = nullptr;
+        return all == nullptr ? 0 : 1;
+    }
+}

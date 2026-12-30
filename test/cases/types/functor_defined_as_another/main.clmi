@@ -1,0 +1,16 @@
+module sigs = #include "sigs";
+
+module a_module(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module missing(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module two(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module less(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module other_parameter(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module kinds(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module types(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module fine(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module unknown(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module applied(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module not_there(elem : sigs::Ord) : sigs::Holds<Key = elem::Key>;
+module with_key(elem : sigs::Any, key : sigs::KeyOf) : sigs::PairOf<
+    First = elem::Key
+>;

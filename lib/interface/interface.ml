@@ -860,7 +860,7 @@ type defined_functor = {
 
 type written_application = {
   application : Modules.application;
-  in_body_of : Symbol.Application.functor_ option;
+  applied_by : Symbol.Application.user option;
   elaborate : Elaborate.t;
 }
 
@@ -1019,6 +1019,20 @@ let elaborate_inside types names elaborate owner =
   Elaborate.inside elaborate owner ~name:(named types names)
     ~tag:(tagged types names) ~declare:(enumerator types names)
 
+(* `module max = impl::max;` for a functor of the interface: what it declares is
+   compared with what `impl::max` makes of its parameters. *)
+let defined_by_another elaborate
+    ({ functor_id; definition; application } : Modules.defined_by_another) =
+  let instance =
+    instance_of_application application.pairs elaborate application
+  in
+  let applied_by = Some (Symbol.Application.Definition_of functor_id) in
+  [
+    Instantiated { instance; bindings = [] };
+    Applied { application; applied_by; elaborate };
+    Defined_functor { functor_ = { functor_id; definition }; inherited = None };
+  ]
+
 (* The parts of a file, in the order they are written, but each before what it
    has inside:
 
@@ -1037,7 +1051,7 @@ let elaborate_inside types names elaborate owner =
 
    A type in one scope can need one of another, so all the definitions are in
    the one map of [types]. Which names a scope sees is in its [elaborate]. *)
-let rec parts ?in_body_of (types : types) names elaborate decls =
+let rec parts ?applied_by (types : types) names elaborate decls =
   let of_module_type =
     Option.fold ~none:[] ~some:(parts_of_module_type types names elaborate)
   in
@@ -1053,7 +1067,7 @@ let rec parts ?in_body_of (types : types) names elaborate decls =
         | Some functor_ -> in_functor types elaborate decl functor_
         | None ->
             of_module_type module_type
-            @ applied ?in_body_of types elaborate decl
+            @ applied ?applied_by types elaborate decl
             @ ascribed types elaborate decl)
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
     | Decl_macro _ | Decl_attr _ | Decl_error _ ->
@@ -1095,7 +1109,7 @@ and ascribed types elaborate decl =
       ]
   | None -> []
 
-and applied ?in_body_of types elaborate decl =
+and applied ?applied_by types elaborate decl =
   let application =
     match Module_decl.form decl with
     | Some (Module_bound (Me_apply node)) ->
@@ -1113,7 +1127,7 @@ and applied ?in_body_of types elaborate decl =
       let instance = instance_of_application pairs elaborate application in
       [
         Instantiated { instance; bindings = [] };
-        Applied { application; in_body_of; elaborate };
+        Applied { application; applied_by; elaborate };
       ]
 
 and in_functor types elaborate decl
@@ -1138,7 +1152,7 @@ and in_functor types elaborate decl
                  (Parameter [])))
   in
   let of_body ({ names; decls } : Modules.functor_body) =
-    parts ~in_body_of:functor_id types names
+    parts ~applied_by:(Symbol.Application.Body_of functor_id) types names
       (elaborate_inside types names elaborate owner)
       decls
   in
@@ -1537,11 +1551,16 @@ let applied types known ~incomplete ~symbol_of
     {
       application =
         { application_id; result; pairs; at; arguments; _ } as application;
-      in_body_of;
+      applied_by;
       elaborate;
     } : application =
   let known = with_types_around types known elaborate application in
   check_static_arguments types known ~symbol_of application;
+  let compared_with : Mismatch.compared_with =
+    match applied_by with
+    | Some (Definition_of _) -> Parameter
+    | Some (Body_of _) | None -> Implementation
+  in
   match Modules.instance_id result with
   | None -> failwith "an application that makes no instance"
   | Some instance_id ->
@@ -1550,14 +1569,13 @@ let applied types known ~incomplete ~symbol_of
         application_id;
         owner = Modules.owner result;
         at;
-        in_body_of;
+        applied_by;
         functor_in =
           (match Modules.applications_around application with
           | { made; _ } :: _ -> Some made
           | [] -> None);
         arguments =
-          check_arguments types known ~incomplete ~compared_with:Implementation
-            arguments;
+          check_arguments types known ~incomplete ~compared_with arguments;
         argument_of = argument_of_parameters arguments;
         made = made_values pairs;
         abstract_types = abstract_types types pairs;
@@ -1662,6 +1680,9 @@ let as_declared (types : types) declared (names : Matching.names) :
   in
   { type_of; value }
 
+(* The definition of a functor as another one is as if its body applied that. *)
+let in_body_of = Option.map Symbol.Application.functor_of_user
+
 (* Each application in the files that are included, as this file knows its
    arguments, for the functors that the file defines. There can be thousands, so
    without one they are not gone through. *)
@@ -1671,26 +1692,26 @@ let applications_in ({ realized; _ } : t) ~defined_as = function
       Symbol.Instance_id.Map.bindings realized.applications
       |> List.map
            (fun
-             (_, ({ application_id; in_body_of; _ } as written : application))
+             (_, ({ application_id; applied_by; _ } as written : application))
              :
              Defined_functors.application
            ->
              {
                application_id =
                  Defined_modules.application defined_as application_id;
-               in_body_of;
+               in_body_of = in_body_of applied_by;
                arguments = Of_another_file written;
              })
 
 let application_here ~defined_as
     {
       application = ({ application_id; arguments; _ } : Modules.application);
-      in_body_of;
+      applied_by;
       _;
     } : Defined_functors.application =
   {
     application_id = Defined_modules.application defined_as application_id;
-    in_body_of;
+    in_body_of = in_body_of applied_by;
     arguments = Of_this_file (List.concat_map paired_argument arguments);
   }
 
@@ -1766,7 +1787,12 @@ let read target module_ origin ~interface ~included ~constant file =
       ~name:(named types module_) ~tag:(tagged types module_)
       ~declare:(enumerator types module_)
   in
-  let parts = parts types module_ elaborate decls in
+  let parts =
+    parts types module_ elaborate decls
+    @ List.concat_map
+        (defined_by_another elaborate)
+        (Modules.defined_by_others module_)
+  in
   let scopes =
     List.filter_map
       (function
@@ -2007,7 +2033,7 @@ let read target module_ origin ~interface ~included ~constant file =
   let externs = List.concat_map (fun st -> List.rev st.externs) states in
   let at_top =
     List.filter
-      (fun ({ in_body_of; _ } : application) -> Option.is_none in_body_of)
+      (fun ({ applied_by; _ } : application) -> Option.is_none applied_by)
       applied
   in
   ( { own; included; applications = at_top; externs },

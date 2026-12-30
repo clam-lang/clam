@@ -1,0 +1,18 @@
+module sigs = #include "sigs";
+
+module set(e : sigs::Ord) {
+    type Key = e::Key;
+    type Set = struct { int count; };
+    Set the_only = { 0 };
+    int calls = 0;
+
+    Set* only() { return &the_only; }
+
+    int add(Set* set, Key key) {
+        calls += 1;
+        set.count += e::compare(key, key) + 10;
+        return set.count + 1000 * calls;
+    }
+
+    int more() { return calls; }
+}

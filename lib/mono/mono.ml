@@ -10,7 +10,7 @@ type error = Lookup.error =
   | Not_available of Symbol.Module_id.t
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
-      circle : Symbol.Application.functor_ list;
+      circle : Symbol.Application.step list;
     }
 
 (* Say [main] has
@@ -48,7 +48,7 @@ let core lookup (core : Core.t) =
 type made = {
   written : Symbol.Instance_id.t;
   application_id : Symbol.Application.t;
-  applied_in : Symbol.Application.functor_ list;
+  applied_by : Symbol.Application.user list;
   instance : Instance.t;
 }
 
@@ -61,7 +61,7 @@ type monomorphised = {
 type waiting = {
   written : Symbol.Instance_id.t;
   module_ : Lookup.made_module;
-  applied_in : Symbol.Application.functor_ list;
+  applied_by : Symbol.Application.user list;
 }
 
 (* Makes the code of [waiting], and of each application in the body of a functor
@@ -80,15 +80,19 @@ type waiting = {
      a::again, b                                   a, a::keys
 
    This ends, as [Lookup.check_functors_end] has seen that no functor leads back to
-   itself. If that is wrong, a functor is in its own [applied_in] here. *)
+   itself. If that is wrong, a functor is in its own [applied_by] here. *)
 let rec make_all lookup ~body_of made = function
   | [] -> List.rev made
-  | { written; module_; applied_in } :: waiting ->
+  | { written; module_; applied_by } :: waiting ->
       let ({ functor_; _ } as application_id : Symbol.Application.t) =
         module_.application.application_id
       in
-      if List.exists (Symbol.Application.equal_functors functor_) applied_in
-      then failwith "a functor that is applied in its own body";
+      let is_it user =
+        Symbol.Application.functor_of_user user
+        |> Symbol.Application.equal_functors functor_
+      in
+      if List.exists is_it applied_by then
+        failwith "a functor that is applied in its own body";
       let body =
         match body_of functor_ with
         | Some body -> body
@@ -98,10 +102,15 @@ let rec make_all lookup ~body_of made = function
       let inside =
         Lookup.modules_in_body lookup module_
         |> List.map (fun module_ ->
-            { written; module_; applied_in = functor_ :: applied_in })
+            {
+              written;
+              module_;
+              applied_by =
+                Option.to_list module_.application.applied_by @ applied_by;
+            })
       in
       make_all lookup ~body_of
-        ({ written; application_id; applied_in; instance } :: made)
+        ({ written; application_id; applied_by; instance } :: made)
         (inside @ waiting)
 
 (* The names of [own] are followed first, so that a module which is defined as
@@ -120,7 +129,7 @@ let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
             {
               written;
               module_ = Lookup.made_module lookup written;
-              applied_in = [];
+              applied_by = [];
             })
         |> make_all lookup ~body_of [];
       known_abstract_types =

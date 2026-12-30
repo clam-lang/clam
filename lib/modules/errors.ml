@@ -323,9 +323,13 @@ let module_type_not_the_same ~asked_by name difference span =
   in
   not_the_same ~notes:[ note ] ~asked_by ~what:"module type" name span
 
-let defined_as_itself name span =
-  Diagnostic.error span ~label:"leads back to the module being defined"
-    (Format.asprintf "module `%s` is defined as itself" name)
+let is_defined_as_itself ~what name span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "leads back to the %s being defined" what)
+    (Format.asprintf "%s `%s` is defined as itself" what name)
+
+let defined_as_itself = is_defined_as_itself ~what:"module"
+let functor_defined_as_itself = is_defined_as_itself ~what:"functor"
 
 let functor_not_applied name span =
   Diagnostic.error span ~label:"functor, not a module"

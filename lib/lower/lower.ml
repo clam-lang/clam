@@ -150,7 +150,7 @@ let application values
        argument_of;
        made;
        abstract_types;
-       in_body_of;
+       applied_by;
        functor_in;
        instance_id = _;
        at = _;
@@ -159,7 +159,7 @@ let application values
   {
     application_id;
     owner;
-    in_body_of;
+    applied_by;
     functor_in;
     arguments = real_names values arguments;
     argument_of;

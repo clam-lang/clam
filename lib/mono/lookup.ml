@@ -12,7 +12,7 @@ type error =
   | Not_available of Module_id.t
   | Applied_in_own_body of {
       at : Instance_id.t;
-      circle : Symbol.Application.functor_ list;
+      circle : Symbol.Application.step list;
     }
 
 exception Failed of error
@@ -66,8 +66,12 @@ let is_defined_by ({ application_id; _ } : Realized.application) symbol =
 
 (* Whether the body of [functor_] has the application, and not that of a functor in
    there. *)
-let is_in_body_of functor_ ({ in_body_of; _ } : Realized.application) =
-  Option.exists (Symbol.Application.equal_functors functor_) in_body_of
+let is_in_body_of functor_ ({ applied_by; _ } : Realized.application) =
+  Option.exists
+    (fun user ->
+      Symbol.Application.functor_of_user user
+      |> Symbol.Application.equal_functors functor_)
+    applied_by
 
 (* The next step from something of [module_id], or [None] at the end. Every part
    of a module that was given a module type stands for something, which its
@@ -109,8 +113,11 @@ and ask t module_id =
 and index_applications t applications =
   Instance_id.Map.iter
     (fun instance_id (written : Realized.application) ->
-      Nested_applications.add t.applications ~in_body_of:written.in_body_of
-        written.application_id written;
+      let in_body_of =
+        Option.map Symbol.Application.functor_of_user written.applied_by
+      in
+      Nested_applications.add t.applications ~in_body_of written.application_id
+        written;
       let application =
         { application = written; shown = lazy (shown t written) }
       in
@@ -122,7 +129,7 @@ and index_applications t applications =
       Option.fold ~none:[]
         ~some:(fun functor_ ->
           functor_ :: Symbol.Application.functors_around functor_)
-        written.in_body_of
+        in_body_of
       |> List.iter (fun functor_ ->
           t.in_bodies <-
             Functors.update functor_
@@ -584,7 +591,7 @@ let application_inside t outer (inner : Realized.application) :
     application_id;
     owner =
       Symbol.Owner.in_application inner.owner ~made:outer.application.owner;
-    in_body_of = None;
+    applied_by = inner.applied_by;
     functor_in = None;
     arguments =
       {
@@ -611,8 +618,9 @@ let rec made_module ?inside t instance_id =
       let ({ application; _ } : application) =
         application_of_module t instance_id
       in
-      match (application.in_body_of, inside) with
-      | Some functor_, Some inside ->
+      match (application.applied_by, inside) with
+      | Some user, Some inside ->
+          let functor_ = Symbol.Application.functor_of_user user in
           module_in_body t (made_by functor_ inside) instance_id
       | None, _ ->
           remembered t instance_id (fun () ->
@@ -660,8 +668,8 @@ let modules_in_body t ({ application; _ } as outer) =
 
 type visited = In_progress | Finished
 
-(* Goes through the functors depth first. [path] is the way to [functor_], the
-   last one first. If it has [functor_] in it already, that is a circle:
+(* Goes through the functors depth first. [path] is the steps to [functor_], the
+   last one first. If one of them starts at [functor_], that is a circle:
 
      f   ---->   two::g   ---->   one::f
 
@@ -669,30 +677,46 @@ type visited = In_progress | Finished
 let check_functors_end t module_id =
   let is_own id = Module_id.equal module_id id in
   let visited = ref Functors.empty in
+  let functor_of = Symbol.Application.functor_of_user in
   let rec visit ?at path (functor_ : Symbol.Application.functor_) =
     match (Functors.find_opt functor_ !visited, at) with
     | Some Finished, _ -> ()
     | Some In_progress, None -> failwith "a functor that nothing applies"
     | Some In_progress, Some at ->
-        let is_other =
-          Fun.negate (Symbol.Application.equal_functors functor_)
+        let rec back_to_functor = function
+          | [] -> failwith "a functor in progress that is not on the way"
+          | ({ user; _ } as step : Symbol.Application.step) :: before ->
+              if Symbol.Application.equal_functors functor_ (functor_of user)
+              then [ step ]
+              else step :: back_to_functor before
         in
-        let circle =
-          (functor_ :: List.take_while is_other path) @ [ functor_ ]
-        in
-        raise (Failed (Applied_in_own_body { at; circle = List.rev circle }))
+        let circle = List.rev (back_to_functor path) in
+        raise (Failed (Applied_in_own_body { at; circle }))
     | None, _ ->
         visited := Functors.add functor_ In_progress !visited;
         applications_anywhere_in t functor_
-        |> List.iter (follow ?at (functor_ :: path));
+        |> List.iter (fun ((_, { Realized.applied_by; _ }) as inner) ->
+            let user : Symbol.Application.user =
+              match applied_by with
+              | Some (Definition_of _) -> Definition_of functor_
+              | Some (Body_of _) -> Body_of functor_
+              | None -> failwith "an application in a body that is in none"
+            in
+            follow ?at ~from:(user, path) inner);
         visited := Functors.add functor_ Finished !visited
-  and follow ?at path (instance, { Realized.application_id; _ }) =
+  and follow ?at ?from (instance, { Realized.application_id; _ }) =
     let at =
       match at with
       | Some at when not (is_own (Instance_id.module_id instance)) -> at
       | Some _ | None -> instance
     in
-    visit ~at path application_id.functor_
+    let applies = application_id.functor_ in
+    let path =
+      match from with
+      | Some (user, before) -> { Symbol.Application.user; applies } :: before
+      | None -> []
+    in
+    visit ~at path applies
   in
   Functors.iter
     (fun functor_ _ ->
@@ -703,5 +727,5 @@ let check_functors_end t module_id =
   Instance_id.Map.iter
     (fun instance (application : Realized.application) ->
       if is_own (Instance_id.module_id instance) then
-        follow [] (instance, application))
+        follow (instance, application))
     t.known.applications

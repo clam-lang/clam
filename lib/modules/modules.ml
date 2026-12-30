@@ -10,7 +10,6 @@ open Path_lookup
 module Module_id = Symbol.Module_id
 module Instance_id = Symbol.Instance_id
 module Body_id = Symbol.Body_id
-module Functor_map = Symbol.Application.Functor_map
 
 let abstract_type_in_module = Errors.abstract_type_in_module
 
@@ -534,6 +533,14 @@ let write_down_at ({ start; _ } : Source.Span.t) written st =
   let written = Offsets.add start written module_.written in
   { st with module_ = { module_ with written } }
 
+let add_defined_by_another ({ functor_id; _ } as defined : defined_by_another)
+    st =
+  let ({ defined_by_others; _ } as module_) = st.module_ in
+  let defined_by_others =
+    Functor_map.add functor_id defined defined_by_others
+  in
+  { st with module_ = { module_ with defined_by_others } }
+
 let write_down node written st =
   match span node with None -> st | Some span -> write_down_at span written st
 
@@ -703,23 +710,21 @@ let matched_arguments ~around takes paths st =
   in
   List.combine takes paths |> List.fold ~init:(Some [], st) match_one
 
-(* `cell(int_ord)`, once each argument is what its parameter asks for. *)
-let make_application ~at ~name { functor_; makes = contents; takes = _; around }
-    arguments st =
+(* `cell(int_ord)`, once each argument is what its parameter asks for. [owner] is
+   what the names in the result belong to. *)
+let make_application ~at ~owner
+    { functor_; makes = contents; takes = _; around } arguments st =
   let application : Symbol.Application.t =
     let argument ({ given; _ } : argument) = Argument.of_module given in
     { functor_; arguments = List.map argument arguments }
   in
   let { id; next_index; _ } = st.module_ in
-  let owner = Symbol.Owner.inside st.owner name in
   let ({ instance = result; next_index } : Instance.made) =
     Instance.apply contents ~around ~arguments ~application ~id ~owner
       ~next_index
   in
-  ( Known (Plain result),
-    { st with module_ = { st.module_ with next_index } }
-    |> write_down_at at
-         (Applied_functor { arguments; contents; around; result; at }) )
+  ( Module_contents.application ~contents ~around ~arguments ~result ~at,
+    { st with module_ = { st.module_ with next_index } } )
 
 let apply_functor node ~at ~name ({ takes; functor_; around; _ } as applicable)
     st =
@@ -732,7 +737,13 @@ let apply_functor node ~at ~name ({ takes; functor_; around; _ } as applicable)
       report (wrong_number_of_arguments functor_.name at ~wanted ~found) st )
   else
     match matched_arguments ~around takes paths st with
-    | Some arguments, st -> make_application ~at ~name applicable arguments st
+    | Some arguments, st ->
+        let owner = Symbol.Owner.inside st.owner name in
+        let application, st =
+          make_application ~at ~owner applicable arguments st
+        in
+        ( Known (Plain application.result),
+          write_down_at at (Applied_functor application) st )
     | None, st -> (Unknown, st)
 
 (* The functor whose body this is, or one around that, if [path] is a name for it,
@@ -1263,6 +1274,155 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
               |> compare_again comparison
           | unmatched -> leave_wrong unmatched))
 
+type compared_parameters = {
+  arguments : argument list;
+      (** the parameters that are right, as far as names can say. The [given] of
+          each is that of the interface. *)
+  has_mismatch : bool;  (** which has been reported *)
+}
+(** The parameters of a functor that the interface declares, each with the one
+    there. *)
+
+(* Compares the parameter [taken] of a definition, whose name is [name], with
+   [declared] in the interface. The ones before it can be named in both:
+
+     coll.clmi   module set(ord : Ord, hash : HashOf<Key = ord::Key>) : S;
+     coll.clm    module set(o : Any, h : HashOf<Key = o::Key>) { ... }
+
+   The `ord` of the interface is an argument that is right for `o`. [around] is
+   the application around the functor, if that is in a module that one makes. *)
+let compare_parameter ?around ~name ~at ~declared ~taken
+    { arguments; has_mismatch } st =
+  let definitions =
+    with_modules_around around st.definitions |> with_arguments arguments
+  in
+  match Name_matching.asked_for_more ~definitions ~asked:taken ~declared with
+  | Some difference ->
+      ( { arguments; has_mismatch = true },
+        report (parameter_asks_for_more name difference at) st )
+  | None ->
+      let comparison =
+        {
+          module_type = taken;
+          implementation = declared;
+          at;
+          asked_by = Interface;
+          defines = None;
+          before = arguments;
+          around;
+        }
+      in
+      let argument = { parameter = taken; given = declared; at } in
+      ( { arguments = arguments @ [ argument ]; has_mismatch },
+        compare_again comparison st )
+
+(* [declared] are the parameters in the interface, and [taken] what the [params]
+   of the definition are. *)
+let compare_parameters ~name ~span params ~declared ~taken st =
+  let wanted = List.length declared and found = List.length params in
+  if wanted = found then
+    List.combine declared taken
+    |> List.combine params
+    |> List.fold
+         ~init:({ arguments = []; has_mismatch = false }, st)
+         (fun (compared, st) (param, (declared, taken)) ->
+           match
+             ( declared,
+               taken,
+               declared_name (Functor_param.name param),
+               Functor_param.module_type param
+               |> Option.and_then module_type_span )
+           with
+           | ( Module_of { result = declared; _ },
+               Module_of { result = taken; _ },
+               Some (name, _),
+               Some at ) ->
+               compare_parameter ~name ~at ~declared ~taken compared st
+           | _ -> ({ compared with has_mismatch = true }, st))
+  else
+    ( { arguments = []; has_mismatch = true },
+      (* The parser has reported a functor with no parameters. *)
+      if found = 0 then st
+      else
+        report (wrong_number_of_parameters name span ~declared:wanted ~found) st
+    )
+
+let owner_in_body functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
+
+(* Whether [functor_] is defined as [declared], also through others:
+
+     lib.clmi    module f(e : Any) : Any;
+                 module g(e : Any) : Any;
+     lib.clm     module f = a::lib::g;       where `a` includes `lib`
+                 module g = a::lib::f; *)
+let is_defined_as defined_by_others ~declared functor_ =
+  let rec follow functor_ =
+    Symbol.Application.equal_functors functor_ declared
+    || Functor_map.find_opt functor_ defined_by_others
+       |> Option.exists
+            (fun
+              ({ application = { application_id; _ }; _ } : defined_by_another)
+            -> follow application_id.functor_)
+  in
+  follow functor_
+
+let parameter_name module_ =
+  match Module_contents.owner module_ with
+  | Parameter path -> String.concat "::" path
+  | File | Module _ | Module_type | Functor _ | Application _ ->
+      failwith "a parameter that is not one"
+
+(* Compares the parameters of the functor [found] with those of [declared], which
+   it defines. *)
+let compare_parameters_of ~name ~(declared : applicable) ~(found : applicable)
+    ~at st =
+  let wanted = List.length declared.takes and given = List.length found.takes in
+  if wanted <> given then
+    ( { arguments = []; has_mismatch = true },
+      report
+        (wrong_number_of_parameters name at ~declared:wanted ~found:given)
+        st )
+  else
+    List.combine declared.takes found.takes
+    |> List.fold
+         ~init:({ arguments = []; has_mismatch = false }, st)
+         (fun (compared, st) -> function
+           | Module_of { result = declared; _ }, Module_of { result = taken; _ }
+             ->
+               compare_parameter ?around:found.around
+                 ~name:(parameter_name taken) ~at ~declared ~taken compared st
+           | Reported, _ | _, Reported ->
+               ({ compared with has_mismatch = true }, st))
+
+(* Defines the functor [declared] of the interface as [found], as if it had a body
+   that applies [found] to its parameters. It gives false if something is wrong
+   with that, which has been reported. *)
+let define_by_another ~name ~(declared : applicable) ~(found : applicable) ~at
+    st =
+  if
+    is_defined_as st.module_.defined_by_others ~declared:declared.functor_
+      found.functor_
+  then (false, report (functor_defined_as_itself name at) st)
+  else
+    match compare_parameters_of ~name ~declared ~found ~at st with
+    | { has_mismatch = true; _ }, st -> (false, st)
+    | { arguments; has_mismatch = false }, st -> (
+        let owner = owner_in_body declared.functor_ in
+        let application, st = make_application ~at ~owner found arguments st in
+        let { result = shown; _ } : application = application in
+        match
+          has_all_of declared.makes ~asked_by:Interface ~before:[] ~at shown st
+        with
+        | false, st -> (false, st)
+        | true, st ->
+            let definition =
+              { arguments = []; declared = declared.makes; shown; at }
+            in
+            ( true,
+              add_defined_by_another
+                { functor_id = declared.functor_; definition; application }
+                st ))
+
 (* Takes [entry], what the file declares for a functor of the interface. A functor
    with a body has been compared with that. From here on, the name and its aliases
    in the interface are what is defined here:
@@ -1271,18 +1431,33 @@ let define_module ({ name; awaited; span = _ } as definition) ~at entry st =
                  module pick = cell;
      coll.clm    module cell(elem : Ord) { ... }     `cell` and `pick` can be
                                                      applied *)
-let define_functor { name; span; awaited } decl entry st =
+let define_functor { name; span; awaited } ~declared decl entry st =
   let leave_undefined = leave_undefined name awaited ~found:None in
+  let bind st =
+    let aliases = Names.map (fun _ -> entry) awaited.aliases in
+    bind_awaited name { declared_as = entry; aliases } st
+  in
   match (entry, Module_decl.form decl) with
-  | _, Some (Functor_with_body _) ->
-      let aliases = Names.map (fun _ -> entry) awaited.aliases in
-      bind_awaited name { declared_as = entry; aliases } st
+  | _, Some (Functor_with_body _) -> bind st
   | Known (Plain _), _ ->
       report (defined_as_module name span) st |> leave_undefined
-  | Known (Functor _), _ ->
-      not_implemented_node decl
-        "another functor as the definition of one in the interface is" st
-      |> leave_undefined
+  | Known (Functor found), form -> (
+      let at =
+        match form with
+        | Some (Module_bound expr) -> module_expr_span expr
+        | Some
+            ( Module_with_body _ | Functor_with_body _ | Functor_declared _
+            | Module_declared )
+        | None ->
+            None
+      in
+      match
+        define_by_another ~name ~declared ~found
+          ~at:(Option.value at ~default:span)
+          st
+      with
+      | true, st -> bind st
+      | false, st -> leave_undefined st)
   | (Unknown | Not_implemented _), _ -> leave_undefined st
 
 let write_down_definition { module_type; implementation; at; defines; _ } st =
@@ -1602,7 +1777,8 @@ let add_or_define_module decl entry st =
         }
       in
       match awaited.declared_as with
-      | Known (Functor _) -> define_functor definition decl entry st
+      | Known (Functor declared) ->
+          define_functor definition ~declared decl entry st
       | Known (Plain _) | Unknown | Not_implemented _ ->
           define_awaited_module definition decl entry st)
   | None ->
@@ -1647,21 +1823,22 @@ type functor_contents = {
                     it back with [within] *)
 
 let inside span st =
-  let { id; next_index; written; _ } = st.module_ in
+  let { id; next_index; written; defined_by_others; _ } = st.module_ in
   {
     (empty id) with
     first_index = next_index;
     next_index;
     written;
+    defined_by_others;
     bodies = Written_in { origin = st.origin; span; inherited = None };
     around = Some st.module_;
   }
 
 let after inner st =
-  let { next_index; written; _ } = inner.module_ in
+  let { next_index; written; defined_by_others; _ } = inner.module_ in
   {
     st with
-    module_ = { st.module_ with next_index; written };
+    module_ = { st.module_ with next_index; written; defined_by_others };
     (* The comparisons are made again at the end of the file. *)
     definitions = inner.definitions;
     (* The names that they define are those of [inner], which has written that
@@ -1675,7 +1852,12 @@ let after inner st =
   }
 
 let contents inner =
-  { inner.module_ with around = None; written = Offsets.empty }
+  {
+    inner.module_ with
+    around = None;
+    written = Offsets.empty;
+    defined_by_others = Functor_map.empty;
+  }
 
 (* A function declared without a body is completed by its definition in
    whichever order the two come. *)
@@ -1855,77 +2037,6 @@ let without_undefined ?inherited body =
         modules = or_unknown modules body.modules;
       }
 
-type compared_parameters = {
-  arguments : argument list;
-      (** the parameters that are right, as far as names can say. The [given] of
-          each is that of the interface. *)
-  has_mismatch : bool;  (** which has been reported *)
-}
-(** The parameters of a functor that the interface declares, each with the one
-    there. *)
-
-(* Compares the parameter [param], which is [taken], with [declared] in the
-   interface. The ones before it can be named in both:
-
-     coll.clmi   module set(ord : Ord, hash : HashOf<Key = ord::Key>) : S;
-     coll.clm    module set(o : Any, h : HashOf<Key = o::Key>) { ... }
-
-   The `ord` of the interface is an argument that is right for `o`. *)
-let compare_parameter param ~declared ~taken (({ arguments; _ } as compared), st)
-    =
-  match
-    ( declared,
-      taken,
-      declared_name (Functor_param.name param),
-      Functor_param.module_type param |> Option.and_then module_type_span )
-  with
-  | ( Module_of { result = given; _ },
-      Module_of { result = parameter; _ },
-      Some (name, _),
-      Some at ) -> (
-      let definitions = with_arguments arguments st.definitions in
-      match
-        Name_matching.asked_for_more ~definitions ~asked:parameter
-          ~declared:given
-      with
-      | Some difference ->
-          ( { compared with has_mismatch = true },
-            report (parameter_asks_for_more name difference at) st )
-      | None ->
-          let comparison =
-            {
-              module_type = parameter;
-              implementation = given;
-              at;
-              asked_by = Interface;
-              defines = None;
-              before = arguments;
-              around = None;
-            }
-          in
-          let arguments = arguments @ [ { parameter; given; at } ] in
-          ({ compared with arguments }, compare_again comparison st))
-  | _ -> ({ compared with has_mismatch = true }, st)
-
-(* [declared] are the parameters in the interface, and [taken] what the [params]
-   of the definition are. *)
-let compare_parameters ~name ~span params ~declared ~taken st =
-  let wanted = List.length declared and found = List.length params in
-  if wanted = found then
-    List.combine declared taken
-    |> List.combine params
-    |> List.fold
-         ~init:({ arguments = []; has_mismatch = false }, st)
-         (fun compared (param, (declared, taken)) ->
-           compare_parameter param ~declared ~taken compared)
-  else
-    ( { arguments = []; has_mismatch = true },
-      (* The parser has reported a functor with no parameters. *)
-      if found = 0 then st
-      else
-        report (wrong_number_of_parameters name span ~declared:wanted ~found) st
-    )
-
 (* What the body inherits from the interface names the parameters of that. So each
    `elem` of the interface is an argument, and `e` is what it becomes. *)
 let as_parameters_of_definition =
@@ -1942,8 +2053,6 @@ let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
       Option.fold st.body_of ~none:Symbol.Application.File_top
         ~some:(fun functor_ -> Symbol.Application.Body_of functor_);
   }
-
-let owner_in_body functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
 
 (* Goes through the declarations of a file, a module type or the body of a functor
    twice:
@@ -2362,7 +2471,12 @@ let of_implementation id ~interface ~include_ file =
     start ~place:Implementation ~owner:File ~origin:Implementation
       ~first_named:(First_named.of_declarations decls)
       ~definitions:Name_matching.nothing_declared
-      { interface with used = nothing_used; written = Offsets.empty }
+      {
+        interface with
+        used = nothing_used;
+        written = Offsets.empty;
+        defined_by_others = Functor_map.empty;
+      }
     |> with_modules_of interface
   in
   read_until_right (fun wrong_definitions ->

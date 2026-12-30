@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module max(key : sigs::Ord) : sigs::MaxOf<Key = key::Key>;

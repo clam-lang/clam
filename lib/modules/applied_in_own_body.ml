@@ -30,30 +30,39 @@ let by_functor_inside ~name ~inside span =
              name);
       ]
 
-let through_others circle ~applied_in span =
+let through_others (circle : Symbol.Application.step list) ~applied_by span =
   let shown =
-    Option.fold applied_in ~none:[] ~some:(fun functor_ ->
+    Option.fold applied_by ~none:[] ~some:(fun user ->
+        let functor_ = Symbol.Application.functor_of_user user in
         functor_ :: Symbol.Application.functors_around functor_)
   in
-  let is_shown functor_ =
+  let is_shown ({ user; _ } : Symbol.Application.step) =
+    let functor_ = Symbol.Application.functor_of_user user in
     List.exists (Symbol.Application.equal_functors functor_) shown
   in
+  let is_definition ({ user; _ } : Symbol.Application.step) =
+    match user with Definition_of _ -> true | Body_of _ -> false
+  in
   let steps =
-    Functor_steps.between circle
-    |> List.filter (fun ({ functor_; _ } : Functor_steps.step) ->
-        not (is_shown functor_))
-    |> List.map Functor_steps.note
+    List.filter (Fun.negate is_shown) circle |> List.map Functor_steps.note
   in
   match circle with
   | [] -> failwith "a circle of no functors"
-  | first :: _ ->
-      let rule : Diagnostic.note =
-        Note
-          "a functor cannot be applied in its own body, also not through others"
-      in
+  | { user; _ } :: _ ->
+      let first = Symbol.Application.functor_of_user user in
       let leads =
         if List.exists is_shown circle then "leads back" else "leads"
       in
-      error first.name span ~notes:(steps @ [ rule ])
-        ~label:
-          (Format.asprintf "this %s to `%s`" leads (Functor_steps.text first))
+      let label =
+        Format.asprintf "this %s to `%s`" leads (Functor_steps.text first)
+      in
+      if List.for_all is_definition circle then
+        Diagnostic.error span ~label ~notes:steps
+          (Format.asprintf "functor `%s` is defined as itself" first.name)
+      else
+        let rule : Diagnostic.note =
+          Note
+            "a functor cannot be applied in its own body, also not through \
+             others"
+        in
+        error first.name span ~label ~notes:(steps @ [ rule ])

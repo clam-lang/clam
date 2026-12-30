@@ -88,6 +88,28 @@ and segment =
   | Name of string  (** `sealed` *)
   | Applied of t  (** `cell(int_ord)` *)
 
+(** What of a functor applies another one:
+
+    {v
+    // coll.clm
+    module map(elem : Ord) { module keys = sorted(elem); }    Body_of map
+
+    // lib.clmi
+    module sorted(elem : Ord) : SetOf<Key = elem::Key>;
+    // lib.clm
+    module sorted = coll::sorted;                             Definition_of sorted
+    v}
+
+    The last one applies `coll::sorted` to the parameters of `lib::sorted`. *)
+type user = Body_of of functor_ | Definition_of of functor_
+
+type step = { user : user; applies : functor_ }
+(** That [user] applies the functor [applies]: `map`, by its body, applies
+    `sorted`. *)
+
+val functor_of_user : user -> functor_
+(** [functor_of_user user] is the functor that [user] is a part of. *)
+
 val equal_functors : functor_ -> functor_ -> bool
 (** [equal_functors a b] is whether [a] and [b] are one declaration, as the
     `inner` in the body of `outer` and `a::inner` are. *)

@@ -1,0 +1,21 @@
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module near = #include "near";
+module ints = lib::max(int_ord);
+module others = lib::again(int_ord);
+module nearest = lib::nearest(int_ord, near, int_ord);
+
+// The two applications have one `Pair` and one `Seen`, and variables of their own.
+int main() {
+    int three = 3;
+    int two = 2;
+    ints::Pair pair = { &three, &two };
+    others::Pair* same = &pair;
+    ints::Seen* seen = others::seen();
+    if (seen == ints::seen()) return 1;
+    if (ints::max_of(same) != 3 || ints::max(4, 5) != 5) return 2;
+    if (others::max_of(&pair) != 3) return 3;
+    if (ints::uses() != 2 || others::uses() != 1) return 4;
+    if (lib::in_lib() != 3) return 5;
+    return nearest::nearest(10, 7, 12) - 12;
+}

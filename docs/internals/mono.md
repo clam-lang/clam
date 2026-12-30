@@ -626,10 +626,11 @@ main::a  ---->  one::f  ---->  two::g
 ```
 
 - `a::inner` and `b::inner` are one functor here, the declaration `inner`. A functor that is declared in the body of `f` counts as a part of it: what `inner` applies is also what `outer` leads to. So `outer(x)` in the body of `inner` is a circle, though making `outer` does not make anything for `inner`. More arrows than needed are no danger, as a program without a circle among these has none among fewer.
+- A functor that is defined as another one has an arrow to it, as if its body applied it ([modules.md](modules.md)). A circle of these alone is a functor that is defined as itself.
 - What a body applies is always a functor with a name, and never one that an argument gives. So the arrows do not depend on the arguments, and there is one for each application that is written.
 - Without a circle, a way along the arrows has each functor at most once. So an application has others in it at most as deep as there are functors, and each body has only so many. That is all that the queue gets.
 - If a module type can ask for a functor one day, an argument decides where an arrow leads, and this is no longer enough.
-- `make_all` remembers the functors that each application is inside of (`applied_in`). If one is there twice, the check was wrong, and that is an internal error rather than a compiler that never stops.
+- `make_all` remembers the functors that each application is inside of (`applied_by`). If one is there twice, the check was wrong, and that is an internal error rather than a compiler that never stops.
 
 The number of applications can still double with each functor: see [performance.md](../performance.md).
 

@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module counter(elem : Any) {
+    int count = 0;
+    elem::Key*? last = nullptr;
+
+    int bump() { return ++count; }
+}
