@@ -1,0 +1,5 @@
+error: parameter `e` does not ask for `Outer`, which the body needs
+    ┌─ main.clm:1:14
+  1 │  module f(e : { type Point; }) {
+    │               ^^^^^^^^^^^^^^^ does not have the `Outer` of the interface
+    = note: the body inherits `Line`, which the interface defines with `entry::Outer`

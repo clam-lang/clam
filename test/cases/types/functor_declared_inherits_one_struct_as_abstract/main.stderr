@@ -1,0 +1,8 @@
+error: cannot find `RED` in module `e`
+    ┌─ main.clm:9:52
+  9 │      int bad(Line* line) { return line.colour == e::RED ? 1 : RED; }
+    │                                                     ^^^ not found in `e`
+error: cannot find `RED` in this scope
+    ┌─ main.clm:9:62
+  9 │      int bad(Line* line) { return line.colour == e::RED ? 1 : RED; }
+    │                                                               ^^^ not found in this scope

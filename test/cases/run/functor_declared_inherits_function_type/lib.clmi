@@ -1,0 +1,12 @@
+module type Pointed {
+    type Point = struct { long x; long y; };
+    type Colour = enum { RED, GREEN, BLUE };
+    type Lines = struct { int from; int to; }[2];
+    type Outer = struct { Point p; int n; };
+}
+
+module f(entry : Pointed) : {
+    type Visit = long(entry::Point p, entry::Colour c);
+    int zero();
+    long call(Visit* visit, entry::Point p, entry::Colour c);
+};

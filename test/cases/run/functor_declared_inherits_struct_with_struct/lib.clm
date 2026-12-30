@@ -1,0 +1,9 @@
+module f(e : { type Outer; }) {
+    int zero() { return 0; }
+
+    long px(Line* line) {
+        e::Outer copy = line.outer;
+        line.outer = copy;
+        return 3;
+    }
+}

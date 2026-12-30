@@ -1,0 +1,10 @@
+module f(
+    e : {
+        type Point;
+        type Colour;
+    }
+) {
+    int zero() { return 0; }
+
+    long call(Visit* visit, e::Point p, e::Colour c) { return visit(p, c); }
+}

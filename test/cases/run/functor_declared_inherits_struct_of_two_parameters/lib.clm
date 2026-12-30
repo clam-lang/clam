@@ -1,0 +1,25 @@
+module c = #include "<stdio.h>";
+module pointed = #include "pointed";
+module small = #include "small";
+
+module f(a : { type Point; }, b : { type Point; }) {
+    int zero() { return 0; }
+
+    void swap(Pair* pair) {
+        a::Point t = pair.p;
+        pair.p = pair.q;
+        pair.q = t;
+    }
+}
+
+module mixed = f(pointed, small);
+module other = f(small, pointed);
+
+long inside() {
+    mixed::Pair m = { { 1, 2 }, { 3, 4 } };
+    other::Pair o = { { (char)65 }, { (char)66 } };
+    mixed::swap(&m);
+    other::swap(&o);
+    c::printf(c"%ld %ld %c %c\n", m.p.x, m.q.y, o.p.c, o.q.c);
+    return m.p.x;
+}

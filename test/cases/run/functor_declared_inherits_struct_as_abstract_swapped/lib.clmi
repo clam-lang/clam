@@ -1,0 +1,23 @@
+module type Pointed {
+    type Point = struct { long x; long y; };
+    type Colour = enum { RED, GREEN, BLUE };
+    type Lines = struct { int from; int to; }[2];
+    type Either = union { long l; double d; };
+}
+
+module lines(entry : Pointed) : {
+    type Line = struct {
+        entry::Point from;
+        entry::Colour colour;
+        entry::Lines lines;
+        entry::Either either;
+        long after;
+    };
+    type At = entry::Point;
+    long after(Line* line);
+    void swap(Line* a, Line* b);
+    At* at(Line* line);
+    Line copy(Line line);
+    entry::Point by_value(entry::Point point);
+};
+long inside();

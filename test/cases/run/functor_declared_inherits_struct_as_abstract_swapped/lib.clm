@@ -1,0 +1,91 @@
+module c = #include "<stdio.h>";
+module small = #include "small";
+module pointed = #include "pointed";
+module user = #include "user";
+
+module lines(
+    e : {
+        type Point;
+        type Colour;
+        type Lines;
+        type Either;
+    }
+) {
+    long after(Line* line) { return line.after; }
+
+    void swap(Line* a, Line* b) {
+        e::Point from = a.from;
+        a.from = b.from;
+        b.from = from;
+        e::Lines lines = a.lines;
+        a.lines = b.lines;
+        b.lines = lines;
+        e::Either either = a.either;
+        a.either = b.either;
+        b.either = either;
+        e::Colour colour = a.colour;
+        a.colour = b.colour;
+        b.colour = colour;
+    }
+
+    At* at(Line* line) {
+        e::Point* from = &line.from;
+        return from;
+    }
+
+    Line copy(Line line) {
+        Line other = line;
+        e::Colour colour = other.colour;
+        other.colour = colour;
+        return other;
+    }
+
+    e::Point by_value(e::Point point) { return point; }
+}
+
+module narrow = lines(small);
+module wide = lines(pointed);
+
+long inside() {
+    narrow::Line n = { { 'a' }, small::BLACK, { { 'b' } }, { 'c' }, 5 };
+    wide::Line w = user::make();
+    wide::Line v = {
+        { 10, 20 },
+        pointed::RED,
+        { { 30, 40 }, { 50, 60 } },
+        { 70 },
+        80
+    };
+    wide::swap(&w, &v);
+    narrow::Line o = { { 'x' }, small::BLACK, { { 'y' } }, { 'z' }, 9 };
+    narrow::swap(&n, &o);
+    c::printf(
+        c"%ld %ld %d %d %ld %d %ld | %c %c %c %ld\n",
+        w.from.x,
+        w.from.y,
+        w.lines[0].from,
+        w.lines[1].to,
+        w.either.l,
+        w.colour == pointed::RED ? 1 : 0,
+        w.after,
+        n.from.c,
+        n.lines[0].only,
+        n.either.c,
+        n.after
+    );
+    user::theirs::Line same = wide::copy(w);
+    narrow::Line m = narrow::copy(n);
+    pointed::Point p = wide::by_value(same.from);
+    c::printf(
+        c"%ld %ld %c %ld %ld %d %ld %ld\n",
+        narrow::after(&m),
+        wide::after(&same),
+        narrow::at(&m).c,
+        wide::at(&same).y,
+        same.either.l,
+        same.lines[1].to,
+        p.x,
+        user::theirs::at(&w).x
+    );
+    return 0;
+}

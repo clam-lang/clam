@@ -12,6 +12,10 @@ module lines(
     long second(Line* line) {
         line.colour = BLUE;
         line.colour = 2;
+        line.colour = (e::Colour)2;
+        long third = line.from[0];
+        line.from = { 1, 2 };
+        bool same = line.colour == line.colour;
         e::Point from = line.from;
         return 0;
     }

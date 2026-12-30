@@ -1,0 +1,4 @@
+type Point = struct { char c; };
+type Colour = enum { BLACK };
+type Lines = struct { char only; }[1];
+type Either = union { char c; };

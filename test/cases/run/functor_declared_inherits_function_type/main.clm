@@ -1,0 +1,11 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module pointed = #include "pointed";
+module a = lib::f(pointed);
+long sum(pointed::Point p, pointed::Colour c) {
+    return p.x + p.y + (c == pointed::BLUE ? 100 : 0);
+}
+int main() {
+    pointed::Point p = { 1, 2 };
+    return a::zero() + (int)a::call(sum, p, pointed::BLUE) - 103;
+}

@@ -1,0 +1,9 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module pointed = #include "pointed";
+module a = lib::f(pointed, pointed);
+int main() {
+    a::Pair pair = { { 1, 2 }, { 3, 4 } };
+    a::swap(&pair);
+    return a::zero() + (int)lib::inside() - (int)pair.p.x;
+}

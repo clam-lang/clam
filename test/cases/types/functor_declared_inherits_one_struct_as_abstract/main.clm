@@ -1,0 +1,10 @@
+module f(
+    e : {
+        type Point = struct { long x; long y; };
+        type Colour;
+    }
+) {
+    int zero() { return 0; }
+
+    int bad(Line* line) { return line.colour == e::RED ? 1 : RED; }
+}
