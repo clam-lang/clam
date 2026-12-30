@@ -414,8 +414,8 @@ void f(s::order::Key* k) {}
     {|
     order::Key -> module s::order
     Key* k) -> type Key;
-    order::Key -> main.clm:6:12-6:17
-    Key* k) -> main.clm:2:10-2:13
+    order::Key -> int_ord.clm:1:1-1:1
+    Key* k) -> int_ord.clm:1:6-1:9
     |}]
 
 let%expect_test "in what a functor makes" =
@@ -535,11 +535,11 @@ b::Cell* f(b::Pair* pair, b::order::Key* k) { return b::first(pair); }
     elem::Key> -> main.clm:15:13-15:17
     Key> { -> main.clm:2:10-2:13
     Pair* two -> main.clm:8:10-8:14
-    Cell* f(b -> main.clm:7:10-7:14
+    Cell* f(b -> main.clm:17:10-17:14
     Pair* pair, b -> main.clm:8:10-8:14
-    order::Key* k -> main.clm:10:12-10:17
+    order::Key* k -> main.clm:19:12-19:17
     Key* k) -> main.clm:2:10-2:13
-    first(pair) -> main.clm:12:11-12:16
+    first(pair) -> main.clm:23:11-23:16
     |}]
 
 let%expect_test "in what the functor of another file makes" =
@@ -615,10 +615,10 @@ module cell(elem : Ord) {
     int_ord); -> int_ord.clm:1:1-1:1
     cell; -> coll.clm:6:8-6:12
     other( -> coll.clm:6:8-6:12
-    own); -> coll.clm:8:12-8:15
+    own); -> coll.clm:6:13-6:17
     b; -> main.clm:3:8-3:9
     Cell* c, b -> coll.clm:7:10-7:14
-    own::compare -> coll.clm:8:12-8:15
+    own::compare -> coll.clm:6:13-6:17
     compare(1 -> coll.clm:3:9-3:16
     copy::Key k) -> coll.clm:9:12-9:16
     Key k) -> coll.clm:2:10-2:13
@@ -1016,8 +1016,8 @@ module own = max(int_ord);
   [%expect
     {|
     max(int_ord) -> coll.clm:2:8-2:11
-    Held* -> coll.clmi:7:10-7:14
-    max(1 -> coll.clmi:8:9-8:12
+    Held* -> coll.clm:4:10-4:14
+    max(1 -> coll.clm:5:9-5:12
     Ord) : -> coll.clmi:1:13-1:16
     elem::Key> -> coll.clmi:10:12-10:16
     Key>; -> coll.clmi:2:10-2:13
@@ -1143,6 +1143,7 @@ int compare(int a, int b) { return a - b; }
     ]
   in
   hover files places;
+  declaration files places;
   definition files places;
   [%expect
     {|
@@ -1157,6 +1158,13 @@ int compare(int a, int b) { return a - b; }
     Key* k) { return ints -> main.clm:2:10-2:13
     ints::compare -> main.clm:8:8-8:12
     compare(1 -> main.clm:3:9-3:16
+    elem::Key -> main.clm:12:13-12:17
+    Key* k) { return 0 -> main.clm:2:10-2:13
+    Key; -> main.clm:2:10-2:13
+    s::Key -> int_ord.clm:1:1-1:1
+    Key* k) { return ints -> int_ord.clm:1:6-1:9
+    ints::compare -> int_ord.clm:1:1-1:1
+    compare(1 -> int_ord.clm:2:5-2:12
     elem::Key -> main.clm:12:13-12:17
     Key* k) { return 0 -> main.clm:2:10-2:13
     Key; -> main.clm:2:10-2:13
@@ -1293,7 +1301,7 @@ module type Outer {
     Counter< -> main.clm:3:13-3:20
     T = one -> main.clm:4:10-4:11
     one::T> -> main.clm:11:8-11:11
-    T> -> main.clm:4:10-4:11
+    T> -> main.clm:12:10-12:11
     Ord, -> ord.clm:1:13-1:16
     Ints) -> main.clm:9:13-9:17
     Held { -> main.clm:21:17-21:21
@@ -1304,6 +1312,79 @@ module type Outer {
     Key> -> ord.clm:2:10-2:13
     Step -> ord.clm:4:17-4:21
     In; -> main.clm:38:17-38:19
+    |}]
+
+let%expect_test "what a module that is declared further down has" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module ints {
+    type Key = int;
+}
+
+module top(elem : Any) {
+    module inner {
+        module own = cell(ints);
+
+        type Both = struct { own::Cell first; late::Cell second; };
+
+        late::Cell* none(late::Cell* cell) {
+            late::Cell copy = *cell;
+            return cell;
+        }
+    }
+
+    module late = cell(elem);
+}
+
+module x = top(ints);
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "own::Cell";
+      place "main.clm" "Cell first";
+      place "main.clm" "late::Cell second";
+      place "main.clm" "Cell second";
+      place "main.clm" "Cell* none";
+      place "main.clm" "Cell copy";
+    ]
+  in
+  hover files places;
+  [%expect
+    {|
+    own::Cell -> module inner::own
+    Cell first -> type Cell = struct {
+        int key;
+    };
+    late::Cell second -> module late
+    Cell second -> type Cell = struct {
+        Key key;
+    };
+    Cell* none -> type Cell = struct {
+        Key key;
+    };
+    Cell copy -> type Cell = struct {
+        Key key;
+    };
+    |}];
+  definition files places;
+  [%expect
+    {|
+    own::Cell -> main.clm:13:16-13:19
+    Cell first -> main.clm:4:10-4:14
+    late::Cell second -> main.clm:23:12-23:16
+    Cell second -> main.clm:4:10-4:14
+    Cell* none -> main.clm:4:10-4:14
+    Cell copy -> main.clm:4:10-4:14
     |}]
 
 let%expect_test "in a module that is written in the file" =
@@ -1519,6 +1600,7 @@ int g() { return a::inner::go(ints::top()) + (a::shown::top() ? 1 : 0); }
     ]
   in
   hover files places;
+  declaration files places;
   definition files places;
   [%expect
     {|
@@ -1562,6 +1644,25 @@ int g() { return a::inner::go(ints::top()) + (a::shown::top() ? 1 : 0); }
     go(ints -> main.clm:20:13-20:15
     shown::top -> main.clm:23:12-23:17
     top() ? 1 : 0); } -> main.clm:3:11-3:14
+    stack : Stack -> main.clm:6:8-6:13
+    Item kept -> main.clm:7:10-7:14
+    kept; } -> main.clm:9:10-9:14
+    top(); }
+    }
+
+    int f -> main.clm:11:11-11:14
+    Item* item) { return item -> main.clm:7:10-7:14
+    stack::top() ? -> main.clm:6:8-6:13
+    top() ? 1 : 0; }
+
+    module holds -> main.clm:11:11-11:14
+    Item*; -> main.clm:2:10-2:14
+    top();
+     -> main.clm:3:11-3:14
+    inner::go -> main.clm:19:12-19:17
+    go(ints -> main.clm:20:13-20:15
+    shown::top -> main.clm:23:12-23:17
+    top() ? 1 : 0); } -> main.clm:28:15-28:18
     |}]
 
 let%expect_test "in a module that the interface declares" =
@@ -1631,13 +1732,42 @@ int f(lib::counter::Step step) { return lib::counter::add(step); }
     Step step -> lib.clmi:2:10-2:14
     counter::add -> lib.clm:1:8-1:15
     add({ 1 }) -> lib.clm:4:9-4:12
-    counter::Step -> lib.clmi:1:8-1:15
+    counter::Step -> lib.clm:1:8-1:15
     Step step -> lib.clmi:2:10-2:14
-    add(step) -> lib.clmi:3:9-3:12
+    add(step) -> lib.clm:4:9-4:12
     counter { -> lib.clm:1:8-1:15
     Step step -> lib.clmi:2:10-2:14
     counter::add -> lib.clm:1:8-1:15
     add({ 1 }) -> lib.clm:4:9-4:12
+    |}]
+
+let%expect_test "a module that an interface declares, defined elsewhere" =
+  let interface = "module type S {\n    int f();\n}\n\nmodule m : S;\n" in
+  let files defined_as =
+    [
+      ( "main.clm",
+        {|module a = #include "a";
+int main() { return a::m::f(); }
+|} );
+      ("a.clmi", interface);
+      ("b.clmi", interface);
+      ("a.clm", "module b = #include \"b\";\nmodule m = b::m;\n");
+      ("b.clm", "module a = #include \"a\";\n" ^ defined_as);
+    ]
+  in
+  let places = [ place "main.clm" "m::f"; place "main.clm" "f();" ] in
+  definition
+    (files "\nmodule m {\n    int n = 0;\n\n    int f() { return n; }\n}\n")
+    places;
+  [%expect {|
+    m::f -> b.clm:3:8-3:9
+    f(); -> b.clm:6:9-6:10
+    |}];
+  (* Neither file defines it. *)
+  definition (files "module m = a::m;\n") places;
+  [%expect {|
+    m::f -> a.clmi:5:8-5:9
+    f(); -> b.clmi:2:9-2:10
     |}]
 
 let%expect_test "in a file with errors" =

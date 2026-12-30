@@ -52,7 +52,6 @@ let analyse encoding ~open_files { uri; text } =
 let implementation { open_files; _ } (interface : Driver.file) =
   Path.with_extension "clm" interface.path
   |> check ~open_files |> Result.to_option
-  |> Option.map (fun (analysis : Driver.analysis) -> analysis.root)
 
 let uri_of { open_files; _ } path =
   let canonical path =
