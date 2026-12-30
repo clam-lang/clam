@@ -1,0 +1,14 @@
+module keep(e : Any) : Keeper {
+    lib::Total*? kept = nullptr;
+
+    lib::Total* set() {
+        auto total = lib::total();
+        kept = total;
+        return total;
+    }
+
+    lib::Total* again(lib::Total* total) {
+        lib::s::Pair pair = { total };
+        return pair.total;
+    }
+}

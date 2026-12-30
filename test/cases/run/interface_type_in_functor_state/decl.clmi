@@ -1,0 +1,10 @@
+module lib = #include "lib";
+
+module type Any { int get(); }
+
+module type Keeper {
+    lib::Total* set();
+    lib::Total* again(lib::Total* total);
+}
+
+module keep(elem : Any) : Keeper;

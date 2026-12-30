@@ -1,0 +1,23 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module coll = #include "coll";
+module decl = #include "decl";
+module one = #include "one";
+
+module k = coll::keep(one);
+module d = decl::keep(one);
+
+lib::Total* first() { return lib::total(); }
+
+void print() {
+    lib::s::Pair pair = { k::set() };
+    lib::Total* total = pair.total;
+    lib::Total*? kept = k::kept;
+    auto declared = d::again(d::set());
+    c::printf(
+        c"%d %d %d\n",
+        total == first() ? 1 : 0,
+        kept == total ? 1 : 0,
+        declared == total ? 1 : 0
+    );
+}
