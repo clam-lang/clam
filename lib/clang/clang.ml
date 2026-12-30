@@ -47,6 +47,8 @@ let parse ?(others = []) ~args ~path text =
   ignore (Sys.opaque_identity (args, starts, names, contents, unsaved));
   if Ctypes.is_null unit_ then None else Some unit_
 
+let dispose = F.dispose_unit
+
 type place = { file : Path.t option; line : int; offset : int }
 type error = { message : string; place : place }
 type warning = { message : string; flag : string; place : place }

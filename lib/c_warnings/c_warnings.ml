@@ -52,6 +52,7 @@ let read configuration ~root ~header c =
   match C_headers.parse configuration ~others ~warnings:options ~path c with
   | None -> failwith "clang cannot read the generated C"
   | Some unit_ ->
+      Fun.protect ~finally:(fun () -> Clang.dispose unit_) @@ fun () ->
       List.iter wrong_c (Clang.errors unit_);
       Clang.warnings unit_
       |> List.filter (fun ({ place; _ } : Clang.warning) ->

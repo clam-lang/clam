@@ -42,6 +42,9 @@ module Functions (F : Ctypes.FOREIGN) = struct
      @-> uint
       @-> returning (ptr void))
 
+  let dispose_unit =
+    foreign "clang_disposeTranslationUnit" (ptr void @-> returning void)
+
   let visit_inclusions =
     foreign "clang_getInclusions"
       (ptr void @-> inclusion_visitor @-> ptr void @-> returning void)
