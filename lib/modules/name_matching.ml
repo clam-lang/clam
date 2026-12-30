@@ -112,12 +112,13 @@ let same_binding { pairs; of_module_type; definitions } wanted found =
         Instance_id.Set.mem instance definitions.awaited
     | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> false
   in
-  let followed = function
-    | Known (Plain module_) -> Known (Plain (follow definitions module_))
+  let real = function
+    | Known (Plain module_) ->
+        Known (Plain (follow definitions (aliased module_)))
     | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
   in
   let same_module a b =
-    let a = followed a and b = followed b in
+    let a = real a and b = real b in
     is_awaited a || is_awaited b || same_module a b
   in
   let matched_with wanted =
@@ -138,9 +139,15 @@ let same_binding { pairs; of_module_type; definitions } wanted found =
       | None -> is_declared wanted_module || same_module wanted found)
   | Known (Functor _) | Unknown | Not_implemented _ -> same_module wanted found
 
+(* Whether [wanted] is an alias by the name of another module in the module type,
+   and [found] is of a parameter, where such an alias is a module of its own. *)
 let is_own_in_parameter wanted found =
+  let is_in_module_type = function
+    | { bodies = Instance { owner = Module_type; _ }; _ } -> true
+    | { bodies = Instance _ | Of_file | Written_in _; _ } -> false
+  in
   match (wanted, found) with
-  | ( Known (Plain { alias_of = Some _; _ }),
+  | ( Known (Plain { alias_of = Some { module_; start }; _ }),
       Known
         (Plain
            {
@@ -149,7 +156,7 @@ let is_own_in_parameter wanted found =
                | Instance { names = Of_parameter; _ } );
              _;
            }) ) ->
-      true
+      is_in_module_type module_ || Option.exists is_in_module_type start
   | (Known _ | Unknown | Not_implemented _), _ -> false
 
 let match_binding ~asked_by compared span ~path implementation unmatched name

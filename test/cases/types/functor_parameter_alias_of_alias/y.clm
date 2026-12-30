@@ -1,0 +1,5 @@
+type Key = int;
+
+int rank(Key key) { return key + 1; }
+
+int secret() { return 8; }

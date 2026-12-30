@@ -106,12 +106,21 @@ module Representation = struct
     next_index : int;
     bodies : bodies;
     around : t option;  (** what a module type sees *)
-    alias_of : t option;
-        (** `order` for the `again` of a module type with `module order : Any;`
-            and `module again = order;`. See {!aliased}. *)
+    alias_of : alias option;
+        (** what `again` is in a module type with `module again = order;`. See
+            {!aliased}. *)
     written : written Offsets.t;
         (** what was made of a declaration of the file, by its offset *)
   }
+
+  and alias = {
+    module_ : t;
+    start : t option;
+        (** What the first name of the path stands for: `o` for `module p =
+            o::inner;`. A parameter with this module type has a `p` of its own
+            if it has the `o`. *)
+  }
+  (** What an alias in a module type stands for. *)
 
   (** Which bodies of structs and enums are its own, which [has_body] asks. *)
   and bodies =
@@ -216,9 +225,9 @@ module Representation = struct
 
   and source = {
     contents : t option;  (** [None] when the module has been reported *)
-    starts_at_parameter : bool;
-        (** whether the path to it does, as `using module elem::inner;` in the
-            body of a functor *)
+    start : t option;
+        (** the module that the path to it starts at, as `elem` in `using module
+            elem::inner;` *)
   }
   (** The module that a `using` takes names from. *)
 
@@ -694,11 +703,13 @@ module type S = sig
       module type Holds {
           module order : Any;
           module again = order;
+          module outside = shape;
       }
       v}
 
-      `again` is `order`. It has a [t] of its own in the module type, as it is
-      another module in a parameter that has the module type. *)
+      `again` is `order`, and `outside` is `shape`. Each has a [t] of its own in
+      the module type, as `again` is another module than `order` in a parameter
+      that has the module type, and so is an alias of `outside`. *)
 
   val same_module : module_ entry -> module_ entry -> bool
   (** [same_module a b] compares two modules. A file is one module wherever it

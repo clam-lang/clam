@@ -29,7 +29,9 @@ let nothing_made ~next_index =
 type symbols =
   | New
   | Kept
-  | Kept_by_alias  (** which is another name for the same module *)
+  | Kept_by_alias of { start : t option }
+      (** which is another name for the same module, by a path that starts at
+          [start] *)
   | Kept_for_types  (** and for constants *)
   | Applied of {
       application : Symbol.Application.t;
@@ -80,9 +82,7 @@ let is_made_in whole (made : t) =
 
 type nested =
   | Declared_module
-  | Alias
-      (** `module again = order;` in a module type, for a module that is
-          declared there *)
+  | Alias of alias  (** `module again = order;` in a module type *)
   | Module_with_type of { name : string }
       (** `module name : S = b;` in the body of a functor *)
   | Nested_module_type
@@ -111,8 +111,8 @@ let nested_in_order (made : progress) whole base =
   in
   let bound (name, entry) =
     match entry with
-    | Known (Plain ({ alias_of = Some _; _ } as nested)) ->
-        Some (name, Alias, nested)
+    | Known (Plain ({ alias_of = Some alias; _ } as nested)) ->
+        Some (name, Alias alias, nested)
     | Known (Plain nested)
       when is_made_in whole nested
            && not (String.Set.mem name base.undefined_modules) ->
@@ -150,28 +150,41 @@ let is_made_again { becomes; _ } nested =
   | Instance { instance; _ } -> Instance_id.Map.mem instance becomes
   | Of_file | Written_in _ -> false
 
-(* The aliases in [base] whose module is made again. *)
-let names_of_aliases_made_again made base =
-  Names.fold
-    (fun name entry names ->
-      match entry with
-      | Known (Plain ({ alias_of = Some _; _ } as alias))
-        when is_made_again made alias ->
-          String.Set.add name names
-      | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> names)
-    base.modules String.Set.empty
+let made_from becomes module_ =
+  match module_.bodies with
+  | Instance { instance; _ } -> Instance_id.Map.find_opt instance becomes
+  | Of_file | Written_in _ -> None
 
-(* What the alias [module_] stands for in the instance that is made. *)
-let rec followed_alias becomes module_ =
-  let made =
-    match module_.bodies with
-    | Instance { instance; _ } -> Instance_id.Map.find_opt instance becomes
-    | Of_file | Written_in _ -> None
+(* What an alias stands for in the instance of a module type. With
+
+     module type In {
+         module shape = lib::shape;       Outside, `lib::shape`
+         module again = shape;            By_name_there, `lib::shape`
+     }
+
+   an `e::In` can have an alias of a module in `e`. That is outside too. *)
+type followed = By_name_there of t | Outside of t
+
+let rec follow becomes ({ module_; start } : alias) =
+  let starts_there = Option.and_then (made_from becomes) start in
+  let followed =
+    match (made_from becomes module_, module_.alias_of) with
+    | Some made, _ -> By_name_there made
+    | None, Some alias -> follow becomes alias
+    | None, None -> Outside module_
   in
-  match (made, module_.alias_of) with
-  | Some _, _ -> made
-  | None, Some other -> followed_alias becomes other
-  | None, None -> None
+  match (followed, starts_there) with
+  | Outside module_, Some _ -> By_name_there module_
+  | (By_name_there _ | Outside _), _ -> followed
+
+(* Whether a copy of [module_] has the modules inside it, and not copies of
+   those. It is so for a file, and for all that is no part of a module type. *)
+let shares_modules module_ =
+  match module_.bodies with
+  | Of_file
+  | Instance { owner = File | Module _ | Functor _ | Application _; _ } ->
+      true
+  | Instance { owner = Parameter _ | Module_type; _ } | Written_in _ -> false
 
 (* Says that [from] is [into], with each module and module type in it, so that
    what is made next finds them. *)
@@ -197,6 +210,15 @@ let rec add_made ~from ~into made =
   }
   |> Names.fold module_ from.modules
 
+(* The modules and the module types of an instance, while they are made. *)
+type inside = {
+  modules : module_ entry Names.t;
+  types : t entry Names.t;
+  own_aliases : String.Set.t;
+      (** the aliases that are modules of their own in a parameter *)
+  made : progress;
+}
+
 (* With an [application], [base] is what the body of a functor declares, or a
    module with a module type in there. Then a type keeps its symbol, which only
    gets the application, as each other application with the same arguments has
@@ -208,7 +230,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
     let new_symbol () = Symbol.make ~owner id ~index name in
     match symbols with
     | New -> Known { entity with symbol = new_symbol () }
-    | Kept | Kept_by_alias -> Known entity
+    | Kept | Kept_by_alias _ -> Known entity
     | Kept_for_types -> (
         match kind with
         | Type | Constant -> Known entity
@@ -228,38 +250,67 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
           index + 1 )
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in
-  let instantiate_nested (modules, module_types, made) (name, kind, nested) =
+  let instantiate_nested ({ modules; types; own_aliases; made } as inside)
+      (name, kind, nested) =
     match kind with
     | Declared_module ->
         let owner = Symbol.Owner.inside owner name in
         let instance, made =
           instantiate_from made nested ~whole ~id ~owner ~symbols ~aliases
         in
-        (Names.add name (Known (Plain instance)) modules, module_types, made)
-    | Alias ->
+        {
+          inside with
+          modules = Names.add name (Known (Plain instance)) modules;
+          made;
+        }
+    | Alias alias ->
         let owner = Symbol.Owner.inside owner name in
-        let module_, made = alias_from made nested ~id ~owner ~aliases in
-        (Names.add name (Known (Plain module_)) modules, module_types, made)
-    | Module_with_type _ when is_made_again made nested ->
-        (modules, module_types, made)
+        let followed = follow made.becomes alias in
+        let module_, next_index =
+          alias_from made followed alias ~id ~owner ~aliases
+        in
+        {
+          inside with
+          modules = Names.add name (Known (Plain module_)) modules;
+          own_aliases =
+            (match (followed, aliases) with
+            | By_name_there _, Own_module -> String.Set.add name own_aliases
+            | By_name_there _, (Same_module | Another_name) | Outside _, _ ->
+                own_aliases);
+          made = add_made ~from:nested ~into:module_ { made with next_index };
+        }
+    | Module_with_type _ when is_made_again made nested -> inside
     | Module_with_type { name } ->
         let owner = Symbol.Owner.inside owner name in
         let _, made =
           instantiate_from made nested ~whole ~id ~owner ~symbols ~aliases
         in
-        (modules, module_types, made)
+        { inside with made }
     | Nested_module_type ->
         let instance, made = module_type_from made nested ~whole ~id ~symbols in
-        (modules, Names.add name (Known instance) module_types, made)
+        { inside with types = Names.add name (Known instance) types; made }
   in
   let entities, next_index =
     Names.fold instantiate_entity base.entities (Names.empty, index + 1)
   in
-  let modules, module_types, made =
-    nested_in_order made whole base
-    |> List.fold
-         ~init:(base.modules, base.module_types, { made with next_index })
-         instantiate_nested
+  let shares_modules =
+    match symbols with
+    | Kept_by_alias _ | Kept_for_types -> shares_modules base
+    | New | Kept | Applied _ -> false
+  in
+  let { modules; types; own_aliases; made } =
+    let inside =
+      {
+        modules = base.modules;
+        types = base.module_types;
+        own_aliases = String.Set.empty;
+        made = { made with next_index };
+      }
+    in
+    if shares_modules then inside
+    else
+      nested_in_order made whole base
+      |> List.fold ~init:inside instantiate_nested
   in
   let result =
     {
@@ -267,18 +318,15 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
       id;
       first_index = index;
       next_index = made.next_index;
-      module_types;
+      module_types = types;
       entities;
       modules = Names.map (follow_alias made.becomes) modules;
       undefined_modules =
-        (match aliases with
-        | Own_module ->
-            names_of_aliases_made_again made base
-            |> String.Set.union base.undefined_modules
-        | Same_module | Another_name -> base.undefined_modules);
+        (if shares_modules then String.Set.empty
+         else String.Set.union own_aliases base.undefined_modules);
       alias_of =
         (match symbols with
-        | Kept_by_alias -> Some base
+        | Kept_by_alias { start } -> Some { module_ = base; start }
         | New | Kept | Kept_for_types | Applied _ -> None);
       bodies =
         Instance
@@ -289,12 +337,12 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
               (match (symbols, base.bodies) with
               | Kept, _ | Applied _, Instance { names = Of_parameter; _ } ->
                   Of_parameter
-              | (New | Kept_by_alias | Kept_for_types | Applied _), _ -> Own);
+              | (New | Kept_by_alias _ | Kept_for_types | Applied _), _ -> Own);
             applied =
               (match symbols with
               | Applied { application; _ } ->
                   Some { application; of_ = base.bodies }
-              | New | Kept | Kept_by_alias | Kept_for_types -> None);
+              | New | Kept | Kept_by_alias _ | Kept_for_types -> None);
           };
     }
   in
@@ -311,28 +359,33 @@ and module_type_from made base ~whole ~id ~symbols =
         instantiate_from made base ~whole ~id ~owner:Module_type
           ~symbols:
             (match symbols with
-            | Kept_by_alias -> Kept_by_alias
+            | Kept_by_alias _ -> Kept_by_alias { start = None }
             | New | Kept | Kept_for_types | Applied _ -> New)
           ~aliases:Another_name
       in
       let module_types = Written.add base.bodies instance made.module_types in
       (instance, { made with module_types })
 
-(* The module that [alias], from the module type that is instantiated, is in the
-   instance. If it stands for one that is not made there, as the `o` of a
-   parameter `b : e::In` for `e::order`, it is that one. *)
-and alias_from made alias ~id ~owner ~aliases =
-  match followed_alias made.becomes alias with
-  | None -> (aliased alias, made)
-  | Some module_ ->
-      let copy = copy (nothing_made ~next_index:made.next_index) module_ in
-      let into, next_index =
-        match aliases with
-        | Same_module -> (module_, made.next_index)
-        | Another_name -> copy ~id ~owner ~symbols:Kept_by_alias ~aliases
-        | Own_module -> copy ~id ~owner ~symbols:Kept_for_types ~aliases
+(* The module that an alias is in the instance, and the next free index.
+   [followed] is what it stands for. *)
+and alias_from made followed { start; _ } ~id ~owner ~aliases =
+  let { next_index; becomes; _ } = made in
+  match (aliases, followed) with
+  | Same_module, (By_name_there module_ | Outside module_)
+  | Own_module, Outside module_ ->
+      (module_, next_index)
+  | Another_name, (By_name_there module_ | Outside module_) ->
+      let start =
+        match Option.and_then (made_from becomes) start with
+        | Some _ as made -> made
+        | None -> start
       in
-      (into, add_made ~from:alias ~into { made with next_index })
+      copy (nothing_made ~next_index) module_ ~id ~owner
+        ~symbols:(Kept_by_alias { start })
+        ~aliases
+  | Own_module, By_name_there module_ ->
+      copy (nothing_made ~next_index) module_ ~id ~owner ~symbols:Kept_for_types
+        ~aliases
 
 and copy made module_ ~id ~owner ~symbols ~aliases =
   let instance, { next_index; _ } =
@@ -370,10 +423,11 @@ let make ?(arguments = []) base ~id ~owner ~next_index =
   in
   { instance; next_index }
 
-let alias module_ ~id ~next_index =
+let alias { module_; start } ~id ~next_index =
   let instance, next_index =
     copy (nothing_made ~next_index) module_ ~id ~owner:Module_type
-      ~symbols:Kept_by_alias ~aliases:Another_name
+      ~symbols:(Kept_by_alias { start })
+      ~aliases:Another_name
   in
   { instance; next_index }
 

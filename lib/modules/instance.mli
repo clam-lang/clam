@@ -29,7 +29,16 @@
     v}
 
     In a parameter of a functor, `again` is a module of its own. It has the
-    types of `inner`, and functions and variables of its own.
+    types of `inner`, and functions and variables of its own. That is so for
+    every alias whose path starts at a module of the parameter:
+
+    {v
+    module type In {
+        module shape = lib::shape;      in a parameter `b`: `lib::shape`
+        module again = shape;           a module of its own
+        module deep = shape::deep;      a module of its own
+    }
+    v}
 
     A module type that is made there can use the types beside it, so each
     instance has one of its own too:
@@ -69,11 +78,12 @@ val make :
     it has a module type of a parameter, the instance has that of the argument.
 *)
 
-val alias : Module_contents.t -> id:Symbol.Module_id.t -> next_index:int -> made
-(** [alias module_ ~id ~next_index] is the module that an alias of [module_]
-    stands for in a module type which declares [module_]. It has the same
-    symbols, and {!Module_contents.aliased} gives [module_]. The other arguments
-    are as for {!make}. *)
+val alias :
+  Module_contents.alias -> id:Symbol.Module_id.t -> next_index:int -> made
+(** [alias of_ ~id ~next_index] is what an alias of the module in [of_] stands
+    for in a module type. It has the same symbols, and
+    {!Module_contents.aliased} gives that module. The other arguments are as for
+    {!make}. *)
 
 val of_parameter :
   Module_contents.t ->

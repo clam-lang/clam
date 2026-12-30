@@ -1,0 +1,2 @@
+module coll = #include "coll";
+module s : coll::Ord;

@@ -1,0 +1,67 @@
+// In each module type, `o` has to be one module from outside of the parameter.
+// `again` is only an alias of `o`, and so can be another module with its types.
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module type In {
+        module o = order;
+        module again = o;
+    }
+}
+
+module of_other(e : Holds, b : e::In) {
+    module third = b::again;
+
+    int both(e::order::Key key) {
+        return b::o::rank(key) * 10 + third::rank(key);
+    }
+}
+
+module x = #include "x";
+module type Of_file {
+    module o = x;
+    module again = o;
+}
+
+module of_file(b : Of_file) {
+    module third = b::again;
+
+    int both(x::Key key) { return b::o::secret() * 10 + third::secret() + key; }
+}
+
+module holds_x = #include "holds_x";
+module type Deep {
+    module o = holds_x;
+    module again = o::inside;
+    using module o;
+    module opened = inside;
+}
+
+module deep(b : Deep) {
+    int both(x::Key key) {
+        return b::o::inside::rank(key) * 100
+            + b::again::rank(key) * 10
+            + b::opened::rank(key);
+    }
+}
+
+module h = #include "h";
+module different = #include "different";
+module deep_different = #include "deep";
+module p = of_other(h, different);
+module q = of_file(different);
+module r = deep(deep_different);
+
+int main() {
+    if (p::both(1) != 12) {
+        return 1;
+    }
+    if (q::both(0) != 78 || q::third::secret() != 8) {
+        return 2;
+    }
+    return r::both(1) - 122;
+}

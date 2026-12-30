@@ -110,10 +110,7 @@ let bring_in ~taken ~first_named decl module_ =
   let used = module_.used in
   let source segments =
     let from contents =
-      let starts_at_parameter =
-        Path_lookup.starts_at_parameter segments module_
-      in
-      { contents; starts_at_parameter }
+      { contents; start = Path_lookup.start segments module_ }
     in
     match List.rev segments with
     | [] -> (from None, [])

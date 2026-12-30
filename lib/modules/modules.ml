@@ -931,11 +931,11 @@ let alias_in_module_type path ~name ~at parameter st =
   in
   (Unknown, report diagnostic st)
 
-(* `module again = order;` in a module type that declares `order`. *)
-let alias_of_declared module_ st =
+(* `module again = order;` in a module type. *)
+let named_alias module_ ~start st =
   let { id; next_index; _ } = st.module_ in
   let ({ instance; next_index } : Instance.made) =
-    Instance.alias module_ ~id ~next_index
+    Instance.alias { module_; start } ~id ~next_index
   in
   (Known (Plain instance), { st with module_ = { st.module_ with next_index } })
 
@@ -948,9 +948,16 @@ let alias_of_declared module_ st =
      }
 
    In a module type, that is an error, and so is any other path to a module of a
-   parameter that starts at one. *)
+   parameter that starts at one. Any other alias in a module type is known to be
+   one, as a parameter with the module type can have another module there. *)
 let bound_to_path decl path (entry, st) =
   let segments = Path.segments path in
+  let alias_in_scope module_ st =
+    match st.owner with
+    | Module_type ->
+        named_alias module_ ~start:(Path_lookup.start segments st.module_) st
+    | File | Module _ | Functor _ | Parameter _ | Application _ -> (entry, st)
+  in
   match (entry, declared_name (Module_decl.name decl), span path) with
   | ( Known
         (Plain
@@ -965,15 +972,11 @@ let bound_to_path decl path (entry, st) =
           name_parameter decl ~name ~at module_ st
       | Module_type when Path_lookup.starts_at_parameter segments st.module_ ->
           alias_in_module_type path ~name ~at module_ st
-      | Functor _ | Module_type -> (entry, st)
+      | Functor _ | Module_type -> alias_in_scope module_ st
       | File | Module _ | Parameter _ | Application _ ->
           failwith "a parameter that is named outside its functor")
-  | ( Known
-        (Plain ({ bodies = Instance { owner = Module_type; _ }; _ } as module_)),
-      _,
-      _ ) ->
-      alias_of_declared module_ st
-  | _ -> (entry, st)
+  | Known (Plain module_), _, _ -> alias_in_scope module_ st
+  | (Known (Functor _) | Unknown | Not_implemented _), _, _ -> (entry, st)
 
 (* A module that is only declared, by its module type. *)
 let declare_module decl ~name ~span base st =

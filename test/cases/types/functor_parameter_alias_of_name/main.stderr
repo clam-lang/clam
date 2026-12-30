@@ -1,0 +1,4 @@
+error: cannot find `secret` in module `declared`
+    ┌─ main.clm:23:34
+ 23 │  int main() { return p::declared::secret(); }
+    │                                   ^^^^^^ not found in `declared`

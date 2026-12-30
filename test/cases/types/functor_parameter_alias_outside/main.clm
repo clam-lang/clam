@@ -1,5 +1,6 @@
 // An alias of a module that is not made in the parameter stays an alias, and the
 // argument has to have that very module: `x`, or a module of the parameter before.
+// An alias of such an alias, as `same` and `p`, can be another module.
 module type Any {
     type Key;
     int rank(Key key);

@@ -1,20 +1,8 @@
-error: module `same` is not the one in the module type
-    ┌─ main.clm:41:22
- 41 │  module wrong = known(fixed_bad);
-    │                       ^^^^^^^^^ has another one
 error: module `fixed` is not the one in the module type
-    ┌─ main.clm:41:22
- 41 │  module wrong = known(fixed_bad);
+    ┌─ main.clm:42:22
+ 42 │  module wrong = known(fixed_bad);
     │                       ^^^^^^^^^ has another one
-error: module `p` is not the one in the module type
-    ┌─ main.clm:43:24
- 43 │  module other = use(hh, bad);
-    │                         ^^^ has another one
 error: module `o` is not the one in the module type
-    ┌─ main.clm:43:24
- 43 │  module other = use(hh, bad);
+    ┌─ main.clm:44:24
+ 44 │  module other = use(hh, bad);
     │                         ^^^ has another one
-error: module `p` is not the one in the module type
-    ┌─ main.clm:44:30
- 44 │  module other_alias = use(hh, worse);
-    │                               ^^^^^ has another one

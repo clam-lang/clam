@@ -1,0 +1,3 @@
+module k = #include "x";
+
+module type In { module o = k; }

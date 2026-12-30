@@ -1,0 +1,471 @@
+type path = string list
+type parameter = { name : string; module_type : path }
+
+type specification =
+  | Some_type of string
+  | Some_go
+  | Some_module of { name : string; module_type : path }
+  | Same_module of { name : string; is : path }
+
+type module_ =
+  | At of path
+  | Applied of { functor_ : path; arguments : path list }
+
+type type_ = Struct_with_pointer_to of path
+
+type declaration =
+  | Module_type of { name : string; declares : specification list }
+  | Module of { name : string; is : module_ }
+  | Functor of {
+      name : string;
+      parameters : parameter list;
+      body : declaration list;
+    }
+  | Type of { name : string; is : type_ }
+  | Go of path list
+  | Converts of { name : string; from : path; into : path }
+
+type program = {
+  files : (string * declaration list) list;
+  main : declaration list;
+  calls : path list;
+}
+
+type named = { name : string; program : program }
+
+(* Gives what a program has at the top names that no other program has, so that
+   all of them can be in one file: `p3_a0::m0` for `a0::m0` in the third. *)
+module Unique = struct
+  type t = { rename : string -> string; tops : String.Set.t }
+
+  let without names t =
+    {
+      t with
+      tops =
+        List.fold ~init:t.tops
+          (fun tops name -> String.Set.remove name tops)
+          names;
+    }
+
+  let name { rename; tops } name =
+    if String.Set.mem name tops then rename name else name
+
+  let path t = function first :: rest -> name t first :: rest | [] -> []
+
+  let parameters t =
+    List.map (fun { name; module_type } ->
+        { name; module_type = path t module_type })
+
+  let names_of_parameters = List.map (fun ({ name; _ } : parameter) -> name)
+
+  let specification t = function
+    | (Some_type _ | Some_go) as unchanged -> unchanged
+    | Some_module { name; module_type } ->
+        Some_module { name; module_type = path t module_type }
+    | Same_module { name; is } -> Same_module { name; is = path t is }
+
+  let module_ t = function
+    | At at -> At (path t at)
+    | Applied { functor_; arguments } ->
+        Applied
+          {
+            functor_ = path t functor_;
+            arguments = List.map (path t) arguments;
+          }
+
+  let type_ t = function
+    | Struct_with_pointer_to at -> Struct_with_pointer_to (path t at)
+
+  let declared = function
+    | Module_type { name; _ }
+    | Module { name; _ }
+    | Functor { name; _ }
+    | Type { name; _ }
+    | Converts { name; _ } ->
+        Some name
+    | Go _ -> None
+
+  let rec declaration t = function
+    | Module_type { name = of_; declares } ->
+        Module_type
+          { name = name t of_; declares = List.map (specification t) declares }
+    | Module { name = of_; is } ->
+        Module { name = name t of_; is = module_ t is }
+    | Functor { name = of_; parameters = takes; body } ->
+        let inside =
+          without (names_of_parameters takes @ List.filter_map declared body) t
+        in
+        Functor
+          {
+            name = name t of_;
+            parameters = parameters t takes;
+            body = List.map (declaration inside) body;
+          }
+    | Type { name = of_; is } -> Type { name = name t of_; is = type_ t is }
+    | Go calls -> Go (List.map (path t) calls)
+    | Converts { name = of_; from; into } ->
+        Converts { name = name t of_; from = path t from; into = path t into }
+
+  let program unique { files; main; calls } =
+    let rename name = unique ^ "_" ^ name in
+    let of_files = List.map (fun (name, _) -> name) files in
+    (* What a file declares has the names that it gives, as nothing else is in it. *)
+    let in_file = { rename; tops = String.Set.of_list of_files } in
+    let in_main =
+      {
+        rename;
+        tops = String.Set.of_list (of_files @ List.filter_map declared main);
+      }
+    in
+    let file (file, body) =
+      let inside = without (List.filter_map declared body) in_file in
+      (name in_file file, List.map (declaration inside) body)
+    in
+    {
+      name = unique;
+      program =
+        {
+          files = List.map file files;
+          main = List.map (declaration in_main) main;
+          calls = List.map (path in_main) calls;
+        };
+    }
+end
+
+let format = Format.asprintf
+let block first lines last = (first :: List.map (( ^ ) "    ") lines) @ [ last ]
+let lines = String.concat "\n"
+
+module Clam = struct
+  let path = String.concat "::"
+
+  let parameters parameters =
+    parameters
+    |> List.map (fun { name; module_type } ->
+        format "%s : %s" name (path module_type))
+    |> String.concat ", "
+
+  let specification = function
+    | Some_type name -> [ format "type %s;" name ]
+    | Some_go -> [ "int go();" ]
+    | Some_module { name; module_type } ->
+        [ format "module %s : %s;" name (path module_type) ]
+    | Same_module { name; is } -> [ format "module %s = %s;" name (path is) ]
+
+  let module_ = function
+    | At at -> path at
+    | Applied { functor_; arguments } ->
+        format "%s(%s)" (path functor_)
+          (String.concat ", " (List.map path arguments))
+
+  let type_ = function
+    | Struct_with_pointer_to at -> format "struct { %s* to; }" (path at)
+
+  let go calls =
+    [ "int calls = 0;"; "" ]
+    @ block "int go() {"
+        ([ "calls += 1;"; "int total = calls;" ]
+        @ List.map
+            (fun at ->
+              format "total = (total * 3 + %s::go()) %% 1000;" (path at))
+            calls
+        @ [ "return total;" ])
+        "}"
+
+  let rec declaration = function
+    | Module_type { name; declares } ->
+        block
+          (format "module type %s {" name)
+          (List.concat_map specification declares)
+          "}"
+    | Module { name; is } -> [ format "module %s = %s;" name (module_ is) ]
+    | Functor { name; parameters = takes; body } ->
+        block
+          (format "module %s(%s) {" name (parameters takes))
+          (List.concat_map declaration body)
+          "}"
+    | Type { name; is } -> [ format "type %s = %s;" name (type_ is) ]
+    | Go calls -> go calls
+    | Converts { name; from; into } ->
+        [
+          format "%s* %s(%s* value) { return value; }" (path into) name
+            (path from);
+        ]
+
+  let shared =
+    [
+      ( "common",
+        declaration
+          (Module_type { name = "Any"; declares = [ Some_type "Key"; Some_go ] })
+      );
+      ("x", [ "type Key = int;"; "int go() { return 1; }" ]);
+      ("y", [ "type Key = long;"; "int go() { return 2; }" ]);
+      ("z", [ "type Key = int;"; "int go() { return 3; }" ]);
+    ]
+
+  let includes names =
+    List.map (fun name -> format {|module %s = #include "%s";|} name name) names
+
+  let shared_names = List.map (fun (name, _) -> name) shared
+  let text all = lines all ^ "\n"
+
+  (* The files of a program, the one with its `main` last. That one has the calls
+     too, so that an error in them is an error of this program. *)
+  let files { name; program = { files; main; calls } } =
+    let add (above, files) (name, body) =
+      ( above @ [ name ],
+        files
+        @ [
+            ( name ^ ".clm",
+              text (includes above @ List.concat_map declaration body) );
+          ] )
+    in
+    let above, files = List.fold ~init:(shared_names, []) add files in
+    let call at = format "%s::go();" (path at) in
+    files
+    @ [
+        ( name ^ ".clm",
+          text
+            (includes above
+            @ List.concat_map declaration main
+            @ block "void call() {" (List.map call calls) "}") );
+      ]
+
+  (* One file for all the programs. The C of one is compiled much faster than that
+     of a file for each. *)
+  let all programs =
+    let names { program = { files; _ }; _ } =
+      List.map (fun (name, _) -> name) files
+    in
+    let print { name; program = { calls; _ } } =
+      [ format {|c::printf(c"@%s");|} name ]
+      @ List.map
+          (fun at -> format {|c::printf(c" %%d", %s::go());|} (path at))
+          calls
+      @ [ {|c::printf(c"\n");|} ]
+    in
+    text
+      ({|module c = #include "<stdio.h>";|}
+       :: includes (shared_names @ List.concat_map names programs)
+      @ List.concat_map
+          (fun { program = { main; _ }; _ } -> List.concat_map declaration main)
+          programs
+      @ block "int main() {"
+          (List.concat_map print programs @ [ "return 0;" ])
+          "}")
+end
+
+module Ocaml = struct
+  let path at = String.concat "." (List.map String.capitalize_ascii at)
+
+  (* `a::T` is `A.t`. *)
+  let rec type_path = function
+    | [] -> failwith "a type with no name"
+    | [ name ] -> String.uncapitalize_ascii name
+    | module_ :: rest -> String.capitalize_ascii module_ ^ "." ^ type_path rest
+
+  let parameters parameters =
+    parameters
+    |> List.map (fun { name; module_type } ->
+        format "(%s : %s)" (path [ name ]) (path module_type))
+    |> String.concat " "
+
+  let specification = function
+    | Some_type name -> [ format "type %s" (type_path [ name ]) ]
+    | Some_go -> [ "val go : unit -> int" ]
+    | Some_module { name; module_type } ->
+        [ format "module %s : %s" (path [ name ]) (path module_type) ]
+    | Same_module { name; is } ->
+        [ format "module %s = %s" (path [ name ]) (path is) ]
+
+  let module_ = function
+    | At at -> path at
+    | Applied { functor_; arguments } ->
+        List.map (fun at -> format " (%s)" (path at)) arguments
+        |> String.concat ""
+        |> ( ^ ) (path functor_)
+
+  let type_ = function
+    | Struct_with_pointer_to at -> format "{ to_ : %s ptr }" (type_path at)
+
+  let go calls =
+    [ "let calls = ref 0" ]
+    @ block "let go () ="
+        ([ "incr calls;"; "let total = !calls in" ]
+        @ List.map
+            (fun at ->
+              format "let total = ((total * 3) + %s.go ()) mod 1000 in"
+                (path at))
+            calls)
+        "    total"
+
+  let rec declaration = function
+    | Module_type { name; declares } ->
+        block
+          (format "module type %s = sig" (path [ name ]))
+          (List.concat_map specification declares)
+          "end"
+    | Module { name; is } ->
+        [ format "module %s = %s" (path [ name ]) (module_ is) ]
+    | Functor { name; parameters = takes; body } ->
+        block
+          (format "module %s %s = struct" (path [ name ]) (parameters takes))
+          (List.concat_map declaration body)
+          "end"
+    | Type { name; is } ->
+        [ format "type %s = %s" (type_path [ name ]) (type_ is) ]
+    | Go calls -> go calls
+    | Converts { name; from; into } ->
+        [
+          format "let %s (value : %s ptr) : %s ptr = value" name
+            (type_path from) (type_path into);
+        ]
+
+  let shared =
+    {|type 'a ptr
+module Common = struct
+  module type Any = sig type key val go : unit -> int end
+end
+module X = struct type key = int let go () = 1 end
+module Y = struct type key = int64 let go () = 2 end
+module Z = struct type key = int let go () = 3 end
+|}
+
+  let program { name; program = { files; main; calls } } =
+    let file (name, body) =
+      block
+        (format "module %s = struct" (path [ name ]))
+        (List.concat_map declaration body)
+        "end"
+    in
+    let print =
+      [ format {|let () = print_string "@%s"|} name ]
+      @ List.map
+          (fun at ->
+            format {|let () = Printf.printf " %%d" (%s.go ())|} (path at))
+          calls
+      @ [ "let () = print_newline ()" ]
+    in
+    lines
+      (block
+         (format "module %s = struct" (path [ name ]))
+         (List.concat_map file files @ List.concat_map declaration main @ print)
+         "end")
+    ^ "\n"
+
+  (* Runs each file by itself, so that an error in one does not stop the rest. *)
+  let run_each files =
+    let name file = format "%S" file in
+    format
+      {|let () =
+  List.iter
+    (fun file ->
+      Printf.printf "#%%s\n%%!" file;
+      ignore
+        (Toploop.use_silently Format.std_formatter (Toploop.File file) : bool))
+    [ %s ]
+|}
+      (String.concat "; " (List.map name files))
+end
+
+(* What the programs print, by their names: `@p12 3 7` is that of `p12`. *)
+let printed program arguments =
+  let add (outputs, all) line =
+    let outputs =
+      match String.split_on_char ' ' line with
+      | first :: values when String.starts_with ~prefix:"@" first ->
+          String.Map.add (String.drop 1 first) values outputs
+      | _ -> outputs
+    in
+    (outputs, line :: all)
+  in
+  let (outputs, all), _ =
+    Process.fold_lines program arguments ~init:(String.Map.empty, []) ~f:add
+  in
+  (outputs, List.rev all)
+
+(* What `ocaml` says of a program, after the line with the name of its file. *)
+let said_by_ocaml { name; _ } all =
+  let rec until_next = function
+    | line :: rest when not (String.starts_with ~prefix:"#" line) ->
+        line :: until_next rest
+    | _ -> []
+  in
+  let rec find = function
+    | line :: rest when line = format "#%s.ml" name -> until_next rest
+    | _ :: rest -> find rest
+    | [] -> []
+  in
+  lines (find all)
+
+let print_program program ~clam ~ocaml =
+  Format.printf "@.Program %s@." program.name;
+  Clam.files program
+  |> List.iter (fun (name, text) -> Format.printf "--- %s@.%s" name text);
+  Format.printf "--- clamc@.%s@.--- %s.ml@.%s--- ocaml@.%s@." clam program.name
+    (Ocaml.program program) ocaml
+
+let run_ocaml programs =
+  let file { name; _ } = name ^ ".ml" in
+  Checked.write "shared.ml" Ocaml.shared;
+  List.iter
+    (fun program -> Checked.write (file program) (Ocaml.program program))
+    programs;
+  Checked.write "all.ml"
+    (Ocaml.run_each ("shared.ml" :: List.map file programs));
+  printed (On_path "ocaml") [ "-I"; "+compiler-libs"; "all.ml" ]
+
+(* Of the shared files, `x`, `y` and `z` have code of their own. The files of the
+   programs have functors, and their code is where these are applied. *)
+let run_clam programs =
+  Checked.write "all.clm" (Clam.all programs);
+  match Checked.compile ~root:"all.clm" [ "x.clm"; "y.clm"; "z.clm" ] with
+  | Ok executable -> printed (At executable) []
+  | Error said -> (String.Map.empty, [ said ])
+
+let compare_with_ocaml ~count make =
+  let programs =
+    List.init count (fun seed ->
+        make (Random.State.make [| seed |])
+        |> Unique.program (format "p%d" seed))
+  in
+  Checked.in_new_directory (fun () ->
+      let write (name, text) = Checked.write name text in
+      Clam.shared
+      |> List.iter (fun (name, all) -> write (name ^ ".clm", Clam.text all));
+      let check program =
+        let files = Clam.files program in
+        List.iter write files;
+        (program, Checked.check (List.map (fun (name, _) -> name) files))
+      in
+      let checked = List.map check programs in
+      let accepted =
+        List.filter_map
+          (function
+            | program, Checked.Accepted -> Some program
+            | _, (Rejected _ | Raised _) -> None)
+          checked
+      in
+      let by_ocaml, ocaml_said = run_ocaml programs in
+      let by_clam, clam_said = run_clam accepted in
+      let judge (accepted, rejected) (({ name; _ } as program), verdict) =
+        let differs clam =
+          print_program program ~clam ~ocaml:(said_by_ocaml program ocaml_said);
+          (accepted, rejected)
+        in
+        match
+          ((verdict : Checked.verdict), String.Map.find_opt name by_ocaml)
+        with
+        | Accepted, Some expected -> (
+            match String.Map.find_opt name by_clam with
+            | Some values when List.equal String.equal values expected ->
+                (accepted + 1, rejected)
+            | Some values -> differs (String.concat " " values)
+            | None -> differs (lines clam_said))
+        | Rejected _, None -> (accepted, rejected + 1)
+        | Accepted, None -> differs "accepts it"
+        | Rejected { report; messages = _ }, Some _ -> differs report
+        | Raised exception_, _ -> differs exception_
+      in
+      let accepted, rejected = List.fold ~init:(0, 0) judge checked in
+      Format.printf "%d accepted, %d rejected@." accepted rejected)

@@ -1,0 +1,3 @@
+module o = #include "x";
+module again = #include "y";
+module inner = #include "y";

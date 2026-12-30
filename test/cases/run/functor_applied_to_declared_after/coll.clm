@@ -1,0 +1,5 @@
+module type Ord { type Key = int; }
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}

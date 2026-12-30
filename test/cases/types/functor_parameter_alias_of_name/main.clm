@@ -1,0 +1,23 @@
+// `whole::order` is a module with the module type `Any`, by whatever names. The `o`
+// of an `e::In` is the argument's `order`, and has all of `x`.
+module type Any { type Key; }
+
+module type Holds {
+    module order : Any;
+    module type In { module o = order; }
+}
+
+module pair(e : Holds, b : e::In) {
+    module whole = e;
+    module declared = whole::order;
+    module name = b;
+    module bound = name::o;
+}
+
+module h = #include "h";
+module n = #include "n";
+module p = pair(h, n);
+
+int fine() { return p::bound::secret(); }
+
+int main() { return p::declared::secret(); }

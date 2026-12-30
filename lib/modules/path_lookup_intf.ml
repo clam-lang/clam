@@ -50,11 +50,15 @@ module type S = sig
   (** [module_of_path ~first_named segments m] is the module or functor that the
       path [segments] stands for in [m]. *)
 
+  val start : Token.t list -> t -> t option
+  (** [start segments m] is the module that the first name of the path
+      [segments] stands for in [m]. If a `using` brings that name in, it is the
+      module that the path of the `using` starts at: `elem` for `order`, after
+      `using module elem;`. *)
+
   val starts_at_parameter : Token.t list -> t -> bool
-  (** [starts_at_parameter segments m] is whether the first name of the path
-      [segments] is a parameter of a functor, or brought in by a `using` whose
-      own path starts at one. It is so for `order` after `using module elem;`.
-  *)
+  (** [starts_at_parameter segments m] is whether [start segments m] is a
+      parameter of a functor. *)
 
   val is_declared_there : Token.t list -> t -> bool
   (** [is_declared_there segments m] is whether the last name of [segments] is a

@@ -1,0 +1,76 @@
+(** Random programs in Clam and in OCaml, to see that the two agree.
+
+    Clam's modules follow OCaml, so a program that uses little else can be
+    written in both. A test makes such programs, and OCaml says what has to come
+    out of each: whether it is accepted, and what it prints.
+
+    {v
+    module type Any { type Key; int go(); }      module type Any = sig
+                                                   type key val go : unit -> int
+                                                 end
+    module f(elem : Any) {                       module F (Elem : Any) = struct
+        type T = elem::Key*;                       type t = Elem.key ptr
+        module inner = elem;                       module Inner = Elem
+    }                                            end
+    v}
+
+    A program is a value of the types below, and {!compare_with_ocaml} writes it
+    in both languages.
+
+    Every program can use the module type `common::Any`, which is the one above,
+    and the modules `x`, `y` and `z`, which have it. The keys of `x` and `z` are
+    one type, and that of `y` is another. *)
+
+type path = string list
+(** [["a"; "inner"; "T"]] for `a::inner::T`. *)
+
+type parameter = { name : string; module_type : path }
+
+(** What a module type declares. *)
+type specification =
+  | Some_type of string  (** `type T;` *)
+  | Some_go  (** `int go();` *)
+  | Some_module of { name : string; module_type : path }
+      (** `module inner : common::Any;` *)
+  | Same_module of { name : string; is : path }  (** `module again = inner;` *)
+
+type module_ =
+  | At of path  (** `a::inner` *)
+  | Applied of { functor_ : path; arguments : path list }  (** `a::f(x, y)` *)
+
+type type_ =
+  | Struct_with_pointer_to of path  (** [struct { a::T* to; }], a new type *)
+
+type declaration =
+  | Module_type of { name : string; declares : specification list }
+  | Module of { name : string; is : module_ }
+  | Functor of {
+      name : string;
+      parameters : parameter list;
+      body : declaration list;
+    }
+  | Type of { name : string; is : type_ }
+  | Go of path list
+      (** An `int go()` that counts its calls, and calls each of these modules'
+          own `go`. The result tells how often, and in which order. *)
+  | Converts of { name : string; from : path; into : path }
+      (** A function that takes an `a::T*` and returns it as a `b::T*`, so it is
+          an error unless the two types are the same. *)
+
+type program = {
+  files : (string * declaration list) list;
+      (** Modules in files of their own, each of which can use those before it.
+      *)
+  main : declaration list;  (** This can use all of them. *)
+  calls : path list;
+      (** The modules of [main] whose `go` is called and printed, in order. *)
+}
+
+val compare_with_ocaml : count:int -> (Random.State.t -> program) -> unit
+(** [compare_with_ocaml ~count make] makes [count] programs, the same ones in
+    each run. It prints how many both compilers accept, with the same output,
+    and how many both reject. Each program on which they do not agree is printed
+    in both languages, with what each says.
+
+    OCaml is the `ocaml` on the `PATH`, which comes with the compiler that
+    builds Clam. *)
