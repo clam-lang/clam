@@ -75,13 +75,14 @@ val of_parameter :
     module type Any { type Key; int f(int n); }
 
     module keep(elem : Any) {       elem     Key#4  f#5
-        module inner = elem;        inner    Key#7  f#8
+        module inner = elem;        inner    Key#4  f#5
     }
+    module a = keep(shape);         a::inner has the Key and the f of shape
     v}
 
-    It has what [parameter] has, with new symbols, so that it does not become
-    the whole argument in an application. The caller says that each type is the
-    one of [parameter]. A module type in [parameter] is the same one here. *)
+    It has the names of [parameter] with the same symbols, but it is another
+    module. So an application replaces each symbol by the one of the argument,
+    and does not put the whole argument here. *)
 
 val apply :
   Module_contents.t ->
@@ -100,7 +101,8 @@ val apply :
     module cell(elem : Ord) {         module a = cell(int_ord);
         type Cell = elem::Key*;         a::Cell    the type of cell(int_ord)
         int checks = 0;                 a::checks  a new variable
-        module order = elem;            a::order   a new module, by of_parameter
+        module order = elem;            a::order   a new module with the names
+                                                   of elem, from int_ord
         module own : Ord = elem;        a::own     a new module
         module same = own;              a::same    a::own
     }

@@ -514,7 +514,7 @@ int compare(int a, int b) { return a - b; }
         Key key;
     };
     copy::Key k -> module copy
-    Key k) -> type Key = main::elem::Key;
+    Key k) -> type Key;
     copy = elem -> module copy
     checks++ -> int checks
     elem::compare(c -> module elem

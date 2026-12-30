@@ -19,7 +19,16 @@ module opened(elem : Any) {
     using module elem;
     using module inner;
 
-    int twice_there(inner::Key* key) { return f(key); }
+    int one_function(inner::Key* key) { return f(key); }
+}
+
+module both(elem : Any, other : Any) {
+    module inner = elem;
+    module mixed = other;
+    using module inner;
+    using module mixed;
+
+    int two_functions(inner::Key* key) { return f(key); }
 }
 
 int main() { return 0; }

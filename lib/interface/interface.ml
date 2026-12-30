@@ -669,9 +669,6 @@ type matched = {
 type part =
   | Scope of scope
   | Instantiated of instantiated
-  | Named_parameter of matched
-      (** `module inner = elem;` in a functor, with `elem` as what it is made of
-      *)
   | Matched of matched
   | Applied of Modules.application
 
@@ -846,9 +843,7 @@ and ascribed types elaborate decl =
         Instantiated { instance; bindings = [] };
         Matched { result; implementation; at };
       ]
-  | Some (Named_parameter { parameter; result; at }) ->
-      let named = { result; implementation = parameter; at } in
-      [ Named_parameter named; Matched named ]
+  | Some (Named_parameter _) -> []
   | Some (Declared declared) ->
       [
         Instantiated
@@ -991,18 +986,6 @@ let rec add_instance_values (types : types) values ~included instance =
           Option.iter (add symbol) (Modules.symbol_in other symbol)));
   module_types_of instance
   |> List.iter (add_instance_values types values ~included)
-
-(* For `module inner = elem;` in a functor, each function, variable and enumerator
-   of `inner` has the type of the one in `elem`, as their types are the same. *)
-let add_parameter_values values ~included { result; implementation; _ } =
-  Modules.pair_with result implementation
-  |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
-      Modules.entities declared
-      |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
-          Modules.symbol_in other symbol
-          |> Option.and_then (value_of values ~included)
-          |> Option.iter (fun value ->
-              values := Symbol.Map.add symbol value !values)))
 
 (* That each type which is given for one that the module type defines has the same
    definition. *)
@@ -1238,38 +1221,31 @@ let read target module_ origin ~declared ~included ~constant file =
     List.filter_map
       (function
         | Scope scope -> Some scope
-        | Instantiated _ | Named_parameter _ | Matched _ | Applied _ -> None)
+        | Instantiated _ | Matched _ | Applied _ -> None)
       parts
   in
   let instantiated =
     List.filter_map
       (function
         | Instantiated instantiated -> Some instantiated
-        | Scope _ | Named_parameter _ | Matched _ | Applied _ -> None)
-      parts
-  in
-  let named_parameters =
-    List.filter_map
-      (function
-        | Named_parameter named -> Some named
-        | Scope _ | Instantiated _ | Matched _ | Applied _ -> None)
+        | Scope _ | Matched _ | Applied _ -> None)
       parts
   in
   let matched =
     List.filter_map
       (function
         | Matched matched -> Some matched
-        | Scope _ | Instantiated _ | Named_parameter _ | Applied _ -> None)
+        | Scope _ | Instantiated _ | Applied _ -> None)
       parts
   in
   let applications =
     List.filter_map
       (function
         | Applied application -> Some application
-        | Scope _ | Instantiated _ | Named_parameter _ | Matched _ -> None)
+        | Scope _ | Instantiated _ | Matched _ -> None)
       parts
   in
-  List.iter (define_as_real types) (defined @ named_parameters);
+  List.iter (define_as_real types) defined;
   List.iter (add_definitions types) scopes;
   List.iter (add_instance types) instantiated;
   (match (origin : Symbol.Body_id.origin) with
@@ -1329,12 +1305,11 @@ let read target module_ origin ~declared ~included ~constant file =
     | Instantiated ({ instance = _; bindings } as instantiated) ->
         Instantiated
           { instance = match_given types known instantiated; bindings }
-    | (Scope _ | Named_parameter _ | Matched _ | Applied _) as part -> part
+    | (Scope _ | Matched _ | Applied _) as part -> part
   in
   let add_values = function
     | Instantiated { instance; _ } ->
         add_instance_values types values ~included instance
-    | Named_parameter named -> add_parameter_values values ~included named
     | Scope _ | Matched _ | Applied _ -> ()
   in
   List.map given_bodies parts |> List.iter add_values;

@@ -515,18 +515,21 @@ module cell(elem : Ord) {
 module a = cell(int_ord);
 ```
 
-If `order` were `elem` itself, `Instance.apply` would put `int_ord` in its place, and `a::order::secret` would be there. So `name_parameter` makes a module (`Instance.of_parameter`):
+A name stands for a module, and for what may be seen of it. An application says which module `elem` is, and does not change what is seen. So `order` has two parts:
 
 | | `elem` | `order` | `a::order` |
 |---|---|---|---|
-| `Key` | a type of the parameter | another symbol for the same type | `int` |
-| `compare` | what the argument has | a new symbol, which stands for that | a new symbol, for `int_ord::compare` |
+| which module | the parameter | one of its own | one of its own |
+| `Key` | `elem::Key` | `elem::Key` | `int_ord::Key` |
+| `compare` | `elem::compare` | `elem::compare` | `int_ord::compare` |
 | `secret` | not there | not there | not there |
 
-- It is what `module order : Ord<Key = elem::Key> = elem;` gives, but nobody has to write out the types. A struct or an enum that `Ord` defines is the same type in `order` too, and so is a module type.
+`name_parameter` makes `order` with `Instance.of_parameter`: a module with an instance id of its own, whose names have the symbols of `elem`. Then `Instance.apply` replaces each symbol of `elem` by the one that `int_ord` has for that name.
+
+- If `order` were `elem` itself, `Instance.apply` would put the whole of `int_ord` in its place, and `a::order::secret` would be there.
+- No later phase has to know about it. `order::Key` is `elem::Key`, and not a second type that has to be matched with it. For the same reason, `a::order` is left out of the `pairs` of the application, which are what the application makes. It is in `named_parameters`, for the language server.
 - The owner of a module says that it is of a parameter. So a module in one, as `elem::inner`, is treated the same way.
 - `again` is a name for `order`, which is a module of the body. So it is an alias, and `a::again` is `a::order`.
-- `Interface` lets each type of `order` stand for the one of `elem`, and gives the functions and variables the same types. From there on `order` is as any module with a module type: `Mono` finds that `order::compare` is `elem::compare`.
 
 In a module type, `module order = elem;` is an error (`alias_in_module_type`). A module type that a parameter has can still have an alias in it:
 

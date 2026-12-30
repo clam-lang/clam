@@ -109,11 +109,19 @@ module Representation = struct
     | Instance of {
         instance : Symbol.Instance_id.t;
         owner : Symbol.Owner.t;
+        names : names;
         applied : applied option;
       }
         (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
             instance, which belong to [owner]. With [applied], it is what an
             application of a functor makes, or a module in that. *)
+
+  and names =
+    | Own
+    | Of_parameter
+        (** `module inner = elem;` in the body of a functor, and what an
+            application has for it. It is a module of its own, whose names have
+            the symbols of `elem`, or of the argument. *)
 
   and applied = { application : Symbol.Application.t; of_ : bodies }
   (** Its bodies are those in the functor, [of_], with the application. *)
@@ -190,6 +198,7 @@ module Representation = struct
     arguments : argument list;
     result : t;
     pairs : paired list;
+    named_parameters : paired list;
     at : Source.Span.t;
   }
 
@@ -260,8 +269,9 @@ module type Reading = sig
             types agree. *)
     | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
         (** `module m = elem;` in the body of a functor, where [parameter] is
-            the parameter `elem`, or a module in one. It has the module type of
-            [parameter] and the same types. [at] is where `elem` is written. *)
+            the parameter `elem`, or a module in one. [result] has the names of
+            [parameter], with the same symbols. [at] is where `elem` is written.
+        *)
     | Declared of instantiated
         (** `module m : S;` in a `.clmi` or a module type. For a `.clmi`, only
             the `.clm` says which module it is made from. *)
@@ -318,6 +328,10 @@ module type Reading = sig
         (** what the body of the functor declares with [result], and each module
             in the body that has a module type with the one that [result] has
             for it *)
+    named_parameters : paired list;
+        (** each `module inner = elem;` in the body with the one that [result]
+            has for it. They are not in [pairs], as their names are those of the
+            argument, and not made by the application. *)
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
   }
   (** What `module a = cell(int_ord);` makes. In [result], each function and
