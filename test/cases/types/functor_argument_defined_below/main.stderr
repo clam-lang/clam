@@ -1,0 +1,4 @@
+error: a module that is defined further down as an argument is not implemented yet
+    ┌─ main.clm:10:21
+ 10 │  module early = wrap(a::main::s);
+    │                      ^^^^^^^^^^ 

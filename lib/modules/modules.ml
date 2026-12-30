@@ -597,8 +597,9 @@ let argument_module path st =
       match found with
       | Unknown | Not_implemented _ -> (Unknown, st)
       | Known module_ -> (
+          let module_ = defined_as st.definitions module_ in
           match awaited_instance st.definitions module_ with
-          | None -> (Known (defined_as st.definitions module_), st)
+          | None -> (Known module_, st)
           | Some id when is_defined_below st id ->
               ( Unknown,
                 not_implemented_node path

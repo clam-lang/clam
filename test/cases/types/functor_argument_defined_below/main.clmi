@@ -1,0 +1,9 @@
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module s : Shape;
+module u : Shape;
+int f();
