@@ -284,6 +284,11 @@ let nested find ~missing module_ ~module_name (token : Token.t) name =
 let nested_module = nested find_module ~missing:no_module_in
 let nested_module_type = nested find_module_type ~missing:no_module_type_in
 
+let lookup_module_type path module_ =
+  along (Path.segments path) module_ ~alone:module_type_at_top
+    ~last:nested_module_type
+  |> Result.to_option |> Option.join
+
 (* What a name can be found as: a module, or a module type. *)
 type namespace = {
   first_named : First_named.t -> First_named.given Names.t;

@@ -89,16 +89,42 @@ Something can also go wrong outside the language, such as a file that cannot be 
 | The cursor is on | Example | Found in |
 |---|---|---|
 | a name that a function declares | `copy` in `auto copy` | `Resolve.definition` |
-| a name that is declared at the top level | `area` | `Declarations` |
+| a name that is declared outside of a function | `area` | `Declarations` |
 | a path in a function or an initializer | `shape::sum` | `Resolve.use_at` |
-| a type in a declaration at the top level | `shape::Point` | `Modules.lookup`, or `Modules.lookup_tag` for a tag of C |
+| a type in a declaration outside of a function | `shape::Point` | `Modules.lookup`, or `Modules.lookup_tag` for a tag of C |
 | a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
+| a module type | `Ord` in `module s : Ord = a;` | `Modules.lookup_module_type` |
+| what is given a type in one | `Key` in `Ord<Key = int>` | `Modules.find` in what `Ord` declares |
 
-In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`. A functor is a subject of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`, but not what is in its module type. A functor is a subject of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
+
+These names are looked up from the innermost body that the cursor is in: that of a functor, of a `module m { ... }`, or the file (`names_at`). So `elem::Key` below stands for the `Key` of `outer::elem`, and not for that of `a.clm`:
+
+```c
+// a.clm
+type Key = char;
+```
+
+```c
+// main.clm
+module elem = #include "a";
+
+module outer {
+    module elem {
+        type Key = int;
+    }
+
+    type Pair = struct { elem::Key a; };
+}
+```
 
 `Declarations` exists because a `Modules.t` has no positions. It goes through the syntax of a file and finds where the name of each symbol is.
 
-`Instances` exists for a module that has a module type, as `s` in `module s : Ord = a;` or a parameter of a functor. Its names have symbols of their own, which no declaration has. So `s` goes to where `s` is written, and `s::Key` to the `Key` of `Ord`.
+`Instances` knows where each module gets its name, if that is not a file. `outer::elem` is one that is written in braces, so it goes to the name before them.
+
+It also exists for a module that has a module type, as `s` in `module s : Ord = a;` or a parameter of a functor. Its names have symbols of their own, which no declaration has. So `s` goes to where `s` is written, and `s::Key` to the `Key` of `Ord`.
+
+A module type is found by what it declares (`Module_types`), as another name for it has the same. One that is inside an instance, such as `one::Step`, is found in the module type that the instance is made from.
 
 What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, `a::holds` goes to the `holds` in there, as for any module with one.
 
@@ -131,6 +157,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 - Noticing a change on disk to a C header with an extension other than `.h`.
 - Members and cases: `x` in `copy.x` stands for nothing.
 - Hover for a type or an enumerator that is declared in a function.
+- The definition in the `.clm` of what is in a module that the `.clmi` declares by its module type. From another file, `lib::counter::add` goes to the `.clmi` for both the declaration and the definition.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 

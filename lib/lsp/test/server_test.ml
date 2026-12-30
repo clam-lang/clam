@@ -982,10 +982,10 @@ module own = max(int_ord);
     max(int_ord) -> module max(elem : Ord)
     Held* -> type Held;
     max(1 -> int max(int, int)
-    Ord) : -> nothing
+    Ord) : -> module type Ord
     elem::Key> -> module elem
     Key>; -> type Key;
-    Ord) : -> nothing
+    Ord) : -> module type Ord
     e::Key> -> module e
     Key> { -> type Key;
     e::Key; -> module e
@@ -1000,10 +1000,10 @@ module own = max(int_ord);
     max(int_ord) -> coll.clmi:10:8-10:11
     Held* -> coll.clmi:7:10-7:14
     max(1 -> coll.clmi:8:9-8:12
-    Ord) : -> nothing
+    Ord) : -> coll.clmi:1:13-1:16
     elem::Key> -> coll.clmi:10:12-10:16
     Key>; -> coll.clmi:2:10-2:13
-    Ord) : -> nothing
+    Ord) : -> coll.clmi:1:13-1:16
     e::Key> -> coll.clm:2:12-2:13
     Key> { -> coll.clmi:2:10-2:13
     e::Key; -> coll.clm:2:12-2:13
@@ -1018,10 +1018,10 @@ module own = max(int_ord);
     max(int_ord) -> coll.clm:2:8-2:11
     Held* -> coll.clmi:7:10-7:14
     max(1 -> coll.clmi:8:9-8:12
-    Ord) : -> nothing
+    Ord) : -> coll.clmi:1:13-1:16
     elem::Key> -> coll.clmi:10:12-10:16
     Key>; -> coll.clmi:2:10-2:13
-    Ord) : -> nothing
+    Ord) : -> coll.clmi:1:13-1:16
     e::Key> -> coll.clm:2:12-2:13
     Key> { -> coll.clmi:2:10-2:13
     e::Key; -> coll.clm:2:12-2:13
@@ -1160,6 +1160,484 @@ int compare(int a, int b) { return a - b; }
     elem::Key -> main.clm:12:13-12:17
     Key* k) { return 0 -> main.clm:2:10-2:13
     Key; -> main.clm:2:10-2:13
+    |}]
+
+let%expect_test "a module type, where a module is given one" =
+  let files =
+    [
+      ( "ord.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+    module type Step { int by; }
+}
+|}
+      );
+      ( "main.clm",
+        {|module ord = #include "ord";
+
+module type Counter {
+    type T;
+    int next(T* t);
+}
+
+module type Again = Counter;
+module type Ints = ord::Ord<Key = int>;
+
+module one : Counter {
+    type T = int;
+
+    int next(T* t) { return *t; }
+}
+
+module two : Again = one;
+module three : Counter<T = one::T> = one;
+
+module box(elem : ord::Ord, ints : Ints) {
+    module type Held {
+        type Item;
+        Item* item(elem::Key* key);
+    }
+
+    module inner : Held<Item = elem::Key> {
+        type Item = elem::Key;
+
+        Item* item(elem::Key* key) { return key; }
+    }
+
+    module step : elem::Step {
+        int by = 1;
+    }
+}
+
+module type Outer {
+    module type In { type Id; }
+    module deep : In;
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "Counter {";
+      place "main.clm" "T* t";
+      place "main.clm" "Again";
+      place "main.clm" "Counter;";
+      place "main.clm" "Ints";
+      place "main.clm" "ord::Ord<";
+      place "main.clm" "Ord<";
+      place "main.clm" "Key = int";
+      place "main.clm" "int>";
+      place "main.clm" "Counter {" ~nth:1;
+      place "main.clm" "Again" ~nth:1;
+      place "main.clm" "Counter<";
+      place "main.clm" "T = one";
+      place "main.clm" "one::T>";
+      place "main.clm" "T>";
+      place "main.clm" "Ord,";
+      place "main.clm" "Ints)";
+      place "main.clm" "Held {";
+      place "main.clm" "Item;";
+      place "main.clm" "Held<";
+      place "main.clm" "Item = elem::Key>";
+      place "main.clm" "elem::Key>";
+      place "main.clm" "Key>";
+      place "main.clm" "Step";
+      place "main.clm" "In;";
+    ]
+  in
+  hover files places;
+  [%expect
+    {|
+    Counter { -> module type Counter
+    T* t -> type T;
+    Again -> module type Counter
+    Counter; -> module type Counter
+    Ints -> module type Ints
+    ord::Ord< -> module ord
+    Ord< -> module type Ord
+    Key = int -> type Key;
+    int> -> nothing
+    Counter { -> module type Counter
+    Again -> module type Counter
+    Counter< -> module type Counter
+    T = one -> type T;
+    one::T> -> module one
+    T> -> type T;
+    Ord, -> module type Ord
+    Ints) -> module type Ints
+    Held { -> module type Held
+    Item; -> type Item;
+    Held< -> module type Held
+    Item = elem::Key> -> type Item;
+    elem::Key> -> module elem
+    Key> -> type Key;
+    Step -> module type Step
+    In; -> module type In
+    |}];
+  definition files places;
+  [%expect
+    {|
+    Counter { -> main.clm:3:13-3:20
+    T* t -> main.clm:4:10-4:11
+    Again -> main.clm:3:13-3:20
+    Counter; -> main.clm:3:13-3:20
+    Ints -> main.clm:9:13-9:17
+    ord::Ord< -> ord.clm:1:1-1:1
+    Ord< -> ord.clm:1:13-1:16
+    Key = int -> ord.clm:2:10-2:13
+    int> -> nothing
+    Counter { -> main.clm:3:13-3:20
+    Again -> main.clm:3:13-3:20
+    Counter< -> main.clm:3:13-3:20
+    T = one -> main.clm:4:10-4:11
+    one::T> -> main.clm:11:8-11:11
+    T> -> main.clm:4:10-4:11
+    Ord, -> ord.clm:1:13-1:16
+    Ints) -> main.clm:9:13-9:17
+    Held { -> main.clm:21:17-21:21
+    Item; -> main.clm:22:14-22:18
+    Held< -> main.clm:21:17-21:21
+    Item = elem::Key> -> main.clm:22:14-22:18
+    elem::Key> -> main.clm:20:12-20:16
+    Key> -> ord.clm:2:10-2:13
+    Step -> ord.clm:4:17-4:21
+    In; -> main.clm:38:17-38:19
+    |}]
+
+let%expect_test "in a module that is written in the file" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Any {
+    type Key;
+}
+
+module elem = #include "a";
+
+module outer {
+    module elem {
+        type Key = int;
+    }
+
+    type Pair = struct { elem::Key a; };
+
+    int count = 0;
+
+    module deep {
+        int first(Pair pair) {
+            count++;
+            return pair.a;
+        }
+    }
+
+    module cell(arg : Any) {
+        int go(arg::Key* key, Pair* pair) { return count; }
+    }
+}
+
+int f(outer::Pair pair, elem::Key* key) {
+    outer::count = 1;
+    return outer::deep::first(pair) + outer::elem::three;
+}
+
+module made = outer::cell(elem);
+int g() { return made::go(nullptr, nullptr); }
+|}
+      );
+      ("a.clm", "type Key = char;\n");
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "outer {";
+      place "main.clm" "module elem {";
+      place "main.clm" "elem {";
+      place "main.clm" "Pair = struct";
+      place "main.clm" "elem::Key a";
+      place "main.clm" "Key a;";
+      place "main.clm" "Pair pair) {\n            count";
+      place "main.clm" "count = 0";
+      place "main.clm" "first(Pair";
+      place "main.clm" "count++";
+      place "main.clm" "deep {";
+      place "main.clm" "}\n    }\n\n    module cell";
+      place "main.clm" "Key* key, Pair*";
+      place "main.clm" "Pair* pair)";
+      place "main.clm" "count; }";
+      place "main.clm" "outer::Pair";
+      place "main.clm" "Pair pair, elem";
+      place "main.clm" "elem::Key* key)";
+      place "main.clm" "Key* key) {\n    outer";
+      place "main.clm" "count = 1";
+      place "main.clm" "deep::first";
+      place "main.clm" "first(pair)";
+      place "main.clm" "elem::three";
+      place "main.clm" "cell(elem)";
+      place "main.clm" "go(nullptr";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    outer { -> module outer
+    module elem { -> module outer::elem
+    elem { -> module outer::elem
+    Pair = struct -> type Pair = struct {
+        int a;
+    };
+    elem::Key a -> module outer::elem
+    Key a; -> type Key = int;
+    Pair pair) {
+                count -> type Pair = struct {
+        int a;
+    };
+    count = 0 -> int count
+    first(Pair -> int first(Pair)
+    count++ -> int count
+    deep { -> module outer::deep
+    }
+        }
+
+        module cell -> nothing
+    Key* key, Pair* -> type Key;
+    Pair* pair) -> type Pair = struct {
+        int a;
+    };
+    count; } -> int count
+    outer::Pair -> module outer
+    Pair pair, elem -> type Pair = struct {
+        int a;
+    };
+    elem::Key* key) -> module a
+    Key* key) {
+        outer -> type Key = char;
+    count = 1 -> int count
+    deep::first -> module outer::deep
+    first(pair) -> int first(Pair)
+    elem::three -> module outer::elem
+    cell(elem) -> module cell(arg : Any)
+    go(nullptr -> int go(char*, Pair*)
+    outer { -> main.clm:7:8-7:13
+    module elem { -> main.clm:8:12-8:16
+    elem { -> main.clm:8:12-8:16
+    Pair = struct -> main.clm:12:10-12:14
+    elem::Key a -> main.clm:8:12-8:16
+    Key a; -> main.clm:9:14-9:17
+    Pair pair) {
+                count -> main.clm:12:10-12:14
+    count = 0 -> main.clm:14:9-14:14
+    first(Pair -> main.clm:17:13-17:18
+    count++ -> main.clm:14:9-14:14
+    deep { -> main.clm:16:12-16:16
+    }
+        }
+
+        module cell -> nothing
+    Key* key, Pair* -> main.clm:2:10-2:13
+    Pair* pair) -> main.clm:12:10-12:14
+    count; } -> main.clm:14:9-14:14
+    outer::Pair -> main.clm:7:8-7:13
+    Pair pair, elem -> main.clm:12:10-12:14
+    elem::Key* key) -> a.clm:1:1-1:1
+    Key* key) {
+        outer -> a.clm:1:6-1:9
+    count = 1 -> main.clm:14:9-14:14
+    deep::first -> main.clm:16:12-16:16
+    first(pair) -> main.clm:17:13-17:18
+    elem::three -> main.clm:8:12-8:16
+    cell(elem) -> main.clm:23:12-23:16
+    go(nullptr -> main.clm:24:13-24:15
+    |}]
+
+let%expect_test "in a module with a body and a module type" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Stack {
+    type Item;
+    Item* top();
+}
+
+module stack : Stack {
+    type Item = struct { int value; };
+
+    Item kept = { 0 };
+
+    Item* top() { return &kept; }
+
+    Item* same() { return top(); }
+}
+
+int f(stack::Item* item) { return item == stack::top() ? 1 : 0; }
+
+module holds(elem : Stack) {
+    module inner {
+        int go(elem::Item* item) { return 1; }
+    }
+
+    module shown : Stack {
+        type Item = elem::Item*;
+
+        Item kept = elem::top();
+
+        Item* top() { return &kept; }
+    }
+}
+
+module ints {
+    type Item = int;
+
+    Item kept = 1;
+
+    Item* top() { return &kept; }
+}
+
+module a = holds(ints);
+int g() { return a::inner::go(ints::top()) + (a::shown::top() ? 1 : 0); }
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "stack : Stack";
+      place "main.clm" "Item kept";
+      place "main.clm" "kept; }";
+      place "main.clm" "top(); }\n}\n\nint f";
+      place "main.clm" "Item* item) { return item";
+      place "main.clm" "stack::top() ?";
+      place "main.clm" "top() ? 1 : 0; }\n\nmodule holds";
+      place "main.clm" "Item*;";
+      place "main.clm" "top();\n";
+      place "main.clm" "inner::go";
+      place "main.clm" "go(ints";
+      place "main.clm" "shown::top";
+      place "main.clm" "top() ? 1 : 0); }";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    stack : Stack -> module stack
+    Item kept -> type Item = struct {
+        int value;
+    };
+    kept; } -> Item kept
+    top(); }
+    }
+
+    int f -> Item* top()
+    Item* item) { return item -> type Item;
+    stack::top() ? -> module stack
+    top() ? 1 : 0; }
+
+    module holds -> Item* top()
+    Item*; -> type Item;
+    top();
+     -> Item* top()
+    inner::go -> module a::inner
+    go(ints -> int go(int*)
+    shown::top -> module a::shown
+    top() ? 1 : 0); } -> Item* top()
+    stack : Stack -> main.clm:6:8-6:13
+    Item kept -> main.clm:7:10-7:14
+    kept; } -> main.clm:9:10-9:14
+    top(); }
+    }
+
+    int f -> main.clm:11:11-11:14
+    Item* item) { return item -> main.clm:2:10-2:14
+    stack::top() ? -> main.clm:6:8-6:13
+    top() ? 1 : 0; }
+
+    module holds -> main.clm:3:11-3:14
+    Item*; -> main.clm:2:10-2:14
+    top();
+     -> main.clm:3:11-3:14
+    inner::go -> main.clm:19:12-19:17
+    go(ints -> main.clm:20:13-20:15
+    shown::top -> main.clm:23:12-23:17
+    top() ? 1 : 0); } -> main.clm:3:11-3:14
+    |}]
+
+let%expect_test "in a module that the interface declares" =
+  let interface =
+    ( "lib.clmi",
+      {|module counter : {
+    type Step = struct { int by; };
+    int add(Step step);
+};
+|}
+    )
+  in
+  let code =
+    ( "lib.clm",
+      {|module counter {
+    int count = 0;
+
+    int add(Step step) {
+        count += step.by;
+        return count;
+    }
+}
+
+int seen() { return counter::count + counter::add({ 1 }); }
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module lib = #include "lib";
+int f(lib::counter::Step step) { return lib::counter::add(step); }
+|}
+    )
+  in
+  let places =
+    [
+      place "main.clm" "counter::Step";
+      place "main.clm" "Step step";
+      place "main.clm" "add(step)";
+      place "lib.clm" "counter {";
+      place "lib.clm" "Step step";
+      place "lib.clm" "counter::add";
+      place "lib.clm" "add({ 1 })";
+    ]
+  in
+  let files = [ main; interface; code ] in
+  hover files places;
+  declaration files places;
+  definition files places;
+  [%expect
+    {|
+    counter::Step -> module counter
+    Step step -> type Step = struct {
+        int by;
+    };
+    add(step) -> int add(Step)
+    counter { -> module counter
+    Step step -> type Step = struct {
+        int by;
+    };
+    counter::add -> module counter
+    add({ 1 }) -> int add(Step)
+    counter::Step -> lib.clmi:1:8-1:15
+    Step step -> lib.clmi:2:10-2:14
+    add(step) -> lib.clmi:3:9-3:12
+    counter { -> lib.clm:1:8-1:15
+    Step step -> lib.clmi:2:10-2:14
+    counter::add -> lib.clm:1:8-1:15
+    add({ 1 }) -> lib.clm:4:9-4:12
+    counter::Step -> lib.clmi:1:8-1:15
+    Step step -> lib.clmi:2:10-2:14
+    add(step) -> lib.clmi:3:9-3:12
+    counter { -> lib.clm:1:8-1:15
+    Step step -> lib.clmi:2:10-2:14
+    counter::add -> lib.clm:1:8-1:15
+    add({ 1 }) -> lib.clm:4:9-4:12
     |}]
 
 let%expect_test "in a file with errors" =

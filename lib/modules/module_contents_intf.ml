@@ -783,6 +783,15 @@ module type Reading = sig
       after `module shape = #include "shape";`. For an alias it is the module
       itself. *)
 
+  val find_module_type : string -> t -> t entry option
+  (** [find_module_type name m] is what the module type [name] in [m] declares.
+  *)
+
+  val equal_module_types : t -> t -> bool
+  (** [equal_module_types a b] is whether [a] and [b] are what one module type
+      declares, which can have several names. Two that are written alike are
+      different. *)
+
   (** {1:module_types Module types}
 
       {v
@@ -1061,10 +1070,6 @@ module type S = sig
 
   val nothing_used : used
   (** What a file with no `using` brings in. *)
-
-  val find_module_type : string -> t -> t entry option
-  (** [find_module_type name m] is what the module type [name] in [m] declares.
-  *)
 
   val application :
     Symbol.Application.t ->

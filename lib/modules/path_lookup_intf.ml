@@ -23,6 +23,11 @@ module type Public = sig
       it is in `cell(draw::shape)`. It stops at a name that is not found, and at
       a functor. The language server uses it for the name at the cursor. *)
 
+  val lookup_module_type : Ast.path -> t -> t option
+  (** [lookup_module_type path m] is what the module type at [path] declares, as
+      [lookup] finds an entity. It is [None] if that was reported. The language
+      server uses it for the name at the cursor. *)
+
   val lookup_tag :
     Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result
   (** [lookup_tag node m] is what `struct m::name` stands for, as [lookup] is
