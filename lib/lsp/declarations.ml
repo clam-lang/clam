@@ -53,17 +53,20 @@ and in_module_type file = function
           declared file contents (Mt_body.decls body))
   | Some (Mt_with _ | Mt_path _ | Mt_error _) | None -> []
 
-let in_functor file ({ parameters; body; _ } : Modules.functor_) =
+let in_parameters file ({ parameters; _ } : Modules.functor_) =
   let in_parameter ({ syntax; _ } : Modules.parameter) =
     in_module_type file (Functor_param.module_type syntax)
   in
-  let in_body ({ names; decls; owner = _ } : Modules.body) =
-    declared file names decls
-  in
   List.concat_map in_parameter parameters
-  @ Option.fold ~none:[] ~some:in_body body
 
 let in_file ({ names; tree; _ } : Driver.file) =
   let decls = File.decls tree in
-  declared names names decls
-  @ List.concat_map (in_functor names) (Modules.written_functors decls names)
+  let in_body ({ names = seen; decls; owner = _ } : Modules.body) =
+    declared names seen decls
+  in
+  let in_functor functor_ =
+    in_parameters names functor_
+    @ List.concat_map in_body (Modules.bodies_of_functor functor_ names)
+  in
+  List.concat_map in_body (Modules.bodies_of_file decls names)
+  @ List.concat_map in_functor (Modules.written_functors decls names)

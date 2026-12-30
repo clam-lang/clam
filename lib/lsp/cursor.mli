@@ -45,6 +45,9 @@
                             stands for it
     int_ord, in             Module int_ord, and not what the declaration
       cell(int_ord)         makes
+    Ord, in                 Module type Ord, and not the module `s`
+      module s : Ord = a;
+    Key, in Ord<Key = int>  Symbol of the `Key` of `Ord`
     x, in copy.x            nothing: which `x` it is needs the type of
                             `copy`
     return                  nothing
@@ -62,6 +65,8 @@ type subject =
   | Functor of Symbol.Application.functor_
       (** where it is applied, or gets another name: the `cell` of `module b =
           coll::cell(int_ord);` *)
+  | Module_type of { name : string; declares : Modules.t }
+      (** the `Ord` of `module s : Ord = a;`, by the last [name] of its path *)
 
 type t = {
   span : Source.Span.t;  (** the word that the cursor is on *)

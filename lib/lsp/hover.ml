@@ -75,6 +75,12 @@ let symbol (analysis : Driver.analysis) symbol =
 let subject analysis : Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
   | Module m -> Some (Format.asprintf "module %a" Modules.pp_name m)
+  | Module_type { name; declares } ->
+      Module_types.written_as analysis.files
+        (Instances.in_files analysis.files)
+        ~name declares
+      |> Option.and_then (fun ({ name; _ } : Module_types.t) -> Token.name name)
+      |> Option.map (Format.asprintf "module type %s")
   | Functor functor_ ->
       let functor_ =
         Instances.functor_declared_as

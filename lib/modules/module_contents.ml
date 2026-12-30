@@ -600,7 +600,9 @@ let same_module a b =
   | (Known _ | Unknown | Not_implemented _), _ -> true
 
 (* Each is made where it is declared, and shared by all who name it. *)
+let equal_module_types a b = aliased a == aliased b
+
 let same_module_type a b =
   match (a, b) with
-  | Known a, Known b -> aliased a == aliased b
+  | Known a, Known b -> equal_module_types a b
   | (Known _ | Unknown | Not_implemented _), _ -> true

@@ -1,7 +1,8 @@
-(** Finds the instances in a file: the modules that are given a module type, the
-    parameters of functors, and what functors make. Their names and types have
-    symbols of their own, which no declaration has, so the language server goes
-    back from them to what is written:
+(** Finds the modules that a file makes: those that are written in it with a
+    body, those that are given a module type, the parameters of functors, and
+    what functors make. Their names and types have symbols of their own, which
+    no declaration has, so the language server goes back from them to what is
+    written:
 
     {v
     module type Ord {
@@ -14,22 +15,29 @@
     For the cursor on `s::Key`, `s` is declared on line 4, and its `Key` on line
     2. *)
 
+type origin =
+  | From of Modules.t
+      (** an instance of this one: a module type, or what the body of a functor
+          has *)
+  | In_braces  (** [module counter { ... }], whose names are declared there *)
+
 type t = {
   file : Driver.file;  (** where it is written *)
   name : Token.t option;
       (** of the module or the parameter, and [None] for `S<N = T>`, which makes
           a module type, and for a module inside an instance *)
-  made : Modules.instantiated;
+  module_ : Modules.t;
+  origin : origin;
   functors : Modules.paired_functor list;
       (** each functor of the module type, with the one of the instance *)
 }
 
 val in_files : Driver.file list -> t list
-(** [in_files files] is each instance that [files] make, in the order written:
-    `module s : S = a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor,
-    `module inner = elem;` in one, and `module a = cell(s);`, also inside a
-    module type or a functor. What a functor of another file makes is found only
-    if that file is there too. *)
+(** [in_files files] is each of these modules that [files] make: `module s : S =
+    a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor, `module inner =
+    elem;` in one, and `module a = cell(s);`, also inside a module type or a
+    functor. What a functor of another file makes is found only if that file is
+    there too. *)
 
 val declared_as : t list -> Symbol.t -> Symbol.t
 (** [declared_as instances symbol] is what a module type declares, of which

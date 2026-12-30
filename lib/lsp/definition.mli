@@ -26,6 +26,7 @@ val at :
     defined, and empty if there is no name.
 
     - The name of a module goes to the start of its file.
+    - A module type goes to where it is written, also from another name for it.
     - What a C header declares goes to the header. A definition is the one that
       the headers have, or else the declaration.
     - A module of C headers goes to each header, which is why this is a list. *)

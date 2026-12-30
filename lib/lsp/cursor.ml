@@ -4,6 +4,7 @@ type subject =
   | Symbol of Symbol.t
   | Module of Modules.t
   | Functor of Symbol.Application.functor_
+  | Module_type of { name : string; declares : Modules.t }
 
 type t = { span : Source.Span.t; subject : subject }
 
@@ -27,52 +28,73 @@ let is_in_ascription decl token =
   Module_decl.ascription decl
   |> Option.exists (fun ascription -> is_in ascription token)
 
-(* The names that [token] sees in the functor [decl]: those of the body, for the
-   module type of a parameter the parameters before it, and for the module type
-   of the functor all of its parameters. *)
-let names_in_functor functors decl token =
-  let is_it ({ syntax; _ } : Modules.functor_) =
-    Option.equal Source.Span.equal (span syntax) (span decl)
+(* The names that [token] sees in the head of a functor: for the module type of a
+   parameter the parameters before it, and for the module type of the functor all
+   of its parameters. *)
+let names_in_head decl token
+    ({ parameters; seen_by_ascription; _ } : Modules.functor_) =
+  let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
+    if is_in syntax token then Some seen else None
   in
-  List.find_opt is_it functors
-  |> Option.and_then
-       (fun ({ parameters; seen_by_ascription; body; _ } : Modules.functor_) ->
-         let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
-           if is_in syntax token then Some seen else None
-         in
-         let is_in_body =
-           match Module_decl.form decl with
-           | Some (Functor_with_body { body; _ }) -> is_in body token
-           | Some
-               ( Functor_declared _ | Module_with_body _ | Module_bound _
-               | Module_declared )
-           | None ->
-               false
-         in
-         match (List.find_map of_parameter parameters, body) with
-         | Some seen, _ -> Some seen
-         | None, Some { names; _ } when is_in_body -> Some names
-         | None, _ when is_in_ascription decl token -> Some seen_by_ascription
-         | None, _ -> None)
+  match List.find_map of_parameter parameters with
+  | Some seen -> Some seen
+  | None ->
+      if is_in_ascription decl token then Some seen_by_ascription else None
 
-(* The names that the token sees: those of the file, or of the functor that it
-   is written in.
+(* The names that the token sees: those of the file, or of the innermost body that
+   it is written in, of a functor or of a module.
 
      module elem = #include "int_ord";
      module cell(elem : Ord) {
          type Cell = elem::Key*;          `elem` is the parameter
+     }
+     module counter {
+         module elem = #include "long_ord";
+         type Key = elem::Key;            `elem` is the one of `counter`
      } *)
-let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
+let names_at (analysis : Driver.analysis) (token : Token.t) =
   let { names = file; tree; _ } : Driver.file = analysis.root in
-  let functors = Modules.written_functors (File.decls tree) file in
-  Cst.Node.token_ancestors at
-  |> List.filter_map Ast.decl
-  |> List.find_map (function
-    | Decl_module decl -> names_in_functor functors decl at.token
-    | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
-    | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
-        None)
-  |> Option.value ~default:file
+  let rec seen_among decls around =
+    let in_declaration = function
+      | Decl_module decl when is_in decl token ->
+          let seen = Option.value ~default:around (seen_in decl around) in
+          Some
+            (Module_decl.ascription decl
+            |> Option.and_then Module_ascription.module_type
+            |> seen_in_module_type seen)
+      | Decl_module_type decl when is_in decl token ->
+          Some (seen_in_module_type around (Module_type_decl.module_type decl))
+      | Decl_module _ | Decl_module_type _ | Decl_type _ | Decl_var _
+      | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
+      | Decl_using _ | Decl_error _ ->
+          None
+    in
+    List.find_map in_declaration decls |> Option.value ~default:around
+  and seen_in_module_type around = function
+    | Some (Mt_body body) when is_in body token ->
+        Modules.written_body body file
+        |> Option.fold ~none:around ~some:(fun declared ->
+            seen_among (Mt_body.decls body) (Modules.within ~around declared))
+    | Some (Mt_body _ | Mt_with _ | Mt_path _ | Mt_error _) | None -> around
+  and seen_in decl around =
+    match Module_decl.form decl with
+    | Some (Module_with_body body) when is_in body token ->
+        Modules.written_module decl ~seen:around file
+        |> Option.map (fun ({ body; _ } : Modules.module_with_body) ->
+            seen_in_body body)
+    | Some (Functor_with_body { body; _ }) when is_in body token ->
+        Modules.written_functor decl ~seen:around file
+        |> Option.and_then (fun (functor_ : Modules.functor_) -> functor_.body)
+        |> Option.map seen_in_body
+    | Some (Functor_with_body _ | Functor_declared _) ->
+        Modules.written_functor decl ~seen:around file
+        |> Option.and_then (names_in_head decl token)
+    | Some (Module_with_body _ | Module_bound _ | Module_declared) | None ->
+        None
+  and seen_in_body ({ names; decls; owner = _ } : Modules.body) =
+    seen_among decls names
+  in
+  seen_among (File.decls tree) file
 
 let declared_at_top (analysis : Driver.analysis) (token : Token.t) =
   Declarations.in_file analysis.root
@@ -129,6 +151,22 @@ let is_of_module path =
   | Some (Me_path _ | Me_apply _) -> true
   | Some (Me_macro _ | Me_switch _ | Me_error _) | None -> false
 
+(* The module type that a path names, as `Ord` in `module s : Ord<Key = int>;`,
+   if the path is one of a module type. *)
+let module_type_at names (path : Cst.Node.t) =
+  let of_path path =
+    let declares = Modules.lookup_module_type path names in
+    match (List.rev (Path.segments path), declares) with
+    | last :: _, Some declares ->
+        Token.name last
+        |> Option.map (fun name -> Module_type { name; declares })
+    | [], _ | _, None -> None
+  in
+  match Cst.Node.parent path |> Option.and_then Ast.module_type with
+  | Some (Mt_path node) -> Mt_path.path node |> Option.and_then of_path
+  | Some (Mt_with node) -> Mt_with.path node |> Option.and_then of_path
+  | Some (Mt_body _ | Mt_error _) | None -> None
+
 let subject_of_module : Modules.module_ -> subject = function
   | Plain module_ -> Module module_
   | Functor { functor_; _ } -> Functor functor_
@@ -139,7 +177,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   let is_at_cursor ((name : Token.t), _) =
     Source.Span.equal name.span at.token.span
   in
-  let names = names_at analysis at in
+  let names = names_at analysis at.token in
   let is_last =
     match List.rev (Path.segments path) with
     | last :: _ -> Source.Span.equal last.span at.token.span
@@ -148,21 +186,70 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   match Modules.modules_along path names |> List.find_opt is_at_cursor with
   | Some (_, module_) when (not is_last) || is_of_module at.owner ->
       Some (subject_of_module module_)
-  | Some _ | None ->
-      whole_path analysis names at.owner
-      |> Option.map (fun symbol -> Symbol symbol)
+  | Some _ | None -> (
+      match module_type_at names at.owner with
+      | Some _ as module_type when is_last -> module_type
+      | Some _ | None ->
+          whole_path analysis names at.owner
+          |> Option.map (fun symbol -> Symbol symbol))
 
-(* The module that a declaration names, with the cursor anywhere in it. *)
+(* The name in `module type Ord { ... }`, and the `Key` of `Ord<Key = int>`. *)
+let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
+  let names = names_at analysis at.token in
+  let is_at_cursor (name : Token.t) =
+    Source.Span.equal name.span at.token.span
+  in
+  let declared decl =
+    match Module_type_decl.name decl with
+    | Some token when is_at_cursor token ->
+        Token.name token
+        |> Option.and_then (fun name ->
+            Modules.find_module_type name names
+            |> known
+            |> Option.map (fun declares -> Module_type { name; declares }))
+    | Some _ | None -> None
+  in
+  let given node =
+    let is_binding binding =
+      Type_binding.name binding |> Option.exists is_at_cursor
+    in
+    if List.exists is_binding (Mt_with.bindings node) then
+      Mt_with.path node
+      |> Option.and_then (fun path -> Modules.lookup_module_type path names)
+      |> Option.and_then (fun declares ->
+          Token.name at.token
+          |> Option.and_then (fun name -> Modules.find name declares |> known))
+      |> Option.map (fun ({ symbol; _ } : Modules.entity) -> Symbol symbol)
+    else None
+  in
+  let ancestors = Cst.Node.token_ancestors at in
+  match
+    (List.find_map Ast.decl ancestors, List.find_map Ast.module_type ancestors)
+  with
+  | Some (Decl_module_type decl), None -> declared decl
+  | _, Some (Mt_with node) -> given node
+  | _, (Some (Mt_path _ | Mt_body _ | Mt_error _) | None) -> None
+
+let is_in_body decl token =
+  match Module_decl.form decl with
+  | Some (Module_with_body body | Functor_with_body { body; _ }) ->
+      is_in body token
+  | Some (Functor_declared _ | Module_bound _ | Module_declared) | None -> false
+
+(* The module that a declaration names, with the cursor anywhere in it but in the
+   braces of a body or in its module type. *)
 let in_module_declaration (analysis : Driver.analysis) at =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
-  | Some (Decl_module decl) ->
+  | Some (Decl_module decl)
+    when not (is_in_body decl at.token || is_in_ascription decl at.token) ->
       Module_decl.name decl
-      |> Option.and_then (fun name -> find_module name (names_at analysis at))
+      |> Option.and_then (fun name ->
+          find_module name (names_at analysis at.token))
       |> Option.map (fun module_ -> Module module_)
   | Some
-      ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
-      | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_using _
-      | Decl_error _ )
+      ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
+      | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
+      | Decl_using _ | Decl_error _ )
   | None ->
       None
 
@@ -172,7 +259,10 @@ let subject analysis (at : Cst.Node.token) =
   | None -> (
       match Ast.path at.owner |> Option.and_then (in_path analysis at) with
       | Some subject -> Some subject
-      | None -> in_module_declaration analysis at)
+      | None -> (
+          match in_module_type analysis at with
+          | Some subject -> Some subject
+          | None -> in_module_declaration analysis at))
 
 (* What the token that has the byte at [offset] in it stands for. *)
 let covering (analysis : Driver.analysis) offset =

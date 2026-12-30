@@ -106,6 +106,13 @@ let of_functor goal doc (analysis : Driver.analysis) functor_ =
       |> List.map (fun ({ file; name; _ } : Functors.t) ->
           in_source file name.span))
 
+let of_module_type (analysis : Driver.analysis) ~name declares =
+  Module_types.written_as analysis.files
+    (Instances.in_files analysis.files)
+    ~name declares
+  |> Option.map (fun ({ file; name; _ } : Module_types.t) ->
+      in_source file name.span)
+
 let of_module goal doc analysis module_ =
   match (Modules.header_files module_, of_instance analysis module_) with
   | [], Some target -> [ target ]
@@ -130,6 +137,8 @@ let at goal (doc : Document.t) position =
           | Symbol symbol ->
               of_symbol goal doc analysis symbol |> Option.to_list
           | Module module_ -> of_module goal doc analysis module_
+          | Module_type { name; declares } ->
+              of_module_type analysis ~name declares |> Option.to_list
           | Functor functor_ ->
               of_functor goal doc analysis functor_ |> Option.to_list))
   |> Option.value ~default:[]
