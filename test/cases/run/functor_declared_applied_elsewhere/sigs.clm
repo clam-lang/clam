@@ -1,0 +1,9 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module type HasKey { type Key; }
+module type SetOf {
+    type Set;
+    Set* only();
+}

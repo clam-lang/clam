@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+module sorted(elem : sigs::Ord) : sigs::SetOf;
+int check();

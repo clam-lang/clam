@@ -1,0 +1,42 @@
+module int_ord = #include "int_ord";
+module user = #include "user";
+module sorted(e : sigs::HasKey) {
+    module pair(f : sigs::HasKey) {
+        type Pair = struct { e::Key*? left; f::Key*? right; int uses; };
+    }
+    module both = pair(e);
+    type Set = struct { int count; both::Pair pair; Set*? next; };
+    Set the_only = {};
+    Set* only() {
+        the_only.count++;
+        return &the_only;
+    }
+}
+module own = sorted(int_ord);
+
+// What `user` makes of `sorted` has the struct that is defined here, also behind
+// two functors and in the body of a third one.
+int in_application() {
+    own::Set* set = user::a::get();
+    user::b::own::rows::Set* same = set;
+    own::both::Pair pair = same.pair;
+    same.count = 5;
+    pair.uses = 3;
+    return set.count + pair.uses;
+}
+module table(k : sigs::Ord) {
+    module rows = user::index(k);
+    module mine = sorted(k);
+    type Row = struct { rows::Set by_value; };
+    int count() {
+        mine::Set* set = rows::get();
+        Row row = { *set };
+        return row.by_value.count + mine::the_only.count;
+    }
+}
+module t = table(int_ord);
+int check() {
+    own::Set* set = t::rows::get();
+    set.count = 10;
+    return in_application() + t::count();
+}

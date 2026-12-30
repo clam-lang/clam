@@ -1161,6 +1161,56 @@ It is the same as for the rest of a `.clmi`: `type Cell;` there hides from the u
 
 `cell(int_ord)::Cell` is still one type in the whole program. If a third file has `module a = inside::cell(int_ord);` and `inside.clm` includes it, then `a::Cell` is `mine::Cell` in `inside.clm`, and its `count` can be read there.
 
+It is also one type if the third file applies `cell` in the body of a functor of its own:
+
+```c
+// store.clmi
+module type HasKey {
+    type Key;
+}
+
+module type CellOf {
+    type Cell;
+    Cell* only();
+}
+
+module cell(elem : HasKey) : CellOf;
+int count();
+```
+```c
+// user.clm
+module store = #include "store";
+
+module index(key : store::HasKey) {
+    module cells = store::cell(key);
+}
+```
+```c
+// ints.clm
+type Key = int;
+```
+```c
+// store.clm
+module user = #include "user";
+module ints = #include "ints";
+
+module cell(elem : HasKey) {
+    type Cell = struct { int count; };
+    Cell the_only = { 3 };
+    Cell* only() { return &the_only; }
+}
+
+module mine = cell(ints);
+module theirs = user::index(ints);
+
+int count() {
+    mine::Cell* cell = theirs::cells::only();
+    return cell.count;
+}
+```
+
+`theirs::cells` is `cell(ints)`, though no file has that application for it. `user.clm` only knows `cells::Cell` as an abstract type, and `store.clm` knows the struct. The names in a module stay those that its own file sees: `theirs::cells::the_only` is an error in `store.clm`, as `user.clm` has no such name in `cells`.
+
 The alternative was to give an application in the `.clm` the module type of the interface too, so that writing it or leaving it out means the same. But then a functor would hide something from the file that it is written in, which nothing else does.
 
 #### A module that a `.clmi` declares by its module type

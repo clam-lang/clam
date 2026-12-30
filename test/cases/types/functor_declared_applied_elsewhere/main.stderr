@@ -1,0 +1,20 @@
+error: no member `missing` on type `Set`
+    ┌─ main.clm:13:40
+ 13 │      int missing() { return rows::get().missing; }
+    │                                         ^^^^^^^ unknown member
+error: mismatched types
+    ┌─ main.clm:14:34
+ 14 │      other::Set* wrong() { return rows::get(); }
+    │                                   ^^^^^^^^^^^ expected `main::sorted(other_ord)::Set*`, found `main::sorted(k)::Set*`
+error: mismatched types
+    ┌─ main.clm:19:25
+ 19 │      other::Set* wrong = t::rows::get();
+    │                          ^^^^^^^^^^^^^^ expected `main::sorted(other_ord)::Set*`, found `main::sorted(int_ord)::Set*`
+error: mismatched types
+    ┌─ main.clm:20:30
+ 20 │      other::Set* also_wrong = user::b::own::rows::get();
+    │                               ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `main::sorted(other_ord)::Set*`, found `main::sorted(int_ord)::Set*`
+error: cannot find `the_only` in module `keys`
+    ┌─ main.clm:21:27
+ 21 │      return user::a::keys::the_only.count;
+    │                            ^^^^^^^^ not found in `keys`

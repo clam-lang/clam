@@ -40,5 +40,5 @@ let applied_body t id =
       Body_id.apply id (application t written))
 
 let body t ~type_of id =
-  Counterparts.body t.counterparts ~type_of id
+  Counterparts.body ~type_of t.counterparts id
   |> Option.value ~default:id |> applied_body t
