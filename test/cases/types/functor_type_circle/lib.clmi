@@ -1,0 +1,2 @@
+module type Any { type Key; }
+module s : Any;

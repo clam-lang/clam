@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ lib.clm:7:12
+  7 │  module s = pointer(shape);
+    │             ^^^^^^^^^^^^^^ its `Key` leads back to itself

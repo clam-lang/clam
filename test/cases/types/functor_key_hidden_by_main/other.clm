@@ -1,0 +1,3 @@
+module coll = #include "coll";
+module of_t = #include "of_t";
+module a = coll::cell(of_t);

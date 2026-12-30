@@ -1,0 +1,9 @@
+module type Any { type Key; }
+
+module keep(elem : Any) {
+    type Kept = struct { elem::Key key; };
+
+    int next(elem::Key key) { return 1; }
+
+    int* wrong(elem::Key* key) { return key; }
+}

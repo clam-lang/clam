@@ -1,0 +1,5 @@
+error: the size of `Key` in this argument is not known
+    ┌─ other.clm:3:23
+  3 │  module a = coll::cell(of_t);
+    │                        ^^^^ its `Key` is `main::T`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value

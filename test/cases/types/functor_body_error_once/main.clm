@@ -1,0 +1,12 @@
+// The body has a mistake. It is reported once, for two applications here and one
+// in `other`.
+module lib = #include "lib";
+module ints = #include "ints";
+module other = #include "other";
+module a = lib::keep(ints);
+module b = lib::keep(ints);
+
+int main() {
+    a::Kept kept = { 1 };
+    return a::next(kept.key) + b::next(1) + other::a::next(1);
+}

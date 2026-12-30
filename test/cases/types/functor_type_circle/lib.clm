@@ -1,0 +1,7 @@
+module shape = #include "shape";
+
+module pointer(elem : Any) {
+    type Key = elem::Key*;
+}
+
+module s = pointer(shape);

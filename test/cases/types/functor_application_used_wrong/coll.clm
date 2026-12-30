@@ -1,0 +1,10 @@
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+    type Kind = enum { NONE, SOME };
+    const int LIMIT = 3;
+    int count = 0;
+
+    Cell make(elem::Key key) { return { key }; }
+}
