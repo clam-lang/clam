@@ -1,0 +1,12 @@
+module sigs = #include "sigs";
+module lib = #include "lib";
+module big = #include "big";
+
+module use(m : sigs::Boxes, elem : sigs::Any) {
+    module inside = m::box(elem);
+    int count() { return inside::count(); }
+}
+
+module u = use(lib::boxes, big);
+
+int main() { return u::count(); }

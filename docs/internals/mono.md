@@ -685,6 +685,7 @@ a::ints           c::boxed(int_key)      no code, only the module below
 | `calls` | the body of `impl::boxed` | hidden by all of them, so it gets a name from the module that it is in |
 
 - The arguments of `c::boxed(int_key)` are named in the body of `use`, and those of `impl::boxed(elem)` where `use(impl)` is written. That can be another body, as for `module all(c : sigs::Boxes) { module inside = use(c); }`. So a `Lookup.given` has the module that is made from that one (`user`), and its names are looked up there.
+- `Mono.run` gives the code of `impl::boxed(elem)` and nothing for `a::ints`. Both are the application `impl::boxed(int_key)`, and what is wrong with one application is reported once. So the empty one would hide a type that is too large in the other.
 - `impl::boxed` can have `count` from a module that it only names. Then no application makes an `inside::ints::count`, and a call of it goes to that module. `test/cases/run/functor_in_parameter_two_deep` is such a program.
 - Both modules have the types of one application, `impl::boxed(int_key)`. `Nested_applications` finds it: it goes from `c::boxed(int_key)` to `impl::boxed(elem)`, and puts in what the first has for `elem`. It does the same with `c::boxed(int_key)::Box`, which leads to `impl::boxed(int_key)::Box`.
 - What is given for a functor can name a parameter that nothing is known of yet, as `elem`. It stays as it is until the functor is applied (`Stays`). Anywhere else, a parameter without an argument is a bug in the compiler (`Is_wrong`).

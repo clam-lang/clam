@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module box(e : sigs::Any) {
+    type Key = e::Key;
+    type Cell = struct { e::Key[2000000000] keys; int n; };
+    int count() { return 0; }
+}

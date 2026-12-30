@@ -103,7 +103,8 @@ let together file cores =
    Any)`, a `twice(one, int_ord)` can be a part of `twice(two, int_ord)`.
 
    A functor that is defined as another one has [nothing] in its body but the
-   application of that. *)
+   application of that. For one of a parameter there is only what is given for it,
+   which has the same application: it would be there twice. *)
 let rec make_all lookup ~body_of ~nothing made = function
   | [] -> List.rev made
   | { written; module_; applied_by; around } :: waiting ->
@@ -135,10 +136,13 @@ let rec make_all lookup ~body_of ~nothing made = function
           | None -> raise (Lookup.Failed (Not_available functor_.module_id))
         else nothing
       in
-      let instance = Instance.make lookup module_ body in
-      make_all lookup ~body_of ~nothing
-        ({ written; application_id; applied_by; instance } :: made)
-        (inside @ waiting)
+      let made =
+        if Lookup.is_of_given_functor module_ then made
+        else
+          let instance = Instance.make lookup module_ body in
+          { written; application_id; applied_by; instance } :: made
+      in
+      make_all lookup ~body_of ~nothing made (inside @ waiting)
 
 (* The names of [own] are followed first, so that a module which is defined as
    itself is an error also if nothing uses it. This is done again if a module that
