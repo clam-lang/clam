@@ -6,16 +6,23 @@
      dune exec --root . bench/bench.exe -- --check        measures nothing
 
    There are two groups. `stages` takes one program with something of
-   everything as far as each function of {!Driver} goes. Each stage does the
-   work of those before it too, so the first that got slower is the one to look
-   at:
+   everything through more and more of the compiler. Each stage does the work of
+   those before it too, so the first that got slower is the one to look at:
 
-     stages/parse  stages/resolve  stages/check  stages/lower  stages/compile
+     stages/parse     the lexer and the parser
+     stages/resolve   and the names and the types of what is declared
+     stages/check     and the types in functions
+     stages/lower     and Core, with `Mono`
+     stages/compile   and the C, with what clang says about it
 
-   `scaling` compiles programs with more and more of one construct. The time
-   should double with the number:
+   `scaling` compiles programs with more and more of one construct, to find a
+   cost that grows faster than the program:
 
      scaling/functions/250  scaling/functions/500  scaling/functions/1000
+
+   A run is what `clamc` does for a file, with the text of each diagnostic. It
+   leaves out the start of the process and `cc -E -v`, which is asked only once
+   in a process.
 
    Before anything is measured, each program is compiled once to see that it
    still compiles, or has the errors that it should. `--check` does only that,
@@ -24,66 +31,96 @@
 open Bechamel
 open Cmdliner
 
-type benchmark = {
-  name : string;
-  expected : Programs.expected;
-  run : unit -> (Driver.source list * bool, Driver.failure) result;
-      (** the files that were read, and whether there is an output *)
+type result = {
+  diagnostics : Source.Diagnostic.t list;  (** of every file that was read *)
+  has_output : bool;
 }
 
-let options project_root : Driver.options =
+type benchmark = {
+  name : string;
+  directory : Path.t;  (** where the program is, and where [run] has to run *)
+  expected : Programs.expected;
+  run : unit -> (result, Driver.failure) Result.t;
+}
+
+(* The programs are compiled from their own directory, as `clamc main.clm` is.
+   The driver still makes some paths absolute, so a longer `TMPDIR` allocates a
+   little more. *)
+let options : Driver.options =
   {
-    project_root;
+    project_root = Path.here;
     include_paths = [];
     defines = [];
     verify = false;
     line_directives = false;
   }
 
-let simplify result =
-  Result.map
-    (fun ({ sources; output } : _ Driver.outcome) ->
-      (sources, Option.is_some output))
-    result
+let main = Path.of_string "main.clm"
+
+(* `clamc` prints this text. For a program with many errors it is most of the
+   work. *)
+let render ({ path; text; diagnostics } : Driver.source) =
+  let file = Report.file ~name:path text in
+  List.iter
+    (fun diagnostic ->
+      ignore (Sys.opaque_identity (Report.render file diagnostic)))
+    diagnostics
+
+let render_outcome ({ sources; output } : _ Driver.outcome) =
+  List.iter render sources;
+  {
+    diagnostics =
+      List.concat_map (fun (s : Driver.source) -> s.diagnostics) sources;
+    has_output = Option.is_some output;
+  }
+
+let compile () = Driver.compile options Module main |> Result.map render_outcome
+
+(* The check with nothing after it. [Driver.check] makes Core too, as that can
+   find errors. *)
+let analyse () =
+  Driver.analyse options ~open_files:[] main
+  |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->
+      { diagnostics; has_output = true })
 
 (* Writes the files of a program to a directory of its own in [directory], and
-   gives the options to compile it with and the path of its `main.clm`. *)
+   gives that. *)
 let write_program directory name (program : Programs.t) =
   let root = Path.(directory / name) in
   Fs.make_directory root;
   List.iter (fun (file, text) -> Fs.write Path.(root / file) text) program.files;
-  (options root, Path.(root / "main.clm"))
-
-let compile options path () = Driver.compile options Module path |> simplify
+  root
 
 let stages directory size =
   let program = Programs.mixed size in
-  let options, path = write_program directory "mixed" program in
+  let directory = write_program directory "mixed" program in
   let stage name run =
-    { name = "stages/" ^ name; expected = program.expected; run }
+    { name = "stages/" ^ name; directory; expected = program.expected; run }
   in
+  let up_to stop () = stop options main |> Result.map render_outcome in
   [
-    stage "parse" (fun () -> Driver.parse options path |> simplify);
-    stage "resolve" (fun () -> Driver.resolve options path |> simplify);
-    stage "check" (fun () -> Driver.check options path |> simplify);
-    stage "lower" (fun () -> Driver.lower options path |> simplify);
-    stage "compile" (compile options path);
+    stage "parse" (up_to Driver.parse);
+    stage "resolve" (up_to Driver.resolve);
+    stage "check" analyse;
+    stage "lower" (up_to Driver.lower);
+    stage "compile" compile;
   ]
 
 let scaling directory ({ name; sizes; program } : Programs.construct) =
   sizes
   |> List.map @@ fun size ->
      let program = program size in
-     let options, path =
+     let directory =
        write_program directory (Format.asprintf "%s-%d" name size) program
      in
      {
        name = Format.asprintf "scaling/%s/%d" name size;
+       directory;
        expected = program.expected;
-       run = compile options path;
+       run = compile;
      }
 
-let mixed_size = 50
+let mixed_size = 100
 
 let benchmarks directory =
   stages directory mixed_size
@@ -91,22 +128,20 @@ let benchmarks directory =
 
 (* A benchmark of a program that no longer compiles measures something else
    than it says. *)
-let check { name; expected; run } =
+let check { name; directory; expected; run } =
   let fail message = failwith (Format.asprintf "%s: %s" name message) in
-  match run () with
+  match Fs.in_directory directory run with
   | Error message -> fail message
-  | Ok (sources, has_output) -> (
-      let errors =
-        List.concat_map (fun (s : Driver.source) -> s.diagnostics) sources
-        |> List.filter Source.Diagnostic.is_error
-        |> List.length
-      in
+  | Ok { diagnostics; has_output } -> (
+      let count = List.length diagnostics in
+      let all_errors = List.for_all Source.Diagnostic.is_error diagnostics in
       match expected with
-      | Compiles when has_output && errors = 0 -> ()
-      | Errors n when (not has_output) && errors = n -> ()
-      | Compiles -> fail (Format.asprintf "does not compile: %d errors" errors)
-      | Errors n -> fail (Format.asprintf "expected %d errors, got %d" n errors)
-      )
+      | Compiles when has_output && count = 0 -> ()
+      | Errors n when (not has_output) && all_errors && count = n -> ()
+      | Compiles ->
+          fail
+            (Format.asprintf "does not compile without diagnostics: %d" count)
+      | Errors n -> fail (Format.asprintf "expected %d errors, got %d" n count))
 
 (* Bechamel's own measures of this read [Gc.quick_stat], which in OCaml 5 does
    not count what was allocated since the last minor collection. *)
@@ -131,7 +166,8 @@ let allocated =
 
 type measured = { name : string; nanoseconds : float; allocated_words : float }
 
-let measure ~quota { name; run; _ } =
+let measure ~quota { name; directory; run; _ } =
+  Fs.in_directory directory @@ fun () ->
   let test = Test.make ~name (Staged.stage run) in
   let configuration =
     Benchmark.cfg ~quota:(Time.second quota) ~stabilize:false ()
@@ -170,7 +206,8 @@ let to_json measured =
            ])
        measured)
 
-(* Runs [f] with a new directory, which is removed afterwards. *)
+(* Runs [f] with a new directory, which is removed afterwards, also if the user
+   stops the run. *)
 let with_directory f =
   let directory = Filename.temp_dir "clam-bench" "" in
   let rec remove path =
@@ -213,7 +250,7 @@ let run_benchmarks only_check only quota json =
 let run only_check only quota json =
   match run_benchmarks only_check only quota json with
   | () -> Ok ()
-  | exception Failure message -> Error message
+  | exception (Failure message | Sys_error message) -> Error message
 
 let only_check =
   Arg.(
@@ -240,6 +277,9 @@ let json =
     value
     & opt (some string) None
     & info [ "json" ] ~docv:"FILE" ~doc:"Write the results to $(docv) too.")
+
+(* So that Ctrl-C raises, and the directory is removed. *)
+let () = Sys.catch_break true
 
 (* As in `clamc`. *)
 let () = Gc.set { (Gc.get ()) with space_overhead = 200 }

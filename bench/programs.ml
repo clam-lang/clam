@@ -6,16 +6,22 @@ let repeat n f = String.concat "\n" (List.init n f)
 let main ?(others = []) text = ("main.clm", text ^ "\n") :: others
 let compiles files = { files; expected = Compiles }
 
+(* Each function calls the one before it. *)
 let functions n =
-  repeat n @@ fun i ->
-  Format.asprintf
-    {|int larger_%d(int a, int b) {
+  let function_ i =
+    let otherwise =
+      if i = 0 then "b" else Format.asprintf "larger_%d(b, a)" (i - 1)
+    in
+    Format.asprintf
+      {|int larger_%d(int a, int b) {
     if (a > b) {
         return a;
     }
-    return b;
+    return %s;
 }|}
-    i
+      i otherwise
+  in
+  repeat n function_
 
 (* Each local is made from the one before it. *)
 let locals n =
@@ -57,8 +63,12 @@ let module_files n = List.init n module_file
 let includes n =
   repeat n @@ fun i -> Format.asprintf {|module m%d = #include "m%d";|} i i
 
+(* All applications have the same argument, as a module for each would cost more
+   than the applications do. *)
 let functor_ =
-  {|module type Ord {
+  {|module key = #include "key";
+
+module type Ord {
     type Key;
     int compare(Key a, Key b);
 }
@@ -73,9 +83,8 @@ module reversed(elem : Ord) {
     }
 }|}
 
-(* Each application has an argument of its own, so that none is made twice. *)
-let argument_file i =
-  ( Format.asprintf "key%d.clm" i,
+let argument_file =
+  ( "key.clm",
     {|type Key = int;
 
 int compare(Key a, Key b) {
@@ -83,14 +92,8 @@ int compare(Key a, Key b) {
 }
 |} )
 
-let argument_files n = List.init n argument_file
-
 let applications n =
-  repeat n @@ fun i ->
-  Format.asprintf
-    {|module key%d = #include "key%d";
-module down%d = reversed(key%d);|} i i i
-    i
+  repeat n @@ fun i -> Format.asprintf "module down%d = reversed(key);" i
 
 let errors n =
   repeat n @@ fun i ->
@@ -122,11 +125,11 @@ let constructs =
     };
     {
       name = "functor-applications";
-      sizes = [ 25; 50; 100 ];
+      sizes = [ 100; 200; 400 ];
       program =
         (fun n ->
           functor_ ^ "\n\n" ^ applications n
-          |> main ~others:(argument_files n)
+          |> main ~others:[ argument_file ]
           |> compiles);
     };
     {
@@ -137,7 +140,15 @@ let constructs =
   ]
 
 let mixed n =
-  [ includes n; functor_; applications n; enum_values n; functions n; locals n ]
+  let modules = 10 in
+  [
+    includes modules;
+    functor_;
+    applications n;
+    enum_values n;
+    functions n;
+    locals n;
+  ]
   |> String.concat "\n\n"
-  |> main ~others:(module_files n @ argument_files n)
+  |> main ~others:(argument_file :: module_files modules)
   |> compiles

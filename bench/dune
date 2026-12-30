@@ -1,11 +1,11 @@
-; Not part of `dune runtest`, but for `--check`: run with
-; `dune exec --root . bench/bench.exe`.
+; Run with `dune exec --root . bench/bench.exe`. `dune runtest` measures nothing,
+; and only sees that the programs compile.
 
 (executable
  (name bench)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source driver bechamel cmdliner yojson))
+ (libraries stdx fs source report driver bechamel cmdliner yojson))
 
 (rule
  (alias runtest)

@@ -13,15 +13,13 @@ type t = {
 
 type construct = {
   name : string;
-  sizes : int list;
-      (** the sizes to measure, each twice the one before: the time should
-          double too *)
+  sizes : int list;  (** the sizes to measure, each twice the one before *)
   program : int -> t;  (** [program n] has [n] of the construct in it *)
 }
 
 val constructs : construct list
-(** One for each part of the language whose cost could grow faster than the
-    program. *)
+(** The constructs whose cost is measured as their number grows. *)
 
 val mixed : int -> t
-(** [mixed n] has [n] of each construct that compiles, in one program. *)
+(** [mixed n] has [n] functions, locals, enum values and functor applications in
+    one program, and ten modules whatever [n] is. *)
