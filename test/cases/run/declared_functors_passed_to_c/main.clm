@@ -1,0 +1,27 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module ints = #include "ints";
+module rows = #include "rows";
+module empty = #include "empty";
+module user = #include "user";
+
+module int_set = coll::set(ints);
+module again = coll::set(ints);
+module row_set = coll::set(rows);
+module empty_set = coll::set(empty);
+
+extern void right(int_set::Set* set, again::Set* other, int_set::Pass* pass);
+extern void right_pointers(row_set::Pass* pass, user::mine::Pass* mine);
+
+int main() {
+    auto set = int_set::only();
+    again::add(set, 7);
+    auto n = int_set::add(set, 9);
+    rows::Key key = { 1, 2 };
+    auto m = row_set::add(row_set::only(), key);
+    auto mine = user::mine::add(user::mine::only(), key);
+    empty::Key none = {};
+    auto e = empty_set::add(empty_set::only(), none);
+    c::printf(c"%d %d %d %d %d\n", n, m, mine, user::twice(), e);
+    return 0;
+}

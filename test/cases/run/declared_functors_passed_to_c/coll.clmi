@@ -1,0 +1,3 @@
+module types = #include "types";
+
+module set(elem : types::Ord) : types::SetOf<Key = elem::Key>;

@@ -1,0 +1,2 @@
+type Key = struct {};
+int compare(Key a, Key b) { return 0; }
