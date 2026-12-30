@@ -1,0 +1,95 @@
+module scale = #include "scale.h";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+    int weight(Key* k);
+}
+
+module type BagOf {
+    type Key;
+    type Bag;
+    type Stat = struct { int count; Key*? max; };
+    type Mode = enum : int { SUM = 2, MAX };
+    Mode mode;
+    int calls;
+    Bag* make();
+    void add(Bag* bag, Key* key);
+    int result(Bag* bag, Stat* stat);
+    module order : Ord;
+    module type Viewer { int view(Stat* stat); }
+}
+
+module bag(elem : Ord) : BagOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Slot = struct { Key*? key; Slot*? next; };
+    type Bag = struct {
+        Slot[4] slots;
+        int used;
+        struct scale::acc acc;
+        Inner inner;
+    };
+    type Inner = enum : int { EMPTY, FULL = 4 };
+    module order = elem;
+    Bag[3] bags = {};
+    int made = 0;
+    int calls = 0;
+    Mode mode = SUM;
+    int limit = (int)FULL;
+
+    int bump() { return ++calls; }
+
+    Bag* make() {
+        bump();
+        Bag* bag = &bags[made % 3];
+        made++;
+        bag.inner = EMPTY;
+        return bag;
+    }
+
+    bool room(Bag* bag) { return bag.used < limit; }
+
+    void add(Bag* bag, Key* key) {
+        bump();
+        if (!room(bag)) {
+            bag.inner = FULL;
+            return;
+        }
+        bag.slots[bag.used].key = key;
+        bag.used++;
+        bag.acc.total += scale::scale(order::weight(key));
+        bag.acc.odd = bag.used % 2 == 1;
+    }
+
+    Key*? max_of(Bag* bag) {
+        Key*? best = nullptr;
+        for (int i = 0; i < bag.used; i++) {
+            Key*? k = bag.slots[i].key;
+            if (k) {
+                if (best) {
+                    if (elem::compare(*k, *best) > 0) best = k;
+                } else {
+                    best = k;
+                }
+            }
+        }
+        return best;
+    }
+
+    int result(Bag* bag, Stat* stat) {
+        bump();
+        stat.count = bag.used;
+        stat.max = max_of(bag);
+        switch (mode) {
+            case SUM:
+                return bag.acc.total
+                    + (int)bag.inner * 1000
+                    + (bag.acc.odd ? 100000 : 0);
+            case MAX: {
+                Key*? m = stat.max;
+                if (m) return elem::weight(m);
+                return -1;
+            }
+        }
+    }
+}

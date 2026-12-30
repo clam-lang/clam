@@ -1,0 +1,39 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module lib = #include "lib";
+module user = #include "user";
+module a = coll::cell(int_ord);
+
+// The `cell(int_ord)` of `main` and `user` are two modules with the same types.
+int check_two_files(int* key) {
+    a::Cell* cell = user::mine();
+    a::Pair pair = { key, cell };
+    user::u::Pair* same = &pair;
+    if (user::bump(cell, key) != 1) return 1;
+
+    // 100 * limit + 10 * count + HIGH, where only `user` has raised its limit.
+    if (a::sum(same) != 212) return 2;
+    if (user::u::sum(&pair) != 312) return 3;
+    if (a::put(cell, key, a::LOW) != 2) return 4;
+    return a::HIGH == user::u::HIGH ? 0 : 5;
+}
+
+// `lib.clmi` says that `made` and `shown` are a `CellOf`, and not that they are
+// a `cell(int_ord)`.
+int check_interface(int* key) {
+    lib::Mine mine = {
+        lib::made::only(),
+        { key, lib::made::only() },
+        lib::made::HIGH
+    };
+    if (lib::in_lib(&mine, key) != 1214) return 11;
+    lib::made::limit = 7;
+    if (lib::made::sum(&mine.pair) != 712) return 12;
+    return lib::shown::limit == 2 ? 0 : 13;
+}
+
+int main() {
+    int key = 4;
+    int two_files = check_two_files(&key);
+    return two_files != 0 ? two_files : check_interface(&key);
+}

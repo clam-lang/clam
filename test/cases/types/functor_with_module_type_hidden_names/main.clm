@@ -1,0 +1,51 @@
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    module order : Ord;
+    Cell*? find();
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { int count; };
+    type Hidden = struct { int h; };
+    type Mood = enum { SAD, GLAD };
+    module order = elem;
+    module more = elem;
+    int checks = 0;
+
+    Cell*? find() { return nullptr; }
+
+    bool same(Key a, Key b) { return elem::compare(a, b) == 0; }
+}
+
+module a = cell(int_ord);
+module alias = a;
+
+using a::checks;
+using module a;
+
+int opened() { return same(1, 2) ? 1 : 0; }
+
+int through_alias() { return alias::checks; }
+
+a::Hidden* hidden_type(a::Hidden* h) { return h; }
+
+int hidden_enumerator() { return (int)a::GLAD; }
+
+int hidden_module() { return a::more::compare(1, 2); }
+
+int hidden_in_module() { return a::order::secret(); }
+
+module s : { int checks; } = a;
+
+module needs_checks(p : { int checks; }) {}
+
+module applied = needs_checks(a);

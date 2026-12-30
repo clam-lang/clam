@@ -1,0 +1,35 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Pair = struct { Key* first; Cell* second; };
+    type Level = enum : int { LOW = 1, HIGH };
+    int limit;
+    Cell* only();
+    int put(Cell* c, Key* k, Level l);
+    int sum(Pair* p);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { Key*? key; int count; Level level; };
+    Cell the_only = { nullptr, 0, LOW };
+    int limit = 2;
+
+    Cell* only() { return &the_only; }
+
+    int put(Cell* c, Key* k, Level l) {
+        c.key = k;
+        c.count++;
+        c.level = l;
+        return c.count;
+    }
+
+    int sum(Pair* p) {
+        return p.second.count * 10 + (int)p.second.level + limit * 100;
+    }
+}

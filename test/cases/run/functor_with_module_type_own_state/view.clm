@@ -1,0 +1,5 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module a = coll::bag(int_ord);
+
+int view(a::Stat* stat) { return stat.count; }

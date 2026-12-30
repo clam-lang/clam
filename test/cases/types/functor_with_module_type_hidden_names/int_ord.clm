@@ -1,0 +1,5 @@
+type Key = int;
+
+int compare(int a, int b) { return a - b; }
+
+int secret() { return 7; }

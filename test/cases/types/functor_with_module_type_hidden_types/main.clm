@@ -1,0 +1,67 @@
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Opaque;
+    type Pair = struct { Key* first; Cell* second; };
+    module order : Ord;
+    Cell* only();
+    Opaque* opaque();
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { Key*? key; int count; };
+    type Opaque = int;
+    module order = elem;
+    Cell the_only = {};
+    int number = 3;
+
+    Cell* only() { return &the_only; }
+
+    Opaque* opaque() { return &number; }
+}
+
+module open(elem : Ord) {
+    type Cell = struct { elem::Key*? key; int count; };
+}
+
+module a = cell(int_ord);
+module o = open(int_ord);
+
+module as_struct : { type Cell = struct { int*? key; int count; }; } = a;
+module as_int : { type Opaque = int; } = a;
+
+module needs_struct(c : { type Cell = struct { int*? key; int count; }; }) {}
+
+module needs_int(c : { type Opaque = int; }) {}
+
+module applied_to_struct = needs_struct(a);
+module applied_to_int = needs_int(a);
+
+type Holder = struct { a::Cell cell; };
+
+int read_opaque() {
+    int* pointer = a::opaque();
+    return *pointer;
+}
+
+bool compares(a::Opaque* opaque, int* pointer) { return opaque == pointer; }
+
+void copies(a::Cell* to, a::Cell* from) { *to = *from; }
+
+void copies_to_local() {
+    auto copy = *a::only();
+}
+
+int in_a_pair(a::Pair* pair) { return pair.second.count; }
+
+o::Cell* of_another_functor(a::Cell* cell) { return cell; }
+
+int key_of_module() { return a::order::compare(1, 2); }

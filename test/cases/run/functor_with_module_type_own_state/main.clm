@@ -1,0 +1,54 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module point_ord = #include "point_ord";
+module a = coll::bag(int_ord);
+module b = coll::bag(int_ord);
+module points = coll::bag(point_ord);
+module viewer : a::Viewer = #include "view";
+
+// `a` and `b` have the same types, and a `mode` and `calls` each.
+int check_numbers() {
+    int[6] keys = { 5, 9, 2, 7, 1, 8 };
+    a::Bag* bag = a::make();
+    b::Bag* same = bag;
+    for (int i = 0; i < 6; i++) {
+        if (i % 2 == 0)
+            a::add(bag, &keys[i]);
+        else
+            b::add(same, &keys[i]);
+    }
+
+    // The first four fit: 3 * (5 + 9 + 2 + 7), and 1000 * FULL for the others.
+    a::Stat stat = {};
+    b::Stat* same_stat = &stat;
+    if (a::result(bag, &stat) != 4069) return 1;
+
+    b::mode = a::MAX;
+    if (a::result(bag, same_stat) != 4069) return 2;
+    if (b::result(same, same_stat) != 9) return 3;
+    if (a::calls != 6 || b::calls != 4) return 4;
+    if (stat.count != 4 || viewer::view(&stat) != 4) return 5;
+    int*? largest = stat.max;
+    if (largest) return *largest == 9 ? 0 : 6;
+    return 7;
+}
+
+int check_points() {
+    point_ord::Key[2] keys = { { 1, 2 }, { 3, 4 } };
+    points::Bag* bag = points::make();
+    points::add(bag, &keys[0]);
+    points::add(bag, &keys[1]);
+    points::Stat stat = {};
+
+    // 3 * (12 + 34)
+    if (points::result(bag, &stat) != 138) return 11;
+    points::mode = points::MAX;
+    if (points::result(bag, &stat) != 34) return 12;
+    if (points::calls != 5) return 13;
+    return 0;
+}
+
+int main() {
+    int numbers = check_numbers();
+    return numbers != 0 ? numbers : check_points();
+}

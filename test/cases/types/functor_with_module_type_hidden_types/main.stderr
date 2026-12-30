@@ -1,0 +1,64 @@
+error: `Cell` does not have the type that the module type gives it
+    ┌─ main.clm:38:72
+ 38 │  module as_struct : { type Cell = struct { int*? key; int count; }; } = a;
+    │                                                                         ^ expected `main::as_struct::Cell`, found `main::cell(int_ord)::Cell`
+error: `Opaque` does not have the type that the module type gives it
+    ┌─ main.clm:39:42
+ 39 │  module as_int : { type Opaque = int; } = a;
+    │                                           ^ expected `int`, found `Opaque`
+error: `Cell` does not have the type that the module type gives it
+    ┌─ main.clm:45:41
+ 45 │  module applied_to_struct = needs_struct(a);
+    │                                          ^ expected `main::c::Cell`, found `main::cell(int_ord)::Cell`
+error: `Opaque` does not have the type that the module type gives it
+    ┌─ main.clm:46:35
+ 46 │  module applied_to_int = needs_int(a);
+    │                                    ^ expected `int`, found `Opaque`
+error: the size of `Cell` is not known
+    ┌─ main.clm:48:24
+ 48 │  type Holder = struct { a::Cell cell; };
+    │                         ^^^^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: mismatched types
+    ┌─ main.clm:51:20
+ 51 │      int* pointer = a::opaque();
+    │                     ^^^^^^^^^^^ expected `int*`, found `Opaque*`
+error: cannot apply `==` to `Opaque*` and `int*`
+    ┌─ main.clm:55:57
+ 55 │  bool compares(a::Opaque* opaque, int* pointer) { return opaque == pointer; }
+    │                                                          ^^^^^^^^^^^^^^^^^ the operands have different types
+error: the size of `Cell` is not known
+    ┌─ main.clm:57:43
+ 57 │  void copies(a::Cell* to, a::Cell* from) { *to = *from; }
+    │                                            ^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:57:49
+ 57 │  void copies(a::Cell* to, a::Cell* from) { *to = *from; }
+    │                                                  ^^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:60:17
+ 60 │      auto copy = *a::only();
+    │                  ^^^^^^^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:63:39
+ 63 │  int in_a_pair(a::Pair* pair) { return pair.second.count; }
+    │                                        ^^^^^^^^^^^ abstract type
+    = note: the module type of `cell(int_ord)` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: mismatched types
+    ┌─ main.clm:65:53
+ 65 │  o::Cell* of_another_functor(a::Cell* cell) { return cell; }
+    │                                                      ^^^^ expected `main::open(int_ord)::Cell*`, found `main::cell(int_ord)::Cell*`
+error: the size of `Key` is not known
+    ┌─ main.clm:67:30
+ 67 │  int key_of_module() { return a::order::compare(1, 2); }
+    │                               ^^^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `cell(int_ord)::order` does not say what it is
+    = help: use it behind a pointer: `Key*`

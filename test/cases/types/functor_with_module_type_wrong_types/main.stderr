@@ -1,0 +1,29 @@
+error: a function type cannot be the abstract type `T`
+    ┌─ main.clm:15:36
+ 15 │  module function_type(elem : Ord) : S {
+    │                                     ^ its `T` is `int(int)`
+    = help: write `type T = int(int);` in the module type, or make it a pointer in the module: `int(int)*`
+error: `count` does not have the type that the module type gives it
+    ┌─ main.clm:21:37
+ 21 │  module const_variable(elem : Ord) : S {
+    │                                      ^ expected `int`, found `const int`
+error: `one` does not have the type that the module type gives it
+    ┌─ main.clm:27:36
+ 27 │  module const_pointer(elem : Ord) : S {
+    │                                     ^ expected `int(Pair*)`, found `int(const Pair*)`
+error: `one` does not have the type that the module type gives it
+    ┌─ main.clm:33:39
+ 33 │  module optional_pointer(elem : Ord) : S {
+    │                                        ^ expected `int(Pair*)`, found `int(Pair*?)`
+error: `order::Key` does not have the type that the module type gives it
+    ┌─ main.clm:44:36
+ 44 │  module another_order(elem : Ord) : HasOrder<Key = elem::Key> {
+    │                                     ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Key`, found `int`
+error: `order::compare` does not have the type that the module type gives it
+    ┌─ main.clm:44:36
+ 44 │  module another_order(elem : Ord) : HasOrder<Key = elem::Key> {
+    │                                     ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `int(Key, Key)`, found `int(int, int)`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:51:49
+ 51 │  module only_brought_in(elem : Ord<Key = int>) : Compares {
+    │                                                  ^^^^^^^^ missing `compare`

@@ -1,0 +1,16 @@
+error: mismatched types
+    ┌─ main.clm:36:42
+ 36 │  a::T* another_argument(c::T* t) { return t; }
+    │                                           ^ expected `main::first(int_ord)::T*`, found `main::first(other_ord)::T*`
+error: mismatched types
+    ┌─ main.clm:38:53
+ 38 │  a::Point* another_functor(d::Point* point) { return point; }
+    │                                                      ^^^^^ expected `main::first(int_ord)::Point*`, found `main::second(int_ord)::Point*`
+error: mismatched types
+    ┌─ main.clm:40:35
+ 40 │  int* what_it_is(a::T* t) { return t; }
+    │                                    ^ expected `int*`, found `T*`
+error: mismatched types
+    ┌─ main.clm:42:55
+ 42 │  int* what_the_module_has(a::order::Key* key) { return key; }
+    │                                                        ^^^ expected `int*`, found `Key*`
