@@ -87,6 +87,9 @@ type options = {
   verify : bool;  (** whether `clamc` gets `-fverify-intermediate-code` *)
   library_paths : Path.t list;  (** `-L`: where libraries are looked for *)
   libraries : string list;  (** `-l`: what to link with, such as `m` *)
+  c_flags : string list;
+      (** what `CFLAGS` has, given to `cc` after the flags of `clam`, when it
+          compiles and when it links, as `make` does *)
 }
 (** What the user gave to `clam` that a step is given too. *)
 
@@ -105,6 +108,11 @@ type t = {
   output : Path.t;  (** the executable *)
 }
 (** All that is needed to build one program. *)
+
+val c_flags_of_environment : unit -> string list
+(** [c_flags_of_environment ()] is the words of the environment's `CFLAGS`,
+    split at blanks as `make` splits them, for {!options}. It is empty if
+    `CFLAGS` is not set. *)
 
 val check_target : t -> Path.t
 (** [check_target t] is the name to give ninja as a target, to compile every

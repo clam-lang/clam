@@ -3882,6 +3882,31 @@ members = ["examples/calc", "examples/life"]
 
 `clam run` gives the program what follows `--`, as in cargo.
 
+`clam` gives `cc` what the environment's `CFLAGS` has, after its own flags, when it compiles and when it links, as `make` does. So a program can be built with the sanitizers of the C compiler:
+
+```c
+// main.clm
+int main() {
+    int[2] numbers = { 1, 2 };
+    int* p = &numbers[0];
+    return p[2]; // past the end of `numbers`
+}
+```
+
+`clam run main.clm` exits with 0 and says nothing. `CFLAGS=-fsanitize=address clam run main.clm` compiles it again and stops it there, as shortened here:
+
+```
+==4164427==ERROR: AddressSanitizer: stack-buffer-overflow on address 0xfbfff4ef0028 ...
+    #0 0xaaaaaaaa130c in clam_main_fad58de7_main main.clm:4
+```
+
+- `CFLAGS` is split at blanks, with no quoting, as `make` splits it.
+- The flags are in the command lines of the ninja file, so a change to `CFLAGS` compiles every module again.
+- They come after those of `clam`, so `-O2` replaces its `-O0`. They can also add a warning that `clam`'s C does not pass, and as its warnings are errors, that build then fails.
+- The tests are run this way in CI, with `-fsanitize=address,undefined`. Before this, a script put a `cc` of its own on the `PATH` for them, which dune could not see.
+
+A flag of `clam` that it passes on, as `-Xcc` would be, was not taken: `CFLAGS` is what C build tools already read, and it reaches every `cc` of a build without a change to the commands that start it.
+
 ## Build modes
 
 There are three, as in Zig:

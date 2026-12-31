@@ -349,6 +349,12 @@ let verify =
   Flags.features [ (Flags.verify, ()) ] ~docv:"FEATURE" ~doc:Flags.verify_doc
   |> Term.map (fun given -> not (List.is_empty given))
 
+let c_flags_env =
+  Cmd.Env.info "CFLAGS"
+    ~doc:
+      "Options for $(b,cc), given after those of $(b,clam), when it compiles \
+       and when it links, as for $(b,-fsanitize=address)."
+
 let settings =
   let library_paths =
     Flags.repeated_option "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
@@ -378,7 +384,14 @@ let settings =
   let make include_paths defines verify library_paths libraries build_dir jobs
       detail =
     let options : Build_plan.options =
-      { include_paths; defines; verify; library_paths; libraries }
+      {
+        include_paths;
+        defines;
+        verify;
+        library_paths;
+        libraries;
+        c_flags = Build_plan.c_flags_of_environment ();
+      }
     in
     { options; build_dir; jobs; detail }
   in
@@ -432,7 +445,8 @@ let output =
 
 let build_cmd =
   Cmd.v
-    (Cmd.info "build" ~doc:"Build a package, or the program whose root is FILE.")
+    (Cmd.info "build" ~envs:[ c_flags_env ]
+       ~doc:"Build a package, or the program whose root is FILE.")
     Term.(
       const (build_command Executable)
       $ no_program_arguments $ settings $ output $ program)
@@ -449,7 +463,7 @@ let check_cmd =
 
 let run_cmd =
   Cmd.v
-    (Cmd.info "run"
+    (Cmd.info "run" ~envs:[ c_flags_env ]
        ~doc:
          "Build a package, or the program whose root is FILE, run it and exit \
           as it does. If a signal stops it, the exit status is 128 and the \

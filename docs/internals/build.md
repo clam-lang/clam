@@ -235,6 +235,8 @@ It is written only if the text is new, so another `clamc` with the same text cau
 | `-gno-column-info` | `#line` in the C gives the lines of the module, but no columns, so a column would be that of the C |
 | `-O0` | some compilers optimize if nothing is said, as that of nix does |
 
+What the environment's `CFLAGS` has comes after these, and in the rule that links too, as `-fsanitize=address` must be in both (`Build_plan.c_flags_of_environment`). It is written into the ninja file, so a change to it compiles everything again.
+
 ## Errors and warnings
 
 ### Every module's errors are reported, once
