@@ -1,0 +1,16 @@
+; The types of SCIP and their encoding, which ocaml-protoc makes from
+; scip_proto.proto.
+
+(library
+ (name scip_proto)
+ ; The .proto gives some numbers two names, so the matches that ocaml-protoc
+ ; makes repeat cases (warning 11).
+ (flags
+  (:standard -w -11))
+ (libraries pbrt))
+
+(rule
+ (targets scip_proto.ml scip_proto.mli)
+ (deps scip_proto.proto)
+ (action
+  (run ocaml-protoc --binary --ml_out . %{deps})))

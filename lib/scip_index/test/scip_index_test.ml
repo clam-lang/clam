@@ -1,0 +1,267 @@
+(* An index of a small project, encoded, decoded again, and printed: each
+   occurrence with the text that its range has in the file. *)
+
+let files =
+  [
+    ( "shape.clmi",
+      {|type Point = struct { int x; int y; };
+int sum(Point* p);
+|} );
+    ("shape.clm", {|int sum(Point* p) {
+    return p.x + p.y;
+}
+|});
+    ( "main.clm",
+      {|module shape = #include "shape";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; }
+}
+
+module cell(elem : Ord) {
+    int checks = 0;
+
+    int same(elem::Key a, elem::Key b) {
+        checks++;
+        return elem::compare(a, b);
+    }
+}
+
+module a = cell(int_ord);
+module b = cell(int_ord);
+
+type Color = enum : int { RED, GREEN };
+
+int area(shape::Point* p) {
+    auto word = "日本"; auto copy = *p;
+    Color color = GREEN;
+    return shape::sum(p) + copy.x + a::checks + b::checks + (color == RED);
+}
+|}
+    );
+  ]
+
+(* The bytes from [start] to [stop] of the line [line] of [text], all from 0. *)
+let text_at text ~line ~start ~stop =
+  let line_text = List.nth (String.split_on_char '\n' text) line in
+  String.sub line_text start (stop - start)
+
+let print_occurrence ~text (occurrence : Scip_proto.occurrence) =
+  match occurrence.typed_range with
+  | Some (Single_line_range { line; start_character; end_character; _ }) ->
+      let line = Int32.to_int line
+      and start = Int32.to_int start_character
+      and stop = Int32.to_int end_character in
+      Format.printf "  %d:%d-%d %-7s %2ld %s@." line start stop
+        (text_at text ~line ~start ~stop)
+        occurrence.symbol_roles occurrence.symbol
+  | Some (Multi_line_range _) | None -> Format.printf "  no single line@."
+
+let print_symbol (information : Scip_proto.symbol_information) =
+  Format.printf "  %s@." information.symbol;
+  Option.iter
+    (fun (signature : Scip_proto.signature) ->
+      Format.printf "    %s: %s@." signature.language
+        (String.concat "\n    " (String.split_on_char '\n' signature.text)))
+    information.signature_documentation;
+  List.iter
+    (fun (relationship : Scip_proto.relationship) ->
+      Format.printf "    defined by %s: %b@." relationship.symbol
+        relationship.is_definition)
+    information.relationships
+
+let%expect_test "an index of a project, decoded again" =
+  Fs.with_temporary_directory ~prefix:"scip" @@ fun directory ->
+  List.iter (fun (name, text) -> Fs.write Path.(directory / name) text) files;
+  let workspace =
+    Semantic.Workspace.make
+      ~header_cache:(C_headers.Cache.create ())
+      ~folders:[ directory ] ~analysed:[] []
+  in
+  List.iter
+    (fun ({ path; _ } : Semantic.Workspace.open_file) ->
+      match Semantic.Workspace.analysis workspace path with
+      | Ok analysis ->
+          List.iter
+            (fun diagnostic ->
+              print_endline (Source.Diagnostic.to_string diagnostic))
+            analysis.diagnostics
+      | Error failure -> print_endline failure)
+    (Semantic.Workspace.module_files workspace);
+  let bytes = Scip_index.encode (Scip_index.index ~root:directory workspace) in
+  let index = Scip_proto.decode_pb_index (Pbrt.Decoder.of_string bytes) in
+  Option.iter
+    (fun (metadata : Scip_proto.metadata) ->
+      let root = "file://" ^ Path.to_string (Fs.canonicalize directory) in
+      Format.printf "tool %s, root %b, encoding %s@."
+        (Option.fold ~none:"none"
+           ~some:(fun (tool : Scip_proto.tool_info) -> tool.name)
+           metadata.tool_info)
+        (String.equal metadata.project_root root)
+        (match metadata.text_document_encoding with
+        | Utf8 -> "UTF-8"
+        | Utf16 | Unspecified_text_encoding -> "other"))
+    index.metadata;
+  List.iter
+    (fun (document : Scip_proto.document) ->
+      Format.printf "%s, %s, %s@." document.relative_path document.language
+        (match document.position_encoding with
+        | Utf8_code_unit_offset_from_line_start -> "bytes"
+        | Utf16_code_unit_offset_from_line_start
+        | Utf32_code_unit_offset_from_line_start | Unspecified_position_encoding
+          ->
+            "other");
+      let text = Fs.read Path.(directory / document.relative_path) in
+      List.iter (print_occurrence ~text) document.occurrences;
+      print_endline " symbols:";
+      List.iter print_symbol document.symbols)
+    index.documents;
+  [%expect
+    {|
+    tool clam-scip, root true, encoding UTF-8
+    main.clm, clam, bytes
+      0:7-12 shape    0 clam . . . `shape.clm`/`0`.
+      2:12-15 Ord      1 clam . . . `main.clm`/`46`.
+      3:9-12 Key      1 clam . . . `main.clm`/`61`.
+      4:8-15 compare  1 clam . . . `main.clm`/`74`.
+      4:16-19 Key      0 clam . . . `main.clm`/`61`.
+      4:23-26 Key      0 clam . . . `main.clm`/`61`.
+      7:7-14 int_ord  1 clam . . . `main.clm`/`107`.
+      8:9-12 Key      1 clam . . . `main.clm`/`126`.
+      10:8-15 compare  1 clam . . . `main.clm`/`146`.
+      10:20-21 a        1 local 0
+      10:27-28 b        1 local 1
+      10:39-40 a        0 local 0
+      10:43-44 b        0 local 1
+      13:19-22 Ord      0 clam . . . `main.clm`/`46`.
+      14:8-14 checks   1 clam . . . `main.clm`/`223`.
+      16:8-12 same     1 clam . . . `main.clm`/`244`.
+      16:13-17 elem     0 clam . . . `main.clm`/`201`.
+      16:19-22 Key      0 local 2
+      16:23-24 a        1 local 3
+      16:26-30 elem     0 clam . . . `main.clm`/`201`.
+      16:32-35 Key      0 local 2
+      16:36-37 b        1 local 4
+      17:8-14 checks   0 clam . . . `main.clm`/`223`.
+      18:15-19 elem     0 clam . . . `main.clm`/`201`.
+      18:21-28 compare  0 local 5
+      18:29-30 a        0 local 3
+      18:32-33 b        0 local 4
+      22:7-8 a        1 clam . . . `main.clm`/`347`.
+      22:11-15 cell     0 clam . . . `main.clm`/`196`.
+      22:16-23 int_ord  0 clam . . . `main.clm`/`107`.
+      23:7-8 b        1 clam . . . `main.clm`/`373`.
+      23:11-15 cell     0 clam . . . `main.clm`/`196`.
+      23:16-23 int_ord  0 clam . . . `main.clm`/`107`.
+      25:5-10 Color    1 clam . . . `main.clm`/`398`.
+      25:26-29 RED      1 clam . . . `main.clm`/`419`.
+      25:31-36 GREEN    1 clam . . . `main.clm`/`424`.
+      27:4-8 area     1 clam . . . `main.clm`/`438`.
+      27:9-14 shape    0 clam . . . `shape.clm`/`0`.
+      27:16-21 Point    0 clam . . . `shape.clmi`/`5`.
+      27:23-24 p        1 local 6
+      28:9-13 word     1 local 7
+      28:31-35 copy     1 local 8
+      28:39-40 p        0 local 6
+      29:4-9 Color    0 clam . . . `main.clm`/`398`.
+      29:10-15 color    1 local 9
+      29:18-23 GREEN    0 clam . . . `main.clm`/`424`.
+      30:11-16 shape    0 clam . . . `shape.clm`/`0`.
+      30:18-21 sum      0 clam . . . `shape.clm`/`4`.
+      30:22-23 p        0 local 6
+      30:27-31 copy     0 local 8
+      30:32-33 x        0 clam . . . `shape.clmi`/`26`.
+      30:36-37 a        0 clam . . . `main.clm`/`347`.
+      30:39-45 checks   0 clam . . . `main.clm`/`223`.
+      30:48-49 b        0 clam . . . `main.clm`/`373`.
+      30:51-57 checks   0 clam . . . `main.clm`/`223`.
+      30:61-66 color    0 local 9
+      30:70-73 RED      0 clam . . . `main.clm`/`419`.
+     symbols:
+      clam . . . `main.clm`/`46`.
+        clam: module type Ord
+      clam . . . `main.clm`/`61`.
+        clam: type Key;
+      clam . . . `main.clm`/`74`.
+        clam: int compare(Key, Key)
+      clam . . . `main.clm`/`107`.
+        clam: module int_ord
+      clam . . . `main.clm`/`126`.
+        clam: type Key = int;
+      clam . . . `main.clm`/`146`.
+        clam: int compare(int, int)
+      clam . . . `main.clm`/`223`.
+        clam: int checks
+      clam . . . `main.clm`/`244`.
+        clam: int same(Key, Key)
+      clam . . . `main.clm`/`347`.
+        clam: module a
+      clam . . . `main.clm`/`373`.
+        clam: module b
+      clam . . . `main.clm`/`398`.
+        clam: type Color = enum : int;
+      clam . . . `main.clm`/`419`.
+        clam: Color RED = 0
+      clam . . . `main.clm`/`424`.
+        clam: Color GREEN = 1
+      clam . . . `main.clm`/`438`.
+        clam: int area(Point*)
+      local 0
+        clam: int a
+      local 1
+        clam: int b
+      local 2
+        clam: type Key;
+        defined by clam . . . `main.clm`/`61`.: true
+      local 3
+        clam: Key a
+      local 4
+        clam: Key b
+      local 5
+        clam: int compare(Key, Key)
+        defined by clam . . . `main.clm`/`74`.: true
+      local 6
+        clam: Point* p
+      local 7
+        clam: const char[] word
+      local 8
+        clam: Point copy
+      local 9
+        clam: Color color
+    shape.clm, clam, bytes
+      0:4-7 sum      1 clam . . . `shape.clm`/`4`.
+      0:8-13 Point    0 clam . . . `shape.clmi`/`5`.
+      0:15-16 p        1 local 0
+      1:11-12 p        0 local 0
+      1:13-14 x        0 clam . . . `shape.clmi`/`26`.
+      1:17-18 p        0 local 0
+      1:19-20 y        0 clam . . . `shape.clmi`/`33`.
+     symbols:
+      clam . . . `shape.clm`/`4`.
+        clam: int sum(Point*)
+      local 0
+        clam: Point* p
+    shape.clmi, clam, bytes
+      0:5-10 Point    1 clam . . . `shape.clmi`/`5`.
+      0:26-27 x        1 clam . . . `shape.clmi`/`26`.
+      0:33-34 y        1 clam . . . `shape.clmi`/`33`.
+      1:4-7 sum     64 clam . . . `shape.clm`/`4`.
+      1:8-13 Point    0 clam . . . `shape.clmi`/`5`.
+     symbols:
+      clam . . . `shape.clmi`/`5`.
+        clam: type Point = struct {
+            int x;
+            int y;
+        };
+      clam . . . `shape.clmi`/`26`.
+        clam: int x
+      clam . . . `shape.clmi`/`33`.
+        clam: int y
+    |}]

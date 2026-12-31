@@ -330,6 +330,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 | `clam` | finds the modules of a program, and has ninja run `clamc` and `cc` on each. It creates packages too. See [build.md](build.md). | ninja, git, and the program for `clam run` |
 | `clam-lsp` | answers an editor's questions. See [lsp.md](lsp.md). | the same as `clamc` |
 | `clam-fmt` | formats files. See [formatter.md](formatter.md). | nothing |
+| `clam-scip` | writes an index of SCIP of the modules in a directory, for code browsers and review tools. See [semantic.md](semantic.md), "An index of SCIP". | the same as `clamc` |
 
 ### `clamc` runs `cc` to find the C headers
 
