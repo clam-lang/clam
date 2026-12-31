@@ -283,7 +283,9 @@ let add_argument argument seen =
 let rec argument_from t ~seen (written : Symbol.Application.argument) =
   match written.identity with
   | File _ | C_headers _ | Parameter _ -> written
-  | Module { written_in = Body_of _ | Application _; _ } -> written
+  | Module { written_in = Body_of _; _ } -> written
+  | Module { written_in = Application _; _ } ->
+      Symbol.Application.map_argument (argument_from t ~seen) written
   | Module { instance; written_in = File_top } -> (
       let module_id = Instance_id.module_id instance in
       match Instance_id.Map.find_opt instance t.known.argument_of with

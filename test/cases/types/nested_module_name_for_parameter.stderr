@@ -1,4 +1,4 @@
 error: mismatched types
     ┌─ nested_module_name_for_parameter.clm:24:43
  24 │  void same(one::Held a, two::Held b) { a = b; }
-    │                                            ^ expected `nested_module_name_for_parameter::g(nested_module_name_for_parameter::k)::Held`, found `nested_module_name_for_parameter::g(nested_module_name_for_parameter::x::a)::Held`
+    │                                            ^ expected `nested_module_name_for_parameter::g(nested_module_name_for_parameter::k)::Held`, found `nested_module_name_for_parameter::g(nested_module_name_for_parameter::h(nested_module_name_for_parameter::k)::a)::Held`

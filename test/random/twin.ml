@@ -52,7 +52,6 @@ type expected =
   | Accepted
   | Error of string
   | Accepted_unlike_ocaml
-  | Error_unlike_ocaml of string
 
 type program = {
   files : file list;
@@ -629,15 +628,13 @@ let compare_with_ocaml ~count make =
         let is_mistake =
           match program.program.expected with
           | Error _ -> true
-          | As_ocaml_says | Accepted | Accepted_unlike_ocaml
-          | Error_unlike_ocaml _ ->
-              false
+          | As_ocaml_says | Accepted | Accepted_unlike_ocaml -> false
         in
         let is_as_expected messages =
           match program.program.expected with
           | As_ocaml_says -> true
           | Accepted | Accepted_unlike_ocaml -> false
-          | Error start | Error_unlike_ocaml start -> (
+          | Error start -> (
               match messages with
               | [ message ] -> String.starts_with ~prefix:start message
               | [] | _ :: _ :: _ -> false)
@@ -647,10 +644,8 @@ let compare_with_ocaml ~count make =
           match (program.program.expected, said name) with
           | (As_ocaml_says | Accepted | Error _), said -> said
           | Accepted_unlike_ocaml, None -> said (name ^ "_without")
-          | Error_unlike_ocaml _, Some _ -> None
           (* It is as OCaml says after all, so the test is wrong. *)
           | Accepted_unlike_ocaml, Some _ -> None
-          | Error_unlike_ocaml _, None -> Some []
         in
         match ((verdict : Checked.verdict), by_ocaml) with
         | Accepted, Some _ when is_mistake -> differs "accepts it"

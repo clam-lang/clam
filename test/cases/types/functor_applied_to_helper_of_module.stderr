@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ functor_applied_to_helper_of_module.clm:53:51
+ 53 │  by_a::Set modules_are_two(by_d::Set set) { return set; }
+    │                                                    ^^^ expected `functor_applied_to_helper_of_module::sorted(functor_applied_to_helper_of_module::map(functor_applied_to_helper_of_module::ints)::down)::Set`, found `functor_applied_to_helper_of_module::sorted(functor_applied_to_helper_of_module::d)::Set`

@@ -1968,11 +1968,13 @@ The reason for the first is `Entry`. It is written in the body, so it is one typ
 
 OCaml does make them two. There, a type is named by the path to its argument, and `A.Down` and `B.Down` are two paths. Its `x.A.set` or `x.B.set` says which of the two a member is, and Clam has no such syntax.
 
+It is the same if the argument is named from outside. After `module s = sorted(a::down);` and `module t = sorted(b::down);`, `s::Set` and `t::Set` are `a::keys::Set` too. OCaml has one type for `s::Set` and `a::keys::Set`, as both are `Sorted(A.Down).set`, and Clam already has one for `a::keys::Set` and `b::keys::Set`. If `s::Set` and `t::Set` were two, one of them would be another type than what it is equal to in the body. So `a::down` and `b::down` are the same argument everywhere, and so are `a::down::x` and `b::down::x` for a module `x` in `down`. They are two modules all the same: `s::is_before` counts in `a::down::calls`, and `t::is_before` in `b::down::calls`.
+
 What it costs: `compare` of `down` can read a variable of the body, which `a` and `b` can set to different values. Then two sets of one type are ordered in two ways, and the compiler does not say so. A type that is written directly in the body has the same problem already.
 
 This is the choice for now, and an open risk: two types as in OCaml would be stricter, so to change to that later breaks programs.
 
-A module that is made outside of the functor is another argument, also if it is made in the same way:
+A module that is made outside of the functor is another argument, also if it is made in the same way. So is one that is seen through a module type:
 
 ```c
 // main.clm
@@ -2012,16 +2014,94 @@ module d = reversed(ints);
 module by_hand = sorted(d);
 module by_path = sorted(a::down);
 
+module type Has {
+    module down : Ord<Key = int>;
+}
+
+module sealed : Has = a;
+module through_type = sorted(sealed::down);
+
 a::keys::Set first(by_hand::Set set) {
     return set;                                 // error: `by_hand::Set` is not `a::keys::Set`
 }
 
 a::keys::Set second(by_path::Set set) {
-    return set;                                 // error: `by_path::Set` is not `a::keys::Set`
+    return set;                                 // fine: both are `sorted(map(ints)::down)::Set`
+}
+
+a::keys::Set third(through_type::Set set) {
+    return set;                                 // error: `through_type::Set` is not `a::keys::Set`
 }
 ```
 
-`d` and `a::down` are two applications of `reversed`, and each application is another module (see "Each application has its own variables, and shares its types"). OCaml says the same of `by_hand`. It accepts `by_path`, as it names both types `Sorted(A.Down).set`. In Clam the `down` in the body is that of every `map(ints)`, and `a::down` is one module. To make the two one type can be done later without breaking programs.
+`d` is an application of `reversed` with a name of its own, and not the `down` of a `map`. `sealed` is another module than `a`, as every module with a module type is, and so is what it has in it. OCaml says the same of all three.
+
+A module in `d` and the same one in `a::down` are one argument, though `d` and `a::down` are two:
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int calls = 0;
+
+    int compare(Key* a, Key* b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+
+    module helper {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) {
+            calls += 100;
+            return elem::compare(a, b);
+        }
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? smallest; };
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        return *a - *b;
+    }
+}
+
+module a = map(ints);
+module d = reversed(ints);
+
+module by_a = sorted(a::down);
+module by_d = sorted(d);
+module helped_a = sorted(a::down::helper);
+module helped_d = sorted(d::helper);
+
+helped_a::Set helpers(helped_d::Set set) {
+    return set;                                 // fine: both are `sorted(reversed(ints)::helper)::Set`
+}
+
+by_a::Set modules(by_d::Set set) {
+    return set;                                 // error: `by_d::Set` is not `by_a::Set`
+}
+```
+
+This follows from the rule. The body that has `helper` in it is that of `reversed`, and both `d` and `a::down` are `reversed(ints)`, so the helper is `reversed(ints)::helper` in both. The body that has `down` in it is that of `map`, so `a::down` is `map(ints)::down`, and `d` is in no body.
+
+It is sound: the two helpers are the same code over the same types, and each has variables of its own, as `a::keys` and `b::keys` have. The two could not be kept apart either, without an exception to the rule: a type that is written in `helper` is one type in both, as every type in the body of `reversed` is. OCaml keeps both pairs apart, as it names each by its path.
 
 A module type can hide what the body knows. After `module down : Ord = reversed(elem);`, nothing says how large a `down::Key` is, so `sorted(down)` is an error. It is the same at the top level of a file. `module down : Ord<Key = elem::Key> = reversed(elem);` is accepted.
 
@@ -2501,7 +2581,7 @@ Each application is a module of its own. `a` and `b` each have a `checks` and a 
 
 But `a::Cell` and `b::Cell` are one type, as the functor and its argument are the same. This is what makes OCaml's functors applicative, and the variables are separate there too. Suppose two libraries each apply `cell` to `int_ord`. Neither knows of the other, and a `Cell` from one can still be given to the other.
 
-The argument is the same if it is the same module, by whatever name. A module that is given a module type is another one, as it has types of its own, and so is each application:
+The argument is the same if it is the same module, by whatever name. A module that is given a module type is another one, as it has types of its own. Each application is another one too, but what is in two applications with the same arguments is the same argument: `a` and `b` are two, and `a::m` and `b::m` are one (see "A body can give the modules that it makes to other functors"). Here is one with a module type:
 
 ```c
 // other.clm

@@ -1,0 +1,7 @@
+module order = #include "order";
+module two = coll::map(order::ints);
+module s = coll::sorted(two::down);
+type S = s::Set;
+S kept = {};
+S* get() { return &kept; }
+int size(S* k) { return s::size(*k); }

@@ -5,6 +5,8 @@ let identity m : Symbol.Application.identity =
   match m.bodies with
   | Of_file when Module_id.equal m.id Module_id.c -> C_headers m.header_files
   | Of_file -> File m.id
+  | Instance { applied = Some { in_body = Some { identity; _ }; _ }; _ } ->
+      identity
   | Instance { instance; owner = Parameter _; _ } -> Parameter instance
   | Instance { instance; owner; _ } | Module_body { instance; owner; _ } ->
       let written_in : Symbol.Application.written_in =
@@ -18,6 +20,7 @@ let identity m : Symbol.Application.identity =
 
 let inside m =
   match m.bodies with
+  | Instance { applied = Some { in_body = Some { inside; _ }; _ }; _ } -> inside
   | Instance { owner = Functor { path; _ }; _ }
   | Module_body { owner = Functor { path; _ }; _ } ->
       List.map (fun name -> Symbol.Application.Name name) path

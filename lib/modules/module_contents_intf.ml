@@ -159,8 +159,25 @@ module Representation = struct
             application has for it. It is a module of its own, whose names have
             the symbols of `elem`, or of the argument. *)
 
-  and applied = { application : Symbol.Application.t; of_ : bodies }
-  (** Its bodies are those in the functor, [of_], with the application. *)
+  and applied = {
+    application : Symbol.Application.t;
+    of_ : bodies;
+    in_body : Symbol.Application.argument option;
+  }
+  (** Its bodies are those in the functor, [of_], with the application.
+
+      [in_body] is for a module that the body of a functor has: which argument
+      it is, for a functor that is applied to it. In
+
+      {v
+      module map(elem : Ord) { module down = reversed(elem); }
+      module a = map(int_ord);
+      module b = map(int_ord);
+      v}
+
+      it is `map(int_ord)::down` for `a::down` and for `b::down`. They have the
+      same types, and so has what a functor makes of either. It is [None] for
+      `a` and `b`, which are two arguments. *)
 
   (** By where a module type is written, or which instance it is. *)
   module Module_types = Map.Make (struct

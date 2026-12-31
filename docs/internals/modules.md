@@ -583,9 +583,12 @@ a::cells::Cell first(b::cells::Cell cell) { return cell; }
 |---|---|---|
 | in the body of `row` | the instance `same` of the body, `Body_of row` | `cell(row::same)` |
 | in `a` and in `b` | the same instance, `Application row(ints)` | `cell(row(ints)::same)` |
-| `module c = cell(a::same);` in the file | the instance `a::same`, `File_top` | `cell(a::same)` |
+| `module c = cell(a::same);` in the file | the same instance, `Application row(ints)` | `cell(row(ints)::same)` |
+| `module d = cell(a);` in the file | the instance `a`, `File_top` | `cell(a)` |
 
 The instance is always the one in the body, which no application replaces. `Symbol.Application.inside` puts the application around it in the place of `Body_of row`, as it does for a functor in a functor (the next section).
+
+`a::same` is an instance of its own, so it keeps which argument it is: `in_body` of `applied` in `Module_contents`. `applied_with` in `Instance` sets it when `row` is applied, for each module in the body and in what that makes. The application itself, `a`, has none, and is another argument than `b`. A module with a module type is a new instance without an `in_body`, so `sealed::same` is another argument after `module sealed : S = a;`.
 
 The names go the other way. `a::cells` has to call the functions of `a::same`, so an instance keeps which module each parameter really is (`given_arguments` in `becomes`), and what each name of the body has become (`names`). [mono.md](mono.md) uses the first to fill in the code.
 
@@ -757,7 +760,6 @@ int main() { return a::pair::first({ 0, 1 }); }
 
 - `pair` is one of the modules that an application makes again, as a `module s : S = elem;` in the body is (`nested_in_order` in `Instance`). So `a::pair::Pair` and `b::pair::Pair` are one type, and `first` is another function in each, which counts in its own `calls`.
 - Its owner is `Functor` with the path `["pair"]`. A `module s : S = elem;` has such an owner too, but what is in that one stands for something else. `declared` tells them apart: `By_body` for `pair`, and `By_module_type` for `s`.
-- It can't be an argument of a functor in the body, as no module that the body makes can.
 
 The alternative was to have it as a file of its own, with an id like that of `counter.clm`. Then each phase would need the file and its modules at once, as a type of either can use the other.
 

@@ -1,0 +1,76 @@
+// These stay apart. Only a module in what two applications make is the same argument.
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module type Has { module down : Ord<Key = int>; }
+
+module type Any { module down : Ord; }
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    module helper = elem;
+
+    int compare(Key* a, Key* b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? smallest; };
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module twice = reversed(down);
+}
+
+module holds(has : Any) {
+    type T = int;
+    type Held = struct { T n; };
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module others {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module a = map(ints);
+module b = map(ints);
+module sealed : Has = a;
+module again : Has = a;
+module made = reversed(ints);
+module for_others = map(others);
+
+module of_a = sorted(a::down);
+module of_sealed = sorted(sealed::down);
+module of_again = sorted(again::down);
+module of_made = sorted(made);
+module of_others = sorted(for_others::down);
+module of_twice = sorted(a::twice);
+module of_helper = sorted(a::down::helper);
+
+of_a::Set through_a_module_type(of_sealed::Set set) { return set; }
+
+of_sealed::Set through_two(of_again::Set set) { return set; }
+
+of_a::Set made_by_hand(of_made::Set set) { return set; }
+
+of_a::Set for_other_arguments(of_others::Set set) { return set; }
+
+of_a::Set two_modules_of_one_body(of_twice::Set set) { return set; }
+
+of_a::Set a_module_in_it(of_helper::Set set) { return set; }
+
+module holds_a = holds(a);
+module holds_b = holds(b);
+
+holds_a::Held the_applications(holds_b::Held held) { return held; }

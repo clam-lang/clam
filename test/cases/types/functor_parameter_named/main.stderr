@@ -17,8 +17,4 @@ error: cannot find `hidden` in module `order`
 error: mismatched types
     ┌─ main.clm:27:58
  27 │  of_x::Cell* not_the_argument(of_inner::Cell* c) { return c; }
-    │                                                           ^ expected `keep::cell(x)::Cell*`, found `keep::cell(main::a::inner)::Cell*`
-error: mismatched types
-    ┌─ main.clm:29:64
- 29 │  of_b::Cell* of_another_application(of_inner::Cell* c) { return c; }
-    │                                                                 ^ expected `keep::cell(main::b::inner)::Cell*`, found `keep::cell(main::a::inner)::Cell*`
+    │                                                           ^ expected `keep::cell(x)::Cell*`, found `keep::cell(keep::keep(x)::inner)::Cell*`

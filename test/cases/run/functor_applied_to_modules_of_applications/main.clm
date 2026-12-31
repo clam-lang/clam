@@ -1,0 +1,53 @@
+// `a` and `b` are both `map(ints)`, so `a::down` and `b::down` are the same argument,
+// by every name and in every file. Each has its own `calls`.
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module ints = #include "ints";
+module other = #include "other";
+
+module a = coll::map(ints);
+module b = coll::map(ints);
+module again = a;
+module by_a = coll::sorted(a::down);
+module by_b = coll::sorted(b::down);
+module by_alias = coll::sorted(again::down);
+module deep_a = coll::sorted(a::down::helper);
+module d = coll::reversed(ints);
+module deep_d = coll::sorted(d::helper);
+
+module outer(elem : coll::Ord) {
+    module m = coll::map(elem);
+    module inside = coll::sorted(m::down);
+}
+module p = outer(ints);
+module q = outer(ints);
+module by_p = coll::sorted(p::m::down);
+
+a::keys::Set f0(b::keys::Set s) { return s; }
+a::keys::Set f1(by_a::Set s) { return s; }
+a::keys::Set f2(by_b::Set s) { return s; }
+a::keys::Set f3(by_alias::Set s) { return s; }
+a::keys::Set f4(p::inside::Set s) { return s; }
+a::keys::Set f5(q::m::keys::Set s) { return s; }
+a::keys::Set f6(by_p::Set s) { return s; }
+a::keys::Set f7(other::by_other::Set s) { return s; }
+a::deep::Set g1(deep_a::Set s) { return s; }
+a::deep::Set g2(deep_d::Set s) { return s; }
+a::deep::Set g3(p::m::deep::Set s) { return s; }
+
+int main() {
+    int one = 1;
+    by_b::Set s = { &one };
+    int two = 2;
+    by_a::is_before(&two, &one);
+    by_a::is_before(&two, &one);
+    by_b::is_before(&two, &one);
+    c::printf(
+        c"%d %d %d %d\n",
+        a::down::calls,
+        b::down::calls,
+        by_a::size(f7(other::make(s))),
+        deep_a::size(g2({ &one }))
+    );
+    return 0;
+}

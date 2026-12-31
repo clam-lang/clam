@@ -1,0 +1,6 @@
+module coll = #include "coll";
+module ints = #include "ints";
+module mine = coll::map(ints);
+module by_other = coll::sorted(mine::down);
+
+by_other::Set make(mine::keys::Set s) { return s; }

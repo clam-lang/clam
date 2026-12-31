@@ -1,0 +1,38 @@
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int calls = 0;
+
+    module helper {
+        type Key = elem::Key;
+
+        int compare(Key* a, Key* b) {
+            calls++;
+            return elem::compare(b, a);
+        }
+    }
+
+    int compare(Key* a, Key* b) { return helper::compare(a, b); }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? smallest; };
+
+    bool is_before(elem::Key* a, elem::Key* b) {
+        return elem::compare(a, b) < 0;
+    }
+
+    int size(Set set) { return set.smallest == nullptr ? 0 : 1; }
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+    module deep = sorted(down::helper);
+}
