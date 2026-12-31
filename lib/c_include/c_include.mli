@@ -67,8 +67,8 @@ type entity = {
 }
 (** Something of a header that the C of a module names. *)
 
-type place = { file : Path.t; offset : int }
-(** Where a header has something, with [offset] in bytes from its start. *)
+type place = { file : Path.t; offset : Source.Offset.t }
+(** Where a header has something. *)
 
 val imports : entity list -> t list
 (** [imports entities] is the headers that [entities] need, each import once, in

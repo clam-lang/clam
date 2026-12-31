@@ -70,7 +70,7 @@ val make :
   ?header:Header_id.t ->
   Module_id.t ->
   place ->
-  start:int ->
+  start:Source.Offset.t ->
   name:string option ->
   t
 (** [make ?owner ?header module_id place ~start ~name] is the body whose first
@@ -129,7 +129,7 @@ val instance : t -> Instance_id.t option
 (** [instance t] is the instance that the type is from, or [None] if it is from
     none, as every type that [make] gives. *)
 
-val start : t -> int
+val start : t -> Source.Offset.t
 (** [start t] is the offset of the body in its file. *)
 
 val name : t -> string option

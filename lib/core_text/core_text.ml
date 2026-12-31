@@ -32,9 +32,9 @@ let pp_arguments ppf ({ arguments; _ } : Symbol.Application.t) =
 (* The number is where the body is in its file. If that is in a functor, the
    arguments are needed too. *)
 let pp_numbered_adt ppf id =
-  Format.fprintf ppf "%s@%d%a"
+  Format.fprintf ppf "%s@%a%a"
     (Symbol.Body_id.name id |> Option.value ~default:"struct")
-    (Symbol.Body_id.start id)
+    Source.Offset.pp (Symbol.Body_id.start id)
     (Format.pp_print_option pp_arguments)
     (Symbol.Body_id.application id)
 

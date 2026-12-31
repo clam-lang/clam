@@ -143,7 +143,8 @@ let rec find_braces name_at decls =
         let decls = Module_body.decls body in
         let is_there =
           Module_decl.name decl
-          |> Option.exists (fun (name : Token.t) -> name.span = name_at)
+          |> Option.exists (fun (name : Token.t) ->
+              Source.Span.equal name.span name_at)
         in
         if is_there then Some decls else find_braces name_at decls
     | Some (Module_bound _ | Module_declared | Functor_declared _) | None ->

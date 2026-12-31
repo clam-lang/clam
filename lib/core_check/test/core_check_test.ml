@@ -496,7 +496,14 @@ let temporary = nine (unqualified (Integer int))
 let variable = { temporary with kind = Variable (Some "x") }
 let set ?projections at = Assign (local ?projections at, one)
 let return at = Return (Load (local at))
-let stmt kind : stmt = { kind; span = Source.Span.make 0 0 }
+
+let stmt kind : stmt =
+  {
+    kind;
+    span =
+      Source.Span.make Source.Offset.start_of_file Source.Offset.start_of_file;
+  }
+
 let block body = Block (List.map stmt body)
 let loop label body = Loop { label; body = List.map stmt body }
 let labeled label body = Labeled (label, List.map stmt body)

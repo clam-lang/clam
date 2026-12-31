@@ -220,13 +220,21 @@ let nested_in_order (made : progress) whole (base : t) =
   in
   let place (_, _, { first_index; bodies; _ }) =
     match bodies with
-    | Written_in { span; _ } -> (first_index, span.start)
-    | Of_file | Module_body _ | Instance _ -> (first_index, Int.max_int)
+    | Written_in { span; _ } -> (first_index, Some span.start)
+    | Of_file | Module_body _ | Instance _ -> (first_index, None)
+  in
+  (* What is not written in braces comes after what is. *)
+  let compare_starts start other_start =
+    match (start, other_start) with
+    | Some start, Some other_start -> Source.Offset.compare start other_start
+    | Some _, None -> -1
+    | None, Some _ -> 1
+    | None, None -> 0
   in
   let compare a b =
     let index, start = place a and other_index, other_start = place b in
     match Int.compare index other_index with
-    | 0 -> Int.compare start other_start
+    | 0 -> compare_starts start other_start
     | order -> order
   in
   List.filter_map module_ (String.Set.elements base.undefined_modules)

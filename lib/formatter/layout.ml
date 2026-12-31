@@ -58,7 +58,8 @@ let comments_after env token =
   |> List.map (fun comment -> Doc.concat [ Doc.space; comment_doc comment ])
   |> Doc.concat
 
-let same_token (a : Token.t) (b : Token.t) = a.span.start = b.span.start
+let same_token (a : Token.t) (b : Token.t) =
+  Source.Offset.equal a.span.start b.span.start
 
 let token env token =
   let before =

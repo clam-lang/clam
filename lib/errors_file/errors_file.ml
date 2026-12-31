@@ -1,4 +1,4 @@
-type place = { file : Path.t; start : int option; message : string }
+type place = { file : Path.t; start : Source.Offset.t option; message : string }
 
 type entry =
   | Printed of place
@@ -23,7 +23,11 @@ let between_fields = '\x1f'
 
 let fields_of_place { file; start; message } =
   [
-    Path.to_string file; Option.fold ~none:"" ~some:string_of_int start; message;
+    Path.to_string file;
+    Option.fold ~none:""
+      ~some:(fun start -> string_of_int (Source.Offset.to_int start))
+      start;
+    message;
   ]
 
 let fields = function
@@ -37,7 +41,11 @@ let to_text entry =
 
 let of_text entry =
   let place file start message =
-    { file = Path.of_string file; start = int_of_string_opt start; message }
+    {
+      file = Path.of_string file;
+      start = Option.map Source.Offset.of_int (int_of_string_opt start);
+      message;
+    }
   in
   match String.split_on_char between_fields entry with
   | [ file; start; message ] -> Printed (place file start message)

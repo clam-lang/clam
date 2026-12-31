@@ -345,8 +345,10 @@ let rec declared_below namespace (token : Token.t) name
     ~(first_named : First_named.t) m =
   match Names.find_opt name (namespace.first_named first_named) with
   | Some { by; at } ->
-      if at.start > token.span.start && not (has_name namespace name m) then
-        Some (used_before_defined name token.span ~of_:by ~defined:at)
+      if
+        Source.Offset.compare at.start token.span.start > 0
+        && not (has_name namespace name m)
+      then Some (used_before_defined name token.span ~of_:by ~defined:at)
       else None
   | None when has_name namespace name m || opens_name namespace name m -> None
   | None -> (

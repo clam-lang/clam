@@ -63,9 +63,6 @@ let span n =
       Some (Source.Span.make a.span.start b.span.stop)
   | Some _, None | None, (Some _ | None) -> None
 
-let contains (sp : Source.Span.t) offset =
-  sp.start <= offset && offset < sp.stop
-
 let rec token_at_offset offset n =
   let kids = children n in
   let in_node =
@@ -73,7 +70,7 @@ let rec token_at_offset offset n =
     |> List.find_map (function
       | Node c
         when Option.fold ~none:false
-               ~some:(fun sp -> contains sp offset)
+               ~some:(fun sp -> Source.Span.contains sp offset)
                (span c) ->
           token_at_offset offset c
       | Node _ | Token _ -> None)
@@ -83,5 +80,5 @@ let rec token_at_offset offset n =
   | None ->
       kids
       |> List.find_map (function
-        | Token t when contains t.token.span offset -> Some t
+        | Token t when Source.Span.contains t.token.span offset -> Some t
         | Token _ | Node _ -> None)

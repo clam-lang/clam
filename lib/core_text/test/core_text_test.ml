@@ -32,7 +32,9 @@ let%expect_test "functions of two modules with one name" =
   let signature = { params = []; result = Void; is_variadic = false } in
   let main = symbol "main" "f" in
   let called = [ Native (symbol "a" "f"); Native (symbol "a" "g") ] in
-  let span = Source.Span.make 0 1 in
+  let span =
+    Source.Span.make (Source.Offset.of_int 0) (Source.Offset.of_int 1)
+  in
   let call global : stmt =
     let callee = Constant (Function { global; signature }) in
     { kind = Call { result = None; callee; args = [] }; span }

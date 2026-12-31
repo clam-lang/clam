@@ -45,8 +45,9 @@ let span t (sp : Span.t) =
   match t.origin with
   | None -> sp
   | Some origin ->
-      let start = origin.(sp.start) in
+      let start = origin.(Offset.to_int sp.start) in
       let stop =
-        if sp.stop > sp.start then origin.(sp.stop - 1) + 1 else start
+        if Offset.equal sp.start sp.stop then start
+        else origin.(Offset.to_int sp.stop - 1) + 1
       in
-      Span.make start stop
+      Span.make (Offset.of_int start) (Offset.of_int stop)

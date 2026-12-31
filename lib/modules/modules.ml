@@ -564,7 +564,7 @@ let without_functor expr (entry, st) =
 
 let write_down_at ({ start; _ } : Source.Span.t) written st =
   let module_ = st.module_ in
-  let written = Offsets.add start written module_.written in
+  let written = Source.Offset.Map.add start written module_.written in
   { st with module_ = { module_ with written } }
 
 let add_defined_by_another ({ functor_id; _ } as defined : defined_by_another)
@@ -1824,7 +1824,7 @@ let look_at_found_again st =
         | Confirmed _ -> None
         | Found_once _ -> failwith "a wrong definition that was not looked at")
     |> List.sort (fun (_, (a : wrong)) (_, (b : wrong)) ->
-        Int.compare a.comparison.at.start b.comparison.at.start)
+        Source.Offset.compare a.comparison.at.start b.comparison.at.start)
   in
   let is_right (name, ({ comparison; _ } : wrong)) =
     is_right_now name comparison st
@@ -2084,7 +2084,7 @@ let contents inner =
   {
     inner.module_ with
     around = None;
-    written = Offsets.empty;
+    written = Source.Offset.Map.empty;
     defined_by_others = Functor_map.empty;
   }
 
@@ -2796,7 +2796,7 @@ let of_implementation id ~interface ~include_ file =
       {
         interface with
         used = nothing_used;
-        written = Offsets.empty;
+        written = Source.Offset.Map.empty;
         defined_by_others = Functor_map.empty;
       }
     |> with_modules_of interface

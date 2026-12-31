@@ -56,7 +56,7 @@ val span : t -> Source.Span.t option
     is [None] for a node with no token, as the [ErrorTree] where an expression
     is missing. *)
 
-val token_at_offset : int -> t -> token option
+val token_at_offset : Source.Offset.t -> t -> token option
 (** [token_at_offset offset node] is the token in [node], at any depth, that
     covers [offset] in the source. It is [None] between two tokens, as in a
     space or a comment. *)

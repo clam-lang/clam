@@ -1,5 +1,5 @@
 type functor_place =
-  | Written_at of { origin : Origin.t; start : int }
+  | Written_at of { origin : Origin.t; start : Source.Offset.t }
   | Declared_in_instance of { index : int }
   | Declared_in_parameter of { index : int }
 
@@ -38,7 +38,7 @@ let compare_places a b =
   match (a, b) with
   | Written_at a, Written_at b -> (
       match Stdlib.compare a.origin b.origin with
-      | 0 -> Int.compare a.start b.start
+      | 0 -> Source.Offset.compare a.start b.start
       | order -> order)
   | ( (Declared_in_instance { index = a } | Declared_in_parameter { index = a }),
       (Declared_in_instance { index = b } | Declared_in_parameter { index = b })

@@ -33,7 +33,7 @@ let empty id =
     bodies = Of_file;
     around = None;
     alias_of = None;
-    written = Offsets.empty;
+    written = Source.Offset.Map.empty;
     defined_by_others = Functor_map.empty;
     applied_as = None;
     whole = None;
@@ -82,7 +82,7 @@ let owner m : Symbol.Owner.t =
 let written_at span m =
   span
   |> Option.and_then (fun ({ start; _ } as at : Source.Span.t) ->
-      Offsets.find_opt start m.written
+      Source.Offset.Map.find_opt start m.written
       |> Option.map (fun written -> (written, at)))
 
 let written_body node m =
@@ -490,7 +490,7 @@ let written_application node m =
   |> Option.and_then (fun (written, _) -> applied_functor written)
 
 let applications m =
-  Offsets.bindings m.written
+  Source.Offset.Map.bindings m.written
   |> List.filter_map (fun (_, written) -> applied_functor written)
 
 let defined_by_others m =
@@ -527,9 +527,8 @@ let rec bodies_have ~module_id bodies id =
   | ( ( Written_in { origin; span; inherited = _ }
       | Module_body { braces = { origin; span; inherited = _ }; _ } ),
       None ) ->
-      let start = Body_id.start id in
       Body_id.place id = Top_level origin
-      && span.start <= start && start < span.stop
+      && Source.Span.contains span (Body_id.start id)
   | ( ( Instance { instance; _ }
       | Written_in { inherited = Some instance; _ }
       | Module_body { braces = { inherited = Some instance; _ }; _ } ),

@@ -117,7 +117,6 @@ end
 module Representation = struct
   include Types
   module Names = String.Map
-  module Offsets = Map.Make (Int)
   module Functor_map = Symbol.Application.Functor_map
   module Functor_set = Symbol.Application.Functor_set
 
@@ -220,7 +219,7 @@ module Representation = struct
     alias_of : alias option;
         (** what `again` is in a module type with `module again = order;`. See
             {!aliased}. *)
-    written : written Offsets.t;
+    written : written Source.Offset.Map.t;
         (** what was made of a declaration of the file, by its offset *)
     defined_by_others : defined_by_another Functor_map.t;
         (** by the functor that each defines *)

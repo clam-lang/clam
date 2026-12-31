@@ -32,7 +32,7 @@ type entity = {
   static : static option;
 }
 
-type place = { file : Path.t; offset : int }
+type place = { file : Path.t; offset : Source.Offset.t }
 
 (* The file is not in the directory that the names are relative to. *)
 let include_from ~root directory name =

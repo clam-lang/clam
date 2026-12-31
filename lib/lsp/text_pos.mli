@@ -27,7 +27,7 @@ val make : encoding -> string -> t
 
 val encoding : t -> encoding
 
-val offset : t -> Linol.Lsp.Types.Position.t -> int
+val offset : t -> Linol.Lsp.Types.Position.t -> Source.Offset.t
 (** [offset t position] is the offset of [position]. A character past the end of
     its line is the end of the line, and a line past the last one is the end of
     the text. *)

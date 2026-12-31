@@ -22,8 +22,8 @@ let check src =
       else Lossy
 
 let text src (t : Token.t) = Source.Span.text src t.span
-let upto src (t : Token.t) = String.take t.span.start src
-let from src (t : Token.t) = String.drop t.span.stop src
+let upto src (t : Token.t) = String.take (Source.Offset.to_int t.span.start) src
+let from src (t : Token.t) = String.drop (Source.Offset.to_int t.span.stop) src
 
 let rec pairs = function
   | a :: (b :: _ as rest) -> (a, b) :: pairs rest
@@ -61,7 +61,7 @@ let mutations src =
   let swap ((a : Token.t), (b : Token.t)) =
     let text =
       Format.asprintf "%s%s%s%s%s" (upto src a) (text src b)
-        (String.slice ~start:a.span.stop ~stop:b.span.start src)
+        (Source.Span.text src (Source.Span.make a.span.stop b.span.start))
         (text src a) (from src b)
     in
     { change = Swap; at = a; text }

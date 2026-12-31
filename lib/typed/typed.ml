@@ -404,8 +404,6 @@ type named_member = { body_id : Ty.Body_id.t; member : member }
     designator of [{ .x = 1 }]. [body_id] is the struct or union that has it,
     which is the inner one for a member of an anonymous struct in another. *)
 
-module Offsets = Map.Make (Int)
-
 type t = {
   module_id : Symbol.Module_id.t;
   next_index : int;  (** the first that no symbol of the module has *)
@@ -416,6 +414,6 @@ type t = {
           code for it where a functor is applied. *)
   structs : Ty.structs;
       (** every struct, union and enum union a type here can name *)
-  members : named_member Offsets.t;
+  members : named_member Source.Offset.Map.t;
       (** by the offset of the name, for the language server *)
 }

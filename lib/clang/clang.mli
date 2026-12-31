@@ -99,7 +99,7 @@ type place = {
       (** [None] for what is in no file, such as a macro that clang defines
           itself *)
   line : int;  (** from 1 *)
-  offset : int;  (** in bytes from the start of the file *)
+  offset : Source.Offset.t;
 }
 (** Where something is. For what comes from a macro, this is where the macro is
     used and not where it is defined. A `#line` does not change it. *)

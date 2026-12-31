@@ -66,7 +66,7 @@ let function_ st module_ decl : Typed.fn option =
       let params = List.map2 sized_param (Fn_decl.params decl) params in
       let result = sized st (Fn_decl.result decl) result in
       let { Source.Span.stop; _ } = node_span block in
-      let closing_brace = Source.Span.make (stop - 1) stop in
+      let closing_brace = Source.Span.make (Source.Offset.add stop (-1)) stop in
       Some
         {
           symbol;

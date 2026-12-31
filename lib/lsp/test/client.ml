@@ -74,7 +74,9 @@ let position directory files place =
     List.find (fun (name, _) -> String.equal name place.file) files
   in
   let { Source.Lines.line; column } =
-    Source.Lines.position (Source.Lines.of_text source) (offset_of source place)
+    Source.Lines.position
+      (Source.Lines.of_text source)
+      (Source.Offset.of_int (offset_of source place))
   in
   [
     ("textDocument", `Assoc [ ("uri", uri directory place.file) ]);

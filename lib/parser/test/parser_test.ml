@@ -5223,8 +5223,8 @@ let survives src =
 
 let without src (t : Token.t) =
   Format.asprintf "%s%s"
-    (String.take t.span.start src)
-    (String.drop t.span.stop src)
+    (String.take (Source.Offset.to_int t.span.start) src)
+    (String.drop (Source.Offset.to_int t.span.stop) src)
 
 let%expect_test "no prefix of a program and no missing token stops the parser" =
   List.iter

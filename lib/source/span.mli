@@ -14,13 +14,18 @@
     A span with [start = stop] covers nothing and is a place between two bytes,
     such as the end of the file. *)
 
-type t = { start : int; stop : int }
+type t = { start : Offset.t; stop : Offset.t }
 
-val make : int -> int -> t
+val make : Offset.t -> Offset.t -> t
 (** [make start stop] is the span from [start] up to [stop], which is not
     included. *)
 
 val equal : t -> t -> bool
+
+val contains : t -> Offset.t -> bool
+(** [contains span offset] is whether the byte at [offset] is in [span]. The
+    span of `x` above, [4..5], contains 4 and not 5. An empty span contains
+    nothing. *)
 
 val text : string -> t -> string
 (** [text source span] is the part of [source] that [span] covers. It raises

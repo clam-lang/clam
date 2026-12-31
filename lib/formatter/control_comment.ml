@@ -31,14 +31,15 @@ let read source (lexed : Lexer.result) =
   let start =
     match lexed.tokens with
     | first :: _ -> first.span.start
-    | [] -> String.length source
+    | [] -> Offset.end_of_text source
   in
   let step (state, errors) (span : Span.t) =
     match instruction (Span.text source span) with
     | None -> (state, errors)
     | Some instruction when not (is_off instruction) ->
         (state, unknown span :: errors)
-    | Some _ when span.start > start -> (state, after_start span :: errors)
+    | Some _ when Offset.compare span.start start > 0 ->
+        (state, after_start span :: errors)
     | Some _ -> (Off, errors)
   in
   match List.fold ~init:(On, []) step lexed.comments with

@@ -1,5 +1,4 @@
 open Source
-module Int_map = Map.Make (Int)
 
 type comment = {
   text : string;
@@ -17,13 +16,13 @@ type around = {
 }
 
 (* By the offset that the token starts at. *)
-type t = around Int_map.t
+type t = around Offset.Map.t
 type lines = Same_line | Next_line | After_blank_line
 
 (* How far apart two offsets are, with only white space between them. *)
 let lines_between source start stop =
   let newlines =
-    String.sub source start (stop - start)
+    Span.text source (Span.make start stop)
     |> String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0
   in
   match newlines with 0 -> Same_line | 1 -> Next_line | _ -> After_blank_line
@@ -94,19 +93,19 @@ let set_after token after t =
   | None -> t
   | Some token ->
       t
-      |> Int_map.update token.span.start
+      |> Offset.Map.update token.span.start
            (Option.map (fun around -> { around with after }))
 
 let make source ({ tokens; comments; diagnostics = _ } : Lexer.result) =
   let step (t, previous, comments) (token : Token.t) =
     let start =
       match previous with
-      | None -> 0
+      | None -> Offset.start_of_file
       | Some (previous : Token.t) -> previous.span.stop
     in
     let here, comments =
       split_while
-        (fun (span : Span.t) -> span.start < token.span.start)
+        (fun (span : Span.t) -> Offset.compare span.start token.span.start < 0)
         comments
     in
     let stop, placed = place source ~start here in
@@ -132,10 +131,14 @@ let make source ({ tokens; comments; diagnostics = _ } : Lexer.result) =
         previous;
       }
     in
-    let t = set_after previous after t |> Int_map.add token.span.start around in
+    let t =
+      set_after previous after t |> Offset.Map.add token.span.start around
+    in
     (t, Some token, comments)
   in
-  let t, _, _ = List.fold ~init:(Int_map.empty, None, comments) step tokens in
+  let t, _, _ =
+    List.fold ~init:(Offset.Map.empty, None, comments) step tokens
+  in
   t
 
-let around t (token : Token.t) = Int_map.find token.span.start t
+let around t (token : Token.t) = Offset.Map.find token.span.start t

@@ -17,7 +17,7 @@ type t = {
   mutable constants : Interface.constant Symbols.t;
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
-  mutable members : Typed.named_member Typed.Offsets.t;
+  mutable members : Typed.named_member Source.Offset.Map.t;
   flow : Flow.t;
   addressed : Symbol.Set.t;
 }
@@ -91,7 +91,7 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         constants = Symbols.empty;
         being_read = Symbols.empty;
         next_label = 0;
-        members = Typed.Offsets.empty;
+        members = Source.Offset.Map.empty;
         flow = Flow.create ();
         addressed;
       }
@@ -179,12 +179,12 @@ let reject st e diagnostic =
   invalid (expr_span e)
 
 let name_member st (name : Token.t) member =
-  st.members <- Typed.Offsets.add name.span.start member st.members
+  st.members <- Source.Offset.Map.add name.span.start member st.members
 
 type found = {
   structs : Ty.structs;
   diagnostics : Source.Diagnostic.t list;
-  members : Typed.named_member Typed.Offsets.t;
+  members : Typed.named_member Source.Offset.Map.t;
 }
 
 let finish st =

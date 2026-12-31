@@ -24,7 +24,7 @@
     both fail  In_other_file, 1:12    Printed, 1:12          nothing more
     v} *)
 
-type place = { file : Path.t; start : int option; message : string }
+type place = { file : Path.t; start : Source.Offset.t option; message : string }
 (** What makes an error the same one in two steps: its file, the offset where it
     starts, or [None] if it is about the whole file, and its message. The notes
     are not a part of it, as each step can say them in another way: a cycle of

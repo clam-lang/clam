@@ -162,7 +162,7 @@ type analysis = {
       (** what the names in its functions stand for, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   functions : Typed.fn list;  (** those of the root, checked *)
-  members : Typed.named_member Typed.Offsets.t;
+  members : Typed.named_member Source.Offset.Map.t;
       (** what each name of a member in the root stands for, by its offset, and
           empty for a [.clmi] *)
   structs : Ty.structs;

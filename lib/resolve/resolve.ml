@@ -5,16 +5,19 @@ module Span = Source.Span
 module Names = String.Map
 
 (* Within one file, where a name starts identifies it. *)
-module Offsets = Map.Make (Int)
 
 type t = {
-  definitions : Symbol.t Offsets.t;
-  uses : Symbol.t Offsets.t;
+  definitions : Symbol.t Source.Offset.Map.t;
+  uses : Symbol.t Source.Offset.Map.t;
   next_index : int;
 }
 
 let empty =
-  { definitions = Offsets.empty; uses = Offsets.empty; next_index = 0 }
+  {
+    definitions = Source.Offset.Map.empty;
+    uses = Source.Offset.Map.empty;
+    next_index = 0;
+  }
 
 let next_index t = t.next_index
 
@@ -79,11 +82,13 @@ let next_symbol st name =
   Symbol.make (Modules.id st.module_) ~index name
 
 let define st (span : Span.t) symbol =
-  let definitions = Offsets.add span.start symbol !(st.resolved).definitions in
+  let definitions =
+    Source.Offset.Map.add span.start symbol !(st.resolved).definitions
+  in
   st.resolved := { !(st.resolved) with definitions }
 
 let record_use st (span : Span.t) symbol =
-  let uses = Offsets.add span.start symbol !(st.resolved).uses in
+  let uses = Source.Offset.Map.add span.start symbol !(st.resolved).uses in
   st.resolved := { !(st.resolved) with uses }
 
 (* The scope after a declaration of [name], which gets a new symbol. *)
@@ -554,24 +559,24 @@ let in_functors module_ file =
   finish st
 
 let definition (token : Token.t) t =
-  Offsets.find_opt token.span.start t.definitions
+  Source.Offset.Map.find_opt token.span.start t.definitions
 
 let definition_starts t =
-  Offsets.fold
+  Source.Offset.Map.fold
     (fun start defined starts -> Symbol.Map.add defined start starts)
     t.definitions Symbol.Map.empty
 
-let use_at start t = Offsets.find_opt start t.uses
+let use_at start t = Source.Offset.Map.find_opt start t.uses
 let use p t = Option.bind (span p) (fun span -> use_at span.start t)
 
 let pp ppf t =
   let entries what symbols =
-    Offsets.bindings symbols
+    Source.Offset.Map.bindings symbols
     |> List.map (fun (offset, symbol) -> (offset, what, symbol))
   in
   entries "defines" t.definitions @ entries "uses" t.uses
-  |> List.sort (fun (a, _, _) (b, _, _) -> Int.compare a b)
+  |> List.sort (fun (a, _, _) (b, _, _) -> Source.Offset.compare a b)
   |> List.iter (fun (offset, what, symbol) ->
-      Format.fprintf ppf "%d %s %s:%a@." offset what
+      Format.fprintf ppf "%a %s %s:%a@." Source.Offset.pp offset what
         (Symbol.Module_id.name (Symbol.module_id symbol))
         Symbol.pp symbol)
