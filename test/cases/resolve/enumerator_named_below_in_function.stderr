@@ -1,0 +1,4 @@
+error: cannot find `TWO` in this scope
+    ┌─ enumerator_named_below_in_function.clm:4:31
+  4 │      type Inner = enum { ONE = TWO - 1, TWO = 2 }; // error: `TWO` is not declared yet
+    │                                ^^^ not found in this scope
