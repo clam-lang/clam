@@ -1,0 +1,25 @@
+module lib = #include "lib";
+
+module type Takes { extern int first(lib::Buffer buffer); }
+
+module plain {
+    extern int second(lib::Buffer buffer);
+    extern void each(void(lib::Buffer)* visit);
+    extern int count(lib::Buffer* buffer);
+}
+
+module sealed : Takes {
+    extern int first(lib::Buffer buffer);
+}
+
+module outer {
+    module inner {
+        type Empty = struct {};
+        type Node = struct { void(int[4])* call; };
+
+        extern void third(Empty empty);
+        extern void add(Node* node);
+    }
+}
+
+int main() { return 0; }
