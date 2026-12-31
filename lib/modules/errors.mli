@@ -306,14 +306,17 @@ val functor_body_in_module_type : string -> Source.Span.t -> Diagnostic.t
 
 (** {1 Includes} *)
 
-val module_not_found : string -> Source.Span.t -> Diagnostic.t
+val module_not_found : module_name -> Source.Span.t -> Diagnostic.t
 (** [module_not_found name span] is for the include at [span] of [name], when
     there is no such file.
 
     {v
     module m = #include "missing";
+    module n = #include "<missing>";
 
     error: cannot find `missing.clmi` or `missing.clm`
+    error: cannot find `missing.clmi` or `missing.clm`
+      = note: a name in angle brackets is looked for in the `-I` directories
     v} *)
 
 val include_cycle : Symbol.Module_id.t list -> Source.Span.t -> Diagnostic.t

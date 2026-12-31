@@ -24,9 +24,9 @@ let show ?interface ?(included = []) src =
   let include_ (file : Modules.file) =
     let src =
       match file with
-      | Module name ->
+      | Module (Beside name) ->
           List.find_opt (fun (other, _) -> String.equal other name) included
-      | Headers _ -> None
+      | Module (In_include_paths _) | Headers _ -> None
     in
     match src with
     | None -> Modules.Not_found

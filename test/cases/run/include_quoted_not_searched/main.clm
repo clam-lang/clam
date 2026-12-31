@@ -1,0 +1,3 @@
+module shapes = #include "shapes"; // error: `lib/shapes.clm` is not looked at
+
+int f() { return shapes::corners(); }

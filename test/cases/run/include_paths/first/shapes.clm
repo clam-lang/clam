@@ -1,0 +1,3 @@
+module square = #include "square"; // `first/square.clm`, beside this file
+
+int corners() { return square::corners(); }

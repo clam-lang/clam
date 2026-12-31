@@ -5,9 +5,9 @@
     `.clm` and `.clmi` is a C header:
 
     {v
-    #include "tcp"                       Module "tcp"
-    #include "net/tcp"                   Module "net/tcp"
-    #include "<std/io>"                  System_module
+    #include "tcp"                       Module (Beside "tcp")
+    #include "net/tcp"                   Module (Beside "net/tcp")
+    #include "<std/io>"                  Module (In_include_paths "std/io")
     #include "geo.h"                     C_headers ["geo.h"]
     #include("<stdio.h>", "geo.h")       C_headers ["<stdio.h>"; "geo.h"]
     #include "tcp.clmi"                  Source_extension ".clmi"
@@ -16,8 +16,7 @@
     v} *)
 
 type t =
-  | Module of string  (** a module of Clam, relative to the including file *)
-  | System_module  (** a module in brackets, which is not implemented *)
+  | Module of Module_contents_intf.Types.module_name  (** a module of Clam *)
   | C_headers of string list
       (** as they are written, with the brackets if there are any *)
   | Source_extension of string

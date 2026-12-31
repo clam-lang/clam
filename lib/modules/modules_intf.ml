@@ -121,7 +121,7 @@ module type S = sig
       the `elem` of `cell(int_ord)`. *)
 
   type included_module = {
-    name : string;
+    name : module_name;
     at : Source.Span.t;  (** the `#include "name"` *)
   }
 

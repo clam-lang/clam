@@ -1,8 +1,7 @@
 open Ast
 
 type t =
-  | Module of string
-  | System_module
+  | Module of Module_contents_intf.Types.module_name
   | C_headers of string list
   | Source_extension of string
   | Several_modules
@@ -34,17 +33,15 @@ let extension name =
 
 let of_name name =
   match (extension name, without_brackets name) with
-  | "", None -> Module name
-  | "", Some _ -> System_module
+  | "", None -> Module (Beside name)
+  | "", Some name -> Module (In_include_paths name)
   | ((".clm" | ".clmi") as extension), _ -> Source_extension extension
   | _ -> C_headers [ name ]
 
 let is_c_header name =
   match of_name name with
   | C_headers _ -> true
-  | Module _ | System_module | Source_extension _ | Several_modules | Malformed
-    ->
-      false
+  | Module _ | Source_extension _ | Several_modules | Malformed -> false
 
 let of_macro macro =
   let texts = argument_texts macro in

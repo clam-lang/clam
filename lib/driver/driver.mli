@@ -125,7 +125,8 @@ type options = {
       (** The names in the C are made from the path of each module from here.
           All modules of a program need the same one, or one would use another
           name than the other defines. *)
-  include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
+  include_paths : Path.t list;
+      (** `-I`: where `#include "<name>"` looks, for a module or a C header *)
   defines : string list;  (** `-D`: macros defined before every C header *)
   verify : bool;
       (** whether to run {!Core_check} after `Lower` and after `Mono`, and raise
@@ -262,11 +263,12 @@ type scanned = {
     `main.clm` above, the interfaces are `counter.clmi` alone, or `counter.clm`
     if there is no such file. *)
 
-val modules_of_program : Path.t -> (scanned list, failure) result
-(** [modules_of_program path] is the modules of the program whose root is the
-    [.clm] at [path], the root first and each one once. It follows each
-    `#include` of a module, in the [.clm] and in the [.clmi]. The files are only
-    parsed.
+val modules_of_program :
+  include_paths:Path.t list -> Path.t -> (scanned list, failure) result
+(** [modules_of_program ~include_paths path] is the modules of the program whose
+    root is the [.clm] at [path], the root first and each one once. It follows
+    each `#include` of a module, in the [.clm] and in the [.clmi], and looks for
+    `#include "<name>"` in [include_paths]. The files are only parsed.
 
     A module that cannot be found is left out, as compiling the one that
     includes it reports it. But one with a [.clmi] and no [.clm] is a failure:
