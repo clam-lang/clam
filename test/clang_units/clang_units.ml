@@ -146,7 +146,10 @@ let served ~edits () =
       initialize :: opened :: List.init edits edit
       |> List.iter (output_string channel));
   In_channel.with_open_bin "input" (fun input ->
-      Out_channel.with_open_bin "output" (Clam_lsp.Server.run input));
+      Out_channel.with_open_bin "output" (fun output ->
+          Clam_lsp.Server.run
+            ~input:(Unix.descr_of_in_channel input)
+            ~output:(Unix.descr_of_out_channel output)));
   Printf.sprintf "%d edits" edits
 
 let raised () =

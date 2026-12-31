@@ -1,41 +1,5 @@
 module Types = Linol.Lsp.Types
-
-(* [linol] can work with several libraries for concurrency, and is given one as
-   a module. This one has none: messages are handled one at a time, so a value
-   that is still to come is just the value. *)
-module Blocking = struct
-  type 'a t = 'a
-
-  let return x = x
-  let failwith = failwith
-  let ( let+ ) x f = f x
-  let ( let* ) x f = f x
-  let ( and+ ) a b = (a, b)
-
-  type env = unit
-  type nonrec in_channel = in_channel
-  type nonrec out_channel = out_channel
-
-  let stdin () = stdin
-  let stdout () = stdout
-  let read = really_input
-  let read_line = input_line
-
-  let write channel bytes start length =
-    output channel bytes start length;
-    flush channel
-
-  let write_string channel text =
-    output_string channel text;
-    flush channel
-
-  let fail exn backtrace = Printexc.raise_with_backtrace exn backtrace
-
-  let catch f handler =
-    try f () with exn -> handler exn (Printexc.get_raw_backtrace ())
-end
-
-module Rpc = Linol.Jsonrpc2.Make (Blocking)
+module Rpc = Linol.Jsonrpc2.Make (Eio_io)
 
 (* UTF-8 when the client offers it, since spans count bytes. Every client has
    UTF-16. *)
@@ -97,6 +61,10 @@ class server =
     val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
     val header_cache = C_headers.Cache.create ()
     val mutable client_watches_files = false
+
+    (* [linol] calls the handlers of requests and of changes to documents
+       through this. They run to the end before the next message is read, so
+       each sees the changes before it. *)
     method spawn_query_handler f = f ()
 
     method! on_req_initialize ~notify_back params =
@@ -195,7 +163,13 @@ class server =
       | _ -> super#on_notification_unhandled ~notify_back notification
   end
 
-let run ic oc =
+let run ~input ~output =
+  Eio_main.run @@ fun _ ->
+  Eio.Switch.run @@ fun sw ->
+  let ic = Eio_io.input (Eio_unix.File.import_ro ~sw ~close_unix:false input) in
+  let oc =
+    Eio_io.output (Eio_unix.File.import_rw ~sw ~close_unix:false output)
+  in
   let server = new server in
   let connection = Rpc.create ~ic ~oc (server :> Rpc.server) in
   Rpc.run ~shutdown:(fun () -> server#get_status = `ReceivedExit) connection

@@ -24,7 +24,7 @@
     them are checked. The same happens when a [.clm], a [.clmi] or a [.h]
     changes on disk, if the editor can say so. *)
 
-val run : in_channel -> out_channel -> unit
-(** [run input output] serves one editor, which writes to [input] and reads from
-    [output], until it says that the server should exit. Messages are handled
-    one at a time. *)
+val run : input:Unix.file_descr -> output:Unix.file_descr -> unit
+(** [run ~input ~output] serves one editor, which writes to [input] and reads
+    from [output], until it says that the server should exit or [input] ends. It
+    does not close either. *)
