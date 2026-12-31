@@ -1,0 +1,5 @@
+module sigs = #include "sigs";
+module s : sigs::Ord;
+module again : sigs::Ord;
+type A;
+A* make();

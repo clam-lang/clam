@@ -268,6 +268,20 @@ let uses_of_declared n =
 }|}
     i i i
 
+(* Each struct points to the one before it, and a C function takes a pointer to
+   each. So every declaration leads to all of the structs before. *)
+let structs_passed_to_c n =
+  let struct_ i =
+    let previous =
+      if i = 0 then "" else Format.asprintf "\n    Shown%d*? previous;" (i - 1)
+    in
+    Format.asprintf {|type Shown%d = struct {
+    int n;%s
+};|} i previous
+  in
+  let declared i = Format.asprintf "extern void c_%d(Shown%d* shown);" i i in
+  repeat n struct_ ^ "\n\n" ^ repeat n declared
+
 let errors n =
   repeat n @@ fun i ->
   Format.asprintf {|int wrong_%d() {
@@ -361,6 +375,11 @@ let constructs =
                  (argument_file
                  :: List.concat (List.init n functor_declaring_files))
           |> compiles);
+    };
+    {
+      name = "structs-passed-to-c";
+      sizes = [ 250; 500; 1000 ];
+      program = (fun n -> compiles (main (structs_passed_to_c n)));
     };
     {
       name = "modules-in-functor";

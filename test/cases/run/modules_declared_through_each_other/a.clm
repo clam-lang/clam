@@ -1,0 +1,7 @@
+module b = #include "b";
+module s = b::t;
+module again = b::back;
+type A = struct { b::B*? b; b::t::Key*? key; };
+A the_a = { nullptr, nullptr };
+
+A* make() { return &the_a; }

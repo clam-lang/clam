@@ -1,0 +1,17 @@
+module c = #include "<stdio.h>";
+module a = #include "a";
+module b = #include "b";
+
+a::s::Key*? first(a::s::Key*? key) { return key; }
+
+b::back::Key*? second(b::back::Key*? key) { return key; }
+
+int main() {
+    c::printf(
+        c"%d %d\n",
+        a::make() == a::make() ? 1 : 0,
+        (first(nullptr) == nullptr ? 2 : 0)
+            + (second(nullptr) == nullptr ? 3 : 0)
+    );
+    return 0;
+}

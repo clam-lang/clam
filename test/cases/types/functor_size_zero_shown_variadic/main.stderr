@@ -1,0 +1,6 @@
+error: cannot pass `Entry` to a variadic function
+    ┌─ main.clm:10:22
+ 10 │      c::printf(c"%d", nothing);
+    │                       ^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Entry*`
