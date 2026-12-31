@@ -1,5 +1,7 @@
 module lib = #include "lib";
 
+// `Cell` is too large, which is an error in `lib.clm`. Here only its name is
+// needed, and nothing asks what is in it.
 int main() {
     lib::a::Cell*? none = nullptr;
     return none == nullptr ? 0 : 1;

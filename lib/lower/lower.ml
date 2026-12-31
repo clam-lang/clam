@@ -231,7 +231,15 @@ let core shared ~file { variables; functions; adts } : Core.t =
     |> List.append (List.map import_array arrays)
   in
   let headers = List.filter_map (fun (_, value) -> header value) used in
-  { file; adts; imports; headers; variables = arrays @ variables; functions }
+  {
+    file;
+    adts;
+    declared = Body_id.Map.empty;
+    imports;
+    headers;
+    variables = arrays @ variables;
+    functions;
+  }
 
 let run ~symbols ~interface ~file ~text
     ({ functions; variables; structs; _ } : Typed.t) =
@@ -248,8 +256,7 @@ let functors ~symbols ~interface ~file ~text
   let body ({ variables; functions; _ } : Typed.functor_) =
     let shared = State.create ~symbols ~interface ~structs ~file ~lines in
     let body = core shared ~file { variables; functions; adts } in
-    let find id = Body_id.Map.find_opt id adts in
-    { body with adts = Used_adts.in_core ~find body }
+    { body with adts = Aggregates.used_in_core body }
   in
   functors
   |> List.map (fun (functor_ : Typed.functor_) ->
@@ -276,6 +283,7 @@ let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
     {
       file;
       adts = Body_id.Map.empty;
+      declared = Body_id.Map.empty;
       imports = [];
       headers = [];
       variables = [];

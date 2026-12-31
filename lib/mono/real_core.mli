@@ -15,16 +15,18 @@ type names = {
   mapper : Core_map.mapper;
   global : Symbol.t -> Lookup.global;
       (** what a function or a variable is, as in [mapper], with its header *)
-  adt : Symbol.Body_id.t -> Core.adt option;
-      (** a struct by its id after [mapper], with what [mapper] puts in it *)
+  structs : Aggregates.definitions;
+      (** the structs by their ids after [mapper], with what [mapper] puts in
+          them *)
   definition : Symbol.t -> Symbol.t;
       (** the name for a function or a variable that the Core defines *)
 }
 
 val make : names -> Core.t -> Core.t
 (** [make names core] is [core] with [names] in it. Its [adts] are the structs
-    that it uses then, also those that [core] did not have. A function or a
-    variable is imported once. *)
+    that it uses then, also those that [core] did not have. One that another
+    module hides is only [declared] if nothing here needs its size, so no more
+    is read for it. A function or a variable is imported once. *)
 
 val once : Core.import list -> Core.import list
 (** [once imports] is [imports] with one import for each of Clam's functions and

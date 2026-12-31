@@ -3398,6 +3398,7 @@ extern int clam_lib_e8acc63b_next(int*);   // the C of `main`; that of `lib` has
 - The cost is that `main` can't be turned into C without `lib.clm`. If the file is not there, that is an error. It can still be checked without what is in the functions of `lib.clm`.
 - `clamc` compiles `main` again when `lib.clm` changes. If the C comes out the same, as when a hidden struct gets a member, `cc` does not run.
 - A file that uses no function, variable or struct with such a type does not read `lib.clm`.
+- `clamc -fsyntax-only main.clm` makes no C and needs no `lib.clm`. If that is missing or has errors, `main` is still checked, against `lib.clmi`.
 
 Not taken:
 

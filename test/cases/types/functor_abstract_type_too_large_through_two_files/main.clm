@@ -1,3 +1,5 @@
 module mid = #include "mid";
 
+// `Cell` is too large, which is an error in `deeper.clm`. Here only its name is
+// needed, and nothing asks what is in it.
 int main() { return mid::a::none() == nullptr ? 0 : 1; }

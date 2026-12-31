@@ -1,3 +1,0 @@
-error: cannot find `missing.clm`
-    = in main.clm
-    = note: `missing.clmi` declares the type `T`, and only `missing.clm` says what it is

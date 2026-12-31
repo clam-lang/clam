@@ -117,6 +117,17 @@ type named_module = Lookup.named_module = {
 (** A module with a module type, by its path in its file: `a::s`, or
     `a::s::inner`. *)
 
+(** What becomes of a type that a `.clmi` leaves abstract, as with `type
+    Total;`. *)
+type hidden_types = Lookup.hidden_types =
+  | Needed
+      (** It becomes the type in the `.clm`, as the C needs that. It is an
+          {!error} if there is no `.clm`. *)
+  | Known_if of (Symbol.Module_id.t -> Realized.t option)
+      (** This is asked for what the `.clm` says, and the type stays [Abstract]
+          if the answer is [None]. That is for who only looks for errors. *)
+  | Left_abstract
+
 type error = Lookup.error =
   | Defined_as_itself of { module_ : named_module; through : named_module list }
       (** [module_] is made from itself, as `a::s` is when it is `b::t` and
@@ -177,17 +188,18 @@ type monomorphised = {
 
 val run :
   Realized.t ->
+  hidden_types:hidden_types ->
   implementation:(Symbol.Module_id.t -> Realized.t option) ->
   own:Symbol.Module_id.t ->
   body_of:(Symbol.Application.functor_ -> Core.t option) ->
   applications:Symbol.Instance_id.t list ->
   Core.t ->
   (monomorphised, error) result
-(** [run realized ~implementation ~own ~body_of ~applications core] is the
-    module [core], whose id is [own], and the code of each of the [applications]
-    in it, with what each thing in [realized] stands for in its place, wherever
-    one is used: in types, in calls and in what variables start as. [realized]
-    is from the module and the interfaces that it sees.
+(** [run realized ~hidden_types ~implementation ~own ~body_of ~applications
+     core] is the module [core], whose id is [own], and the code of each of the
+    [applications] in it, with what each thing in [realized] stands for in its
+    place, wherever one is used: in types, in calls and in what variables start
+    as. [realized] is from the module and the interfaces that it sees.
 
     - The [adts] are the structs that the module uses, and those inside them.
       One that stands for another is not among them, and neither is one that

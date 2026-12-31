@@ -46,6 +46,7 @@ let%expect_test "functions of two modules with one name" =
     {
       file = Path.of_string "main.clm";
       adts = Symbol.Body_id.Map.empty;
+      declared = Symbol.Body_id.Map.empty;
       imports = List.map import (Native main :: called);
       headers = [];
       variables = [];

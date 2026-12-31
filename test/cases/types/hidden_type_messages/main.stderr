@@ -1,0 +1,66 @@
+error: the size of `Total` is not known
+    ┌─ main.clm:7:5
+  7 │      lib::Total value = *t;
+    │      ^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: the size of `Total` is not known
+    ┌─ main.clm:7:24
+  7 │      lib::Total value = *t;
+    │                         ^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: the size of `Total` is not known
+    ┌─ main.clm:8:13
+  8 │      int n = *t;
+    │              ^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: mismatched types
+    ┌─ main.clm:9:16
+  9 │      int* raw = t;
+    │                 ^ expected `int*`, found `Total*`
+error: mismatched types
+    ┌─ main.clm:10:9
+ 10 │      t = c;
+    │          ^ expected `Total*`, found `Count*`
+error: the size of `Total` is not known
+    ┌─ main.clm:11:17
+ 11 │      bool same = *t == *t;
+    │                  ^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: the size of `Total` is not known
+    ┌─ main.clm:11:23
+ 11 │      bool same = *t == *t;
+    │                        ^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: cannot apply `==` to `Total*` and `Count*`
+    ┌─ main.clm:12:21
+ 12 │      bool pointers = t == c;
+    │                      ^^^^^^ the operands have different types
+error: the size of `Total` is not known
+    ┌─ main.clm:13:18
+ 13 │      int member = t.n;
+    │                   ^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: mismatched types
+    ┌─ main.clm:14:20
+ 14 │      int(int*)* f = lib::next;
+    │                     ^^^^^^^^^ expected `int(int*)*`, found `int(Total*)*`
+error: mismatched types
+    ┌─ main.clm:15:27
+ 15 │      int(lib::Count*)* g = lib::next;
+    │                            ^^^^^^^^^ expected `int(Count*)*`, found `int(Total*)*`
+error: the size of `Total` is not known
+    ┌─ main.clm:16:5
+ 16 │      lib::Total[2] two = {};
+    │      ^^^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: mismatched types
+    ┌─ main.clm:18:22
+ 18 │      return lib::next(c);
+    │                       ^ expected `Total*`, found `Count*`

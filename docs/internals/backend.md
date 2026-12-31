@@ -547,7 +547,7 @@ struct clam_main_fad58de7_Kept { struct clam_array2_int clam_0; struct clam_main
 - A struct is defined if the code needs its size or a member: for a local, a parameter or a result of a function that is defined or called, a place that is read or written, or a member of another such struct. Everything else is only declared. [Aggregates](../../lib/aggregates/aggregates.mli) finds out which is which.
 - So the C stays as it is when a struct changes that the module only passes on, and `cc` does not run. That is most of all for the structs behind abstract types, which the module can't look into.
 - If one that is needed was left out by mistake, the C would not compile.
-- [Core_layout](../../lib/core_layout/core_layout.mli) looks at all of them, as a type that is too large is an error also behind a pointer.
+- [Core_layout](../../lib/core_layout/core_layout.mli) looks at all that have members in the Core, as a type that is too large is an error also behind a pointer. A struct that another module hides is not among them ([mono.md](mono.md)). If it is too large, that is an error in its own module.
 
 
 
@@ -849,7 +849,7 @@ warning: suspicious format string
 ```
 
 - libclang parses the C in memory. Headers are looked up as for an import, and `clam.h` is given beside it.
-- The text is ours. Clang's is a note where it says more, as for a format.
+- The text is ours. Clang's is a note where it says more, as for a format. It knows the C only, so for a `lib::Total*` it can say `int *`, though `lib.clmi` hides that a `Total` is an `int`. That is accepted.
 - The deferred statement is in the C twice, once for each way out. Both copies have one span, so the warning is shown once.
 - An error in the C, a warning about a line that no part of the module asked for, or a flag that is not known raises. Each is a bug in the compiler.
 

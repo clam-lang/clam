@@ -1,0 +1,10 @@
+module a = #include "a";
+module b = #include "b";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    auto x = a::a_get();
+    int(a::A*)* read = a::a_read;
+    stdio::printf(c"%d %d\n", read(x), b::b_read(b::b_get()));
+    return 0;
+}

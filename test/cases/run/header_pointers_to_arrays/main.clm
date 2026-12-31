@@ -1,0 +1,45 @@
+module arr = #include "arr.h";
+module stdio = #include "<stdio.h>";
+
+type Kept = struct { int[3]* at; int[2][3] rows; int(int[3]*?)* visit; };
+
+int[3] global = { 1, 2, 3 };
+int[3]* at_global = &global;
+
+int first(int[3]*? at) { return (*at!)[0]; }
+
+int[3]* pick(int[2][3]* rows, size_t i) { return &(*rows)[i]; }
+
+int main() {
+    int[3] a = {};
+    arr::fill(&a, 4);
+    int[2][3] rows = { { 1, 2, 3 }, { 4, 5, 6 } };
+    Kept kept = { &a, rows, first };
+    int[3]** behind = &kept.at;
+    *pick(&kept.rows, 1) = a;
+    **behind = *pick(&rows, 0);
+    struct arr::grid grid = { rows, &a };
+    grid.cells[1] = global;
+    int[3] copy = *arr::whole(&global[0])!;
+    *at_global = *pick(&rows, 1);
+    stdio::printf(
+        c"%d %d %d %d\n",
+        arr::sum((const int[3]*)&a),
+        arr::sum_rows(&kept.rows),
+        arr::each(first, &a),
+        arr::each(kept.visit, pick(&rows, 1))
+    );
+    stdio::printf(
+        c"%d %d %d %d\n",
+        arr::corner(&grid),
+        copy[2],
+        global[0],
+        (*arr::table_at()!)[1] + arr::table[2]
+    );
+    stdio::printf(
+        c"%d %d\n",
+        at_global == &global ? 1 : 0,
+        first(arr::table_at())
+    );
+    return 0;
+}

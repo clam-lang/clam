@@ -15,7 +15,6 @@ let ids go_through =
     };
   !found
 
-let in_adt adt = ids (fun mapper -> ignore (Core_map.adt mapper adt))
 let in_body body = ids (fun mapper -> ignore (Core_map.body mapper body))
 
 let named ({ imports; variables; functions; _ } : Core.t) =
@@ -24,24 +23,13 @@ let named ({ imports; variables; functions; _ } : Core.t) =
       List.iter (fun v -> ignore (Core_map.variable mapper v)) variables;
       List.iter (fun f -> ignore (Core_map.fn mapper f)) functions)
 
-(* What [find] gives for [ids], and for the ids that [inside] finds in what it
-   gives, and so on. *)
-let reached_from ids ~find ~inside =
+let bodies_in_core ~find core =
   let rec add id found =
     if Body_id.Map.mem id found then found
     else
       match find id with
       | None -> found
-      | Some definition ->
-          Body_id.Map.add id definition found
-          |> Body_id.Set.fold add (inside definition)
+      | Some body ->
+          Body_id.Map.add id body found |> Body_id.Set.fold add (in_body body)
   in
-  Body_id.Set.fold add ids Body_id.Map.empty
-
-let in_core ~find core = reached_from (named core) ~find ~inside:in_adt
-let bodies_in_core ~find core = reached_from (named core) ~find ~inside:in_body
-
-let in_types ~find types =
-  reached_from ~find ~inside:in_adt
-    (ids (fun mapper ->
-         List.iter (fun ty -> ignore (Core_map.ty mapper ty)) types))
+  Body_id.Set.fold add (named core) Body_id.Map.empty

@@ -1,0 +1,9 @@
+module a = #include "a";
+
+type B = struct { a::A*? other; int n; };
+
+B kept = { nullptr, 8 };
+
+B* b_get() { return &kept; }
+
+int b_read(B* b) { return b.n; }

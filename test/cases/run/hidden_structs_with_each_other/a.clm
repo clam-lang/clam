@@ -1,0 +1,12 @@
+module b = #include "b";
+
+type A = struct { b::B*? other; int n; };
+
+A kept = { nullptr, 7 };
+
+A* a_get() {
+    kept.other = b::b_get();
+    return &kept;
+}
+
+int a_read(A* a) { return a.n + b::b_read(a.other!) - 8; }

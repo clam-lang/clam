@@ -1,0 +1,12 @@
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+// Not called, as a wrong format is undefined behaviour. The notes of clang are
+// about the C, so they say what `lib.clm` hides.
+void wrong() {
+    auto t = lib::start();
+    stdio::printf(c"%d %s %f\n", t, t, lib::next);
+    stdio::printf(c"%s\n", lib::count());
+}
+
+int main() { return 0; }

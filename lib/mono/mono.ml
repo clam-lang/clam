@@ -8,6 +8,11 @@ type named_module = Lookup.named_module = {
   path : string list;
 }
 
+type hidden_types = Lookup.hidden_types =
+  | Needed
+  | Known_if of (Symbol.Module_id.t -> Realized.t option)
+  | Left_abstract
+
 type error = Lookup.error =
   | Defined_as_itself of { module_ : named_module; through : named_module list }
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
@@ -41,13 +46,19 @@ type error = Lookup.error =
      the header would be added. *)
 let core lookup (core : Core.t) =
   let mapper = Lookup.mapper lookup in
-  let adt id =
-    match (Body_id.application id, Body_id.Map.find_opt id core.adts) with
-    | None, Some adt -> Some (Core_map.adt mapper adt)
-    | Some _, _ | None, None -> Lookup.adt lookup id
+  let own id =
+    match Body_id.application id with
+    | None ->
+        Body_id.Map.find_opt id core.adts |> Option.map (Core_map.adt mapper)
+    | Some _ -> None
   in
   Real_core.make
-    { mapper; global = Lookup.global lookup; adt; definition = Fun.id }
+    {
+      mapper;
+      global = Lookup.global lookup;
+      structs = Lookup.structs lookup ~own;
+      definition = Fun.id;
+    }
     core
 
 type made = {
@@ -75,13 +86,19 @@ type waiting = {
    can have too. *)
 let together file cores =
   let all part = List.concat_map part cores in
-  let first _ a _ = Some a in
+  let structs part =
+    List.fold ~init:Body_id.Map.empty
+      (fun structs core ->
+        Body_id.Map.union (fun _ a _ -> Some a) structs (part core))
+      cores
+  in
+  let adts = structs (fun core -> core.adts) in
   {
     file;
-    adts =
-      List.fold ~init:Body_id.Map.empty
-        (fun adts (core : Core.t) -> Body_id.Map.union first adts core.adts)
-        cores;
+    adts;
+    declared =
+      structs (fun core -> core.declared)
+      |> Body_id.Map.filter (fun id _ -> not (Body_id.Map.mem id adts));
     imports = all (fun core -> core.imports) |> Real_core.once;
     headers = all (fun core -> core.headers);
     variables = all (fun core -> core.variables);
@@ -177,10 +194,10 @@ let monomorphise program ~own ~body_of ~applications lookup =
     real_import = Core_map.import (Lookup.mapper lookup);
   }
 
-let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
-    program =
+let run (realized : Realized.t) ~hidden_types ~implementation ~own ~body_of
+    ~applications program =
   match
-    Lookup.create realized ~implementation ~own
+    Lookup.create realized ~hidden_types ~implementation ~own
     |> monomorphise program ~own ~body_of ~applications
   with
   | monomorphised -> Ok monomorphised

@@ -165,6 +165,9 @@ val of_rvalue : Core.rvalue -> Core.ty
     temporary for it. A [Check_bound] gives a `size_t`, and a [Compare] a
     `bool`. *)
 
+val declaration_of : Core.adt -> Core.declaration
+(** [declaration_of adt] is [adt] without its members. *)
+
 val slots_of : Core.body -> Core.slot list
 (** [slots_of body] is the type of each member of a struct or a union, or of
     each payload of an enum union. A bit-field that is only padding is no

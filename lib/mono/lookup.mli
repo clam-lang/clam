@@ -56,14 +56,25 @@ type error =
 exception Failed of error
 (** Raised by every function below that follows a name. *)
 
+(** What becomes of a type that a `.clmi` leaves abstract. *)
+type hidden_types =
+  | Needed
+      (** It is what the implementation says, and {!Type_not_available} is
+          raised if that is not there. *)
+  | Known_if of (Symbol.Module_id.t -> Realized.t option)
+      (** This is asked for the implementation, and the type stays [Abstract] if
+          the answer is [None]. *)
+  | Left_abstract
+
 val create :
   Realized.t ->
+  hidden_types:hidden_types ->
   implementation:(Symbol.Module_id.t -> Realized.t option) ->
   own:Symbol.Module_id.t ->
   t
-(** [create realized ~implementation ~own] knows what is in [realized]. It calls
-    [implementation] for another module than [own], at most once for each, when
-    a name of a module in it is not in [realized]. *)
+(** [create realized ~hidden_types ~implementation ~own] knows what is in
+    [realized]. It calls [implementation] for another module than [own], at most
+    once for each, when a name of a module in it is not in [realized]. *)
 
 val of_what_was_read : t -> t
 (** [of_what_was_read t] knows what [t] knows now, and asks for no other
@@ -87,10 +98,16 @@ val global : t -> Symbol.t -> global
 val mapper : t -> Core_map.mapper
 (** [mapper t] puts what each type, struct and global is in its place. *)
 
-val adt : t -> Symbol.Body_id.t -> Core.adt option
-(** [adt t id] is what is in the struct [id], as far as it has been read, with
-    the types that [mapper t] puts in it. It is [None] for a struct that its C
-    header does not define. *)
+val structs :
+  ?own:(Symbol.Body_id.t -> Core.adt option) -> t -> Aggregates.definitions
+(** [structs ~own t] has each struct that has been read, with the types that
+    [mapper t] puts in it, and first of all those that [own] has. A struct that
+    its C header does not define is not there.
+
+    One that was known when [t] was created, or is in [own], is whole wherever
+    it is used. Any other is hidden in the implementation of another module. If
+    only pointers lead to that, its declaration is enough. To give the whole can
+    take one more implementation, for a type in it that is hidden too. *)
 
 (** {1 The body of a functor}
 

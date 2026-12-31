@@ -84,11 +84,16 @@ and found =
   | Defined of { by : made_module; symbol : Symbol.t }
   | Is of Realized.real_global
 
-type hidden_types = Looked_up | Left_abstract
+type hidden_types =
+  | Needed
+  | Known_if of (Module_id.t -> Realized.t option)
+  | Left_abstract
 
 type t = {
   implementation : Module_id.t -> Realized.t option;
   hidden_types : hidden_types;
+  in_interfaces : adt Body_id.Map.t;
+      (** the structs that were known before anything was asked *)
   mutable known : Realized.t;
   mutable asked : Ids.t;  (** the modules whose implementation is in [known] *)
   mutable made : made Symbols.t;
@@ -140,21 +145,23 @@ let rec next : type a.
 (* Asks the implementation of [module_id] what it knows. *)
 and ask t module_id =
   match t.implementation module_id with
-  | Some realized ->
-      let applications =
-        Instance_id.Map.filter
-          (fun instance _ ->
-            not (Instance_id.Map.mem instance t.known.applications))
-          realized.applications
-      and functors =
-        Functors.filter
-          (fun functor_ _ -> not (Functors.mem functor_ t.known.functors))
-          realized.functors
-      in
-      t.asked <- Ids.add module_id t.asked;
-      t.known <- Realized.union t.known realized;
-      index t ~applications ~functors
+  | Some realized -> learn t module_id realized
   | None -> raise (Failed (Not_available module_id))
+
+and learn t module_id realized =
+  let applications =
+    Instance_id.Map.filter
+      (fun instance _ ->
+        not (Instance_id.Map.mem instance t.known.applications))
+      realized.applications
+  and functors =
+    Functors.filter
+      (fun functor_ _ -> not (Functors.mem functor_ t.known.functors))
+      realized.functors
+  in
+  t.asked <- Ids.add module_id t.asked;
+  t.known <- Realized.union t.known realized;
+  index t ~applications ~functors
 
 (* Adds [applications] and [functors] to what is found by what it makes. *)
 and index t ~applications ~functors =
@@ -212,13 +219,17 @@ let rec next_type t symbol =
         Symbols.find_opt symbol names.type_of)
   in
   match (next, Symbol.owner symbol, t.hidden_types) with
-  | None, In_file _, Looked_up when Ids.mem module_id t.asked ->
+  | None, In_file _, (Needed | Known_if _) when Ids.mem module_id t.asked ->
       failwith "a declared type that its implementation does not define"
-  | None, In_file _, Looked_up -> (
+  | None, In_file _, Needed -> (
       match ask t module_id with
       | () -> next_type t symbol
       | exception Failed (Not_available _) ->
           raise (Failed (Type_not_available symbol)))
+  | None, In_file _, Known_if implementation ->
+      let realized = implementation module_id in
+      Option.iter (learn t module_id) realized;
+      if Option.is_some realized then next_type t symbol else None
   | (Some _ | None), _, _ -> next
 
 let next_body t id =
@@ -231,11 +242,12 @@ let next_functor t (functor_ : Symbol.Application.functor_) =
   next t functor_.module_id (Symbol.Owner.parameters_of functor_)
     (fun { functors; _ } -> Functors.find_opt functor_ functors)
 
-let create known ~implementation ~own =
+let create (known : Realized.t) ~hidden_types ~implementation ~own =
   let t =
     {
       implementation;
-      hidden_types = Looked_up;
+      hidden_types;
+      in_interfaces = known.adts;
       known;
       asked = Ids.singleton own;
       made = Symbols.empty;
@@ -754,6 +766,32 @@ let adt t id =
       types_in_application t ~seen:Types_followed.none application_id
       |> members written
       |> Option.map (fun (adt : adt) -> { adt with id })
+
+(* The struct as it was written, and not what it is in an application. *)
+let written_id id =
+  match Body_id.unapply id with Some (_, written) -> written | None -> id
+
+let adt_declaration t id =
+  Body_id.Map.find_opt (written_id id) t.known.adts
+  |> Option.map (fun adt : declaration ->
+      { (Core_type.declaration_of adt) with id })
+
+let structs ?(own = Fun.const None) t : Aggregates.definitions =
+  let or_else other found =
+    match found with Some _ -> found | None -> other ()
+  in
+  {
+    find = (fun id -> own id |> or_else (fun () -> adt t id));
+    declaration =
+      (fun id ->
+        own id
+        |> Option.map Core_type.declaration_of
+        |> or_else (fun () -> adt_declaration t id));
+    is_whole_behind_pointers =
+      (fun id ->
+        Option.is_some (own id)
+        || Body_id.Map.mem (written_id id) t.in_interfaces);
+  }
 
 (* The types come last. In a circle of modules, all that is in them goes round,
    and the error then names the module if it has more than types.

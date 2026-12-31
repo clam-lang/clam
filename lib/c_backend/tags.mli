@@ -36,16 +36,12 @@ type t
 (** The tag of each struct of a module and of what it includes. *)
 
 type kind =
-  | Struct
-  | Union
-  | Enum_union
+  | Of_clam of Core.adt_kind
   | Of_header of C_include.struct_
       (** The C uses the definition of the header, and has none of its own. *)
 
 type tag = {
   kind : kind;
-      (** What C only declares is a [Struct], as it is not known to be a union.
-      *)
   name : string;
       (** `Pair` or `2_Pair`. For one of a header it is only a part of the names
           of arrays and slices. *)

@@ -1,0 +1,7 @@
+module lib = #include "lib";
+
+// What is wrong in `lib.clm` is no error here.
+int main() {
+    auto total = lib::get();
+    return total == total ? 0 : 1;
+}

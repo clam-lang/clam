@@ -393,3 +393,25 @@ import bool a::holds(coll::Cell@30<ints,<stdio.h>>*, int);
       (param
         (type
           (ty_basic))))))
+
+================================================================================
+Types that another module hides
+================================================================================
+
+type lib::Total = struct;
+type struct point = union;
+type Shape = enum union;
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (ty_tag
+      (path
+        (identifier))))
+  (type_def
+    (identifier)))

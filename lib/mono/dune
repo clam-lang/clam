@@ -9,6 +9,6 @@
   core
   core_map
   core_type
-  used_adts
+  aggregates
   c_include
   stdx))
