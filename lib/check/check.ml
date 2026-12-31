@@ -262,7 +262,7 @@ let type_in_constant span =
 (* The initializer is checked in a module that has only the values that it names,
    as [constants] does for a type. [value_of] evaluates a constant that it names
    first. One that has no value has been reported. *)
-let rec evaluate_constant target scope ~value_of ~declared e :
+let rec eval_const target scope ~value_of ~declared e :
     Interface.evaluated_constant =
   let resolved, resolve_diagnostics = Resolve.in_initializer scope e in
   match types_in scope e with

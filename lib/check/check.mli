@@ -60,11 +60,11 @@ val constant : Target.t -> Interface.Elaborate.constant
     can be known before its bodies are resolved. Any other name in [e] is
     reported as not implemented. *)
 
-val evaluate_constant : Target.t -> Interface.evaluate_constant
-(** [evaluate_constant target scope ~value_of ~declared e] is the value of the
-    initializer [e] of a `constexpr` constant, as [Interface.evaluate_constant]
-    says. [e] is checked as the initializer of a module's variable is, in a
-    module that has only the values of the names in it:
+val eval_const : Target.t -> Interface.eval_const
+(** [eval_const target scope ~value_of ~declared e] is the value of the
+    initializer [e] of a `constexpr` constant, as [Interface.eval_const] says.
+    [e] is checked as the initializer of a module's variable is, in a module
+    that has only the values of the names in it:
 
     {v
     module limits = #include "limits";      limits::LIMIT is 64

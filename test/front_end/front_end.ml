@@ -26,7 +26,7 @@ let check src =
     Interface.read Target.host names Implementation ~interface:None
       ~included:(Interface.prelude Target.host)
       ~constant:(Check.constant Target.host)
-      ~evaluate_constant:(Check.evaluate_constant Target.host)
+      ~eval_const:(Check.eval_const Target.host)
       file
     |> printed
   in

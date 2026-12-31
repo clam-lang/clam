@@ -357,7 +357,7 @@ error: cycle detected when evaluating `A`
     │                ^ its value needs itself
 ```
 
-The evaluation is `Check.evaluate_constant`, which `Interface.read` is given, as it is given `Check.constant`. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value.
+The evaluation is `Check.eval_const`, which `Interface.read` is given, as it is given `Check.constant`. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value.
 
 A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array, a pointer or an enum, and `constexpr auto` are not implemented. An enum waits because its constant would be an `Enumerator`, which `Matching` compares with its enum and not by its value.
 
@@ -1541,7 +1541,7 @@ For `Interface`:
 2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
 3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
-5. `lib/interface/constant_progress.mli` and `value_for_constant` in `interface.ml`: the `constexpr` constants, evaluated on demand by `Check.evaluate_constant`.
+5. `lib/interface/constant_progress.mli` and `value_for_constant` in `interface.ml`: the `constexpr` constants, evaluated on demand by `Check.eval_const`.
 6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
 7. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
 
