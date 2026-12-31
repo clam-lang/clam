@@ -1,0 +1,75 @@
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:10:16
+ 10 │      auto sum = h::all(nullptr, x);
+    │                 ^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:11:12
+ 11 │      sum += h::all(x, nullptr);
+    │             ^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:12:12
+ 12 │      sum += h::first_third(nullptr, nullptr, x);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:13:12
+ 13 │      sum += h::first_third(x, nullptr, nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:14:12
+ 14 │      sum += h::by_parameter(nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:15:12
+ 15 │      sum += h::array(nullptr);
+    │             ^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:16:12
+ 16 │      sum += h::variadic(nullptr, 1, 2);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:17:12
+ 17 │      sum += h::variadic_all(nullptr, nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:18:12
+ 18 │      sum += h::variadic_all(c"x", nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:19:12
+ 19 │      sum += h::through(nullptr, nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:20:12
+ 20 │      sum += h::takes_function(nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:23:27
+ 23 │      sum += h::all(x, x) + h::all(nullptr, nullptr) + h::all(x, nullptr);
+    │                            ^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:23:54
+ 23 │      sum += h::all(x, x) + h::all(nullptr, nullptr) + h::all(x, nullptr);
+    │                                                       ^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:38:16
+ 38 │      auto sum = h::all((int*?)h::NOTHING, x);
+    │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:39:12
+ 39 │      sum += h::all(x, (int*?)h::ZERO);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`

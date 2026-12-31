@@ -1674,7 +1674,8 @@ let warnings =
     (* What the program says, which can be pointless and is not wrong: the
        arguments of its `printf`, a result that C wants used, a comparison that
        is always false or is of two addresses, `x = x`, a `switch` on a
-       `bool`, and a function that always calls itself. *)
+       `bool`, a function that always calls itself, and a null pointer for a
+       parameter that a header marks as `nonnull`. *)
     "-Wno-unused-result";
     "-Wno-format";
     "-Wno-format-security";

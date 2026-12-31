@@ -209,7 +209,7 @@ Not taken:
 - Code that is valid, but is often a mistake, is also a warning: a `case` that falls through with no mark, or `if (f) defer fclose(f);`.
 - Finding out more about a value never makes valid code an error. After `if (!p) return;`, `p ?? q` is still accepted.
 - Some code is checked more than once, as a deferred statement is at each exit. An error at any one of them is an error. A warning is given only if it holds at all of them, as what is pointless at one can be needed at another.
-- Clam does not write again the analyses that C compilers have. `clamc` has libclang read the C that it generated, and shows what that finds about the program at the place in the module: a `printf` whose arguments do not fit its format, `x == x`, `x = x`, a comparison with a string literal, or a function that always calls itself. It is the same whichever C compiler then builds the program. It is always a warning, so whether a program is valid does not depend on clang.
+- Clam does not write again the analyses that C compilers have. `clamc` has libclang read the C that it generated, and shows what that finds about the program at the place in the module: a `printf` whose arguments do not fit its format, `x == x`, `x = x`, a comparison with a string literal, a function that always calls itself, or `nullptr` for a parameter that a C header marks as `nonnull`. It is the same whichever C compiler then builds the program. It is always a warning, so whether a program is valid does not depend on clang.
 - Such a warning about a deferred statement is given once, also if it is only at some of the exits, which cannot be told from what clang says. None of them depends on what is known at an exit.
 
 ## Parsing

@@ -7,6 +7,7 @@ type kind =
   | Compared_texts
   | Self_assignment
   | Endless_recursion
+  | Null_argument
 
 (* What clang is asked for: only what is about the program and not about the way
    that we write C. The C has to be that of the standard, or [wrong_c] raises. *)
@@ -20,6 +21,7 @@ let options =
     "-Wstring-compare";
     "-Wself-assign";
     "-Winfinite-recursion";
+    "-Wnonnull";
   ]
 
 (* A flag can be a part of the one that turns it on: `-Wformat` turns on
@@ -31,6 +33,7 @@ let kind_of_flag flag =
   else if is "-Wstring-compare" then Some Compared_texts
   else if is "-Wself-assign" then Some Self_assignment
   else if is "-Winfinite-recursion" then Some Endless_recursion
+  else if is "-Wnonnull" then Some Null_argument
   else None
 
 (* What clang says *)
@@ -96,6 +99,11 @@ let diagnostic span kind texts =
   | Endless_recursion ->
       Diagnostic.warning span "function always calls itself"
         ~label:"never returns"
+  | Null_argument ->
+      Diagnostic.warning span
+        "null pointer for a parameter that must not be null"
+        ~label:"an argument here is null"
+        ~notes:[ Note "the C header marks the parameter as `nonnull`" ]
 
 (* What was found, by the part of the source and the kind. A deferred statement
    is in the C once for each exit, and clang warns about each copy. *)

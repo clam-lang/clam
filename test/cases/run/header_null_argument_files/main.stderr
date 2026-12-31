@@ -1,0 +1,10 @@
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:9:31
+  9 │      int call(int* a) { return by::second(a, nullptr); }
+    │                                ^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ lib.clm:3:27
+  3 │  int call(int* a) { return h::second(a, nullptr); }
+    │                            ^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
