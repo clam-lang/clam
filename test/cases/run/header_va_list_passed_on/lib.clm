@@ -1,0 +1,16 @@
+type Hidden = stdarg::va_list;
+
+type Own = struct { int before; stdarg::va_list*? at; };
+
+int at(const char*? format, stdarg::va_list*? arguments) {
+    Own own = { 1, arguments };
+    return log::log_at(format, own.at);
+}
+
+int kept(struct log::call*? call) { return log::log_call(call); }
+
+Hidden* hide(stdarg::va_list* arguments) { return arguments; }
+
+int shown(const char* format, Hidden* hidden) {
+    return log::log_at(format, hidden);
+}

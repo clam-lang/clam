@@ -1,0 +1,11 @@
+module lib = #include "lib";
+module c = #include "c.h";
+module b = #include "b.h";
+module a = #include "a.h";
+
+int main() {
+    // the imports in the other order: `lib` (with `d.h`) first, then `c.h`, `b.h`, `a.h`
+    auto low = lib::made(a::one());
+    struct b::mid mid = { c::three() };
+    return low.n + mid.value - 4;
+}

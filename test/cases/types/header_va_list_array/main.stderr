@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:7:33
+  7 │      return log::log_all(format, arguments);
+    │                                  ^^^^^^^^^ expected `struct __va_list_tag*?`, found `struct __va_list_tag[1]`
+error: mismatched types
+    ┌─ main.clm:11:19
+ 11 │      log::log_with(through, c"%d %s\n", 1, c"parameter");
+    │                    ^^^^^^^ expected `int(const char*?, struct __va_list_tag*?)*?`, found `int(const char*?, struct __va_list_tag[1])*`

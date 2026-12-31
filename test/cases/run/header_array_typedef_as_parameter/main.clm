@@ -1,0 +1,20 @@
+module c = #include "list.h";
+module stdio = #include "<stdio.h>";
+
+// what C calls a `list` as a parameter is a pointer to its one element
+int take(struct c::list_tag*? l) { return c::list_take(l) + 100; }
+
+int main() {
+    int[3] values = { 1, 2, 3 };
+    // an array of Clam is a value: the header's function changes `made` through a pointer to it
+    c::list made = { { 0, &values[0] } };
+    int first = c::list_take(&made[0]);
+    stdio::printf(
+        c"%d %d %d\n",
+        first,
+        made[0].next,
+        c::list_with(take, &values[0])
+    );
+    stdio::printf(c"%d\n", c::list_with(c::list_take, &values[0]));
+    return 0;
+}

@@ -1,0 +1,8 @@
+(library
+ (name c_agreement_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx c_agreement)
+ (preprocess
+  (pps ppx_expect)))

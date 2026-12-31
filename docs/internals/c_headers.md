@@ -215,6 +215,31 @@ A `T*` of C is a `T*?`. It is a `T*` only if it is marked `_Nonnull`.
 
 Libclang gives a parameter the type that it is written with. C has an array or a function there be a pointer, so `parameter` in `c_headers.ml` makes one of it.
 
+### A `va_list` is another type on each target
+
+It is what the header of the target says, as `long` is. On arm64 Linux it is a struct, and on x86-64 an array of one struct. C turns the array into a pointer where it is a parameter, and an array parameter of Clam is the whole array:
+
+```c
+// log.h
+#include <stdarg.h>
+int log_all(const char *format, va_list arguments);
+int log_at(const char *format, va_list *arguments);
+```
+```c
+module log = #include "log.h";
+module stdarg = #include "<stdarg.h>";
+
+int all(const char*? format, stdarg::va_list arguments) {
+    return log::log_all(format, arguments);  // arm64: accepted
+}                                            // x86-64: error: mismatched types, as `log_all` takes a pointer
+
+int at(const char*? format, stdarg::va_list*? arguments) {
+    return log::log_at(format, arguments);   // accepted on both
+}
+```
+
+So a program for every target goes by a pointer to one. A variable of the type, a member, and a function of a header that takes one and is given as a callback are the same on both too. How a program makes a `va_list` is not decided (SPEC.md, "Unspecified").
+
 ### A function has the `restrict` on a parameter that all its declarations have
 
 A `restrict` on a parameter itself is a part of a function type in Clam ([DESIGN.md](../../DESIGN.md), "A function of a C header has the `restrict` that every declaration of it has"). A header can declare a function twice, once with it and once without:

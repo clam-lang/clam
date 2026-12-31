@@ -1,0 +1,1 @@
+struct d::low made(int n) { return { n }; }

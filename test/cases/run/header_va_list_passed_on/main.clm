@@ -1,0 +1,19 @@
+module lib = #include "lib";
+
+lib::Hidden*? hidden = nullptr;
+
+int hiding(const char*? format, lib::stdarg::va_list*? arguments) {
+    // the list behind a type that `lib.clmi` hides
+    hidden = lib::hide(arguments!);
+    return lib::shown(format!, hidden!);
+}
+
+int main() {
+    // A `va_list` is an array on some targets, which C passes as a pointer. A pointer to one is the
+    // same on all of them.
+    lib::log::log_with(lib::log::log_all, c"%d %s\n", 2, c"header");
+    lib::log::log_pointer(lib::at, c"%d %s\n", 3, c"pointer");
+    lib::log::log_kept(lib::kept, c"%d %s\n", 4, c"member");
+    lib::log::log_pointer(hiding, c"%d %s\n", 5, c"hidden");
+    return 0;
+}

@@ -1,0 +1,12 @@
+module log = #include "log.h";
+module stdarg = #include "<stdarg.h>";
+
+// The `va_list` of this target is a struct, and is passed as one.
+int through(const char*? format, stdarg::va_list arguments) {
+    return log::log_all(format, arguments);
+}
+
+int main() {
+    log::log_with(through, c"%d %s\n", 1, c"parameter");
+    return 0;
+}

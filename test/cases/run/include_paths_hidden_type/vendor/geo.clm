@@ -1,0 +1,17 @@
+module low = #include "deep/low";
+constexpr size_t N = COUNT + low::MORE;
+type Box = struct {
+    int[N] xs;
+    Kind kind;
+    low::Cell*? cell;
+    low::Level[low::MORE] levels;
+};
+Box first = {};
+Box* made(int n) {
+    first.xs[N - 1] = n;
+    first.kind = DEFAULT;
+    first.levels[1] = low::TOP;
+    return &first;
+}
+int total(Box* b) { return b.xs[N - 1] + (int)b.kind + (int)b.levels[1]; }
+int each(int(Box*)* f, Box* b) { return f(b); }
