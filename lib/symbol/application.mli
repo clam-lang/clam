@@ -30,7 +30,7 @@
 
 (** Where a functor of a module is declared. *)
 type functor_place =
-  | Written_at of { origin : Origin.t; start : int }
+  | Written_at of { origin : Origin.t; start : Source.Offset.t }
       (** By a declaration of its own, at the offset [start] of the file
           [origin]. For one that the `.clmi` declares, that is the `.clmi`, also
           where the `.clm` defines it. *)

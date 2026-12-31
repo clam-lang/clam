@@ -77,7 +77,7 @@ type t = {
   subject : subject;
 }
 
-val at : Driver.analysis -> int -> t option
+val at : Driver.analysis -> Source.Offset.t -> t option
 (** [at analysis offset] is the name at [offset] in the root of [analysis], or
     the one that ends there, as an editor has the cursor behind a word that was
     just typed.
@@ -92,7 +92,7 @@ val same_subject : subject -> subject -> bool
     {!Modules.same_module} does, and two members by their body and index. Only
     subjects of one check can be compared. *)
 
-val word_at : Driver.analysis -> int -> string option
+val word_at : Driver.analysis -> Source.Offset.t -> string option
 (** [word_at analysis offset] is the name that {!at} finds at [offset], as it is
     spelled: `sum` in `shape::sum`. It is [None] where {!at} is, and where the
     cursor is on a word that is no name, as `#include` in

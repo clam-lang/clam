@@ -35,7 +35,7 @@ type analysis = {
   uses : Resolve.t;
   types : Interface.t;
   functions : Typed.fn list;
-  members : Typed.named_member Typed.Offsets.t;
+  members : Typed.named_member Source.Offset.Map.t;
   structs : Ty.structs;
   header_places : C_headers.places Symbol.Map.t;
   headers_read : Path.t list;
@@ -603,7 +603,7 @@ let analyse_interface st path =
         uses = Resolve.empty;
         types;
         functions = [];
-        members = Typed.Offsets.empty;
+        members = Source.Offset.Map.empty;
         structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;

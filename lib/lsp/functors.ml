@@ -22,9 +22,7 @@ let in_files files =
   |> Symbol.Application.Functor_map.map List.rev
 
 let header { file; name; params } =
-  let written ({ start; stop } : Source.Span.t) =
-    String.sub file.text start (stop - start)
-  in
+  let written span = Source.Span.text file.text span in
   let params = List.filter_map span params |> List.map written in
   Format.asprintf "module %s(%s)" (written name.span)
     (String.concat ", " params)

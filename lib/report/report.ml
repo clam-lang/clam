@@ -30,31 +30,45 @@ type excerpt = {
 }
 
 let excerpt { name; text; lines } (spans : Source.Span.t list) =
-  let length = String.length text in
+  let end_of_text = Source.Offset.end_of_text text in
   let line_of offset = (Source.Lines.position lines offset).line in
   let first, last =
     spans
-    |> List.fold ~init:(length, 0) (fun (first, last) (sp : Source.Span.t) ->
-        (min first sp.start, max last sp.stop))
+    |> List.fold ~init:(end_of_text, Source.Offset.start_of_file)
+         (fun (first, last) (sp : Source.Span.t) ->
+           (Source.Offset.min first sp.start, Source.Offset.max last sp.stop))
   in
   (* Grace can also draw the line before and the line after. *)
   let first = max 1 (line_of first - 1) in
-  let start = Source.Lines.start lines first |> Option.value ~default:0 in
-  let stop =
-    Source.Lines.start lines (line_of last + 3) |> Option.value ~default:length
+  let start =
+    Source.Lines.start lines first
+    |> Option.value ~default:Source.Offset.start_of_file
   in
-  let shift = first - 1 - start in
+  let stop =
+    Source.Lines.start lines (line_of last + 3)
+    |> Option.value ~default:end_of_text
+  in
+  let shift = first - 1 - Source.Offset.to_int start in
   let unsafe_get i = if i < first - 1 then '\n' else text.[i - shift] in
   let source : G.Source.t =
-    `Reader { id = 0; name = Some name; length = stop + shift; unsafe_get }
+    `Reader
+      {
+        id = 0;
+        name = Some name;
+        length = Source.Offset.to_int stop + shift;
+        unsafe_get;
+      }
   in
   { source; shift }
 
 (* The part of a span that is in the file. *)
 let clamp { text; _ } (sp : Source.Span.t) =
-  let within i = max 0 (min i (String.length text)) in
+  let within offset =
+    Source.Offset.max Source.Offset.start_of_file
+      (Source.Offset.min offset (Source.Offset.end_of_text text))
+  in
   let start = within sp.start in
-  Source.Span.make start (max start (within sp.stop))
+  Source.Span.make start (Source.Offset.max start (within sp.stop))
 
 let render file (d : Source.Diagnostic.t) =
   let { source; shift } =
@@ -67,8 +81,8 @@ let render file (d : Source.Diagnostic.t) =
   let range span =
     let { Source.Span.start; stop } = clamp file span in
     G.Range.create ~source
-      (G.Byte_index.of_int (start + shift))
-      (G.Byte_index.of_int (stop + shift))
+      (G.Byte_index.of_int (Source.Offset.to_int start + shift))
+      (G.Byte_index.of_int (Source.Offset.to_int stop + shift))
   in
   (* Grace cannot draw a label that touches the primary one, so what such a
      label says is given as a note. *)
@@ -77,7 +91,8 @@ let render file (d : Source.Diagnostic.t) =
     | At span ->
         d.related
         |> List.partition (fun ((sp : Source.Span.t), _) ->
-            sp.stop < span.start || span.stop < sp.start)
+            Source.Offset.compare sp.stop span.start < 0
+            || Source.Offset.compare span.stop sp.start < 0)
     | In_file -> ([], [])
   in
   let labels =

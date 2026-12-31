@@ -17,5 +17,5 @@ type t
 val of_file : Driver.file -> t
 (** [of_file file] finds the module types in braces in [file], once. *)
 
-val holds : t -> int -> bool
+val holds : t -> Source.Offset.t -> bool
 (** [holds t offset] is whether [offset] is in the braces of a module type. *)

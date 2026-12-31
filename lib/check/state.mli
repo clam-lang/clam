@@ -37,7 +37,7 @@ type t = {
   mutable constants : Interface.constant Symbols.t;
       (** the enumerators declared in functions *)
   mutable next_label : int;
-  mutable members : Typed.named_member Typed.Offsets.t;
+  mutable members : Typed.named_member Source.Offset.Map.t;
       (** the member that each name of one stands for. Only {!name_member}
           changes it. *)
   flow : Flow.t;  (** what is known at the point the check has reached *)
@@ -196,7 +196,7 @@ type found = {
       (** the members of each struct, union and enum union of the interface and
           of every function *)
   diagnostics : Source.Diagnostic.t list;
-  members : Typed.named_member Typed.Offsets.t;
+  members : Typed.named_member Source.Offset.Map.t;
       (** by the offset of each name that stands for one, from {!name_member} *)
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with

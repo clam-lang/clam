@@ -1,5 +1,4 @@
 module Types = Linol.Lsp.Types
-module Offsets = Map.Make (Int)
 
 type goal = Declaration | Definition
 type written_in = Clam of Driver.file | C_header
@@ -43,7 +42,7 @@ type checked = {
   modules : Driver.file list Symbol.Module_id.Map.t Lazy.t;
       (** the files of each module: its [.clmi] and its [.clm] *)
   functors : places Symbol.Application.Functor_map.t Lazy.t;
-  in_functions : int Symbol.Map.t Lazy.t;
+  in_functions : Source.Offset.t Symbol.Map.t Lazy.t;
       (** where the root declares each name in a function *)
 }
 
@@ -53,7 +52,7 @@ type context = {
   implementations :
     (Path.t, (Driver.analysis * Instances.beside) option) Hashtbl.t;
       (** by the [.clmi] that each [.clm] is beside *)
-  tokens : (Path.t, Cst.Node.token Offsets.t) Hashtbl.t;
+  tokens : (Path.t, Cst.Node.token Source.Offset.Map.t) Hashtbl.t;
       (** of each file, by where they start *)
 }
 
@@ -98,8 +97,8 @@ let tokens_by_start context (file : Driver.file) =
       Cst.Node.tokens (Ast.syntax file.tree)
       |> List.fold_left
            (fun index (at : Cst.Node.token) ->
-             Offsets.add at.token.span.start at index)
-           Offsets.empty)
+             Source.Offset.Map.add at.token.span.start at index)
+           Source.Offset.Map.empty)
 
 let checked context (analysis : Driver.analysis) =
   Remembered.find_or_add context.checked analysis.root.path (fun () ->
@@ -130,7 +129,7 @@ let in_function context (analysis : Driver.analysis) symbol =
   let checked = checked context analysis in
   Symbol.Map.find_opt symbol (Lazy.force checked.in_functions)
   |> Option.and_then (fun start ->
-      Offsets.find_opt start (tokens_by_start context analysis.root))
+      Source.Offset.Map.find_opt start (tokens_by_start context analysis.root))
   |> Option.map (fun (name : Cst.Node.token) ->
       in_source analysis.root name.token.span)
 
@@ -145,7 +144,11 @@ let module_in module_ checked =
   Symbol.Module_id.Map.find_opt (Modules.id module_)
     (Lazy.force checked.modules)
   |> Option.value ~default:[]
-  |> List.map (fun file -> (file, in_source file (Source.Span.make 0 0)))
+  |> List.map (fun file ->
+      ( file,
+        in_source file
+          (Source.Span.make Source.Offset.start_of_file
+             Source.Offset.start_of_file) ))
 
 let is_interface ((file : Driver.file), _) =
   file.origin = Symbol.Body_id.Interface
@@ -377,7 +380,11 @@ let of_module_here goal context analysis module_ =
   | files, _ ->
       List.filter_map
         (fun header ->
-          in_header { file = Symbol.Header_id.file header; offset = 0 })
+          in_header
+            {
+              file = Symbol.Header_id.file header;
+              offset = Source.Offset.start_of_file;
+            })
         files
 
 let module_step context search module_ =
@@ -416,7 +423,8 @@ let of_member context (analysis : Driver.analysis)
     | In_function -> file.origin = Implementation
   in
   let in_file (file : Driver.file) =
-    Offsets.find_opt (Ty.Body_id.start written) (tokens_by_start context file)
+    Source.Offset.Map.find_opt (Ty.Body_id.start written)
+      (tokens_by_start context file)
     |> Option.and_then (fun first -> Members.name_in_body first name)
     |> Option.map (fun (name : Token.t) -> in_source file name.span)
   in

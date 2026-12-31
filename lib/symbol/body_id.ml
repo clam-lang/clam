@@ -4,7 +4,7 @@ type place = Top_level of origin | In_function
 type t = {
   module_id : Module_id.t;
   place : place;
-  start : int;
+  start : Source.Offset.t;
   name : string option;
   instance : Instance_id.t option;
   owner : Owner.t;
@@ -52,7 +52,7 @@ let compare a b =
   | 0 -> (
       match Int.compare (place_rank a.place) (place_rank b.place) with
       | 0 -> (
-          match Int.compare a.start b.start with
+          match Source.Offset.compare a.start b.start with
           | 0 -> (
               match
                 Option.compare Instance_id.compare a.instance b.instance

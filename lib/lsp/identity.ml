@@ -1,4 +1,4 @@
-type place = { path : Path.t; start : int }
+type place = { path : Path.t; start : Source.Offset.t }
 
 type t =
   | Defined_at of place list
@@ -47,7 +47,8 @@ let of_subject context analysis subject =
              { path = canonical context path; start = span.start })
            targets)
 
-let same_place a b = Path.equal a.path b.path && a.start = b.start
+let same_place a b =
+  Path.equal a.path b.path && Source.Offset.equal a.start b.start
 
 let same a b =
   match (a, b) with
@@ -58,7 +59,8 @@ let same a b =
 let is_declaration context (analysis : Driver.analysis)
     ({ span; subject } : Cursor.t) =
   let is_here ({ path; span = place; _ } : Definition.target) =
-    Path.equal path analysis.root.path && place.start = span.start
+    Path.equal path analysis.root.path
+    && Source.Offset.equal place.start span.start
   in
   List.exists
     (fun goal ->

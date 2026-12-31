@@ -23,7 +23,8 @@ let find_module (token : Token.t) names =
 let is_in node (token : Token.t) =
   span node
   |> Option.exists (fun ({ start; stop } : Source.Span.t) ->
-      start <= token.span.start && token.span.stop <= stop)
+      Source.Offset.compare start token.span.start <= 0
+      && Source.Offset.compare token.span.stop stop <= 0)
 
 let is_in_ascription decl token =
   Module_decl.ascription decl
@@ -103,11 +104,9 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
   in
   seen_among outermost_first file
 
-module Offsets = Map.Make (Int)
-
 (* What is found once for all the tokens of a request. *)
 type found_once = {
-  declared_at_top : Symbol.t Offsets.t;
+  declared_at_top : Symbol.t Source.Offset.Map.t;
       (** the symbol of each name that the root declares outside of functions,
           by the offset where the name starts *)
   bodies : Members.bodies;
@@ -119,8 +118,8 @@ let found_once (analysis : Driver.analysis) =
       Declarations.in_file analysis.root
       |> List.fold_left
            (fun declared (symbol, (name : Token.t)) ->
-             Offsets.add name.span.start symbol declared)
-           Offsets.empty;
+             Source.Offset.Map.add name.span.start symbol declared)
+           Source.Offset.Map.empty;
     bodies = Members.bodies_of analysis;
   }
 
@@ -128,13 +127,13 @@ let found_once (analysis : Driver.analysis) =
 let declared analysis once (token : Token.t) =
   match Resolve.definition token analysis.Driver.uses with
   | Some symbol -> Some symbol
-  | None -> Offsets.find_opt token.span.start once.declared_at_top
+  | None -> Source.Offset.Map.find_opt token.span.start once.declared_at_top
 
 (* The member that the token is the name of, as `x` in `copy.x`, `.x = 1` and
    `struct { int x; }`. *)
 let member (analysis : Driver.analysis) once (at : Cst.Node.token) =
   match
-    ( Typed.Offsets.find_opt at.token.span.start analysis.members,
+    ( Source.Offset.Map.find_opt at.token.span.start analysis.members,
       Token.name at.token )
   with
   | Some { body_id; member = { index; _ } }, Some name ->
@@ -312,7 +311,10 @@ let covering (analysis : Driver.analysis) once offset =
 let token_at analysis once offset =
   match covering analysis once offset with
   | Some found -> Some found
-  | None -> if offset > 0 then covering analysis once (offset - 1) else None
+  | None ->
+      if Source.Offset.compare offset Source.Offset.start_of_file > 0 then
+        covering analysis once (Source.Offset.add offset (-1))
+      else None
 
 let at analysis offset =
   token_at analysis (found_once analysis) offset

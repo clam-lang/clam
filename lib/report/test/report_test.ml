@@ -1,5 +1,7 @@
 let show text start stop =
-  Source.Diagnostic.error ~label:"here" (Source.Span.make start stop) "wrong"
+  Source.Diagnostic.error ~label:"here"
+    (Source.Span.make (Source.Offset.of_int start) (Source.Offset.of_int stop))
+    "wrong"
   |> Report.render (Report.file ~name:(Path.of_string "t.clm") text)
   |> String.split_on_char '\r' |> String.concat "<CR>" |> print_endline
 

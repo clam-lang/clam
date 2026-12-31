@@ -864,7 +864,7 @@ let has_unknown_size st ty =
 let in_file_order shared =
   List.sort
     (fun (a : Passed_to_c.t) (b : Passed_to_c.t) ->
-      Int.compare a.at.start b.at.start)
+      Source.Offset.compare a.at.start b.at.start)
     shared
 
 let share st linkage node ty use =

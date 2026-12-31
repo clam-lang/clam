@@ -96,12 +96,12 @@ val use : Ast.path -> t -> Symbol.t option
 (** [use path t] is what [path] in a function body or an initializer stands for.
     It is [None] when what is wrong has been reported. *)
 
-val definition_starts : t -> int Symbol.Map.t
+val definition_starts : t -> Source.Offset.t Symbol.Map.t
 (** [definition_starts t] is the offset of the name that declares each symbol in
     a function. It goes through all the definitions, so the language server
     makes it once for all that it asks. *)
 
-val use_at : int -> t -> Symbol.t option
+val use_at : Source.Offset.t -> t -> Symbol.t option
 (** [use_at start t] is what the path that starts at the offset [start] stands
     for, as [use] gives it. For `shape::area` it is the offset of `shape`. *)
 

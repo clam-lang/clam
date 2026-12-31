@@ -1,5 +1,9 @@
 let place ?start file message : Errors_file.place =
-  { file = Path.of_string file; start; message }
+  {
+    file = Path.of_string file;
+    start = Option.map Source.Offset.of_int start;
+    message;
+  }
 
 let in_other_file place text = Errors_file.In_other_file { place; text }
 

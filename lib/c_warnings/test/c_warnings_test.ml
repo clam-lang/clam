@@ -3,7 +3,13 @@
 let show c =
   let file = Path.of_string "main.clm" in
   let place start stop : Source_map.place =
-    { file; span = Source.Span.make start stop }
+    {
+      file;
+      span =
+        Source.Span.make
+          (Source.Offset.of_int start)
+          (Source.Offset.of_int stop);
+    }
   in
   let source_map =
     Source_map.(

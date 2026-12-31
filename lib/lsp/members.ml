@@ -1,7 +1,6 @@
 open Ast
-module Offsets = Map.Make (Int)
 
-type bodies = Ty.Body_id.t Offsets.t
+type bodies = Ty.Body_id.t Source.Offset.Map.t
 type declared = { body_id : Ty.Body_id.t; index : int; name : string }
 
 (* Those that are written in the root: not one of an instance or an application,
@@ -19,9 +18,10 @@ let bodies_of ({ root; structs; _ } : Driver.analysis) =
   in
   Ty.Body_id.Map.fold
     (fun id _ bodies ->
-      if is_in_root id then Offsets.add (Ty.Body_id.start id) id bodies
+      if is_in_root id then
+        Source.Offset.Map.add (Ty.Body_id.start id) id bodies
       else bodies)
-    structs Offsets.empty
+    structs Source.Offset.Map.empty
 
 let items_of node =
   match Ast.specifier node with
@@ -59,7 +59,7 @@ let declared_by (analysis : Driver.analysis) bodies (name : Cst.Node.token) =
       List.find_map declares (Cst.Node.token_ancestors name) )
   with
   | Some written, Some { start; _ } ->
-      Offsets.find_opt start bodies
+      Source.Offset.Map.find_opt start bodies
       |> Option.and_then (fun body_id ->
           Ty.all_members analysis.structs body_id
           |> List.find_mapi (fun index ({ name; _ } : Ty.member) ->

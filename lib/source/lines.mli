@@ -21,10 +21,10 @@ type position = { line : int; column : int }
 (** A place as it is shown to people. Both numbers start at 1, and the column
     counts bytes, not characters. *)
 
-val position : t -> int -> position
+val position : t -> Offset.t -> position
 (** [position lines offset] is the line and column of [offset]. A newline is in
     the line that it ends. *)
 
-val start : t -> int -> int option
+val start : t -> int -> Offset.t option
 (** [start lines line] is the offset of the first byte of the line with the
     number [line], counted from 1. It is [None] if the text has no such line. *)

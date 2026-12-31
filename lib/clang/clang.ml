@@ -52,7 +52,7 @@ let with_unit ?(others = []) ~args ~path text (read : 'unit. 'unit unit_ -> 'a)
       ~finally:(fun () -> F.dispose_unit unit_)
       (fun () -> Some (read unit_))
 
-type place = { file : Path.t option; line : int; offset : int }
+type place = { file : Path.t option; line : int; offset : Source.Offset.t }
 type error = { message : string; place : place }
 type warning = { message : string; flag : string; place : place }
 
@@ -69,7 +69,7 @@ let place_of location =
   {
     file = (if Ctypes.is_null !@file then None else Some (path_of !@file));
     line = Unsigned.UInt.to_int !@line;
-    offset = Unsigned.UInt.to_int !@offset;
+    offset = Source.Offset.of_int (Unsigned.UInt.to_int !@offset);
   }
 
 let diagnostics unit_ =

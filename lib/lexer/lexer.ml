@@ -12,7 +12,7 @@ type scanned = { kind : Token.kind; span : Span.t; spacing : Token.spacing }
 (* [prev_stop] is where the token before this one ends. *)
 let spacing ~prev_stop ~start : Token.spacing =
   match prev_stop with
-  | Some stop when stop = start -> Joined
+  | Some stop when Offset.equal stop start -> Joined
   | Some _ | None -> Spaced
 
 (* Every token of the text, with [Eof] at the end. Each step skips what is
@@ -23,13 +23,13 @@ let scan (st : Scan.state) =
   let lexbuf = Lexing.from_string st.src in
   let rec loop prev_stop acc =
     Scan.trivia st lexbuf;
-    let start = Lexing.lexeme_end lexbuf in
+    let start = Scan.lexeme_end lexbuf in
     match Scan.token st lexbuf with
     | Scan.End ->
         { kind = Eof; span = Span.make start start; spacing = Spaced } :: acc
     | Scan.Skip -> loop prev_stop acc
     | Scan.Tok kind ->
-        let stop = Lexing.lexeme_end lexbuf in
+        let stop = Scan.lexeme_end lexbuf in
         let spacing = spacing ~prev_stop ~start in
         loop (Some stop) ({ kind; span = Span.make start stop; spacing } :: acc)
   in
@@ -37,15 +37,15 @@ let scan (st : Scan.state) =
 
 (* A place in the source, with the number of its line and the offset that the
    line starts at. *)
-type cursor = { offset : int; line : int; line_start : int }
+type cursor = { offset : Offset.t; line : int; line_start : Offset.t }
 
 (* Moves [cursor] on to [target], and counts the newlines on the way. *)
 let rec advance src cursor target =
-  if cursor.offset >= target then cursor
+  if Offset.compare cursor.offset target >= 0 then cursor
   else
-    let offset = cursor.offset + 1 in
+    let offset = Offset.add cursor.offset 1 in
     let cursor =
-      if src.[cursor.offset] = '\n' then
+      if src.[Offset.to_int cursor.offset] = '\n' then
         { offset; line = cursor.line + 1; line_start = offset }
       else { cursor with offset }
     in
@@ -58,10 +58,16 @@ let place src splice scanned =
   let step (cursor, placed) { kind; span; spacing } =
     let span = Splice.span splice span in
     let cursor = advance src cursor span.start in
-    let col = span.start - cursor.line_start in
+    let col = Offset.length ~from:cursor.line_start ~until:span.start in
     (cursor, { Token.kind; span; line = cursor.line; col; spacing } :: placed)
   in
-  let start = { offset = 0; line = 1; line_start = 0 } in
+  let start =
+    {
+      offset = Offset.start_of_file;
+      line = 1;
+      line_start = Offset.start_of_file;
+    }
+  in
   let _, placed = scanned |> List.fold ~init:(start, []) step in
   List.rev placed
 

@@ -6,7 +6,8 @@ let severity : Diagnostic.severity -> Types.DiagnosticSeverity.t = function
   | Warning -> Warning
 
 let span : Diagnostic.location -> Source.Span.t = function
-  | In_file -> Source.Span.make 0 0
+  | In_file ->
+      Source.Span.make Source.Offset.start_of_file Source.Offset.start_of_file
   | At span -> span
 
 let message (d : Diagnostic.t) =

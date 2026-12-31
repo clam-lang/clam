@@ -309,7 +309,7 @@ module wrap(elem : Shape) { module inner = elem; }
   let reported definitions =
     let ({ clm; _ } as program) = text definitions in
     let name_at offset =
-      let before = String.sub clm 0 offset in
+      let before = String.sub clm 0 (Source.Offset.to_int offset) in
       let index =
         List.length (String.split_on_char '\n' before)
         - List.length (String.split_on_char '\n' head)

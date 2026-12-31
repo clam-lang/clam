@@ -18,7 +18,11 @@ module Key = struct
     | Typedef of { name : string; slot : Ty.slot }
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
-    | Untagged of { file : Path.t option; offset : int; name : string option }
+    | Untagged of {
+        file : Path.t option;
+        offset : Source.Offset.t;
+        name : string option;
+      }
         (** a struct with no tag, by where it is written. The name is what a
             typedef gives it, as `Size` in [typedef struct { int w; } Size;]. It
             is a part of the key as a macro can declare several in one place. *)
@@ -498,7 +502,11 @@ and parameter import ty : Ty.t =
    has no body, unless another import gives it one. *)
 and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
-  let start = index import (record_key import definition) in
+  (* The module of C has no text, so the index stands for the offset: no other
+     body of the module has it. *)
+  let start =
+    Source.Offset.of_int (index import (record_key import definition))
+  in
   let name = written_name definition in
   let header = naming_header import definition in
   let id =
