@@ -50,13 +50,14 @@ type tag = {
 val empty : t
 
 val make :
-  header_structs:C_include.struct_ Symbol.Body_id.Map.t ->
+  struct_of_header:(Symbol.Body_id.t -> C_include.struct_ option) ->
+  enums:C_include.enum list ->
   macros:String.Set.t ->
   Aggregates.t list ->
   t
-(** [make ~header_structs ~macros aggregates] gives a tag to each struct, union
-    and enum union in [aggregates]. Arrays and slices have none, as their names
-    are made from their elements.
+(** [make ~struct_of_header ~enums ~macros aggregates] gives a tag to each
+    struct, union and enum union in [aggregates]. Arrays and slices have none,
+    as their names are made from their elements.
 
     {v
     the first struct with a name          Pair
@@ -68,9 +69,10 @@ val make :
     one that has no name at all           unnamed_0cc175b9
     v}
 
-    [header_structs] has how C writes each struct of a header, and [macros] the
-    names of the macros without parameters. The hash of the last two is of the
-    header and of that, so it is the same in every C file.
+    [struct_of_header] gives how C writes a struct if it is of a header, [enums]
+    the enums that the C names too, and [macros] the names of the macros without
+    parameters. The hash of the last two is of the header and of that, so it is
+    the same in every C file.
 
     `Lower` has counted them ({!Core.adt}), so the module itself and every
     module that includes it give them the same tags. *)
@@ -80,8 +82,8 @@ val find : Symbol.Body_id.t -> t -> tag
     was not among the aggregates. *)
 
 val hidden_macros : t -> string list
-(** [hidden_macros tags] is each macro that has the name of a struct of a header
-    or of a member of one. glibc has
+(** [hidden_macros tags] is each macro that has the name of a struct or an enum
+    of a header, or of a member of a struct. glibc has
 
     {v
     struct sigaction { union { __sighandler_t sa_handler; ... } __sigaction_handler; ... };

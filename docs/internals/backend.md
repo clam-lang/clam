@@ -471,9 +471,20 @@ int main() {
 unsigned int clam_main_fad58de7_other(unsigned int clam_0_c)
 ```
 
-- That is right in C. An `enum` is compatible with one integer type (6.7.3.3), here `unsigned int`, and so are the types of functions that differ only in that. The call is defined.
+- That is right in C. An `enum` is compatible with one integer type (6.7.3.3), and so are the types of functions that differ only in that. The call is defined.
+- We write that type, which is not always `unsigned int`:
+
+  | In the header | In our C |
+  | --- | --- |
+  | `enum plain { A, B };` | `unsigned int` |
+  | `enum negative { MINUS = -1 };` | `int` |
+  | `enum small : uint8_t { C };` | `unsigned char` |
+  | `enum large { D = 0x1ffffffffLL };` | `unsigned long` |
+  | `enum __attribute__((packed)) tight { E };` | `unsigned char` |
+
+- The type is the one that clang has. `cc` can be another compiler, or have an option such as `-fshort-enums`, so the C checks each enum in what it uses of a header (`write_enum_check`): `static_assert(_Generic((enum plain){0}, unsigned int: true, default: false), ...);`.
 - Clang's `-fsanitize=function` stops it all the same, as it compares the names of the types.
-- To write `enum color`, Core would need a type for it, with a cast wherever one becomes an integer. An `enum` also can't be declared without its body. So a file that only passes a pointer on, to a type that another module hides, would have to include the header if that type is an `enum` of it. Two headers that conflict would then be an error in a file that uses nothing of one of them.
+- To write `enum color`, Core would need a type for it, with a cast wherever one becomes an integer. C can't declare an `enum` ahead either, unless its type is written, as in `enum small : uint8_t;`. So a file that only passes a pointer on, to a type that another module hides, would have to include the header if that type is an `enum` of it. Two headers that conflict would then be an error in a file that uses nothing of one of them.
 
 ### `restrict` behind a pointer is a part of the type of a function
 

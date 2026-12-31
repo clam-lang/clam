@@ -41,6 +41,7 @@ type struct_in_c = {
   written : string;
   defined_in : C_include.t list;
       (** the imports that say what is in it, the last one first *)
+  enums : C_include.enum list;  (** in its members *)
 }
 
 type importer = Compiled_module | Other_module
@@ -243,6 +244,32 @@ let aligned_by_typedef { alignments; _ } name ({ layout; _ } as members) =
 let is_record cursor =
   match Clang.kind cursor with Struct | Union -> true | _ -> false
 
+(* The enums in a type, not those in the members of its structs. *)
+let rec enums_in names ty : C_include.enum list =
+  match Clang.shape ty with
+  | Enumeration cursor ->
+      let enum = Clang.definition cursor |> Option.value ~default:cursor in
+      let enum_with integer =
+        Written_types.find names enum
+        |> Option.map (fun written : C_include.enum -> { written; integer })
+      in
+      integer_of_enum enum |> Option.and_then enum_with |> Option.to_list
+  | Pointer inside | Array { element = inside; _ } | Unsized_array inside ->
+      enums_in names inside
+  | Function_type ->
+      let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
+      List.concat_map (enums_in names) (result :: params)
+  | Void | Bool | Integer _ | Floating _ | Record _ | Invalid | Unknown_shape ->
+      []
+
+(* The enums in the types of the members of the struct at [cursor], also of those
+   in an anonymous one. *)
+let rec enums_in_members names cursor =
+  Declaration.members_of cursor
+  |> List.concat_map (fun member ->
+      if Clang.is_anonymous_member member then enums_in_members names member
+      else enums_in names (Clang.type_ member))
+
 (* What of a type is not implemented, as C writes it, or [None] if all of it is.
    For `_Complex double*` this is the `_Complex double` in it, which the error
    then names. *)
@@ -406,15 +433,20 @@ let record_in_c ({ shared; headers; written_types; _ } : _ import) id definition
     =
   let is_defined = Option.is_some (Clang.definition definition) in
   let record written defined_in =
+    let enums =
+      if is_defined then enums_in_members written_types definition else []
+    in
     update shared (fun readings ->
         {
           readings with
           structs_in_c =
-            Body_id.Map.add id { written; defined_in } readings.structs_in_c;
+            Body_id.Map.add id
+              { written; defined_in; enums }
+              readings.structs_in_c;
         })
   in
   match Body_id.Map.find_opt id shared.readings.structs_in_c with
-  | Some { written; defined_in } -> (
+  | Some { written; defined_in; _ } -> (
       match defined_in with
       (* Each import is read in one go, so if this one is there it is first. *)
       | first :: _ when C_include.equal first headers -> ()
@@ -746,7 +778,13 @@ let from_header import cursor name ~static kind =
   in
   let symbol = Symbol.of_c key name in
   add_value import symbol kind
-    (C_header { headers = import.headers; use = Value name; static });
+    (C_header
+       {
+         headers = import.headers;
+         use = Value name;
+         static;
+         enums = enums_in import.written_types (Clang.type_ cursor);
+       });
   record_place import symbol cursor;
   symbol
 
@@ -1162,7 +1200,13 @@ let macro_expression import i cursor name probe =
         let static = Own_copies.of_macro import.own_copies probe in
         Expression { slot = slot import ty; gives }
         |> Fun.flip (add_value import symbol)
-             (C_header { headers = import.headers; use = Value name; static });
+             (C_header
+                {
+                  headers = import.headers;
+                  use = Value name;
+                  static;
+                  enums = enums_in import.written_types ty;
+                });
         record_place import symbol cursor;
         known Variable symbol
   in
@@ -1465,7 +1509,7 @@ let headers_with_struct shared id ~included =
   let is_included headers = C_include.Set.mem (as_written headers) included in
   let is_own headers = C_include.Map.mem headers shared.compiled_wrote in
   Body_id.Map.find_opt id shared.readings.structs_in_c
-  |> Option.and_then (fun { written; defined_in } ->
+  |> Option.and_then (fun { written; defined_in; enums } ->
       let first_read = List.rev defined_in in
       let chosen =
         match List.find_opt is_included first_read with
@@ -1477,5 +1521,10 @@ let headers_with_struct shared id ~included =
       in
       Option.map
         (fun headers : C_include.entity ->
-          { headers = as_written headers; use = Type written; static = None })
+          {
+            headers = as_written headers;
+            use = Type written;
+            static = None;
+            enums;
+          })
         chosen)

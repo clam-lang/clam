@@ -1,0 +1,39 @@
+module c = #include "e.h";
+module stdio = #include "<stdio.h>";
+
+enum c::negative visit(enum c::tight t, enum c::fixed_signed g) {
+    return t == c::T1 && g == c::G1 ? c::N1 : c::N0;
+}
+
+int main() {
+    struct c::all all = {
+        c::S1,
+        c::N0,
+        c::F1,
+        c::G0,
+        c::W0,
+        c::B0,
+        c::H0,
+        c::T1,
+        c::U1,
+        c::A1,
+        c::S1,
+        c::F0
+    };
+    stdio::printf(c"%ld\n", c::all_sum(&all));
+    // a pointer to each member whose enum has a type of its own
+    c::set_all(&all.s, &all.f, &all.w, &all.t, &all.a);
+    enum c::fixed f = c::next_fixed(c::F0);
+    enum c::huge huge = c::kept_huge;
+    enum c::small first = c::FIRST;
+    auto next = c::next_fixed;
+    stdio::printf(
+        c"%d %d %d %d %d\n",
+        (int)f,
+        (int)(huge == c::LARGE),
+        (int)first,
+        c::each(visit),
+        (int)next(f)
+    );
+    return 0;
+}

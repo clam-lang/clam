@@ -62,6 +62,13 @@ type use =
   | Value of string  (** a function, a variable or a macro, by its name *)
   | Type of string  (** a type as C writes it: `struct point` *)
 
+type enum = {
+  written : string;  (** as C can write it after the header: `enum color` *)
+  integer : Integer.t;
+      (** the integer type that is compatible with it: [unsigned int] here *)
+}
+(** An enum of a header with the type that we write in its place. *)
+
 type entity = {
   headers : t;  (** what has to be included for it *)
   use : use;
@@ -70,6 +77,9 @@ type entity = {
           such a thing: a variable that can change, or a function that is not
           `inline`. It is not always this one itself, as a macro can use it. See
           `lib/c_headers/own_copies.mli`. *)
+  enums : enum list;
+      (** those in the type of a value, and in the members of a struct. One that
+          C has no way to write is left out. *)
 }
 (** Something of a header that the C of a module names. *)
 

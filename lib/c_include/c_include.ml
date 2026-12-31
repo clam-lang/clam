@@ -28,7 +28,15 @@ let include_lines { names; defines; directory = _ } =
 
 type static = Static_variable of string | Static_function of string
 type use = Value of string | Type of string
-type entity = { headers : t; use : use; static : static option }
+type enum = { written : string; integer : Integer.t }
+
+type entity = {
+  headers : t;
+  use : use;
+  static : static option;
+  enums : enum list;
+}
+
 type layout = { size : int; alignment : int; offsets : int list }
 type struct_ = { written : string option; members : string option list }
 type place = { file : Path.t; offset : Source.Offset.t }
