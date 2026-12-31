@@ -933,6 +933,7 @@ warning: suspicious format string
 - libclang parses the C in memory. Headers are looked up as for an import, and `clam.h` is given beside it.
 - The text is ours. Clang's is a note where it says more, as for a format. It knows the C only, so for a `lib::Total*` it can say `int *`, though `lib.clmi` hides that a `Total` is an `int`. That is accepted.
 - The deferred statement is in the C twice, once for each way out. Both copies have one span, so the warning is shown once.
+- Such a flag is also turned off for `cc`, as it is up to the program (`C_backend.compiler_flags`). `-Wformat` also turns on `-Wnonnull`, so that has a text too.
 - An error in the C, a warning about a line that no part of the module asked for, or a flag that is not known raises. Each is a bug in the compiler.
 
 `cc` parses the C again, as libclang can't generate code. That costs a few milliseconds for each module, and only a run of `clamc` that makes C does it: not `-fsyntax-only` or `--emit-core`.

@@ -1,0 +1,40 @@
+// A null pointer that gets to a header through a functor, another file and a pointer.
+module h = #include "null.h";
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+module type Second { int second(int*? a, int*? b); }
+
+module calls(by : Second) {
+    int call(int* a) { return by::second(a, nullptr); }
+}
+
+module wrapped {
+    int second(int*? a, int*? b) { return h::second(a, b); }
+}
+
+module renamed {
+    int second(int*? a, int*? b) { return h::other(a, b); }
+}
+
+module one = calls(h);
+module two = calls(h);
+module three = calls(wrapped);
+module four = calls(renamed);
+
+// It is not called, as this is not defined in C.
+void wrong() {
+    int x = 1;
+    auto f = h::second;
+    stdio::printf(c"%d\n", f(&x, nullptr));
+    stdio::printf(
+        c"%d %d %d %d\n",
+        one::call(&x),
+        two::call(&x),
+        three::call(&x),
+        four::call(&x)
+    );
+    stdio::printf(c"%d %d %d\n", 1, 2, lib::call(&x));
+}
+
+int main() { return 0; }

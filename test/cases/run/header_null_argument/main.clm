@@ -1,0 +1,26 @@
+// The header says that these must not be null. It is up to the program, so it is a warning.
+module h = #include "null.h";
+module c = #include "<stdio.h>";
+
+module type Second { int second(int*? a, int*? b); }
+
+module calls(by : Second) {
+    int call(int* a) { return by::second(a, nullptr); }
+}
+
+module of_header = calls(h);
+
+// It is not called, as these are not defined in C.
+int wrong(int* x) {
+    auto sum = h::all(nullptr, nullptr);
+    sum += h::second(x, nullptr);
+    sum += h::by_parameter(nullptr);
+    return sum + of_header::call(x);
+}
+
+int main() {
+    int x = 1;
+    int*? unknown = &x;
+    c::printf(c"%d %d\n", h::second(nullptr, &x), h::second(&x, unknown));
+    return 0;
+}

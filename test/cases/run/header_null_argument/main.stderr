@@ -1,0 +1,20 @@
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:8:31
+  8 │      int call(int* a) { return by::second(a, nullptr); }
+    │                                ^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:15:16
+ 15 │      auto sum = h::all(nullptr, nullptr);
+    │                 ^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:16:12
+ 16 │      sum += h::second(x, nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`
+warning: null pointer for a parameter that must not be null
+    ┌─ main.clm:17:12
+ 17 │      sum += h::by_parameter(nullptr);
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^ an argument here is null
+    = note: the C header marks the parameter as `nonnull`

@@ -1,0 +1,49 @@
+// Each way for a header to say it, and for a null pointer to be passed.
+module h = #include "null.h";
+module stdio = #include "<stdio.h>";
+
+int id(int*? a) { return a == nullptr ? 0 : 1; }
+
+int strict(int* a) { return *a; }
+
+void literal(int* x) {
+    auto sum = h::all(nullptr, x);
+    sum += h::all(x, nullptr);
+    sum += h::first_third(nullptr, nullptr, x);
+    sum += h::first_third(x, nullptr, nullptr);
+    sum += h::by_parameter(nullptr);
+    sum += h::array(nullptr);
+    sum += h::variadic(nullptr, 1, 2);
+    sum += h::variadic_all(nullptr, nullptr);
+    sum += h::variadic_all(c"x", nullptr);
+    sum += h::through(nullptr, nullptr);
+    sum += h::takes_function(nullptr);
+    sum += h::plain(nullptr);
+    sum += h::gives(nullptr) == nullptr ? 1 : 0;
+    sum += h::all(x, x) + h::all(nullptr, nullptr) + h::all(x, nullptr);
+    stdio::printf(c"%d\n", sum);
+}
+
+void variable(int* x) {
+    int*? none = nullptr;
+    const int*? fixed = nullptr;
+    auto sum = h::all(none, x);
+    sum += h::first_third(x, none, x);
+    sum += h::by_parameter(none);
+    sum += h::array(none);
+    stdio::printf(c"%d %d\n", sum, fixed == nullptr ? 1 : 0);
+}
+
+void macro(int* x) {
+    auto sum = h::all((int*?)h::NOTHING, x);
+    sum += h::all(x, (int*?)h::ZERO);
+    stdio::printf(c"%d\n", sum);
+}
+
+int main() {
+    int x = 1;
+    h::callback f = nullptr;
+    stdio::printf(c"%d %d\n", h::plain(nullptr), f == nullptr ? 1 : 0);
+    stdio::printf(c"%d\n", h::through(id, nullptr));
+    return 0;
+}
