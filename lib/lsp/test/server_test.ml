@@ -2900,6 +2900,35 @@ let%expect_test "files that change on disk" =
       3:32-3:35 cannot find `two` in module `c` | not found in `c`
     |}]
 
+let%expect_test "a header is read again when it or one that it includes changes"
+    =
+  session @@ fun session ->
+  save_file session ("c.h", "#include \"d.h\"\nint two(void);\n");
+  save_file session ("d.h", "int four(void);\n");
+  open_file session
+    ( "main.clm",
+      "module c = #include \"c.h\";\nint f() { return c::two() + c::four(); }\n"
+    );
+  show_received session;
+  [%expect {| main.clm: |}];
+  save_file session ("c.h", "#include \"d.h\"\nint six(void);\n");
+  changed_on_disk session [ "c.h" ];
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      2:21-2:24 cannot find `two` in module `c` | not found in `c`
+    |}];
+  save_file session ("d.h", "int nine(void);\n");
+  changed_on_disk session [ "d.h" ];
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      2:21-2:24 cannot find `two` in module `c` | not found in `c`
+      2:32-2:36 cannot find `four` in module `c` | not found in `c`
+    |}]
+
 let%expect_test "an open file that changes on disk" =
   session @@ fun session ->
   open_file session ("m.clmi", "int one();\n");

@@ -20,6 +20,7 @@
   core_map
   driver
   c_backend
+  c_headers
   clam_lsp
   linol)
  (preprocess

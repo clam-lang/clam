@@ -53,25 +53,41 @@ type imported = {
   result : (Modules.t, string list) result;
 }
 
-type t = {
-  project_root : Path.t;
-  mutable indexes : int Keys.t;  (** of the symbol with each key *)
-  mutable next_index : int;
-  mutable interface : Interface.t;
-  mutable files : Path.t list;
-  mutable places : places Symbol.Map.t;
-  mutable struct_headers : Symbol.Header_id.t Body_id.Map.t;
+(* All that the readings of headers so far found. It changes only by reading
+   headers, so one value of it is what a check knows after some readings, and
+   [Header_cache] can give it back to the next check. *)
+type readings = {
+  indexes : int Keys.t;  (** of the symbol with each key *)
+  next_index : int;
+  interface : Interface.t;
+  files : Path.t list;
+  places : places Symbol.Map.t;
+  struct_headers : Symbol.Header_id.t Body_id.Map.t;
       (** the header that each struct with a body is defined in *)
-  mutable imported : imported C_include.Map.t;
+  imported : imported C_include.Map.t;
       (** for each list of headers, as they were written *)
-  mutable modules : (Path.t list * imported) Header_lists.t;
+  modules : (Path.t list * imported) Header_lists.t;
       (** for each list of files, with all that was read for it *)
+  canonical : Path.t Path.Map.t;
+      (** the path without symbolic links of each file that was looked at *)
+}
+
+module Cache = struct
+  type t = readings Header_cache.t
+
+  let create = Header_cache.create
+end
+
+type t = {
+  mutable readings : readings;
+  mutable position : readings Header_cache.position;
   mutable compiled_wrote : C_include.t C_include.Map.t;
       (** how the module that is compiled wrote the [headers] of an [imported]
       *)
-  mutable canonical : Path.t Path.Map.t;
-      (** the path without symbolic links of each file that was looked at *)
+  project_root : Path.t;
 }
+
+let update shared change = shared.readings <- change shared.readings
 
 type configuration = Header_parse.configuration = {
   include_paths : Path.t list;
@@ -82,25 +98,29 @@ type configuration = Header_parse.configuration = {
 let with_unit = Header_parse.with_unit
 let check_compatible = Header_conflicts.check
 
-let create ~project_root =
+let create ?cache ~project_root () =
   {
-    project_root;
-    indexes = Keys.empty;
-    next_index = 0;
-    interface = Interface.empty;
-    files = [];
-    places = Symbol.Map.empty;
-    struct_headers = Body_id.Map.empty;
-    imported = C_include.Map.empty;
-    modules = Header_lists.empty;
+    readings =
+      {
+        indexes = Keys.empty;
+        next_index = 0;
+        interface = Interface.empty;
+        files = [];
+        places = Symbol.Map.empty;
+        struct_headers = Body_id.Map.empty;
+        imported = C_include.Map.empty;
+        modules = Header_lists.empty;
+        canonical = Path.Map.empty;
+      };
+    position = Header_cache.start cache ~project_root;
     compiled_wrote = C_include.Map.empty;
-    canonical = Path.Map.empty;
+    project_root;
   }
 
-let types t = t.interface
-let files t = List.sort_uniq Path.compare t.files
-let places t = t.places
-let header_of_struct t id = Body_id.Map.find_opt id t.struct_headers
+let types t = t.readings.interface
+let files t = List.sort_uniq Path.compare t.readings.files
+let places t = t.readings.places
+let header_of_struct t id = Body_id.Map.find_opt id t.readings.struct_headers
 
 (* One import *)
 
@@ -115,14 +135,17 @@ type 'probes import = {
 }
 
 let index import key =
-  let shared = import.shared in
-  match Keys.find_opt key shared.indexes with
+  let { indexes; next_index; _ } = import.shared.readings in
+  match Keys.find_opt key indexes with
   | Some index -> index
   | None ->
-      let index = shared.next_index in
-      shared.next_index <- index + 1;
-      shared.indexes <- Keys.add key index shared.indexes;
-      index
+      update import.shared (fun readings ->
+          {
+            readings with
+            indexes = Keys.add key next_index indexes;
+            next_index = next_index + 1;
+          });
+      next_index
 
 let symbol import key name =
   Symbol.make Symbol.Module_id.c ~index:(index import key) name
@@ -314,11 +337,15 @@ let has_tag cursor =
 
 (* A header can be read by several paths. One of our own is in no file. *)
 let same_for_every_path shared file =
-  match Path.Map.find_opt file shared.canonical with
+  match Path.Map.find_opt file shared.readings.canonical with
   | Some canonical -> canonical
   | None ->
       let canonical = if Fs.exists file then Fs.canonicalize file else file in
-      shared.canonical <- Path.Map.add file canonical shared.canonical;
+      update shared (fun readings ->
+          {
+            readings with
+            canonical = Path.Map.add file canonical readings.canonical;
+          });
       canonical
 
 (* Whether the header at [path] was found from the directory of the file that has
@@ -375,10 +402,15 @@ let naming_header import cursor =
 
 (* The first definition counts, as in [record_place]. *)
 let record_header ({ shared; _ } as import) id definition =
-  if not (Body_id.Map.mem id shared.struct_headers) then
+  let add header readings =
+    {
+      readings with
+      struct_headers = Body_id.Map.add id header readings.struct_headers;
+    }
+  in
+  if not (Body_id.Map.mem id shared.readings.struct_headers) then
     header_of import definition
-    |> Option.iter (fun header ->
-        shared.struct_headers <- Body_id.Map.add id header shared.struct_headers)
+    |> Option.iter (fun header -> update shared (add header))
 
 let same_bits (a : Ty.bits) (b : Ty.bits) =
   a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
@@ -402,10 +434,13 @@ let same_body (a : Ty.body) (b : Ty.body) =
   | Members _, Alternatives _ | Alternatives _, Members _ -> false
   | Cases _, _ | _, Cases _ -> failwith "an enum union of C's"
 
+let update_interface import change =
+  update import.shared (fun readings ->
+      { readings with interface = change readings.interface })
+
 let add_body import id body =
-  let interface = import.shared.interface in
-  import.shared.interface <-
-    { interface with structs = Structs.add id body interface.structs }
+  update_interface import (fun interface ->
+      { interface with structs = Structs.add id body interface.structs })
 
 let qualifiers ty : Ty.qualifiers =
   {
@@ -502,7 +537,7 @@ and define import id kind { members; packing } =
     | Clang.Union -> Alternatives { members; packing }
     | _ -> Members { members; packing }
   in
-  match Structs.find_opt id import.shared.interface.structs with
+  match Structs.find_opt id import.shared.readings.interface.structs with
   | Some earlier when not (same_body earlier body) ->
       Body_id.name id
       |> Option.value ~default:"an unnamed type"
@@ -532,33 +567,35 @@ let agree (a : Interface.kind) (b : Interface.kind) =
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> false
 
 let add_value import symbol kind linkage =
-  let interface = import.shared.interface in
-  match Symbol.Map.find_opt symbol interface.values with
+  match Symbol.Map.find_opt symbol import.shared.readings.interface.values with
   | Some earlier when not (agree earlier.kind kind) ->
       conflict import (Symbol.name symbol)
   | Some _ -> ()
   | None ->
       let value : Interface.value = { kind; linkage } in
-      let values = Symbol.Map.add symbol value interface.values in
-      import.shared.interface <- { interface with values }
+      update_interface import (fun interface ->
+          {
+            interface with
+            values = Symbol.Map.add symbol value interface.values;
+          })
 
 (* The first declaration counts, and a definition from any import. *)
 let record_place import symbol cursor =
-  let shared = import.shared in
   let defined =
     Clang.definition cursor |> Option.and_then Declaration.place_of
   in
+  let add places readings =
+    { readings with places = Symbol.Map.add symbol places readings.places }
+  in
   let places =
-    match Symbol.Map.find_opt symbol shared.places with
+    match Symbol.Map.find_opt symbol import.shared.readings.places with
     | Some ({ defined = None; _ } as earlier) -> Some { earlier with defined }
     | Some { defined = Some _; _ } as earlier -> earlier
     | None ->
         Declaration.place_of cursor
         |> Option.map (fun declared -> { declared; defined })
   in
-  places
-  |> Option.iter (fun places ->
-      shared.places <- Symbol.Map.add symbol places shared.places)
+  places |> Option.iter (fun places -> update import.shared (add places))
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
@@ -606,9 +643,8 @@ let type_entry import cursor name ty : entry =
   | None ->
       let slot = slot import ty in
       let symbol = symbol import (Typedef { name; slot }) name in
-      let interface = import.shared.interface in
-      let types = Symbol.Map.add symbol slot interface.types in
-      import.shared.interface <- { interface with types };
+      update_interface import (fun interface ->
+          { interface with types = Symbol.Map.add symbol slot interface.types });
       record_place import symbol cursor;
       known Type symbol
 
@@ -1077,47 +1113,76 @@ let includes_other_files included =
        included
     |> String.concat ", ")
 
+(* What clang read in [unit_] is the module of [headers]. An earlier import can
+   have the same files by other names. Then this one is the same module. So a
+   `static` variable of a header is one symbol, and the C of a module includes
+   the header once. *)
+let read_unit shared configuration ~path (headers : C_include.t) unit_ =
+  let failed errors = { headers; result = Error errors } in
+  match Clang.errors unit_ with
+  | _ :: _ as errors -> failed (List.map (Header_parse.describe path) errors)
+  | [] -> (
+      let { included; all } = files_read shared headers unit_ ~path in
+      match Header_lists.find_opt included shared.readings.modules with
+      | Some (earlier, imported) when List.equal Path.equal earlier all ->
+          imported
+      | Some _ -> failed [ includes_other_files included ]
+      | None ->
+          let result =
+            module_of shared configuration ~path headers ~included unit_
+          in
+          let imported = { headers; result } in
+          update shared (fun readings ->
+              {
+                readings with
+                modules =
+                  Header_lists.add included (all, imported) readings.modules;
+              });
+          imported)
+
 (* Reads the headers as one file that does not exist, with only the `#include`
    lines in it. It is in the directory of the file with the import, so that
-   clang finds a header there.
-
-   An earlier import can have the same files by other names. Then this one is the
-   same module. So a `static` variable of a header is one symbol, and the C of a
-   module includes the header once. *)
-let read shared configuration (headers : C_include.t) =
-  let failed errors = { headers; result = Error errors } in
+   clang finds a header there. *)
+let read shared configuration (headers : C_include.t) :
+    readings Header_cache.reading =
   let path = Path.(headers.directory / "clam-headers.c") in
   let of_unit unit_ =
-    shared.files <- header_files unit_ ~path @ shared.files;
-    match Clang.errors unit_ with
-    | _ :: _ as errors -> failed (List.map (Header_parse.describe path) errors)
-    | [] -> (
-        let { included; all } = files_read shared headers unit_ ~path in
-        match Header_lists.find_opt included shared.modules with
-        | Some (earlier, imported) when List.equal Path.equal earlier all ->
-            imported
-        | Some _ -> failed [ includes_other_files included ]
-        | None ->
-            let result =
-              module_of shared configuration ~path headers ~included unit_
-            in
-            let imported = { headers; result } in
-            shared.modules <-
-              Header_lists.add included (all, imported) shared.modules;
-            imported)
+    let files = header_files unit_ ~path in
+    update shared (fun readings ->
+        { readings with files = files @ readings.files });
+    (read_unit shared configuration ~path headers unit_, files)
   in
-  Header_parse.with_unit configuration ~path ~warnings:[ "-w" ]
-    (C_include.include_lines headers)
-    of_unit
-  |> Option.value ~default:(failed [ "clang could not read them" ])
+  let imported, files =
+    Header_parse.with_unit configuration ~path ~warnings:[ "-w" ]
+      (C_include.include_lines headers)
+      of_unit
+    |> Option.value
+         ~default:
+           ({ headers; result = Error [ "clang could not read them" ] }, [])
+  in
+  update shared (fun readings ->
+      {
+        readings with
+        imported = C_include.Map.add headers imported readings.imported;
+      });
+  { found = shared.readings; files }
 
+(* A reading that failed is not remembered: the header that was not found can
+   be there at the next check. *)
 let imported shared configuration headers =
-  match C_include.Map.find_opt headers shared.imported with
+  let read_well readings =
+    Result.is_ok (C_include.Map.find headers readings.imported).result
+  in
+  match C_include.Map.find_opt headers shared.readings.imported with
   | Some imported -> imported
   | None ->
-      let imported = read shared configuration headers in
-      shared.imported <- C_include.Map.add headers imported shared.imported;
-      imported
+      let readings, position =
+        Header_cache.read shared.position { configuration; headers }
+          ~keep:read_well (fun () -> read shared configuration headers)
+      in
+      shared.readings <- readings;
+      shared.position <- position;
+      C_include.Map.find headers readings.imported
 
 type importer = Compiled_module | Other_module
 

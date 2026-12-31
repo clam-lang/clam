@@ -157,6 +157,28 @@ All imports share the bodies of structs. Say one header has only `struct point;`
 
 They are `#define` lines before the first header, both in what clang reads and in the C of a module.
 
+### A language server reads a header once, as long as it does not change
+
+Clang takes about 40 ms for `<stdio.h>`, and the Clam of a small file takes less than one. A language server checks the open files at each change, so it keeps what was read (`C_headers.Cache`), and `clamc` keeps nothing.
+
+What a reading finds depends on the readings before it in the same check. The numbers of the symbols are given in order, and a header can conflict with one before it. So the cache does not keep a reading alone: it keeps what a check knows after each list of readings, in the order in which they were done (`Header_cache`).
+
+```
+start
+  |
+  +-- <stdio.h> --------------> what main.clm knows after it
+  |     |
+  |     +-- <ctype.h> --------> after both
+  |
+  +-- <stdlib.h> <string.h> --> what table.clm knows after it
+```
+
+- What a check knows is one immutable value (`readings` in `c_headers.ml`), so to keep it costs nothing but the value. A check that takes it from the cache has the same as one that reads the headers itself.
+- A reading is done again if a file that clang read for it has another time of change, size or inode (`Fs.Stamp`). That includes the headers that a header includes.
+- A reading that failed is not kept, nor any after it. A header that was not found can be there at the next check, and nothing that clang read would show that.
+- A header that is put in a directory of `-I` before the one where clang found it is not seen. Nothing that clang read changes.
+- The cache only grows: each new order of `#include`s adds to it.
+
 ## Types
 
 ### A pointer can be null unless the header says otherwise

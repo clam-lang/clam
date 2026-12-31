@@ -59,3 +59,16 @@ val remove : Path.t -> unit
 val make_directory : Path.t -> unit
 (** [make_directory path] makes the directory [path], and those above it that
     are missing. Nothing happens if it is there already. *)
+
+(** When a file last changed, which is enough to see that it has. *)
+module Stamp : sig
+  type t
+  (** The time of the last change, the size and the inode of a file. A file that
+      is replaced by another, as an editor saves one, has a new inode. *)
+
+  val of_file : Path.t -> t option
+  (** [of_file path] is the stamp of the file at [path], or [None] if nothing is
+      there. It follows a symbolic link. *)
+
+  val equal : t -> t -> bool
+end

@@ -510,7 +510,7 @@ let catching f =
   | exception Unix.Unix_error (error, _, file) ->
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let with_state (options : options) ~open_files ~compiled f =
+let with_state ?header_cache (options : options) ~open_files ~compiled f =
   catching @@ fun () ->
   let project_root = Fs.canonicalize options.project_root in
   let st =
@@ -526,7 +526,7 @@ let with_state (options : options) ~open_files ~compiled f =
       trees = [];
       applications_read = [];
       cycle_of_root = None;
-      headers = C_headers.create ~project_root;
+      headers = C_headers.create ?cache:header_cache ~project_root ();
     }
   in
   f st
@@ -584,14 +584,14 @@ let analyse_interface st path =
         header_places = C_headers.places st.headers;
       }
 
-let analyse options ~open_files path =
+let analyse ?header_cache options ~open_files path =
   let open_files =
     open_files |> List.to_seq
     |> Seq.filter_map (fun (path, text) ->
         Fs.canonicalize_file_opt path |> Option.map (fun path -> (path, text)))
     |> Path.Map.of_seq
   in
-  with_state options ~open_files ~compiled:path @@ fun st ->
+  with_state ?header_cache options ~open_files ~compiled:path @@ fun st ->
   match origin_of path with
   | Interface -> analyse_interface st path
   | Implementation -> analyse_implementation st path
