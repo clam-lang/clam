@@ -1,0 +1,4 @@
+error: calling a `constexpr` function of another module in a constant is not implemented yet
+    ┌─ main.clm:3:12
+  3 │  int four = numbers::twice(2); // not implemented: `twice` is in another module
+    │             ^^^^^^^^^^^^^^^^^ 

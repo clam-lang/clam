@@ -1,0 +1,17 @@
+constexpr int triangle(int n) {
+    int total = 0;
+    for (int i = 1; i <= n; i++) {
+        total += i;
+    }
+    return total;
+}
+
+int ten = triangle(4); // `10` in the C: the call runs at compile time
+
+int main() {
+    switch (ten) {
+        case triangle(3): // `6` in the C
+            return 1;
+        default: return triangle(ten); // a call when the program runs
+    }
+}

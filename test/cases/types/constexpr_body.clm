@@ -1,0 +1,41 @@
+module c = #include "<stdlib.h>";
+
+int counter = 0;
+constexpr int LIMIT = 10;
+
+int plain(int n) { return n; }
+
+constexpr int calls_plain(int n) {
+    return plain(n); // error: not `constexpr`
+}
+
+constexpr int calls_header(int n) {
+    return c::abs(n); // error: a function of C
+}
+
+constexpr int reads_counter() {
+    return counter; // error: a variable of the module
+}
+
+constexpr int* points_to_counter() {
+    return &counter; // error: a variable of the module
+}
+
+constexpr int calls_through(int(int)* f, int n) {
+    return f(n); // fine: checked when it is called
+}
+
+constexpr int reads_limit() {
+    return LIMIT; // fine: a constant
+}
+
+constexpr int twice(int n) {
+    return 2 * marked(n); // fine: `marked` is `constexpr`
+}
+
+constexpr int marked(int n) { return n; }
+
+int unchecked = calls_plain(1); // no error: the body has one
+int through = calls_through(plain, 1);
+int limit = reads_limit();
+int four = twice(2);

@@ -1,0 +1,9 @@
+constexpr int itself(int n) {
+    switch (n) {
+        case itself(0): // error: the body of `itself` needs its own value
+            return 1;
+        default: return 2;
+    }
+}
+
+int one = itself(1);

@@ -1,0 +1,20 @@
+error: calling a `constexpr` function in a type or a `constexpr` constant is not implemented yet
+    ┌─ constexpr_call_in_type.clm:3:5
+  3 │  int[twice(2)] in_type = {}; // not implemented: in a type
+    │      ^^^^^ 
+error: calling a `constexpr` function in a type or a `constexpr` constant is not implemented yet
+    ┌─ constexpr_call_in_type.clm:4:26
+  4 │  constexpr int CONSTANT = twice(3); // not implemented: in a `constexpr` constant
+    │                           ^^^^^ 
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constexpr_call_in_type.clm:5:5
+  5 │  int[twice] not_called = {}; // error: the function is no constant
+    │      ^^^^^ non-constant value
+error: calling a `constexpr` function in a type or a `constexpr` constant is not implemented yet
+    ┌─ constexpr_call_in_type.clm:8:9
+  8 │      int[twice(2)] cells = {}; // not implemented: in a type in a function
+    │          ^^^^^ 
+error: calling a `constexpr` function in a type or a `constexpr` constant is not implemented yet
+    ┌─ constexpr_call_in_type.clm:9:29
+  9 │      type Local = enum { A = twice(1) }; // not implemented: in an enum
+    │                              ^^^^^ 

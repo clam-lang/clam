@@ -1,0 +1,33 @@
+int ten = 10;
+
+int triangle(int n) {
+  int total;
+  total = 0;
+  {
+    int i;
+    i = 1;
+    l3: loop {
+      bool %5 = i <= n;
+      if (%5) {} else { break l3; }
+      total = total + i;
+      i = i + 1;
+    }
+  }
+  return total;
+}
+
+int main() {
+  l6: {
+    l8: {
+      l7: {
+        switch (ten) {
+          case 6: break l7;
+          default: break l8;
+        }
+      }
+      return 1;
+    }
+    int %9 = triangle(ten);
+    return %9;
+  }
+}

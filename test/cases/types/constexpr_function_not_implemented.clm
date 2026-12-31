@@ -1,0 +1,11 @@
+module type Any { type T; }
+
+constexpr int later(int n); // not implemented: no body
+
+module holds(elem : Any) {
+    constexpr int twice(int n) { // not implemented: in a functor
+        return 2 * n;
+    }
+}
+
+extern constexpr int abs(int n); // not implemented: a function of C

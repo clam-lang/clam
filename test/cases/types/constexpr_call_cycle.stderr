@@ -1,0 +1,4 @@
+error: cycle detected when checking `itself`
+    ┌─ constexpr_call_cycle.clm:3:14
+  3 │          case itself(0): // error: the body of `itself` needs its own value
+    │               ^^^^^^^^^ the body of `itself` needs this value
