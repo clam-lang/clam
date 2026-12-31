@@ -369,7 +369,13 @@ A module must not declare a variable twice in one file: `int x; int x;`, which C
 Attribute syntax is C23's (6.7.13). One attribute is added: `[[export("name")]]` (section 9). Attributes appear where C23 allows them. The C23 standard attributes `deprecated`, `nodiscard`, `maybe_unused`, `noreturn`, `unsequenced`, `reproducible` and `fallthrough` (section 5) are kept.
 ### `constexpr`
 
-Constant expressions and `constexpr` are C23's (6.6, 6.7.2). Nothing else is evaluated at compile time.
+Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` functions added as in C++. Nothing else is evaluated at compile time.
+
+- `constexpr` may be a specifier of a function declaration. It is part of the function's type for a declaration in an interface or a module type, which must have it when the definition has it.
+- A call of a `constexpr` function whose arguments are constant expressions is a constant expression. It is evaluated at compile time where a constant expression is required, and is an ordinary call elsewhere. A call of a function that is not `constexpr` is never a constant expression: ``cannot call non-`constexpr` function `f` in a constant expression``.
+- The body of a `constexpr` function can call only `constexpr` functions: ``cannot call non-`constexpr` function `f` in a `constexpr` function``.
+- In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
+- A call evaluated at compile time that reaches what a check stops at run time is an error.
 
 ## 4. Expressions
 
@@ -1197,6 +1203,11 @@ Generics:
 
 - Whether inference should look through coercions (exact matching is the starting rule).
 - Whether a literal determines a type parameter.
+
+Constant expressions:
+
+- What the body of a `constexpr` function can do besides calling `constexpr` functions: pointers, the variables of a module, and allocation.
+- Where the body of a `constexpr` function of another module comes from, when a call of it is evaluated at compile time.
 
 C interoperation:
 
