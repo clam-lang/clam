@@ -87,6 +87,15 @@ let module_named name module_ =
   | In_file _ | Module _ | Parameter _ | Functor _ | Application _ ->
       Format.asprintf "module %a" Modules.pp_name module_
 
+(* A member is shown as a variable of its type is: `int x`. *)
+let member_named (analysis : Driver.analysis)
+    ({ body_id; index; name } : Members.declared) =
+  if Ty.Body_id.Map.mem body_id analysis.structs then
+    List.nth_opt (Ty.all_members analysis.structs body_id) index
+    |> Option.map (fun ({ slot; _ } : Ty.member) ->
+        Format.asprintf "%a %s" Ty.pp_slot slot name)
+  else None
+
 let subject analysis : Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
@@ -106,6 +115,7 @@ let subject analysis : Cursor.subject -> string option = function
         (Functors.in_files analysis.files)
       |> Option.and_then (fun written -> List.nth_opt written 0)
       |> Option.map Functors.header
+  | Member member -> member_named analysis member
 
 let hover (doc : Document.t) span text =
   let value = Format.asprintf {|```clam

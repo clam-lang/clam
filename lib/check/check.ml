@@ -266,7 +266,7 @@ let check_with ~definitions target module_ ~resolved ~interface file =
     definitions st (Modules.bodies_of_file decls module_)
   in
   let functors = functors st module_ decls in
-  let { structs; diagnostics } = finish st in
+  let { structs; diagnostics; members } = finish st in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
@@ -275,6 +275,7 @@ let check_with ~definitions target module_ ~resolved ~interface file =
       variables;
       functors;
       structs;
+      members;
     }
   in
   (typed, diagnostics)

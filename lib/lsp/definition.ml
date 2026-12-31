@@ -43,7 +43,6 @@ type checked = {
   modules : Driver.file list Symbol.Module_id.Map.t Lazy.t;
       (** the files of each module: its [.clmi] and its [.clm] *)
   functors : places Symbol.Application.Functor_map.t Lazy.t;
-  root_tokens : Token.t Offsets.t Lazy.t;  (** by where they start *)
   in_functions : int Symbol.Map.t Lazy.t;
       (** where the root declares each name in a function *)
 }
@@ -54,10 +53,17 @@ type context = {
   implementations :
     (Path.t, (Driver.analysis * Instances.beside) option) Hashtbl.t;
       (** by the [.clmi] that each [.clm] is beside *)
+  tokens : (Path.t, Cst.Node.token Offsets.t) Hashtbl.t;
+      (** of each file, by where they start *)
 }
 
 let context doc =
-  { doc; checked = Hashtbl.create 4; implementations = Hashtbl.create 4 }
+  {
+    doc;
+    checked = Hashtbl.create 4;
+    implementations = Hashtbl.create 4;
+    tokens = Hashtbl.create 4;
+  }
 
 let declared_symbols files =
   let add file index (symbol, (name : Token.t)) =
@@ -87,12 +93,13 @@ let written_functors files =
        (List.map (fun ({ file; name; _ } : Functors.t) ->
             (file, in_source file name.span)))
 
-let tokens_by_start (file : Driver.file) =
-  Cst.Node.tokens (Ast.syntax file.tree)
-  |> List.fold_left
-       (fun index ({ token; _ } : Cst.Node.token) ->
-         Offsets.add token.span.start token index)
-       Offsets.empty
+let tokens_by_start context (file : Driver.file) =
+  Remembered.find_or_add context.tokens file.path (fun () ->
+      Cst.Node.tokens (Ast.syntax file.tree)
+      |> List.fold_left
+           (fun index (at : Cst.Node.token) ->
+             Offsets.add at.token.span.start at index)
+           Offsets.empty)
 
 let checked context (analysis : Driver.analysis) =
   Remembered.find_or_add context.checked analysis.root.path (fun () ->
@@ -104,7 +111,6 @@ let checked context (analysis : Driver.analysis) =
         symbols = lazy (declared_symbols analysis.files);
         modules = lazy (files_of_modules analysis.files);
         functors = lazy (written_functors analysis.files);
-        root_tokens = lazy (tokens_by_start analysis.root);
         in_functions = lazy (Resolve.definition_starts analysis.uses);
       })
 
@@ -124,8 +130,9 @@ let in_function context (analysis : Driver.analysis) symbol =
   let checked = checked context analysis in
   Symbol.Map.find_opt symbol (Lazy.force checked.in_functions)
   |> Option.and_then (fun start ->
-      Offsets.find_opt start (Lazy.force checked.root_tokens))
-  |> Option.map (fun (name : Token.t) -> in_source analysis.root name.span)
+      Offsets.find_opt start (tokens_by_start context analysis.root))
+  |> Option.map (fun (name : Cst.Node.token) ->
+      in_source analysis.root name.token.span)
 
 let first = function [] -> None | found :: _ -> Some found
 let last found = first (List.rev found)
@@ -393,6 +400,34 @@ let rec of_module goal context ({ analysis; followed; _ } as search) module_ =
       | Some (search, found) -> of_module goal context search found
       | None -> of_module_here goal context analysis module_)
 
+(* The name of a member in the body that has it. A body of an application is
+   the one written in the functor. One of an instance is written in a module
+   type, which nothing here finds, and one of a C header is not Clam. *)
+let of_member context (analysis : Driver.analysis)
+    ({ body_id; name; index = _ } : Members.declared) =
+  let written =
+    match Ty.Body_id.unapply body_id with
+    | Some (_, in_functor) -> in_functor
+    | None -> body_id
+  in
+  let is_of_place (file : Driver.file) =
+    match Ty.Body_id.place written with
+    | Top_level origin -> file.origin = origin
+    | In_function -> file.origin = Implementation
+  in
+  let in_file (file : Driver.file) =
+    Offsets.find_opt (Ty.Body_id.start written) (tokens_by_start context file)
+    |> Option.and_then (fun first -> Members.name_in_body first name)
+    |> Option.map (fun (name : Token.t) -> in_source file name.span)
+  in
+  match (Ty.Body_id.file written, Ty.Body_id.instance written) with
+  | Module module_id, None ->
+      Symbol.Module_id.Map.find_opt module_id
+        (Lazy.force (checked context analysis).modules)
+      |> Option.value ~default:[] |> List.find_opt is_of_place
+      |> Option.and_then in_file
+  | Module _, Some _ | Header _, _ -> None
+
 let location (doc : Document.t) { path; text; span; written_in = _ } =
   let positions = Text_pos.make (Text_pos.encoding doc.positions) text in
   Types.Location.create ~uri:(Document.uri_of doc path)
@@ -412,6 +447,7 @@ let of_subject goal context analysis : Cursor.subject -> target list = function
       of_module_type context analysis ~name declares |> Option.to_list
   | Functor functor_ ->
       of_functor goal context analysis functor_ |> Option.to_list
+  | Member member -> of_member context analysis member |> Option.to_list
 
 let at goal (doc : Document.t) position =
   Result.to_option doc.analysis

@@ -35,6 +35,8 @@ type analysis = {
   uses : Resolve.t;
   types : Interface.t;
   functions : Typed.fn list;
+  members : Typed.named_member Typed.Offsets.t;
+  structs : Ty.structs;
   header_places : C_headers.places Symbol.Map.t;
   headers_read : Path.t list;
 }
@@ -579,6 +581,8 @@ let analyse_implementation st path =
     functions =
       typed.functions
       @ List.concat_map (fun (f : Typed.functor_) -> f.functions) typed.functors;
+    members = typed.members;
+    structs = typed.structs;
     header_places = C_headers.places st.headers;
     headers_read = C_headers.files st.headers;
   }
@@ -589,13 +593,16 @@ let analyse_interface st path =
   match st.trees with
   | [] -> failwith "an interface that was read has no tree"
   | root :: _ ->
+      let types = types_read st in
       {
         root;
         files = st.trees;
         diagnostics = diagnostics_of st path;
         uses = Resolve.empty;
-        types = types_read st;
+        types;
         functions = [];
+        members = Typed.Offsets.empty;
+        structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;
       }

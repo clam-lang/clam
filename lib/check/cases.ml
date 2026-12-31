@@ -32,7 +32,9 @@ let union_case st (ty : Ty.t) id pattern =
   | None -> None
   | Some token -> (
       let name = Option.value (Token.name token) ~default:"" in
-      match Expression.find_member st id name with
+      let found = Expression.find_member st id name in
+      Expression.note_member st token found;
+      match found with
       | Some { member; slot; _ } ->
           Some (Typed.Case member, Case_pattern.binding pattern, slot)
       | None ->

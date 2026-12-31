@@ -184,6 +184,7 @@ type found = {
   through : (Typed.member * Ty.slot) list;
   member : Typed.member;
   slot : Ty.slot;
+  body_id : Ty.Body_id.t;  (** of the struct or union that has [member] *)
 }
 
 let rec find_member st id name =
@@ -191,13 +192,23 @@ let rec find_member st id name =
   |> List.find_mapi (fun index ({ slot; _ } as member : Ty.member) ->
       match (member.name, slot.ty) with
       | Some other, _ when String.equal other name ->
-          Some { through = []; member = typed_member index member; slot }
+          Some
+            {
+              through = [];
+              member = typed_member index member;
+              slot;
+              body_id = id;
+            }
       | None, (Struct inner | Union inner) ->
           find_member st inner name
           |> Option.map (fun found ->
               let through = (typed_member index member, slot) in
               { found with through = through :: found.through })
       | (Some _ | None), _ -> None)
+
+let note_member st name = function
+  | Some { body_id; member; _ } -> name_member st name { body_id; member }
+  | None -> ()
 
 (* Expressions *)
 
@@ -761,7 +772,7 @@ and element_layouts st given =
   Indices.bindings given
   |> List.map (fun (_, (({ ty; _ } : part), given)) -> layout st ty given)
 
-let position_of { through; member; slot } =
+let position_of { through; member; slot; body_id = _ } =
   let named (member, ({ ty; _ } : Ty.slot)) =
     { which = Named member; ty = Ty.drop_outer_restrict ty }
   in
@@ -1024,7 +1035,7 @@ and member_of st base token located ty ~span =
   match (member st base token ty, located) with
   | None, _ -> Value (invalid span)
   | Some _, Function_at _ -> failwith "a member of a function"
-  | Some { through; member; slot }, (In_place _ | Value _) ->
+  | Some { through; member; slot; body_id = _ }, (In_place _ | Value _) ->
       List.fold ~init:located (step_into ~span) (through @ [ (member, slot) ])
 
 (* As in C, a member of what is `const` or `volatile` is so too. *)
@@ -1144,6 +1155,7 @@ and member st base (token : Token.t) (ty : Ty.t) =
       | Some diagnostic -> rejected diagnostic
       | None ->
           let found = find_member st id name in
+          note_member st token found;
           if Option.is_none found then
             report st (Errors.no_member token.span ~name ty);
           found)
@@ -1585,6 +1597,7 @@ and designated st (ty : Ty.t) designator ~shown =
 and designated_member st ty id (token : Token.t) =
   let name = Token.name token in
   let found = Option.bind name (find_member st id) in
+  note_member st token found;
   (match (name, found) with
   | Some name, None ->
       report st

@@ -162,6 +162,12 @@ type analysis = {
       (** what the names in its functions stand for, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   functions : Typed.fn list;  (** those of the root, checked *)
+  members : Typed.named_member Typed.Offsets.t;
+      (** what each name of a member in the root stands for, by its offset, and
+          empty for a [.clmi] *)
+  structs : Ty.structs;
+      (** the members of each struct, union and enum union that the root can
+          name, also those in its functions *)
   header_places : C_headers.places Symbol.Map.t;
       (** where the names of the C headers it includes are *)
   headers_read : Path.t list;

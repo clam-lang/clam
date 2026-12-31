@@ -37,6 +37,9 @@ type t = {
   mutable constants : Interface.constant Symbols.t;
       (** the enumerators declared in functions *)
   mutable next_label : int;
+  mutable members : Typed.named_member Typed.Offsets.t;
+      (** the member that each name of one stands for. Only {!name_member}
+          changes it. *)
   flow : Flow.t;  (** what is known at the point the check has reached *)
   addressed : Symbol.Set.t;
       (** the variables whose address is taken, so that what they hold can
@@ -182,6 +185,10 @@ val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
     reject st e (fun span -> Errors.not_a_pointer span ty)
     ]} *)
 
+val name_member : t -> Token.t -> Typed.named_member -> unit
+(** [name_member st name member] notes that [name], as the `x` of `copy.x`,
+    stands for [member], for {!found}. *)
+
 (** {1 The end} *)
 
 type found = {
@@ -189,6 +196,8 @@ type found = {
       (** the members of each struct, union and enum union of the interface and
           of every function *)
   diagnostics : Source.Diagnostic.t list;
+  members : Typed.named_member Typed.Offsets.t;
+      (** by the offset of each name that stands for one, from {!name_member} *)
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with
     each step, so they are read once, when all the steps are done. *)
