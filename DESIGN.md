@@ -558,7 +558,7 @@ int value() { return stack::top().value; }     // error: the size of `Item` is n
 
 This is what a `.clmi` does for a file, and OCaml has the same rule. A module can be hidden from the rest of its own file that way, and not only from other files.
 
-Provisional: in the body too, a path through the name of the module gives what the users of the module see:
+In the body too, a path through the name of the module gives what the users of the module see:
 
 ```c
 module type Stack {
@@ -613,7 +613,7 @@ int main() {
 
 `counter` could have been a file, with `module counter = #include "counter";` in `lib.clm`, and `main.clm` would not see a difference.
 
-Provisional: the body starts from what the `.clmi` declares, so `Step` is not written again. A `.clm` starts from its `.clmi` in the same way, and so does the body of a functor that the `.clmi` declares. OCaml inherits nothing in any of the three. The alternative was to inherit only where the module type is written at the body, as in `module counter : Counter { ... }`. Then a struct would be written twice, or the module type three times.
+The body starts from what the `.clmi` declares, so `Step` is not written again. A `.clm` starts from its `.clmi` in the same way, and so does the body of a functor that the `.clmi` declares. OCaml inherits nothing in any of the three. The alternative was to inherit only where the module type is written at the body, as in `module counter : Counter { ... }`. Then a struct would be written twice, or the module type three times.
 
 With a module type of its own, `module counter : Counter { ... }`, the body inherits from `Counter` alone, and what `Counter` shows is compared with the `.clmi`.
 
@@ -669,7 +669,7 @@ What is an error in the body is one in the module too: an `extern` declaration, 
 
 #### No warning for what is not used
 
-Provisional: nothing is said of a function or a type in a nested module that is neither used nor shown. OCaml has warnings for these, which can be turned off. Clam has none for a file either, so both would come together.
+Nothing is said of a function or a type in a nested module that is neither used nor shown. OCaml has warnings for these, which can be turned off. Clam has none for a file either, so both would come together.
 
 ### Naming
 
@@ -2297,7 +2297,7 @@ error: the size of `Set` is not known
     = help: use it behind a pointer: `Set*`
 ```
 
-This is provisional. An `elem::Key` can be held by value, as every argument has to give a type with a size for it. If the same were asked for `Set`, a library whose `.clmi` hides its `Set` could not be given to `index`.
+An `elem::Key` can be held by value, as every argument has to give a type with a size for it. If the same were asked for `Set`, a library whose `.clmi` hides its `Set` could not be given to `index`. Holding a `Set` by value can be allowed later without breaking programs. The error is then at an application whose argument gives no size for it.
 
 #### What a declared functor makes can have a functor
 
