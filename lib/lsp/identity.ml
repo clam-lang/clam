@@ -2,7 +2,7 @@ type place = { path : Path.t; start : Source.Offset.t }
 
 type t =
   | Defined_at of place list
-  | Declared_only of Semantic.Cursor.subject
+  | Declared_only of Semantic.Referent.t
       (** defined in a module type, or nowhere that a search found *)
 
 type context = {
@@ -36,13 +36,13 @@ let in_module_type context ({ span; written_in; _ } : Definition.target) =
         span.start
   | C_header -> false
 
-let of_subject context analysis subject =
+let of_referent context analysis referent =
   match
-    Definition.of_subject Definition context.definitions analysis subject
+    Definition.of_referent Definition context.definitions analysis referent
   with
-  | [] -> Declared_only subject
+  | [] -> Declared_only referent
   | targets when List.exists (in_module_type context) targets ->
-      Declared_only subject
+      Declared_only referent
   | targets ->
       Defined_at
         (List.map
@@ -56,17 +56,17 @@ let same_place a b =
 let same a b =
   match (a, b) with
   | Defined_at a, Defined_at b -> List.equal same_place a b
-  | Declared_only a, Declared_only b -> Semantic.Cursor.same_subject a b
+  | Declared_only a, Declared_only b -> Semantic.Referent.same a b
   | (Defined_at _ | Declared_only _), _ -> false
 
 let is_declaration context (analysis : Driver.analysis)
-    ({ span; subject } : Semantic.Cursor.t) =
+    ({ span; referent } : Semantic.Name.t) =
   let is_here ({ path; span = place; _ } : Definition.target) =
     Path.equal path analysis.root.path
     && Source.Offset.equal place.start span.start
   in
   List.exists
     (fun goal ->
-      Definition.of_subject goal context.definitions analysis subject
+      Definition.of_referent goal context.definitions analysis referent
       |> List.exists is_here)
     [ Definition.Declaration; Definition ]
