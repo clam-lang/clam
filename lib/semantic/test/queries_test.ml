@@ -341,3 +341,15 @@ let%expect_test "the summary of a name" =
     module shape
     nothing
     |}]
+
+let%expect_test "the summary of what a name stands for, without its offset" =
+  let workspace = shape_workspace () in
+  match Semantic.Workspace.analysis workspace (Path.of_string "main.clm") with
+  | Error failure -> print_endline failure
+  | Ok analysis ->
+      Semantic.Name.spelled analysis "sum"
+      |> List.iter (fun ({ referent; _ } : Semantic.Name.t) ->
+          Semantic.Summary.of_referent workspace analysis referent
+          |> Option.value ~default:"nothing"
+          |> print_endline);
+      [%expect {| int sum(Point*) |}]
