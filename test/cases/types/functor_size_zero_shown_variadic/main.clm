@@ -1,0 +1,12 @@
+module c = #include "<stdio.h>";
+module log = #include "log";
+module empty = #include "empty";
+module number = #include "number";
+
+module a = log::entry(empty);
+module b = log::entry(number);
+
+void show(a::Entry nothing, b::Entry one) {
+    c::printf(c"%d", nothing);
+    c::printf(c"%d", one);
+}

@@ -1,0 +1,6 @@
+module a = #include "a";
+module t = #include "key";
+module back = a::s;
+type B = struct { a::A*? a; a::s::Key*? key; };
+
+int key(B* b) { return b.key == nullptr ? 0 : 1; }

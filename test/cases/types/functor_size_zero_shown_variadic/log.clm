@@ -1,0 +1,5 @@
+module type Any { type Key; }
+
+module entry(elem : Any) {
+    type Entry = struct { elem::Key key; };
+}
