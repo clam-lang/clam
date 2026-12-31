@@ -1,0 +1,30 @@
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:8:30
+  8 │      int call(int n) { return by::following(by::following(n)); }
+    │                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'following' is deprecated: use `next`
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:8:44
+  8 │      int call(int n) { return by::following(by::following(n)); }
+    │                                             ^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'following' is deprecated: use `next`
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:14:11
+ 14 │      defer old::before(1);
+    │            ^^^^^^^^^^^^^^ 
+    = note: clang says: 'before' is deprecated
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:15:13
+ 15 │      int a = old::following(1);
+    │              ^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'following' is deprecated: use `next`
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:16:13
+ 16 │      int b = old::apply(old::before, a);
+    │              ^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'before' is deprecated
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:19:5
+ 19 │      stdio::printf(c"%d %d\n", by_header::call(1), old::limit);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'limit' is deprecated

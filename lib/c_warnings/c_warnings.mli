@@ -52,8 +52,9 @@
         |            ^^^^^^ has no effect
     v}
 
-    Only for a format is clang's own text kept, as a note: it has the types, or
-    says which part of the format is wrong.
+    Clang's own text is only kept where it says more, as a note. That of a
+    format has the types, or says which part of the format is wrong. That of a
+    deprecated name has what the header says to use instead.
 
     {v
     warning: suspicious format string
@@ -66,11 +67,13 @@ val diagnostics :
   root:Path.t ->
   header:string ->
   Source_map.t ->
+  core:Core.t ->
   string ->
   Source.Diagnostic.t list Path.Map.t
-(** [diagnostics configuration ~root ~header source_map c] is the warnings about
-    each file that [c] was generated from, sorted by position. [source_map] is
-    the one that came with [c].
+(** [diagnostics configuration ~root ~header source_map ~core c] is the warnings
+    about each file that [c] was generated from, sorted by position.
+    [source_map] is the one that came with [c], and [core] is what [c] was made
+    from.
 
     [header] is the text of `clam.h`, which [c] includes. No file with that name
     is read. [root] is the directory that the C headers which [c] includes are

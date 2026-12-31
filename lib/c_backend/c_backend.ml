@@ -1674,8 +1674,9 @@ let warnings =
     (* What the program says, which can be pointless and is not wrong: the
        arguments of its `printf`, a result that C wants used, a comparison that
        is always false or is of two addresses, `x = x`, a `switch` on a
-       `bool`, a function that always calls itself, and a null pointer for a
-       parameter that a header marks as `nonnull`. *)
+       `bool`, a function that always calls itself, a null pointer for a
+       parameter that a header marks as `nonnull`, and a name that a header
+       marks as `deprecated`. *)
     "-Wno-unused-result";
     "-Wno-format";
     "-Wno-format-security";
@@ -1687,6 +1688,7 @@ let warnings =
     "-Wno-self-assign";
     "-Wno-switch-bool";
     "-Wno-infinite-recursion";
+    "-Wno-deprecated-declarations";
   ]
 
 let compiler_flags =

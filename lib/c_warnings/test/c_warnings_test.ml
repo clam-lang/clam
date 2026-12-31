@@ -1,3 +1,14 @@
+let no_core : Core.t =
+  {
+    file = Path.of_string "main.clm";
+    adts = Symbol.Body_id.Map.empty;
+    declared = Symbol.Body_id.Map.empty;
+    imports = [];
+    headers = [];
+    variables = [];
+    functions = [];
+  }
+
 (* Lines 3 and 5 of the C are of one part of the source, and line 4 of
    another. *)
 let show c =
@@ -23,7 +34,8 @@ let show c =
   in
   let header = "int printf(const char*, ...);" in
   match
-    C_warnings.diagnostics configuration ~root:Path.here ~header source_map c
+    C_warnings.diagnostics configuration ~root:Path.here ~header source_map
+      ~core:no_core c
   with
   | by_file ->
       Path.Map.find_opt file by_file

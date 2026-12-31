@@ -2001,7 +2001,7 @@ let emit ?entry_point st core =
   let warnings =
     C_warnings.diagnostics
       (configuration_for st core.headers)
-      ~root ~header:C_backend.header source_map text
+      ~root ~header:C_backend.header source_map ~core text
   in
   { c = text; warnings }
 
