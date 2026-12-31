@@ -69,19 +69,36 @@ let path_in directory name = Path.join directory (Path.of_string name)
 let uri directory name =
   `String ("file://" ^ Path.to_string (path_in directory name))
 
+(* The UTF-16 code units in [text], as the protocol counts characters. *)
+let utf_16_length text =
+  let rec count from units =
+    if from >= String.length text then units
+    else
+      let decoded = String.get_utf_8_uchar text from in
+      count
+        (from + Uchar.utf_decode_length decoded)
+        (units + (Uchar.utf_16_byte_length (Uchar.utf_decode_uchar decoded) / 2))
+  in
+  count 0 0
+
 let position directory files place =
   let _, source =
     List.find (fun (name, _) -> String.equal name place.file) files
   in
+  let offset = offset_of source place in
   let { Source.Lines.line; column } =
     Source.Lines.position
       (Source.Lines.of_text source)
-      (Source.Offset.of_int (offset_of source place))
+      (Source.Offset.of_int offset)
+  in
+  let line_start = offset - (column - 1) in
+  let character =
+    utf_16_length (String.sub source line_start (offset - line_start))
   in
   [
     ("textDocument", `Assoc [ ("uri", uri directory place.file) ]);
     ( "position",
-      `Assoc [ ("line", `Int (line - 1)); ("character", `Int (column - 1)) ] );
+      `Assoc [ ("line", `Int (line - 1)); ("character", `Int character) ] );
   ]
 
 let did_open directory (name, text) =
@@ -203,7 +220,7 @@ let ask ?(saved = []) ?(links = []) ?(params = []) method_ files places =
       Format.printf "%s -> %s@." text
         (show_result directory (Get.member "result" reply)))
 
-let hover ?saved files places = ask ?saved "textDocument/hover" files places
+let hover files places = ask "textDocument/hover" files places
 
 let definition ?saved files places =
   ask ?saved "textDocument/definition" files places
@@ -211,9 +228,7 @@ let definition ?saved files places =
 let declaration ?saved ?links files places =
   ask ?saved ?links "textDocument/declaration" files places
 
-let implementation ?saved files places =
-  ask ?saved "textDocument/implementation" files places
-
+let implementation files places = ask "textDocument/implementation" files places
 let highlight files places = ask "textDocument/documentHighlight" files places
 
 let references ?saved ?(include_declaration = true) files places =
