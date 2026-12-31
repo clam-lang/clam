@@ -1,0 +1,2 @@
+main.clm:6:29: check failed: the value does not fit in the bit-field
+exit status 134

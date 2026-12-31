@@ -1,0 +1,8 @@
+// An initializer is checked as an assignment is.
+module h = #include "wide.h";
+
+int main() {
+    int minus = -5;
+    struct h::wide wide = { minus, 0 };
+    return 0;
+}

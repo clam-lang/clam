@@ -146,12 +146,6 @@ let body_of env = function
     | Abstract _ | Array _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
 
-(* Whether the place is a bit-field, which the last projection says. *)
-let rec is_bit_field = function
-  | [] -> false
-  | [ Member { member = { is_bit_field; _ }; _ } ] -> is_bit_field
-  | _ :: rest -> is_bit_field rest
-
 let nth members index =
   if index < Iarray.length members then Iarray.get members index
   else disagrees "there is no member %d" index
@@ -355,7 +349,8 @@ let place env ({ root = from; projections } as p) : slot =
       projected env (Core_type.of_root from) projections)
 
 let expect_address projections =
-  if is_bit_field projections then disagrees "a bit-field has no address"
+  if Core_type.is_bit_field projections then
+    disagrees "a bit-field has no address"
 
 (* Whether it is a temporary or a part of one: `%8` and `%8[0]`, but not `*%8`,
    which is where the pointer in it leads. *)

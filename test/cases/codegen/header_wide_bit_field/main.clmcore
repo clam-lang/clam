@@ -1,0 +1,7 @@
+type struct wide = struct { unsigned long : 40; };
+
+void set(struct wide* wide, unsigned long n) {
+  int %2 = #in_range(1, 0, 1099511627775);
+  wide->bits = (unsigned long)%2;
+  wide->bits = #in_range(n, 0, 1099511627775);
+}

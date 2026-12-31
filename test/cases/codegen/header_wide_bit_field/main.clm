@@ -1,0 +1,6 @@
+module h = #include "wide.h";
+
+void set(struct h::wide* wide, unsigned long n) {
+    wide.bits = 1;
+    wide.bits = n;
+}

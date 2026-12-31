@@ -1,0 +1,18 @@
+// Constants and other values of a smaller type, in bit-fields of a Clam struct that are
+// wider than an `int`.
+module stdio = #include "<stdio.h>";
+
+type Wide = struct { unsigned long a : 40; long b : 40; };
+
+int main() {
+    int small = 7;
+    Wide wide = { 1, -1 };
+    stdio::printf(c"%lu %ld\n", (unsigned long)wide.a, (long)wide.b);
+    wide.a = small;
+    wide.b = -small;
+    stdio::printf(c"%lu %ld\n", (unsigned long)wide.a, (long)wide.b);
+    wide.a = 1099511627775;
+    wide.b = 2;
+    stdio::printf(c"%lu %ld\n", (unsigned long)wide.a, (long)wide.b);
+    return 0;
+}

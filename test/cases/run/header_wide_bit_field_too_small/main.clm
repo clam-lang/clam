@@ -1,0 +1,9 @@
+// A negative number for one that is unsigned.
+module h = #include "wide.h";
+
+int main() {
+    int minus = -1;
+    struct h::wide wide = {};
+    wide.a = minus;
+    return 0;
+}
