@@ -501,10 +501,10 @@ let in_functors module_ file =
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions
 
-let definition_start symbol t =
-  Offsets.to_seq t.definitions
-  |> Seq.find_map (fun (start, defined) ->
-      if Symbol.equal defined symbol then Some start else None)
+let definition_starts t =
+  Offsets.fold
+    (fun start defined starts -> Symbol.Map.add defined start starts)
+    t.definitions Symbol.Map.empty
 
 let use_at start t = Offsets.find_opt start t.uses
 let use p t = Option.bind (span p) (fun span -> use_at span.start t)

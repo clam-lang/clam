@@ -318,14 +318,14 @@ A place is sent with the URI of its file. If the file is open, this is the URI t
 
 ## Marking the names that stand for the same thing
 
-### A name is marked where it stands for the same thing
+### Two names are the same where they are defined
 
-`Cursor.occurrences` looks at each name in the file that is spelled like the one at the cursor, finds what it stands for in the same way as for the one at the cursor, and keeps those that stand for the same. In this file, from the `a` of `a::checks`, these are the three `a`. From its `checks`, they are the `checks` of `a::checks` and of `again::checks`:
+A highlight marks each name in the file that is spelled like the one at the cursor, and that has the same definition. In this file, from `checks` in `a::checks`, these are the `checks` of the body of `cell`, of `a::checks` and of `b::checks`. From `compare` in `s::compare`, they are that one, the one of `int_ord::compare`, and the one that `int_ord` defines:
 
 ```c
 module type Ord {
     type Key;
-    int compare(Key a, Key b);
+    int compare(Key a, Key b); // where `elem::compare` and `item::compare` are defined
 }
 
 module int_ord {
@@ -335,30 +335,46 @@ module int_ord {
 }
 
 module cell(elem : Ord) {
-    int checks = 0; // another variable in each module that `cell` makes
+    int checks = 0; // where `a::checks` and `b::checks` are defined
 
-    bool same(elem::Key a, elem::Key b) {
+    int same(elem::Key a, elem::Key b) {
         checks++;
-        return elem::compare(a, b) == 0;
+        return elem::compare(a, b);
     }
+}
+
+module tree(item : Ord) {
+    int trees(item::Key a, item::Key b) { return item::compare(a, b); }
 }
 
 module a = cell(int_ord);
 module b = cell(int_ord);
-module again = a; // another name for `a`
+module s : Ord<Key = int> = int_ord; // `s::compare` is defined by `int_ord`
 
-int first(int x) { return x; } // not the `x` of `second`
-
-int second(int x) { return x + a::checks + b::checks + again::checks; }
+int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::compare(x, x); }
 ```
 
-`b::checks` is another variable, and so is the `checks` of the body of `cell`. Two modules are the same as `Modules.same_module` says, and two symbols are by their ids.
+`a::checks` and `b::checks` are two variables when the program runs, but they come from one line of code. Renaming that line renames both, so they are one name here. rust-analyzer does the same for the instances of a generic function.
+
+`Identity` turns what a name stands for into its definition, as `Definition` finds it.
+
+### What only a module type defines is compared by what it is
+
+`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Cursor.same_subject`). The same holds for a name that the search finds no place for.
 
 ### Only names spelled alike are looked at
 
-Finding what a name stands for is the expensive part, so this is done only for the names that could be the same. In a file of 22,500 lines, the highlight of a variable that 2,500 functions use takes about 0.1 s.
+Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the cursor are looked at (`Cursor.names_like`). Each search is a few lookups (see "Each step of a search is a lookup"), so the cost grows with the number of such names.
+
+| file | names spelled alike | time |
+|---|---|---|
+| 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
+| 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
+| 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
 
 So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
+
+A name whose definition is in a `.clm` that the check did not read has that file read and checked, once for each request, as for going to a definition.
 
 ### Which names are written is not said
 
@@ -383,5 +399,5 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found and read, and `lib/lsp/dependencies.mli`, the graph of what each read.
 4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
-5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `occurrences` in `cursor.mli` finds the names of a highlight.
+5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `names_like` in `cursor.mli` finds the names that a highlight compares, and `identity.mli` compares them.
 6. `analyse` in `lib/driver/driver.mli` does the check.

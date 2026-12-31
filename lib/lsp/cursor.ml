@@ -305,19 +305,19 @@ let same_subject a b =
       Modules.equal_module_types a.declares b.declares
   | (Symbol _ | Module _ | Functor _ | Module_type _), _ -> false
 
-let occurrences (analysis : Driver.analysis) offset =
+let names_like (analysis : Driver.analysis) offset =
   let declared_at_top = declared_at_top analysis in
-  let stands_for wanted name (other : Cst.Node.token) =
-    Option.equal String.equal (Token.name other.token) (Some name)
-    && subject analysis ~declared_at_top other
-       |> Option.exists (same_subject wanted)
+  let named (other : Cst.Node.token) =
+    subject analysis ~declared_at_top other
+    |> Option.map (fun subject -> { span = other.token.span; subject })
   in
-  match token_at analysis ~declared_at_top offset with
-  | Some (at, subject) -> (
-      match Token.name at.token with
-      | Some name ->
-          Cst.Node.tokens (Ast.syntax analysis.root.tree)
-          |> List.filter (stands_for subject name)
-          |> List.map (fun (other : Cst.Node.token) -> other.token.span)
-      | None -> [])
+  match
+    token_at analysis ~declared_at_top offset
+    |> Option.and_then (fun ((at : Cst.Node.token), _) -> Token.name at.token)
+  with
+  | Some name ->
+      Cst.Node.tokens (Ast.syntax analysis.root.tree)
+      |> List.filter (fun (other : Cst.Node.token) ->
+          Option.equal String.equal (Token.name other.token) (Some name))
+      |> List.filter_map named
   | None -> []
