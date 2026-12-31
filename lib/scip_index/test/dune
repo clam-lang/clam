@@ -1,0 +1,8 @@
+(library
+ (name scip_index_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs c_headers semantic scip_index scip_proto pbrt)
+ (preprocess
+  (pps ppx_expect)))

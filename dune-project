@@ -23,4 +23,6 @@
   (bechamel :with-test)
   ctypes
   ctypes-foreign
+  ocaml-protoc
+  pbrt
   (ppx_expect :with-test)))

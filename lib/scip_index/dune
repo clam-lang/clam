@@ -1,0 +1,5 @@
+(library
+ (name scip_index)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source semantic scip_proto pbrt))

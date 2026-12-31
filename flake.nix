@@ -50,6 +50,8 @@
             pkgs.ocamlPackages.eio_main
             pkgs.ocamlPackages.ctypes
             pkgs.ocamlPackages.ctypes-foreign
+            pkgs.ocamlPackages.ocaml-protoc
+            pkgs.ocamlPackages.pbrt
             pkgs.llvmPackages.libclang
           ];
           checkInputs = [ self.packages.${pkgs.stdenv.hostPlatform.system}.bechamel ];

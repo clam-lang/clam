@@ -2,7 +2,7 @@
 
 `lib/semantic` answers questions about the files of a program: which name is at an offset, what it stands for, where that is declared and defined, what it is as a line of Clam, and which other names are the same thing. It speaks in the terms of the compiler: paths, offsets and spans in bytes (`Source.Offset.t`, `Source.Span.t`), symbols, modules and members. It knows nothing of an editor, of lines and columns, or of the Language Server Protocol, and its `dune` file has none of `linol`, `eio` or `lsp`.
 
-The language server ([lsp.md](lsp.md)) is one client of it. It turns the line and character that an editor sends into an offset, asks `Semantic`, and turns the places that come back into locations of the protocol. An indexer that writes every name of a file with what it stands for, as [SCIP](https://github.com/sourcegraph/scip) does, would be another: `Occurrences.in_file` gives it what it needs.
+The language server ([lsp.md](lsp.md)) is one client of it. It turns the line and character that an editor sends into an offset, asks `Semantic`, and turns the places that come back into locations of the protocol. `clam-scip`, which writes every name of a project with what it stands for as an index of [SCIP](https://github.com/sourcegraph/scip), is another (see "An index of SCIP").
 
 ```
 editor          lib/lsp                       lib/semantic
@@ -534,6 +534,51 @@ A local of a function is a variable, a parameter, or a type or an enumerator tha
 
 The numbers are found by what the names stand for, as `Referent.same` compares them, each in a map: a symbol by its id, a functor and a member by what they are, a module in a `Modules.Module_map`, and a module type in a `Modules.Module_type_map`. `Module_map` knows a module by its file, or by its instance, which a module with braces and each instance of a module type have of their own.
 
+## An index of SCIP
+
+`clam-scip` writes the names of the modules in a directory as an index of SCIP, which code browsers and review tools such as git-nit read:
+
+```
+clam-scip --output index.scip src
+```
+
+`Scip_index.index` makes a document for each module file of a workspace whose folder is the directory, from `Occurrences.in_file`. This is part of the document of `main.clm` in `lib/scip_index/test/scip_index_test.ml`, decoded again: the line, the bytes, the text there, the role and the symbol:
+
+```
+  16:19-22 Key      0 local 2
+  18:21-28 compare  0 local 5
+  22:7-8 a        1 clam . . . `main.clm`/`347`.
+  28:9-13 word     1 local 7
+  28:31-35 copy     1 local 8
+  30:18-21 sum      0 clam . . . `shape.clm`/`4`.
+```
+
+and of its symbols:
+
+```
+  local 5
+    clam: int compare(Key, Key)
+    defined by clam . . . `main.clm`/`74`.: true
+```
+
+### A symbol is the moniker, from the directory
+
+A global moniker is `clam . . . ` and a descriptor `` `path`/`offset`. `` for each place, with the path from the directory and each backtick in it doubled, as git-nit's indexers write theirs. A local is `local n`, which SCIP keeps to its document.
+
+A name of a C header has the absolute path of the header, which is outside the directory. It has a symbol and no document, as the header is no file of the project.
+
+### Defines is a definition, and declares is a forward definition
+
+`Defines` is the role `Definition` (1), `Declares` is `ForwardDefinition` (64), which is what SCIP has for a declaration, and git-nit reads as one, and `Uses` has no role. Each symbol that a document defines has its summary (`Summary.of_referent`) as its signature, in the language `clam`. A local that has a `defined_by`, as `elem::compare`, has that as a relationship `is_definition`, also where the document only uses it.
+
+### A position is a line and a byte
+
+The documents say `UTF8CodeUnitOffsetFromLineStart`: a character is a byte, as an offset of the compiler is. So the `copy` after `"日本"` above starts at byte 31 of its line, and nothing is converted. A reader that counts UTF-16, as git-nit does, converts with the text of the file, which SCIP allows. Each document finds its lines once (`Source.Lines`).
+
+### The encoding is made by ocaml-protoc
+
+`lib/scip_proto` has the `scip.proto` of SCIP 0.10.0, as git-nit has it, and ocaml-protoc makes its types and its binary encoding. That is less code of our own than an encoder of the fields that are used, and the test decodes what it wrote with the same code.
+
 ## What is missing
 
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
@@ -554,4 +599,5 @@ The numbers are found by what the names stand for, as `Referent.same` compares t
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/members.mli` goes between the name of a member and its body.
 9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
-10. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files.
+10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
+11. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files.
