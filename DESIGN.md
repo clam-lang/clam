@@ -3400,6 +3400,39 @@ extern int clam_lib_e8acc63b_next(int*);   // the C of `main`; that of `lib` has
 - A file that uses no function, variable or struct with such a type does not read `lib.clm`.
 - `clamc -fsyntax-only main.clm` makes no C and needs no `lib.clm`. If that is missing or has errors, `main` is still checked, against `lib.clmi`.
 
+So two files can't hide types that are pointers to each other, as C has no type for that:
+
+```c
+// a.clmi
+type A;                                    // `b` sees only that there is an `A`
+```
+```c
+// a.clm
+module b = #include "b";
+type A = b::B*?;                           // error: what is `A` in C? a `B*`, so an `A**`, and so on
+A kept = nullptr;                          // the first use of it that has to be written in C
+```
+```c
+// b.clmi
+type B;
+```
+```c
+// b.clm
+module a = #include "a";
+type B = a::A*?;                           // the other half of the circle
+```
+
+```
+error: type is defined as itself
+    ┌─ a.clm:3:10
+  3 │  type A = b::B*?;                           // error: what is `A` in C? a `B*`, so an `A**`, and so on
+    │           ^^^^^^ refers to the type being defined
+    = note: `b.clm` defines `B` as `a::A*?`
+```
+
+- `type A = A*;` in one file is the same error, and so it is in OCaml. Here no file can see it from the interfaces alone, so it is found once the `.clm` files are read for something that uses the type.
+- A struct ends the circle, as it has a name in C: `type A = struct { b::B*? other; };` is fine.
+
 Not taken:
 
 - A struct for each abstract type that is never defined, `struct Total*`. That is what a C programmer writes by hand, and there `lib.c` includes the header and uses the struct too. In Clam a `Total` can be an `int`, and then the two files differ.

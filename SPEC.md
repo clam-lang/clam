@@ -1003,7 +1003,7 @@ using-declaration:
 
 ### Separate compilation
 
-A module is compiled using only the interfaces of the modules it includes. This decides whether a program is valid, with two exceptions. A module that a `.clmi` declares as `module m : S;` must not be defined as itself through other such modules, and neither must a type in it. And a functor must not be applied in its own body, or be defined as itself, through functors in other modules. The bodies of generic functions and functors, and the definition of a module that is declared as `module m : S;`, must also be available where they are used.
+A module is compiled using only the interfaces of the modules it includes. This decides whether a program is valid, with three exceptions. A module that a `.clmi` declares as `module m : S;` must not be defined as itself through other such modules, and neither must a type in it. A type that a `.clmi` declares abstract must not be defined as itself through others that are abstract, as `type A = b::B*;` in `a.clm` and `type B = a::A*;` in `b.clm`: C has no such type. And a functor must not be applied in its own body, or be defined as itself, through functors in other modules. The bodies of generic functions and functors, and the definition of a module that is declared as `module m : S;`, must also be available where they are used.
 
 ## 7. Generics
 
