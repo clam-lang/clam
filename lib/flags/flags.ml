@@ -9,7 +9,8 @@ let paths = Term.map (List.map Path.of_string)
 let include_paths =
   repeated_option "I" ~docv:"DIR"
     ~doc:
-      "Look for C headers in $(docv), before the directories of the C compiler."
+      "Look in $(docv) for the modules and C headers that are included with \
+       angle brackets. The C compiler's own directories come after it."
   |> paths
 
 let defines =

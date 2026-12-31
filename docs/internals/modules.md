@@ -102,6 +102,8 @@ error: cannot find `hidden` in module `shape`
 
 This phase is pure. The driver passes it a function from the name in an `#include` to the module. That function also says when there is no such file, or when the include would close a cycle.
 
+The name says where the driver looks. `#include "shape"` is `Beside "shape"`, and is looked for only in the directory of the including file. `#include "<shape>"` is `In_include_paths "shape"`, and is looked for in each `-I` directory in order, where the first one that has `shape.clmi` or `shape.clm` wins. `Driver.included_module` does both, and `clam` uses it too to find the files of a program.
+
 Only an interface can be part of a cycle. The driver reads the `.clmi` of the module that is compiled first, by itself. An include of that module which is found later, while its `.clm` is read, gets this interface.
 
 A cycle through the module that is compiled is reported in that module, at the include that leads into it (`cycle` in `driver.ml`), and not in the file that closes it.

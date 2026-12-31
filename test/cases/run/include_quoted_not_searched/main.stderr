@@ -1,0 +1,5 @@
+error: cannot find `shapes.clmi` or `shapes.clm`
+    ┌─ main.clm:1:17
+  1 │  module shapes = #include "shapes"; // error: `lib/shapes.clm` is not looked at
+    │                  ^^^^^^^^^^^^^^^^^ module not found
+exit status 2

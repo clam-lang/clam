@@ -84,9 +84,17 @@ module Types = struct
   (** Why a macro of a C header is not among what the header declares. *)
   type unusable_macro = Has_parameters | No_usable_expression
 
+  (** Where the module that an [#include] names is looked for. *)
+  type module_name =
+    | Beside of string
+        (** `#include "net/tcp"`: only in the directory of the including file *)
+    | In_include_paths of string
+        (** `#include "<std/io>"`: in each [-I] directory, in order. The name is
+            without its brackets, `std/io`. *)
+
   (** What an [#include] names. *)
   type file =
-    | Module of string
+    | Module of module_name
     | Headers of string list
         (** of C, each as it is written, with its brackets if it has them *)
 

@@ -177,9 +177,20 @@ let extern_in_functor span =
       ]
     "`extern` declaration in a functor"
 
-let module_not_found name span =
-  Diagnostic.error span ~label:"module not found"
-    (Format.asprintf "cannot find `%s.clmi` or `%s.clm`" name name)
+let module_not_found module_name span =
+  let error name ~notes =
+    Diagnostic.error span ~label:"module not found" ~notes
+      (Format.asprintf "cannot find `%s.clmi` or `%s.clm`" name name)
+  in
+  match module_name with
+  | Beside name -> error name ~notes:[]
+  | In_include_paths name ->
+      error name
+        ~notes:
+          [
+            Note
+              "a name in angle brackets is looked for in the `-I` directories";
+          ]
 
 let headers_failed errors span =
   Diagnostic.error span ~label:"cannot be read as C"

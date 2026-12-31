@@ -127,8 +127,8 @@ type settings = {
   detail : detail;
 }
 
-let scan path =
-  match Driver.modules_of_program path with
+let scan ~include_paths path =
+  match Driver.modules_of_program ~include_paths path with
   | Ok (root :: others) -> (root, others)
   | Ok [] -> failwith "a program has no modules"
   | Error message -> raise (Failed message)
@@ -162,7 +162,7 @@ let build goal tools { options; build_dir; jobs; detail } ~project_root ~output
     Option.value build_dir ~default:Path.(of_string "target" / name)
   in
   let output = Option.value output ~default:Path.(build_dir / name) in
-  let root, others = scan file in
+  let root, others = scan ~include_paths:options.include_paths file in
   let plan : Build_plan.t =
     {
       compiler = tools.compiler;

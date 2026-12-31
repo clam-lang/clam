@@ -415,21 +415,24 @@ let add_module_type token entry st =
         declared_module_types = Names.add name span st.declared_module_types;
       })
 
-let included_file include_ file name span =
+let not_found file span =
+  match file with
+  | Module name -> module_not_found name span
+  | Headers _ -> invalid_arg "the driver finds every header, or says why not"
+
+let included_file include_ file span =
   match include_ file with
   | Included m -> Ok (Some m)
   | Leads_to_root -> Ok None
-  | Not_found -> Error (module_not_found name span)
+  | Not_found -> Error (not_found file span)
   | Cycle ids -> Error (include_cycle ids span)
   | Headers_failed errors -> Error (headers_failed errors span)
 
 (* The module an [#include] denotes, or what is wrong with it. *)
 let included include_ macro span =
   match Include.of_macro macro with
-  | Module name -> included_file include_ (Module name) name span
-  | C_headers names ->
-      included_file include_ (Headers names) (String.concat ", " names) span
-  | System_module -> Error (Diagnostic.not_implemented span "include paths are")
+  | Module name -> included_file include_ (Module name) span
+  | C_headers names -> included_file include_ (Headers names) span
   | Source_extension extension -> Error (source_extension extension span)
   | Several_modules -> Error (several_modules span)
   | Malformed -> Error (malformed_include span)
@@ -454,16 +457,14 @@ let module_type_span = function
   | Mt_body node -> span node
   | Mt_error node -> span node
 
-type included_module = { name : string; at : Source.Span.t }
+type included_module = { name : module_name; at : Source.Span.t }
 
 let included_module = function
   | Me_macro macro when Include.is_include macro -> (
       match (Include.of_macro macro, span macro) with
       | Module name, Some at -> Some { name; at }
       | Module _, None
-      | ( ( C_headers _ | System_module | Source_extension _ | Several_modules
-          | Malformed ),
-          _ ) ->
+      | (C_headers _ | Source_extension _ | Several_modules | Malformed), _ ->
           None)
   | Me_macro _ | Me_path _ | Me_apply _ | Me_switch _ | Me_error _ -> None
 

@@ -34,8 +34,8 @@ let module_id name =
 (* The modules that the programs include. Two of them have a mistake of their own:
    one is missing, and one has a module in it that is not known. *)
 let rec include_ ~interface = function
-  | Modules.Headers _ -> Modules.Not_found
-  | Module name -> (
+  | Modules.Headers _ | Module (In_include_paths _) -> Modules.Not_found
+  | Module (Beside name) -> (
       let read src =
         let module_, _ =
           Modules.of_implementation (module_id name) ~interface:None

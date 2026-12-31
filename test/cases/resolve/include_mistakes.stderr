@@ -25,7 +25,8 @@ error: invalid argument to `#include`
     ┌─ include_mistakes.clm:6:14
   6 │  module utf = #include u8"scopes";
     │               ^^^^^^^^^^^^^^^^^^^ expected the name of a module or a header as a plain string
-error: include paths are not implemented yet
+error: cannot find `std/io.clmi` or `std/io.clm`
     ┌─ include_mistakes.clm:7:17
   7 │  module system = #include "<std/io>";
-    │                  ^^^^^^^^^^^^^^^^^^^ 
+    │                  ^^^^^^^^^^^^^^^^^^^ module not found
+    = note: a name in angle brackets is looked for in the `-I` directories

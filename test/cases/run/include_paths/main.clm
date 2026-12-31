@@ -1,0 +1,8 @@
+module stdio = #include "<stdio.h>";
+module shapes = #include "<shapes>"; // `first/shapes.clm`, before `second`
+module colors = #include "<colors>"; // `second/colors.clmi`
+
+int main() {
+    stdio::printf(c"%d %d\n", shapes::corners(), colors::count());
+    return 0;
+}

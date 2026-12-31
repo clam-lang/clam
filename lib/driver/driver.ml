@@ -210,10 +210,6 @@ let cycle_or_included st names : Modules.t Modules.included =
 
 let directory_of path = Path.parent path |> Option.value ~default:Path.here
 
-(* The [.clm] of a module that a file includes, whether or not it is there. *)
-let included_module ~from name =
-  Path.(directory_of from / Format.asprintf "%s.clm" name)
-
 (* What the C compiler says about itself when it reads an empty file. There is a
    list in it like this one:
 
@@ -279,14 +275,30 @@ let include_headers st ~from names =
 let interface_file st implementation =
   List.find_opt (exists st) [ interface_of implementation; implementation ]
 
+(* The [.clm] of the module that [name] stands for in the file [from], which
+   may not be there when the module has only a [.clmi]. [None] if there is
+   neither file. With [-I lib -I std],
+
+     #include "geo"         geo.clm beside [from]
+     #include "<geo>"       lib/geo.clm, or std/geo.clm if lib has neither file *)
+let included_module st ~from (name : Modules.module_name) =
+  let in_directory name directory =
+    let implementation = Path.(directory / Format.asprintf "%s.clm" name) in
+    Option.map (fun _ -> implementation) (interface_file st implementation)
+  in
+  match name with
+  | Beside name -> in_directory name (directory_of from)
+  | In_include_paths name ->
+      List.find_map (in_directory name) st.options.include_paths
+
 type include_ = { at : Source.Span.t; module_id : Module_id.t }
 
 (* What a file includes, which was read before, but for what was not found, or is
    a cycle. *)
 let includes_of st ({ path; file; _ } : parsed) =
   let found ({ name; at } : Modules.included_module) =
-    included_module ~from:path name
-    |> interface_file st
+    included_module st ~from:path name
+    |> Option.and_then (interface_file st)
     |> Option.map (id_of st)
     |> Option.and_then (fun module_id ->
         if Ids.mem module_id st.interfaces then Some { at; module_id } else None)
@@ -341,8 +353,9 @@ let rec include_ st ~including ~from :
   | Headers names -> include_headers st ~from names
 
 and include_module st ~including ~from name =
-  let implementation = included_module ~from name in
-  match interface_file st implementation with
+  match
+    included_module st ~from name |> Option.and_then (interface_file st)
+  with
   | None -> Modules.Not_found
   | Some path -> (
       let id = id_of st path in
@@ -1327,11 +1340,11 @@ type scanned = {
 
 let declarations st path = Ast.File.decls (parse_file st path).file
 
-let included_by path decls =
+let included_by st path decls =
   decls
   |> List.concat_map Modules.included_modules
-  |> List.map (fun ({ name; _ } : Modules.included_module) ->
-      included_module ~from:path name)
+  |> List.filter_map (fun ({ name; _ } : Modules.included_module) ->
+      included_module st ~from:path name)
 
 let require_code implementation =
   let interface = interface_of implementation in
@@ -1348,10 +1361,9 @@ let scan_module st implementation =
   let decls = declarations st implementation in
   let included =
     List.concat_map
-      (fun path -> included_by path (declarations st path))
+      (fun path -> included_by st path (declarations st path))
       own_interface
-    @ included_by implementation decls
-    |> List.filter (fun included -> Option.is_some (interface_file st included))
+    @ included_by st implementation decls
   in
   let interfaces =
     own_interface @ List.filter_map (interface_file st) included
@@ -1360,10 +1372,10 @@ let scan_module st implementation =
   let applies_functors = List.exists Modules.applies_functor decls in
   ({ implementation; interfaces; applies_functors }, included)
 
-let modules_of_program path =
+let modules_of_program ~include_paths path =
   with_state
     {
-      include_paths = [];
+      include_paths;
       defines = [];
       verify = false;
       line_directives = false;
