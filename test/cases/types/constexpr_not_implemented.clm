@@ -7,9 +7,3 @@ constexpr int* NOWHERE = nullptr;
 constexpr int[2] PAIR = { 1, 2 };
 constexpr int CAST = (int)(Colour)1;
 constexpr auto INFERRED = 4;
-constexpr int LIMIT = 64;
-
-int main() {
-    int* limit = &LIMIT;
-    return *limit;
-}

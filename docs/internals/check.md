@@ -361,6 +361,8 @@ The evaluation is `Check.evaluate_constant`, which `Interface.read` is given, as
 
 A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array, a pointer or an enum, and `constexpr auto` are not implemented. An enum waits because its constant would be an `Enumerator`, which `Matching` compares with its enum and not by its value.
 
+Taking the address of a constant, `&LIMIT`, is not implemented either, as the constant is only a value. C23 allows it, so the error says that it is not implemented, and not the "cannot take the address of this expression" that an enumerator and a macro of a C header get, as in C. `no_address_of` in `expression.ml` tells them apart without a new constructor: a constant that Clam declares (`linkage = Native`) and that is not an `Enumerator` is a `constexpr` one.
+
 A module is compared with its module type by the type of each constant, and then by its value:
 
 ```c

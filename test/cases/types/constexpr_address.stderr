@@ -1,0 +1,8 @@
+error: taking the address of a `constexpr` constant is not implemented yet
+    ┌─ constexpr_address.clm:6:13
+  6 │      return &LIMIT; // not implemented yet: C23 gives a `constexpr` constant an address
+    │              ^^^^^ 
+error: cannot take the address of this expression
+    ┌─ constexpr_address.clm:10:13
+ 10 │      return &GREEN; // an error: an enumerator has no address
+    │              ^^^^^ has no address

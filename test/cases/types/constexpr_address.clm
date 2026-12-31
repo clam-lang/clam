@@ -1,0 +1,11 @@
+type Colour = enum { RED, GREEN };
+
+constexpr int LIMIT = 64;
+
+int* limit() {
+    return &LIMIT; // not implemented yet: C23 gives a `constexpr` constant an address
+}
+
+Colour* green() {
+    return &GREEN; // an error: an enumerator has no address
+}

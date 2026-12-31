@@ -255,6 +255,10 @@ let no_address span =
   Diagnostic.error span ~label:"has no address"
     "cannot take the address of this expression"
 
+let address_of_constexpr span =
+  Diagnostic.not_implemented span
+    "taking the address of a `constexpr` constant is"
+
 let address_of_bits span =
   Diagnostic.error span ~label:"bit-fields have no address"
     "cannot take the address of a bit-field"

@@ -22,7 +22,3 @@ error: `auto` at module level is not implemented yet
     ┌─ constexpr_not_implemented.clm:9:11
   9 │  constexpr auto INFERRED = 4;
     │            ^^^^ 
-error: cannot take the address of this expression
-    ┌─ constexpr_not_implemented.clm:13:19
- 13 │      int* limit = &LIMIT;
-    │                    ^^^^^ has no address
