@@ -253,3 +253,4 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 4. `lib/lsp/hover.mli`, `definition.mli`, `highlight.mli` and `references.mli` convert a request to a query of `lib/semantic` and its answer back. The queries are in [semantic.md](semantic.md).
 5. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text. `lib/line_diff/line_diff.mli` finds the lines that changed.
 6. `analyse` in `lib/driver/driver.mli` does the check.
+7. `lib/lsp/test/server_test.ml` talks to the server as an editor does: the diagnostics, changes in the editor and on disk, the URIs of files, formatting, and one case for each request about a name, with text before the names that UTF-16 counts differently from bytes. What the queries find is tested in `lib/semantic/test` ([semantic.md](semantic.md)).

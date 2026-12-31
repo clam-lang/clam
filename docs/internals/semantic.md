@@ -608,4 +608,4 @@ A summary of a local looks up its type in a map of all the locals of the file, w
 8. `lib/semantic/members.mli` goes between the name of a member and its body.
 9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
 10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-11. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files.
+11. `lib/semantic/test`: `name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at places in files, as an editor does, and print lines and columns (`places.ml`). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
