@@ -2,7 +2,7 @@ open Ast
 
 type subject =
   | Symbol of Symbol.t
-  | Module of Modules.t
+  | Module of { name : string; module_ : Modules.t }
   | Functor of Symbol.Application.functor_
   | Module_type of { name : string; declares : Modules.t }
 
@@ -14,10 +14,10 @@ let known : _ Modules.entry option -> _ = function
 
 let find_module (token : Token.t) names =
   Token.name token
-  |> Option.and_then (fun name -> Modules.find_module name names |> known)
-  |> Option.and_then (function
-    | Modules.Plain module_ -> Some module_
-    | Functor _ -> None)
+  |> Option.and_then (fun name ->
+      match Modules.find_module name names |> known with
+      | Some (Modules.Plain module_) -> Some (Module { name; module_ })
+      | Some (Functor _) | None -> None)
 
 let is_in node (token : Token.t) =
   span node
@@ -167,9 +167,11 @@ let module_type_at names (path : Cst.Node.t) =
   | Some (Mt_with node) -> Mt_with.path node |> Option.and_then of_path
   | Some (Mt_body _ | Mt_error _) | None -> None
 
-let subject_of_module : Modules.module_ -> subject = function
-  | Plain module_ -> Module module_
-  | Functor { functor_; _ } -> Functor functor_
+let subject_of_module (token : Token.t) : Modules.module_ -> subject option =
+  function
+  | Plain module_ ->
+      Token.name token |> Option.map (fun name -> Module { name; module_ })
+  | Functor { functor_; _ } -> Some (Functor functor_)
 
 (* Every name in a path but the last is a module, and in a module expression the
    last is one too. *)
@@ -185,7 +187,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   in
   match Modules.modules_along path names |> List.find_opt is_at_cursor with
   | Some (_, module_) when (not is_last) || is_of_module at.owner ->
-      Some (subject_of_module module_)
+      subject_of_module at.token module_
   | Some _ | None -> (
       match module_type_at names at.owner with
       | Some _ as module_type when is_last -> module_type
@@ -245,7 +247,6 @@ let in_module_declaration (analysis : Driver.analysis) at =
       Module_decl.name decl
       |> Option.and_then (fun name ->
           find_module name (names_at analysis at.token))
-      |> Option.map (fun module_ -> Module module_)
   | Some
       ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
       | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _

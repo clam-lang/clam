@@ -1314,6 +1314,53 @@ module type Outer {
     In; -> main.clm:38:17-38:19
     |}]
 
+let%expect_test "a module that a module type declares" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Any { type Key; }
+
+module type Has {
+    module inner : Any;
+    module both : { module deep : Any; };
+    inner::Key first();
+}
+
+module cell(elem : Has) {
+    module copy = elem::inner;
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "module inner";
+      place "main.clm" "inner : Any";
+      place "main.clm" "both";
+      place "main.clm" "deep";
+      place "main.clm" "inner::Key";
+      place "main.clm" "inner;";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    module inner -> module inner
+    inner : Any -> module inner
+    both -> module both
+    deep -> module deep
+    inner::Key -> module inner
+    inner; -> module elem::inner
+    module inner -> main.clm:4:12-4:17
+    inner : Any -> main.clm:4:12-4:17
+    both -> main.clm:5:12-5:16
+    deep -> main.clm:5:28-5:32
+    inner::Key -> main.clm:4:12-4:17
+    inner; -> main.clm:4:12-4:17
+    |}]
+
 let%expect_test "what a module that is declared further down has" =
   let files =
     [

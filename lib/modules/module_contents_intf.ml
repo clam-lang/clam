@@ -801,7 +801,9 @@ module type Reading = sig
       `module a = cell(int_ord);` it is [Module [ "a" ]]. *)
 
   val pp_name : Format.formatter -> t -> unit
-  (** Its file's name, or its own for one that is in a file, for people. *)
+  (** [pp_name ppf m] writes the name of [m] for people: that of its file, or
+      its own for one that is in a file. A module that a module type declares
+      has no name of its own, so it gets that of the file too. *)
 
   val header_files : t -> Symbol.Header_id.t list
   (** [header_files m] is the headers that [m] was made from if it is a module

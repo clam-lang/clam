@@ -61,7 +61,9 @@
 (** What a name stands for. *)
 type subject =
   | Symbol of Symbol.t
-  | Module of Modules.t
+  | Module of { name : string; module_ : Modules.t }
+      (** the `inner` of `module inner : Any;`, by the [name] that the program
+          has there: a module in a module type has no other *)
   | Functor of Symbol.Application.functor_
       (** where it is applied, or gets another name: the `cell` of `module b =
           coll::cell(int_ord);` *)
