@@ -100,5 +100,20 @@ let error values { at; use } =
       | Some (Variable _) -> Some (Errors.variable_in_constexpr at)
       | Some (Function _ | Constant _ | Expression _) | None -> None)
 
+let compare_use a b =
+  match (a, b) with
+  | Called a, Called b | Named a, Named b -> Symbol.compare a b
+  | Called _, Named _ -> -1
+  | Named _, Called _ -> 1
+
+(* By the place first, so that the errors come in the order of the body. *)
+let compare_found a b =
+  match Source.Offset.compare a.at.start b.at.start with
+  | 0 -> (
+      match Source.Offset.compare a.at.stop b.at.stop with
+      | 0 -> compare_use a.use b.use
+      | order -> order)
+  | order -> order
+
 let errors values ({ body; _ } : fn) =
-  stmts body |> List.sort_uniq compare |> List.filter_map (error values)
+  stmts body |> List.sort_uniq compare_found |> List.filter_map (error values)

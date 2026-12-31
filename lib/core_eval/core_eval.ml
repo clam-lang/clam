@@ -365,10 +365,25 @@ let address run frame place =
    as not equal if they point to different objects. *)
 type order = Ordered of int | Unequal
 
+(* Whether [a] and [b] are one function: one symbol of Clam, or one name of C
+   given the same way. *)
+let same_function (a : Core.global) (b : Core.global) =
+  match (a, b) with
+  | Native a, Native b -> Symbol.equal a b
+  | C_symbol a, C_symbol b
+  | Header_function { name = a; _ }, Header_function { name = b; _ }
+  | Header_variable { name = a; _ }, Header_variable { name = b; _ }
+  | Header_macro a, Header_macro b ->
+      String.equal a b
+  | ( ( Native _ | C_symbol _ | Header_function _ | Header_variable _
+      | Header_macro _ ),
+      _ ) ->
+      false
+
 let pointer_order a b =
   match (a, b) with
   | Null, Null -> Ordered 0
-  | Function f, Function g -> if f = g then Ordered 0 else Unequal
+  | Function f, Function g -> if same_function f g then Ordered 0 else Unequal
   | ( Pointer { target = Local x; path = p; _ },
       Pointer { target = Local y; path = q; _ } )
     when x = y -> (
