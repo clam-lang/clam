@@ -8,11 +8,11 @@ It serves one editor over standard input and output, in the Language Server Prot
 editor                         clam-lsp: the main domain      the domain of the checks
 -----------------------------  -----------------------------  ------------------------
 a file is opened or changed -> the files are stale
-                               a round checks each open  -->  Driver.analyse
+                               a sweep checks each open  -->  Driver.analyse
                                file, the edited one first
                             <- the diagnostics of each   <--
                                keep what each check found
-hover, or go to, at a place -> wait until the round has
+hover, or go to, at a place -> wait until the sweep has
                                caught up with the changes
                                before it
                                what is the name there?   -->  Cursor
@@ -68,23 +68,23 @@ Any open file can include the one that changed. Nothing of the Clam is kept from
 
 ### Changes that come during a check are checked together
 
-A change only makes the files stale and starts a new revision. A fiber checks them in rounds (`Background`). A round that a newer change overtakes stops after the file it is checking, and sends nothing more. The next round checks the newest text:
+A change only makes the files stale and starts a new revision. A fiber checks them in sweeps (`Background`): a sweep checks each open file, one after the other. A sweep that a newer change overtakes stops after the file it is checking, and sends nothing more. The next sweep checks the newest text:
 
 ```
 messages   open a.clm    change a.clm   change a.clm     hover a.clm
 revision   1             2              3                (waits)
-rounds     [check 1 ..........]x  [check 3 ...........]  answered
+sweeps     [check 1 ..........]x  [check 3 ...........]  answered
 ```
 
-Twenty changes 20 ms apart, in a file of 22,000 lines that takes about 200 ms to check, give one round of the last text. The hover after them is answered about 200 ms after the last change. When each change was checked before the next message was read, it took 3.4 to 3.8 s.
+Twenty changes 20 ms apart, in a file of 22,000 lines that takes about 200 ms to check, give one sweep of the last text. The hover after them is answered about 200 ms after the last change. When each change was checked before the next message was read, it took 3.4 to 3.8 s.
 
 The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the index of libclang, and the lazy directories of `cc`.
 
 ### A request waits only for its own file
 
-A request about a file waits until a round that started after the request came has checked that file (`answer` in `server.ml`). Changes to other files don't hold it up. A file that a request waits for is checked first in each round (`Check_order`), so the wait is at most the file being checked plus this one.
+A request about a file waits until a sweep that started after the request came has checked that file (`answer` in `server.ml`). Changes to other files don't hold it up. A file that a request waits for is checked first in each sweep (`Check_order`), so the wait is at most the file being checked plus this one.
 
-In a file of 22,000 lines, typed in every 50 ms, each round is overtaken while it checks that file. A hover on a small file, asked during the typing, was answered only after the typing stopped: about 2.8 s later in that test. Now it's answered in about 0.3 s.
+In a file of 22,000 lines, typed in every 50 ms, each sweep is overtaken while it checks that file. A hover on a small file, asked during the typing, was answered only after the typing stopped: about 2.8 s later in that test. Now it's answered in about 0.3 s.
 
 The diagnostics of a file are sent before the requests that wait for it are answered. A request about a file that is not open is answered at once, by `linol`.
 
@@ -289,8 +289,8 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 
 ## Where to look
 
-1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` makes the files stale, `check` is a round, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a round.
-2. `lib/lsp/background.mli`: the rounds, and the domain they run on.
+1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` makes the files stale, `check` is a sweep, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a sweep.
+2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found.
 4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
 5. `lib/lsp/definition.mli` and `lib/lsp/hover.mli` make the answers.
