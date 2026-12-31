@@ -43,7 +43,7 @@ module Meaning = struct
     | Another_name of string  (** of a module beside it *)
     | Functor_is of {
         identity : identity;
-        parameter : string;
+        parameters : string list;
         body : declaration list;
         sees : value Names.t;
       }
@@ -81,6 +81,11 @@ module Meaning = struct
     in
     { identity; members = Names.mapi member members }
 
+  (* [module_] with only what `common::Any` declares. *)
+  let as_any ({ members; _ } as module_) =
+    let is_declared name _ = String.equal name "Key" in
+    { module_ with members = Names.filter is_declared members }
+
   (* What [body] declares. Its structs and functors are in [types_in], and its
      modules in [modules_in]. *)
   let rec declared ~types_in ~modules_in ~sees body =
@@ -98,46 +103,54 @@ module Meaning = struct
           with_ name (Type_is (Pointer (type_at sees path)))
       | Type { name; is = Struct_with_pointer_to _ } ->
           with_ name (Type_is (Struct (inside types_in name)))
-      | Functor { name; parameters = [ { name = parameter; _ } ]; body } ->
+      | Functor { name; parameters; body } ->
           let identity = inside types_in name in
-          with_ name (Functor_is { identity; parameter; body; sees })
+          let parameters =
+            List.map (fun ({ name; _ } : parameter) -> name) parameters
+          in
+          with_ name (Functor_is { identity; parameters; body; sees })
       | Module { name; is = At [ other ] } when Names.mem other members ->
           with_ name (Another_name other)
       | Module { name; is = At path } -> module_ name (module_at sees path)
-      | Module { name; is = Applied { functor_; arguments = [ argument ] } } ->
-          applied (find sees functor_) (module_at sees argument)
+      | Module { name; is = Applied { functor_; arguments } } ->
+          applied (find sees functor_)
+            (List.map (module_at sees) arguments)
             ~ocaml:(inside modules_in name).ocaml
           |> module_ name
+      | Module_with_key { name; is } ->
+          module_ name (as_any (module_at sees is))
       | Written { name; body; module_type = _ } ->
           let modules_in = inside modules_in name in
           declared ~types_in:(inside types_in name) ~modules_in ~sees body
           |> module_ name
       | Go _ | Converts _ -> (sees, members)
-      | Functor _ | Module _ | Module_type _ | Module_with_type _ | Function _
-      | Using _ ->
+      | Module_type _ | Module_with_type _ | Function _ | Using _ ->
           failwith "a declaration that no program here has"
     in
     let _, members = List.fold ~init:(sees, Names.empty) add body in
     { identity = modules_in; members }
 
   (* [ocaml] is the path of what is made. *)
-  and applied functor_ argument ~ocaml =
+  and applied functor_ arguments ~ocaml =
     match functor_ with
-    | Functor_is { identity; parameter; body; sees } ->
+    | Functor_is { identity; parameters; body; sees } ->
+        let applied which =
+          List.map (fun { identity; _ } -> which identity) arguments
+          |> String.concat ", "
+          |> Format.asprintf "%s(%s)" (which identity)
+        in
         let application =
           {
-            clam = Format.asprintf "%s(%s)" identity.clam argument.identity.clam;
-            ocaml =
-              Format.asprintf "%s(%s)" identity.ocaml argument.identity.ocaml;
+            clam = applied (fun { clam; _ } -> clam);
+            ocaml = applied (fun { ocaml; _ } -> ocaml);
           }
         in
-        (* The parameter has what `common::Any` declares. *)
-        let members =
-          Names.filter (fun name _ -> String.equal name "Key") argument.members
+        let add sees parameter argument =
+          Names.add parameter (Module_is (as_any argument)) sees
         in
         declared body ~types_in:application
           ~modules_in:{ application with ocaml }
-          ~sees:(Names.add parameter (Module_is { argument with members }) sees)
+          ~sees:(List.fold_left2 add sees parameters arguments)
     | Type_is _ | Module_is _ | Another_name _ -> failwith "no functor"
 
   let file name members =
@@ -180,20 +193,33 @@ let rec paths kind (names : Meaning.value Names.t) =
       | Of_functor, (Another_name _ | Type_is _) ->
           [])
 
-(* The body of a functor with the [parameter]. [prefix] is for the names in it,
+let name_of_module = function
+  | Module { name; _ } | Module_with_key { name; _ } | Written { name; _ } ->
+      Some name
+  | Module_type _ | Module_with_type _ | Functor _ | Type _ | Go _ | Converts _
+  | Function _ | Using _ ->
+      None
+
+(* An application of one of the functors in [sees] to some of [modules]. *)
+let application random ~sees ~modules =
+  let functor_ = one_of random (paths Of_functor sees) in
+  let argument _ = one_of random modules in
+  match Meaning.find sees functor_ with
+  | Functor_is { parameters; _ } ->
+      Applied { functor_; arguments = List.map argument parameters }
+  | Type_is _ | Module_is _ | Another_name _ -> failwith "no functor"
+
+(* The body of a functor with the [parameters]. [prefix] is for the names in it,
    which differ from those around it. *)
-let rec body random ~sees ~parameter ~prefix ~depth =
+let rec body random ~sees ~parameters ~prefix ~depth =
+  let parameter = one_of random parameters in
   let key = [ parameter; "Key" ] in
   let item (sees, items) i =
     let name = Format.asprintf "%s%d" prefix i in
-    let made =
-      List.filter_map
-        (function
-          | Module { name; _ } | Written { name; _ } -> Some name | _ -> None)
-        items
-    in
+    let made = List.filter_map name_of_module items in
+    let modules = paths Of_module sees in
     let declaration =
-      match below random 10 with
+      match below random 12 with
       | 0 ->
           let is = Pointer_to key in
           Written
@@ -201,21 +227,21 @@ let rec body random ~sees ~parameter ~prefix ~depth =
               name;
               module_type = None;
               body =
-                [ Type { name = "Key"; is }; Type { name = "T"; is }; Go [] ];
+                [
+                  Type { name = "Key"; is };
+                  Type { name = "T"; is };
+                  Go
+                    (List.init (below random 3) (fun _ -> one_of random modules));
+                ];
             }
       | 1 when made <> [] -> Module { name; is = At [ one_of random made ] }
       | 2 -> Module { name; is = At [ parameter ] }
-      | (3 | 4) when depth < 2 ->
-          let parameter = Format.asprintf "e%s" name in
-          functor_ random ~sees ~name ~parameter ~depth:(depth + 1)
+      | (3 | 4) when depth < 2 -> functor_ random ~sees ~name ~depth:(depth + 1)
+      | 5 -> Module_with_key { name; is = one_of random modules }
       | _ -> (
           match paths Of_functor sees with
           | [] -> Module { name; is = At [ parameter ] }
-          | functors ->
-              let functor_ = one_of random functors in
-              let argument = one_of random (paths Of_module sees) in
-              Module
-                { name; is = Applied { functor_; arguments = [ argument ] } })
+          | _ :: _ -> Module { name; is = application random ~sees ~modules })
     in
     let { Meaning.members; _ } =
       (* What is made of these names is only asked for its paths. *)
@@ -232,19 +258,21 @@ let rec body random ~sees ~parameter ~prefix ~depth =
   in
   List.rev items
 
-and functor_ random ~sees ~name ~parameter ~depth =
+and functor_ random ~sees ~name ~depth =
   let argument = Names.find "x" sees in
+  let parameters =
+    let first = "e" ^ name in
+    if happens random ~percent:30 then [ first; "o" ^ name ] else [ first ]
+  in
   let modules =
-    body random ~depth ~parameter ~prefix:(name ^ "m")
-      ~sees:(Names.add parameter argument sees)
+    body random ~depth ~parameters ~prefix:(name ^ "m")
+      ~sees:
+        (List.fold ~init:sees
+           (fun sees parameter -> Names.add parameter argument sees)
+           parameters)
   in
-  let made =
-    List.filter_map
-      (function
-        | Module { name; _ } | Written { name; _ } -> Some name | _ -> None)
-      modules
-  in
-  let key : path = [ parameter; "Key" ] in
+  let made = List.filter_map name_of_module modules in
+  let key : path = [ one_of random parameters; "Key" ] in
   let of_one name =
     match made with
     | [] -> Pointer_to key
@@ -253,7 +281,7 @@ and functor_ random ~sees ~name ~parameter ~depth =
   Functor
     {
       name;
-      parameters = [ elem parameter ];
+      parameters = List.map elem parameters;
       body =
         modules
         @ [
@@ -274,9 +302,10 @@ and functor_ random ~sees ~name ~parameter ~depth =
           ];
     }
 
-(* Two types for a conversion, and what has to come of it. Each outcome that the
-   program has is as likely. *)
-let conversion random sees =
+type conversion = { from : path; into : path; outcome : expected }
+
+(* Every two types `T` in [sees], and what has to come of a conversion. *)
+let conversions sees =
   let types =
     paths Of_module sees
     |> List.filter (fun path ->
@@ -299,17 +328,20 @@ let conversion random sees =
     | true, false -> Accepted_unlike_ocaml
     | false, true -> failwith "one type in OCaml, and two in Clam"
   in
-  let pairs =
-    List.concat_map
-      (fun from ->
-        List.filter_map
-          (fun into ->
-            if from = into then None else Some (from, into, outcome from into))
-          types)
-      types
-  in
+  List.concat_map
+    (fun from ->
+      List.filter_map
+        (fun into ->
+          if from = into then None
+          else Some { from; into; outcome = outcome from into })
+        types)
+    types
+
+(* Each outcome that the program has is as likely. *)
+let one_conversion random sees =
+  let pairs = conversions sees in
   let with_ expected =
-    List.filter (fun (_, _, outcome) -> outcome = expected) pairs
+    List.filter (fun { outcome; _ } -> outcome = expected) pairs
   in
   let ones =
     List.map with_ [ Accepted; Error "mismatched types"; Accepted_unlike_ocaml ]
@@ -319,7 +351,15 @@ let conversion random sees =
   | [] -> None
   | _ :: _ -> Some (one_of random (one_of random ones))
 
-let make random =
+type functors_and_modules = {
+  lib : declaration list;
+  main : declaration list;
+  sees : Meaning.value Names.t;
+      (** what the end of [main] sees, with [lib] and the modules that all
+          programs have *)
+}
+
+let functors_and_modules random =
   let add (sees, declarations) declaration =
     let { Meaning.members; _ } =
       in_file "lib" ~sees:Meaning.shared
@@ -330,8 +370,7 @@ let make random =
   in
   let functors random (sees, declarations) i =
     let name = Format.asprintf "f%d" i in
-    functor_ random ~sees ~name ~parameter:(Format.asprintf "e%d" i) ~depth:0
-    |> add (sees, declarations)
+    functor_ random ~sees ~name ~depth:0 |> add (sees, declarations)
   in
   let _, lib =
     List.fold ~init:(Meaning.shared, []) (functors random)
@@ -344,21 +383,18 @@ let make random =
       Meaning.shared
   in
   let apply (sees, main) i =
-    let functor_ = one_of random (paths Of_functor sees) in
-    let argument =
-      let made =
-        List.concat_map
-          (fun (path : path) ->
-            match path with "lib" :: _ -> [] | _ -> [ path ])
+    let modules =
+      if happens random ~percent:60 then [ [ "x" ] ]
+      else
+        List.filter
+          (function "lib" :: _ -> false | _ -> true)
           (paths Of_module sees)
-      in
-      if happens random ~percent:60 then [ "x" ] else one_of random made
     in
     let declaration =
       Module
         {
           name = Format.asprintf "a%d" i;
-          is = Applied { functor_; arguments = [ argument ] };
+          is = application random ~sees ~modules;
         }
     in
     let main = main @ [ declaration ] in
@@ -368,26 +404,91 @@ let make random =
   let sees, main =
     List.fold ~init:(shared, []) apply (List.init (2 + below random 4) Fun.id)
   in
-  let made =
-    paths Of_module sees
-    |> List.filter (function
-      | ("x" | "y" | "z" | "lib") :: _ -> false
-      | _ -> true)
-  in
-  let conversion = conversion random sees in
+  { lib; main; sees }
+
+(* The modules in what [main] makes. *)
+let made { sees; _ } =
+  paths Of_module sees
+  |> List.filter (function
+    | ("x" | "y" | "z" | "lib") :: _ -> false
+    | _ -> true)
+
+let file_of_functors lib = { name = "lib"; interface = None; body = lib }
+
+let converts i { from; into; outcome = _ } =
+  Converts { name = Format.asprintf "convert%d" i; from; into }
+
+let make random =
+  let ({ lib; main; sees } as made_of) = functors_and_modules random in
+  let conversion = one_conversion random sees in
   {
-    files = [ { name = "lib"; interface = None; body = lib } ];
-    main =
-      main
-      @ (Option.to_list conversion
-        |> List.map (fun (from, into, _) ->
-            Converts { name = "convert"; from; into }));
-    calls = List.init 5 (fun _ -> one_of random made);
+    files = [ file_of_functors lib ];
+    main = main @ List.mapi converts (Option.to_list conversion);
+    calls = List.init 5 (fun _ -> one_of random (made made_of));
     expected =
-      Option.fold conversion ~none:Accepted ~some:(fun (_, _, expected) ->
-          expected);
+      Option.fold conversion ~none:Accepted ~some:(fun { outcome; _ } ->
+          outcome);
   }
+
+(* Which variables and functions does each module use? Each `go` counts its calls
+   and calls those of others, so what it gives depends on all that were called
+   before. *)
+let make_calls random =
+  let ({ lib; main; _ } as made_of) = functors_and_modules random in
+  let modules = made made_of in
+  {
+    files = [ file_of_functors lib ];
+    main;
+    calls =
+      List.init 20 (fun _ -> one_of random modules) @ shuffled random modules;
+    expected = Accepted;
+  }
+
+(* All conversions of a program at once: those that are right in one, which has
+   no error, and those that are wrong in another, which has one for each. So the
+   compiler says "one type" exactly where [Meaning] does, and that is the same in
+   both directions and through a third type. *)
+let check_every_two_types ~count =
+  let is_right { outcome; _ } =
+    match outcome with
+    | Accepted | Accepted_unlike_ocaml -> true
+    | Error _ -> false
+    | As_ocaml_says -> failwith "[conversions] knows each"
+  in
+  let check (right, wrong) seed =
+    let { lib; main; sees } =
+      functors_and_modules (Random.State.make [| seed |])
+    in
+    let errors_of conversions =
+      check_by_clam
+        {
+          files = [ file_of_functors lib ];
+          main = main @ List.mapi converts conversions;
+          calls = [];
+          expected = As_ocaml_says;
+        }
+    in
+    let rights, wrongs = List.partition is_right (conversions sees) in
+    let is_as_expected =
+      List.is_empty (errors_of rights)
+      && List.equal String.equal (errors_of wrongs)
+           (List.map (fun _ -> "mismatched types") wrongs)
+    in
+    if not is_as_expected then
+      Format.printf "seed %d: not as [Meaning] says@." seed;
+    (right + List.length rights, wrong + List.length wrongs)
+  in
+  let right, wrong = List.fold ~init:(0, 0) check (List.init count Fun.id) in
+  Format.printf "%d right, %d wrong" right wrong
 
 let%expect_test "a module of a functor's body as an argument" =
   compare_with_ocaml ~count:60 make;
   [%expect {| 33 accepted, 27 rejected |}]
+
+let%expect_test "which variables the modules of a functor's body use" =
+  compare_with_ocaml ~count:40 make_calls;
+  [%expect {| 40 accepted, 0 rejected |}]
+
+let%expect_test "every two types of modules in functors' bodies" =
+  check_every_two_types ~count:40;
+  [%expect {| 390 right, 3676 wrong |}]

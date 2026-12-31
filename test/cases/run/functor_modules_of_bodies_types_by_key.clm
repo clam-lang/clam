@@ -1,0 +1,136 @@
+// Modules of bodies with keys of two sizes: each struct has the key of its own argument,
+// also in a functor in a functor whose parameter hides the one around it.
+module stdio = #include "<stdio.h>";
+
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    int compare(Key* a, Key* b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key smallest; elem::Key largest; };
+    Set make(elem::Key a, elem::Key b) {
+        return elem::compare(&a, &b) < 0 ? (Set){ a, b } : (Set){ b, a };
+    }
+}
+
+module ints {
+    type Key = int;
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module longs {
+    type Key = long;
+    int compare(Key* a, Key* b) { return *a < *b ? -1 : 1; }
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module map_too(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module twice(elem : Ord) {
+    module d1 = reversed(elem);
+    module d2 = reversed(elem);
+    module again = d1;
+    module sealed : Ord<Key = elem::Key> = d1;
+    module k1 = sorted(d1);
+    module k2 = sorted(d2);
+    module k3 = sorted(again);
+    module k4 = sorted(sealed);
+    module k5 = sorted(d1);
+}
+
+module pair(x : Ord, y : Ord) {
+    module down = reversed(x);
+    module keys = sorted(down);
+}
+
+module outer(elem : Ord) {
+    module down = reversed(elem);
+    module mid {
+        module low = reversed(elem);
+    }
+    module by_mid = sorted(mid::low);
+    module inner(elem : Ord) {
+        module keys = sorted(down);
+        module mine = reversed(elem);
+        module own = sorted(mine);
+    }
+}
+
+module a = map(ints);
+module b = map(ints);
+module c = map(longs);
+module d = map_too(ints);
+module t = twice(ints);
+module u = twice(ints);
+module p = pair(ints, longs);
+module q = pair(ints, ints);
+module r = pair(ints, longs);
+module oi = outer(ints);
+module ol = outer(longs);
+module oi2 = outer(ints);
+module ii = oi::inner(ints);
+module li = ol::inner(ints);
+module il = oi::inner(longs);
+module i2 = oi2::inner(ints);
+
+int main() {
+    auto x = a::keys::make(1, 2);
+    b::keys::Set y = x;
+    auto z = c::keys::make(5000000000, 7000000000);
+    auto w = d::keys::make(3, 4);
+    auto k1 = t::k1::make(5, 6);
+    t::k3::Set k3 = k1;
+    auto k4 = t::k4::make(7, 8);
+    auto p1 = p::keys::make(9, 10);
+    auto i1 = ii::keys::make(11, 12);
+    il::keys::Set i2 = i1;
+    auto l1 = li::keys::make(13000000000, 14000000000);
+    auto o1 = il::own::make(15000000000, 16000000000);
+    auto o2 = li::own::make(17, 18);
+    auto m1 = ol::by_mid::make(19000000000, 20000000000);
+    stdio::printf(
+        c"%d %d %ld %ld %d %d\n",
+        y.smallest,
+        y.largest,
+        z.smallest,
+        z.largest,
+        w.smallest,
+        w.largest
+    );
+    stdio::printf(
+        c"%d %d %d %d %d %d\n",
+        k3.smallest,
+        k3.largest,
+        k4.smallest,
+        k4.largest,
+        p1.smallest,
+        p1.largest
+    );
+    stdio::printf(
+        c"%d %d %ld %ld %ld %ld %d %d %ld %ld\n",
+        i2.smallest,
+        i2.largest,
+        l1.smallest,
+        l1.largest,
+        o1.smallest,
+        o1.largest,
+        o2.smallest,
+        o2.largest,
+        m1.smallest,
+        m1.largest
+    );
+    return 0;
+}

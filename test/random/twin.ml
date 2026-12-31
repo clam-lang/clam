@@ -25,6 +25,7 @@ type declaration =
   | Module_type of { name : string; declares : specification list }
   | Module of { name : string; is : module_ }
   | Module_with_type of { name : string; module_type : path; is : module_ }
+  | Module_with_key of { name : string; is : path }
   | Functor of {
       name : string;
       parameters : parameter list;
@@ -119,6 +120,7 @@ module Unique = struct
     | Module_type { name; _ }
     | Module { name; _ }
     | Module_with_type { name; _ }
+    | Module_with_key { name; _ }
     | Functor { name; _ }
     | Written { name; _ }
     | Type { name; _ }
@@ -141,6 +143,8 @@ module Unique = struct
             module_type = path t module_type;
             is = module_ t is;
           }
+    | Module_with_key { name = of_; is } ->
+        Module_with_key { name = named of_; is = path t is }
     | Functor { name = of_; parameters = takes; body } ->
         Functor
           {
@@ -259,6 +263,11 @@ module Clam = struct
     | Module { name; is } -> [ format "module %s = %s;" name (module_ is) ]
     | Module_with_type { name; module_type; is } ->
         [ format "module %s : %s = %s;" name (path module_type) (module_ is) ]
+    | Module_with_key { name; is } ->
+        [
+          format "module %s : common::Any<Key = %s::Key> = %s;" name (path is)
+            (path is);
+        ]
     | Functor { name; parameters = takes; body } ->
         block
           (format "module %s(%s) {" name (parameters takes))
@@ -420,6 +429,11 @@ module Ocaml = struct
           format "module %s : %s = %s" (path [ name ]) (path module_type)
             (module_ is);
         ]
+    | Module_with_key { name; is } ->
+        [
+          format "module %s : Common.Any with type key = %s.key = %s"
+            (path [ name ]) (path is) (path is);
+        ]
     | Functor { name; parameters = takes; body } ->
         block
           (format "module %s %s = struct" (path [ name ]) (parameters takes))
@@ -553,7 +567,7 @@ let run_ocaml programs =
 let has_code =
   List.exists (function
     | Go _ | Converts _ | Function _ | Written _ | Module _ | Module_with_type _
-      ->
+    | Module_with_key _ ->
         true
     | Module_type _ | Functor _ | Type _ | Using _ -> false)
 
@@ -577,12 +591,33 @@ let without_conversions { name; program } =
     List.filter
       (function
         | Converts _ -> false
-        | Module_type _ | Module _ | Module_with_type _ | Functor _ | Written _
-        | Type _ | Go _ | Function _ | Using _ ->
+        | Module_type _ | Module _ | Module_with_type _ | Module_with_key _
+        | Functor _ | Written _ | Type _ | Go _ | Function _ | Using _ ->
             true)
       program.main
   in
   { name = name ^ "_without"; program = { program with main } }
+
+let write_shared () =
+  Clam.shared
+  |> List.iter (fun (name, all) ->
+      Checked.write (name ^ ".clm") (Clam.text all))
+
+(* What Clam says of [program], whose files it writes. *)
+let check_named program =
+  let files = Clam.files program in
+  List.iter (fun (name, text) -> Checked.write name text) files;
+  List.map (fun (name, _) -> name) files
+  |> List.filter (String.ends_with ~suffix:".clm")
+  |> Checked.check
+
+let check_by_clam program =
+  Checked.in_new_directory (fun () ->
+      write_shared ();
+      match check_named { name = "main"; program } with
+      | Accepted -> []
+      | Rejected { messages; report = _ } -> messages
+      | Raised message -> failwith message)
 
 let compare_with_ocaml ~count make =
   let programs =
@@ -591,19 +626,10 @@ let compare_with_ocaml ~count make =
         |> Unique.program (format "p%d" seed))
   in
   Checked.in_new_directory (fun () ->
-      let write (name, text) = Checked.write name text in
-      Clam.shared
-      |> List.iter (fun (name, all) -> write (name ^ ".clm", Clam.text all));
-      let check program =
-        let files = Clam.files program in
-        List.iter write files;
-        let modules =
-          List.map (fun (name, _) -> name) files
-          |> List.filter (String.ends_with ~suffix:".clm")
-        in
-        (program, Checked.check modules)
+      write_shared ();
+      let checked =
+        List.map (fun program -> (program, check_named program)) programs
       in
-      let checked = List.map check programs in
       let accepted =
         List.filter_map
           (function

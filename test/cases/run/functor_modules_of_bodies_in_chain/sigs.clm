@@ -1,0 +1,19 @@
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+    int count();
+}
+
+module type Sorted {
+    type Key;
+    type Set;
+    int order(Key* a, Key* b);
+    int seen();
+}
+
+module type Map {
+    type Key;
+    module down : Ord<Key = Key>;
+    module keys : Sorted<Key = Key>;
+    int total();
+}

@@ -1,0 +1,70 @@
+// Each functor gives a module of its body to the next, three deep, with the functors
+// only declared here. Every application counts in variables of its own.
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module lib = #include "lib";
+
+module ints {
+    type Key = int;
+    int compared = 0;
+    int compare(Key* a, Key* b) {
+        compared += 1;
+        return *a - *b;
+    }
+    int count() { return compared; }
+}
+
+module a = lib::map(ints);
+module b = lib::map(ints);
+module x = lib::deep(ints);
+module y = lib::deep(ints);
+
+module local(elem : sigs::Ord) {
+    module m = lib::map(elem);
+    module n = lib::map(m::down);
+    module o = lib::deep(n::down);
+    int total() { return m::total() + n::total() + o::total(); }
+}
+
+module l1 = local(ints);
+module l2 = local(ints);
+
+int main() {
+    int one = 1;
+    int two = 2;
+    auto r1 = a::keys::order(&one, &two);
+    auto r2 = a::keys::order(&one, &two);
+    auto r3 = b::keys::order(&one, &two);
+    stdio::printf(
+        c"%d %d %d | %d %d | %d %d | %d\n",
+        r1,
+        r2,
+        r3,
+        a::total(),
+        b::total(),
+        a::down::count(),
+        b::down::count(),
+        ints::count()
+    );
+    auto r4 = x::keys::order(&one, &two);
+    stdio::printf(
+        c"%d | %d %d | %d %d | %d\n",
+        r4,
+        x::total(),
+        y::total(),
+        x::down::count(),
+        y::down::count(),
+        ints::count()
+    );
+    auto r5 = l1::o::keys::order(&one, &two);
+    auto r6 = l1::n::keys::order(&one, &two);
+    stdio::printf(
+        c"%d %d | %d %d | %d\n",
+        r5,
+        r6,
+        l1::total(),
+        l2::total(),
+        ints::count()
+    );
+    return 0;
+}

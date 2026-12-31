@@ -1,0 +1,17 @@
+module coll = #include "coll";
+
+module ints {
+    type Key = int;
+    int compare(Key* a, Key* b) { return *a - *b; }
+    int count() { return 0; }
+}
+
+module tens {
+    type Key = int;
+    int compare(Key* a, Key* b) { return (*a - *b) * 10; }
+    int count() { return 0; }
+}
+
+module a = coll::map(ints);
+module b = coll::map(ints);
+module c = coll::map(tens);

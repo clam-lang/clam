@@ -1,0 +1,60 @@
+// `helped_a` and `helped_d` make one type, and call the `compare` of two modules.
+module stdio = #include "<stdio.h>";
+
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    int calls = 0;
+    int compare(Key* a, Key* b) {
+        calls += 1;
+        return elem::compare(b, a);
+    }
+    module helper {
+        type Key = elem::Key;
+        int compare(Key* a, Key* b) {
+            calls += 100;
+            return elem::compare(a, b);
+        }
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? smallest; };
+    bool is_before(elem::Key* a, elem::Key* b) {
+        return elem::compare(a, b) < 0;
+    }
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module ints {
+    type Key = int;
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module a = map(ints);
+module d = reversed(ints);
+
+module by_a = sorted(a::down);
+module by_d = sorted(d);
+module helped_a = sorted(a::down::helper);
+module helped_d = sorted(d::helper);
+
+helped_a::Set helpers_are_one(helped_d::Set set) { return set; }
+
+int main() {
+    int one = 1;
+    int two = 2;
+    helped_a::is_before(&one, &two);
+    helped_d::is_before(&one, &two);
+    helped_d::is_before(&one, &two);
+    stdio::printf(c"%d %d\n", a::down::calls, d::calls);
+    return 0;
+}

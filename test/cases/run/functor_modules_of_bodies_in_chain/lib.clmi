@@ -1,0 +1,6 @@
+module sigs = #include "sigs";
+
+module reversed(elem : sigs::Ord) : sigs::Ord<Key = elem::Key>;
+module sorted(elem : sigs::Ord) : sigs::Sorted<Key = elem::Key>;
+module map(elem : sigs::Ord) : sigs::Map<Key = elem::Key>;
+module deep(elem : sigs::Ord) : sigs::Map<Key = elem::Key>;

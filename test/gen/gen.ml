@@ -1,4 +1,9 @@
-let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
+(* Whether the case expects something here. An empty file would say the same as none,
+   so it is an error. *)
+let is_expected path =
+  Sys.file_exists path
+  && ((Unix.stat path).st_size > 0
+     || failwith (path ^ " is empty: remove it, or the case expects nothing"))
 
 (* [input] is the file given to clamc or clam, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
@@ -12,7 +17,7 @@ let rule ~command ~id ~base ~input ~deps =
     | Parse | Resolve | Check | Run -> ".stdout"
   in
   let pp_keep ppf (expected, ext) =
-    if nonempty (Format.asprintf "%s%s" base expected) then
+    if is_expected (Format.asprintf "%s%s" base expected) then
       Format.fprintf ppf " %s" ext
   in
   Format.printf

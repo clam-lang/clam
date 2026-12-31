@@ -1,0 +1,87 @@
+// Which `n` each module counts in, when bodies give their modules to functors in them, in
+// a parameter and beside them. OCaml prints the same.
+module stdio = #include "<stdio.h>";
+
+module type S {
+    int get();
+    void bump();
+}
+
+module type Wraps { module wrap(elem : S) : S; }
+
+module base {
+    int n = 1;
+    int get() { return n; }
+    void bump() { n += 1; }
+}
+
+module wrap(elem : S) {
+    int n = 0;
+    int get() { return n * 10 + elem::get(); }
+    void bump() { n += 1; }
+}
+
+module join(left : S, right : S) {
+    int get() { return left::get() * 1000 + right::get(); }
+    void bump() { left::bump(); }
+}
+
+module tools {
+    module wrap(elem : S) {
+        int n = 0;
+        int get() { return n * 100 + elem::get(); }
+        void bump() { n += 1; }
+    }
+}
+
+module outer(w : Wraps, elem : S) {
+    module down = wrap(elem);
+    module by_tools = w::wrap(down);
+    module inner(x : S) {
+        module both = join(down, x);
+        module mine = wrap(x);
+        module deep = join(mine, down);
+        module tooled = w::wrap(mine);
+        module pair = join(tooled, by_tools);
+    }
+}
+
+module a = outer(tools, base);
+module b = outer(tools, base);
+module ai = a::inner(base);
+module bi = b::inner(base);
+module ai2 = a::inner(base);
+
+void show() {
+    stdio::printf(
+        c"%d %d %d | %d %d %d | %d %d %d | %d %d %d\n",
+        ai::both::get(),
+        bi::both::get(),
+        ai2::both::get(),
+        ai::deep::get(),
+        bi::deep::get(),
+        ai2::deep::get(),
+        ai::pair::get(),
+        bi::pair::get(),
+        ai2::pair::get(),
+        a::by_tools::get(),
+        b::by_tools::get(),
+        a::down::get()
+    );
+}
+
+int main() {
+    show();
+    a::down::bump();
+    show();
+    ai::mine::bump();
+    show();
+    ai::both::bump();
+    bi::deep::bump();
+    show();
+    ai2::tooled::bump();
+    b::by_tools::bump();
+    ai::pair::bump();
+    show();
+    return 0;
+}

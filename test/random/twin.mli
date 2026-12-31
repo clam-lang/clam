@@ -53,6 +53,8 @@ type declaration =
   | Module of { name : string; is : module_ }
   | Module_with_type of { name : string; module_type : path; is : module_ }
       (** `module a : S = b;` *)
+  | Module_with_key of { name : string; is : path }
+      (** `module a : common::Any<Key = b::Key> = b;` *)
   | Functor of {
       name : string;
       parameters : parameter list;
@@ -104,6 +106,10 @@ type program = {
       (** The modules of [main] whose `go` is called and printed, in order. *)
   expected : expected;
 }
+
+val check_by_clam : program -> string list
+(** [check_by_clam program] is the message of each error that Clam has for
+    [program], in the order of the source. It raises if the compiler does. *)
 
 val compare_with_ocaml : count:int -> (Random.State.t -> program) -> unit
 (** [compare_with_ocaml ~count make] makes [count] programs, the same ones in

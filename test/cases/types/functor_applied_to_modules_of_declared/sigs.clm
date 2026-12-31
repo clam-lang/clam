@@ -1,0 +1,7 @@
+module type Ord {
+    type Key;
+    int compare(Key* a, Key* b);
+    int count();
+}
+
+module type Map { module down : Ord<Key = int>; }

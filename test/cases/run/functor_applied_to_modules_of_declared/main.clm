@@ -1,0 +1,35 @@
+// `a` and `b` are only declared in `lib.clmi`. Each `sorted` calls the `compare` of the
+// module that it is given, which counts in its own `calls`.
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+
+module sa = coll::sorted(lib::a::down);
+module sb = coll::sorted(lib::b::down);
+module sc = coll::sorted(lib::c::down);
+module sa2 = coll::sorted(lib::a::down);
+module sealed : sigs::Map = lib::a;
+module ss = coll::sorted(sealed::down);
+
+int main() {
+    int one = 1;
+    int two = 2;
+    auto ra = sa::order(&one, &two);
+    auto rb = sb::order(&one, &two);
+    auto rc = sc::order(&one, &two);
+    auto r2 = sa2::order(&one, &two);
+    auto rs = ss::order(&one, &two);
+    stdio::printf(
+        c"%d %d %d %d %d | %d %d %d\n",
+        ra,
+        rb,
+        rc,
+        r2,
+        rs,
+        lib::a::down::count(),
+        lib::b::down::count(),
+        lib::c::down::count()
+    );
+    return 0;
+}
