@@ -12,13 +12,12 @@
    That the comments stay is checked by [Formatter] itself. A file with a syntax
    error is left out, as it is not formatted.
 
-   Every file also has to be formatted already. One that starts with
+   Every file also has to be formatted already, with the options that
+   `clam-fmt` takes for it. One that starts with
    `// clam-fmt: off` is left out. A comment for clam-fmt that is wrong is a
    problem.
 
    It prints what is wrong, and exits with 1 if there is anything. *)
-
-let format = Formatter.format Formatter.Options.default
 
 let rec files path =
   let name = Path.to_string path in
@@ -37,7 +36,7 @@ let tree source =
 let ends_in_space line =
   String.ends_with ~suffix:" " line || String.ends_with ~suffix:"\t" line
 
-let problems source formatted =
+let problems (format : string -> Formatter.outcome) source formatted =
   [
     ("the tree is another one", tree source <> tree formatted);
     ("formatting it again changes it", format formatted <> Formatted formatted);
@@ -64,15 +63,15 @@ let respaced source between =
 let without_empty_lines text =
   String.split_on_char '\n' text |> List.filter (fun line -> line <> "")
 
-let same_layout source formatted =
+let same_layout (format : string -> Formatter.outcome) source formatted =
   (Lexer.run source).comments <> []
   ||
   match format (respaced source (fun _ -> "\n")) with
   | Formatted other -> without_empty_lines other = without_empty_lines formatted
   | Turned_off | Wrong_comment _ | Invalid _ -> false
 
-let line_problems source formatted =
-  if same_layout source formatted then []
+let line_problems format source formatted =
+  if same_layout format source formatted then []
   else [ "the lines of the source matter" ]
 
 (* Comments of each kind, in turn, at every third place from [start]. *)
@@ -86,28 +85,36 @@ let with_comments source ~start =
         | 2 -> "\n// own\n"
         | _ -> "\n\n/* own */\n")
 
-let comment_problems source =
+let comment_problems (format : string -> Formatter.outcome) source =
   [ 0; 1; 2 ]
   |> List.concat_map (fun start ->
       let source = with_comments source ~start in
       match format source with
       | Formatted formatted ->
-          problems source formatted
+          problems format source formatted
           |> List.map (Format.asprintf "with comments from %d: %s" start)
       | Turned_off | Wrong_comment _ | Invalid _ ->
           [ "with comments it has an error" ])
 
-let check path =
-  let source = Fs.read path in
+let problems_of_file (format : string -> Formatter.outcome) source =
   match format source with
   | Turned_off | Invalid _ -> []
   | Wrong_comment _ -> [ "a wrong comment: run `clam-fmt` on it" ]
   | Formatted formatted ->
       (if source = formatted then []
        else [ "not formatted: run `clam-fmt` on it" ])
-      @ problems source formatted
-      @ line_problems source formatted
-      @ comment_problems source
+      @ problems format source formatted
+      @ line_problems format source formatted
+      @ comment_problems format source
+
+(* [check path] checks the file at [path] with the options that `clam-fmt` takes
+   for it. *)
+let check path =
+  match
+    let options = Formatter.Options.for_file path in
+    problems_of_file (Formatter.format options) (Fs.read path)
+  with
+  | problems -> problems
   | exception e -> [ Printexc.to_string e ]
 
 let () =

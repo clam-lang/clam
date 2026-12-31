@@ -79,3 +79,47 @@ A file can say that it is not to be formatted:
   $ clam-fmt < off.clm
   // clam-fmt: off
   int  x;
+
+A file is formatted with the options of the `.editorconfig` files in its
+directory and those above it:
+
+  $ mkdir configured
+  $ cat > configured/.editorconfig <<'END'
+  > [*.clm]
+  > indent_size = 2
+  > max_line_length = 40
+  > END
+  $ printf 'void f(int n) { for (int i = 0; i < n; i++) { print(c"%%d of %%d\\n", i, n); } }' > configured/loop.clm
+  $ cp configured/loop.clm default.clm
+  $ clam-fmt configured/loop.clm default.clm
+  $ cat configured/loop.clm
+  void f(int n) {
+    for (int i = 0; i < n; i++) {
+      print(c"%d of %d\n", i, n);
+    }
+  }
+  $ cat default.clm
+  void f(int n) {
+      for (int i = 0; i < n; i++) {
+          print(c"%d of %d\n", i, n);
+      }
+  }
+
+Standard input has no directory, so it has the default options:
+
+  $ clam-fmt < configured/loop.clm
+  void f(int n) {
+      for (int i = 0; i < n; i++) {
+          print(c"%d of %d\n", i, n);
+      }
+  }
+
+An `.editorconfig` that cannot be read is an error, and the file stays as it is:
+
+  $ echo 'int  x;' > configured/other.clm
+  $ chmod 000 configured/.editorconfig
+  $ clam-fmt configured/other.clm
+  clam-fmt: configured/other.clm: $TESTCASE_ROOT/configured/.editorconfig: Permission denied
+  [2]
+  $ cat configured/other.clm
+  int  x;

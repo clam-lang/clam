@@ -33,6 +33,8 @@ module Options = struct
       width = width_of editorconfig ~fallback:fallback.width;
       indentation = indentation_of editorconfig ~fallback:fallback.indentation;
     }
+
+  let for_file path = with_editorconfig (Editorconfig.for_file path) default
 end
 
 let comments source (lexed : Lexer.result) =

@@ -2,7 +2,16 @@
 
 `clam-fmt` gives a file of Clam its one layout for the options it is given, and a file can be left out. It uses the lexer and the parser and nothing after them, so a program with a wrong type can be formatted and one with a syntax error cannot.
 
-The options are how long a line can be, in columns or without a limit, and what one level of indentation is: a number of spaces, or a tab that counts as a number of columns. The default is 80 columns and 4 spaces, and it is what every file in this repository is formatted with ([`Formatter.Options`](../../lib/formatter/formatter.mli)).
+The options are how long a line can be, in columns or without a limit, and what one level of indentation is: a number of spaces, or a tab that counts as a number of columns. The default is 80 columns and 4 spaces ([`Formatter.Options`](../../lib/formatter/formatter.mli)).
+
+`clam-fmt` takes the options of a file from the `.editorconfig` files around it ([`Editorconfig`](../../lib/editorconfig/editorconfig.mli)), and the default for what they leave out. This repository has no `.editorconfig`, so every file in it has the default. Standard input has no path, so it has the default too.
+
+| `.editorconfig` | options |
+| --- | --- |
+| `indent_style = tab`, `tab_width = 8` | `Tabs 8` |
+| `indent_size = 2` | `Spaces 2`: the style of the default |
+| `max_line_length = 100` | `Columns 100` |
+| `max_line_length = off` | `Unbounded` |
 
 ```
 source  --Lexer, Parser-->  tree and comments  --Layout-->  Doc  --Doc.render-->  text
@@ -114,7 +123,7 @@ A comment that starts with `clam-fmt:` and does nothing, as it is misspelled or 
 - the result is the same with each token of the source on a line of its own, but for empty lines. This is only for files without comments.
 - the first two still hold with comments put between the tokens
 
-It also fails on a file that is not formatted. A case whose layout is what it tests is turned off with a comment. A file with a syntax error can be laid out in any way.
+It also fails on a file that is not formatted with the options that `clam-fmt` takes for it. A case whose layout is what it tests is turned off with a comment. A file with a syntax error can be laid out in any way.
 
 ## Where to look
 
