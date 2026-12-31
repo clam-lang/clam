@@ -126,7 +126,6 @@ let%expect_test "switch and continue" =
             goto clam_end_2;
             clam_end_6:;
             clam_0_n = 0;
-            clam_end_4:;
             clam_0_n = 1;
             clam_end_2:;
         }

@@ -22,7 +22,6 @@ int clam_enums_flipped(int clam_0_c)
     return 5;
     clam_end_3:;
     return 0;
-    clam_end_1:;
 }
 
 int clam_enums_number(unsigned char clam_5_s)

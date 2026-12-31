@@ -37,7 +37,6 @@ int clam_enum_unions_area(struct clam_enum_unions_Shape clam_0_s)
     }
     clam_end_9:;
     return 0;
-    clam_end_1:;
 }
 
 void clam_enum_unions_grow(struct clam_enum_unions_Shape* clam_11_s)

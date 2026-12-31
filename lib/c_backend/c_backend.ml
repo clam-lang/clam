@@ -318,7 +318,7 @@ let helper name suffix = call (Format.asprintf "%s_%s" name suffix)
 
 (* What the C of a function needs to know: the tags of the structs, and the C
    variable with the name of the file that the function is from. *)
-type context = { tags : Tags.t; file : string }
+type context = { tags : Tags.t; file : string; jumped_to : Jumped_to.t }
 
 (* The last arguments of a helper that makes a check. *)
 let position { file; _ } ({ line; column } : position) : C_ast.expr list =
@@ -640,10 +640,13 @@ let fail context failure ~at =
 
    C can only leave the innermost loop with a `break`, so each [Break] is a `goto`
    to a label after what it leaves. The label is written with an empty statement,
-   as `clam_end_2:;`, since there may be nothing after it. *)
+   as `clam_end_2:;`, since there may be nothing after it. One that nothing jumps to
+   is left out. *)
 
 let write_break w label = Writer.line w "goto %a;" pp_label label
-let write_label w label = Writer.line w "%a:;" pp_label label
+
+let write_label { jumped_to; _ } w label =
+  if Jumped_to.mem label jumped_to then Writer.line w "%a:;" pp_label label
 
 (* It only jumps, as in Core:
 
@@ -726,10 +729,10 @@ let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
   | Loop { label; body } ->
       Writer.line w "while (true)";
       write_block context w body;
-      write_label w label
+      write_label context w label
   | Labeled (label, body) ->
       write_flat context w body;
-      write_label w label
+      write_label context w label
   | Break label -> write_break w label
   | Fail { failure; at } ->
       Writer.line w "%a;" C_print.pp_expr (fail context failure ~at)
@@ -831,7 +834,13 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
 let write_function tags file_names w
     ({ symbol; params; result; body; span; closing_brace; file } : fn) =
   Writer.line w "";
-  let context = { tags; file = File_names.find file file_names } in
+  let context =
+    {
+      tags;
+      file = File_names.find file file_names;
+      jumped_to = Jumped_to.in_body body;
+    }
+  in
   let w = Writer.within w { file; span } in
   Writer.line w "%a %a(%a)" (pp_result tags) result pp_native symbol
     (C_print.pp_commas (pp_param tags))

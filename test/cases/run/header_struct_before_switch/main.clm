@@ -1,0 +1,18 @@
+// Every case returns, so nothing jumps to the end of the `switch`. With a label there,
+// GCC warned about the end of `pick` with the address sanitizer.
+module c = #include "point.h";
+
+type Side = enum union {
+    void left;
+    int right;
+};
+
+int pick(Side side, c::point p) {
+    int x = c::get(p);
+    switch (side) {
+        case .left: return x;
+        case .right(n): return n;
+    }
+}
+
+int main() { return pick({ .left = {} }, { 0 }) + pick({ .right = 0 }, { 1 }); }
