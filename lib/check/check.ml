@@ -104,38 +104,6 @@ let variables st module_ decl =
   if Var_decl.is_extern decl then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
-(* Other constants can be named when there is `constexpr`. *)
-let names_other_than names e =
-  let is_known path =
-    match Path.segments path with
-    | [ token ] ->
-        Token.name token
-        |> Option.exists (fun name -> String.Map.mem name names)
-    | _ -> false
-  in
-  find_all
-    (fun node ->
-      match Ast.expr node with
-      | Some (Expr_path e) -> (
-          match Expr_path.path e with
-          | Some path when is_known path -> None
-          | Some path -> span path
-          | None -> None)
-      | _ -> (
-          match Cst.Node.kind node with
-          | Cst.TyName -> Cst.Node.span node
-          | _ -> None))
-    (expr_syntax e)
-
-let name_in_constant (use : Interface.Elaborate.use) span =
-  Diagnostic.not_implemented span
-    (match use with
-    | Length -> "a name in the length of an array is"
-    | Index -> "a name in a designator of a `T[*]` is"
-    | Enumerator ->
-        "a name in the value of an enumerator, other than one before it, is"
-    | Width -> "a name in the width of a bit-field is")
-
 let not_a_constant (use : Interface.Elaborate.use) =
   match use with
   | Length -> Errors.length_not_constant
@@ -156,76 +124,6 @@ let integer_constant st use e : Integer.typed_value option =
   | ty, _ ->
       report_expr st e (fun span -> Errors.not_an_integer span ty);
       None
-
-(* An interface with only the names that a constant expression can have in it.
-   For `Small * 4` in
-
-     type Size = enum { Small = 1, Large = Small * 4 };
-
-   it has one value: `Small`, an `int` of 1. The expression is then resolved and
-   checked as any other, in a module that has nothing else. *)
-let constants module_id names =
-  let add interface (index, (name, known)) =
-    let symbol = Symbol.make module_id ~index name in
-    let kind = Interface.Constant (Integer_constant known) in
-    let values =
-      Symbols.add symbol
-        { Interface.kind; linkage = Native }
-        interface.Interface.values
-    in
-    { interface with values }
-  in
-  String.Map.bindings names
-  |> List.mapi (fun index named -> (index, named))
-  |> List.fold ~init:Interface.empty add
-
-(* A long enum would take quadratic time if every value had a scope with all the
-   names before it. *)
-let only_written_in e names =
-  let path node =
-    match Ast.expr node with
-    | Some (Expr_path e) -> Expr_path.path e
-    | _ -> None
-  in
-  let written =
-    find_all path (expr_syntax e)
-    |> List.concat_map Path.segments
-    |> List.filter_map Token.name
-  in
-  written
-  |> List.filter_map (fun name ->
-      String.Map.find_opt name names |> Option.map (fun known -> (name, known)))
-  |> String.Map.of_list
-
-let rec constant target use ~names e : Interface.Elaborate.evaluated =
-  let names = only_written_in e names in
-  match names_other_than names e with
-  | _ :: _ as unknown ->
-      { found = None; diagnostics = List.map (name_in_constant use) unknown }
-  | [] ->
-      let module_id = Symbol.Module_id.built_in "<constant>" in
-      let interface = constants module_id names in
-      let symbols =
-        List.map (fun (symbol, _) -> symbol) (Symbols.bindings interface.values)
-      in
-      let resolved, diagnostics = Resolve.in_expression symbols e in
-      let st =
-        create target module_id ~resolved ~interface ~constant:(constant target)
-          ~addressed:Symbol.Set.empty
-      in
-      let found = integer_constant st use e in
-      { found; diagnostics = diagnostics @ (finish st).diagnostics }
-
-(* The types that [e] names, as the `Colour` of `(Colour)1`. *)
-let types_in scope e =
-  find_all Ast.path (expr_syntax e)
-  |> List.filter_map (fun path ->
-      match Modules.lookup path scope with
-      | Ok (Some { kind = Type; _ }) -> span path
-      | Ok (Some { kind = Function | Variable | Constant; _ })
-      | Ok None
-      | Error _ ->
-          None)
 
 (* What a constant can be of, and what it is then:
 
@@ -260,38 +158,9 @@ let constant_type_not_implemented span ty =
 let type_in_constant span =
   Diagnostic.not_implemented span "a type name in the value of a constant is"
 
-(* The initializer is checked in a module that has only the values that it names,
-   as [constants] does for a type. [value_of] evaluates a constant that it names
-   first. One that has no value has been reported. *)
-let rec eval_const target scope ~value_of ~declared e :
-    Interface.evaluated_constant =
-  let resolved, resolve_diagnostics = Resolve.in_initializer scope e in
-  match types_in scope e with
-  | _ :: _ as types ->
-      {
-        found = None;
-        diagnostics = resolve_diagnostics @ List.map type_in_constant types;
-      }
-  | [] ->
-      let values =
-        find_all Ast.path (expr_syntax e)
-        |> List.filter_map (fun path ->
-            Resolve.use path resolved
-            |> Option.and_then (fun symbol ->
-                value_of symbol |> Option.map (fun value -> (symbol, value))))
-        |> Symbols.of_list
-      in
-      let interface = { Interface.empty with values } in
-      let st =
-        create target (Modules.id scope) ~resolved ~interface
-          ~constant:(constant target) ~addressed:Symbol.Set.empty
-      in
-      let found = constant_value st ~declared e in
-      { found; diagnostics = resolve_diagnostics @ (finish st).diagnostics }
-
 (* A type that a constant cannot have is reported before the initializer is
    checked, which could need the members of a struct. *)
-and constant_value st ~(declared : Ty.slot) e =
+let constant_value st ~(declared : Ty.slot) e =
   if Ty.is_error declared.ty then None
   else if not (has_constant_type declared.ty) then (
     report st (constant_type_not_implemented (expr_span e) declared.ty);
@@ -304,6 +173,127 @@ and constant_value st ~(declared : Ty.slot) e =
         Errors.constant_not_constant (expr_span e) error
         |> Option.iter (report st);
         None
+
+(* What [symbol] is in a constant in a function. An enumerator whose body is
+   being read is an integer, and a parameter or a local variable is no
+   constant. *)
+let name_in_function (st : State.t) symbol : Interface.name_in_constant =
+  match
+    ( Symbols.find_opt symbol st.constants,
+      Symbols.find_opt symbol st.being_read,
+      Symbols.find_opt symbol st.interface.values )
+  with
+  | Some constant, _, _ -> Has_value constant
+  | None, Some value, _ -> Interface.enumerator_being_read value
+  | None, None, _ when Symbols.mem symbol st.locals -> Not_constant
+  | None, None, Some value -> Interface.in_constant value
+  | None, None, None
+    when Symbols.mem symbol st.local_types
+         || Symbols.mem symbol st.interface.types ->
+      Type_name
+  | None, None, None -> Reported
+
+(* [e] is checked by [check] as any other expression, in a module that has only
+   the constants that it names. For `Small * 4` in
+
+     type Size = enum { Small = 1, Large = Small * 4 };
+
+   that is one value: `Small`, an `int` of 1. That is why the types of a
+   module's interface can be known before its bodies are resolved. [named] says
+   what each path in [e] is, and [resolved] has its symbol. A name of a type is
+   not implemented, and one of a function or a variable is reported by
+   [not_constant], at the name. *)
+let rec checked_alone :
+    'a.
+    Target.t ->
+    Symbol.Module_id.t ->
+    resolved:Resolve.t ->
+    named:Interface.names_in_constant ->
+    not_constant:(Source.Span.t -> Diagnostic.t option) ->
+    Ast.expr ->
+    (State.t -> 'a option) ->
+    'a option * Diagnostic.t list =
+ fun target module_id ~resolved ~named ~not_constant e check ->
+  let names =
+    find_all Ast.path (expr_syntax e)
+    |> List.map (fun path -> (path, (named path : Interface.name_in_constant)))
+  in
+  let rejected (path, (named : Interface.name_in_constant)) =
+    match (named, span path) with
+    | Type_name, Some span -> Some (type_in_constant span)
+    | Not_constant, Some span -> not_constant span
+    | (Type_name | Not_constant), None | (Has_value _ | Reported), _ -> None
+  in
+  let has_value (_, (named : Interface.name_in_constant)) =
+    match named with
+    | Has_value _ -> true
+    | Not_constant | Type_name | Reported -> false
+  in
+  if not (List.for_all has_value names) then
+    (None, List.filter_map rejected names)
+  else
+    let value (path, (named : Interface.name_in_constant)) =
+      match named with
+      | Has_value constant ->
+          Resolve.use path resolved
+          |> Option.map (fun symbol ->
+              (symbol, { Interface.kind = Constant constant; linkage = Native }))
+      | Not_constant | Type_name | Reported -> None
+    in
+    let values = List.filter_map value names |> Symbols.of_list in
+    let st =
+      create target module_id ~resolved
+        ~interface:{ Interface.empty with values }
+        ~constant:(constant_in_function target)
+        ~addressed:Symbol.Set.empty
+    in
+    let found = check st in
+    (found, (finish st).diagnostics)
+
+(* A constant in a type in a function, as `int[N]`. Its names were resolved
+   with the function's. *)
+and constant_in_function target (outer : State.t) use e :
+    Interface.Elaborate.evaluated =
+  let named path =
+    Resolve.use path outer.resolved
+    |> Option.fold ~none:Interface.Reported ~some:(name_in_function outer)
+  in
+  let found, diagnostics =
+    checked_alone target
+      (Symbol.Module_id.built_in "<constant>")
+      ~resolved:outer.resolved ~named
+      ~not_constant:(fun span -> not_a_constant use span Not_constant)
+      e
+      (fun st -> integer_constant st use e)
+  in
+  { found; diagnostics }
+
+(* A constant at module level, whose names are resolved in [scope] here. *)
+let at_module_level target scope ~named ~not_constant e check =
+  let resolved, resolve_diagnostics = Resolve.in_initializer scope e in
+  let found, diagnostics =
+    checked_alone target (Modules.id scope) ~resolved ~named ~not_constant e
+      check
+  in
+  (found, resolve_diagnostics @ diagnostics)
+
+let constant target scope ~named use e : Interface.Elaborate.evaluated =
+  let found, diagnostics =
+    at_module_level target scope ~named
+      ~not_constant:(fun span -> not_a_constant use span Not_constant)
+      e
+      (fun st -> integer_constant st use e)
+  in
+  { found; diagnostics }
+
+let eval_const target scope ~named ~declared e : Interface.evaluated_constant =
+  let found, diagnostics =
+    at_module_level target scope ~named
+      ~not_constant:(fun span -> Errors.constant_not_constant span Not_constant)
+      e
+      (fun st -> constant_value st ~declared e)
+  in
+  { found; diagnostics }
 
 (* The variables and the functions that [body] declares. *)
 let definitions_in st ({ names; owner; decls } : Modules.body) =
@@ -346,7 +336,7 @@ let functors st module_ decls =
 let check_with ~definitions target module_ ~resolved ~interface file =
   let st =
     create target (Modules.id module_) ~resolved ~interface
-      ~constant:(constant target)
+      ~constant:(constant_in_function target)
       ~addressed:(Uses.addressed resolved (syntax file))
   in
   let decls = File.decls file in

@@ -1,0 +1,6 @@
+constexpr size_t ROWS = 3;
+
+type Mode = enum { READ = 1, WRITE = READ * 2 };
+type Row = int[ROWS * 2];
+
+size_t counted();

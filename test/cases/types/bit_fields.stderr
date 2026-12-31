@@ -27,10 +27,10 @@ error: mismatched types
     ┌─ bit_fields.clm:9:27
   9 │  type G = struct { int a : 1.5; };
     │                            ^^^ expected an integer, found `double`
-error: a name in the width of a bit-field is not implemented yet
+error: mismatched types
     ┌─ bit_fields.clm:10:27
  10 │  type H = struct { int a : RED; };
-    │                            ^^^ 
+    │                            ^^^ expected an integer, found `Color`
 error: evaluation of the width of a bit-field failed
     ┌─ bit_fields.clm:11:27
  11 │  type I = struct { int a : 1 / 0; };

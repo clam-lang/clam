@@ -36,6 +36,11 @@ type t = {
       (** what each `type` in a function names *)
   mutable constants : Interface.constant Symbols.t;
       (** the enumerators declared in functions *)
+  mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
+      (** the enumerators of the bodies in functions that have begun to be read,
+          by [Interface.Elaborate.Being_read]. Until its body ends, `A` in
+          [enum { A = 1, B = A * 2 }] is an `int`, and not yet in [constants].
+      *)
   mutable next_label : int;
   mutable members : Typed.named_member Typed.Offsets.t;
       (** the member that each name of one stands for. Only {!name_member}
@@ -51,13 +56,13 @@ val create :
   Symbol.Module_id.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
-  constant:Interface.Elaborate.constant ->
+  constant:(t -> Interface.Elaborate.constant) ->
   addressed:Symbol.Set.t ->
   t
 (** [create target module_id ~resolved ~interface ~constant ~addressed] is the
-    state before any function of [module_id] is checked. [constant] evaluates
-    the length of an array and the value of an enumerator, as for
-    [Interface.Elaborate.create]. *)
+    state before any function of [module_id] is checked. [constant st] evaluates
+    the length of an array and the value of an enumerator in a function, with
+    the names that [st] knows, as for [Interface.Elaborate.create]. *)
 
 val is_in_functor : t -> bool
 (** [is_in_functor st] is whether the body of a functor is being checked, as

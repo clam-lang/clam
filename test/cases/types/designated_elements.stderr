@@ -82,10 +82,10 @@ error: index out of bounds of `int[1]`
     ┌─ designated_elements.clm:41:30
  41 │  int[*] counted_negative = { [-1] = 1 };
     │                               ^^ no such element
-error: a name in a designator of a `T[*]` is not implemented yet
+error: mismatched types
     ┌─ designated_elements.clm:42:26
  42 │  int[*] counted_name = { [green] = 1 };
-    │                           ^^^^^ 
+    │                           ^^^^^ expected an integer, found `Color`
 error: type is too large
     ┌─ designated_elements.clm:43:19
  43 │  int[*] too_long = { [1L << 62] = 1 };
@@ -155,10 +155,10 @@ error: attempt to use a non-constant value in the index of a designator
     ┌─ designated_elements.clm:63:19
  63 │      int[2] a = { [n] = 1, 2 };
     │                    ^ non-constant value
-error: a name in a designator of a `T[*]` is not implemented yet
+error: attempt to use a non-constant value in the index of a designator
     ┌─ designated_elements.clm:65:19
  65 │      int[*] c = { [n] = 1 };
-    │                    ^ 
+    │                    ^ non-constant value
 error: missing elements in initializer of `int[2]`
     ┌─ designated_elements.clm:66:9
  66 │      a = { [1] = 1 };

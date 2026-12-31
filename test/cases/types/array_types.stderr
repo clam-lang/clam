@@ -64,26 +64,26 @@ error: module-level variable without an initializer
     ┌─ array_types.clm:9:27
   9 │  int[18446744073709551615] large;
     │                            ^^^^^ missing an initializer
-error: a name in the length of an array is not implemented yet
+error: attempt to use a non-constant value in the length of an array
     ┌─ array_types.clm:12:5
  12 │  int[length] variable;
-    │      ^^^^^^ 
+    │      ^^^^^^ non-constant value
 error: module-level variable without an initializer
     ┌─ array_types.clm:12:13
  12 │  int[length] variable;
     │              ^^^^^^^^ missing an initializer
-error: a name in the length of an array is not implemented yet
+error: attempt to use a non-constant value in the length of an array
     ┌─ array_types.clm:13:5
  13 │  int[good[0]] element;
-    │      ^^^^ 
+    │      ^^^^ non-constant value
 error: module-level variable without an initializer
     ┌─ array_types.clm:13:14
  13 │  int[good[0]] element;
     │               ^^^^^^^ missing an initializer
-error: a name in the length of an array is not implemented yet
+error: attempt to use a non-constant value in the length of an array
     ┌─ array_types.clm:14:5
  14 │  int[f()] called;
-    │      ^ 
+    │      ^ non-constant value
 error: module-level variable without an initializer
     ┌─ array_types.clm:14:10
  14 │  int[f()] called;
@@ -165,10 +165,10 @@ error: cannot infer the length of this array
     ┌─ array_types.clm:27:4
  27 │  int[*] g() { return { 1 }; }
     │     ^^^ no initializer to count
-error: a name in the length of an array is not implemented yet
+error: attempt to use a non-constant value in the length of an array
     ┌─ array_types.clm:30:9
  30 │      int[n] xs;
-    │          ^ 
+    │          ^ non-constant value
 error: cannot infer the length of this array
     ┌─ array_types.clm:32:8
  32 │      int[*] zs;

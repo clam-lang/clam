@@ -22,10 +22,10 @@ error: no integer type can hold every enumerator of this enum
     ┌─ enum_bodies.clm:7:10
   7 │  type F = enum { F1 = -1, F2 = 18446744073709551615u };
     │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ its values do not all fit in one type
-error: a name in the value of an enumerator, other than one before it, is not implemented yet
+error: mismatched types
     ┌─ enum_bodies.clm:8:22
   8 │  type G = enum { G1 = GREEN };
-    │                       ^^^^^ 
+    │                       ^^^^^ expected an integer, found `Color`
 error: mismatched types
     ┌─ enum_bodies.clm:9:22
   9 │  type H = enum { H1 = 1.5, H2 = true };
@@ -34,10 +34,10 @@ error: evaluation of an enumerator failed
     ┌─ enum_bodies.clm:10:22
  10 │  type I = enum { I1 = 1 / 0 };
     │                       ^^^^^ this divides by zero
-error: a name in the value of an enumerator, other than one before it, is not implemented yet
-    ┌─ enum_bodies.clm:11:31
+error: cycle detected when evaluating `J2`
+    ┌─ enum_bodies.clm:11:21
  11 │  type J = enum { J1, J2 = J1 + J3, J3 };
-    │                                ^^ 
+    │                      ^^ its value needs itself
 error: invalid underlying type for an enum
     ┌─ enum_bodies.clm:13:17
  13 │  type L = enum : enum { L1 } { L2 };

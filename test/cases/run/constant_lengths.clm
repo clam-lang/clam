@@ -1,0 +1,43 @@
+module stdio = #include "<stdio.h>";
+
+type Buffer = char[N * 2]; // `N` is below
+constexpr size_t N = 4;
+type Size = enum { SMALL = 1, LARGE = SMALL * 4 };
+type Order = enum { FIRST = SECOND - 1, SECOND = 5 }; // `SECOND` is an `int` here
+
+type Packed = struct { int[N] counts; unsigned int flags : N; };
+
+int[N] a = {};
+int[(int)LARGE] b = {}; // `LARGE` is a `Size`, and not an integer, here
+char[stdio::BUFSIZ] buffer = {};
+int[*] counted = { 0, 1, 2, [(int)FIRST - 1] = 3, 4 };
+
+size_t local_lengths() {
+    type Local = enum { ONE = 1, TWO = ONE * 2 };
+    int[N + (int)TWO] xs = {};
+    enum { THREE = 3, SIX = THREE * 2 } six = SIX; // `THREE` is the one above
+    int[(int)SIX] ys = { (int)six, 0, 0, 0, 0, 0 };
+    int[] xslice = xs;
+    int[] yslice = ys;
+    return xslice.len * 10 + yslice.len;
+}
+
+int main() {
+    Buffer chars = {};
+    Packed packed = { {}, 15 };
+    char[] cs = chars;
+    int[] as = a;
+    int[] bs = b;
+    int[] ps = packed.counts;
+    int[] ns = counted;
+    char[] buffers = buffer;
+    stdio::printf(c"%zu %zu %zu %zu\n", cs.len, as.len, bs.len, ps.len);
+    stdio::printf(
+        c"%zu %u %d\n",
+        ns.len,
+        packed.flags,
+        buffers.len == stdio::BUFSIZ
+    );
+    stdio::printf(c"%zu\n", local_lengths());
+    return 0;
+}

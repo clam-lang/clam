@@ -136,39 +136,75 @@ let path st scope p =
   | _, _, Some symbol, Some span -> record_use st span symbol
   | _ -> in_module st p
 
-(* Types: only the names in them. [Interface.Elaborate] reports what a type
-   must not be. *)
+(* Types: the names in them, also in their lengths, the widths of their
+   bit-fields and the values of their enumerators. [Interface.Elaborate] reports
+   what a type must not be. As in C, an enumerator is in scope from the end of
+   its own declaration, and in the rest of the declaration that writes it:
+
+     enum { A = 1, B = A * 2 }[(int)B] pair;   `B` in `[(int)B]` is the enumerator
+
+   So each function gives the scope after the type, with its enumerators. Those
+   of a parameter in a function type are not declared outside it. *)
 
 let rec ty st scope = function
   | Ty_specifier (Spec_name name) ->
-      Option.iter (path st scope) (Ty_name.path name)
-  | Ty_specifier (Spec_struct s) ->
-      List.iter (member st scope) (Ty_struct.members s)
+      Option.iter (path st scope) (Ty_name.path name);
+      scope
+  | Ty_specifier (Spec_struct s) -> members st scope (Ty_struct.members s)
   | Ty_specifier (Spec_enum_union u) ->
-      List.iter (member st scope) (Ty_enum_union.members u)
-  | Ty_specifier (Spec_tag node) -> tag st node
-  | Ty_specifier (Spec_basic _ | Spec_enum _ | Spec_typeof _ | Spec_error _) ->
-      ()
+      members st scope (Ty_enum_union.members u)
+  | Ty_specifier (Spec_enum e) -> enum st scope e
+  | Ty_specifier (Spec_tag node) ->
+      tag st node;
+      scope
+  | Ty_specifier (Spec_basic _ | Spec_typeof _ | Spec_error _) -> scope
+  | Ty_array { elem; length; _ } -> (
+      let scope = ty st scope elem in
+      match length with
+      | Length e ->
+          expr st scope e;
+          scope
+      | Length_inferred -> scope)
   | Ty_qualified { ty = inner; _ }
   | Ty_pointer { pointee = inner; _ }
   | Ty_optional { inner; _ }
-  | Ty_array { elem = inner; _ }
   | Ty_slice { elem = inner; _ } ->
       ty st scope inner
   | Ty_function { suffix; result } ->
-      ty st scope result;
+      let scope = ty st scope result in
       Fn_suffix.params suffix
-      |> List.iter (fun p -> Option.iter (type_ st scope) (Param.ty p))
+      |> List.iter (fun p -> Option.iter (in_type st scope) (Param.ty p));
+      scope
+
+and members st scope list = List.fold ~init:scope (member st) list
 
 and member st scope = function
-  | Member_declaration m -> Option.iter (type_ st scope) (Member.ty m)
-  | Member_static_assert _ | Member_error _ -> ()
+  | Member_declaration m ->
+      let scope = type_opt st scope (Member.ty m) in
+      Member.declarators m
+      |> List.iter (fun declarator ->
+          Option.iter (expr st scope) (Member_declarator.width declarator));
+      scope
+  | Member_static_assert _ | Member_error _ -> scope
 
-and type_ st scope t = Option.iter (ty st scope) (Type.structure t)
+and enum st scope e =
+  Option.iter (in_type st scope) (Ty_enum.underlying e);
+  Ty_enum.enumerators e
+  |> List.fold ~init:scope (fun scope enumerator ->
+      Option.iter (expr st scope) (Enumerator.value enumerator);
+      bind st scope (Enumerator.name enumerator))
+
+and type_ st scope t =
+  Option.fold ~none:scope ~some:(ty st scope) (Type.structure t)
+
+and type_opt st scope t = Option.fold ~none:scope ~some:(type_ st scope) t
+
+(* A type whose enumerators are not declared where it is written. *)
+and in_type st scope t = ignore (type_ st scope t)
 
 (* Expressions *)
 
-let rec expr st scope e =
+and expr st scope e =
   let sub = Option.iter (expr st scope) in
   match e with
   | Expr_lit _ | Expr_error _ -> ()
@@ -223,7 +259,7 @@ and macro st scope e m =
   | None, _ -> not_implemented_expr st e "this macro is"
 
 and operand st scope = function
-  | Operand_type t -> type_ st scope t
+  | Operand_type t -> in_type st scope t
   | Operand_type_or_expr e ->
       Option.iter (expr st scope) (Type_or_expr.as_expr e)
   | Operand_expr e -> expr st scope e
@@ -253,16 +289,8 @@ let variable st scope v =
   expr_opt st scope (Variable.initializer_ v);
   scope
 
-let enumerators st scope ty =
-  Type.enumerators ty
-  |> List.fold ~init:scope (fun scope enumerator ->
-      bind st scope (Enumerator.name enumerator))
-
 let local_variables st scope decl =
-  Option.iter (type_ st scope) (Var_decl.ty decl);
-  let scope =
-    Var_decl.ty decl |> Option.fold ~none:scope ~some:(enumerators st scope)
-  in
+  let scope = type_opt st scope (Var_decl.ty decl) in
   let is_auto (token : Token.t) =
     match token.kind with Auto -> true | _ -> false
   in
@@ -285,8 +313,7 @@ let local_type st scope decl =
       scope
   | [], Some ty ->
       let scope = bind st scope (Type_def.name decl) in
-      type_ st scope ty;
-      enumerators st scope ty
+      type_ st scope ty
 
 (* A declaration that is not a variable or a type declares nothing that is known
    here. *)
@@ -427,20 +454,7 @@ and case_clause st scope clause =
 
 and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
-(* One expression, outside any module *)
-
-let in_expression symbols e =
-  let module_ = Modules.empty (Symbol.Module_id.built_in "<constant>") in
-  let st =
-    { module_; resolved = ref empty; diagnostics = Diagnostics.create () }
-  in
-  let locals =
-    symbols
-    |> List.map (fun symbol -> (Symbol.name symbol, symbol))
-    |> List.to_seq |> Names.of_seq
-  in
-  expr st { outside_functions with locals } e;
-  (!(st.resolved), Diagnostics.to_list st.diagnostics)
+(* One expression at the top level *)
 
 let in_initializer module_ e =
   let st =

@@ -45,8 +45,8 @@
     v}
 
     Between the two, a struct is known only by its id, which is all that a
-    pointer to it needs. The enumerators of an enum do not wait, as no type can
-    depend on itself through them.
+    pointer to it needs. The enumerators of an enum do not wait: their values
+    need no members, only other constants, and those are found on demand.
 
     {1 How it is used}
 
@@ -71,19 +71,52 @@ type evaluated = {
   diagnostics : Source.Diagnostic.t list;
 }
 
-type constant =
-  use -> names:Integer.typed_value String.Map.t -> Ast.expr -> evaluated
-(** A function that evaluates a constant expression. [constant use ~names e] is
-    the value of [e], and what there is to report about it. [names] are the
-    enumerators that [e] can have in it: those before it in the same body, as
-    `ZERO` for the second value of [enum { ZERO, ONE = ZERO + 1 }].
+type constant = use -> Ast.expr -> evaluated
+(** A function that evaluates a constant expression. [constant use e] is the
+    value of [e], and what there is to report about it. It knows the names that
+    are in scope where [e] is written: for the second value of
 
-    It is [Check.constant], which has to be handed in, as `Check` depends on
-    this library. *)
+    {v
+    constexpr int ZERO = 0;
+    type Bits = enum { ONE = ZERO + 1, TWO = ONE * 2 };
+    v}
 
-type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
-(** An enumerator: the token that names it, its enum and its value. As in C it
-    is a constant in the scope that the enum is written in. *)
+    it finds `ZERO` as a constant of the module, and `ONE` as an enumerator that
+    [declare] was given while the body is read.
+
+    It is made from [Check.constant], which has to be handed in, as `Check`
+    depends on this library. *)
+
+(** An enumerator, which [declare] is given twice. *)
+type declared =
+  | Being_read of {
+      token : Token.t;
+      value : unit -> Integer.typed_value option;
+    }
+      (** before any value of its body is evaluated. [value ()] evaluates its
+          value if that is not known yet, as an integer, which it is until the
+          body ends. It is [None] if the value needs itself, which it reports:
+
+          {v
+          type Order = enum { FIRST = SECOND, SECOND };
+
+          error: cycle detected when evaluating `FIRST`
+          v} *)
+  | Read of { token : Token.t; enum : Ty.enum; value : Z.t }
+      (** when its enum is known. As in C it is then a constant of the enum, in
+          the scope that the enum is written in. *)
+
+val cycle_in_constant : string -> Source.Span.t -> Source.Diagnostic.t
+(** [cycle_in_constant name span] is the error for a constant or an enumerator
+    called [name] whose value needs itself, at the [span] of the name that
+    declares it:
+
+    {v
+    constexpr int A = B + 1;
+    constexpr int B = A;
+
+    error: cycle detected when evaluating `A`
+    v} *)
 
 val create :
   Target.t ->
@@ -107,19 +140,22 @@ val create :
       has to report a path that names no type, and give an [Error].
     - [tag t node path] does the same for the path in `struct m::name`, a tag of
       a C header.
-    - [declare] is called with each enumerator when its enum is read. *)
+    - [constant] evaluates the constants in types, as the length of an array.
+    - [declare] is called with each enumerator, when its enum begins to be read
+      and when it is known. *)
 
 val inside :
   t ->
   Symbol.Owner.t ->
+  constant:constant ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** [inside t owner ~name ~tag ~declare] is for the types in a module type or a
-    functor of the same file, which see other names. It shares the bodies with
-    [t]: what either has seen, the other knows, and [finish] of one is [finish]
-    of both.
+(** [inside t owner ~constant ~name ~tag ~declare] is for the types in a module
+    type or a functor of the same file, which see other names. It shares the
+    bodies with [t]: what either has seen, the other knows, and [finish] of one
+    is [finish] of both.
 
     A struct or an enum that is written there gets the [owner], where one that
     [t] reads gets [In_file []]. *)

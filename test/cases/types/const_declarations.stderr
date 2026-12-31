@@ -12,10 +12,10 @@ error: `puts` redeclared with a different type
     ┌─ const_declarations.clm:4:12
   4 │  extern int puts(char* s);
     │             ^^^^ previously declared as `int(const char*)`
-error: a name in the length of an array is not implemented yet
+error: attempt to use a non-constant value in the length of an array
     ┌─ const_declarations.clm:8:5
   8 │  int[size] sized;
-    │      ^^^^ 
+    │      ^^^^ non-constant value
 error: module-level variable without an initializer
     ┌─ const_declarations.clm:8:11
   8 │  int[size] sized;

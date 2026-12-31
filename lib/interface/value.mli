@@ -22,3 +22,14 @@ val ty : Interface_intf.Types.value -> Ty.t option
 val static : Interface_intf.Types.value -> C_include.static option
 (** [static value] is what a use of [value] leads to that each C file has its
     own of, if [value] is from a C header and leads to such a thing. *)
+
+val in_constant :
+  Interface_intf.Types.value -> Interface_intf.Types.name_in_constant
+(** [in_constant value] is what a name of [value] is in a constant expression:
+    [Has_value] for a constant, and [Not_constant] for anything else. *)
+
+val enumerator_being_read :
+  (unit -> Integer.typed_value option) -> Interface_intf.Types.name_in_constant
+(** [enumerator_being_read value] is what an enumerator whose body is being read
+    is in a constant expression, where [value] is what [Elaborate.Being_read]
+    gives for it: an integer, or [Reported] if its value needs itself. *)
