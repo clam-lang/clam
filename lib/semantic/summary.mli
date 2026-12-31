@@ -23,8 +23,19 @@ type t = {
   text : string;  (** what it stands for, as above *)
 }
 
+val of_referent : Workspace.t -> Driver.analysis -> Referent.t -> string option
+(** [of_referent workspace analysis referent] is what [referent], which a name
+    in the root of [analysis] stands for, is as a line of Clam, as above. A
+    client that lists the names of a file gives each thing that they stand for
+    its summary once, with this, and not at each name.
+
+    It is [None] for a type or an enumerator that is declared in a function, a
+    member of a body that the check does not have, a module type that is not
+    written in a file of [analysis], and a functor that is written nowhere that
+    a search found. *)
+
 val at : Workspace.t -> Path.t -> Source.Offset.t -> t option
 (** [at workspace path offset] is the name at [offset] in the file at [path],
-    with its summary. It is [None] where {!Name.at} finds nothing, for a type or
-    an enumerator that is declared in a function, and if the file could not be
-    checked. *)
+    with its summary, as {!of_referent} gives it. It is [None] where {!Name.at}
+    finds nothing, where {!of_referent} has no summary, and if the file could
+    not be checked. *)

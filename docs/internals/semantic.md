@@ -21,6 +21,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | Query | What it gives |
 |---|---|
 | `Summary.at workspace path offset` | the span of the name, and what it stands for as Clam: `int sum(Point*)` |
+| `Summary.of_referent workspace analysis referent` | what a referent stands for as Clam, without a name at an offset |
 | `Definition.at Declaration workspace path offset` | where the name is declared: each place as a path, the text of that file, and the span of the name there |
 | `Definition.at Definition workspace path offset` | where it is defined, in the same form |
 | `References.in_file workspace path offset` | the spans of the names in that file that are the same thing |
