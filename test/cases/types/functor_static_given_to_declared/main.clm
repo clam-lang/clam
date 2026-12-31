@@ -1,0 +1,22 @@
+// `fun.clmi` only declares the functors, and `lib` has the header.
+module c = #include "<stdio.h>";
+module sig = #include "sig";
+module lib = #include "lib";
+module fun = #include "fun";
+
+module ints {
+    type Key = int;
+}
+
+module a = fun::bump(lib::own);
+module b = fun::deep(lib::holder);
+module d = fun::fresh(lib::ids);
+module made = lib::header_maker(ints);
+module e = fun::deep(made);
+module f = fun::bump(lib::h);
+
+int main() {
+    lib::add();
+    c::printf(c"%d %d %d %d\n", a::up(), b::up(), e::up(), d::id());
+    return 0;
+}

@@ -1,0 +1,7 @@
+module sig = #include "sig";
+module h = #include "counter.h";
+
+module s : sig::Counts = h;
+module t = h;
+module type Has { module inner : sig::Counts; }
+module u : Has;

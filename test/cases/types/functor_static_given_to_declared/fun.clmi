@@ -1,0 +1,5 @@
+module sig = #include "sig";
+
+module bump(by : sig::Counts) : sig::Ups;
+module deep(has : sig::HasCounts) : sig::Ups;
+module fresh(ids : sig::Ids) : sig::IdOf;

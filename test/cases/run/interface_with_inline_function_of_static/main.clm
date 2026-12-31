@@ -1,0 +1,10 @@
+// This is what is missed: `lib` and `main` each have a `counter`, as only the body
+// of `bump` names it. With one `counter` it would print `6 6`.
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+int main() {
+    auto first = lib::s::bump();
+    c::printf(c"%d %d\n", first, lib::now());
+    return 0;
+}

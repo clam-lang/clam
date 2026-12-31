@@ -1,0 +1,43 @@
+// Each way to say in C that a function is `static` and `inline`.
+module h = #include "h.h";
+
+module type Any { type Key; }
+
+module type Helpers {
+    int two_steps(int n);
+    int later_inline(int n);
+    int always(int n);
+    int by_macro(int n);
+}
+
+module uses(elem : Any) {
+    int sum(int n) {
+        return h::two_steps(n)
+            + h::later_inline(n)
+            + h::gnu_spelled(n)
+            + h::ms_spelled(n)
+            + h::always(n)
+            + h::unused(n)
+            + h::by_macro(n)
+            + h::swapped(n)
+            + h::qualified(n)
+            + h::with_c23(n)
+            + h::with_local()
+            + h::THREE;
+    }
+    int by_pointer(int n) { return h::through == nullptr ? 0 : 1; }
+    int by_table(int n) { return h::ops[0] == nullptr ? 0 : 1; }
+}
+
+module given(helpers : Helpers) {
+    int sum(int n) { return helpers::two_steps(n) + helpers::by_macro(n); }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = uses(ints);
+module b = given(h);
+
+int main() { return a::sum(0) + b::sum(0) - 69; }

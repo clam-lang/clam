@@ -1,0 +1,83 @@
+// Each path to the variable that a functor's body can use.
+module h = #include "h.h";
+module lib = #include "lib";
+
+module type Any { type Key; }
+
+module type Counts { int counter; }
+
+module type Outer { module inner : Counts; }
+
+module ints {
+    type Key = int;
+}
+
+module holds(elem : Any) {
+    module inner : Counts = h;
+    int up() {
+        inner::counter += 1;
+        return inner::counter;
+    }
+}
+
+module holds_plainly(elem : Any) {
+    module inner = h;
+    int up() {
+        inner::counter += 1;
+        return inner::counter;
+    }
+}
+
+module holds_deep(elem : Any) {
+    module outer {
+        module inner : Counts = h;
+    }
+    module again = outer;
+    int up() { return again::inner::counter; }
+}
+
+module only_holds(elem : Any) {
+    module inner : Counts = h;
+}
+
+module made = only_holds(ints);
+
+module uses_made(elem : Any) {
+    int up() {
+        made::inner::counter += 1;
+        return made::inner::counter;
+    }
+}
+
+module makes_inside(elem : Any) {
+    module mine = only_holds(elem);
+    int up() { return mine::inner::counter; }
+}
+
+module uses_file(elem : Any) {
+    int up() { return lib::h::counter + lib::own::counter; }
+}
+
+module outer_functor(elem : Any) {
+    module inner_functor(other : Any) {
+        int up() { return lib::own::counter; }
+    }
+}
+
+module takes(given : Outer) {
+    module copy = given;
+    int up() { return copy::inner::counter; }
+}
+
+module in_parameter(given : Outer) {
+    module next = takes(given);
+}
+
+module g = in_parameter(made);
+
+module brought_in(elem : Any) {
+    using module h;
+    int up() { return counter; }
+}
+
+int main() { return 0; }

@@ -1,0 +1,41 @@
+// `lib.clmi` includes the header itself.
+module c = #include "<stdio.h>";
+module sig = #include "sig";
+module lib = #include "lib";
+
+module bump(by : sig::Counts) {
+    int up() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+module type Any { type Key; }
+
+module ints {
+    type Key = int;
+}
+
+module in_body(elem : Any) {
+    int up() {
+        lib::s::counter += 1;
+        return lib::s::counter + lib::t::counter + lib::h::counter;
+    }
+}
+
+module a = bump(lib::s);
+module b = bump(lib::t);
+module d = bump(lib::h);
+module e = in_body(ints);
+module f = bump(lib::u::inner);
+
+int main() {
+    c::printf(
+        c"%d %d %d %d\n",
+        a::up(),
+        f::up(),
+        lib::s::counter,
+        lib::u::inner::counter
+    );
+    return 0;
+}

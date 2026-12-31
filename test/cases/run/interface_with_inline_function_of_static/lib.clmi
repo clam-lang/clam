@@ -1,0 +1,5 @@
+module type Bumps { int bump(); }
+
+module s : Bumps;
+
+int now();

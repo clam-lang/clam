@@ -1,0 +1,30 @@
+// This is what is missed: `a` and `main` each have a `counter`, as only the body of
+// `bump` names it. With one `counter` it would print `6 7 7 1`.
+module c = #include "<stdio.h>";
+module h = #include "h.h";
+
+module type Any { type Key; }
+
+module ints {
+    type Key = int;
+}
+
+module counts(elem : Any) {
+    int up() { return h::bump(); }
+    bool is_same(int* mine) { return h::where() == mine; }
+}
+
+module a = counts(ints);
+
+int main() {
+    auto first = a::up();
+    auto second = h::bump();
+    c::printf(
+        c"%d %d %d %d\n",
+        first,
+        second,
+        h::counter,
+        (int)a::is_same(&h::counter)
+    );
+    return 0;
+}
