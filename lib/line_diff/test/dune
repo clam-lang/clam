@@ -1,0 +1,8 @@
+(library
+ (name line_diff_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source line_diff)
+ (preprocess
+  (pps ppx_expect)))

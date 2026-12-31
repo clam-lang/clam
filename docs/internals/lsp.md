@@ -211,11 +211,26 @@ void f(int n) {
 }
 ```
 
-The answer is one edit that replaces the whole text. Its end is counted in the characters agreed on, as for any other place.
+The answer is an edit for each run of lines that changed, as rust-analyzer does, so that the editor keeps the cursor, the folds and the marks in the other lines. With the editor's `tabSize` 4, this file
+
+```c
+int  x;
+int y;
+int  z;
+```
+
+gets two edits, which replace the first and the third line, and are both places in the text that the editor has:
+
+```
+1:1-2:1  "int x;\n"
+3:1-4:1  "int z;\n"
+```
+
+`Line_diff` finds the lines ([line_diff.mli](../../lib/line_diff/line_diff.mli)). It keeps the lines that both texts start and end with, and compares those between with Myers' algorithm, whose time grows with the number of lines times the number of lines removed and added. If that is over 1000, it stops, and all from the first line that changed to the last one is one edit. So the time stays linear in the size of the file, also when the indentation of the whole file changes: on 50,000 lines it is about 20 ms, however many change. A line that changes only at its end, such as the last one without a newline, is a line that changed.
 
 | the formatter gives | the answer |
 | --- | --- |
-| a new text | one edit |
+| a new text | an edit for each run of lines that changed, or one from the first to the last if over 1000 lines are removed and added |
 | the same text, or `// clam-fmt: off` | no edits |
 | syntax errors | no edits: the diagnostics show them |
 | a wrong `// clam-fmt:` comment | an error with its message and its line, as nothing else shows it |
@@ -236,5 +251,5 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found and read, and the workspace of a request about it. `lib/lsp/dependencies.mli` is the graph of what each read.
 4. `lib/lsp/hover.mli`, `definition.mli`, `highlight.mli` and `references.mli` convert a request to a query of `lib/semantic` and its answer back. The queries are in [semantic.md](semantic.md).
-5. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text.
+5. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text. `lib/line_diff/line_diff.mli` finds the lines that changed.
 6. `analyse` in `lib/driver/driver.mli` does the check.

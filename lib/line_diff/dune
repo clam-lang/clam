@@ -1,0 +1,5 @@
+(library
+ (name line_diff)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source))
