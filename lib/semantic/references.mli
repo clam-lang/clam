@@ -44,7 +44,7 @@ val in_workspace :
     {!in_file}, in that file first and then in each other of
     {!Workspace.module_files} whose text has the word. A file with none is left
     out. Without [include_declaration], the names that declare or define it are
-    left out ({!Identity.is_declaration}).
+    left out ({!Identity.role}).
 
     It is empty if there is no name at [offset], or the file could not be
     checked. *)

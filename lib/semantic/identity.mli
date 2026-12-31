@@ -20,8 +20,18 @@
     with the module type gives its own, so two such names are compared by what
     they are, as {!Referent.same} does. *)
 
-type t
+type place = { path : Path.t; start : Source.Offset.t }
+(** Where a name is defined: the canonical path of its file
+    ({!Workspace.canonical}), and the offset where the name starts there. *)
+
 (** The identity of what a name stands for. Two are compared with {!same}. *)
+type t =
+  | Defined_at of place list
+      (** the places that {!Definition.of_referent} finds: one, or a header for
+          each that a module of C headers names *)
+  | Declared_only of Referent.t
+      (** what is defined in the braces of a module type, as `elem::compare`
+          above, or nowhere that a search found *)
 
 val of_referent : Workspace.t -> Driver.analysis -> Referent.t -> t
 (** [of_referent workspace analysis referent] is the places where [referent],
@@ -35,7 +45,19 @@ val same : t -> t -> bool
     referent. Something that has no place is the same only as its own referent.
 *)
 
-val is_declaration : Workspace.t -> Driver.analysis -> Name.t -> bool
-(** [is_declaration workspace analysis name] is whether [name], in the root of
-    [analysis], is where what it stands for is declared or defined: the `sum` of
-    `int sum(Point* p) { ... }`, and not that of `shape::sum(p)`. *)
+(** What a name does with what it stands for. *)
+type role =
+  | Defines
+      (** the name is where {!Definition.of_referent} finds the definition: the
+          `sum` of [int sum(Point* p) { return p.x + p.y; }] in `shape.clm`, a
+          local where it is declared, and the `compare` of
+          [module type Ord { int compare(Key a, Key b); }] *)
+  | Declares
+      (** the name is where the declaration is, and the definition is elsewhere:
+          the `sum` of `int sum(Point* p);` in `shape.clmi` *)
+  | Uses  (** any other name, as `sum` in `shape::sum(p)` *)
+
+val role : Workspace.t -> Driver.analysis -> Name.t -> role
+(** [role workspace analysis name] is what [name], in the root of [analysis],
+    does with what it stands for. It searches for the definition, and then for
+    the declaration, as {!Definition.of_referent} does. *)

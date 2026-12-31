@@ -1,9 +1,5 @@
 type place = { path : Path.t; start : Source.Offset.t }
-
-type t =
-  | Defined_at of place list
-  | Declared_only of Referent.t
-      (** defined in a module type, or nowhere that a search found *)
+type t = Defined_at of place list | Declared_only of Referent.t
 
 let in_module_type workspace analysis
     ({ span; written_in; _ } : Definition.target) =
@@ -35,15 +31,18 @@ let same a b =
   | Declared_only a, Declared_only b -> Referent.same a b
   | (Defined_at _ | Declared_only _), _ -> false
 
-let is_declaration workspace (analysis : Driver.analysis)
-    ({ span; referent } : Name.t) =
+type role = Defines | Declares | Uses
+
+let role workspace (analysis : Driver.analysis) ({ span; referent } : Name.t) =
   let root = Workspace.canonical workspace analysis.root.path in
   let is_here ({ path; span = place; _ } : Definition.target) =
     Path.equal (Workspace.canonical workspace path) root
     && Source.Offset.equal place.start span.start
   in
-  List.exists
-    (fun goal ->
-      Definition.of_referent goal workspace analysis referent
-      |> List.exists is_here)
-    [ Definition.Declaration; Definition ]
+  let found_here goal =
+    Definition.of_referent goal workspace analysis referent
+    |> List.exists is_here
+  in
+  if found_here Definition then Defines
+  else if found_here Declaration then Declares
+  else Uses

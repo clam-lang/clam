@@ -10,6 +10,7 @@ type t = {
       (** by the canonical path of the root of the check *)
   headers : (Path.t, string option) Hashtbl.t;
   canonical : (Path.t, Path.t) Hashtbl.t;
+  folders : Path.t list;  (** canonical *)
 }
 
 let options : Driver.options =
@@ -95,6 +96,7 @@ let make ~header_cache ~folders ~analysed open_files =
     indexes = Hashtbl.create 4;
     headers = Hashtbl.create 4;
     canonical;
+    folders = List.map (canonical_in canonical) folders;
   }
 
 let canonical t path = canonical_in t.canonical path
@@ -117,3 +119,8 @@ let header_text t path =
 let index t (analysis : Driver.analysis) =
   Remembered.find_or_add t.indexes (canonical t analysis.root.path) (fun () ->
       Check_index.make analysis)
+
+let path_in_folder t path =
+  let canonical = canonical t path in
+  List.find_map (fun prefix -> Path.strip_prefix ~prefix canonical) t.folders
+  |> Option.value ~default:canonical
