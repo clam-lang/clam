@@ -2,4 +2,4 @@
  (name c_warnings)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source source_map clang c_headers))
+ (libraries stdx fs source source_map clang c_include core c_headers))

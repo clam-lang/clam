@@ -1,0 +1,68 @@
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:11:30
+ 11 │      int call(int n) { return by::modern(by::modern(n)); }
+    │                               ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'modern' is deprecated: C23 form
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:11:41
+ 11 │      int call(int n) { return by::modern(by::modern(n)); }
+    │                                          ^^^^^^^^^^^^^ 
+    = note: clang says: 'modern' is deprecated: C23 form
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:19:13
+ 19 │      int a = old::quoted(1);
+    │              ^^^^^^^^^^^^^^ 
+    = note: clang says: 'quoted' is deprecated: say "no" 100% of
+      the time, use `new_one`; it's {better} \ %s %d
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:20:13
+ 20 │      int b = alias::modern(1);
+    │              ^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'modern' is deprecated: C23 form
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:21:13
+ 21 │      int c = bare();
+    │              ^^^^^^ 
+    = note: clang says: 'bare' is deprecated
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:22:9
+ 22 │      int d = old::limit;
+    │          ^^^^^^^^^^^^^^ 
+    = note: clang says: 'limit' is deprecated: old variable
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:28:9
+ 28 │      int h = holder.stale + holder.fresh;
+    │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'stale' is deprecated: old member
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:29:5
+ 29 │      holder.stale = 4;
+    │      ^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'stale' is deprecated: old member
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:31:9
+ 31 │      int j = old::MACRO_LIMIT;
+    │          ^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'limit' is deprecated: old variable
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:33:10
+ 33 │      auto function = old::quoted;
+    │           ^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'quoted' is deprecated: say "no" 100% of
+      the time, use `new_one`; it's {better} \ %s %d
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:34:13
+ 34 │      int l = old::takes(old::modern) + function(1);
+    │              ^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'modern' is deprecated: C23 form
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:35:9
+ 35 │      int m = old::with_type(e) + pair.a + (int)g + holder.stale;
+    │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'stale' is deprecated: old member
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:36:40
+ 36 │      int n = old::fresh(1) + old::fresh(old::quoted(2));
+    │                                         ^^^^^^^^^^^^^^ 
+    = note: clang says: 'quoted' is deprecated: say "no" 100% of
+      the time, use `new_one`; it's {better} \ %s %d

@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source source_map c_warnings c_headers)
+ (libraries stdx fs source source_map c_warnings c_headers core symbol)
  (preprocess
   (pps ppx_expect)))

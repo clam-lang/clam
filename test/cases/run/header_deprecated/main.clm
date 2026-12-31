@@ -1,0 +1,21 @@
+// A name that a C header marks as `deprecated` can still be used, with a warning.
+module old = #include "old.h";
+module stdio = #include "<stdio.h>";
+
+module type Following { int following(int n); }
+
+module twice(by : Following) {
+    int call(int n) { return by::following(by::following(n)); }
+}
+
+module by_header = twice(old);
+
+int main() {
+    defer old::before(1);
+    int a = old::following(1);
+    int b = old::apply(old::before, a);
+    struct old::pair pair = { a, b };
+    stdio::printf(c"%d %d %d\n", a, b, old::sum(&pair));
+    stdio::printf(c"%d %d\n", by_header::call(1), old::limit);
+    return old::next(-1);
+}

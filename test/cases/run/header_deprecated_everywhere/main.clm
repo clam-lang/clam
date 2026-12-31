@@ -1,0 +1,46 @@
+module old = #include "old.h";
+module stdio = #include "<stdio.h>";
+
+module alias = old;
+
+using old::bare;
+
+module type Modern { int modern(int n); }
+
+module twice(by : Modern) {
+    int call(int n) { return by::modern(by::modern(n)); }
+}
+
+module first = twice(old);
+module second = twice(old);
+module third = twice(alias);
+
+int main() {
+    int a = old::quoted(1);
+    int b = alias::modern(1);
+    int c = bare();
+    int d = old::limit;
+    old::old_int e = 5;
+    struct old::pair pair = { 1, 2 };
+    int f = old::GREEN;
+    enum old::old_enum g = old::TWO;
+    auto holder = old::make();
+    int h = holder.stale + holder.fresh;
+    holder.stale = 4;
+    int i = old::THROUGH_MACRO;
+    int j = old::MACRO_LIMIT;
+    int k = old::uses_it();
+    auto function = old::quoted;
+    int l = old::takes(old::modern) + function(1);
+    int m = old::with_type(e) + pair.a + (int)g + holder.stale;
+    int n = old::fresh(1) + old::fresh(old::quoted(2));
+    stdio::printf(c"%d %d %d %d %d %d %d\n", a, b, c, d, e, f, h);
+    stdio::printf(c"%d %d %d %d %d %d\n", i, j, k, l, m, n);
+    stdio::printf(
+        c"%d %d %d\n",
+        first::call(1),
+        second::call(1),
+        third::call(1)
+    );
+    return 0;
+}
