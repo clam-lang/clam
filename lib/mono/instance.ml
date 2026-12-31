@@ -2,13 +2,25 @@ open Core
 module Body_id = Symbol.Body_id
 
 (* The structs that the body has of its own, by what they are in the
-   application. `Interface` does not know of those in functions. *)
+   application. `Interface` does not know of those in functions.
+
+   One that is really another struct of the body is left out, and {!make} asks
+   for that one: with `module store : Store { ... }` in the body, the struct that
+   `Store` has written out is a struct inside `store` and one outside. The two
+   have different numbers in the body, and every C file has to use the same. *)
 let own_adts (mapper : Core_map.mapper) adts =
+  let is_itself id ~real =
+    match Body_id.unapply real with
+    | Some (_, written) -> Body_id.equal id written
+    | None -> false
+  in
   let add id adt own =
     match Body_id.owner id with
     | Functor _ ->
-        let id = mapper.body id in
-        Body_id.Map.add id { (Core_map.adt mapper adt) with id } own
+        let real = mapper.body id in
+        if is_itself id ~real then
+          Body_id.Map.add real { (Core_map.adt mapper adt) with id = real } own
+        else own
     | In_file _ | Module _ | Module_type | Parameter _ | Application _ -> own
   in
   Body_id.Map.fold add adts Body_id.Map.empty

@@ -1,0 +1,25 @@
+// `Open` has one name in both files, though the body of `holds` knows it twice: in
+// `store`, and as whoever uses `store` sees it.
+module type Any { type Key; }
+
+module type Store {
+    type Open = struct { int n; };
+
+    int size(Open open);
+}
+
+module holds(elem : Any) {
+    module store : Store {
+        int size(Open open) { return open.n; }
+    }
+
+    int one() { return store::size({ 1 }); }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = holds(ints);
+
+int main() { return a::store::size({ 1 }) - a::one(); }
