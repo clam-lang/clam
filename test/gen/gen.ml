@@ -16,16 +16,22 @@ let rule ~command ~id ~base ~input ~deps =
     | Lower -> ".clmcore"
     | Parse | Resolve | Check | Run -> ".stdout"
   in
+  (* What `clam run` builds is compiled with `CFLAGS`. *)
+  let compiles : string =
+    match (command : Command.t) with
+    | Run -> " (env_var CFLAGS)"
+    | Parse | Resolve | Check | Lower | Compile -> ""
+  in
   let pp_keep ppf (expected, ext) =
     if is_expected (Format.asprintf "%s%s" base expected) then
       Format.fprintf ppf " %s" ext
   in
   Format.printf
-    "(rule (alias runtest) (deps %%{bin:clamc} %%{bin:clam}%s) (action (progn \
-     (run %%{exe:../../gen/run_case.exe} %%{bin:clamc} %%{bin:clam} %s \
+    "(rule (alias runtest) (deps %%{bin:clamc} %%{bin:clam}%s%s) (action \
+     (progn (run %%{exe:../../gen/run_case.exe} %%{bin:clamc} %%{bin:clam} %s \
      %%{dep:../%s} %s%a%a) (diff? ../%s%s %s.stdout.actual) (diff? \
      ../%s.stderr %s.stderr.actual))))\n"
-    deps
+    compiles deps
     (Command.to_string command)
     input id pp_keep (stdout, ".stdout") pp_keep (".stderr", ".stderr") base
     stdout id base id
@@ -33,9 +39,10 @@ let rule ~command ~id ~base ~input ~deps =
 (* The same file is a C program too, which must print the same. *)
 let rule_as_c ~id ~base ~input =
   Format.printf
-    "(rule (alias runtest) (action (progn (with-stdout-to %s.as_c.actual \
-     (system \"cc -x c -std=c23 -w -ffp-contract=off -o %s.as_c %%{dep:../%s} \
-     && ./%s.as_c\")) (diff ../%s.stdout %s.as_c.actual))))\n"
+    "(rule (alias runtest) (deps (env_var CFLAGS)) (action (progn \
+     (with-stdout-to %s.as_c.actual (system \"cc -x c -std=c23 -w \
+     -ffp-contract=off $CFLAGS -o %s.as_c %%{dep:../%s} && ./%s.as_c\")) (diff \
+     ../%s.stdout %s.as_c.actual))))\n"
     id id input id base id
 
 (* What a case's files have in common, without an extension. *)
