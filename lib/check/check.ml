@@ -143,7 +143,7 @@ let not_a_constant (use : Interface.Elaborate.use) =
   | Enumerator -> Errors.enumerator_not_constant
   | Width -> Errors.width_not_constant
 
-let integer_constant st use e : Interface.Elaborate.constant_value option =
+let integer_constant st use e : Integer.typed_value option =
   let value = Expression.infer st e in
   match (value.ty, Constant.eval value) with
   | Integer ty, Ok constant -> Some { ty; value = Constant.int_of constant }
@@ -165,10 +165,9 @@ let integer_constant st use e : Interface.Elaborate.constant_value option =
    it has one value: `Small`, an `int` of 1. The expression is then resolved and
    checked as any other, in a module that has nothing else. *)
 let constants module_id names =
-  let add interface
-      (index, (name, ({ ty; value } : Interface.Elaborate.constant_value))) =
+  let add interface (index, (name, known)) =
     let symbol = Symbol.make module_id ~index name in
-    let kind = Interface.Constant (Integer_constant { ty; value }) in
+    let kind = Interface.Constant (Integer_constant known) in
     let values =
       Symbols.add symbol
         { Interface.kind; linkage = Native }

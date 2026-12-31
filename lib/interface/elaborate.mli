@@ -65,15 +65,14 @@ type use =
   | Enumerator  (** `5` in [enum { B = 5 }] *)
   | Width  (** `3` in `unsigned int kind : 3` *)
 
-type constant_value = { ty : Integer.t; value : Z.t }
-
 type evaluated = {
-  found : constant_value option;  (** [None] when what is wrong was reported *)
+  found : Integer.typed_value option;
+      (** [None] when what is wrong was reported *)
   diagnostics : Source.Diagnostic.t list;
 }
 
 type constant =
-  use -> names:constant_value String.Map.t -> Ast.expr -> evaluated
+  use -> names:Integer.typed_value String.Map.t -> Ast.expr -> evaluated
 (** A function that evaluates a constant expression. [constant use ~names e] is
     the value of [e], and what there is to report about it. [names] are the
     enumerators that [e] can have in it: those before it in the same body, as

@@ -11,7 +11,7 @@ module Types = struct
   (** A name with a value that is known when the program is compiled: an
       enumerator, a `constexpr` constant, or a macro of a C header. *)
   type constant =
-    | Integer_constant of { ty : Integer.t; value : Z.t }
+    | Integer_constant of Integer.typed_value
         (** `#define LIMIT 3`, or `constexpr int LIMIT = 3;` *)
     | Floating_constant of { ty : Floating.t; value : Floating.value }
         (** `#define SCALE 2.5`, or `constexpr double SCALE = 2.5;` *)

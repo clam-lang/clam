@@ -4,6 +4,9 @@ type t = Plain_char of sign | Ranked of rank * sign
 
 let int = Ranked (Int, Signed)
 let size = Ranked (Long, Unsigned)
+
+type typed_value = { ty : t; value : Z.t }
+
 let equal (a : t) b = a = b
 let sign = function Plain_char sign | Ranked (_, sign) -> sign
 let rank = function Plain_char _ -> Char | Ranked (rank, _) -> rank

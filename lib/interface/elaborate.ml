@@ -4,15 +4,15 @@ module Diagnostics = Source.Diagnostics
 module Body_id = Symbol.Body_id
 
 type use = Length | Index | Enumerator | Width
-type constant_value = { ty : Integer.t; value : Z.t }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
 type evaluated = {
-  found : constant_value option;
+  found : Integer.typed_value option;
   diagnostics : Diagnostic.t list;
 }
 
-type constant = use -> names:constant_value String.Map.t -> expr -> evaluated
+type constant =
+  use -> names:Integer.typed_value String.Map.t -> expr -> evaluated
 
 type body_kind =
   | Struct_body
@@ -376,12 +376,17 @@ let enum_union t fixed_type ~name node : Ty.t =
 
 (* Enums *)
 
-type enumerator = { token : Token.t; name : string; known : constant_value }
+type enumerator = {
+  token : Token.t;
+  name : string;
+  known : Integer.typed_value;
+}
 
-let as_int_if_it_fits { ty; value } =
+let as_int_if_it_fits ({ ty; value } : Integer.typed_value) :
+    Integer.typed_value =
   { ty = (if Integer.fits Integer.int value then Integer.int else ty); value }
 
-let constant_after { ty; value } =
+let constant_after ({ ty; value } : Integer.typed_value) : Integer.typed_value =
   let value = Z.succ value in
   { ty = Integer.for_next_enumerator ty value; value }
 
@@ -404,7 +409,9 @@ let constant_of_enumerator t ~names ~next node =
    yet the type of the enum. *)
 let enumerators t ~fixed node =
   let in_fixed constant =
-    match fixed with Some ty -> { constant with ty } | None -> constant
+    match fixed with
+    | Some ty -> { constant with Integer.ty }
+    | None -> constant
   in
   let add (found, names, next) node =
     report_all t (Annotation.attributes (Enumerator.attributes node));
@@ -418,7 +425,7 @@ let enumerators t ~fixed node =
         (enumerator :: found, String.Map.add name known names, next)
     | None -> (found, names, next)
   in
-  let first = in_fixed { ty = Integer.int; value = Z.zero } in
+  let first = in_fixed { Integer.ty = Integer.int; value = Z.zero } in
   let found, _, _ =
     Ty_enum.enumerators node
     |> List.fold ~init:([], String.Map.empty, first) add
@@ -716,7 +723,7 @@ let count t braced =
         None
     | Some (Designate_index e) :: _ ->
         evaluate t Index ~names:String.Map.empty e
-        |> Option.map (fun ({ value; _ } : constant_value) ->
+        |> Option.map (fun ({ value; _ } : Integer.typed_value) ->
             Z.max Z.zero value)
     | (Some (Designate_member _) | None) :: _ | [] ->
         Some (Option.value next ~default:Z.zero)
@@ -826,7 +833,7 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
   | None -> rejected (not_for_bits slot.ty)
   | Some laid_out_as ->
       evaluate t Width ~names:String.Map.empty width
-      |> Option.and_then (fun ({ value; _ } : constant_value) ->
+      |> Option.and_then (fun ({ value; _ } : Integer.typed_value) ->
           of_width laid_out_as value)
 
 let bit_field t kind slot node width =
