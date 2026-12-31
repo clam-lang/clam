@@ -1,5 +1,8 @@
 type place = { path : Path.t; start : Source.Offset.t }
-type t = Defined_at of place list | Declared_only of Referent.t
+
+type t =
+  | Defined_at of place list
+  | Declared_only of { referent : Referent.t; in_module_type : place list }
 
 let in_module_type workspace analysis
     ({ span; written_in; _ } : Definition.target) =
@@ -10,17 +13,16 @@ let in_module_type workspace analysis
         file span.start
   | C_header -> false
 
+let place_of workspace ({ path; span; _ } : Definition.target) =
+  { path = Workspace.canonical workspace path; start = span.start }
+
 let of_referent workspace analysis referent =
   match Definition.of_referent Definition workspace analysis referent with
-  | [] -> Declared_only referent
   | targets when List.exists (in_module_type workspace analysis) targets ->
-      Declared_only referent
-  | targets ->
-      Defined_at
-        (List.map
-           (fun ({ path; span; _ } : Definition.target) ->
-             { path = Workspace.canonical workspace path; start = span.start })
-           targets)
+      Declared_only
+        { referent; in_module_type = List.map (place_of workspace) targets }
+  | [] -> Declared_only { referent; in_module_type = [] }
+  | targets -> Defined_at (List.map (place_of workspace) targets)
 
 let same_place a b =
   Path.equal a.path b.path && Source.Offset.equal a.start b.start
@@ -28,7 +30,7 @@ let same_place a b =
 let same a b =
   match (a, b) with
   | Defined_at a, Defined_at b -> List.equal same_place a b
-  | Declared_only a, Declared_only b -> Referent.same a b
+  | Declared_only a, Declared_only b -> Referent.same a.referent b.referent
   | (Defined_at _ | Declared_only _), _ -> false
 
 type role = Defines | Declares | Uses

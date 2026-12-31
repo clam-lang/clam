@@ -3,37 +3,59 @@ type t = {
   referent : Referent.t;
   role : Identity.role;
   moniker : Moniker.t;
+  defined_by : Moniker.t option;
 }
-
-let in_folder workspace ({ path; start } : Identity.place) : Moniker.place =
-  { path = Workspace.path_in_folder workspace path; start }
 
 let is_declared_in_function index : Referent.t -> bool = function
   | Symbol symbol ->
       Option.is_some (Check_index.declared_in_function index symbol)
   | Module _ | Functor _ | Module_type _ | Member _ -> false
 
-(* The moniker of [referent], and [numbers] with it if it is a [Local]. *)
-let moniker workspace analysis numbers referent =
-  let local () =
+(* Whether a name of the root at one of [places] stands for [referent]: the
+   `compare` of [module type Ord { int compare(Key a, Key b); }], and not
+   `elem::compare`, which is defined there too. [declared] has what each name of
+   the root stands for, by where it starts. *)
+let declared_at ~declared places referent =
+  List.exists
+    (fun ({ start; _ } : Identity.place) ->
+      Source.Offset.Map.find_opt start declared
+      |> Option.exists (Referent.same referent))
+    places
+
+type found = { moniker : Moniker.t; defined_by : Moniker.t option }
+
+(* The moniker of [referent], with [numbers] and [Local] numbers. *)
+let monikers workspace analysis ~declared numbers referent =
+  let local defined_by =
     let number, numbers = Local_numbers.number numbers referent in
-    (Moniker.Local number, numbers)
+    ({ moniker = Local number; defined_by }, numbers)
   in
-  match Identity.of_referent workspace analysis referent with
-  | Declared_only _ -> local ()
-  | Defined_at _
-    when is_declared_in_function (Workspace.index workspace analysis) referent
-    ->
-      local ()
-  | Defined_at places ->
-      (Moniker.Global (List.map (in_folder workspace) places), numbers)
+  if is_declared_in_function (Workspace.index workspace analysis) referent then
+    local None
+  else
+    match Identity.of_referent workspace analysis referent with
+    | Defined_at places ->
+        ({ moniker = Global places; defined_by = None }, numbers)
+    | Declared_only { in_module_type = []; _ } -> local None
+    | Declared_only { in_module_type; _ }
+      when declared_at ~declared in_module_type referent ->
+        ({ moniker = Global in_module_type; defined_by = None }, numbers)
+    | Declared_only { in_module_type; _ } ->
+        local (Some (Moniker.Global in_module_type))
 
 let in_file workspace path =
   match Workspace.analysis workspace path with
   | Ok analysis ->
+      let names = Name.all analysis in
+      let declared =
+        List.fold_left
+          (fun declared ({ span; referent } : Name.t) ->
+            Source.Offset.Map.add span.start referent declared)
+          Source.Offset.Map.empty names
+      in
       let occurrence numbers (name : Name.t) =
-        let moniker, numbers =
-          moniker workspace analysis numbers name.referent
+        let { moniker; defined_by }, numbers =
+          monikers workspace analysis ~declared numbers name.referent
         in
         ( numbers,
           {
@@ -41,9 +63,8 @@ let in_file workspace path =
             referent = name.referent;
             role = Identity.role workspace analysis name;
             moniker;
+            defined_by;
           } )
       in
-      Name.all analysis
-      |> List.fold_left_map occurrence Local_numbers.empty
-      |> snd
+      snd (List.fold_left_map occurrence Local_numbers.empty names)
   | Error _ -> []

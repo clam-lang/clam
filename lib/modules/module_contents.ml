@@ -613,6 +613,48 @@ module Module_type_map = struct
   let find_opt m map = Module_types.find_opt (aliased m).bodies map
 end
 
+(* What [same_module] compares, as a key that has an order. A module with braces
+   and an instance are known by their instance, which no other module has. *)
+type module_key =
+  | File of Module_id.t
+  | Headers of Symbol.Header_id.t list
+  | Instance_of of Instance_id.t
+  | Written of braces
+
+let module_key m =
+  let m = aliased m in
+  match m.bodies with
+  | Of_file when Module_id.equal m.id Module_id.c -> Headers m.header_files
+  | Of_file -> File m.id
+  | Module_body { instance; _ } | Instance { instance; _ } ->
+      Instance_of instance
+  | Written_in braces -> Written braces
+
+module Module_keys = Map.Make (struct
+  type t = module_key
+
+  let compare a b =
+    match (a, b) with
+    | File a, File b -> Module_id.compare a b
+    | Headers a, Headers b -> List.compare Symbol.Header_id.compare a b
+    | Instance_of a, Instance_of b -> Instance_id.compare a b
+    | Written a, Written b -> Stdlib.compare a b
+    | File _, _ -> -1
+    | _, File _ -> 1
+    | Headers _, _ -> -1
+    | _, Headers _ -> 1
+    | Instance_of _, _ -> -1
+    | _, Instance_of _ -> 1
+end)
+
+module Module_map = struct
+  type 'a t = 'a Module_keys.t
+
+  let empty = Module_keys.empty
+  let add m value map = Module_keys.add (module_key m) value map
+  let find_opt m map = Module_keys.find_opt (module_key m) map
+end
+
 let same_module_type a b =
   match (a, b) with
   | Known a, Known b -> equal_module_types a b

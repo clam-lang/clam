@@ -1,7 +1,8 @@
 (** Every name in a file, with what it stands for, what it does with it, and a
     {!Moniker} that is the same for every name of one thing. It is what an
     indexer needs of a file, as for a document of SCIP: an occurrence for each
-    name, with its symbol and its role.
+    name, with its symbol and its role, and a relationship for each name that
+    has a [defined_by].
 
     {v
     // main.clm
@@ -12,6 +13,8 @@
         return shape::sum(p) + copy.x;
     }
     v}
+
+    With the paths of the places written from the folder of the files:
 
     {v
     the name     its role   its moniker
@@ -30,9 +33,25 @@
     x            Uses       shape.clmi:26
     v}
 
-    The first `shape` uses the module that the file `shape.clm` defines: the
-    declaration only gives it its name here.
-    `lib/semantic/test/occurrences_test.ml` has a longer file, with a functor.
+    The first `shape` uses the module that the file `shape.clm` defines, as the
+    declaration only gives it another name ({!Identity.role}).
+    [lib/semantic/test/occurrences_test.ml] has a longer file, with a functor.
+
+    What only a module type defines is known by its place in the braces, where
+    the module type declares it. What a module has from its module type is
+    defined there too, but is another thing for each module. So it is a local,
+    with the place in the braces as its [defined_by]:
+
+    {v
+    module type Ord {
+        type Key;                           Key   Defines  main.clm:61
+        int compare(Key a, Key b);
+    }
+    module cell(elem : Ord) {
+        int same(elem::Key a, elem::Key b)  Key   Uses     local 2,
+                                                  defined by main.clm:61
+    }
+    v}
 
     A client gives each thing that is defined in the file a summary
     ({!Summary.of_referent}), from the [referent] of its name that [Defines] it.
@@ -43,6 +62,11 @@ type t = {
   referent : Referent.t;  (** what it stands for, as {!Name.all} finds it *)
   role : Identity.role;
   moniker : Moniker.t;
+  defined_by : Moniker.t option;
+      (** for a name that stands for what a module has from its module type, as
+          `elem::compare` with [elem : Ord], the moniker of where it is defined:
+          the `compare` in the braces of `Ord`. An indexer writes it as a
+          relationship of SCIP. It is [None] for any other name. *)
 }
 
 val in_file : Workspace.t -> Path.t -> t list
@@ -50,5 +74,6 @@ val in_file : Workspace.t -> Path.t -> t list
     something, in the order of the text, as {!Name.all} finds them. It is empty
     if the file could not be checked.
 
-    Each name costs a search for its definition and its declaration, as
-    {!Definition.of_referent} makes it, which is a few lookups. *)
+    Each name costs one or two searches ({!Definition.of_referent}) for its
+    role, and any but a local of a function one more for its moniker. Each
+    search is a few lookups. *)

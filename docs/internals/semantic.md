@@ -436,9 +436,9 @@ A client can ask for the references without the declaration (`~include_declarati
 
 ## Every name of a file
 
-`Occurrences.in_file` lists each name of a file, in the order of the text, with what it stands for, what it does with that (its role), and a moniker: a key that is the same for every name of one thing. An indexer writes one occurrence of SCIP for each, with the moniker as its symbol and the role as its role, and the summary of each thing that the file defines as its documentation (`Summary.of_referent`).
+`Occurrences.in_file` lists each name of a file, in the order of the text, with what it stands for, what it does with that (its role), and a moniker: a key that is the same for every name of one thing. An indexer writes one occurrence of SCIP for each, with the moniker as its symbol and the role as its role, a relationship for each name that has a `defined_by`, and the summary of each thing that the file defines as its documentation (`Summary.of_referent`).
 
-For the `main.clm` of "One name through `Name.at`", in a folder of the workspace with `shape.clmi` and `shape.clm`, it gives:
+For the `main.clm` of "One name through `Name.at`", in a folder with `shape.clmi` and `shape.clm`, it gives this, with the paths written from that folder:
 
 ```
 7..12 shape    uses     shape.clm:0
@@ -461,7 +461,7 @@ The first `shape` uses the module that `shape.clm` defines, as its declaration h
 
 `Name.all` looks at each token of the file once, as `Name.spelled` does for one word, and keeps those that are spelled as a name and stand for something. `Name.at` on a token for each offset would find the same names, but would look for the token from the root of the tree each time.
 
-Each name then costs a search for its definition, for the moniker, and one for its definition and its declaration, for the role. Each search is a few lookups (see "Each step of a search is a lookup").
+Each name then costs one or two searches for its role, and any but a local of a function one more for its moniker. Each search is a few lookups (see "Each step of a search is a lookup").
 
 ### A role is where the searches of `Definition` end
 
@@ -473,22 +473,44 @@ Each name then costs a search for its definition, for the moniker, and one for i
 
 These are the three roles of git-nit's reader of SCIP (`Definition`, `Declaration` and `Reference`), where a declaration is a forward definition.
 
+The name in the declaration of a module follows the same rule. Where the module is another name for one, it uses that one. Where it is a module of its own, it declares or defines it:
+
+```c
+module type Any { type Key; }
+
+module type Has { module inner : Any; }
+
+module ints {
+    type Key = int;
+}
+
+module same = ints; // `same` uses `ints`, which is defined at `ints`
+
+module pair(m : Has) {
+    module alias = m::inner; // `alias` declares a module of its own
+}
+```
+
+`alias` is a module of the body, which has the names of `m::inner` and is another module (`SPEC.md`, "Functors"). Its definition is that of `m::inner`, the `inner` of `Has`, so its name only declares it.
+
 ### A moniker is where the thing is defined
 
-What other files can name has the moniker `Global`: the places that `Identity` has for it, each the path of the file from the folder of the workspace that holds it (`Workspace.path_in_folder`), and the offset of the name there. `shape.clm:4` is `sum`.
+What other files can name has the moniker `Global`: the places that `Identity` has for it, each the canonical path of the file and the offset of the name there. `/src/shape.clm` and 4 is `sum`.
 
-- It is unique, as one name does not define two things.
-- It is the same for both instances of a functor, as `Identity` counts them as one thing: `a::checks` and `b::checks` are both `main.clm:223` in the test.
+- It is unique, as one name does not define two things. Two folders of the workspace can each have a `x.clm`, and their names have two monikers.
+- It is the same for both instances of a functor, as `Identity` counts them as one thing: `a::checks` and `b::checks` are both the `checks` of `cell` in the test.
 - It is the same in each run on the same text, and it changes when the text before the name does. An index is of one state of the files, so that is enough.
 - It needs no form of its own for each kind of thing: a member, an enumerator and a module are all a place.
 
+The path is not written from a folder of the workspace, as two folders can hold the same path, or one folder another. An indexer knows the root of its repository, and writes the paths from there, as git-nit does.
+
 A path of modules, as `shape::sum`, would last through more edits, and read better. But a local, a member of a struct with no name, and what a functor makes would each need a form of their own, and an alias gives one thing two paths. git-nit's indexers name a symbol by its place too.
 
-A C name is at a place in its header, which no folder of the workspace holds, so its path is the one on that machine.
+### What a module type declares is known by its place in the braces
 
-### What only one file can name is numbered in that file
+The `Key` and `compare` of `module type Ord { ... }` are defined only there, so the moniker of each is that place, for its declaration and for each name of it in the braces.
 
-A local of a function, and what only a module type defines (`Identity.Declared_only`), are `Local` monikers, numbered from 0 in the order in which the file first names each (`Local_numbers`). Two files can each have a `local 0`, as two documents of SCIP can.
+What a module has from its module type, as `elem::compare` in a functor with `elem : Ord`, is defined in the same braces. But it is another thing for each module: `elem::compare` and `item::compare` are not one. So it is a local of the file, and its `defined_by` is the moniker of the place in the braces. An indexer writes that as a relationship of SCIP, so that a reader can go from `elem::compare` to the `compare` of `Ord`:
 
 ```c
 module type Any { type Key; }
@@ -496,15 +518,21 @@ module type Any { type Key; }
 module type Has { module inner : Any; }
 
 module pair(m : Has, n : Has) {
-    type First = m::inner::Key; // `inner` is local 2, `Key` local 3
-    type Second = n::inner::Key; // local 4 and local 5: another module
-    type Again = m::inner::Key; // local 2 and local 3 again
+    type First = m::inner::Key; // `inner` local 0 and `Key` local 1, defined by those of the braces
+    type Second = n::inner::Key; // local 2 and local 3: another module
+    type Again = m::inner::Key; // local 0 and local 1 again
 }
 ```
 
-A local is known by its symbol only in its own file. What only a module type defines has no place of its own (see "What only a module type defines is compared by what it is"), and `elem::compare` and `item::compare` would be one if they were known by the place in `Ord`.
+`Occurrences` tells the two apart by the name at the place in the braces: if it is in the file and stands for the same referent, the referent is what the module type declares. Only the names of the file itself are looked at, so a name that stands for what a module type of another file declares is a local with a `defined_by` too.
 
-So the numbers are found by what the names stand for, as `Referent.same` compares them. A symbol, a functor and a member are found in a map. A module and a module type are compared with the others of their name in the file, as `Modules.same_module` compares some by the value itself, which has no order. There are as many as there are modules with one module type whose module of that name the file names.
+### What only one file can name is numbered in that file
+
+A local of a function, what a module has from its module type, and what no search finds a place for, are `Local` monikers. They are numbered from 0 in the order in which the file first names each (`Local_numbers`). Two files can each have a `local 0`, as two documents of SCIP can.
+
+A local of a function is a variable, a parameter, or a type or an enumerator that a function declares. A member of a struct that a function declares is not one: it is known by its place, as every member is.
+
+The numbers are found by what the names stand for, as `Referent.same` compares them, each in a map: a symbol by its id, a functor and a member by what they are, a module in a `Modules.Module_map`, and a module type in a `Modules.Module_type_map`. `Module_map` knows a module by its file, or by its instance, which a module with braces and each instance of a module type have of their own.
 
 ## What is missing
 
@@ -522,7 +550,7 @@ So the numbers are found by what the names stand for, as `Referent.same` compare
 3. `lib/semantic/referent.mli`: what a name can stand for, and `same`.
 4. `lib/semantic/definition.mli`: the search for a declaration or a definition. `check_index.mli` has what it looks up.
 5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name. `references.mli` uses it to find the names that are the same thing.
-6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals.
+6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals, with `Modules.Module_map` for the modules.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/members.mli` goes between the name of a member and its body.
 9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.

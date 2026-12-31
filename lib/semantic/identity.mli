@@ -29,15 +29,16 @@ type t =
   | Defined_at of place list
       (** the places that {!Definition.of_referent} finds: one, or a header for
           each that a module of C headers names *)
-  | Declared_only of Referent.t
+  | Declared_only of { referent : Referent.t; in_module_type : place list }
       (** what is defined in the braces of a module type, as `elem::compare`
-          above, or nowhere that a search found *)
+          above, with the places there that {!Definition.of_referent} finds, or
+          what is defined nowhere that a search found, with none *)
 
 val of_referent : Workspace.t -> Driver.analysis -> Referent.t -> t
 (** [of_referent workspace analysis referent] is the places where [referent],
     which a name in the root of [analysis] stands for, is defined, as
-    {!Definition.of_referent} finds them. It is [referent] itself if it is
-    defined only in a module type, or has no place. *)
+    {!Definition.of_referent} finds them. It is [Declared_only] if it is defined
+    only in a module type, or has no place. *)
 
 val same : t -> t -> bool
 (** [same a b] is whether [a] and [b] are one thing: two that are defined in the
@@ -45,7 +46,19 @@ val same : t -> t -> bool
     referent. Something that has no place is the same only as its own referent.
 *)
 
-(** What a name does with what it stands for. *)
+(** What a name does with what it stands for. It is decided only by where the
+    searches of {!Definition.of_referent} end. So the name in a declaration of a
+    module defines or declares that module only where the module is its own, and
+    uses it where it is another name for a module:
+
+    {v
+    module same = ints;                       same    Uses: ints is defined
+    module shape = #include "shape";          shape   Uses: the file defines it
+    module pair(m : Has) {
+        module alias = m::inner;              alias   Declares: a module of
+    }                                                 its own, whose definition
+                                                      is that of m::inner
+    v} *)
 type role =
   | Defines
       (** the name is where {!Definition.of_referent} finds the definition: the
