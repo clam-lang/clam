@@ -50,6 +50,11 @@ module Options : sig
 
       The width is [max_line_length] as [Columns], [Unbounded] for
       [max_line_length = off], and that of [fallback] if it is not set. *)
+
+  val for_file : Path.t -> t
+  (** [for_file path] is what [clam-fmt] formats the file at [path] with: the
+      options of {!Editorconfig.for_file} over {!default}. It raises as that
+      does. *)
 end
 
 type outcome =

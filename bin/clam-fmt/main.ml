@@ -4,11 +4,16 @@
      clam-fmt --check main.clm    only names it, if it is not formatted
      clam-fmt < main.clm          prints it formatted
 
+   A file is formatted with the options that the `.editorconfig` files around it
+   give, and those of [Formatter.Options.default] where they say nothing.
+   Standard input has no path, so it always has the default options.
+
    A file that starts with `// clam-fmt: off` stays as it is, and counts as
    formatted.
 
    It exits with 0, with 1 if `--check` found a file that is not formatted, and
-   with 2 if a file has a syntax error or cannot be read or written. *)
+   with 2 if a file has a syntax error or cannot be read or written, or its
+   `.editorconfig` cannot be read. *)
 
 open Cmdliner
 
@@ -22,8 +27,8 @@ let print_errors path text errors =
   let file = Report.file ~name:path text in
   errors |> List.iter (fun error -> prerr_endline (Report.render file error))
 
-let format_text mode path text =
-  match (Formatter.format Formatter.Options.default text, mode) with
+let format_text mode path options text =
+  match (Formatter.format options text, mode) with
   | (Wrong_comment errors | Invalid errors), _ ->
       print_errors path text errors;
       Failed
@@ -44,7 +49,9 @@ let report_failure path message =
   else Format.eprintf "clam-fmt: %s: %s@." path message
 
 let format_file mode path =
-  match Fs.read path |> format_text mode path with
+  match
+    format_text mode path (Formatter.Options.for_file path) (Fs.read path)
+  with
   | outcome -> outcome
   | exception Sys_error message ->
       report_failure path message;
