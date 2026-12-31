@@ -306,8 +306,22 @@ and otherwise =
       (** it has a case for all that the type has, so another value is a failed
           check *)
 
-(** A value that is known when compiling: what a module's variable starts as, or
-    the value of a `case`. *)
+(** A value that is known when compiling, which [Check.Constant.eval] finds for
+    a typed expression: what a module's variable starts as, the value of a
+    `case`, or that of the initializer of a `constexpr` constant.
+
+    {v
+    type Point = struct { int x; int y; };
+    Point origin = { 0, 0 };     Struct_value [Int_value 0; Int_value 0]
+    int* y = &origin.y;          Address { origin, [To_member y] }
+    constexpr long LIMIT = 64;   Int_value { long, 64 }
+    v}
+
+    Unlike an [Interface.constant], it can be an address or an aggregate, and it
+    stays inside one module. It has no enum: a value of an enum is an
+    [Int_value] of the enum's integer type. [Check.constant_of_value] makes an
+    [Interface.constant] of a `constexpr` one, and `lib/lower/constant.ml` makes
+    a [Core.static] of a variable's, and a [Core.constant] of a case's. *)
 and constant =
   | Int_value of { ty : Integer.t; value : Z.t }
   | Floating_value of { ty : Floating.t; value : Floating.value }

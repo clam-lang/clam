@@ -9,7 +9,22 @@ module Types = struct
         (** what a C header declares, or a macro in it *)
 
   (** A name with a value that is known when the program is compiled: an
-      enumerator, a `constexpr` constant, or a macro of a C header. *)
+      enumerator, a `constexpr` constant, or a macro of a C header. It is what
+      the name means to other modules, and its type follows from its value
+      ([Value.constant_type]):
+
+      {v
+      type Colour = enum { RED, GREEN };   GREEN: Enumerator { Colour, 1 }
+      constexpr long LIMIT = 64;           LIMIT: Integer_constant { long, 64 }
+      v}
+
+      It is kept apart from [Typed.constant], which can also be an address or an
+      aggregate: a `constexpr` of a pointer or a struct would need an object in
+      the C, which is not implemented. An [Enumerator] keeps its enum, which
+      [Matching] compares, where a [Typed.Int_value] has only the integer type.
+      [Check.constant_of_value] makes one from the value of a `constexpr`
+      initializer, and [Expression.locate_name] in `Check` puts it in place of
+      each use, as a literal. *)
   type constant =
     | Integer_constant of Integer.typed_value
         (** `#define LIMIT 3`, or `constexpr int LIMIT = 3;` *)
