@@ -2,4 +2,4 @@
  (name main)
  (public_name clam-lsp)
  (package clam)
- (libraries clam_lsp logs))
+ (libraries clam_lsp logs unix))

@@ -16,6 +16,8 @@
   zarith
   otoml
   linol
+  eio
+  eio_main
   logs
   (yojson :with-test)
   (bechamel :with-test)

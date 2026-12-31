@@ -48,7 +48,10 @@ let replies directory messages =
       initialize :: messages
       |> List.iter (fun m -> output_string channel (frame m)));
   In_channel.with_open_bin input (fun ic ->
-      Out_channel.with_open_bin output (fun oc -> Clam_lsp.Server.run ic oc));
+      Out_channel.with_open_bin output (fun oc ->
+          Clam_lsp.Server.run
+            ~input:(Unix.descr_of_in_channel ic)
+            ~output:(Unix.descr_of_out_channel oc)));
   In_channel.with_open_bin output frames
 
 (* Where a client is, by the [n]th place a text is in a file. *)
@@ -213,7 +216,10 @@ let session ?(capabilities = `Assoc []) f =
       ~finally:(fun () ->
         In_channel.close ic;
         Out_channel.close oc)
-      (fun () -> Clam_lsp.Server.run ic oc)
+      (fun () ->
+        Clam_lsp.Server.run
+          ~input:(Unix.descr_of_in_channel ic)
+          ~output:(Unix.descr_of_out_channel oc))
   in
   let server = Thread.create serve () in
   let ic = Unix.in_channel_of_descr from_server in
