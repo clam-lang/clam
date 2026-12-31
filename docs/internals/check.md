@@ -373,6 +373,19 @@ module plain { constexpr int SIZE = 32; }
 module a : Buffer = plain; // error: `SIZE` does not have the value that the module type gives it
 ```
 
+### Four types hold a value that is known when compiling
+
+Each holds what one phase needs, so they are not merged. Their docs say more.
+
+| Type | What it is | Holds what the others don't |
+|---|---|---|
+| [`Interface.constant`](../../lib/interface/interface_intf.ml) | what the name of a constant means to other modules | an `Enumerator`, with its enum |
+| [`Typed.constant`](../../lib/typed/typed.ml) | what `Constant.eval` finds for a typed expression | addresses of variables, and aggregates |
+| [`Core.constant`](../../lib/core/core.ml) | an operand of Core | the alignment of a type |
+| [`Integer.typed_value`](../../lib/integer/integer.mli) | an integer and its type: the payload of `Interface.Integer_constant`, and the value of a length, a width or an enumerator in a type | only an integer |
+
+`Check.constant_of_value` makes an `Interface.constant` of the `Typed.constant` of a `constexpr` initializer. A use of an `Interface.constant` becomes a literal of the typed tree (`locate_name` in `expression.ml`), which `Lower` makes a `Core.constant`. `lib/lower/constant.ml` makes a `Typed.constant` a `Core.static`, for a variable, or a `Core.constant`, for a `case`.
+
 ### A type must be smaller than 2^60 bytes
 
 Some C compilers accept nothing larger: clang 21 rejects a struct of 2^60 bytes, and an array of 2^61. `Elaborate.finish` checks each body, and each array that was written. That waits until the bodies are known, as an array can be of a struct that comes later. `Layout` works out the size and the alignment that C gives a type.

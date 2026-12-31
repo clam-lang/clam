@@ -216,7 +216,20 @@ type member = {
 (** {1 Values that are already there} *)
 
 (** A value that is known when the program is compiled. Where the text of Core
-    is not that of Clam, it is given here. *)
+    is not that of Clam, it is given here.
+
+    It is an operand: a number, a `bool`, a null pointer, a pointer to a
+    function or to text, an alignment, or a value with only zeros in it. What a
+    [Typed.constant] can be besides, an address of a variable or an aggregate,
+    is a [static], which only a module's variable starts as. An
+    [Interface.constant] never reaches Core: `Check` has put its value in place
+    of each use, and `Lower` makes that an [Integer_value] or the like
+    (`lib/lower/constant.ml`):
+
+    {v
+    constexpr long LIMIT = 64;
+    long next(long n) { return n + LIMIT; }      long %1 = n + 64;
+    v} *)
 type constant =
   | Integer_value of { ty : Integer.t; value : Z.t }
       (** The text does not show the type: `5` is also a `long`. *)
