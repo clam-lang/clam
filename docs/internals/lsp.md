@@ -161,6 +161,8 @@ Something can also go wrong outside the language, such as a file that cannot be 
 | a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
 | a module type | `Ord` in `module s : Ord = a;` | `Modules.lookup_module_type` |
 | what is given a type in one | `Key` in `Ord<Key = int>` | `Modules.find` in what `Ord` declares |
+| a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | the `members` that the check noted |
+| a member or a case that is declared | `x` in `struct { int x; }` | `Members.declared_by` |
 
 In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`, but not what is in its module type. A functor is a subject of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
@@ -196,7 +198,52 @@ A module type is found by what it declares (`Module_types`), as another name for
 
 What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, the declaration of `a::holds` is the `holds` in there, as for any module with one.
 
+### A member is what the check found from the type
+
+Which `x` the `x` of `copy.x` is depends on the type of `copy`, which only the check knows. So the check notes, for each name of a member or a case that it looks up, the body that has it and its index there (`Typed.named_member`). The language server finds them by the offset of the name.
+
+```c
+type Point = struct {
+    int x; // the member 0 of the body at offset 13
+    struct {
+        int depth; // the member 0 of the inner body, not of `Point`
+    };
+};
+
+int sum(Point p) {
+    Point copy = { .x = 1, .depth = 2 }; // `x` and `depth` are noted here
+    return p.x + copy.x + p.depth;       // and here
+}
+```
+
+A member of an anonymous struct is one of that struct, as `depth` above, so its name is found in the inner body. A name in a function that the check stopped in before it reached the name stands for nothing.
+
 ## Going to a declaration or a definition
+
+### A member goes to its name in the body
+
+A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds that token in the file and the name in the body that starts there (`Members.name_in_body`). Its declaration and its definition are the same place.
+
+A body that a functor makes for an application is the one written in the functor. So `count` of `a::Box` and of `b::Box` below go to one line, and a highlight marks them together, as it does `a::checks` and `b::checks`:
+
+```c
+module type Any { type Key; }
+
+module boxes(elem : Any) {
+    type Box = struct { elem::Key* key; int count; }; // where both `count` go
+}
+
+module ints { type Key = int; }
+
+module a = boxes(ints);
+module b = boxes(ints);
+
+int total(a::Box* first, b::Box* second) {
+    return first.count + second.count;
+}
+```
+
+A body of an instance of a module type, as `Pair` of `module p : Pairs = q;` where `Pairs` has the body, belongs to the module that made the instance, and not to the one that wrote it. Nothing here finds the module type that it was written in, so such a member goes nowhere, and two of them are compared by their body and index.
 
 ### A declaration is in the interface, a definition in the code
 
@@ -371,6 +418,7 @@ Finding the definition of every name in the file would be wasted on names that c
 | 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
 | 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
 | 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
+| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.82 s |
 
 So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
 
@@ -407,7 +455,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 ## What is missing
 
 - Noticing a change on disk to a C header with an extension other than `.h`.
-- Members and cases: `x` in `copy.x` stands for nothing.
+- Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
 - The name of a functor in its declaration, and the name of a parameter in it, stand for nothing: `cell` and `elem` in `module cell(elem : Ord) { ... }`.
 - Hover for a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
@@ -419,6 +467,6 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` and `changed_on_disk` decide which files are out of date, `check` is a sweep, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a sweep.
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found and read, and `lib/lsp/dependencies.mli`, the graph of what each read.
-4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
+4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol. `members.mli` goes between the name of a member and its body.
 5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `named` in `cursor.mli` finds the names that a highlight compares, and `identity.mli` compares them. `references.mli` does that in each file that could have one.
 6. `analyse` in `lib/driver/driver.mli` does the check.

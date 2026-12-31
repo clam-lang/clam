@@ -5,6 +5,7 @@ type subject =
   | Module of { name : string; module_ : Modules.t }
   | Functor of Symbol.Application.functor_
   | Module_type of { name : string; declares : Modules.t }
+  | Member of Members.declared
 
 type t = { span : Source.Span.t; subject : subject }
 
@@ -104,20 +105,43 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
 
 module Offsets = Map.Make (Int)
 
-(* The symbol of each name that the root declares outside of functions, by the
-   offset where the name starts. *)
-let declared_at_top (analysis : Driver.analysis) =
-  Declarations.in_file analysis.root
-  |> List.fold_left
-       (fun declared (symbol, (name : Token.t)) ->
-         Offsets.add name.span.start symbol declared)
-       Offsets.empty
+(* What is found once for all the tokens of a request. *)
+type found_once = {
+  declared_at_top : Symbol.t Offsets.t;
+      (** the symbol of each name that the root declares outside of functions,
+          by the offset where the name starts *)
+  bodies : Members.bodies;
+}
+
+let found_once (analysis : Driver.analysis) =
+  {
+    declared_at_top =
+      Declarations.in_file analysis.root
+      |> List.fold_left
+           (fun declared (symbol, (name : Token.t)) ->
+             Offsets.add name.span.start symbol declared)
+           Offsets.empty;
+    bodies = Members.bodies_of analysis;
+  }
 
 (* The symbol that the token declares, if it is the name in a declaration. *)
-let declared analysis ~declared_at_top (token : Token.t) =
+let declared analysis once (token : Token.t) =
   match Resolve.definition token analysis.Driver.uses with
   | Some symbol -> Some symbol
-  | None -> Offsets.find_opt token.span.start declared_at_top
+  | None -> Offsets.find_opt token.span.start once.declared_at_top
+
+(* The member that the token is the name of, as `x` in `copy.x`, `.x = 1` and
+   `struct { int x; }`. *)
+let member (analysis : Driver.analysis) once (at : Cst.Node.token) =
+  match
+    ( Typed.Offsets.find_opt at.token.span.start analysis.members,
+      Token.name at.token )
+  with
+  | Some { body_id; member = { index; _ } }, Some name ->
+      Some (Member { body_id; index; name })
+  | Some _, None | None, _ ->
+      Members.declared_by analysis once.bodies at
+      |> Option.map (fun declared -> Member declared)
 
 (* The types in declarations at the top level are not in what [Resolve] gives. *)
 let type_at_top names specifier =
@@ -265,33 +289,33 @@ let in_module_declaration (analysis : Driver.analysis) at =
   | None ->
       None
 
-let subject analysis ~declared_at_top (at : Cst.Node.token) =
-  match declared analysis ~declared_at_top at.token with
-  | Some symbol -> Some (Symbol symbol)
-  | None -> (
-      match Ast.path at.owner |> Option.and_then (in_path analysis at) with
-      | Some subject -> Some subject
-      | None -> (
-          match in_module_type analysis at with
-          | Some subject -> Some subject
-          | None -> in_module_declaration analysis at))
+let subject analysis once (at : Cst.Node.token) =
+  let ways =
+    [
+      (fun () ->
+        declared analysis once at.token
+        |> Option.map (fun symbol -> Symbol symbol));
+      (fun () -> member analysis once at);
+      (fun () -> Ast.path at.owner |> Option.and_then (in_path analysis at));
+      (fun () -> in_module_type analysis at);
+      (fun () -> in_module_declaration analysis at);
+    ]
+  in
+  List.find_map (fun way -> way ()) ways
 
 (* The token that has the byte at [offset] in it, with what it stands for. *)
-let covering (analysis : Driver.analysis) ~declared_at_top offset =
+let covering (analysis : Driver.analysis) once offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
-      subject analysis ~declared_at_top at
-      |> Option.map (fun subject -> (at, subject)))
+      subject analysis once at |> Option.map (fun subject -> (at, subject)))
 
-let token_at analysis ~declared_at_top offset =
-  match covering analysis ~declared_at_top offset with
+let token_at analysis once offset =
+  match covering analysis once offset with
   | Some found -> Some found
-  | None ->
-      if offset > 0 then covering analysis ~declared_at_top (offset - 1)
-      else None
+  | None -> if offset > 0 then covering analysis once (offset - 1) else None
 
 let at analysis offset =
-  token_at analysis ~declared_at_top:(declared_at_top analysis) offset
+  token_at analysis (found_once analysis) offset
   |> Option.map (fun ((at : Cst.Node.token), subject) ->
       { span = at.token.span; subject })
 
@@ -303,17 +327,19 @@ let same_subject a b =
   | Functor a, Functor b -> Symbol.Application.equal_functors a b
   | Module_type a, Module_type b ->
       Modules.equal_module_types a.declares b.declares
-  | (Symbol _ | Module _ | Functor _ | Module_type _), _ -> false
+  | Member a, Member b ->
+      Ty.Body_id.equal a.body_id b.body_id && a.index = b.index
+  | (Symbol _ | Module _ | Functor _ | Module_type _ | Member _), _ -> false
 
 let word_at analysis offset =
-  token_at analysis ~declared_at_top:(declared_at_top analysis) offset
+  token_at analysis (found_once analysis) offset
   |> Option.and_then (fun ((at : Cst.Node.token), _) -> Token.name at.token)
 
 let named (analysis : Driver.analysis) name =
-  let declared_at_top = declared_at_top analysis in
+  let once = found_once analysis in
   let stands_for (other : Cst.Node.token) =
     if Option.equal String.equal (Token.name other.token) (Some name) then
-      subject analysis ~declared_at_top other
+      subject analysis once other
       |> Option.map (fun subject -> { span = other.token.span; subject })
     else None
   in

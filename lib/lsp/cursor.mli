@@ -48,8 +48,8 @@
     Ord, in                 Module type Ord, and not the module `s`
       module s : Ord = a;
     Key, in Ord<Key = int>  Symbol of the `Key` of `Ord`
-    x, in copy.x            nothing: which `x` it is needs the type of
-                            `copy`
+    x, in copy.x            Member x of the struct `shape::Point`, which
+                            the check found from the type of `copy`
     return                  nothing
     v}
 
@@ -69,6 +69,8 @@ type subject =
           coll::cell(int_ord);` *)
   | Module_type of { name : string; declares : Modules.t }
       (** the `Ord` of `module s : Ord = a;`, by the last [name] of its path *)
+  | Member of Members.declared
+      (** the `x` of `copy.x`, of [{ .x = 1 }] and of [struct { int x; }] *)
 
 type t = {
   span : Source.Span.t;  (** the word that the cursor is on *)
@@ -80,13 +82,15 @@ val at : Driver.analysis -> int -> t option
     the one that ends there, as an editor has the cursor behind a word that was
     just typed.
 
-    It is [None] where there is no name, or one that could not be resolved.
-    Members and cases are not found, as their names need types. *)
+    It is [None] where there is no name, or one that could not be resolved. A
+    member is found only where the check found it, so not in a function that has
+    an error before it. *)
 
 val same_subject : subject -> subject -> bool
-(** [same_subject a b] is whether [a] and [b] are one symbol, module, functor or
-    module type. Two symbols are compared by their ids, two modules as
-    {!Modules.same_module} does. Only subjects of one check can be compared. *)
+(** [same_subject a b] is whether [a] and [b] are one symbol, module, functor,
+    module type or member. Two symbols are compared by their ids, two modules as
+    {!Modules.same_module} does, and two members by their body and index. Only
+    subjects of one check can be compared. *)
 
 val word_at : Driver.analysis -> int -> string option
 (** [word_at analysis offset] is the name that {!at} finds at [offset], as it is

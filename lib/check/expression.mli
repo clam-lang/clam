@@ -243,6 +243,9 @@ type found = {
       (** the anonymous members it is in, the outermost first *)
   member : Typed.member;
   slot : Ty.slot;  (** what the member holds *)
+  body_id : Ty.Body_id.t;
+      (** the struct or union that has [member]: the inner one, for a member of
+          an anonymous struct *)
 }
 (** A member that was looked up by its name. *)
 
@@ -284,3 +287,8 @@ val find_member : State.t -> Ty.Body_id.t -> string -> found option
     v}
 
     For `real`, [through] has the anonymous union. For `kind` it is empty. *)
+
+val note_member : State.t -> Token.t -> found option -> unit
+(** [note_member st name found] notes that [name], as the `x` of `copy.x` or the
+    `number` of `case .number(n):`, stands for the member that [found] is, for
+    the language server. It does nothing for [None]. *)

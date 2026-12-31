@@ -128,7 +128,7 @@ let%expect_test "hover" =
     shape::sum -> module shape
     sum -> int sum(Point*)
     copy.x -> Point copy
-    x + id -> nothing
+    x + id -> int x
     return -> nothing
     Point -> type Point = struct {
         int x;
@@ -161,7 +161,7 @@ let%expect_test "declaration" =
     shape::sum -> shape.clmi:1:1-1:1
     sum -> shape.clmi:2:5-2:8
     copy.x -> main.clm:14:10-14:14
-    x + id -> nothing
+    x + id -> shape.clmi:1:27-1:28
     return -> nothing
     Point -> shape.clmi:1:6-1:11
     sum -> shape.clmi:2:5-2:8
@@ -188,7 +188,7 @@ let%expect_test "definition" =
     shape::sum -> shape.clm:1:1-1:1
     sum -> shape.clm:1:5-1:8
     copy.x -> main.clm:14:10-14:14
-    x + id -> nothing
+    x + id -> shape.clmi:1:27-1:28
     return -> nothing
     Point -> shape.clmi:1:6-1:11
     sum -> shape.clm:1:5-1:8
@@ -215,7 +215,7 @@ let%expect_test "highlight" =
     shape::sum -> 1:8-1:13, 12:10-12:15, 15:12-15:17
     sum -> 15:19-15:22
     copy.x -> 14:10-14:14, 15:28-15:32
-    x + id -> nothing
+    x + id -> 15:33-15:34
     return -> nothing
     Point -> 1:9-1:14
     sum -> 1:5-1:8
@@ -461,6 +461,188 @@ int g() { return again::f(); }
     inner; -> inner.clmi:1:1-1:1
     again::f -> inner.clmi:1:1-1:1
     f() -> inner.clmi:1:5-1:6
+    |}]
+
+let%expect_test "members" =
+  let files =
+    [
+      ( "main.clm",
+        {|type Point = struct {
+    int x;
+    struct {
+        int depth;
+    };
+};
+
+type Size = struct { int x; int y; };
+
+type Number = union {
+    int whole;
+    float part;
+};
+
+type Token = enum union {
+    long number;
+    void end;
+};
+
+module type Any { type Key; }
+
+module boxes(elem : Any) {
+    type Box = struct { elem::Key* key; int count; };
+
+    int count_of(Box* box) { return box.count; }
+}
+
+module ints { type Key = int; }
+
+module a = boxes(ints);
+module b = boxes(ints);
+
+int sum(Point p, Size s, Number n, a::Box* first, b::Box* second) {
+    Point copy = { .x = 1, .depth = 2 };
+    return p.x + copy.x + s.x + p.depth + n.whole + first.count + second.count;
+}
+
+long value(Token token) {
+    Token other = { .number = 5 };
+    switch (token) {
+    case .number(n): return n;
+    case .end: return value(other);
+    }
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "x;";
+      place "main.clm" "x = 1";
+      place "main.clm" "x + copy";
+      place "main.clm" "x; int y";
+      place "main.clm" "x + p.depth";
+      place "main.clm" "depth;";
+      place "main.clm" "depth = 2";
+      place "main.clm" "depth + n";
+      place "main.clm" "whole;";
+      place "main.clm" "whole + first";
+      place "main.clm" "count; }";
+      place "main.clm" "count; }" ~nth:1;
+      place "main.clm" "count + second";
+      place "main.clm" "count;\n}";
+      place "main.clm" "number;";
+      place "main.clm" "number = 5";
+      place "main.clm" "number(n)";
+    ]
+  in
+  hover files places;
+  definition files places;
+  highlight files places;
+  [%expect
+    {|
+    x; -> int x
+    x = 1 -> int x
+    x + copy -> int x
+    x; int y -> int x
+    x + p.depth -> int x
+    depth; -> int depth
+    depth = 2 -> int depth
+    depth + n -> int depth
+    whole; -> int whole
+    whole + first -> int whole
+    count; } -> int count
+    count; } -> int count
+    count + second -> int count
+    count;
+    } -> int count
+    number; -> long number
+    number = 5 -> long number
+    number(n) -> long number
+    x; -> main.clm:2:9-2:10
+    x = 1 -> main.clm:2:9-2:10
+    x + copy -> main.clm:2:9-2:10
+    x; int y -> main.clm:8:26-8:27
+    x + p.depth -> main.clm:8:26-8:27
+    depth; -> main.clm:4:13-4:18
+    depth = 2 -> main.clm:4:13-4:18
+    depth + n -> main.clm:4:13-4:18
+    whole; -> main.clm:11:9-11:14
+    whole + first -> main.clm:11:9-11:14
+    count; } -> main.clm:23:45-23:50
+    count; } -> main.clm:23:45-23:50
+    count + second -> main.clm:23:45-23:50
+    count;
+    } -> main.clm:23:45-23:50
+    number; -> main.clm:16:10-16:16
+    number = 5 -> main.clm:16:10-16:16
+    number(n) -> main.clm:16:10-16:16
+    x; -> 2:9-2:10, 34:21-34:22, 35:14-35:15, 35:23-35:24
+    x = 1 -> 2:9-2:10, 34:21-34:22, 35:14-35:15, 35:23-35:24
+    x + copy -> 2:9-2:10, 34:21-34:22, 35:14-35:15, 35:23-35:24
+    x; int y -> 8:26-8:27, 35:29-35:30
+    x + p.depth -> 8:26-8:27, 35:29-35:30
+    depth; -> 4:13-4:18, 34:29-34:34, 35:35-35:40
+    depth = 2 -> 4:13-4:18, 34:29-34:34, 35:35-35:40
+    depth + n -> 4:13-4:18, 34:29-34:34, 35:35-35:40
+    whole; -> 11:9-11:14, 35:45-35:50
+    whole + first -> 11:9-11:14, 35:45-35:50
+    count; } -> 23:45-23:50, 25:41-25:46, 35:59-35:64, 35:74-35:79
+    count; } -> 23:45-23:50, 25:41-25:46, 35:59-35:64, 35:74-35:79
+    count + second -> 23:45-23:50, 25:41-25:46, 35:59-35:64, 35:74-35:79
+    count;
+    } -> 23:45-23:50, 25:41-25:46, 35:59-35:64, 35:74-35:79
+    number; -> 16:10-16:16, 39:22-39:28, 41:11-41:17
+    number = 5 -> 16:10-16:16, 39:22-39:28, 41:11-41:17
+    number(n) -> 16:10-16:16, 39:22-39:28, 41:11-41:17
+    |}]
+
+let%expect_test "a member of a body in a module type" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Pairs {
+    type Pair = struct { int first; };
+}
+
+module q {
+    type Pair = struct { int first; };
+}
+
+module p : Pairs = q;
+module r : Pairs = q;
+
+int sum(p::Pair one, r::Pair two, q::Pair three) {
+    return one.first + two.first + three.first;
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "first + two";
+      place "main.clm" "first + three";
+      place "main.clm" "first;\n}";
+    ]
+  in
+  hover files places;
+  definition files places;
+  highlight files places;
+  [%expect
+    {|
+    first + two -> int first
+    first + three -> int first
+    first;
+    } -> int first
+    first + two -> nothing
+    first + three -> nothing
+    first;
+    } -> main.clm:6:30-6:35
+    first + two -> 13:16-13:21
+    first + three -> 13:28-13:33
+    first;
+    } -> 6:30-6:35, 13:42-13:47
     |}]
 
 let%expect_test "in the body of a functor" =
