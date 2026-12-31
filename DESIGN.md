@@ -4111,6 +4111,35 @@ constexpr int next() {
 
 The alternative was values only, without pointers. The evaluator would be simpler, but a helper could not take a slice, as a slice is a pointer, and would have to take an array of a fixed size.
 
+A call through a pointer to a function is allowed in a body, as C++20 allows it. Which function it calls is only known when it runs, so it is checked when an evaluation reaches it:
+
+```c
+int plain(int n) { return n; }
+
+constexpr int twice(int n) { return 2 * n; }
+
+constexpr int apply(int(int)* f, int n) {
+    return f(n);              // fine: checked when it runs
+}
+
+int four = apply(twice, 2);   // fine: `twice` is `constexpr`
+int one = apply(plain, 1);    // error: cannot call non-`constexpr` function `plain` in a constant expression
+```
+
+This is the one way in which a body that is accepted can fail for a function that is not `constexpr`, and the function is named by the caller, in the constant. Rejecting calls through pointers would forbid callbacks, which C++ allows since C++20.
+
+Every declaration of a function says `constexpr`, or none does, as in C++ ([dcl.constexpr]):
+
+```c
+int first(int n);
+
+constexpr int first(int n) {  // error: `constexpr` declaration of `first` follows a non-`constexpr` declaration
+    return n;
+}
+```
+
+The other way round is `` non-`constexpr` declaration of `f` follows a `constexpr` declaration``. If the definition could add the mark, a user who saw only the first declaration would not know that the function can be used in a constant.
+
 Not decided yet:
 
 - A `constexpr` function in a module type other than that of a `.clmi`, such as that of a functor's parameter. A call of `elem::rows(4)` in the functor would give a constant that depends on the parameter (see "No constant depends on the parameter").

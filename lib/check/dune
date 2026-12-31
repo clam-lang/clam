@@ -4,6 +4,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
+  fs
   source
   token
   cst
@@ -12,6 +13,9 @@
   operator
   integer
   arithmetic
+  core
+  core_eval
+  lower
   floating
   zarith
   target

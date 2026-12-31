@@ -1,7 +1,8 @@
-error: attempt to use a non-constant value in the initializer of a module-level variable
+error: cannot call non-`constexpr` function `f` in a constant expression
     ┌─ not_constant.clm:3:9
   3 │  int a = f();
-    │          ^^^ non-constant value
+    │          ^^^ `f` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
 error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ not_constant.clm:4:9
   4 │  int b = other;

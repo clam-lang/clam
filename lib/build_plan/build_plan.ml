@@ -2,6 +2,7 @@ type options = {
   include_paths : Path.t list;
   defines : string list;
   verify : bool;
+  constexpr_steps : int option;
   library_paths : Path.t list;
   libraries : string list;
   c_flags : string list;
@@ -137,11 +138,17 @@ let clamc_rules
     {
       compiler;
       project_root;
-      options = { include_paths; defines; verify; _ };
+      options = { include_paths; defines; verify; constexpr_steps; _ };
       _;
     } =
   let compiler = word (Path.to_string compiler) in
-  let features = if verify then [ "verify-intermediate-code" ] else [] in
+  let features =
+    (if verify then [ Flags.verify ] else [])
+    @
+    match constexpr_steps with
+    | None -> []
+    | Some steps -> [ Format.asprintf "%s=%d" Flags.constexpr_steps steps ]
+  in
   Format.asprintf
     {|rule clamc
   command = %s -g --project-root %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $errors $role %s

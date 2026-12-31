@@ -47,9 +47,15 @@ module Types = struct
       `errno`, or only a value, as `(counter + 1)`. *)
   type gives = Place | Value
 
+  (** Whether a function can be called where a constant is needed, and then run
+      at compile time. *)
+  type constexpr =
+    | Constexpr  (** `constexpr int twice(int n) { return n * 2; }` *)
+    | Not_constexpr  (** any other function, and every function of C *)
+
   (** What a name that is not a type is. *)
   type kind =
-    | Function of Ty.signature
+    | Function of { signature : Ty.signature; constexpr : constexpr }
     | Variable of Ty.slot
     | Constant of constant
     | Expression of { slot : Ty.slot; gives : gives }
@@ -66,8 +72,11 @@ module Types = struct
         (** `LIMIT` after `constexpr int LIMIT = 64;`, an enumerator, or a macro
             of a C header *)
     | Not_constant
-        (** a function or a variable, as `n` in `int[n]`, or a macro of a C
-            header that is not a constant *)
+        (** a variable, as `n` in `int[n]`, or a macro of a C header that is not
+            a constant *)
+    | Function_name of constexpr
+        (** `twice` in `twice(2)`, which a constant can call if it is
+            `constexpr` *)
     | Type_name  (** `Colour` in `(Colour)1` *)
     | Reported  (** what is wrong with it has been reported *)
 
@@ -344,8 +353,8 @@ module type S = sig
 
   val in_constant : value -> name_in_constant
   (** [in_constant value] is what a name of [value] is in a constant expression:
-      [Has_value] for a constant, and [Not_constant] for a function, a variable
-      or a macro that is not a constant. *)
+      [Has_value] for a constant, [Function_name] for a function, and
+      [Not_constant] for a variable or a macro that is not a constant. *)
 
   val enumerator_being_read :
     (unit -> Integer.typed_value option) -> name_in_constant

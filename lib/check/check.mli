@@ -43,6 +43,8 @@
       {!Deferred} is a `defer` that waits for the end of its block.
     - {!Cases} reads the labels of a `switch`.
     - {!Constant} evaluates, and {!Failures} finds the checks that always fail.
+      {!Evaluated} converts what a `constexpr` function takes and gives, which
+      [Core_eval] runs, and {!Constexpr_body} checks what its body does.
     - {!Literal} and {!Text} read numbers and strings.
     - {!State} is what they share, and {!Errors} has all the messages. *)
 
@@ -86,17 +88,40 @@ val eval_const : Target.t -> Interface.eval_const
     A constant of another type than an integer type that is not an enum, a
     floating type, `bool` and `nullptr_t` is reported as not implemented. *)
 
+(** Whether a call of a `constexpr` function runs where a constant is needed. *)
+type calls =
+  | Run of { steps : int; file : Path.t; text : string }
+      (** with at most [steps] steps for each constant. [file] is the `.clm` of
+          the module and [text] its text, which a position in Core is of. *)
+  | Skip
+      (** An earlier phase has reported an error, which can be in a type that a
+          function has, so no function may be lowered. Such a call has no value,
+          and nothing is said about it. *)
+
 val run :
   Target.t ->
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
+  calls:calls ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [run target module_ ~resolved ~interface file] type checks [file], the
-    [.clm] of [module_], as [Modules] read it. [resolved] has what each name in
-    it means, and [interface] the types of its own names and of those of the
+(** [run target module_ ~resolved ~interface ~calls file] type checks [file],
+    the [.clm] of [module_], as [Modules] read it. [resolved] has what each name
+    in it means, and [interface] the types of its own names and of those of the
     modules it includes.
+
+    Where a constant is needed, a call of a `constexpr` function of the module
+    runs at compile time, as [calls] says. The function is checked first if it
+    has not been yet, and lowered alone ([Lower.function_alone]):
+
+    {v
+    constexpr int twice(int n) { return n * 2; }    checked and lowered here,
+    int four = twice(2);                            for this call, which is 4
+    v}
+
+    The body of a `constexpr` function is checked against its mark
+    ({!Constexpr_body}), and with its errors it does not run.
 
     The result has [Typed.Invalid] in it only where something was reported, by
     this phase or an earlier one. *)

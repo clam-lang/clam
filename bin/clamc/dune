@@ -6,6 +6,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
+  core_eval
   fs
   cmdliner
   report

@@ -15,6 +15,7 @@ type options = {
   include_paths : Path.t list;
   defines : string list;
   verify : bool;
+  constexpr_steps : int;
   line_directives : bool;
 }
 
@@ -536,16 +537,25 @@ let resolve_module st path =
 
 type checked = { module_ : resolved; typed : Typed.t }
 
+let has_errors st = Sources.have_errors st.read
+
+(* A `constexpr` function is lowered where a constant calls it, which needs a
+   module, and the interfaces that it includes, without errors. *)
+let calls st (module_ : resolved) : Check.calls =
+  if has_errors st || List.exists Source.Diagnostic.is_error module_.diagnostics
+  then Skip
+  else
+    let { path; text; _ } = module_.parsed in
+    Run { steps = st.options.constexpr_steps; file = path; text }
+
 let check_module st path =
   let module_ = resolve_module st path in
   let typed, diagnostics =
     Check.run target module_.names ~resolved:module_.uses
-      ~interface:module_.types module_.parsed.file
+      ~interface:module_.types ~calls:(calls st module_) module_.parsed.file
   in
   record_diagnostics st module_.parsed (module_.diagnostics @ diagnostics);
   { module_; typed }
-
-let has_errors st = Sources.have_errors st.read
 
 let outcome st output =
   {
@@ -1259,7 +1269,8 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } :
         match Symbol.Map.find_opt symbol types.values with
         | Some
             {
-              kind = Function { params; result = Integer ty; _ };
+              kind =
+                Function { signature = { params; result = Integer ty; _ }; _ };
               linkage = Native;
             }
           when Integer.equal ty Integer.int ->
@@ -1426,6 +1437,7 @@ let modules_of_program ~include_paths path =
       include_paths;
       defines = [];
       verify = false;
+      constexpr_steps = Core_eval.default_steps;
       line_directives = false;
       project_root = Path.here;
     }

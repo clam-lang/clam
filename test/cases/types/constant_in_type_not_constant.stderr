@@ -10,10 +10,11 @@ error: attempt to use a non-constant value in the length of an array
     ┌─ constant_in_type_not_constant.clm:10:5
  10 │  int[f] function = {};
     │      ^ non-constant value
-error: attempt to use a non-constant value in the length of an array
+error: cannot call non-`constexpr` function `f` in a constant expression
     ┌─ constant_in_type_not_constant.clm:11:5
  11 │  int[f()] call = {};
-    │      ^ non-constant value
+    │      ^ `f` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
 error: mismatched types
     ┌─ constant_in_type_not_constant.clm:12:5
  12 │  int[RED] enumerator = {}; // an enum is not an integer

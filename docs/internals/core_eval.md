@@ -102,7 +102,19 @@ An evaluation also stops when it takes more steps than it may (`Too_many_steps`)
 
 ## A body cannot reach outside of the evaluation
 
-`Check` makes sure that the body of a `constexpr` function calls only `constexpr` functions, and names no variable of a module. So everything that an evaluation reads, it made itself, or it is an argument, a string literal or a constant. The evaluator raises if it meets a variable of a module or a call of C: that is a mistake of the compiler.
+`Check` makes sure that the body of a `constexpr` function calls only `constexpr` functions by name, and names no variable of a module. So everything that an evaluation reads, it made itself, or it is an argument, a string literal or a constant. The evaluator raises if it meets a variable of a module: that is a mistake of the compiler.
+
+A call through a pointer can reach any function, as C++20 allows. So the evaluator asks `find` for every function that it calls, and `Check` answers: a `constexpr` function of the module runs, and any other stops the evaluation with ``cannot call non-`constexpr` function `plain` in a constant expression``, at the call in the constant:
+
+```c
+int plain(int n) { return n; }
+
+constexpr int calls_through(int(int)* f, int n) {
+    return f(n); // fine when it is checked
+}
+
+int through = calls_through(plain, 1); // error: `plain` is not `constexpr`
+```
 
 ## Where to look
 

@@ -345,9 +345,29 @@ let no_program_arguments =
 
 let some_path = Arg.some Flags.path
 
+type feature = Verify | Constexpr_steps of int
+
+let features =
+  Flags.features
+    [
+      (Flags.verify, Plain Verify);
+      (Flags.constexpr_steps, With_number (fun steps -> Constexpr_steps steps));
+    ]
+    ~docv:"FEATURE"
+    ~doc:(Flags.verify_doc ^ " " ^ Flags.constexpr_steps_doc)
+
 let verify =
-  Flags.features [ (Flags.verify, ()) ] ~docv:"FEATURE" ~doc:Flags.verify_doc
-  |> Term.map (fun given -> not (List.is_empty given))
+  features
+  |> Term.map
+       (List.exists (function Verify -> true | Constexpr_steps _ -> false))
+
+(* Of several limits the last counts. *)
+let constexpr_steps =
+  features
+  |> Term.map
+       (List.fold ~init:None (fun steps -> function
+         | Constexpr_steps given -> Some given
+         | Verify -> steps))
 
 let c_flags_env =
   Cmd.Env.info "CFLAGS"
@@ -381,13 +401,14 @@ let settings =
       & vflag Only_errors
           [ (Each_step, info [ "v"; "verbose" ] ~doc:"Show each step.") ])
   in
-  let make include_paths defines verify library_paths libraries build_dir jobs
-      detail =
+  let make include_paths defines verify constexpr_steps library_paths libraries
+      build_dir jobs detail =
     let options : Build_plan.options =
       {
         include_paths;
         defines;
         verify;
+        constexpr_steps;
         library_paths;
         libraries;
         c_flags = Build_plan.c_flags_of_environment ();
@@ -396,8 +417,8 @@ let settings =
     { options; build_dir; jobs; detail }
   in
   Term.(
-    const make $ Flags.include_paths $ Flags.defines $ verify $ library_paths
-    $ libraries $ build_dir $ jobs $ detail)
+    const make $ Flags.include_paths $ Flags.defines $ verify $ constexpr_steps
+    $ library_paths $ libraries $ build_dir $ jobs $ detail)
 
 let package_name =
   let parse text =

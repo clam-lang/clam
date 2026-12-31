@@ -10,10 +10,11 @@ error: attempt to use a non-constant value in the initializer of a module-level 
     ┌─ function_pointer_constants.clm:6:13
   6 │  bool same = f == f;
     │              ^^^^^^ non-constant value
-error: attempt to use a non-constant value in the initializer of a module-level variable
+error: cannot call non-`constexpr` function `f` in a constant expression
     ┌─ function_pointer_constants.clm:7:14
   7 │  int called = f(1);
-    │               ^^^^ non-constant value
+    │               ^^^^ `f` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
 error: missing elements in initializer of `int(int)*[2]`
     ┌─ function_pointer_constants.clm:8:21
   8 │  int(int)*[2] both = { f };

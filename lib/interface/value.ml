@@ -6,8 +6,12 @@ let substitute_enum (substitution : Ty.substitution) (enum : Ty.enum) =
 let substitute (substitution : Ty.substitution) value =
   let kind =
     match value.kind with
-    | Function signature ->
-        Function (Ty.substitute_signature substitution signature)
+    | Function { signature; constexpr } ->
+        Function
+          {
+            signature = Ty.substitute_signature substitution signature;
+            constexpr;
+          }
     | Variable slot -> Variable (Ty.substitute substitution slot)
     | Expression { slot; gives } ->
         Expression { slot = Ty.substitute substitution slot; gives }
@@ -37,7 +41,7 @@ let constant_type : constant -> Ty.t = function
 
 let ty { kind; _ } : Ty.t option =
   match kind with
-  | Function signature -> Some (Function signature)
+  | Function { signature; _ } -> Some (Function signature)
   | Variable { ty; _ } | Expression { slot = { ty; _ }; _ } -> Some ty
   | Constant _ -> None
 
@@ -49,7 +53,8 @@ let static { linkage; _ } =
 let in_constant { kind; _ } : name_in_constant =
   match kind with
   | Constant constant -> Has_value constant
-  | Function _ | Variable _ | Expression _ -> Not_constant
+  | Function { constexpr; _ } -> Function_name constexpr
+  | Variable _ | Expression _ -> Not_constant
 
 let enumerator_being_read value : name_in_constant =
   match value () with

@@ -66,7 +66,7 @@ type 'stop run = {
   memory : (block, cell) Hashtbl.t;
   mutable next_block : block;
   mutable steps_left : int;
-  find : Symbol.t -> (function_, 'stop) result;
+  find : Core.global -> (function_, 'stop) result;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
 }
 
@@ -593,17 +593,16 @@ and stmt run frame ~declare (kind : Core.stmt_kind) =
 
 and call_value run callee args =
   match callee with
-  | Function (Native symbol) -> (
-      match run.find symbol with
+  | Function global -> (
+      match run.find global with
       | Ok f -> invoke run f args
       | Error stopped ->
           run.stopped <- Some stopped;
           raise Callee_stopped)
-  | Function
-      (C_symbol _ | Header_function _ | Header_variable _ | Header_macro _)
-  | Integer _ | Floating _ | Bool _ | Null | Pointer _ | Alignment _ | Parts _
+  | Null -> undefined Null_pointer
+  | Integer _ | Floating _ | Bool _ | Pointer _ | Alignment _ | Parts _
   | Union _ | Case _ | Filled _ ->
-      failwith "a call of what is not a `constexpr` function"
+      failwith "a call of what is not a function"
 
 and invoke run { fn; adts } args =
   let frame = { locals = Hashtbl.create 16; adts } in
@@ -619,6 +618,8 @@ and invoke run { fn; adts } args =
   | Returning value -> value
   | Next -> Filled Zero
   | Breaking _ -> failwith "a `break` out of a function"
+
+let default_steps = 1048576
 
 let call ~steps ~find f args =
   let run =

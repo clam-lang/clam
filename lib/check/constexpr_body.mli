@@ -1,0 +1,28 @@
+(** What the body of a `constexpr` function must not do, wherever it is called:
+    call a function that is not `constexpr`, and name a variable of a module.
+    The body is checked against its mark once, where it is written, and not at
+    each call that runs it at compile time ([DESIGN.md], "`constexpr`
+    functions").
+
+    {v
+    int calls = 0;
+    int plain(int n) { return n; }
+
+    constexpr int next(int n) {
+        calls++;                 error: `constexpr` functions cannot refer to
+                                 the variables of a module
+        return plain(n) + 1;     error: cannot call non-`constexpr` function
+                                 `plain` in a `constexpr` function
+    }
+    v}
+
+    A call through a pointer to a function is not looked at here. It runs at
+    compile time if the function that it points to then is `constexpr`, as in
+    C++. *)
+
+val errors :
+  Interface.value Symbol.Map.t -> Typed.fn -> Source.Diagnostic.t list
+(** [errors values fn] is what is wrong with the body of [fn], a `constexpr`
+    function, where [values] are the declarations of the names outside of
+    functions. A deferred statement, which is in the body once for each way out
+    of its block, is reported once. *)

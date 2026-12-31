@@ -55,6 +55,7 @@ let options : Driver.options =
     defines = [];
     verify = false;
     line_directives = false;
+    constexpr_steps = Core_eval.default_steps;
   }
 
 let main = Path.of_string "main.clm"

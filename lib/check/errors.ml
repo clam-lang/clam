@@ -709,6 +709,81 @@ let default_twice span ~earlier =
     ~related:[ (earlier, "first `default` here") ]
     "multiple `default` labels in one `switch`"
 
+let problem_label : Core_eval.problem -> string = function
+  | Undefined undefined -> undefined_label undefined
+  | No_case -> "no `case` has this value"
+  | Unset_value -> "this reads a value that was never set"
+  | Freed -> "this uses a pointer to a variable that no longer exists"
+  | Reinterpreted -> "this sees a value as one of another type"
+  | Inactive_member -> "this reads a member that is not the one set"
+  | Volatile -> "this reads or writes a `volatile` place"
+  | Writes_text -> "this writes to a string literal"
+  | Not_constant -> "this is only known when the program runs"
+
+let not_constexpr_call span name =
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%s` is not `constexpr`" name)
+    ~notes:[ Note "only a `constexpr` function can run at compile time" ]
+    (Format.asprintf
+       "cannot call non-`constexpr` function `%s` in a constant expression" name)
+
+let constexpr_call_not_implemented span =
+  Diagnostic.not_implemented span
+    "calling a `constexpr` function in a type or a `constexpr` constant is"
+
+let call_failed what call (failure : Constant.call_failure) =
+  let failed = Format.asprintf "evaluation of %s failed" what in
+  match failure with
+  | Not_constexpr name -> not_constexpr_call call name
+  | Of_another_module ->
+      Diagnostic.not_implemented call
+        "calling a `constexpr` function of another module in a constant is"
+  | Being_checked symbol ->
+      let name = Symbol.name symbol in
+      Diagnostic.error call
+        ~label:(Format.asprintf "the body of `%s` needs this value" name)
+        (Format.asprintf "cycle detected when checking `%s`" name)
+  | Stopped_at { problem; at } ->
+      Diagnostic.error at ~label:(problem_label problem)
+        ~related:[ (call, "in this call") ]
+        failed
+  | Too_many_steps limit ->
+      Diagnostic.error call
+        ~label:(Format.asprintf "it takes more than %d steps" limit)
+        ~notes:[ Help "raise the limit with `-fconstexpr-steps=N`" ]
+        failed
+  | Points_into_evaluation ->
+      Diagnostic.error call ~label:"the result points to a local of the call"
+        "a constant cannot point to memory of its evaluation"
+  | Unset_in_result ->
+      Diagnostic.error call ~label:"the result has a part that was never set"
+        failed
+  | Not_constant_result ->
+      Diagnostic.error call
+        ~label:"the result is only known when the program runs" failed
+  | C_function_result ->
+      Diagnostic.not_implemented call
+        "a function of C as the result of a `constexpr` function in a constant \
+         is"
+  | Variable_argument ->
+      Diagnostic.not_implemented call
+        "passing a pointer to a variable of the module to a `constexpr` \
+         function is"
+  | Slice_argument ->
+      Diagnostic.not_implemented call
+        "passing a slice that is not of a string literal to a `constexpr` \
+         function in a constant is"
+
+let non_constexpr_in_constexpr span name =
+  Diagnostic.error span ~label:"not `constexpr`"
+    (Format.asprintf
+       "cannot call non-`constexpr` function `%s` in a `constexpr` function"
+       name)
+
+let variable_in_constexpr span =
+  Diagnostic.error span ~label:"a variable of a module"
+    "`constexpr` functions cannot refer to the variables of a module"
+
 let must_be_constant what span (error : Constant.error) =
   match error with
   | Not_constant ->
@@ -720,6 +795,7 @@ let must_be_constant what span (error : Constant.error) =
         (Diagnostic.error span
            ~label:(undefined_label undefined)
            (Format.asprintf "evaluation of %s failed" what))
+  | Call_failed { call; failure } -> Some (call_failed what call failure)
   | Already_reported -> None
 
 let initializer_not_constant =

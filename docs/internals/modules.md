@@ -161,6 +161,28 @@ error: missing definition of `blank`, a function that the module's interface dec
     = in main.clm
 ```
 
+## A `constexpr` function runs at compile time where it is defined in a `.clm`
+
+`Modules` decides where `constexpr` on a function does something (`function_constexpr` in `modules.ml`). It does in a `.clm`, in a function with a body, at the top of the file or in a module written in it. Everywhere else the mark is reported at the keyword, and the function is then an ordinary one:
+
+| Where | What is reported |
+|---|---|
+| in a module type | `a \`constexpr\` function in a module type is not supported`, as the language has not decided it (`DESIGN.md`, "`constexpr` functions") |
+| in a `.clmi` | not implemented yet: the `.clmi` will define it, with its body |
+| without a body, as `constexpr int later(int n);` | not implemented yet |
+| in a functor | not implemented yet |
+| with `extern`, a function of C | not implemented yet |
+
+```c
+module type Any { type T; }
+
+module holds(elem : Any) {
+    constexpr int twice(int n) { // error: a `constexpr` function in a functor is not implemented yet
+        return 2 * n;
+    }
+}
+```
+
 ## A name is `extern` everywhere or nowhere
 
 This holds for all of its declarations, and for the `.clmi` and the `.clm` together. A module that sees only the `.clmi` would otherwise link against the wrong symbol: an `extern` name is the linker's name itself, and any other has the module in it.

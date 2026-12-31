@@ -21,11 +21,21 @@ val defines : string list Cmdliner.Term.t
 (** `-D MACRO` or `-D MACRO=VALUE`: what to define before every C header, as it
     is written. *)
 
+(** What a name after `-f` stands for: [Plain x] is the name alone, as
+    `-fsyntax-only`, and [With_number f] takes a number after [=], as
+    `-fconstexpr-steps=100`, which gives [f 100]. *)
+type 'a feature = Plain of 'a | With_number of (int -> 'a)
+
 val features :
-  (string * 'a) list -> docv:string -> doc:string -> 'a list Cmdliner.Term.t
+  (string * 'a feature) list ->
+  docv:string ->
+  doc:string ->
+  'a list Cmdliner.Term.t
 (** [features names ~docv ~doc] is `-f` with one of [names], which can be given
     many times. The result has what goes with each name that was given: with
-    [[ ("syntax-only", Syntax_only) ]], `-fsyntax-only` is [[ Syntax_only ]]. *)
+    [[ ("syntax-only", Plain Syntax_only) ]], `-fsyntax-only` is
+    [[ Syntax_only ]]. A name of [With_number] takes a number that is not
+    negative, and is an error without it. *)
 
 val verify : string
 (** The name after `-f` that turns on [Core_check], which looks for mistakes of
@@ -33,4 +43,11 @@ val verify : string
     the verifier of LLVM's code: `-fverify-intermediate-code`. *)
 
 val verify_doc : string
+(** What the help of both commands says about it. *)
+
+val constexpr_steps : string
+(** The name after `-f` that sets how many steps the evaluation of a call of a
+    `constexpr` function may take: `-fconstexpr-steps=N`, as in clang. *)
+
+val constexpr_steps_doc : string
 (** What the help of both commands says about it. *)

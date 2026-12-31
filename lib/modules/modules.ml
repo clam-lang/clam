@@ -244,19 +244,48 @@ let enumerators ty st =
   |> List.fold ~init:st (fun st enumerator ->
       declare_token (Enumerator.name enumerator) ~kind:Constant ~role:Defines st)
 
-(* What a declaration can be marked `constexpr` for: a variable, which is then a
-   constant, and not yet a function. *)
-type constexpr = Makes_a_constant | Not_implemented_yet
+(* What `constexpr` does to a declaration: a variable becomes a constant, and a
+   function can run at compile time. Where it does nothing yet, [what] names
+   the declaration, with its verb. *)
+type constexpr =
+  | Makes_a_constant
+  | Runs_at_compile_time
+  | Not_implemented_yet of string
+  | Not_decided of string
 
 let specifiers tokens ~constexpr st =
   tokens
   |> List.fold ~init:st (fun st (token : Token.t) ->
       match (token.kind, constexpr) with
-      | Extern, _ | Constexpr, Makes_a_constant -> st
-      | kind, (Makes_a_constant | Not_implemented_yet) ->
+      | Extern, _ | Constexpr, (Makes_a_constant | Runs_at_compile_time) -> st
+      | Constexpr, Not_implemented_yet what ->
+          not_implemented token.span what st
+      | Constexpr, Not_decided what ->
+          report (Diagnostic.not_decided token.span what) st
+      | kind, _ ->
           not_implemented token.span
             (Format.asprintf "`%a` at module level is" Token.pp_kind kind)
             st)
+
+(* A function runs at compile time where it is defined in a `.clm`. A `.clmi`
+   will define one too, and the module type of a functor's parameter is not
+   decided ([DESIGN.md], "`constexpr` functions"). *)
+let function_constexpr decl ~extern st =
+  match (extern, Fn_decl.body decl, st.place, st.owner) with
+  | true, _, _, _ -> Not_implemented_yet "a `constexpr` function of C is"
+  | false, _, Module_type, _ ->
+      Not_decided "a `constexpr` function in a module type is"
+  | false, _, Interface, _ ->
+      Not_implemented_yet "a `constexpr` function in an interface is"
+  | false, None, Implementation, _ ->
+      Not_implemented_yet "a `constexpr` function declared without a body is"
+  | false, Some _, Implementation, (In_file _ | Module _) ->
+      Runs_at_compile_time
+  | ( false,
+      Some _,
+      Implementation,
+      (Module_type | Parameter _ | Functor _ | Application _) ) ->
+      Not_implemented_yet "a `constexpr` function in a functor is"
 
 (* A body that cannot be there is reported, and the function is then taken to be
    declared there. *)
@@ -312,7 +341,7 @@ let function_ decl st =
       st
       |> specifiers
            (Fn_decl.storage_specifiers decl)
-           ~constexpr:Not_implemented_yet
+           ~constexpr:(function_constexpr decl ~extern st)
       |> misplaced_body decl ~extern
       |> extern_in_functor decl ~extern
       |> declare_token name ~kind:Function ~role

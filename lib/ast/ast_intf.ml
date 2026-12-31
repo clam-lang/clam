@@ -680,6 +680,11 @@ module type DECL_VIEWS = sig
     (** [is_extern decl] is whether `extern` is one of the
         {!storage_specifiers}. *)
 
+    val is_constexpr : fn_decl -> bool
+    (** [is_constexpr decl] is whether `constexpr` is one of the
+        {!storage_specifiers}, which lets the function be called where a
+        constant is needed. *)
+
     val alignas : fn_decl -> alignas list
     val result : fn_decl -> type_ option
     val name : fn_decl -> Token.t option

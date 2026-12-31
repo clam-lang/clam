@@ -88,6 +88,7 @@ module Fn_decl = struct
   let attributes = attributes
   let storage_specifiers n = child_tokens is_storage_specifier n
   let is_extern = is_extern
+  let is_constexpr = is_constexpr
   let alignas = children Cst.Alignas
   let result n = child Cst.Type n
   let name = ident
