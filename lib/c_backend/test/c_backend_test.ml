@@ -274,7 +274,7 @@ let%expect_test "string literals" =
     extern struct clam_slice_const_ushort clam_main_fad58de7_b;
     extern const char* clam_main_fad58de7_c;
     extern void clam_main_fad58de7_f(struct clam_slice_const_char);
-    struct clam_slice_const_char clam_main_fad58de7_a = {((const char*)"a\"\0121?"), 5UL};
+    struct clam_slice_const_char clam_main_fad58de7_a = {((const char*)"a\"\0121\?"), 5UL};
     struct clam_slice_const_ushort clam_main_fad58de7_b = {((const unsigned short*)u"" u"\xe9" u"\x31"), 2UL};
     const char* clam_main_fad58de7_c = ((const char*)"");
 

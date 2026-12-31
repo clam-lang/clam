@@ -717,6 +717,7 @@ long clam_consts_70164462_least = (-9223372036854775807L - 1);
 
 - A floating number is written in hexadecimal, which is exact. An infinity or a NaN is a call of a builtin of the compiler.
 - A string is C's, with a cast to a pointer to its elements. If they have 16 or 32 bits, it has the prefix `u` or `U` and a literal for each one, as a hexadecimal escape has no end of its own.
+- A `?` in it is written as `\?`. Until C23, `??/` was another way to write a backslash, a trigraph, and compilers warn about one in a text.
 - C has string literals of up to 4095 characters. A longer text is an array of numbers at the start of the file, `static const char clam_text_1[] = {121, 121, ...};`, which is used by its name ([long_texts.mli](../../lib/c_backend/long_texts.mli)).
 - What a module's variable starts as has no type in front of its braces (`without_types`), as `(struct P){1, 2}` is not a constant in C.
 

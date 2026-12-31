@@ -34,9 +34,11 @@ let pp_floating (ty : Floating.t) ppf value =
       suffix
   else Format.fprintf ppf "__builtin_nan%s(\"\")" suffix
 
+(* `??/` was a backslash in C before C23, and compilers warn about it. So a `?` is
+   written as `\?`. *)
 let pp_string ppf text =
   let pp_char ppf = function
-    | ('"' | '\\') as c -> Format.fprintf ppf "\\%c" c
+    | ('"' | '\\' | '?') as c -> Format.fprintf ppf "\\%c" c
     | ' ' .. '~' as c -> Format.pp_print_char ppf c
     | c -> Format.fprintf ppf "\\%03o" (Char.code c)
   in
