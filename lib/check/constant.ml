@@ -1,6 +1,6 @@
 open Typed
 
-type undefined =
+type undefined = Arithmetic.undefined =
   | Overflow
   | Division_by_zero
   | Shift_count
@@ -16,46 +16,13 @@ type error = Not_constant | Undefined of undefined | Already_reported
 let ( let* ) = Result.bind
 let int_value ty value = Int_value { ty; value }
 
-(* The numbers are of any size ([Z.t]), so an operation is first done exactly,
-   and then the result is looked at: does the type have it? *)
-let checked ty value ~otherwise =
-  if Integer.fits ty value then Ok (int_value ty value)
-  else Error (Undefined otherwise)
+(* An integer of the type [ty] that [Arithmetic] computed. *)
+let integer_result ty result =
+  result
+  |> Result.map (int_value ty)
+  |> Result.map_error (fun undefined -> Undefined undefined)
 
-(* The result of an operation. A signed one that the type does not have
-   overflows. An unsigned one wraps. *)
-let result ty value =
-  match Integer.sign ty with
-  | Signed -> checked ty value ~otherwise:Overflow
-  | Unsigned -> Ok (int_value ty (Integer.wrap ty value))
-
-let shift ty f a count =
-  if Z.sign count < 0 || Z.geq count (Z.of_int (Integer.width ty)) then
-    Error (Undefined Shift_count)
-  else result ty (f a (Z.to_int count))
-
-(* `a / b` or `a % b`. For the smallest `int`, both are undefined with a [b] of
-   -1: the quotient is one more than the largest `int`. The remainder would fit,
-   but C defines it only where the quotient does. *)
-let divide ty f a b =
-  if Z.equal b Z.zero then Error (Undefined Division_by_zero)
-  else
-    let* _ = result ty (Z.div a b) in
-    result ty (f a b)
-
-let arith ty (op : Operator.arith) a b =
-  match op with
-  | Add -> result ty (Z.add a b)
-  | Sub -> result ty (Z.sub a b)
-  | Mul -> result ty (Z.mul a b)
-  | Div -> divide ty Z.div a b
-  | Rem -> divide ty Z.rem a b
-  | Shl when Z.sign a < 0 -> Error (Undefined Shift_of_negative)
-  | Shl -> shift ty Z.shift_left a b
-  | Shr -> shift ty Z.shift_right a b
-  | Bit_and -> result ty (Z.logand a b)
-  | Bit_xor -> result ty (Z.logxor a b)
-  | Bit_or -> result ty (Z.logor a b)
+let arith ty op a b = integer_result ty (Arithmetic.integer ty op a b)
 
 let integer_type (e : expr) =
   match e.ty with
@@ -142,13 +109,10 @@ let text (ty : Ty.t) units =
 let negate = function
   | Floating_value { ty; value } ->
       Ok (floating_value ty (Floating.negate value))
-  | Int_value { ty; value } -> result ty (Z.neg value)
+  | Int_value { ty; value } -> integer_result ty (Arithmetic.negate ty value)
   | _ -> failwith "the negative of what is not a number"
 
-let truncate ty value =
-  Floating.truncate ty value
-  |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
-      Ok (int_value ty value))
+let truncate ty value = integer_result ty (Arithmetic.truncate ty value)
 
 let convert (into : Ty.t) value =
   match (into, value) with
