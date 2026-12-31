@@ -20,5 +20,5 @@
 val at :
   Document.t -> Linol.Lsp.Types.Position.t -> Linol.Lsp.Types.Hover.t option
 (** [at doc position] is the name at [position] with its type, much as it is
-    declared. It is [None] where {!Cursor.at} finds nothing, and for a type or
-    an enumerator that is declared in a function. *)
+    declared. It is [None] where {!Semantic.Cursor.at} finds nothing, and for a
+    type or an enumerator that is declared in a function. *)

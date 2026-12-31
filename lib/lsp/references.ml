@@ -50,13 +50,13 @@ let in_document ~include_declaration ~wanted word (doc : Document.t) =
   match doc.analysis with
   | Ok analysis ->
       let context = Identity.context doc in
-      Cursor.named analysis word
-      |> List.filter (fun (named : Cursor.t) ->
+      Semantic.Cursor.named analysis word
+      |> List.filter (fun (named : Semantic.Cursor.t) ->
           Identity.same wanted
             (Identity.of_subject context analysis named.subject)
           && (include_declaration
              || not (Identity.is_declaration context analysis named)))
-      |> List.map (fun ({ span; _ } : Cursor.t) ->
+      |> List.map (fun ({ span; _ } : Semantic.Cursor.t) ->
           Types.Location.create ~uri:doc.uri
             ~range:(Text_pos.range doc.positions span))
   | Error _ -> []
@@ -65,7 +65,10 @@ let at ~folders ~include_declaration (doc : Document.t) position =
   match doc.analysis with
   | Ok analysis -> (
       let offset = Text_pos.offset doc.positions position in
-      match (Cursor.at analysis offset, Cursor.word_at analysis offset) with
+      match
+        ( Semantic.Cursor.at analysis offset,
+          Semantic.Cursor.word_at analysis offset )
+      with
       | Some cursor, Some word ->
           let wanted =
             Identity.of_subject (Identity.context doc) analysis cursor.subject

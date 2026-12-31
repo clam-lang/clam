@@ -7,8 +7,6 @@
   fs
   source
   token
-  cst
-  ast
   symbol
   integer
   ty
@@ -19,6 +17,7 @@
   interface
   resolve
   driver
+  semantic
   logs
   linol
   eio
