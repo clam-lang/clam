@@ -2845,7 +2845,7 @@ int f() { return shape::one(); }
 let%expect_test "a client that can watch files is asked to" =
   let show capabilities =
     session ~capabilities @@ fun { received; _ } ->
-    received () |> List.iter show_watched
+    received String.Set.empty |> List.iter show_watched
   in
   show watching_files;
   [%expect

@@ -207,10 +207,13 @@ let watching_files =
 type session = {
   directory : string;
   send : Json.t -> unit;
-  received : unit -> Json.t list;
-      (** what the server has sent since the last time, once it has handled
-          everything *)
+  received : String.Set.t -> Json.t list;
+      (** what the server has sent since the last time, once it has checked the
+          files of the set *)
+  mutable open_files : String.Set.t;
 }
+
+module Ids = Set.Make (Int)
 
 (* Serve a client that can wait for the server between two messages. *)
 let session ?(capabilities = `Assoc []) f =
@@ -236,26 +239,42 @@ let session ?(capabilities = `Assoc []) f =
     output_string oc (frame json);
     flush oc
   in
-  let rec until_reply id =
-    match read_frame ic with
-    | None -> failwith "the server ended"
-    | Some reply when Get.member "id" reply = `Int id -> []
-    | Some other -> other :: until_reply id
+  let rec until_replies ids =
+    if Ids.is_empty ids then []
+    else
+      match read_frame ic with
+      | None -> failwith "the server ended"
+      | Some reply -> (
+          match Get.member "id" reply with
+          | `Int id when Ids.mem id ids -> until_replies (Ids.remove id ids)
+          | _ -> reply :: until_replies ids)
   in
   let requests = ref 0 in
-  let request_and_wait method_ params =
+  let request method_ params =
     decr requests;
     send (request !requests method_ params);
-    until_reply !requests
+    !requests
   in
-  (* A request is answered once the server has checked the changes before it,
-     so the reply comes after their diagnostics. *)
-  let received () =
-    request_and_wait "textDocument/hover"
-      [
-        ("textDocument", `Assoc [ ("uri", uri directory "none.clm") ]);
-        ("position", `Assoc [ ("line", `Int 0); ("character", `Int 0) ]);
-      ]
+  let request_and_wait method_ params =
+    until_replies (Ids.singleton (request method_ params))
+  in
+  (* A request about an open file is answered once the server has checked it
+     since the request came, so the replies to one about each open file come
+     after the diagnostics of the changes before them. One about a file that
+     is not open is answered at once, after what the server sent as it read
+     the messages before it. *)
+  let received open_files =
+    let hover name =
+      request "textDocument/hover"
+        [
+          ("textDocument", `Assoc [ ("uri", uri directory name) ]);
+          ("position", `Assoc [ ("line", `Int 0); ("character", `Int 0) ]);
+        ]
+    in
+    String.Set.elements open_files
+    |> List.map hover |> Ids.of_list
+    |> Ids.add (hover "none.clm")
+    |> until_replies
   in
   Fun.protect
     ~finally:(fun () ->
@@ -265,7 +284,7 @@ let session ?(capabilities = `Assoc []) f =
     (fun () ->
       ignore (request_and_wait "initialize" [ ("capabilities", capabilities) ]);
       send (notification "initialized" []);
-      f { directory; send; received })
+      f { directory; send; received; open_files = String.Set.empty })
 
 let show_watched reply =
   match Get.member "method" reply with
@@ -277,8 +296,13 @@ let show_watched reply =
             (Json.to_string (Get.member "registerOptions" registration)))
   | _ -> ()
 
-let show_received { received; _ } = received () |> show_latest_published
-let open_file { directory; send; _ } file = send (did_open directory file)
+let show_received { received; open_files; _ } =
+  received open_files |> show_latest_published
+
+let open_file session ((name, _) as file) =
+  session.open_files <- String.Set.add name session.open_files;
+  session.send (did_open session.directory file)
+
 let save_file { directory; _ } file = save directory file
 
 let remove_file { directory; _ } name =

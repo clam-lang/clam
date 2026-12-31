@@ -80,9 +80,13 @@ Twenty changes 20 ms apart, in a file of 22,000 lines that takes about 200 ms to
 
 The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the index of libclang, and the lazy directories of `cc`.
 
-### A request is answered after the changes before it
+### A request waits only for its own file
 
-Each request waits until a round has checked every change that came before it (`on_request` in `server.ml`), also one that `linol` answers itself, as about a file that is not open. So its reply comes after the diagnostics of those changes, as they were when every message was handled in turn.
+A request about a file waits until a round that started after the request came has checked that file (`answer` in `server.ml`). Changes to other files don't hold it up. A file that a request waits for is checked first in each round (`Check_order`), so the wait is at most the file being checked plus this one.
+
+In a file of 22,000 lines, typed in every 50 ms, each round is overtaken while it checks that file. A hover on a small file, asked during the typing, was answered only after the typing stopped: about 2.8 s later in that test. Now it's answered in about 0.3 s.
+
+The diagnostics of a file are sent before the requests that wait for it are answered. A request about a file that is not open is answered at once, by `linol`.
 
 If the file of a request changes while it waits, the text that it was about is gone. The editor gets the error `ContentModified` and asks again, as rust-analyzer does.
 
@@ -285,7 +289,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 
 ## Where to look
 
-1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` makes the files stale, `check` is a round, and `on_request` and `answer` make a request wait for it.
+1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` makes the files stale, `check` is a round, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a round.
 2. `lib/lsp/background.mli`: the rounds, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found.
 4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.

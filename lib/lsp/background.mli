@@ -8,9 +8,9 @@
     {v
     messages        open a.clm     change a.clm  change a.clm        hover a.clm
     revision        1              2             3                   (waits)
-    rounds          [check 1 .........]x  [check 3 ............]     settled
-                                       |                          |
-                    left: revision 3 is newer                 answered
+    rounds          [check 1 .........]x  [check 3 ............]     a.clm
+                                       |                          checked
+                    left: revision 3 is newer                     answered
     v}
 
     Three changes give two rounds, and the hover is answered from the text that
@@ -35,6 +35,14 @@ val revision : t -> int
 val on_worker : t -> (unit -> 'a) -> 'a
 (** [on_worker t f] is [f ()], run on the domain of the checks. The fiber waits
     and the others run meanwhile. What [f] raises is raised here. *)
+
+val progressed : t -> unit
+(** [progressed t] says that a round has checked a file, so that what waits for
+    it in [await] looks again. *)
+
+val await : t -> (unit -> bool) -> unit
+(** [await t ready] waits until [ready ()]. It asks again after each change,
+    each file that a round checks, and each round that ends. *)
 
 val check_when_stale : t -> (revision:int -> unit) -> 'a
 (** [check_when_stale t round] runs [round ~revision] each time the files are

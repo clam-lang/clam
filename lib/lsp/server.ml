@@ -65,10 +65,26 @@ let watch_files (notify_back : Rpc.notify_back) =
 (* The revision of the checks when the request that a fiber answers came. *)
 let received_at : int Eio.Fiber.key = Eio.Fiber.create_key ()
 
+(* The analysis of a file, by the round that started at [revision]. *)
+type checked_file = { revision : int; document : Document.t }
+
+(* What a request about a file can be answered from. *)
+type answerable =
+  | Not_open
+  | Changed_since_request
+  | Checked_since_request of Document.t
+  | Not_yet
+
 class server ~sw ~background =
   object (self)
     inherit Rpc.server as super
-    val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
+
+    val checked : (Types.DocumentUri.t, checked_file) Hashtbl.t =
+      Hashtbl.create 8
+
+    val waiting : (Types.DocumentUri.t, int) Hashtbl.t =
+      (* how many requests wait for each file *)
+      Hashtbl.create 8
 
     val changed_at : (Types.DocumentUri.t, int) Hashtbl.t =
       (* the revision of the last change to each open file *)
@@ -83,9 +99,8 @@ class server ~sw ~background =
        read while one waits. *)
     method spawn_query_handler f = Eio.Fiber.fork ~sw f
 
-    (* Each request waits until the changes before it are checked, also one
-       that [linol] answers itself, as about a file that is not open. So a
-       reply comes after the diagnostics of the changes before it. *)
+    (* Each request notes the revision that it came at, so that [answer] can
+       wait for the check of its file at that revision. *)
     method! on_request : type r.
         notify_back:_ ->
         server_request:_ ->
@@ -94,9 +109,7 @@ class server ~sw ~background =
         (r, Linol.Jsonrpc.Response.Error.t) result =
       fun ~notify_back ~server_request ~id request ->
         Eio.Fiber.with_binding received_at (Background.revision background)
-        @@ fun () ->
-        Background.await_settled background;
-        super#on_request ~notify_back ~server_request ~id request
+        @@ fun () -> super#on_request ~notify_back ~server_request ~id request
 
     (* What a change means for the checks is decided as the message is read:
        [linol] calls the handlers of changes in fibers, which can run after the
@@ -156,10 +169,11 @@ class server ~sw ~background =
             self#locations Definition.Definition textDocument.uri position
         | _ -> super#on_request_unhandled ~notify_back ~id request
 
-    (* [answer uri f] is [f] of the analysis of [uri]. It is [None] for a
-       file that is not open. The request has waited for the checks, so the
-       analysis is of the text that it was about, unless that changed after it
-       came. *)
+    (* [answer uri f] is [f] of the analysis of [uri], once a round that
+       started after the request came has checked [uri]. Changes to other
+       files do not hold it up. It is [None] for a file that is not open, and
+       the error [ContentModified] when [uri] changed after the request came,
+       as the text that it was about is gone. *)
     method private answer :
         'a. Types.DocumentUri.t -> (Document.t -> 'a) -> 'a option =
       fun uri f ->
@@ -168,34 +182,50 @@ class server ~sw ~background =
           | Some revision -> revision
           | None -> failwith "a request is answered outside of [on_request]"
         in
-        let changed_since_request =
-          Hashtbl.find_opt changed_at uri
-          |> Option.exists (fun changed -> changed > received)
+        let answerable () = self#answerable uri ~received in
+        let ready () =
+          match answerable () with
+          | Not_open | Changed_since_request | Checked_since_request _ -> true
+          | Not_yet -> false
         in
-        match (Hashtbl.mem docs uri, Hashtbl.find_opt checked uri) with
-        | false, _ -> None
-        | true, _ when changed_since_request -> content_modified ()
-        | true, Some document ->
+        self#waiting_for uri (fun () -> Background.await background ready);
+        match answerable () with
+        | Not_open -> None
+        | Changed_since_request -> content_modified ()
+        | Checked_since_request document ->
             Some (Background.on_worker background (fun () -> f document))
-        | true, None ->
-            failwith "an open file has no analysis once the checks settle"
+        | Not_yet -> failwith "a request stopped waiting before its file was"
+
+    method private answerable uri ~received =
+      let changed_since_request =
+        Hashtbl.find_opt changed_at uri
+        |> Option.exists (fun changed -> changed > received)
+      in
+      match (Hashtbl.mem docs uri, Hashtbl.find_opt checked uri) with
+      | false, _ -> Not_open
+      | true, _ when changed_since_request -> Changed_since_request
+      | true, Some { revision; document } when revision >= received ->
+          Checked_since_request document
+      | true, (Some _ | None) -> Not_yet
+
+    (* [waiting_for uri wait] runs [wait], and the rounds meanwhile check
+       [uri] first. *)
+    method private waiting_for uri wait =
+      let count () = Hashtbl.find_opt waiting uri |> Option.value ~default:0 in
+      Hashtbl.replace waiting uri (count () + 1);
+      Fun.protect wait ~finally:(fun () ->
+          match count () with
+          | 1 -> Hashtbl.remove waiting uri
+          | n -> Hashtbl.replace waiting uri (n - 1))
 
     (* Every open file is checked again, as any can include the one that
-       changed. The one that was edited last comes first, as the user looks at
-       it. The round stops when a newer change overtakes it. *)
+       changed, in the order of [Check_order]. The round stops when a newer
+       change overtakes it. *)
     method check ~send ~revision =
-      let edited_first (doc : Rpc.doc_state) =
-        ( not (Option.equal Types.DocumentUri.equal last_edited (Some doc.uri)),
-          doc.uri )
-      in
       let open_docs =
-        Hashtbl.to_seq_values docs |> List.of_seq
-        |> List.sort (fun a b ->
-            let edited_a, uri_a = edited_first a in
-            let edited_b, uri_b = edited_first b in
-            match Bool.compare edited_a edited_b with
-            | 0 -> Types.DocumentUri.compare uri_a uri_b
-            | order -> order)
+        Hashtbl.to_seq_keys docs |> List.of_seq
+        |> Check_order.sort ~waited_for:(Hashtbl.mem waiting) ~last_edited
+        |> List.map (Hashtbl.find docs)
       in
       let open_files =
         open_docs
@@ -219,8 +249,9 @@ class server ~sw ~background =
               Background.on_worker background (analyse doc)
             in
             if Background.revision background = revision then begin
-              Hashtbl.replace checked uri document;
+              Hashtbl.replace checked uri { revision; document };
               publish ~send ~version uri diagnostics;
+              Background.progressed background;
               check_each rest
             end
       in
