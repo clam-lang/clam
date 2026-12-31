@@ -149,6 +149,7 @@ class server ~sw ~background =
         capabilities with
         declarationProvider = Some (`Bool true);
         implementationProvider = Some (`Bool true);
+        documentHighlightProvider = Some (`Bool true);
       }
 
     method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ _ =
@@ -174,6 +175,9 @@ class server ~sw ~background =
             self#locations Definition.Declaration textDocument.uri position
         | TextDocumentImplementation { textDocument; position; _ } ->
             self#locations Definition.Definition textDocument.uri position
+        | TextDocumentHighlight { textDocument; position; _ } ->
+            self#answer textDocument.uri (fun document ->
+                Highlight.at document position)
         | _ -> super#on_request_unhandled ~notify_back ~id request
 
     (* [answer uri f] is [f] of the analysis of [uri], once it is up to date

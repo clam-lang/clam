@@ -1,6 +1,6 @@
 # Language server
 
-`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), and goes from a name to its declaration or its definition.
+`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, and marks the other names in the file that stand for the same thing (highlight).
 
 It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages, over Eio (`Eio_io`). The checks run on a domain of their own, so messages are read while one runs.
 
@@ -17,7 +17,8 @@ a file is opened or changed -> the files that read it are
 hover, or go to, at a place -> wait until that file is
                                up to date
                                what is the name there?   -->  Cursor
-                            <- its type, or its place    <--  Hover, Definition
+                            <- its type, its place, or   <--  Hover, Definition,
+                               the names in the file          Highlight
 ```
 
 ## A session
@@ -58,6 +59,8 @@ int area(shape::Point* p) {
    no member `z` on type `Point`
    unknown member
    ```
+
+7. The cursor is on `copy`. The editor asks which names to mark, and the answer is the two `copy`, on lines 4 and 5.
 
 Asking for an implementation gives the same as asking for the definition.
 
@@ -181,7 +184,7 @@ module outer {
 }
 ```
 
-The bodies that the cursor is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long.
+The bodies that the cursor is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long, and a highlight asks this for many names.
 
 `Declarations` exists because a `Modules.t` has no positions. It goes through the syntax of a file and finds where the name of each symbol is.
 
@@ -305,6 +308,54 @@ Such a place is an offset, so `Definition` reads the header to find the line. It
 
 A place is sent with the URI of its file. If the file is open, this is the URI that the editor has for it. Otherwise it is made from the canonical path, with links followed (`Document.uri_of`).
 
+## Marking the names that stand for the same thing
+
+### A name is marked where it stands for the same thing
+
+`Cursor.occurrences` looks at each name in the file that is spelled like the one at the cursor, finds what it stands for in the same way as for the one at the cursor, and keeps those that stand for the same. In this file, from the `a` of `a::checks`, these are the three `a`. From its `checks`, they are the `checks` of `a::checks` and of `again::checks`:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; }
+}
+
+module cell(elem : Ord) {
+    int checks = 0; // another variable in each module that `cell` makes
+
+    bool same(elem::Key a, elem::Key b) {
+        checks++;
+        return elem::compare(a, b) == 0;
+    }
+}
+
+module a = cell(int_ord);
+module b = cell(int_ord);
+module again = a; // another name for `a`
+
+int first(int x) { return x; } // not the `x` of `second`
+
+int second(int x) { return x + a::checks + b::checks + again::checks; }
+```
+
+`b::checks` is another variable, and so is the `checks` of the body of `cell`. Two modules are the same as `Modules.same_module` says, and two symbols are by their ids.
+
+### Only names spelled alike are looked at
+
+Finding what a name stands for is the expensive part, so this is done only for the names that could be the same. In a file of 22,500 lines, the highlight of a variable that 2,500 functions use takes about 0.1 s.
+
+So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
+
+### Which names are written is not said
+
+The protocol can mark a name as read or as written. Every name is marked as text, as nothing here knows which.
+
 ## Counting characters
 
 The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherwise UTF-16 code units, so the two differ after a character that is not ASCII. `Text_pos` converts between them.
@@ -313,6 +364,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 
 - Noticing a change on disk to a C header with an extension other than `.h`.
 - Members and cases: `x` in `copy.x` stands for nothing.
+- The name of a functor in its declaration, and the name of a parameter in it, stand for nothing: `cell` and `elem` in `module cell(elem : Ord) { ... }`.
 - Hover for a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
@@ -323,5 +375,5 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found and read, and `lib/lsp/dependencies.mli`, the graph of what each read.
 4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
-5. `lib/lsp/definition.mli` and `lib/lsp/hover.mli` make the answers.
+5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `occurrences` in `cursor.mli` finds the names of a highlight.
 6. `analyse` in `lib/driver/driver.mli` does the check.

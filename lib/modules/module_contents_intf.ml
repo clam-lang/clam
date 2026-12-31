@@ -905,6 +905,11 @@ module type Reading = sig
       declares, which can have several names. Two that are written alike are
       different. *)
 
+  val same_module : module_ entry -> module_ entry -> bool
+  (** [same_module a b] compares two modules. A file is one module wherever it
+      is included. One that is given a module type is another one than the
+      module that it is made from. *)
+
   (** {1:module_types Module types}
 
       {v
@@ -1228,11 +1233,6 @@ module type S = sig
       `again` is `order`, and `outside` is `shape`. Each has a [t] of its own in
       the module type, as `again` is another module than `order` in a parameter
       that has the module type, and so is an alias of `outside`. *)
-
-  val same_module : module_ entry -> module_ entry -> bool
-  (** [same_module a b] compares two modules. A file is one module wherever it
-      is included. One that is given a module type is another one than the
-      module that it is made from. *)
 
   val same_module_type : t entry -> t entry -> bool
   (** [same_module_type a b] is whether both are names for one module type that

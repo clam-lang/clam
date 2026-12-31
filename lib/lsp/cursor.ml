@@ -102,16 +102,22 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
   in
   seen_among outermost_first file
 
-let declared_at_top (analysis : Driver.analysis) (token : Token.t) =
+module Offsets = Map.Make (Int)
+
+(* The symbol of each name that the root declares outside of functions, by the
+   offset where the name starts. *)
+let declared_at_top (analysis : Driver.analysis) =
   Declarations.in_file analysis.root
-  |> List.find_map (fun (symbol, (declared : Token.t)) ->
-      if Source.Span.equal declared.span token.span then Some symbol else None)
+  |> List.fold_left
+       (fun declared (symbol, (name : Token.t)) ->
+         Offsets.add name.span.start symbol declared)
+       Offsets.empty
 
 (* The symbol that the token declares, if it is the name in a declaration. *)
-let declared analysis token =
+let declared analysis ~declared_at_top (token : Token.t) =
   match Resolve.definition token analysis.Driver.uses with
   | Some symbol -> Some symbol
-  | None -> declared_at_top analysis token
+  | None -> Offsets.find_opt token.span.start declared_at_top
 
 (* The types in declarations at the top level are not in what [Resolve] gives. *)
 let type_at_top names specifier =
@@ -259,8 +265,8 @@ let in_module_declaration (analysis : Driver.analysis) at =
   | None ->
       None
 
-let subject analysis (at : Cst.Node.token) =
-  match declared analysis at.token with
+let subject analysis ~declared_at_top (at : Cst.Node.token) =
+  match declared analysis ~declared_at_top at.token with
   | Some symbol -> Some (Symbol symbol)
   | None -> (
       match Ast.path at.owner |> Option.and_then (in_path analysis at) with
@@ -270,14 +276,48 @@ let subject analysis (at : Cst.Node.token) =
           | Some subject -> Some subject
           | None -> in_module_declaration analysis at))
 
-(* What the token that has the byte at [offset] in it stands for. *)
-let covering (analysis : Driver.analysis) offset =
+(* The token that has the byte at [offset] in it, with what it stands for. *)
+let covering (analysis : Driver.analysis) ~declared_at_top offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
-      subject analysis at
-      |> Option.map (fun subject -> { span = at.token.span; subject }))
+      subject analysis ~declared_at_top at
+      |> Option.map (fun subject -> (at, subject)))
+
+let token_at analysis ~declared_at_top offset =
+  match covering analysis ~declared_at_top offset with
+  | Some found -> Some found
+  | None ->
+      if offset > 0 then covering analysis ~declared_at_top (offset - 1)
+      else None
 
 let at analysis offset =
-  match covering analysis offset with
-  | Some found -> Some found
-  | None -> if offset > 0 then covering analysis (offset - 1) else None
+  token_at analysis ~declared_at_top:(declared_at_top analysis) offset
+  |> Option.map (fun ((at : Cst.Node.token), subject) ->
+      { span = at.token.span; subject })
+
+let same_subject a b =
+  match (a, b) with
+  | Symbol a, Symbol b -> Symbol.equal a b
+  | Module a, Module b ->
+      Modules.same_module (Known (Plain a.module_)) (Known (Plain b.module_))
+  | Functor a, Functor b -> Symbol.Application.equal_functors a b
+  | Module_type a, Module_type b ->
+      Modules.equal_module_types a.declares b.declares
+  | (Symbol _ | Module _ | Functor _ | Module_type _), _ -> false
+
+let occurrences (analysis : Driver.analysis) offset =
+  let declared_at_top = declared_at_top analysis in
+  let stands_for wanted name (other : Cst.Node.token) =
+    Option.equal String.equal (Token.name other.token) (Some name)
+    && subject analysis ~declared_at_top other
+       |> Option.exists (same_subject wanted)
+  in
+  match token_at analysis ~declared_at_top offset with
+  | Some (at, subject) -> (
+      match Token.name at.token with
+      | Some name ->
+          Cst.Node.tokens (Ast.syntax analysis.root.tree)
+          |> List.filter (stands_for subject name)
+          |> List.map (fun (other : Cst.Node.token) -> other.token.span)
+      | None -> [])
+  | None -> []
