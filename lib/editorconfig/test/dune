@@ -1,0 +1,8 @@
+(library
+ (name editorconfig_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs editorconfig)
+ (preprocess
+  (pps ppx_expect)))

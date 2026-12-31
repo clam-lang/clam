@@ -1,0 +1,5 @@
+(library
+ (name editorconfig)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs))
