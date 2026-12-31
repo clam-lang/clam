@@ -18,11 +18,6 @@ error: functor `f` is applied in its own body
  20 │          module again = f(elem);
     │                         ^ this is the body of `f`
     = note: each application is compiled separately, and these would never come to an end
-error: a module of the functor's own body as an argument is not supported
-    ┌─ nested_module_in_functor.clm:23:31
- 23 │      module as_argument = cell(m);
-    │                                ^ 
-    = note: the language has not decided this yet
 error: `below` is used before it is defined
     ┌─ nested_module_in_functor.clm:24:20
  24 │      module above = below;

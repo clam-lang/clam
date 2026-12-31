@@ -1,0 +1,57 @@
+// A module of a functor's body that has a functor in it is an argument too.
+module stdio = #include "<stdio.h>";
+module type Any {
+    type Key;
+    int size();
+}
+module type Maker {
+    module make(e : Any) : {
+        type Key;
+        int size();
+    };
+}
+
+module use(m : Maker, e : Any) {
+    module made = m::make(e);
+    int run() { return made::size(); }
+}
+module base {
+    module make(e : Any) {
+        type Key = struct { e::Key a; e::Key b; };
+        int size() { return 7 + e::size(); }
+    }
+}
+module ok(e : Any) {
+    module holder {
+        module make(o : Any) {
+            type Key = struct { e::Key a; o::Key b; };
+            int calls = 0;
+            int size() {
+                calls += 1;
+                return 7 * 100 + o::size() + e::size() + calls;
+            }
+        }
+    }
+    module inner = base::make(e);
+    module u = use(holder, inner);
+    module v = use(base, inner);
+    module w = use(holder, e);
+}
+module ints {
+    type Key = int;
+    int size() { return 1; }
+}
+module a = ok(ints);
+module b = ok(ints);
+a::inner::Key same(b::inner::Key key) { return key; }
+
+int main() {
+    stdio::printf(
+        c"%d %d %d %d\n",
+        a::u::run(),
+        a::v::run(),
+        a::w::run(),
+        b::u::run()
+    );
+    return 0;
+}

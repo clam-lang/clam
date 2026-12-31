@@ -80,7 +80,9 @@ let define ~declared ~implementation =
 let with_modules_around around definitions =
   match around with
   | None -> definitions
-  | Some ({ becomes = { instances; functors }; _ } : around) ->
+  | Some
+      ({ becomes = { instances; functors; given_arguments; names }; _ } :
+        around) ->
       let of_around _ around _ = Some around in
       let { defined_as; _ } = definitions in
       {
@@ -90,6 +92,10 @@ let with_modules_around around definitions =
             instances =
               Instance_id.Map.union of_around instances defined_as.instances;
             functors = Functor_map.union of_around functors defined_as.functors;
+            given_arguments =
+              Instance_id.Map.union of_around given_arguments
+                defined_as.given_arguments;
+            names = Symbol.Map.union of_around names defined_as.names;
           };
       }
 

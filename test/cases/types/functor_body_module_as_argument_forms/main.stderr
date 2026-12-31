@@ -1,55 +1,10 @@
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:32:29
- 32 │      module falling = sorted(again);
-    │                              ^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:37:29
- 37 │      module falling = sorted(w::order);
-    │                              ^^^^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:43:29
- 43 │      module falling = sorted(o);
-    │                              ^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:48:29
- 48 │      module falling = sorted(local);
-    │                              ^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:53:29
- 53 │      module falling = sorted(local);
-    │                              ^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
+error: the size of `Key` in this argument is not known
     ┌─ main.clm:58:29
  58 │      module falling = sorted(down);
-    │                              ^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
+    │                              ^^^^ its `Key` is `main::with_module_type::down::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+error: the size of `Key` in this argument is not known
     ┌─ main.clm:63:29
  63 │      module falling = sorted(w::order);
-    │                              ^^^^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:69:29
- 69 │      module falling = sorted(order);
-    │                              ^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:75:29
- 75 │      module falling = sorted(order);
-    │                              ^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:80:29
- 80 │      module falling = sorted(down);
-    │                              ^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:85:29
- 85 │      module falling = sorted(w::order);
-    │                              ^^^^^^^^ 
-    = note: the language has not decided this yet
+    │                              ^^^^^^^^ its `Key` is `main::inside_with_module_type::w::order::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value

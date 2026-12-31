@@ -1,0 +1,22 @@
+// A module of the body is an argument only below its own definition.
+module type Any { type Key; }
+module make(e : Any) {
+    type Key = e::Key;
+}
+module f(e : Any) {
+    module k = make(k);
+    module a = make(b);
+    module b = make(a);
+    module in {
+        module c = make(in);
+    }
+}
+module type Has {
+    type Key;
+    module inner(o : Any) : { type Key; };
+}
+module g(e : Any) {
+    module rec_ = g(rec_);
+    module m = make(e);
+    module again = g(m);
+}

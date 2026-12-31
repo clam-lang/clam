@@ -1,0 +1,82 @@
+// The body of a functor gives the modules that it makes to other functors: in
+// another file, declared in a `.clmi`, and of a parameter. The types are one for
+// the same arguments, and each application has its own variables.
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module by_parameter(c : sigs::Collections, elem : sigs::Ord) {
+    module down = c::reversed(elem);
+    module keys = c::sorted(down);
+    module sealed : sigs::Ord<Key = elem::Key> = down;
+    module sealed_keys = c::sorted(sealed);
+    type Entry = struct { keys::Set*? set; sealed_keys::Set*? other; };
+}
+
+module deeper(c : sigs::Collections, elem : sigs::Ord) {
+    module m = by_parameter(c, elem);
+    module again = c::sorted(m::down);
+    module once_more = by_parameter(c, m::down);
+}
+
+module a = coll::map(ints);
+module b = coll::map(ints);
+module d = lib::map(ints);
+module e = lib::map(ints);
+module f = by_parameter(coll, ints);
+module g = by_parameter(coll, ints);
+module h = by_parameter(lib::made, ints);
+module i = deeper(coll, ints);
+module j = deeper(lib::made, ints);
+
+a::keys::Set same1(b::keys::Set set) { return set; }
+
+a::Entry same2(b::Entry set) { return set; }
+
+d::keys::Set* same3(e::keys::Set* set) { return set; }
+
+f::keys::Set* same4(g::keys::Set* set) { return set; }
+
+f::sealed_keys::Set* same5(g::sealed_keys::Set* set) { return set; }
+
+i::once_more::keys::Set* same6(i::once_more::keys::Set* set) { return set; }
+
+int main() {
+    int one = 1;
+    int two = 2;
+    stdio::printf(
+        c"%d %d\n",
+        ints::compare(&one, &two),
+        a::keys::order(&one, &two)
+    );
+    stdio::printf(
+        c"%d %d\n",
+        d::keys::order(&one, &two),
+        h::keys::order(&one, &two)
+    );
+    stdio::printf(
+        c"%d %d\n",
+        f::keys::order(&one, &two),
+        f::sealed_keys::order(&one, &two)
+    );
+    stdio::printf(
+        c"%d %d\n",
+        i::again::order(&one, &two),
+        i::once_more::keys::order(&one, &two)
+    );
+    stdio::printf(
+        c"%d %d\n",
+        j::again::order(&one, &two),
+        j::once_more::keys::order(&one, &two)
+    );
+    a::keys::order(&one, &two);
+    stdio::printf(c"%d %d\n", a::down::calls, b::down::calls);
+    return 0;
+}

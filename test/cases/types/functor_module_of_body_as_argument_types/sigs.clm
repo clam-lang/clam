@@ -1,0 +1,24 @@
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module type SetOf {
+    type Key;
+    type Set;
+
+    Set*? none();
+    int order(Key* a, Key* b);
+}
+
+module type Collections {
+    module reversed(elem : Ord) : Ord<Key = elem::Key>;
+    module sorted(elem : Ord) : SetOf<Key = elem::Key>;
+}
+
+module type MapOf {
+    type Key;
+    module down : Ord<Key = Key>;
+    module keys : SetOf<Key = Key>;
+}

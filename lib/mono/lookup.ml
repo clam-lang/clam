@@ -283,7 +283,8 @@ let add_argument argument seen =
 let rec argument_from t ~seen (written : Symbol.Application.argument) =
   match written.identity with
   | File _ | C_headers _ | Parameter _ -> written
-  | Module instance -> (
+  | Module { written_in = Body_of _ | Application _; _ } -> written
+  | Module { instance; written_in = File_top } -> (
       let module_id = Instance_id.module_id instance in
       match Instance_id.Map.find_opt instance t.known.argument_of with
       | None -> written
@@ -412,7 +413,7 @@ and find_in_made_module t made symbol =
       Is (Clam_symbol symbol)
   | Parameter _, _ -> (
       match in_or_around (fun made -> argument t made symbol) made with
-      | Some argument -> Is argument
+      | Some argument -> argument
       | None -> (
           match next_global t symbol with
           | Some next -> real_global_in_made_module t made next
@@ -444,14 +445,8 @@ and real_global_in_made_module t made : Realized.real_global -> found = function
 and argument t { written; parent; _ } symbol =
   Symbols.find_opt symbol written.arguments.global_of
   |> Option.map (fun global ->
-      match
-        Option.map
-          (fun parent -> real_global_in_made_module t parent global)
-          parent
-      with
-      | None -> global
-      | Some (Is global) -> global
-      | Some (Defined _) -> failwith "a module of the body as an argument")
+      Option.fold parent ~none:(Is global) ~some:(fun parent ->
+          real_global_in_made_module t parent global))
 
 (* The module [instance_id], and each that a functor around it is in. With an
    [inside], it is one that the body of the functor of [inside] can name. *)

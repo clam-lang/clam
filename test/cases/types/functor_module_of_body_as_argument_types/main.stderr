@@ -1,0 +1,20 @@
+error: mismatched types
+    ┌─ main.clm:22:44
+ 22 │  a::keys::Set f1(b::keys::Set set) { return set; }
+    │                                             ^^^ expected `coll::sorted(coll::map(main::ints)::down)::Set`, found `coll::sorted(coll::map(main::other)::down)::Set`
+error: mismatched types
+    ┌─ main.clm:23:38
+ 23 │  a::keys::Set f2(k::Set set) { return set; }
+    │                                       ^^^ expected `coll::sorted(coll::map(main::ints)::down)::Set`, found `coll::sorted(main::d)::Set`
+error: mismatched types
+    ┌─ main.clm:24:38
+ 24 │  a::keys::Set f3(l::Set set) { return set; }
+    │                                       ^^^ expected `coll::sorted(coll::map(main::ints)::down)::Set`, found `coll::sorted(main::a::down)::Set`
+error: mismatched types
+    ┌─ main.clm:25:46
+ 25 │  a::keys::Set f4(two::keys::Set set) { return set; }
+    │                                               ^^^ expected `coll::sorted(coll::map(main::ints)::down)::Set`, found `coll::sorted(coll::map(main::a::down)::down)::Set`
+error: mismatched types
+    ┌─ main.clm:27:46
+ 27 │  a::down::Key* f5(b::keys::Set* set) { return set; }
+    │                                               ^^^ expected `int*`, found `Set*`

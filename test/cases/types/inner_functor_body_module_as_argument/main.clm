@@ -1,5 +1,5 @@
-// A module that the body of `outer` makes is no argument in there, also not for a
-// functor in the same body. Outside, `a::down` can be one.
+// A module that the body of `outer` makes is an argument in there, also for a
+// functor in the same body. Outside, `a::down` is one.
 module type Ord {
     type Key;
     int num(Key a);

@@ -547,8 +547,47 @@ module own = cell(int_ord);
 In the body of `row`, `first` is made as `a` is, and its `Cell` has the application `cell(elem)`. In `a`, `first` is a module of the body like any other, so it is made again as an instance. Only its types are special: `cell(elem)` becomes `cell(int_ord)` (`application_inside` in `instance.ml`), and not a `cell(elem)` in a `row(int_ord)`. So `a::first::Cell` is equal to `own::Cell`.
 
 - An argument that is a parameter is marked as one (`Symbol.Application.Parameter`), also a module in a parameter. That is what an outer application replaces. Another argument is the same in each.
-- An argument that the body itself makes is not decided (`DESIGN.md`, "A functor can apply another one"). `is_made_in_functor` in `modules.ml` finds it by the owner of the instance.
+- An argument that the body itself makes is known by the body, as below.
 - A functor that is applied in its own body is found here by its id, so that an alias from another file does not hide it (`own_functor`). A circle through the bodies of other files can't be seen from here. `Mono` reports it ([mono.md](mono.md), "The queue comes to an end").
+
+### A module of a body is an argument by its place in the body
+
+```c
+// main.clm
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module again(elem : Any) {
+    type Key = elem::Key;
+}
+
+module row(elem : Any) {
+    module same = again(elem);
+    module cells = cell(same);
+}
+
+module ints { type Key = int; }
+
+module a = row(ints);
+module b = row(ints);
+
+a::cells::Cell first(b::cells::Cell cell) { return cell; }
+```
+
+`a::same` and `b::same` are two instances. If the argument of `cell` were that instance, the two `Cell`s would be two types. So the argument also says where the module is written, `written_in` in `Symbol.Application.identity`:
+
+| | argument of `cell` | in a message, without the file |
+|---|---|---|
+| in the body of `row` | the instance `same` of the body, `Body_of row` | `cell(row::same)` |
+| in `a` and in `b` | the same instance, `Application row(ints)` | `cell(row(ints)::same)` |
+| `module c = cell(a::same);` in the file | the instance `a::same`, `File_top` | `cell(a::same)` |
+
+The instance is always the one in the body, which no application replaces. `Symbol.Application.inside` puts the application around it in the place of `Body_of row`, as it does for a functor in a functor (the next section).
+
+The names go the other way. `a::cells` has to call the functions of `a::same`, so an instance keeps which module each parameter really is (`given_arguments` in `becomes`), and what each name of the body has become (`names`). [mono.md](mono.md) uses the first to fill in the code.
 
 ### A functor in a functor knows which application it is from
 

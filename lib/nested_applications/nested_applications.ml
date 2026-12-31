@@ -266,9 +266,16 @@ and functor_given_in language t place functor_ =
       | None -> functor_given_in language t around functor_)
 
 and argument_in_place language t place ~unknown argument =
-  match argument.identity with
-  | File _ | C_headers _ | Module _ -> argument
-  | Parameter instance ->
+  let inside = argument_in_place language t place ~unknown in
+  match (argument.identity, place) with
+  | (File _ | C_headers _ | Module { written_in = File_top; _ }), _ -> argument
+  | Module _, In outer ->
+      Application.argument_inside argument ~outer ~argument:inside
+  | Module { written_in = Application _; _ }, In_given _ ->
+      Application.map_argument inside argument
+  (* It has been through the place already, as what is given. *)
+  | Module { written_in = Body_of _; _ }, In_given _ -> argument
+  | Parameter instance, _ ->
       argument_for language t place ~unknown ~parameter:argument
         ~step:(argument_in_place language t)
         ~find:(argument_in language t instance) ~other_name:(fun () ->

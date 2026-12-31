@@ -1,25 +1,5 @@
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:20:36
- 20 │      module from_application = cell(down);
-    │                                     ^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:21:29
- 21 │      module inside_it = cell(down::order);
-    │                              ^^^^^^^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:24:29
- 24 │      module from_name = cell(order);
-    │                              ^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
+error: the size of `Key` in this argument is not known
     ┌─ main.clm:27:36
  27 │      module from_module_type = cell(sealed);
-    │                                     ^^^^^^ 
-    = note: the language has not decided this yet
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:30:29
- 30 │      module from_held = cell(held::order);
-    │                              ^^^^^^^^^^^ 
-    = note: the language has not decided this yet
+    │                                     ^^^^^^ its `Key` is `main::map::sealed::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value

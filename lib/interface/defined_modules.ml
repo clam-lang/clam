@@ -30,7 +30,8 @@ let arguments t = t.arguments
 let rec argument t (written : Symbol.Application.argument) =
   match written.identity with
   | File _ | C_headers _ | Parameter _ -> written
-  | Module instance ->
+  | Module { written_in = Body_of _ | Application _; _ } -> written
+  | Module { instance; written_in = File_top } ->
       Symbol.Instance_id.Map.find_opt instance t.arguments
       |> Option.fold ~none:written ~some:(argument t)
 

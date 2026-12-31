@@ -1897,46 +1897,138 @@ int main() {
 
 `ints` has two modules of its own, `ints::left` and `ints::right`, each with a `checks`. They are as separate as two applications in a file are, and so are those of a second `coll::pair(int_ord)`. The types are shared as always: in `ints`, `cell(elem)` is `cell(int_ord)`, so `ints::left::Cell` and `own::Cell` are one type. All of this is as in OCaml.
 
-An argument there is a parameter, a module in one, or a module from outside the functor. What the body makes itself is not decided:
+An argument there is a parameter, a module in one, a module from outside the functor, or one that the body makes, as below.
+
+#### A body can give the modules that it makes to other functors
 
 ```c
 // main.clm
 module type Ord {
     type Key;
-    int compare(Key a, Key b);
+
+    int compare(Key* a, Key* b);
 }
 
 module reversed(elem : Ord) {
     type Key = elem::Key;
 
-    int compare(Key a, Key b) { return elem::compare(b, a); }
+    int calls = 0;
+
+    int compare(Key* a, Key* b) {
+        calls++;
+        return elem::compare(b, a);
+    }
 }
 
 module sorted(elem : Ord) {
-    type List = struct { elem::Key[] items; };
+    type Set = struct { elem::Key*? smallest; };
+
+    bool is_before(elem::Key* a, elem::Key* b) {
+        return elem::compare(a, b) < 0;
+    }
 }
 
-module both(elem : Ord) {
-    module up = sorted(elem);
+module map(elem : Ord) {
     module down = reversed(elem);
-    module falling = sorted(down);
+    module keys = sorted(down);
+    type Entry = struct { keys::Set set; };
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        return *a - *b;
+    }
+}
+
+module a = map(ints);
+module b = map(ints);
+
+a::keys::Set set_of(b::Entry entry) {
+    return entry.set;                           // fine: `b::keys::Set` is `a::keys::Set`
+}
+
+int main() {
+    int one = 1;
+    int two = 2;
+    a::keys::is_before(&two, &one);             // counts in `a::down::calls`
+    return a::down::calls + b::down::calls - 1;
 }
 ```
 
+`sorted(down)` applies `sorted` to a module that `map` makes. Any module of the body can be such an argument if it is defined above: one that a functor makes, one written in braces, one with a module type, a second name for a parameter, and a module in one of these. It is also one for a functor that the body declares.
+
+The two rules for applications hold here too:
+
+- **The types are one for the same arguments.** `a` and `b` are both `map(ints)`, so `a::keys::Set` and `b::keys::Set` are one type. With `module c = map(longs);`, `c::keys::Set` is another.
+- **The variables are separate.** `a::down` and `b::down` have a `calls` each. `a::keys` calls the `compare` of `a::down`, and `b::keys` that of `b::down`.
+
+The reason for the first is `Entry`. It is written in the body, so it is one type for `a` and `b`, as every other type there. If `a::keys::Set` and `b::keys::Set` were two types, its member `set` would have both.
+
+OCaml does make them two. There, a type is named by the path to its argument, and `A.Down` and `B.Down` are two paths. Its `x.A.set` or `x.B.set` says which of the two a member is, and Clam has no such syntax.
+
+What it costs: `compare` of `down` can read a variable of the body, which `a` and `b` can set to different values. Then two sets of one type are ordered in two ways, and the compiler does not say so. A type that is written directly in the body has the same problem already.
+
+This is the choice for now, and an open risk: two types as in OCaml would be stricter, so to change to that later breaks programs.
+
+A module that is made outside of the functor is another argument, also if it is made in the same way:
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int compare(Key* a, Key* b) {
+        return elem::compare(b, a);
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? smallest; };
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        return *a - *b;
+    }
+}
+
+module a = map(ints);
+module d = reversed(ints);
+module by_hand = sorted(d);
+module by_path = sorted(a::down);
+
+a::keys::Set first(by_hand::Set set) {
+    return set;                                 // error: `by_hand::Set` is not `a::keys::Set`
+}
+
+a::keys::Set second(by_path::Set set) {
+    return set;                                 // error: `by_path::Set` is not `a::keys::Set`
+}
 ```
-error: a module of the functor's own body as an argument is not supported
-    ┌─ main.clm:19:29
- 19 │      module falling = sorted(down);
-    │                              ^^^^
-    = note: the language has not decided this yet
-```
 
-Say `a` and `b` are both `both(int_ord)`. The question is whether `a::falling::List` and `b::falling::List` are one type:
+`d` and `a::down` are two applications of `reversed`, and each application is another module (see "Each application has its own variables, and shares its types"). OCaml says the same of `by_hand`. It accepts `by_path`, as it names both types `Sorted(A.Down).set`. In Clam the `down` in the body is that of every `map(ints)`, and `a::down` is one module. To make the two one type can be done later without breaking programs.
 
-- `a::down` and `b::down` are two modules, each with its own functions. So these are two types by the rule for arguments (see "Each application has its own variables, and shares its types"), and in OCaml.
-- A `type Entry = struct { falling::List list; };` in the body is one type for `a` and `b`, also in OCaml. Its member `list` would then have two types. OCaml writes `e.A.list` or `e.B.list` for the one that is meant, and `e.list` in Clam does not say.
+A module type can hide what the body knows. After `module down : Ord = reversed(elem);`, nothing says how large a `down::Key` is, so `sorted(down)` is an error. It is the same at the top level of a file. `module down : Ord<Key = elem::Key> = reversed(elem);` is accepted.
 
-Until this is decided, `both` can take `down` as a second parameter, `module both(elem : Ord, down : Ord<Key = elem::Key>)`, and whoever applies it makes the module.
+The alternatives:
+
+- **Two types, as in OCaml.** `Entry` would then need a syntax for which of the two is meant.
+- **An error.** This was the rule before. `map` had to take `down` as a second parameter, and whoever applied it made the module.
 
 #### A functor in a functor uses the module that it is from
 

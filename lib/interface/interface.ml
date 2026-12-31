@@ -1092,13 +1092,6 @@ let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
 let paired_argument ({ parameter; given; _ } : Modules.argument) =
   Modules.pair_with parameter given
 
-let argument_of_parameters arguments =
-  List.concat_map paired_argument arguments
-  |> List.filter_map (fun ({ declared; other; _ } : Modules.paired) ->
-      Modules.instance_id declared
-      |> Option.map (fun instance -> (instance, Modules.as_argument other)))
-  |> Symbol.Instance_id.Map.of_list
-
 (* The arguments of the applications around the functor that is applied. *)
 let arguments_around around =
   Modules.applications_around around
@@ -1109,7 +1102,9 @@ let outer_of around =
   match Modules.applications_around around with
   | [] -> None
   | { application_id; _ } :: _ ->
-      let argument_of = argument_of_parameters (arguments_around around) in
+      let argument_of =
+        Modules.arguments_of_parameters (arguments_around around)
+      in
       Some { application = application_id; argument_of }
 
 (* What an application makes, in which [pairs] become the names of the result. *)
@@ -2042,7 +2037,7 @@ let rec applied types known ?in_parameters ~incomplete
           | { made; _ } :: _ -> Some made
           | [] -> None);
         arguments;
-        argument_of = argument_of_parameters given;
+        argument_of = Modules.arguments_of_parameters given;
         made = made_values ~result shown;
         abstract_types = abstract_types types pairs;
         functors;
@@ -2507,7 +2502,7 @@ let read target module_ origin ~interface ~included ~constant file =
     | Implementation ->
         List.map
           (fun { functor_ = { definition; _ }; _ } ->
-            argument_of_parameters definition.arguments)
+            Modules.arguments_of_parameters definition.arguments)
           defined_functors
         |> List.fold
              ~init:(Defined_modules.arguments defined_as)
