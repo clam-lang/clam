@@ -4083,6 +4083,7 @@ constexpr int next() {
 }
 ```
 
+- An evaluation takes at most 1048576 steps, as in clang, so that a loop that never ends stops the compiler. `-fconstexpr-steps=N` changes the limit. More steps are an error: `evaluation of the length of an array failed`, with ``it takes more than 1048576 steps`` and the help ``raise the limit with `-fconstexpr-steps=N` ``.
 - A pointer or a slice can point into the locals of the evaluation, as `values[..n]` does. A constant that is the result cannot: what it points to does not exist after compilation. A module's variable initialized so is an error, `` a constant cannot point to memory of its evaluation ``.
 - A body can use the module's `constexpr` constants, but not its variables, whose values change while the program runs. This is Rust's rule for statics.
 - Nothing is allocated. `malloc` is not `constexpr`. C++20 allows memory that is allocated and freed within one evaluation, and that can be added once the standard library has an allocator.
