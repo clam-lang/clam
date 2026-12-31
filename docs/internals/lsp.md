@@ -2,20 +2,21 @@
 
 `clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), and goes from a name to its declaration or its definition.
 
-It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages. They are handled one at a time.
+It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages, over Eio (`Eio_io`). The checks run on a domain of their own, so messages are read while one runs.
 
 ```
-editor                         clam-lsp
------------------------------  ------------------------------------------
-a file is opened or changed -> check every open file: Driver.analyse
-                                    |
-                            <- the diagnostics of each
-                                    |
+editor                         clam-lsp: the main domain      the domain of the checks
+-----------------------------  -----------------------------  ------------------------
+a file is opened or changed -> the files are stale
+                               a round checks each open  -->  Driver.analyse
+                               file, the edited one first
+                            <- the diagnostics of each   <--
                                keep what each check found
-                                    |
-hover, or go to, at a place -> what is the name there?    Cursor
-                                    |
-                            <- its type, or its place     Hover, Definition
+hover, or go to, at a place -> wait until the round has
+                               caught up with the changes
+                               before it
+                               what is the name there?   -->  Cursor
+                            <- its type, or its place    <--  Hover, Definition
 ```
 
 ## A session
@@ -63,7 +64,33 @@ Asking for an implementation gives the same as asking for the definition.
 
 ### A change checks every open file again
 
-Any open file can include the one that changed. Nothing of the Clam is kept from the check before.
+Any open file can include the one that changed. Nothing of the Clam is kept from the check before. The file that was edited last is checked first, and its diagnostics are sent before the others are checked.
+
+### Changes that come during a check are checked together
+
+A change only makes the files stale and starts a new revision. A fiber checks them in rounds (`Background`). A round that a newer change overtakes stops after the file it is checking, and sends nothing more. The next round checks the newest text:
+
+```
+messages   open a.clm    change a.clm   change a.clm     hover a.clm
+revision   1             2              3                (waits)
+rounds     [check 1 ..........]x  [check 3 ...........]  answered
+```
+
+Twenty changes 20 ms apart, in a file of 22,000 lines that takes about 200 ms to check, give one round of the last text. The hover after them is answered about 200 ms after the last change. When each change was checked before the next message was read, it took 3.4 to 3.8 s.
+
+The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the index of libclang, and the lazy directories of `cc`.
+
+### A request is answered after the changes before it
+
+Each request waits until a round has checked every change that came before it (`on_request` in `server.ml`), also one that `linol` answers itself, as about a file that is not open. So its reply comes after the diagnostics of those changes, as they were when every message was handled in turn.
+
+If the file of a request changes while it waits, the text that it was about is gone. The editor gets the error `ContentModified` and asks again, as rust-analyzer does.
+
+What a change means for the checks is decided as its message is read (`on_notification`). `linol` calls the handlers of changes in fibers, which can run after the next message.
+
+### When the input ends, the last changes are still checked
+
+Without an `exit`, the server sends the diagnostics of the changes that came last before it stops. The tests write all their messages at once and then read every reply. After `exit` it stops at once.
 
 ### A C header is read once, until it changes
 
@@ -258,8 +285,9 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 
 ## Where to look
 
-1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `recheck` is what each change runs.
-2. `lib/lsp/document.mli`: an open file with what its check found.
-3. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
-4. `lib/lsp/definition.mli` and `lib/lsp/hover.mli` make the answers.
-5. `analyse` in `lib/driver/driver.mli` does the check.
+1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` makes the files stale, `check` is a round, and `on_request` and `answer` make a request wait for it.
+2. `lib/lsp/background.mli`: the rounds, and the domain they run on.
+3. `lib/lsp/document.mli`: an open file with what its check found.
+4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
+5. `lib/lsp/definition.mli` and `lib/lsp/hover.mli` make the answers.
+6. `analyse` in `lib/driver/driver.mli` does the check.
