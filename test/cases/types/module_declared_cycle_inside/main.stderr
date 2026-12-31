@@ -1,4 +1,4 @@
 error: module `s::inner` is defined as itself
-    ┌─ a.clm:7:12
-  7 │  module s = outer;
-    │             ^^^^^ leads back to the module being defined
+    ┌─ a.clm:4:20
+  4 │      module inner = b::t;
+    │                     ^^^^ leads back to the module being defined

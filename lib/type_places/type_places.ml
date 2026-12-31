@@ -57,29 +57,82 @@ let of_interface_functor places ({ defines; _ } : Modules.functor_) =
   in
   Option.fold defines ~none:[] ~some:of_definition
 
-let of_module_in_file decls file ~path =
-  let declared_by decl =
-    match
-      ( Option.map Token.name (Module_decl.name decl) |> Option.join,
-        Modules.written_definition decl file )
-    with
-    | Some name, Some { declared; implementation; at; asked_by = _ } ->
-        let is_at_path ({ path = inside; _ } : Modules.paired) =
-          List.equal String.equal (name :: inside) path
-        in
-        if Modules.pair_with declared implementation |> List.exists is_at_path
-        then Some at
-        else None
-    | (Some _ | None), _ -> None
-  in
+let find_module_decl name decls =
   List.find_map
     (function
-      | Decl_module decl -> declared_by decl
-      | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _
-      | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_using _
-      | Decl_error _ ->
+      | Decl_module decl
+        when Module_decl.name decl |> Option.and_then Token.name
+             |> Option.equal String.equal (Some name) ->
+          Some decl
+      | Decl_module _ | Decl_fn _ | Decl_var _ | Decl_type _
+      | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
+      | Decl_using _ | Decl_error _ ->
           None)
     decls
+
+let is_same_module a b =
+  Option.is_some (Modules.instance_id a)
+  && Option.equal Symbol.Instance_id.equal (Modules.instance_id a)
+       (Modules.instance_id b)
+
+(* The braces that have what is in the module of [decl], which sees [seen]: its
+   own, or those of a module that it is another name for:
+
+     module outer { module inner = b::t; }
+     module s = outer;                            *)
+let body_behind decls file decl ~seen =
+  let in_braces implementation =
+    Modules.bodies_of_file decls file
+    |> List.find_opt (fun ({ names; _ } : Modules.body) ->
+        is_same_module names implementation)
+  in
+  match Modules.written_module decl ~seen file with
+  | Some { body; _ } -> Some body
+  | None -> (
+      match Modules.written_module_with_type decl file with
+      | Some (Ascribed { implementation; _ }) -> in_braces implementation
+      | Some (Named_parameter _ | Declared _) -> None
+      | None -> (
+          match
+            Module_decl.name decl |> Option.and_then Token.name
+            |> Option.and_then (fun name -> Modules.find_module name seen)
+          with
+          | Some (Known (Modules.Plain module_)) -> in_braces module_
+          | Some (Known (Functor _) | Unknown | Not_implemented _) | None ->
+              None))
+
+let of_module_in_file decls file ~path =
+  let bound decl =
+    match Module_decl.form decl with
+    | Some (Module_bound expr) -> module_expr_span expr
+    | Some
+        ( Module_with_body _ | Module_declared | Functor_with_body _
+        | Functor_declared _ )
+    | None ->
+        None
+  in
+  (* [at] is the place of the module that [inside] starts from. *)
+  let rec innermost decl ~seen ~at = function
+    | [] -> at
+    | name :: inside -> (
+        match body_behind decls file decl ~seen with
+        | None -> at
+        | Some { names; decls; owner = _ } -> (
+            match find_module_decl name decls with
+            | None -> at
+            | Some decl ->
+                innermost decl ~seen:names
+                  ~at:(Option.value ~default:at (bound decl))
+                  inside))
+  in
+  match path with
+  | [] -> None
+  | name :: inside ->
+      find_module_decl name decls
+      |> Option.and_then (fun decl ->
+          Modules.written_definition decl file
+          |> Option.map (fun ({ at; _ } : Modules.defined_module) ->
+              innermost decl ~seen:file ~at inside))
 
 let in_file decls file =
   let in_body ({ names; decls; owner = _ } : Modules.body) =

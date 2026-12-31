@@ -446,6 +446,10 @@ module type CAST = sig
   (** [expr_span e] is the part of the source that [e] covers, as {!span} gives
       it. *)
 
+  val module_expr_span : module_expr -> Source.Span.t option
+  (** [module_expr_span e] is the part of the source that [e] covers: `b::t` in
+      `module s = b::t;`. *)
+
   val stmt_attributes : stmt -> attr_spec list
   (** [stmt_attributes s] is the attributes written before the statement [s], as
       the `[[a]]` of `[[a]] return 1;`. *)

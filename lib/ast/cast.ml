@@ -54,6 +54,13 @@ let expr_syntax = function
 
 let expr_span e = Node.span (expr_syntax e)
 
+let module_expr_span = function
+  | Me_path node -> span node
+  | Me_macro node -> span node
+  | Me_apply node -> span node
+  | Me_switch node -> span node
+  | Me_error node -> span node
+
 let stmt_syntax = function
   | Stmt_decl d -> decl_syntax d
   | Stmt_block n -> syntax n

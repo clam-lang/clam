@@ -304,6 +304,17 @@ error: module `s` is defined as itself
 
 The error is at a definition in the circle, as for a type ([below](#a-type-that-is-defined-as-itself-is-reported-at-its-definition)).
 
+If the module on the circle is inside another, the place is the line that defines the inner one, as far as this file has its braces (`Type_places.of_module_in_file`). Say `a.clmi` has `module s : sig::Outer;`, whose `inner` is on the circle:
+
+```
+error: module `s::inner` is defined as itself
+    ┌─ a.clm:4:20
+  4 │      module inner = b::t;
+    │                     ^^^^ leads back to the module being defined
+```
+
+That is also the place if these braces are of `module outer { ... }`, and `s` is defined with `module s = outer;`. With `module s = b::u;` or the application of a functor, the place is what `s` is defined as.
+
 The modules of the file that is compiled are all followed first. So this is an error also if nothing uses them.
 
 The types of modules can go round without the modules doing so, as when `a::s::Q` is a `b::t::Q*` and `b::t::Q` is `a::s::Q`. Then the error is about the type. In a circle of modules that only have types, it is about the type too, as `Lookup` can't tell the two apart.
