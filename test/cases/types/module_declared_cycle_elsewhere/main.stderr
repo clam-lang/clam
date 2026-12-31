@@ -1,0 +1,4 @@
+error: module `s` is defined as itself
+    ┌─ a.clm:3:12
+  3 │  module s = b::t;
+    │             ^^^^ leads back to the module being defined

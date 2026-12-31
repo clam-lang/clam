@@ -1,0 +1,5 @@
+module sig = #include "sig";
+
+module pass(x : sig::S) {
+    module inner = x;
+}

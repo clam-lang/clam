@@ -1,0 +1,3 @@
+module sig = #include "sig";
+
+module u : sig::Outer;

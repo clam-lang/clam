@@ -1,0 +1,3 @@
+module type S { int f(); }
+
+module type Outer { module inner : S; }

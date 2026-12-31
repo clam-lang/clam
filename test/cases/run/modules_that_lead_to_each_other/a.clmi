@@ -1,0 +1,5 @@
+module sig = #include "sig";
+
+module s : sig::S;
+module real : sig::S;
+module o : sig::Outer;

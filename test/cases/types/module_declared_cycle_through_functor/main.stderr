@@ -1,0 +1,4 @@
+error: module `s::inner` is defined as itself
+    ┌─ a.clm:4:12
+  4 │  module s = fm::pass(b::t);
+    │             ^^^^^^^^^^^^^^ leads back to the module being defined
