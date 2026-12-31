@@ -6,7 +6,6 @@
 static const char* clam_file = "main.clm";
 
 struct clam_boxes_3box_A_Box;
-struct clam_boxes_3box_A_Box { int clam_0; };
 extern void clam_main_run(struct clam_boxes_3box_A_Box*);
 extern void clam_main_1a_fill(struct clam_boxes_3box_A_Box*);
 extern void clam_main_1a_4ints_put(struct clam_boxes_3box_A_Box*, int);

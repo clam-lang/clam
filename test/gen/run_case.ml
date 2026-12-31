@@ -192,8 +192,7 @@ let () =
   c_disagreements build_dir
   |> List.iter (fun definition ->
       let line =
-        without_hashes definition
-        |> Format.asprintf "a struct differs in two C files: %s\n"
+        without_hashes definition |> Format.asprintf "two C files differ: %s\n"
       in
       ignore (Unix.write_substring e line 0 (String.length line)));
   remove_directory build_dir;

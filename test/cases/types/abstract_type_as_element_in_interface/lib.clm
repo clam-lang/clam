@@ -1,0 +1,17 @@
+type Total = int;
+
+int[2] kept = { 4, 5 };
+
+Total[] all() { return kept; }
+
+int count(Total[] totals) {
+    int sum = 0;
+    for (size_t i = 0; i < totals.len; i++) {
+        sum = sum + totals[i];
+    }
+    return sum;
+}
+
+int first(Total[2]* pair) { return (*pair)[0]; }
+
+int(Total[])* counter() { return count; }

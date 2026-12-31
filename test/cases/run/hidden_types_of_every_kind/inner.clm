@@ -1,0 +1,6 @@
+type Deep = struct { int n; };
+Deep kept = { 4 };
+
+Deep* deep() { return &kept; }
+
+int read(Deep* d) { return d.n; }

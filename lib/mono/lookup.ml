@@ -11,6 +11,7 @@ type error =
   | Defined_as_itself of { module_ : named_module; through : named_module list }
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
   | Not_available of Module_id.t
+  | Type_not_available of Symbol.t
   | Applied_in_own_body of {
       at : Instance_id.t;
       circle : Symbol.Application.step list;
@@ -83,8 +84,11 @@ and found =
   | Defined of { by : made_module; symbol : Symbol.t }
   | Is of Realized.real_global
 
+type hidden_types = Looked_up | Left_abstract
+
 type t = {
   implementation : Module_id.t -> Realized.t option;
+  hidden_types : hidden_types;
   mutable known : Realized.t;
   mutable asked : Ids.t;  (** the modules whose implementation is in [known] *)
   mutable made : made Symbols.t;
@@ -98,8 +102,6 @@ type t = {
       (** each application by the module that it makes *)
   mutable made_modules : made_module Instance_id.Map.t;
       (** those that were asked for *)
-  mutable left_abstract : Symbol.Set.t;
-      (** the types that stood for nothing when they were asked for *)
 }
 
 (* Whether the body of [functor_] has the application, and not that of a functor in
@@ -201,17 +203,23 @@ let next_global t symbol =
   next_of_symbol t symbol (fun { names; _ } ->
       Symbols.find_opt symbol names.global_of)
 
-(* An abstract type of a `.clmi`, as `lib::Total`, stands for nothing as long as the
-   `.clm` was not read. It is no reason to read that. But the `.clm` can be read for
-   something else later, and then says what it is: see [is_out_of_date]. *)
-let next_type t symbol =
+(* An abstract type of a `.clmi`, as `lib::Total`, stands for nothing before the
+   `.clm` is read, which this does. *)
+let rec next_type t symbol =
+  let module_id = Symbol.module_id symbol in
   let next =
     next_of_symbol t symbol (fun { names; _ } ->
         Symbols.find_opt symbol names.type_of)
   in
-  if Option.is_none next then
-    t.left_abstract <- Symbol.Set.add symbol t.left_abstract;
-  next
+  match (next, Symbol.owner symbol, t.hidden_types) with
+  | None, In_file _, Looked_up when Ids.mem module_id t.asked ->
+      failwith "a declared type that its implementation does not define"
+  | None, In_file _, Looked_up -> (
+      match ask t module_id with
+      | () -> next_type t symbol
+      | exception Failed (Not_available _) ->
+          raise (Failed (Type_not_available symbol)))
+  | (Some _ | None), _, _ -> next
 
 let next_body t id =
   next t (Body_id.module_id id) (Body_id.owner id) (fun { names; _ } ->
@@ -223,35 +231,25 @@ let next_functor t (functor_ : Symbol.Application.functor_) =
   next t functor_.module_id (Symbol.Owner.parameters_of functor_)
     (fun { functors; _ } -> Functors.find_opt functor_ functors)
 
-let start known ~implementation ~asked =
+let create known ~implementation ~own =
   let t =
     {
       implementation;
+      hidden_types = Looked_up;
       known;
-      asked;
+      asked = Ids.singleton own;
       made = Symbols.empty;
       applications = Nested_applications.create ();
       in_bodies = Functors.empty;
       by_module = Instance_id.Map.empty;
       made_modules = Instance_id.Map.empty;
-      left_abstract = Symbol.Set.empty;
     }
   in
   index t ~applications:known.applications ~functors:known.functors;
   t
 
-let create known ~implementation ~own =
-  start known ~implementation ~asked:(Ids.singleton own)
-
-let is_out_of_date { left_abstract; known; _ } =
-  Symbol.Set.exists
-    (fun symbol -> Symbols.mem symbol known.names.type_of)
-    left_abstract
-
-let again { known; implementation; asked; _ } =
-  start known ~implementation ~asked
-
-let of_what_was_read t = { t with implementation = Fun.const None }
+let of_what_was_read t =
+  { t with implementation = Fun.const None; hidden_types = Left_abstract }
 
 let application t instance_id =
   Instance_id.Map.find_opt instance_id t.known.applications
@@ -758,7 +756,10 @@ let adt t id =
       |> Option.map (fun (adt : adt) -> { adt with id })
 
 (* The types come last. In a circle of modules, all that is in them goes round,
-   and the error then names the module if it has more than types. *)
+   and the error then names the module if it has more than types.
+
+   A `type Handle = lib::Total*;` that nothing uses is no reason to read `lib.clm`,
+   so what is hidden there is left as it is. *)
 let follow_all_of t module_id =
   let is_own symbol = Module_id.equal module_id (Symbol.module_id symbol) in
   let { Realized.names = { type_of; body_of; global_of }; applications; _ } =
@@ -777,8 +778,11 @@ let follow_all_of t module_id =
       if Module_id.equal module_id (Instance_id.module_id instance) then
         Symbols.iter (fun _ symbol -> ignore (global t symbol)) made)
     applications;
+  let { abstract; _ } : Core_map.mapper =
+    mapper { t with hidden_types = Left_abstract }
+  in
   Symbols.iter
-    (fun symbol _ -> if is_own symbol then ignore ((mapper t).abstract symbol))
+    (fun symbol _ -> if is_own symbol then ignore (abstract symbol))
     type_of
 
 (* The applications in the body of [functor_] and in the functors in there, in

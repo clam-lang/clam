@@ -361,7 +361,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.clmi` declares must be `extern` in both files or in neither.
 
-Two `extern` declarations of one name that a module sees must have the same type, whether they are used or not. A module sees those in its own files, and those that a module it includes shows, which are what that one sees. One in a module type declares nothing by itself and does not count. An abstract type, or a struct, union or enum of a module that is given a module type, is the same as any other here, unless the module knows its definition. The error is reported in the first module that sees both.
+Two `extern` declarations of one name that a module sees must have the same type, whether they are used or not. A module sees those in its own files, and those that a module it includes shows, which are what that one sees. One in a module type declares nothing by itself and does not count. An abstract type, or a struct, union or enum of a module that is given a module type, is the same as any other here, unless the module knows its definition. The error is reported in the first module that sees both. If a module uses two declarations of one name, they must also have the same type with every abstract type replaced by its definition.
 
 ### Redeclaration
 

@@ -4,13 +4,13 @@
 #include "clam.h"
 static const char* clam_file = "const.clm";
 
-struct clam_const_Named;
 struct clam_array3_int;
 struct clam_slice_const_int;
+struct clam_const_Named;
 struct clam_slice_int;
-struct clam_const_Named { int clam_0; int clam_1; };
 struct clam_array3_int { int clam_0[3]; };
 struct clam_slice_const_int { const int* clam_0; unsigned long clam_1; };
+struct clam_const_Named { int clam_0; int clam_1; };
 struct clam_slice_int { int* clam_0; unsigned long clam_1; };
 extern const int clam_const_limit;
 extern struct clam_array3_int clam_const_numbers;

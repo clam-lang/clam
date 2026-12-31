@@ -6,7 +6,6 @@
 static const char* clam_file = "main.clm";
 
 struct clam_impl_4cell_A_Cell;
-struct clam_impl_4cell_A_Cell { int* clam_0; };
 extern void clam_main_put_twice(struct clam_impl_4cell_A_Cell*);
 extern void clam_main_4ints_put(struct clam_impl_4cell_A_Cell*);
 
@@ -24,7 +23,6 @@ void clam_main_put_twice(struct clam_impl_4cell_A_Cell* clam_0_cell)
 static const char* clam_file = "impl.clm";
 
 struct clam_impl_4cell_A_Cell;
-struct clam_impl_4cell_A_Cell { int* clam_0; };
 extern int clam_main_4ints_count;
 extern void clam_main_4ints_put(struct clam_impl_4cell_A_Cell*);
 int clam_main_4ints_count = 0;

@@ -1,0 +1,27 @@
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+int own(lib::Number* n, lib::Chain* d) { return lib::adder()(n, d) * 10; }
+
+int main() {
+    lib::Holder h = lib::hold();
+    int all = lib::sum(
+        h.number,
+        lib::slice(),
+        h.arrays[0],
+        lib::pointer(),
+        lib::choice(),
+        h.chain!,
+        lib::nested()
+    );
+    lib::Number*[2] numbers = { lib::number(), lib::shared };
+    int last = lib::last(numbers[..], &h.arrays);
+    stdio::printf(
+        c"%d %d %d %d\n",
+        all,
+        last,
+        lib::through(&own),
+        lib::through(lib::adder())
+    );
+    return 0;
+}

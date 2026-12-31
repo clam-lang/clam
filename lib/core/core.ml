@@ -126,7 +126,7 @@ type ty =
   | Abstract of Symbol.t
       (** the type of that name in another module, whose interface has only
           `type Stack;` and does not say what it is. Only a pointer to one is a
-          value here. *)
+          value here. {!Mono} puts the type itself in its place. *)
   | Array of { element : ty; length : int }
       (** Its elements have the access of the slot that it is in: those of a
           `const int[2]` are `const`. *)

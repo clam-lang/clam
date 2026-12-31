@@ -4,10 +4,10 @@
 #include "clam.h"
 static const char* clam_file = "main.clm";
 
-struct clam_impl_Pair;
 struct clam_main_Pair;
-struct clam_impl_Pair { int clam_0; };
+struct clam_impl_Pair;
 struct clam_main_Pair { long clam_0; };
+struct clam_impl_Pair { int clam_0; };
 extern struct clam_main_Pair clam_main_make();
 extern int clam_impl_get(struct clam_impl_Pair*);
 

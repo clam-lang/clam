@@ -1,0 +1,21 @@
+// Functions with a typed pointer go from Clam to C, and from C to Clam: as an argument,
+// a result, a member and a variable.
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+int mine(int*? n) { return n == nullptr ? 0 : *n + 1; }
+
+int main() {
+    int n = 2;
+    auto picked = own::pick();
+    struct own::ops table = { own::twice };
+    int(int*?)* variable = own::twice;
+    stdio::printf(
+        c"%d %d %d %d\n",
+        own::apply(mine, &n),
+        picked!(&n),
+        table.read!(&n),
+        variable(&n)
+    );
+    return 0;
+}

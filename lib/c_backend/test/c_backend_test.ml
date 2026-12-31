@@ -199,18 +199,18 @@ let%expect_test "arrays and slices" =
     #include "clam.h"
     static const char* clam_file = "main.clm";
 
-    struct clam_array2_int;
-    struct clam_slice_struct_main_fad58de7_P;
-    struct clam_main_fad58de7_P;
     struct clam_array1_int;
+    struct clam_array2_int;
     struct clam_slice_int;
     struct clam_array2_array1_int;
-    struct clam_array2_int { int clam_0[2]; };
-    struct clam_slice_struct_main_fad58de7_P { struct clam_main_fad58de7_P* clam_0; unsigned long clam_1; };
-    struct clam_main_fad58de7_P { struct clam_array2_int clam_0; struct clam_slice_struct_main_fad58de7_P clam_1; };
+    struct clam_slice_struct_main_fad58de7_P;
+    struct clam_main_fad58de7_P;
     struct clam_array1_int { int clam_0[1]; };
+    struct clam_array2_int { int clam_0[2]; };
     struct clam_slice_int { int* clam_0; unsigned long clam_1; };
     struct clam_array2_array1_int { struct clam_array1_int clam_0[2]; };
+    struct clam_slice_struct_main_fad58de7_P { struct clam_main_fad58de7_P* clam_0; unsigned long clam_1; };
+    struct clam_main_fad58de7_P { struct clam_array2_int clam_0; struct clam_slice_struct_main_fad58de7_P clam_1; };
     extern struct clam_array1_int clam_main_fad58de7_0;
     extern struct clam_array2_int clam_main_fad58de7_a;
     extern struct clam_slice_int clam_main_fad58de7_b;

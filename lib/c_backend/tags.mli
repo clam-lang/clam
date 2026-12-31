@@ -33,8 +33,7 @@
     leaves the C of the modules that include it as it was. *)
 
 type t
-(** The tag of each struct of a module and of what it includes, and the name of
-    each C symbol that it uses. *)
+(** The tag of each struct of a module and of what it includes. *)
 
 type kind = Struct | Union | Enum_union
 
@@ -47,9 +46,9 @@ type tag = {
 
 val empty : t
 
-val make : Aggregates.t list -> imports:Core.import list -> t
-(** [make aggregates ~imports] gives a tag to each struct, union and enum union
-    in [aggregates]. Arrays and slices have none, as their names are made from
+val make : Aggregates.t list -> t
+(** [make aggregates] gives a tag to each struct, union and enum union in
+    [aggregates]. Arrays and slices have none, as their names are made from
     their elements.
 
     {v
@@ -62,26 +61,8 @@ val make : Aggregates.t list -> imports:Core.import list -> t
     v}
 
     `Lower` has counted them ({!Core.adt}), so the module itself and every
-    module that includes it give them the same tags.
-
-    [imports] is for {!extern_name}. *)
+    module that includes it give them the same tags. *)
 
 val find : Symbol.Body_id.t -> t -> tag
 (** [find id tags] is the tag of the struct [id]. It raises [Not_found] if it
     was not among the aggregates. *)
-
-val extern_name : string -> Core.import -> t -> string
-(** [extern_name symbol import tags] is what tells the C symbol [symbol] apart
-    when it is declared with the type that it has in [import].
-
-    Two modules can declare one symbol with types that are the same in the whole
-    program, and that the module which includes both can't know to be. With an
-    abstract `Handle`, C sees two types, which it does not accept for one name:
-
-    {v
-    void close(lib::Handle* handle);      close
-    void close(int* handle);              2_close
-    v}
-
-    So each type has a name, and both are linked to `close`. It raises if
-    [import] is not among the imports that [tags] was made with. *)

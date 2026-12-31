@@ -1,0 +1,81 @@
+module inner = #include "inner";
+
+type Number = long;
+type Slice = int[];
+type Array = int[3];
+type Pointer = const int*?;
+type Choice = enum union {
+    int side;
+    void none;
+};
+type Chain = inner::Deep;
+type Nested = Chain*?[2];
+
+Number a_number = 1;
+int[2] two = { 1, 1 };
+Slice a_slice = {};
+Array an_array = { 0, 0, 3 };
+Pointer a_pointer = nullptr;
+Choice a_choice = { .side = 5 };
+Nested a_nested = { nullptr, nullptr };
+Number* shared = &a_number;
+
+Number* number() { return &a_number; }
+
+Slice* slice() {
+    a_slice = two[..];
+    return &a_slice;
+}
+
+Array* array() { return &an_array; }
+
+Pointer* pointer() {
+    a_pointer = &two[0];
+    return &a_pointer;
+}
+
+Choice* choice() { return &a_choice; }
+
+Chain* chain() { return inner::deep(); }
+
+Nested* nested() {
+    a_nested = { inner::deep(), inner::deep() };
+    return &a_nested;
+}
+
+Holder hold() { return { &a_number, { &an_array, &an_array }, inner::deep() }; }
+
+int sum(
+    Number* n,
+    Slice* s,
+    Array* a,
+    Pointer* p,
+    Choice* c,
+    Chain* d,
+    Nested* e
+) {
+    int side = 0;
+    switch (*c) {
+        case .side(found):
+            side = found;
+            break;
+        case .none: side = 0;
+    }
+    return (int)*n
+        + (int)s.len
+        + (*a)[2]
+        + *(*p)!
+        + side
+        + inner::read(d)
+        + inner::read((*e)[1]!);
+}
+
+int through(int(Number*, Chain*)* f) { return f(&a_number, inner::deep()); }
+
+int last(Number*[] numbers, Array*[2]* arrays) {
+    return (int)*numbers[numbers.len - 1] + (*(*arrays)[1])[2];
+}
+
+int add(Number* n, Chain* d) { return (int)*n + inner::read(d); }
+
+int(Number*, Chain*)* adder() { return &add; }

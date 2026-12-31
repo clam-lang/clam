@@ -1,0 +1,8 @@
+type Time;
+type Same;
+type Unused;
+Time* start();
+Same* same();
+extern long time(Time* now);
+extern int same_type(Same* s);
+extern int not_used(Unused* u);

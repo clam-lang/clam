@@ -1,0 +1,11 @@
+// Only `lib.clm` knows that a `Total` is an `int`. Both files give each function one
+// type in C, and `main` calls `read` through the type that it is defined with.
+module lib = #include "lib";
+
+int main() {
+    auto read = lib::reader();
+    auto both = lib::both();
+    int before = read(lib::start());
+    int after = lib::seen(lib::start());
+    return after - before - 1 + lib::first(both[..]) - 43;
+}

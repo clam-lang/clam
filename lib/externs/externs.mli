@@ -85,3 +85,39 @@ val check :
     Two declarations that already differ in the `.clmi`, or in an included
     module, are reported there and not again. For that, [known_by_others] says
     what was a difference to them. *)
+
+val check_used :
+  known:Interface.t ->
+  differ:(Symbol.t -> Symbol.t -> bool) ->
+  sources ->
+  string list ->
+  Source.Diagnostic.t list
+(** [check_used ~known ~differ sources names] is an error for each C symbol in
+    [names] that two declarations in [sources] give different types, which only
+    [differ] can say. {!check} lets those pass that differ in an abstract type.
+    `Mono` finds what the type is, if the program uses the declarations:
+
+    {v
+    // lib.clmi                                // lib.clm
+    type Time;                                 type Time = int;
+    Time* start();
+    extern long time(Time* now, int zone);
+
+    // main.clm
+    extern long time(long* now, int zone);
+    module lib = #include "lib";
+
+    int main() {
+        long now = 0;
+        return lib::time(lib::start(), 0) <= time(&now, 0) ? 0 : 1;
+    }
+
+    error: `time` is declared `extern` with different types
+      1 |  extern long time(long* now, int zone);
+        |              ^^^^ `main` declares it as `long(long*, int)`
+        = note: `lib` declares it as `long(lib::Time*, int)`
+        = note: they differ also where the abstract types are known
+    v}
+
+    The error has the types as [known] has them, so it does not show what `Time`
+    is. *)

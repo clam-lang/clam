@@ -1,0 +1,40 @@
+// Pointers to the hidden types of a functor and of a file go through functions, function
+// pointers, a struct of them and an array.
+module sigs = #include "sigs";
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+module ints {
+    type Key = int;
+
+    int num(Key* key) { return *key; }
+}
+
+module store = lib::make(ints);
+
+int seen = 0;
+
+int mine(lib::Total* total) {
+    seen = seen + 1;
+    return seen;
+}
+
+int visit(store::Slot* slot) { return store::read(slot) + 1; }
+
+int main() {
+    int key = 5;
+    auto slot = store::fill(&key);
+    auto read = store::reader();
+    auto ops = store::ops();
+    store::Slot*[2] slots = { slot, ops.fill(&key) };
+    lib::handler = mine;
+    stdio::printf(
+        c"%d %d %d %d %d\n",
+        store::read(slot),
+        read(slot),
+        ops.read(slot),
+        store::each(slots, visit),
+        lib::handle()
+    );
+    return 0;
+}

@@ -49,7 +49,7 @@ let if_too_large ty ~whole ~largest reason =
    after those that it has in it by value, so their layouts are there. *)
 let lay_out ?also core =
   let add (known, found) : Aggregates.t -> _ = function
-    | Incomplete _ | Slice _ -> (known, found)
+    | Declared _ | Incomplete _ | Slice _ -> (known, found)
     | Array { element; length } ->
         let ty = Array { element; length } in
         let largest = of_type known element in
@@ -62,7 +62,7 @@ let lay_out ?also core =
         ( Body_id.Map.add id whole known,
           if_too_large (Adt id) ~whole ~largest (Members largest) @ found )
   in
-  Aggregates.in_definition_order ?also core
+  Aggregates.with_what_is_behind_pointers ?also core
   |> List.fold ~init:(Body_id.Map.empty, []) add
 
 let too_large ?also core =

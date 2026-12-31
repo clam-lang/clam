@@ -1,0 +1,10 @@
+type Time = int;
+type Same = long;
+type Unused = int;
+
+Time now = 0;
+Same one = 1;
+
+Time* start() { return &now; }
+
+Same* same() { return &one; }

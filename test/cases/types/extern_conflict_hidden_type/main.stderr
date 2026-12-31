@@ -1,0 +1,6 @@
+error: `time` is declared `extern` with different types
+    ┌─ main.clm:3:13
+  3 │  extern long time(long* now);
+    │              ^^^^ `main` declares it as `long(long*)`
+    = note: `lib` declares it as `long(Time*)`
+    = note: they differ also where the abstract types are known

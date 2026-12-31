@@ -286,10 +286,56 @@ int main() {
 ```
 
 - It is the driver that reads the file (`implementation_behind`), and only the declarations in it, not the bodies of the functions. It does so once for each module, and not at all if no name leads there. The file is then one that `main` depends on ([build.md](build.md)).
-- An abstract type of the interface itself, `type Total;`, is no reason to read `lib.clm`. A file that has only a `lib::Total*` compiles without it, and has `struct clam_lib_…_Total*` in its C, with no definition. So it is not compiled again when a member of `Total` changes.
-- `lib.clm` can be read for something else, and then it also says what `Total` is. That matters if `lib::s` has a struct with a `Total*` in it: `lib::s::Pair` is `shape::Pair`, and that has the real type, so `lib::total()` has to give the same one. If `main` had a `Total` before that, all of its names are followed again, with what is known by then (`Lookup.is_out_of_date`). The two can't meet in a file for which `lib.clm` was not read, as nothing else says that they are one type.
 - `main` had no `shape::Point` in its Core, as it does not see `shape`. The table has the members of every struct that was read (`adts`), and `Mono` takes from it what is used now.
-- An error in the declarations of `lib.clm` is reported for `main` too, as `main` cannot be compiled without them.
+- An error in the declarations of `lib.clm` is reported for `main` too, as `main` cannot be compiled without them. `clam build` shows it once.
+
+### An abstract type of a `.clmi` is found in the same way
+
+```c
+// lib.clmi
+type Total;
+Total* start();
+int next(Total* t);
+```
+
+```c
+// lib.clm
+type Total = int;                  // only this file says it
+Total kept = 1;
+
+Total* start() {
+    return &kept;
+}
+
+int next(Total* t) {
+    return ++*t;
+}
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+
+int main() {
+    int(lib::Total*)* call = &lib::next;
+    return call(lib::start()) - 2; // the call needs the type that `next` has in C
+}
+```
+
+In the Core that `Lower` makes of `main`, `lib::Total` is an `Abstract`. `Lookup` asks for `lib.clm` when it comes to it, and what is left has no abstract type:
+
+```
+import int* start();
+import int next(int*);
+```
+
+- That goes on through several files, if the `Total` of `lib.clm` is in turn an abstract type of another module.
+- The C backend raises for an `Abstract`, so one that is left by mistake can't pass.
+- Only what `main` uses is looked up. A `type Handle = lib::Total*;` that nothing uses does not read `lib.clm` (`Lookup.follow_all_of`), and then `main` does not depend on it.
+- If there is no `lib.clm`, the error says that `lib.clm` can't be found, with a note that names `Total` (`Type_not_available`).
+- Two `extern` declarations of one C symbol can differ only now, when `Total` is known. `Mono` keeps both imports, and the driver reports them (`Externs.check_used`), with the types that `main` can see.
+
+The alternative was a C struct for each abstract type, one that is never defined. Then two C files have different types for `next`, and to call it by the wrong one is undefined behaviour (`DESIGN.md`, "The C has the type behind an abstract one").
 
 ### A module can be made from itself
 
@@ -920,7 +966,7 @@ int main() {
 If `coll.clmi` declares `cell` and `coll.clm` has the body, then nothing in the table of `main` says what the `holds` or the `Cell` of `CellOf` is in the body. That is the middle column above. `Lookup` sees that `coll` is in `declare_functors`, and asks for `coll.clm` as it does for a module that a `.clmi` declares. The table then has all of it, and the rest is as before.
 
 - The body has the names of its own parameter, which the application in `main` knows nothing of. With `cell(elem : Ord)` in the `.clmi` and `cell(e : Ord)` in the `.clm`, the table of `coll.clm` also has that `e::Key` is `elem::Key`, and the application has that this is `int`. An application in `coll.clm` has something for `e::Key` itself (`type_in_application`).
-- `main.clm` is checked before that, against `coll.clmi` alone. A change of the body can't give `main.clm` an error, and does not change `main.c`. The exception is a change to the members of a hidden struct, as the C of `main` has its layout.
+- `main.clm` is checked before that, against `coll.clmi` alone. A change of the body can't give `main.clm` an error, and does not change `main.c`. The C of `main` has only the name of a hidden struct, as `main` can't look into it.
 - The driver needs `coll.clm` for the body itself too (`implementation_with_functors`). It is read once for both.
 - If there is no `coll.clm`, an application is an error, and only including `coll` is not.
 - What is wrong with the code of an application only for these arguments is found after `Mono`, as for any functor, such as a type that is too large. It is reported at the application, in `main.clm`. `Interface` reports what `coll.clmi` says already, as with `module many(elem : Any) : CellOf<Cell = elem::Key[2000000000]>;`.

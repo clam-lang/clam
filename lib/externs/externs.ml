@@ -60,7 +60,7 @@ let kind_texts a b =
 
 let declares module_ ty = Format.asprintf "`%s` declares it as `%s`" module_ ty
 
-let different_types known ~earlier ~at symbol =
+let different_types ?note known ~earlier ~at symbol =
   let message =
     Format.asprintf "`%s` is declared `extern` with different types"
       (Symbol.name symbol)
@@ -76,11 +76,14 @@ let different_types known ~earlier ~at symbol =
         file_name (file symbol) :: Symbol.Owner.path (Symbol.owner symbol)
         |> String.concat "::"
       in
-      let earlier = Diagnostic.Note (declares (module_of earlier) first) in
+      let earlier = declares (module_of earlier) first in
       let label = declares (module_of symbol) second in
+      let notes texts =
+        List.map (fun text -> Diagnostic.Note text) (texts @ Option.to_list note)
+      in
       match at with
-      | Some at -> Diagnostic.error at ~label ~notes:[ earlier ] message
-      | None -> Diagnostic.file_error ~notes:[ earlier; Note label ] message)
+      | Some at -> Diagnostic.error at ~label ~notes:(notes [ earlier ]) message
+      | None -> Diagnostic.file_error ~notes:(notes [ earlier; label ]) message)
   | None, _ | _, None -> failwith "an `extern` declaration with no type"
 
 (* The check *)
@@ -147,3 +150,23 @@ let check ~known ~known_by_others ({ interface; included; _ } as sources) =
   in
   String.Map.bindings (by_name sources)
   |> List.concat_map (fun (_, found) -> conflicts found)
+
+let check_used ~known ~differ sources names =
+  let conflict name =
+    let differs_from_an_earlier found =
+      let rec from earlier = function
+        | [] -> None
+        | { symbol; at } :: rest -> (
+            match List.find_opt (fun first -> differ first symbol) earlier with
+            | Some first -> Some (first, symbol, at)
+            | None -> from (earlier @ [ symbol ]) rest)
+      in
+      from [] found
+    in
+    String.Map.find_opt name (by_name sources)
+    |> Option.and_then differs_from_an_earlier
+    |> Option.map (fun (earlier, symbol, at) ->
+        different_types known ~earlier ~at symbol
+          ~note:"they differ also where the abstract types are known")
+  in
+  List.filter_map conflict names

@@ -1,21 +1,23 @@
-import void push(stack::Stack*, int);
-import stack::Stack copy(stack::Stack*);
+type Stack = struct { int[8]; int; };
 
-void add(stack::Stack* s) {
+import void push(Stack*, int);
+import Stack copy(Stack*);
+
+void add(Stack* s) {
   push(s, 1);
 }
 
-stack::Stack(stack::Stack*)* copier() {
+Stack(Stack*)* copier() {
   return &copy;
 }
 
-void* untyped(stack::Stack* s) {
+void* untyped(Stack* s) {
   void* %2 = (void*)s;
   return %2;
 }
 
-stack::Stack*[2] both(stack::Stack* s) {
-  stack::Stack*[2] %4 = (stack::Stack*[2]){s, s};
+Stack*[2] both(Stack* s) {
+  Stack*[2] %4 = (Stack*[2]){s, s};
   return %4;
 }
 

@@ -116,6 +116,10 @@ let pp_local ppf ({ index; kind; _ } : local) =
 let pp_label ppf (Label index) = Format.fprintf ppf "clam_end_%d" index
 let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "clam_%d" index
 
+(* `Mono` has put what each one is in its place. *)
+let no_abstract_type symbol =
+  Format.kasprintf failwith "the abstract type `%a` in the C" Symbol.pp symbol
+
 (* The helpers for each type are defined in [Prelude]. *)
 let helper_suffix : Integer.t -> string = function
   | Plain_char _ -> "char"
@@ -156,7 +160,7 @@ let rec pp_tag tags ppf = function
       Format.fprintf ppf "to_%a" (pp_slot_tag tags) (Core_type.pointee ty)
   | Adt id ->
       Format.fprintf ppf "%s_%a" (kind_text tags id) (pp_adt_name tags) id
-  | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
+  | Abstract symbol -> no_abstract_type symbol
   | Array { element; length } ->
       Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
   | Slice _ as ty ->
@@ -194,8 +198,7 @@ let rec c_ty tags : ty -> C_ast.ty = function
       Pointer (qualified access (c_result tags pointee))
   | Function_pointer _ -> c_function
   | Adt id -> c_adt tags id
-  (* What it is in its own module is not known here. *)
-  | Abstract symbol -> Struct (Format.asprintf "%a" pp_native symbol)
+  | Abstract symbol -> no_abstract_type symbol
   | (Array _ | Slice _) as ty ->
       Struct
         (Format.asprintf "clam_%a" (pp_tag tags)
@@ -238,9 +241,7 @@ let designated member init : C_ast.init_item =
 let global tags import : C_ast.expr =
   match Core_type.imported import with
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
-  | C_symbol name ->
-      Name
-        (Format.asprintf "clam_extern_%s" (Tags.extern_name name import tags))
+  | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
   | Header_function { name; _ } | Header_macro name -> Header_name name
   | Header_variable { name; slot } ->
       Header_name name |> address |> cast (Pointer (c_slot tags slot)) |> deref
@@ -781,7 +782,7 @@ let write_variable tags w ({ symbol; slot; value; span; file } : variable) =
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
-  | Adt { id; _ } -> Adt id
+  | Adt { id; _ } | Declared { id; _ } -> Adt id
   | Incomplete ty -> ty
   | Array { element; length } -> Array { element; length }
   | Slice element -> Core_type.slice_of element
@@ -806,7 +807,7 @@ let pp_member_decl tags ppf index = function
       Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
 let pp_members tags ppf : Aggregates.t -> unit = function
-  | Incomplete _ -> ()
+  | Declared _ | Incomplete _ -> ()
   | Adt { body = Struct members | Union members; _ } ->
       Iarray.iteri (pp_member_decl tags ppf) members
   | Adt { body = Enum_union { tag; payloads }; _ } ->
@@ -827,7 +828,7 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
       (pp_members tags) aggregate
   in
   match aggregate with
-  | Incomplete _ -> ()
+  | Declared _ | Incomplete _ -> ()
   | Adt { packing = Some 1; _ } ->
       Writer.line w "%a __attribute__((packed));" pp_body ()
   | Adt { packing = Some most; _ } ->
@@ -908,7 +909,7 @@ type emitted = { text : string; source_map : Source_map.t }
 let emit ?source_lines ?entry_point ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.in_definition_order core in
-  let tags = Tags.make types ~imports in
+  let tags = Tags.make types in
   let file_names = File_names.of_functions functions in
   let w = Writer.create source_lines in
   write_start w file file_names;

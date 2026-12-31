@@ -1,0 +1,6 @@
+type Total = int;
+Total kept = 0;
+
+// Whoever includes `lib` needs only the declarations of this file, so this is
+// an error in `lib` and not in `main`.
+Total* total() { return missing; }

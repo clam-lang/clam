@@ -6,7 +6,6 @@
 static const char* clam_file = "main.clm";
 
 struct clam_coll_4cell_A_Cell;
-struct clam_coll_4cell_A_Cell { int clam_0; };
 extern int clam_main_main();
 extern struct clam_coll_4cell_A_Cell* clam_main_1a_cell();
 extern bool clam_main_1a_holds(struct clam_coll_4cell_A_Cell*, int);

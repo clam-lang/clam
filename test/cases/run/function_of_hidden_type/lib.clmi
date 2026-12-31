@@ -1,0 +1,7 @@
+type Total;
+
+Total* start();
+int(Total*)* reader();
+int seen(Total* total);
+const Total*[2] both();
+int first(const Total*[] totals);

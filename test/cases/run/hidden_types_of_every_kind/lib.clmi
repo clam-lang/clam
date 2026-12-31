@@ -1,0 +1,31 @@
+type Number;
+type Slice;
+type Array;
+type Pointer;
+type Choice;
+type Chain;
+type Nested;
+type Holder = struct { Number* number; Array*[2] arrays; Chain*? chain; };
+
+Number* number();
+Slice* slice();
+Array* array();
+Pointer* pointer();
+Choice* choice();
+Chain* chain();
+Nested* nested();
+Holder hold();
+
+int sum(
+    Number* n,
+    Slice* s,
+    Array* a,
+    Pointer* p,
+    Choice* c,
+    Chain* d,
+    Nested* e
+);
+int through(int(Number*, Chain*)* f);
+int last(Number*[] numbers, Array*[2]* arrays);
+int(Number*, Chain*)* adder();
+Number* shared;

@@ -4,11 +4,11 @@
 #include "clam.h"
 static const char* clam_file = "string_prefixes.clm";
 
-struct clam_slice_const_uchar;
 struct clam_slice_const_ushort;
+struct clam_slice_const_uchar;
 struct clam_slice_const_uint;
-struct clam_slice_const_uchar { const unsigned char* clam_0; unsigned long clam_1; };
 struct clam_slice_const_ushort { const unsigned short* clam_0; unsigned long clam_1; };
+struct clam_slice_const_uchar { const unsigned char* clam_0; unsigned long clam_1; };
 struct clam_slice_const_uint { const unsigned int* clam_0; unsigned long clam_1; };
 extern struct clam_slice_const_uchar clam_string_prefixes_utf8();
 extern struct clam_slice_const_ushort clam_string_prefixes_utf16();

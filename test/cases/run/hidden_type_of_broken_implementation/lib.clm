@@ -1,0 +1,4 @@
+type Total = struct { Missing* m; };
+Total kept = {};
+
+Total* total() { return &kept; }

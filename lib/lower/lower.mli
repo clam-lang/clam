@@ -64,6 +64,11 @@ val realized : Interface.t -> Mono.Realized.t
     It raises if [interface] has no declaration for a function or a variable
     that another one stands for. *)
 
+val declaration : Symbol.t -> Interface.value -> Core.import
+(** [declaration symbol value] is what the C of a module that uses the function
+    or variable [symbol], declared as [value], says of it. It raises for a
+    constant, which nothing declares. *)
+
 val run :
   symbols:Symbol.Supply.t ->
   interface:Interface.t ->

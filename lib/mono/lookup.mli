@@ -15,6 +15,10 @@
     The first step is known from the module itself. The second is only in
     `lib.clm`, which is asked for when a name leads there and not before.
 
+    So it is with a type that `lib.clmi` hides. With `type Total;` there and
+    `type Total = struct { int sum; };` in `lib.clm`, the `lib::Total` of a
+    function that `main` uses is that struct.
+
     {1 The arguments of an application}
 
     A type in the body of a functor is known by the arguments, and these can
@@ -41,6 +45,9 @@ type error =
   | Defined_as_itself of { module_ : named_module; through : named_module list }
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
   | Not_available of Symbol.Module_id.t
+      (** the implementation that says what a module or a functor is *)
+  | Type_not_available of Symbol.t
+      (** the same, for a type that a `.clmi` leaves abstract *)
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
       circle : Symbol.Application.step list;
@@ -58,30 +65,10 @@ val create :
     [implementation] for another module than [own], at most once for each, when
     a name of a module in it is not in [realized]. *)
 
-val is_out_of_date : t -> bool
-(** [is_out_of_date t] is whether [t] left a type abstract that it now knows. An
-    abstract type of a `.clmi` is no reason to read the `.clm`, but something
-    else can be:
-
-    {v
-    // lib.clmi
-    type Total;
-    Total* total();
-    module s : { type Pair = struct { Total* total; }; };
-    v}
-
-    A file that uses only `lib::total` never reads `lib.clm`, and `Total` stays
-    a name there. One that uses `lib::s::Pair` too reads it, as it has to know
-    what `s` is. If that comes after `lib::total`, the [Total*] of the two would
-    differ. *)
-
-val again : t -> t
-(** [again t] starts again with all that [t] has read. What [t] said before must
-    not be used together with what this one says. *)
-
 val of_what_was_read : t -> t
 (** [of_what_was_read t] knows what [t] knows now, and asks for no other
-    implementation. {!Not_available} is raised where [t] would ask for one. *)
+    implementation. {!Not_available} is raised where [t] would ask for one, but
+    a type that only its implementation knows stays [Abstract]. *)
 
 val application : t -> Symbol.Instance_id.t -> Realized.application option
 (** [application t instance_id] is the application that makes the module

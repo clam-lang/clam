@@ -1,0 +1,24 @@
+error: the size of `Total` is not known
+    ┌─ lib.clmi:3:1
+  3 │  Total[] all();
+    │  ^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: the size of `Total` is not known
+    ┌─ lib.clmi:4:11
+  4 │  int count(Total[] totals);
+    │            ^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: the size of `Total` is not known
+    ┌─ lib.clmi:5:11
+  5 │  int first(Total[2]* pair);
+    │            ^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`
+error: the size of `Total` is not known
+    ┌─ lib.clmi:6:5
+  6 │  int(Total[])* counter();
+    │      ^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Total*`

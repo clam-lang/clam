@@ -1,0 +1,28 @@
+// An array and a slice of pointers are passed as those of `void*`, by a direct call
+// and through a pointer.
+module c = #include "<stdio.h>";
+
+void swap(int*[2]* both) {
+    auto first = both[0][0];
+    both[0][0] = both[0][1];
+    both[0][1] = first;
+}
+
+int*[2] swapped(int*[2] both, const int*[] others, int* restrict p) {
+    *p = *others[0] + 1;
+    return { both[1], both[0] };
+}
+
+int main(char*[] args) {
+    int a = 1;
+    int b = 2;
+    int d = 0;
+    int*[2] both = { &a, &b };
+    const int*[1] others = { &b };
+    int*[2](int*[2], const int*[], int* restrict)* f = swapped;
+    auto turned = f(both, others[..], &d);
+    auto again = swapped(turned, others[..], &d);
+    swap(&again);
+    c::printf(c"%d %d %d %d\n", *turned[0], *turned[1], *again[0], d);
+    return (int)args.len - 1;
+}

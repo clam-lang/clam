@@ -5,10 +5,9 @@
 #include "clam.h"
 static const char* clam_file = "main.clm";
 
-struct clam_coll_4cell_A_Pair;
 struct clam_coll_4cell_A_Cell;
+struct clam_coll_4cell_A_Pair;
 struct clam_coll_4cell_A_Pair { int* clam_0; struct clam_coll_4cell_A_Cell* clam_1; };
-struct clam_coll_4cell_A_Cell { int clam_0; };
 extern bool clam_main_main_holds(struct clam_coll_4cell_A_Cell*, int*);
 extern bool clam_main_1a_holds(struct clam_coll_4cell_A_Pair*);
 
@@ -28,10 +27,10 @@ bool clam_main_main_holds(struct clam_coll_4cell_A_Cell* clam_0_cell, int* clam_
 #include "clam.h"
 static const char* clam_file = "coll.clm";
 
-struct clam_coll_4cell_A_Pair;
 struct clam_coll_4cell_A_Cell;
-struct clam_coll_4cell_A_Pair { int* clam_0; struct clam_coll_4cell_A_Cell* clam_1; };
+struct clam_coll_4cell_A_Pair;
 struct clam_coll_4cell_A_Cell { int clam_0; };
+struct clam_coll_4cell_A_Pair { int* clam_0; struct clam_coll_4cell_A_Cell* clam_1; };
 extern int clam_int_ord_compare(int, int);
 extern int clam_main_1a_checks;
 extern bool clam_main_1a_same(int, int);
