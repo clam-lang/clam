@@ -124,9 +124,7 @@ and difference st wanted found : Mismatch.body option =
       match (body wanted structs, body found structs) with
       | Some (Members wanted), Some (Members found)
       | Some (Alternatives wanted), Some (Alternatives found) ->
-          if wanted.packing = found.packing then
-            members_difference st wanted.members found.members
-          else Some Packing
+          members_difference st wanted.members found.members
       | Some (Cases wanted), Some (Cases found) ->
           if Integer.equal wanted.tag found.tag then
             members_difference st wanted.cases found.cases

@@ -1,0 +1,11 @@
+module own = #include "own.h";
+
+// A pointer to one can be passed on.
+long read(own::Odd* odd) { return own::first(odd); }
+
+int main() {
+    own::Odd[2] both = {};
+    own::Odd one = {};
+    own::make();
+    return 0;
+}

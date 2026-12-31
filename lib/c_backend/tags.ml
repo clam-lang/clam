@@ -56,8 +56,8 @@ let tags_of ~header_structs aggregates =
         Some (id, { kind; name = numbered name number })
   in
   let tag_of : Aggregates.t -> (Body_id.t * tag) option = function
-    | Adt { id; body; number; packing = _ }
-    | Declared { id; body; number; packing = _ } ->
+    | Adt { id; body; number; layout = _ }
+    | Declared { id; body; number; layout = _ } ->
         tag (kind_of body) id number
     | Incomplete (Core.Adt id) -> tag Struct id 1
     | Incomplete _ | Array _ | Slice _ -> None

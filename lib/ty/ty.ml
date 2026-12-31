@@ -34,7 +34,7 @@ type member = {
   is_unaligned : bool;
 }
 
-type members = { members : member iarray; packing : int option }
+type members = { members : member iarray; layout : C_include.layout option }
 
 type body =
   | Members of members

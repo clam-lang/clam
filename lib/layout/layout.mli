@@ -122,6 +122,6 @@ val enum_union : tag:Integer.t -> t list -> t
 (** [enum_union ~tag payloads] is an enum union whose cases have [payloads], and
     whose tag has the type [tag]. *)
 
-val packed : int option -> t -> t
-(** [packed packing member] is [member] as it is in a struct whose members are
-    aligned to at most [packing] bytes. With [None] it stays as it is. *)
+val of_header : C_include.layout -> t
+(** [of_header layout] is the size and the alignment of a struct of a C header,
+    as the C compiler has them. *)

@@ -73,6 +73,17 @@ type entity = {
 }
 (** Something of a header that the C of a module names. *)
 
+type layout = {
+  size : int;  (** in bytes *)
+  alignment : int;  (** in bytes *)
+  offsets : int list;  (** where each member starts, in bits *)
+}
+(** How the C compiler lays out a struct or a union. For
+    [struct { char c; int n; }] the size is 8, the alignment 4, and the offsets
+    are 0 and 32. *)
+
+val equal_layout : layout -> layout -> bool
+
 type struct_ = {
   written : string option;
       (** the type as C can write it after the header: `struct point`, or `Size`

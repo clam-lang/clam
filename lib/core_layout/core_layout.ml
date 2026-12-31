@@ -18,25 +18,26 @@ let rec of_type known : ty -> Layout.t = function
       Format.kasprintf failwith "a value of the abstract type `%a`" Symbol.pp
         symbol
 
-let of_member known packing member =
+let of_member known member =
   match member with
   | Bits { width = 0; _ } | Padding { width = 0; _ } -> Layout.nothing
   | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } ->
-      of_type known ty |> Layout.packed packing
+      of_type known ty
 
-let members known { body; packing; _ } =
+let members known { body; _ } =
   match body with
   | Struct members | Union members ->
-      Iarray.to_list members |> List.map (of_member known packing)
+      Iarray.to_list members |> List.map (of_member known)
   | Enum_union { payloads; _ } ->
       Iarray.to_list payloads
       |> List.map (fun ({ ty; _ } : slot) -> of_type known ty)
 
-let of_adt { body; _ } members =
-  match body with
-  | Struct _ -> Layout.in_order members
-  | Union _ -> Layout.in_one_place members
-  | Enum_union { tag; _ } -> Layout.enum_union ~tag members
+let of_adt { body; layout; _ } members =
+  match (layout, body) with
+  | Some layout, _ -> Layout.of_header layout
+  | None, Struct _ -> Layout.in_order members
+  | None, Union _ -> Layout.in_one_place members
+  | None, Enum_union { tag; _ } -> Layout.enum_union ~tag members
 
 let larger (a : Layout.t) (b : Layout.t) = if Z.geq a.size b.size then a else b
 

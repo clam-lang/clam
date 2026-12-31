@@ -1345,8 +1345,15 @@ let pp_members tags ppf : Aggregates.t -> unit = function
   | Slice element ->
       Iarray.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
 
+(* The program was checked with the layout that clang has for the struct. *)
+let write_layout_check tags w ty ({ size; alignment; _ } : C_include.layout) =
+  Writer.line w "static_assert(sizeof(%a) == %d && alignof(%a) == %d);"
+    (pp_ty tags) ty size (pp_ty tags) ty alignment
+
 let write_type_definition tags w (aggregate : Aggregates.t) =
   match (header_struct_of tags aggregate, aggregate) with
+  | Some { written = Some _; _ }, Adt { id; layout = Some layout; _ } ->
+      write_layout_check tags w (Adt id) layout
   | Some _, _ | None, (Declared _ | Incomplete _) -> ()
   | None, (Adt _ | Array _ | Slice _) ->
       Writer.line w "%a {%a };" (pp_ty tags) (type_of aggregate)
@@ -1503,6 +1510,10 @@ let warnings =
     (* What a header says with `#warning`, as glibc does where `cc` defines
        `_FORTIFY_SOURCE`, as that of nix does, and does not optimize. *)
     "-Wno-cpp";
+    (* GCC notes that it passes a struct aligned to 32 bytes in another way than
+       its version 4.6 of 2011 did, for each function of a header that takes one.
+       That is only about linking with what such a version compiled. *)
+    "-Wno-psabi";
     (* What the program says, which can be pointless and is not wrong: the
        arguments of its `printf`, a result that C wants used, a comparison that
        is always false or is of two addresses, `x = x`, a `switch` on a

@@ -11,6 +11,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
+  str
   unix
   fs
   process

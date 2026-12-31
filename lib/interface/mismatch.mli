@@ -28,7 +28,6 @@ type body =
       (** [enum { TINY }] for `Small`, whose values are `int` and not `char` *)
   | Tags  (** two enum unions, whose tags have different types *)
   | Kinds  (** [struct { int i; float f; }] for `Untagged`, which is a union *)
-  | Packing  (** one of them is after a `#pragma pack` in a C header *)
   | Not_in_header
       (** the module has a struct of C that its header only declares *)
   | Member_names of { wanted : Ty.member list; found : Ty.member list }

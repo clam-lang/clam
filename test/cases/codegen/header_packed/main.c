@@ -11,6 +11,8 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
+static_assert(sizeof(struct packet) == 6 && alignof(struct packet) == 1);
+static_assert(sizeof(struct two) == 6 && alignof(struct two) == 2);
 extern int clam_main_sum(struct packet, struct two);
 
 int clam_main_sum(struct packet clam_0_p, struct two clam_1_t)

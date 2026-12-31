@@ -29,6 +29,7 @@ let include_lines { names; defines; directory = _ } =
 type static = Static_variable of string | Static_function of string
 type use = Value of string | Type of string
 type entity = { headers : t; use : use; static : static option }
+type layout = { size : int; alignment : int; offsets : int list }
 type struct_ = { written : string option; members : string option list }
 type place = { file : Path.t; offset : Source.Offset.t }
 
@@ -66,6 +67,11 @@ let describe { directory; names; defines = _ } =
 let has_tag written =
   String.starts_with ~prefix:"struct " written
   || String.starts_with ~prefix:"union " written
+
+let equal_layout a b =
+  Int.equal a.size b.size
+  && Int.equal a.alignment b.alignment
+  && List.equal Int.equal a.offsets b.offsets
 
 let equal a b =
   Path.equal a.directory b.directory

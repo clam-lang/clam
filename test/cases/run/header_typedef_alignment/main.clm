@@ -1,0 +1,16 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+type Pair = struct { char c; own::Block block; };
+
+int main() {
+    own::Block[3] blocks = { { 1, 2 }, { 3, 4 }, { 5, 6 } };
+    Pair pair = { 1, blocks[2] };
+    c::printf(
+        c"%d %d %ld\n",
+        own::is_aligned(&blocks[1]),
+        own::is_aligned(&pair.block),
+        pair.block.size
+    );
+    return 0;
+}

@@ -1,0 +1,8 @@
+(library
+ (name c_headers_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs c_include symbol ty interface c_headers)
+ (preprocess
+  (pps ppx_expect)))

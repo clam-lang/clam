@@ -594,7 +594,8 @@ type adt = {
           one, and so on. Those with no name are counted together. It is the
           same in every module that uses the struct. *)
   body : body;
-  packing : int option;  (** the most bytes that a member is aligned to *)
+  layout : C_include.layout option;
+      (** what C says about a struct of a header. One of Clam has none. *)
 }
 (** What an [Adt] is. The text of Core lists only the types of the members, as
     [type Point = struct { int; int; };]. *)

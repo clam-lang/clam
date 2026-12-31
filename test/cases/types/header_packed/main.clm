@@ -22,3 +22,8 @@ void f(struct own::header* h, struct own::outer* o, struct own::small* s) {
 }
 
 struct own::both b = {};
+
+void g(struct own::both* both) {
+    &both.c;
+    &both.i;
+}

@@ -368,6 +368,12 @@ val alignment : 'unit ty -> int
 (** [alignment ty] is the alignment in bytes. What a typedef on the way adds to
     it is left out. *)
 
+val alignment_with_typedefs : 'unit ty -> int
+(** [alignment_with_typedefs ty] is the alignment in bytes that C has for a
+    variable of the type [ty] as it is written. With
+    [typedef struct { long at; } Block __attribute__((aligned(16)));] it is 16
+    for `Block`, where {!alignment} is 8. *)
+
 type 'unit signature = {
   result : 'unit ty;
   params : 'unit ty list;
