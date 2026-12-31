@@ -266,12 +266,15 @@ int twice(int (*f)(char *to));               // twice is an int(int(char*?)*?)
 
 An array parameter written `int a[restrict]` loses its `restrict`: libclang shows a parameter as it is written, and for an array that is a type without qualifiers, where the `restrict` is in the brackets, which it does not show. glibc writes `posix_spawn`'s `argv` so.
 
-### A struct has a body only if we can write one with its layout
+### A struct has a body only if we know its layout
 
-The generated C has a struct of its own for `struct point`, with the same members. The two must have the same layout. So a struct or a union gets a body only if
+The C uses the struct of the header, but the compiler computes sizes too, as a type that is too large is an error. So a struct or a union gets a body only if
 
-- each of its members can be used, and
+- each of its members can be used,
+- C has a way to write its type, and
 - each member is where C puts it with some `#pragma pack`, or with none.
+
+A struct with no name is written as `typeof_unqual` of an expression that leads to it (`lib/c_headers/written_types.mli`): `corner` in `struct shape { struct { int x; } corner; };` has the type `typeof_unqual((*(struct shape*)0).corner)`. For an anonymous member there is no such expression. What is in one gets its value by an assignment, so a struct with a `const` in an anonymous member has no body.
 
 `has_layout` works out where each member goes, bit-fields too, and compares that with what clang says. In bits:
 
@@ -447,7 +450,30 @@ So it never hides a function of the same name, or makes a name ambiguous. A macr
 
 The C of a module includes the headers of what it uses, and names it directly. Core has the list of it: a `C_include.entity` for each. The C declares nothing from a header itself, as that could conflict.
 
-Only constants and the layouts of structs are copied out of a header. With this `own.h`:
+They are in the order of the imports of the module, whatever it uses first, and after them those that only another module imports (`in_order_of_imports`). The order can matter:
+
+```c
+// info.h
+#pragma once
+
+struct info { long st_mtime; int links; };
+```
+```c
+// main.clm
+module info = #include "info.h";
+module stat = #include "<sys/stat.h>"; // has `#define st_mtime st_mtim.tv_sec`
+
+int main() {
+    struct stat::stat found = {};
+    struct info::info kept = { 0, 0 }; // an error if `info.h` came second
+    if (stat::stat(c".", &found) == 0) {
+        kept.links = (int)found.st_nlink;
+    }
+    return kept.links > 0 ? 0 : 1;
+}
+```
+
+Only constants are copied out of a header. With this `own.h`:
 
 ```c
 static int ticks;
@@ -488,11 +514,11 @@ each use becomes, with shorter names than the real ones and fewer parentheses:
 | `own::tick()` | `(tick)()` | The parentheses keep a macro `tick(...)` from being used in its place. |
 | `own::SUM` | `3` | A constant is its value. |
 | `own::TICK` | `int tmp = (TICK);` | An expression is evaluated once for each use. |
-| `own::PLACE = 5;` | `int* tmp = &(*(int*)&(PLACE)); (*tmp) = 5;` | A place is used through its address, also taken once. |
-| `own::COUNTER` | `(*(int*)&(ticks))` | It is another name for the variable. |
-| `struct own::point p;` | `struct clam_point p;` | A struct of our own with the same layout, as an array in it is a value in Clam. |
-| `own::move(&p);` | `struct clam_point* tmp = &p; (move)((void*)tmp);` | The two structs are different types in C, so a pointer is cast. |
-| `p = own::origin();` | `p = *(struct clam_point*)(typeof((origin)())[1]){(origin)()};` | A struct passed or returned by value is read through a pointer to the other type. |
+| `own::PLACE = 5;` | `int* tmp = &(PLACE); (*tmp) = 5;` | A place is used through its address, also taken once. |
+| `own::COUNTER` | `(ticks)` | It is another name for the variable. |
+| `struct own::point p;` | `struct point p;` | A struct is the one of the header ([backend.md](backend.md#a-struct-of-a-header-is-the-headers)). |
+| `own::move(&p);` | `struct point* tmp = &p; (move)((void*)tmp);` | A pointer is passed as a `void*`, as an enum can have another name for its type here than in the header. |
+| `p = own::origin();` | `struct point tmp = (origin)(); p = tmp;` | A struct is returned as it is. |
 
 ### The headers come after `clam.h`
 
@@ -512,7 +538,7 @@ static const char* clam_file = "use.clm";
 
 The lines that start with `# 1` and `# 13` have the C compiler take what is between them for a header of the system. It reports no warnings there: only the C made here is ours to fix.
 
-A module that uses only constants and types of a header does not include it, as nothing in its C names the header.
+A module that uses only constants of a header does not include it, as nothing in its C names the header. For a struct it is included if the C uses a member or the size.
 
 ### An expression is evaluated once for each use
 
@@ -531,6 +557,41 @@ Each import is read alone, but the code of a module becomes one C file, where al
 - an error that clang finds there
 - a name that then means something else
 
+The driver then looks for two imports that conflict, and for the first use of each in the module (`conflicting_entities`, `Aggregates.first_use`). This is `test/cases/types/header_conflict_structs`:
+
+```c
+// a.h
+typedef struct { int a; } T;
+```
+```c
+// b.h
+typedef struct { char b; } T;
+```
+```c
+// main.clm
+module a = #include "a.h";
+module b = #include "b.h";
+
+int main() {
+    a::T t = { 300 };
+    b::T u = { 3 };
+    return t.a - u.b;
+}
+```
+```
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:6:10
+  5 │      a::T t = { 300 };
+    │           ----------- `T` is from `a.h`
+  6 │      b::T u = { 3 };
+    │           ^^^^^^^^^ `T` is from `b.h`
+    = note: b.h:1: typedef redefinition with different types ('struct T' vs 'struct T')
+```
+
+It is no error to include both and to use only one.
+
+If a header is only there for a type that another module hides, the reader can do nothing with the name of its struct. The error then names the hidden type (`behind`), as in `test/cases/types/header_conflict_with_hidden_type`: `` `b.h` is behind the type `Hidden`, which `lib` hides``.
+
 ### The C includes the headers in the order in which they were read
 
 Whether headers conflict depends on their order. In `test/cases/types/header_conflict_static_body`, `size.h` defines `SIZE` and `room.h` uses it only if it is not defined:
@@ -547,6 +608,7 @@ In the other order `room.h` would be read first and mean what it means alone, an
 
 - A symbol of C is known by its key and has no order of its own. So the order of the headers is not the order of a map of symbols, which would put them in the order of their names.
 - `C_headers` notes the order when a declaration is first read (`read_order`). It is a part of what `Header_cache` keeps.
+- A struct can add a header that only another module imports. `C_headers.in_order_of_imports` then puts the imports of the module itself first, and those of other modules after them.
 
 The functors that a module applies are together in another C file, so their headers meet there. The module names none of them itself, so the error is about the applications (`check_headers_of_instances` in the driver). This is `test/cases/types/functor_c_headers_conflict`:
 

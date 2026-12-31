@@ -1,0 +1,70 @@
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+type Fixed = struct own::fixed;
+
+type Pair = struct { Fixed first; int count; };
+
+// C cannot assign to a `Fixed`, and each `?:` gives its value in two places.
+int nested(int n) {
+    Fixed a = { 1, 1 };
+    Fixed b = { 2, 2 };
+    auto chosen = n > 1
+        ? (n > 2 ? a : own::fixed_of(n))
+        : (n > 0 ? b : (Fixed){ 9, 9 });
+    chosen.uses += 1;
+    return chosen.id * 10 + chosen.uses;
+}
+
+int in_arguments(bool c) {
+    Fixed a = { 1, 2 };
+    Fixed b = { 3, 4 };
+    return own::sum(c ? a : b, c && a.id == 1 ? b : a);
+}
+
+int in_a_loop() {
+    int sum = 0;
+    for (int i = 0; i < 4; i++) {
+        if (i == 1) continue;
+        Fixed f = i == 2 ? (Fixed){ 5, 0 } : (Fixed){ i, 1 };
+        // The one from this time around, and not from the last.
+        const Fixed* p = &f;
+        f.uses += p.id;
+        if (i == 3) break;
+        sum += f.uses;
+    }
+    return sum;
+}
+
+int in_a_struct_of_clam(bool c) {
+    Pair pair = { { 1, 2 }, 3 };
+    Pair other = { { 4, 5 }, 6 };
+    auto chosen = c ? pair : other;
+    Fixed[2] both = { chosen.first, c ? other.first : pair.first };
+    return chosen.count * 100 + both[0].id * 10 + both[1].id;
+}
+
+Fixed returned(int n) {
+    switch (n) {
+        case 0: return { 7, 7 };
+        default: return n > 5 ? (Fixed){ 8, 8 } : own::fixed_of(n);
+    }
+}
+
+int main() {
+    stdio::printf(c"%d %d %d %d\n", nested(0), nested(1), nested(2), nested(3));
+    stdio::printf(c"%d %d\n", in_arguments(true), in_arguments(false));
+    stdio::printf(c"%d\n", in_a_loop());
+    stdio::printf(
+        c"%d %d\n",
+        in_a_struct_of_clam(true),
+        in_a_struct_of_clam(false)
+    );
+    stdio::printf(
+        c"%d %d %d\n",
+        returned(0).id,
+        returned(3).id,
+        returned(6).id
+    );
+    return 0;
+}

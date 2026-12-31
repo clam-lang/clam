@@ -1,0 +1,41 @@
+module c = #include "row.h";
+module stdio = #include "<stdio.h>";
+
+// adds 1 to each cell, and says how often it was called
+int bump(struct c::row* row) {
+    for (int i = 0; i < 3; i++) {
+        row.cells[i] += 1;
+    }
+    row.n += 1;
+    return row.n;
+}
+
+int[3] bumped(struct c::row* row) {
+    bump(row);
+    return row.cells;
+}
+
+int cells_then(int[3] cells, int n) { return c::sum3(&cells[0]) * 10 + n; }
+
+int then_cells(int n, int[3] cells) { return c::sum3(&cells[0]) * 10 + n; }
+
+int main() {
+    struct c::row x = { { 1, 2, 3 }, 0 };
+    // operands and arguments go from left to right: the cells are copied out before `bump` runs
+    stdio::printf(c"%d\n", cells_then(x.cells, bump(&x)));
+    stdio::printf(c"%d\n", then_cells(bump(&x), x.cells));
+    // the same in the braces of a struct of the header and of an array
+    struct c::pair p = { x.cells, bumped(&x) };
+    stdio::printf(c"%d %d\n", c::sum3(&p.first[0]), c::sum3(&p.second[0]));
+    int[2][3] both = { bumped(&x), x.cells };
+    stdio::printf(c"%d %d\n", c::sum3(&both[0][0]), c::sum3(&both[1][0]));
+    struct c::row y = { x.cells, bump(&x) };
+    stdio::printf(c"%d %d\n", c::sum3(&y.cells[0]), y.n);
+    // the right side is evaluated, then all of the array is replaced
+    x.cells = bumped(&x);
+    stdio::printf(c"%d\n", c::sum3(&x.cells[0]));
+    y.cells = (bump(&y) > 0 ? y : x).cells;
+    stdio::printf(c"%d\n", c::sum3(&y.cells[0]));
+    stdio::printf(c"%d\n", x.cells[0] + bump(&x) * 100 + x.cells[0] * 10000);
+    return 0;
+}

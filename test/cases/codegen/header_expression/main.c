@@ -16,14 +16,14 @@ extern int clam_main_main();
 int clam_main_main()
 {
 # 1 "clam-headers" 1 3
-    int* clam_0_tmp = (&(*((int*)(&(LEVEL)))));
+    int* clam_0_tmp = (&(LEVEL));
 # 21 "" 2
     (*clam_0_tmp) = clam_add_int((*clam_0_tmp), 2, clam_file, 4, 16);
 # 1 "clam-headers" 1 3
     (NEXT);
 # 25 "" 2
 # 1 "clam-headers" 1 3
-    int* clam_1_tmp = (&(*((int*)(&(LEVEL)))));
+    int* clam_1_tmp = (&(LEVEL));
 # 28 "" 2
     int clam_3_tmp = (*clam_1_tmp);
 # 1 "clam-headers" 1 3

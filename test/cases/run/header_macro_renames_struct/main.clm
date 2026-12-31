@@ -1,0 +1,19 @@
+module c = #include "s.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    // the struct that the header declares as `item64`; `item_a` takes a pointer to it
+    struct c::item64 big = { 5000000000, { 1, 2 } };
+    // the struct that the header declares as `item`
+    struct c::item small = { 7, { 3, 4 } };
+    c::Size size = { 1 };
+    c::Size64 size64 = { 6000000000 };
+    stdio::printf(
+        c"%ld %d %d %ld\n",
+        c::item_a(&big),
+        small.a + small.cells[1],
+        size.w,
+        size64.w
+    );
+    return 0;
+}

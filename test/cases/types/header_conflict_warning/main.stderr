@@ -1,8 +1,10 @@
-error: the C headers that this module uses conflict
-    = in main.clm
-    = note: b.h:1: redefinition of 'size'
 warning: implicit fallthrough into a `switch` case
     ┌─ main.clm:7:9
   7 │          case 2: return 0;
     │          ^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:12:21
+ 12 │  int main() { return a::size() + b::size(); }
+    │                      ^^^^^^^^^ `size` is in both
+    = note: b.h:1: redefinition of 'size'

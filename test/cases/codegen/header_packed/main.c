@@ -3,17 +3,18 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+# 1 "clam-headers" 1 3
+#if __has_include("own.h")
+#include "own.h"
+#else
+#include "own.h"
+#endif
+# 13 "" 2
 
-struct clam__C__struct_packet;
-struct clam__C__struct_two;
-struct clam__C__struct_packet { char clam_0; int clam_1; char clam_2; } __attribute__((packed));
-#pragma pack(push, 2)
-struct clam__C__struct_two { char clam_0; int clam_1 : 20; int clam_2 : 20; };
-#pragma pack(pop)
-extern int clam_main_sum(struct clam__C__struct_packet, struct clam__C__struct_two);
+extern int clam_main_sum(struct packet, struct two);
 
-int clam_main_sum(struct clam__C__struct_packet clam_0_p, struct clam__C__struct_two clam_1_t)
+int clam_main_sum(struct packet clam_0_p, struct two clam_1_t)
 {
-    int clam_2_tmp = clam_add_int(clam_0_p.clam_1, ((int)clam_1_t.clam_2), clam_file, 3, 63);
+    int clam_2_tmp = clam_add_int(clam_0_p.b, ((int)clam_1_t.c), clam_file, 3, 63);
     return clam_2_tmp;
 }

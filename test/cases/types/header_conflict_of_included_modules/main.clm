@@ -1,0 +1,9 @@
+module liba = #include "liba";
+module lib = #include "lib";
+
+int main() {
+    // `main` names no header: both structs come through other modules
+    auto t = liba::made(300);
+    auto u = lib::made(3);
+    return t.a - u.b - 297;
+}

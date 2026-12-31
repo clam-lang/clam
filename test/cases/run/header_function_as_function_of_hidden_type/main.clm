@@ -1,0 +1,7 @@
+// `lib` gives out a function of C as one that takes a `Total*?`.
+module lib = #include "lib";
+
+int main() {
+    auto read = lib::reader();
+    return read(lib::start()) - 42;
+}

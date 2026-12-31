@@ -1,0 +1,8 @@
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:26:10
+ 24 │      a::T t = { 300 };
+    │           ----------- `T` is from `a.h`
+ 25 │      // the body of `twice` is in `main`, and now has a `T` of `b.h` in it
+ 26 │      auto pair = two::both(1);
+    │           ^^^^^^^^^^^^^^^^^^^ `T` is from `b.h`
+    = note: b.h:2: typedef redefinition with different types ('struct T' vs 'struct T')

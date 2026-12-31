@@ -1,0 +1,9 @@
+module c = #include "s.h";
+
+int main() {
+    c::reg first = { 1, { 2, 3 } };
+    // a copy of what the typedef qualifies
+    c::reg second = first;
+    c::reg[2] both = { first, second };
+    return c::reg_sum(both[1]) - 4;
+}

@@ -461,7 +461,7 @@ let rec runnable ctx st ~file symbol ~call =
 let name_of_global : Core.global -> string = function
   | Native symbol -> Symbol.name symbol
   | C_symbol name
-  | Header_function { name; _ }
+  | Header_function name
   | Header_variable { name; _ }
   | Header_macro name ->
       name

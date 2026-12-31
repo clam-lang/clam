@@ -208,8 +208,10 @@ let with_reading configuration ~root imports entities
   let probes = Path.join root (Path.of_string "clam-probes.c") in
   let text =
     entities
-    |> List.map (fun (i, ({ name; _ } : C_include.entity)) ->
-        Probe.value_probe i name)
+    |> List.map (fun (i, ({ use; _ } : C_include.entity)) ->
+        match use with
+        | Value name -> Probe.value_probe i name
+        | Type text -> Probe.type_probe i text)
     |> String.concat ""
   in
   Header_parse.with_unit configuration
@@ -280,11 +282,12 @@ let changed configuration ~root together entities =
   in
   C_include.imports entities |> List.concat_map changed_in
   |> List.sort (fun (a, _) (b, _) -> Int.compare a b)
-  |> List.map (fun (_, ({ name; _ } : C_include.entity)) ->
-      Format.asprintf
-        "`%s`, or something that it uses, is defined differently after the \
-         other headers"
-        name)
+  |> List.map
+       (fun (_, ({ use = Value name | Type name; _ } : C_include.entity)) ->
+         Format.asprintf
+           "`%s`, or something that it uses, is defined differently after the \
+            other headers"
+           name)
 
 (* The error with the path of its file from [root], if it is below that. *)
 let from_root ~root ({ place; _ } as error : Clang.error) : Clang.error =

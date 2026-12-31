@@ -367,10 +367,7 @@ let%expect_test "a call through a pointer to a function" =
     {| g#0: expected a pointer to a function, found `int` in `int %9 = 1(1);` |}]
 
 let%expect_test "a call of a function from a header" =
-  let abs =
-    Header_function
-      { name = "abs"; param_types_in_c = Iarray.of_list [ "int" ] }
-  in
+  let abs = Header_function "abs" in
   let call ?(is_variadic = false) params args ty _ =
     let signature = { params; result = Integer int; is_variadic } in
     let callee = function_constant abs signature in
@@ -386,9 +383,7 @@ let%expect_test "a call of a function from a header" =
   with_body src (call takes_int [ one; one ] (Integer int));
   [%expect {| f#0: too many arguments in `int %9 = header::abs(1, 1);` |}];
   with_body src (call ~is_variadic:true takes_int [ one; one ] (Integer int));
-  [%expect {| ok |}];
-  with_body src (call (Iarray.of_list []) [] (Integer int));
-  [%expect {| f#0: expected 0 parameters, found 1 in `&header::abs` |}]
+  [%expect {| ok |}]
 
 let%expect_test "a macro from a header" =
   let next ?(is_variadic = false) params =

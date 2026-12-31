@@ -1,0 +1,14 @@
+module info = #include "info.h";
+module stat = #include "<sys/stat.h>";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    struct stat::stat found = {};
+    // `info.h` is imported before `<sys/stat.h>`, the order that C needs
+    struct info::info kept = { 0, 0 };
+    if (stat::stat(c".", &found) == 0) {
+        kept.links = (int)found.st_nlink;
+    }
+    stdio::printf(c"%d\n", kept.links > 0 ? 1 : 0);
+    return 0;
+}

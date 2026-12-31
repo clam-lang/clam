@@ -219,6 +219,21 @@ val parent : 'unit cursor -> 'unit cursor
 
 val equal : 'unit cursor -> 'unit cursor -> bool
 
+(** What was found out about some cursors, to look up by the cursor. A table can
+    have cursors of several units, and must not be used after any of them: a
+    cursor of a later unit could then be taken for one of theirs. *)
+module Table : sig
+  type 'a t
+
+  val create : unit -> 'a t
+  val find_opt : 'a t -> 'unit cursor -> 'a option
+  val mem : 'a t -> 'unit cursor -> bool
+
+  val replace : 'a t -> 'unit cursor -> 'a -> unit
+  (** [replace table cursor value] gives [cursor] the [value] in [table],
+      whether or not it had one. *)
+end
+
 val referenced : 'unit cursor -> 'unit cursor
 (** [referenced cursor] is the declaration that a [Reference] or a
     [Type_reference] names. *)

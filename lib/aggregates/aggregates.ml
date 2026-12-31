@@ -8,16 +8,19 @@ type t =
   | Array of { element : ty; length : int }
   | Slice of slot
 
+type used = Type of t | Global of global
+
 (* A type in a module's code is [Sized] if C has to know its size there, and
    [Named] if only a pointer to it can be made of it. That of any other part of a
    value is one of these or is inside one. *)
-type use = Sized of ty | Named of ty
+type use = Sized of ty | Named of ty | Of_global of global
 
 let of_constant : constant -> use list = function
   | Null ty -> [ Named ty ]
   | Zero ty | Align_of ty -> [ Sized ty ]
-  | Function { signature = { params; result; _ }; _ } ->
-      List.map (fun ty -> Named ty) (result :: Iarray.to_list params)
+  | Function { global; signature = { params; result; _ } } ->
+      Of_global global
+      :: List.map (fun ty -> Named ty) (result :: Iarray.to_list params)
   | Bool_value _ | Integer_value _ | Floating_value _ | Text _ -> []
 
 (* What a step goes through: the struct that has the member, or the element that
@@ -37,7 +40,10 @@ let of_steps from projections =
   uses
 
 let of_address ({ root; projections } : place) =
-  of_steps (Core_type.of_root root) projections
+  let steps = of_steps (Core_type.of_root root) projections in
+  match root with
+  | Local _ -> steps
+  | Global { global; _ } -> Of_global global :: steps
 
 (* Of a place that is read or written. *)
 let of_place place = Sized (Core_type.of_place place).ty :: of_address place
@@ -52,8 +58,8 @@ let of_aggregate (of_part : _ -> use list) : _ aggregate -> use list = function
 
 let rec of_static : static -> use list = function
   | Constant constant -> of_constant constant
-  | Address_of { root = Variable { slot; _ }; projections } ->
-      of_steps slot projections
+  | Address_of { root = Variable { global; slot }; projections } ->
+      Of_global global :: of_steps slot projections
   | Address_of { root = Variable_at pointer; projections } ->
       of_static pointer
       @ of_steps (Core_type.pointee (Core_type.of_static pointer)) projections
@@ -231,6 +237,7 @@ let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
   let add progress = function
     | Sized ty -> define progress ty
     | Named ty -> name progress ty
+    | Of_global _ -> progress
   in
   let only_named { whole; named; _ } =
     Types.filter (fun ty _ -> not (Types.mem ty whole)) named |> Types.bindings
@@ -267,6 +274,44 @@ let in_definition_order core = walk (uses core) core ~behind_pointers:Named_only
 let with_what_is_behind_pointers ?(also = []) core =
   let also = List.map (fun ty -> Sized ty) also in
   walk (uses core @ also) core ~behind_pointers:Defined
+
+let first_use is_wanted core =
+  let is_used uses =
+    List.exists
+      (function
+        | Of_global global -> is_wanted (Global global)
+        | Sized _ | Named _ -> false)
+      uses
+    || walk uses core ~behind_pointers:Named_only
+       |> List.exists (fun aggregate -> is_wanted (Type aggregate))
+  in
+  (* A statement with others in it is the place only if none of those is. *)
+  let rec in_stmts stmts = List.find_map in_stmt stmts
+  and in_stmt ({ kind; span } as stmt) =
+    if not (is_used (of_stmt stmt)) then None
+    else
+      let inside =
+        match kind with
+        | If { condition; then_; else_ } ->
+            if is_used (of_operand condition) then None
+            else in_stmts (then_ @ else_)
+        | Loop { body; _ } | Labeled (_, body) | Block body -> in_stmts body
+        | Declare _ | Read_volatile _ | Assign _ | Write_volatile _ | Call _
+        | Break _ | Fail _ | Switch _ | Return _ ->
+            None
+      in
+      Some (Option.value inside ~default:span)
+  in
+  let in_variable ({ file; span; _ } as variable : variable) =
+    if is_used (of_variable variable) then Some (file, span) else None
+  in
+  let in_function ({ file; span; params; result; body; _ } : fn) =
+    if is_used (Sized result :: List.map of_local params) then Some (file, span)
+    else in_stmts body |> Option.map (fun span -> (file, span))
+  in
+  match List.find_map in_variable core.variables with
+  | Some _ as found -> found
+  | None -> List.find_map in_function core.functions
 
 let having_member ty ({ adts; _ } : Core.t) =
   let is_the_type member =

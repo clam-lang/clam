@@ -1,0 +1,1 @@
+bool is_there(struct stat::stat* found) { return stat::stat(c".", found) == 0; }

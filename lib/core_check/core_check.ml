@@ -377,10 +377,9 @@ let constant env = function
   | Align_of ty -> expect_value env.subject ty
   | Function { global = (Native _ | C_symbol _) as global; signature } ->
       expect_function env global signature
-  | Function { global = Header_function { param_types_in_c; _ }; signature } ->
-      expect_same_length ~what:"parameters" signature.params param_types_in_c
   | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
+  | Function { global = Header_function _; _ } -> ()
   | Function { global = Header_macro _; _ } ->
       disagrees "a macro has no address"
   | Null ty -> expect_pointer ty

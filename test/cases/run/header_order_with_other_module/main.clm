@@ -1,0 +1,16 @@
+// `lib.clmi` includes `<sys/stat.h>`, which is read before `info.h`.
+module lib = #include "lib";
+// The C includes the headers in the order that they have here.
+module info = #include "info.h";
+module stat = #include "<sys/stat.h>";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    struct stat::stat found = {};
+    struct info::info kept = { 0, 0 };
+    if (lib::is_there(&found)) {
+        kept.links = (int)found.st_nlink;
+    }
+    stdio::printf(c"%d\n", kept.links > 0 ? 1 : 0);
+    return 0;
+}

@@ -37,6 +37,18 @@ type imported = {
   result : (header_module, string list) result;
 }
 
+type struct_in_c = {
+  written : string;
+  defined_in : C_include.t list;
+      (** the imports that say what is in it, the last one first *)
+}
+
+type importer = Compiled_module | Other_module
+
+(* Where an import is among all of the program: those of the module that is
+   compiled come first, and [index] counts them as they are read. *)
+type import_place = { importer : importer; index : int }
+
 (* All that the readings of headers so far found. It changes only by reading
    headers, so one value of it is what a check knows after some readings, and
    [Header_cache] can give it back to the next check. *)
@@ -52,6 +64,8 @@ type readings = {
   places : places Symbol.Map.t;
   struct_headers : Symbol.Header_id.t Body_id.Map.t;
       (** the header that each struct with a body is defined in *)
+  macros : String.Set.t;  (** those without parameters, of any import *)
+  structs_in_c : struct_in_c Body_id.Map.t;
   imported : imported C_include.Map.t;
       (** for each list of headers, as they were written *)
   modules : (Path.t list * imported) Header_lists.t;
@@ -72,6 +86,8 @@ type t = {
   mutable compiled_wrote : C_include.t C_include.Map.t;
       (** how the module that is compiled wrote the [headers] of an [imported]
       *)
+  mutable imports_read : int;
+  mutable import_places : import_place C_include.Map.t;
   project_root : Path.t;
 }
 
@@ -96,17 +112,23 @@ let create ?cache ~project_root () =
         files = [];
         places = Symbol.Map.empty;
         struct_headers = Body_id.Map.empty;
+        macros = String.Set.empty;
+        structs_in_c = Body_id.Map.empty;
         imported = C_include.Map.empty;
         modules = Header_lists.empty;
         canonical = Path.Map.empty;
       };
     position = Header_cache.start cache ~project_root;
     compiled_wrote = C_include.Map.empty;
+    imports_read = 0;
+    import_places = C_include.Map.empty;
     project_root;
   }
 
 let files t = List.sort_uniq Path.compare t.readings.files
 let places t = t.readings.places
+let macros t = t.readings.macros
+let have_been_read t = not (C_include.Map.is_empty t.readings.imported)
 let header_of_struct t id = Body_id.Map.find_opt id t.readings.struct_headers
 
 (* One import *)
@@ -123,6 +145,7 @@ type 'probes import = {
       (** of what this import declares, and of the structs that it defines *)
   mutable conflicts : string list;  (** the last one first *)
   own_copies : Own_copies.t;
+  written_types : Written_types.t;
 }
 
 let conflict import name =
@@ -248,51 +271,73 @@ let is_record cursor =
 (* What of a type is not implemented, as C writes it, or [None] if all of it is.
    For `_Complex double*` this is the `_Complex double` in it, which the error
    then names. *)
-let rec unsupported position ty =
+let rec unsupported names position ty =
   let this = Some (Clang.text ty) in
   match (Clang.shape ty, position) with
   | (Bool | Integer _ | Floating _), _ -> None
   | Void, (Pointee | Result) -> None
   | Void, Value -> this
-  | Pointer pointee, _ -> unsupported Pointee pointee
-  | Record _, Pointee -> None
+  | Pointer pointee, _ -> unsupported names Pointee pointee
+  | Record cursor, Pointee ->
+      let cursor = Clang.definition cursor |> Option.value ~default:cursor in
+      if Option.is_some (Written_types.find names cursor) then None else this
   | Record cursor, (Value | Result) ->
-      if Option.is_some (complete cursor) then None else this
+      if Option.is_some (complete names cursor) then None else this
   | Array { length; element }, _ ->
-      if length > 0 then unsupported Value element else this
+      if length > 0 then unsupported names Value element else this
   | Function_type, Pointee ->
-      unsupported_in_signature ~result:Pointee ~parameter:Pointee ty
+      unsupported_in_signature names ~result:Pointee ~parameter:Pointee ty
   | Function_type, (Value | Result) -> this
   | Enumeration cursor, _ ->
       if Option.is_some (integer_of_enum cursor) then None else this
   | (Unsized_array _ | Invalid | Unknown_shape), _ -> this
 
-and unsupported_in_signature ~result:position ~parameter ty =
+and unsupported_in_signature names ~result:position ~parameter ty =
   let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
-  match unsupported position result with
+  match unsupported names position result with
   | Some _ as text -> text
-  | None -> List.find_map (unsupported_parameter parameter) params
+  | None -> List.find_map (unsupported_parameter names parameter) params
 
 (* C has an array or a function there be a pointer to it: `int f(int numbers[])`
    takes an `int*`. *)
-and unsupported_parameter position ty =
+and unsupported_parameter names position ty =
   match Clang.shape ty with
-  | Array { element; _ } | Unsized_array element -> unsupported Pointee element
-  | Function_type -> unsupported Pointee ty
+  | Array { element; _ } | Unsized_array element ->
+      unsupported names Pointee element
+  | Function_type -> unsupported names Pointee ty
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
   | Invalid | Unknown_shape ->
-      unsupported position ty
+      unsupported names position ty
+
+(* C has no name for the type of an anonymous member, so what is in it gets its
+   value by an assignment, which a `const` one can't have. *)
+and has_const_inside cursor =
+  Declaration.members_of cursor
+  |> List.exists (fun member ->
+      let ty = Clang.type_ member in
+      Clang.is_const ty
+      ||
+      match Clang.shape ty with
+      | Record record ->
+          Clang.definition record |> Option.exists has_const_inside
+      | Void | Bool | Integer _ | Floating _ | Pointer _ | Enumeration _
+      | Array _ | Unsized_array _ | Function_type | Invalid | Unknown_shape ->
+          false)
 
 (* The members of a struct or a union and its packing, if it can be used in
    full. *)
-and complete cursor =
+and complete names cursor =
   match Clang.definition cursor with
-  | Some cursor when is_record cursor -> (
+  | Some cursor
+    when is_record cursor
+         && (Clang.is_anonymous_member cursor
+            || Option.is_some (Written_types.find names cursor)) -> (
       let is_plain member =
         (Option.is_some (Clang.bit_width member)
         || Clang.is_anonymous_member member
         || not (String.equal (Clang.name member) ""))
-        && Option.is_none (unsupported Value (Clang.type_ member))
+        && Option.is_none (unsupported names Value (Clang.type_ member))
+        && not (Clang.is_anonymous_member member && has_const_inside member)
       in
       match Declaration.members_of cursor with
       | _ :: _ as members when List.for_all is_plain members ->
@@ -301,14 +346,9 @@ and complete cursor =
       | _ -> None)
   | Some _ | None -> None
 
-(* As C writes it: `struct s`, or the name that a typedef gives one with no
-   tag. *)
-let written_name cursor =
-  if Clang.is_anonymous cursor then None
-  else Some (Clang.text (Clang.type_ cursor))
-
 let has_tag cursor =
-  written_name cursor |> Option.exists (fun name -> String.contains name ' ')
+  Written_types.own_name cursor
+  |> Option.exists (fun name -> String.contains name ' ')
 
 (* A header can be read by several paths. One of our own is in no file. *)
 let same_for_every_path shared file =
@@ -359,7 +399,7 @@ let rec record_key import cursor : C_key.record =
   | _ ->
       let { Clang.file; offset; _ } = Clang.place cursor in
       let file = Option.map (same_for_every_path import.shared) file in
-      Untagged { file; offset; name = written_name cursor }
+      Untagged { file; offset; name = Written_types.own_name cursor }
 
 let header_of { shared; headers; _ } cursor =
   (Clang.place cursor).file |> Option.map (header_id shared headers)
@@ -380,6 +420,29 @@ let record_header ({ shared; _ } as import) id definition =
   if not (Body_id.Map.mem id shared.readings.struct_headers) then
     header_of import definition
     |> Option.iter (fun header -> update shared (add header))
+
+(* An import that only declares it says how it is written too. *)
+let record_in_c ({ shared; headers; written_types; _ } : _ import) id definition
+    =
+  let is_defined = Option.is_some (Clang.definition definition) in
+  let record written defined_in =
+    update shared (fun readings ->
+        {
+          readings with
+          structs_in_c =
+            Body_id.Map.add id { written; defined_in } readings.structs_in_c;
+        })
+  in
+  match Body_id.Map.find_opt id shared.readings.structs_in_c with
+  | Some { written; defined_in } -> (
+      match defined_in with
+      (* Each import is read in one go, so if this one is there it is first. *)
+      | first :: _ when C_include.equal first headers -> ()
+      | _ -> if is_defined then record written (headers :: defined_in))
+  | None ->
+      Written_types.find written_types definition
+      |> Option.iter (fun written ->
+          record written (if is_defined then [ headers ] else []))
 
 let same_bits (a : Ty.bits) (b : Ty.bits) =
   a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
@@ -481,11 +544,12 @@ and parameter import ty : Ty.t =
    has no body in this import, and is noted in [without_body]. *)
 and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
-  let name = written_name definition in
+  let name = Written_types.own_name definition in
   let header = naming_header import definition in
   let id = Body_id.of_c ?header (record_key import definition) ~name in
+  record_in_c import id definition;
   (if not (Body_id.Set.mem id import.structs) then
-     match complete cursor with
+     match complete import.written_types cursor with
      | Some members ->
          import.structs <- Body_id.Set.add id import.structs;
          record_header import id definition;
@@ -688,7 +752,7 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let from_header import cursor name ~params ~static kind =
+let from_header import cursor name ~static kind =
   let key : C_key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
@@ -696,7 +760,7 @@ let from_header import cursor name ~params ~static kind =
   in
   let symbol = Symbol.of_c key name in
   add_value import symbol kind
-    (C_header { headers = import.headers; name; params; static });
+    (C_header { headers = import.headers; use = Value name; static });
   record_place import symbol cursor;
   symbol
 
@@ -716,10 +780,12 @@ let declared_signature import cursor : Ty.signature =
 
 let function_ import cursor name =
   let ty = Clang.type_ cursor in
-  match unsupported_in_signature ~result:Result ~parameter:Value ty with
+  match
+    unsupported_in_signature import.written_types ~result:Result
+      ~parameter:Value ty
+  with
   | Some text -> uses_type name text
   | None ->
-      let params = List.map Clang.text (Clang.signature ty).params in
       let static = Own_copies.of_function import.own_copies cursor in
       Function
         {
@@ -727,14 +793,14 @@ let function_ import cursor name =
           constexpr = Not_constexpr;
           params = Declared_in_c;
         }
-      |> from_header import cursor name ~params ~static
+      |> from_header import cursor name ~static
       |> known Function
 
 (* A `_Thread_local` variable is an expression that is evaluated at each use, as
    its address is not a constant. *)
 let variable import cursor name =
   let ty = Clang.type_ cursor in
-  match unsupported Value ty with
+  match unsupported import.written_types Value ty with
   | Some text -> uses_type name text
   | None ->
       let slot = slot import ty in
@@ -743,10 +809,10 @@ let variable import cursor name =
         else Variable slot
       in
       let static = Own_copies.of_variable import.own_copies cursor in
-      from_header import cursor name ~params:[] ~static kind |> known Variable
+      from_header import cursor name ~static kind |> known Variable
 
 let type_entry import cursor name ty : entry =
-  match unsupported Pointee ty with
+  match unsupported import.written_types Pointee ty with
   | Some text -> uses_type name text
   | None ->
       let slot = slot import ty in
@@ -1005,6 +1071,25 @@ let macros_of unit_ declarations =
   in
   { readable; unreadable }
 
+let record_macros shared { readable; unreadable } =
+  let without_parameters =
+    List.map (fun (name, _) -> name) readable
+    @ List.filter_map
+        (fun (name, reason) ->
+          match (reason : Modules.unusable_macro) with
+          | Has_parameters -> None
+          | No_usable_expression -> Some name)
+        unreadable
+  in
+  update shared (fun readings ->
+      {
+        readings with
+        macros =
+          String.Set.union
+            (String.Set.of_list without_parameters)
+            readings.macros;
+      })
+
 (* The declaration that an initializer is only the name of: `ticks` for the
    macro `#define COUNTER ticks`, and [None] for `(ticks + 1)`. *)
 let rec name_it_stands_for cursor =
@@ -1082,7 +1167,7 @@ let depends_on_place import i =
    address, and otherwise a value, if a function could return it. *)
 let macro_expression import i cursor name probe =
   let expression ty gives =
-    match unsupported Value ty with
+    match unsupported import.written_types Value ty with
     | Some text -> uses_type name text
     | None ->
         let symbol =
@@ -1091,7 +1176,7 @@ let macro_expression import i cursor name probe =
         let static = Own_copies.of_macro import.own_copies probe in
         Expression { slot = slot import ty; gives }
         |> Fun.flip (add_value import symbol)
-             (C_header { headers = import.headers; name; params = []; static });
+             (C_header { headers = import.headers; use = Value name; static });
         record_place import symbol cursor;
         known Variable symbol
   in
@@ -1201,6 +1286,7 @@ let files_read shared (headers : C_include.t) unit_ ~path =
 let module_of shared configuration ~path headers ~included unit_ =
   let declarations = Clang.declarations unit_ |> List.filter is_from_file in
   let macros = macros_of unit_ declarations in
+  record_macros shared macros;
   with_probes configuration ~path headers macros @@ fun valid ->
   let import =
     {
@@ -1212,6 +1298,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       types = Interface.empty;
       conflicts = [];
       own_copies = Own_copies.create declarations;
+      written_types = Written_types.create ();
     }
   in
   let entries = declare import declarations macros.readable in
@@ -1318,13 +1405,22 @@ let imported shared configuration headers =
       shared.position <- position;
       C_include.Map.find headers readings.imported
 
-type importer = Compiled_module | Other_module
+let record_import_place shared importer headers =
+  let add earlier =
+    match (earlier, importer) with
+    | None, _ | Some { importer = Other_module; _ }, Compiled_module ->
+        Some { importer; index = shared.imports_read }
+    | Some _, (Compiled_module | Other_module) -> earlier
+  in
+  shared.import_places <- C_include.Map.update headers add shared.import_places;
+  shared.imports_read <- shared.imports_read + 1
 
 let import shared configuration importer ~directory names =
   let headers : C_include.t =
     { directory; names; defines = configuration.defines }
   in
   let { headers = first; result } = imported shared configuration headers in
+  record_import_place shared importer headers;
   (match importer with
   | Compiled_module when not (C_include.Map.mem first shared.compiled_wrote) ->
       shared.compiled_wrote <-
@@ -1343,3 +1439,56 @@ let in_reading_order shared entities =
 let as_compiled_module_wrote shared (entity : C_include.entity) =
   C_include.Map.find_opt entity.headers shared.compiled_wrote
   |> Option.fold ~none:entity ~some:(fun headers -> { entity with headers })
+
+let in_order_of_imports shared entities =
+  let place ({ headers; _ } : C_include.entity) =
+    C_include.Map.find headers shared.import_places
+  in
+  let compare_places a b =
+    match (a.importer, b.importer) with
+    | Compiled_module, Other_module -> -1
+    | Other_module, Compiled_module -> 1
+    | Compiled_module, Compiled_module | Other_module, Other_module ->
+        Int.compare a.index b.index
+  in
+  List.stable_sort (fun a b -> compare_places (place a) (place b)) entities
+
+let struct_in_c shared id : C_include.struct_ option =
+  let written =
+    Body_id.Map.find_opt id shared.readings.structs_in_c
+    |> Option.map (fun ({ written; _ } : struct_in_c) -> written)
+  in
+  let members () =
+    Structs.find_opt id shared.readings.interface.structs
+    |> Option.fold ~none:[] ~some:(fun body ->
+        Iarray.to_list (Ty.members_of body))
+    |> List.filter (fun ({ name; bits; _ } : Ty.member) ->
+        Option.is_some name || Option.is_none bits)
+    |> List.map (fun ({ name; _ } : Ty.member) -> name)
+  in
+  if Option.is_some written || Body_id.Map.mem id shared.readings.struct_headers
+  then Some { written; members = members () }
+  else None
+
+let headers_with_struct shared id ~included =
+  let as_written headers =
+    C_include.Map.find_opt headers shared.compiled_wrote
+    |> Option.value ~default:headers
+  in
+  let is_included headers = C_include.Set.mem (as_written headers) included in
+  let is_own headers = C_include.Map.mem headers shared.compiled_wrote in
+  Body_id.Map.find_opt id shared.readings.structs_in_c
+  |> Option.and_then (fun { written; defined_in } ->
+      let first_read = List.rev defined_in in
+      let chosen =
+        match List.find_opt is_included first_read with
+        | Some _ as headers -> headers
+        | None -> (
+            match List.find_opt is_own first_read with
+            | Some _ as headers -> headers
+            | None -> List.find_opt (Fun.const true) first_read)
+      in
+      Option.map
+        (fun headers : C_include.entity ->
+          { headers = as_written headers; use = Type written; static = None })
+        chosen)

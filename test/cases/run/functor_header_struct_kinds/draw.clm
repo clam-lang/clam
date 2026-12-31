@@ -1,0 +1,22 @@
+module type Kinds {
+    type Shape = struct {
+        int kind;
+        union { int side; float radius; };
+        int[2] cells;
+    };
+    type Fixed = struct { const int id; int uses; };
+    int total(Shape s);
+    int fixed_total(Fixed f);
+}
+
+module draw(kinds : Kinds) {
+    int f(int n) {
+        int[2] cells = { n, 1 };
+        kinds::Shape shape = { 1, .side = n, .cells = cells };
+        auto copy = shape.cells;
+        shape.cells[1] = copy[0];
+        kinds::Fixed a = { n, 1 };
+        kinds::Fixed b = { 7, 1 };
+        return kinds::total(shape) + kinds::fixed_total(n > 3 ? a : b);
+    }
+}

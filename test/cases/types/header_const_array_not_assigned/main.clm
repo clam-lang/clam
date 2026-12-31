@@ -1,0 +1,44 @@
+module c = #include "fixed.h";
+
+type Own = struct { struct c::fixed first; int count; };
+
+struct c::fixed global = { 1, 2 };
+
+void fill(struct c::fixed* out, Own* own, struct c::fixed[] many) {
+    *out = { 3, 4 }; // REJECT
+    *own = { *out, 1 }; // REJECT
+    many[0] = *out; // REJECT
+    own.first = *out; // REJECT
+    own.first.uses = 2;
+    own.count = 3;
+}
+
+int main() {
+    struct c::fixed f = { 1, 2 };
+    struct c::fixed g = { 3, 4 };
+    f = g; // REJECT
+    f.id = 5; // REJECT
+    f.uses = 5;
+    int* id = &f.id; // REJECT
+    const int* read = &f.id;
+    struct c::table t = { { 1, 2 }, { f, g } };
+    t.ids = { 3, 4 }; // REJECT
+    t.ids[0] = 3; // REJECT
+    t.rows[0] = t.rows[1]; // REJECT
+    t.rows = { g, f }; // REJECT
+    t.rows[1].uses = 9;
+    struct c::fixed[2] both = { f, g };
+    both[0] = both[1]; // REJECT
+    both = { g, f }; // REJECT
+    Own own = { f, 1 };
+    Own other = { g, 2 };
+    own = other; // REJECT
+    global = f; // REJECT
+    global.uses = 7;
+    struct c::deep d = { { 1 }, 2 };
+    d.in = { 3 }; // REJECT
+    d.in.inner = 3; // REJECT
+    d.after = 4;
+    fill(&f, &own, both[..]);
+    return *read + t.rows[1].uses + d.after;
+}

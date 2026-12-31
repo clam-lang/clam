@@ -35,21 +35,32 @@
 type t
 (** The tag of each struct of a module and of what it includes. *)
 
-type kind = Struct | Union | Enum_union
+type kind =
+  | Struct
+  | Union
+  | Enum_union
+  | Of_header of C_include.struct_
+      (** The C uses the definition of the header, and has none of its own. *)
 
 type tag = {
   kind : kind;
       (** What C only declares is a [Struct], as it is not known to be a union.
       *)
-  name : string;  (** `Pair` or `2_Pair` *)
+  name : string;
+      (** `Pair` or `2_Pair`. For one of a header it is only a part of the names
+          of arrays and slices. *)
 }
 
 val empty : t
 
-val make : Aggregates.t list -> t
-(** [make aggregates] gives a tag to each struct, union and enum union in
-    [aggregates]. Arrays and slices have none, as their names are made from
-    their elements.
+val make :
+  header_structs:C_include.struct_ Symbol.Body_id.Map.t ->
+  macros:String.Set.t ->
+  Aggregates.t list ->
+  t
+(** [make ~header_structs ~macros aggregates] gives a tag to each struct, union
+    and enum union in [aggregates]. Arrays and slices have none, as their names
+    are made from their elements.
 
     {v
     the first struct with a name          Pair
@@ -57,8 +68,13 @@ val make : Aggregates.t list -> t
     structs with no name                  1, 2, ...
     C's struct point                      struct_point
     a struct of C that only has a
-    typedef name, Size                    typedef_Size
+    typedef name, Size                    typedef_Size_8d777f38
+    one that has no name at all           unnamed_0cc175b9
     v}
+
+    [header_structs] has how C writes each struct of a header, and [macros] the
+    names of the macros without parameters. The hash of the last two is of the
+    header and of that, so it is the same in every C file.
 
     `Lower` has counted them ({!Core.adt}), so the module itself and every
     module that includes it give them the same tags. *)
@@ -66,3 +82,25 @@ val make : Aggregates.t list -> t
 val find : Symbol.Body_id.t -> t -> tag
 (** [find id tags] is the tag of the struct [id]. It raises [Not_found] if it
     was not among the aggregates. *)
+
+val hidden_macros : t -> string list
+(** [hidden_macros tags] is each macro that has the name of a struct of a header
+    or of a member of one. glibc has
+
+    {v
+    struct sigaction { union { __sighandler_t sa_handler; ... } __sigaction_handler; ... };
+    #define sa_handler __sigaction_handler.sa_handler
+    v}
+
+    and to C, `s.__sigaction_handler.sa_handler` is then something else. *)
+
+val is_assignable : Core.ty -> t -> bool
+(** [is_assignable ty tags] is whether C can assign to a variable of the type
+    [ty]. It can't if a struct of a header in it has a `const` member. In a
+    struct of Clam the C leaves that `const` out. *)
+
+val has_volatile_member : Core.ty -> t -> bool
+(** [has_volatile_member ty tags] is whether a struct in [ty] has a `volatile`
+    member, as `struct device { volatile int regs[2]; };`. C can assign it, but
+    must not copy its bytes: what is `volatile` is only read and written as
+    that. *)

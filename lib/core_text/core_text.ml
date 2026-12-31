@@ -173,9 +173,7 @@ let pp_symbol naming ppf symbol =
 let pp_global naming ppf = function
   | Native symbol -> pp_symbol naming ppf symbol
   | C_symbol name -> Format.fprintf ppf "extern::%s" name
-  | Header_function { name; _ }
-  | Header_variable { name; _ }
-  | Header_macro name ->
+  | Header_function name | Header_variable { name; _ } | Header_macro name ->
       Format.fprintf ppf "header::%s" name
 
 let local_name ({ kind; _ } : local) =

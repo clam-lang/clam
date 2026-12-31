@@ -14,6 +14,9 @@ let value_probe i name =
   Format.asprintf "void %s(void) { __auto_type clam_value = (%s); }\n"
     (value_name i) name
 
+(* The type of the variable is a pointer, as a struct can be one that C only
+   declares. *)
+let type_probe i text = value_probe i (Format.asprintf "(%s*)0" text)
 let expansion_name = Format.asprintf "clam_text_%d"
 
 let expansion_probe =

@@ -1,0 +1,8 @@
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:7:10
+  5 │      a::T t = { 300 };
+    │           ----------- `T` is from `a.h`
+  6 │      // `lib.clmi` does not say what a `Hidden` is, nor that a header is behind it
+  7 │      auto hidden = lib::made(3);
+    │           ^^^^^^^^^^^^^^^^^^^^^ `b.h` is behind the type `Hidden`, which `lib` hides
+    = note: b.h:2: typedef redefinition with different types ('struct T' vs 'struct T')

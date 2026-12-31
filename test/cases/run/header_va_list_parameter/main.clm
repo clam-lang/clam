@@ -1,0 +1,8 @@
+module log = #include "log.h";
+
+int main() {
+    log::log_line(c"%d %s\n", 1, c"one");
+    // `log_all` takes a `va_list`, which this program never makes
+    auto all = log::log_all;
+    return 0;
+}

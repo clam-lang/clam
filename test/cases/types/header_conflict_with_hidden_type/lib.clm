@@ -1,0 +1,12 @@
+module b = #include "b.h";
+
+type Hidden = b::T;
+
+Hidden one = { 0 };
+
+Hidden* made(int n) {
+    one.b = (char)n;
+    return &one;
+}
+
+int value(Hidden* hidden) { return hidden.b; }

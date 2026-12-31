@@ -1,0 +1,10 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    auto copy = own::first;
+    copy.n = 3; // `copy` is a variable of its own
+    int(int)* next = own::next;
+    c::printf(c"%d %d\n", own::first.n, next(copy.n));
+    return 0;
+}

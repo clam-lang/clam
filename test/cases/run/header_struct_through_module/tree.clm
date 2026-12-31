@@ -1,0 +1,5 @@
+h::Shape own = { 1, { 2, 3 } };
+
+h::Shape shape_of(int side) { return { side * side, { side, side } }; }
+
+h::Shape* kept() { return &own; }

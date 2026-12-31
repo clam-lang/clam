@@ -11,19 +11,17 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
-struct clam__C__struct_point;
-struct clam__C__struct_point { int clam_0; int clam_1; };
-extern int clam_main_sum(struct clam__C__struct_point);
-extern void clam_main_clear(struct clam__C__struct_point*);
+extern int clam_main_sum(struct point);
+extern void clam_main_clear(struct point*);
 
-int clam_main_sum(struct clam__C__struct_point clam_0_p)
+int clam_main_sum(struct point clam_0_p)
 {
-    int clam_1_tmp = (add)(clam_0_p.clam_0, clam_0_p.clam_1);
+    int clam_1_tmp = (add)(clam_0_p.x, clam_0_p.y);
     int clam_2_tmp = clam_add_int(clam_1_tmp, 10, clam_file, 3, 58);
     return clam_2_tmp;
 }
 
-void clam_main_clear(struct clam__C__struct_point* clam_3_p)
+void clam_main_clear(struct point* clam_3_p)
 {
-    (*clam_3_p) = (struct clam__C__struct_point){};
+    (*clam_3_p) = (struct point){};
 }

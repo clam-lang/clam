@@ -52,7 +52,8 @@ val laid_out :
     result    (Point){b, a}
     v}
 
-    A struct inside another one is made first, in a temporary. *)
+    A struct inside another one is made first, in a temporary. What is in an
+    anonymous member is assigned afterwards. *)
 
 (** {1 Places} *)
 

@@ -1,10 +1,13 @@
 type t = { directory : Path.t; names : string list; defines : string list }
 
-module Map = Map.Make (struct
+module Key = struct
   type nonrec t = t
 
   let compare = Stdlib.compare
-end)
+end
+
+module Map = Map.Make (Key)
+module Set = Set.Make (Key)
 
 let is_bracketed = String.starts_with ~prefix:"<"
 
@@ -24,14 +27,9 @@ let include_lines { names; defines; directory = _ } =
   List.map define_line defines @ List.map include_line names |> String.concat ""
 
 type static = Static_variable of string | Static_function of string
-
-type entity = {
-  headers : t;
-  name : string;
-  params : string list;
-  static : static option;
-}
-
+type use = Value of string | Type of string
+type entity = { headers : t; use : use; static : static option }
+type struct_ = { written : string option; members : string option list }
 type place = { file : Path.t; offset : Source.Offset.t }
 
 (* The file is not in the directory that the names are relative to. *)
@@ -56,17 +54,30 @@ let include_all ~root = function
           imports
       |> String.concat ""
 
+let describe { directory; names; defines = _ } =
+  let describe name =
+    if String.starts_with ~prefix:"<" name then Format.asprintf "`%s`" name
+    else
+      Path.join directory (Path.of_string name)
+      |> Path.to_string |> Format.asprintf "`%s`"
+  in
+  List.map describe names |> String.concat ", "
+
+let has_tag written =
+  String.starts_with ~prefix:"struct " written
+  || String.starts_with ~prefix:"union " written
+
 let equal a b =
   Path.equal a.directory b.directory
   && List.equal String.equal a.names b.names
   && List.equal String.equal a.defines b.defines
 
 let imports entities =
-  let add ((seen, found) as unchanged) { headers; _ } =
-    if Map.mem headers seen then unchanged
-    else (Map.add headers () seen, headers :: found)
+  let add (found, seen) { headers; _ } =
+    if Set.mem headers seen then (found, seen)
+    else (headers :: found, Set.add headers seen)
   in
-  let _, found = List.fold ~init:(Map.empty, []) add entities in
+  let found, _ = List.fold ~init:([], Set.empty) add entities in
   List.rev found
 
 let dialect = [ "-std=c23"; "-D_DEFAULT_SOURCE" ]

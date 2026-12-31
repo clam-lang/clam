@@ -165,6 +165,11 @@ val of_rvalue : Core.rvalue -> Core.ty
     temporary for it. A [Check_bound] gives a `size_t`, and a [Compare] a
     `bool`. *)
 
+val slots_of : Core.body -> Core.slot list
+(** [slots_of body] is the type of each member of a struct or a union, or of
+    each payload of an enum union. A bit-field that is only padding is no
+    member. *)
+
 val is_assignable : Core.adt Symbol.Body_id.Map.t -> Core.slot -> bool
 (** [is_assignable adts slot] is whether nothing in [slot] is `const`, neither
     the place itself nor a member of a struct in it, at any depth. A pointer to

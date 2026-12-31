@@ -31,6 +31,7 @@ int connect(Addr* addr) { ... }
 ```
 
 - Every other symbol is mangled. The scheme is an implementation detail and not meant to be used from C.
+- **The generated C has no undefined behaviour of its own**, also where all compilers do what one expects. What a program does wrong itself, as with a pointer that it casts, can still be undefined. For example, each function is called with exactly the type that it is defined with ([below](#the-c-has-the-type-behind-an-abstract-one)), and a struct of a header is the header's ([below](#the-c-uses-the-struct-of-the-header-and-an-array-in-it-is-still-a-value)).
 - Exposing a library to C means writing exported wrapper functions, as in Rust. Generic functions and functors cannot be exported; a wrapper that uses a concrete instance can.
 - A type can appear in an exported declaration only if its layout is specified. Layouts that are not specified yet, such as those of abstract types, are not ABI safe.
 
@@ -139,12 +140,66 @@ struct stdio::tm* t;
 
   The alternative was one symbol for all the typedefs of one name and one type. That puts the type in what identifies the symbol, and a symbol would then depend on the types of the other imports. With a symbol for each import, what an import declares depends only on its headers, so it can be kept between compilations as it is.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
-- The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. What that means for a functor is not decided (see "Functors"). If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error. One of them can be moved into a module of its own.
+- The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. What that means for a functor is not decided (see "Functors"). If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error at the use, which names both headers. One of them can be moved into a module of its own.
 - Declarations in the header are already macro-expanded by the time they are imported. Macro definitions are different: they are not declarations, so each one is imported by parsing its body as a C expression.
   - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
   - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
   - Macros with parameters, and macros whose body is not an expression, are not imported. A C function can wrap one that always takes the same types, as `WIFEXITED(status)` does. One that takes any type, as `MAX(a, b)` does, or a type or a member, as `offsetof` does, cannot be used for now.
 - A C name spelled like a keyword is written in backticks, as in Swift: ``ev.`type` ``. Any name can be written this way.
+
+#### The C uses the struct of the header, and an array in it is still a value
+
+```c
+// row.h
+struct row { int cells[3]; };
+int sum(struct row row);
+```
+```c
+// main.clm
+module c = #include "row.h";
+
+int main() {
+    struct c::row row = { { 1, 2, 3 } };
+    int[3] kept = row.cells;           // a copy, as an array is a value in Clam
+    row.cells[0] = 10;                 // does not change `kept`
+    row.cells = kept;                  // copied back, which C has no `=` for
+    return c::sum(row) - 6;            // C gets its own `struct row`
+}
+```
+
+The generated C says `struct row`, with the names of its members. It declares no struct of its own for it.
+
+- **Why the header's:** C knows a struct by its declaration and not by its layout. With one of ours beside it, `sum` would be called with another type than it is defined with, and one object would be read as two types. Both are undefined behaviour (C23 6.5.3.3 and 6.5.1).
+- **Why arrays stay values:** `kept = row.cells` means the same as for any other type, and the same in a struct of a header as in one of Clam. In the C, an element is used directly and a whole array is copied by its bytes. So the header's struct does not get in the way.
+- **The cost:** the C of a module includes the header of each struct that it looks into, also of one that it gets from another module and does not name. Two headers that C cannot include together are then an error if a module uses a struct of each:
+
+  ```c
+  // a.h
+  typedef struct { int a; } T;
+  ```
+  ```c
+  // b.h
+  typedef struct { char b; } T;
+  ```
+  ```c
+  // main.clm
+  module a = #include "a.h";
+  module b = #include "b.h";
+
+  int main() {
+      a::T t = { 300 };
+      b::T u = { 3 };                  // error: the C headers `a.h` and `b.h` conflict
+      return t.a - u.b;
+  }
+  ```
+
+  One of the two can be used in a module of its own.
+- A struct with a `const` member in a member that has no name can only be pointed to, as C has no way to give that member its value alone.
+
+Not taken:
+
+- A struct of ours with the same layout, and a cast wherever the two meet. That is the undefined behaviour above, though all compilers do what one expects.
+- Arrays as in C, where `row.cells` is a pointer to the first element in most places and cannot be assigned. That would make the C simpler. It would also give `int[3]` one meaning in a struct of a header and another in one of Clam, or bring back what Clam leaves out of C on purpose. If arrays follow C one day, this section is what changes.
 
 ## Errors and warnings
 

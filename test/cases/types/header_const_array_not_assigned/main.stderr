@@ -1,0 +1,69 @@
+error: cannot assign to a `const` value
+    ┌─ main.clm:8:5
+  8 │      *out = { 3, 4 }; // REJECT
+    │      ^^^^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:9:5
+  9 │      *own = { *out, 1 }; // REJECT
+    │      ^^^^ `Own` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:10:5
+ 10 │      many[0] = *out; // REJECT
+    │      ^^^^^^^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:11:5
+ 11 │      own.first = *out; // REJECT
+    │      ^^^^^^^^^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:19:5
+ 19 │      f = g; // REJECT
+    │      ^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:20:5
+ 20 │      f.id = 5; // REJECT
+    │      ^^^^ has type `const int`
+error: mismatched types
+    ┌─ main.clm:22:15
+ 22 │      int* id = &f.id; // REJECT
+    │                ^^^^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: cannot assign to a `const` value
+    ┌─ main.clm:25:5
+ 25 │      t.ids = { 3, 4 }; // REJECT
+    │      ^^^^^ has type `const int[2]`
+error: cannot assign to a `const` value
+    ┌─ main.clm:26:5
+ 26 │      t.ids[0] = 3; // REJECT
+    │      ^^^^^^^^ has type `const int`
+error: cannot assign to a `const` value
+    ┌─ main.clm:27:5
+ 27 │      t.rows[0] = t.rows[1]; // REJECT
+    │      ^^^^^^^^^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:28:5
+ 28 │      t.rows = { g, f }; // REJECT
+    │      ^^^^^^ `struct fixed[2]` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:31:5
+ 31 │      both[0] = both[1]; // REJECT
+    │      ^^^^^^^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:32:5
+ 32 │      both = { g, f }; // REJECT
+    │      ^^^^ `struct fixed[2]` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:35:5
+ 35 │      own = other; // REJECT
+    │      ^^^ `Own` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:36:5
+ 36 │      global = f; // REJECT
+    │      ^^^^^^ `struct fixed` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:39:5
+ 39 │      d.in = { 3 }; // REJECT
+    │      ^^^^ `struct { ... }` has a `const` member
+error: cannot assign to a `const` value
+    ┌─ main.clm:40:5
+ 40 │      d.in.inner = 3; // REJECT
+    │      ^^^^^^^^^^ has type `const int`

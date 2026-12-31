@@ -1,0 +1,3 @@
+module a = #include "a.h";
+
+a::T made(int n);

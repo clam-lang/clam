@@ -1,0 +1,1 @@
+a::T made(int n) { return { n }; }

@@ -3,16 +3,19 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+# 1 "clam-headers" 1 3
+#if __has_include("names.h")
+#include "names.h"
+#else
+#include "names.h"
+#endif
+# 13 "" 2
 
-struct clam__C__struct_point;
-struct clam__C__typedef_struct_point;
-struct clam__C__struct_point { int clam_0; };
-struct clam__C__typedef_struct_point { long clam_0; };
-extern long clam_main_f(struct clam__C__struct_point*, struct clam__C__typedef_struct_point*);
+extern long clam_main_f(struct point*, struct_point*);
 
-long clam_main_f(struct clam__C__struct_point* clam_0_tagged, struct clam__C__typedef_struct_point* clam_1_named)
+long clam_main_f(struct point* clam_0_tagged, struct_point* clam_1_named)
 {
-    long clam_2_tmp = ((long)(*clam_0_tagged).clam_0);
-    long clam_3_tmp = clam_add_long(clam_2_tmp, (*clam_1_named).clam_0, clam_file, 4, 21);
+    long clam_2_tmp = ((long)(*clam_0_tagged).x);
+    long clam_3_tmp = clam_add_long(clam_2_tmp, (*clam_1_named).y, clam_file, 4, 21);
     return clam_3_tmp;
 }

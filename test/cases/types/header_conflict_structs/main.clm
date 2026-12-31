@@ -1,0 +1,8 @@
+module a = #include "a.h";
+module b = #include "b.h";
+
+int main() {
+    a::T t = { 300 };
+    b::T u = { 3 };
+    return t.a - u.b;
+}

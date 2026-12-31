@@ -1,0 +1,7 @@
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:7:10
+  6 │      auto t = liba::made(300);
+    │           ------------------- `T` is from `a.h`
+  7 │      auto u = lib::made(3);
+    │           ^^^^^^^^^^^^^^^^ `T` is from `b.h`
+    = note: b.h:2: typedef redefinition with different types ('struct T' vs 'struct T')

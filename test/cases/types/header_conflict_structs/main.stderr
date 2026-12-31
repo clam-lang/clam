@@ -1,0 +1,7 @@
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:6:10
+  5 │      a::T t = { 300 };
+    │           ----------- `T` is from `a.h`
+  6 │      b::T u = { 3 };
+    │           ^^^^^^^^^ `T` is from `b.h`
+    = note: b.h:1: typedef redefinition with different types ('struct T' vs 'struct T')

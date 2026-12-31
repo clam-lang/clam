@@ -1,0 +1,28 @@
+module a = #include "a.h";
+module lib = #include "lib";
+
+module type Made {
+    type S;
+    S made(int n);
+}
+
+module twice(m : Made) {
+    type Two = struct { m::S first; m::S second; };
+
+    Two both(int n) { return { m::made(n), m::made(n + 1) }; }
+}
+
+module from_b {
+    type S = lib::b::T;
+
+    S made(int n) { return lib::made(n); }
+}
+
+module two = twice(from_b);
+
+int main() {
+    a::T t = { 300 };
+    // the body of `twice` is in `main`, and now has a `T` of `b.h` in it
+    auto pair = two::both(1);
+    return t.a - pair.first.b - pair.second.b - 297;
+}

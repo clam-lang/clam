@@ -1,0 +1,9 @@
+module draw = #include "draw";
+module h = #include "h.h";
+module a = draw::draw(h);
+module stdio = #include "<stdio.h>";
+
+int main() {
+    stdio::printf(c"%d %d\n", a::f(2), a::f(4));
+    return 0;
+}

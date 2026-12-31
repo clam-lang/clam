@@ -1,0 +1,4 @@
+type Hidden;
+
+Hidden* made(int n);
+int value(Hidden* hidden);

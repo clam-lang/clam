@@ -1,0 +1,72 @@
+module c = #include "fixed.h";
+module stdio = #include "<stdio.h>";
+
+type Own = struct { struct c::fixed first; int count; };
+
+type Found = enum union {
+    struct c::fixed some;
+    Own own;
+    int none;
+};
+
+struct c::fixed global = { 1, 2 };
+struct c::fixed[2] globals = { { 3, 4 }, { 5, 6 } };
+Own kept = { { 7, 8 }, 9 };
+
+Found find(int n) {
+    if (n == 0) {
+        return { .none = 1 };
+    }
+    if (n == 1) {
+        return { .some = c::fixed_of(n) };
+    }
+    return { .own = { c::fixed_of(n), n } };
+}
+
+int value(Found found) {
+    switch (found) {
+        case .some(f): return c::fixed_sum(f);
+        case .own(own): return c::fixed_sum(own.first) + own.count;
+        case .none(n): return n;
+    }
+}
+
+Own passed(Own own) {
+    own.count += 1;
+    own.first.uses += 1;
+    return own;
+}
+
+int main() {
+    int sum = 0;
+    // the loop changes the member that is not `const`
+    for (struct c::fixed f = { 2, 0 }; f.uses < 3; f.uses++) {
+        sum += c::fixed_sum(f);
+    }
+    global.uses += 5;
+    globals[1].uses = globals[0].id;
+    kept.first.uses = 1;
+    auto own = passed(passed(kept));
+    Own[2] owns = { own, passed(own) };
+    Own[] view = owns[..];
+    view[1].count = 50;
+    stdio::printf(
+        c"%d %d %d\n",
+        value(find(0)),
+        value(find(1)),
+        value(find(2))
+    );
+    stdio::printf(
+        c"%d %d %d\n",
+        sum,
+        c::fixed_sum(global),
+        c::fixed_sum(globals[1])
+    );
+    stdio::printf(
+        c"%d %d %d\n",
+        c::fixed_sum(own.first),
+        owns[1].count,
+        view[0].first.uses
+    );
+    return 0;
+}

@@ -1,0 +1,9 @@
+module a = #include "a.h";
+module lib = #include "lib";
+
+int main() {
+    a::T t = { 300 };
+    // `lib.clmi` does not say what a `Hidden` is, nor that a header is behind it
+    auto hidden = lib::made(3);
+    return t.a - lib::value(hidden) - 297;
+}
