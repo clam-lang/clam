@@ -198,3 +198,28 @@ let%expect_test "a name that stands for nothing is not spelled" =
   Format.printf "%d names@."
     (List.length (Semantic.Name.spelled analysis "missing"));
   [%expect {| 0 names |}]
+
+let%expect_test "every name in a file" =
+  (* `module`, `#include` and the `::` of a path stand for a module or a symbol
+     at an offset, but are no names, so they are not listed. *)
+  List.iter
+    (fun ({ span; referent } : Semantic.Name.t) ->
+      Format.printf "%a `%s`: %a@." Source.Span.pp span
+        (Source.Span.text main span)
+        pp_referent referent)
+    (Semantic.Name.all analysis);
+  [%expect
+    {|
+    7..12 `shape`: module shape
+    38..42 `area`: symbol area#0
+    43..48 `shape`: module shape
+    50..55 `Point`: symbol Point#0
+    57..58 `p`: symbol p#1
+    71..75 `copy`: symbol copy#2
+    79..80 `p`: symbol p#1
+    93..98 `shape`: module shape
+    100..103 `sum`: symbol sum#1
+    104..105 `p`: symbol p#1
+    109..113 `copy`: symbol copy#2
+    114..115 `x`: member x, the 0 of its body
+    |}]

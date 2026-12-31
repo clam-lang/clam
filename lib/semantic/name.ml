@@ -321,12 +321,19 @@ let word_at analysis offset =
   token_at analysis (found_once analysis) offset
   |> Option.and_then (fun ((at : Cst.Node.token), _) -> Token.name at.token)
 
-let spelled (analysis : Driver.analysis) word =
+(* Each name in the root whose spelling [wanted] is true for, with what it
+   stands for. Only a token that is spelled as a name can be one: `#include`
+   stands for a module in [module shape = #include "shape";], and is no name. *)
+let names_spelled (analysis : Driver.analysis) wanted =
   let once = found_once analysis in
   let stands_for (other : Cst.Node.token) =
-    if Option.equal String.equal (Token.name other.token) (Some word) then
-      referent analysis once other
-      |> Option.map (fun referent -> { span = other.token.span; referent })
-    else None
+    match Token.name other.token with
+    | Some word when wanted word ->
+        referent analysis once other
+        |> Option.map (fun referent -> { span = other.token.span; referent })
+    | Some _ | None -> None
   in
   Cst.Node.tokens (Ast.syntax analysis.root.tree) |> List.filter_map stands_for
+
+let spelled analysis word = names_spelled analysis (String.equal word)
+let all analysis = names_spelled analysis (fun _ -> true)
