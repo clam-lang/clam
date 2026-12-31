@@ -286,12 +286,63 @@ int second(int x) { return x + a::checks + b::checks + again::checks; }
     elem : Ord -> nothing
     elem::Key a -> 15:15-15:19, 15:28-15:32, 17:16-17:20
     Key a, elem -> 15:21-15:24, 15:34-15:37
-    checks++ -> 13:9-13:15, 16:9-16:15
+    checks++ -> 13:9-13:15, 16:9-16:15, 27:35-27:41, 27:47-27:53, 27:63-27:69
     a::checks -> 21:8-21:9, 23:16-23:17, 27:32-27:33
-    checks + b -> 27:35-27:41, 27:63-27:69
+    checks + b -> 13:9-13:15, 16:9-16:15, 27:35-27:41, 27:47-27:53, 27:63-27:69
     a = cell -> 21:8-21:9, 23:16-23:17, 27:32-27:33
     x; } -> 25:15-25:16, 25:27-25:28
     x + a -> 27:16-27:17, 27:28-27:29
+    |}]
+
+let%expect_test "highlight what has one definition" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; }
+}
+
+module cell(elem : Ord) {
+    int cells(elem::Key a, elem::Key b) { return elem::compare(a, b); }
+}
+
+module tree(item : Ord) {
+    int trees(item::Key a, item::Key b) { return item::compare(a, b); }
+}
+
+module s : Ord<Key = int> = int_ord;
+
+int both(int a) { return s::compare(a, a) + int_ord::compare(a, a); }
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "compare(Key";
+      place "main.clm" "compare(a, b)";
+      place "main.clm" "compare(a, b)" ~nth:1;
+      place "main.clm" "compare(int";
+      place "main.clm" "compare(a, a) +";
+      place "main.clm" "Key b) { return elem";
+    ]
+  in
+  highlight files places;
+  [%expect
+    {|
+    compare(Key -> 3:9-3:16
+    compare(a, b) -> 13:56-13:63
+    compare(a, b) -> 17:56-17:63
+    compare(int -> 9:9-9:16, 22:29-22:36, 22:54-22:61
+    compare(a, a) + -> 9:9-9:16, 22:29-22:36, 22:54-22:61
+    Key b) { return elem -> 13:21-13:24, 13:34-13:37
     |}]
 
 let%expect_test "a path through a `using`" =

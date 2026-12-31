@@ -83,15 +83,17 @@ val at : Driver.analysis -> int -> t option
     It is [None] where there is no name, or one that could not be resolved.
     Members and cases are not found, as their names need types. *)
 
-val occurrences : Driver.analysis -> int -> Source.Span.t list
-(** [occurrences analysis offset] is each name in the root of [analysis] that
-    stands for what the name at [offset] stands for, that one too, in the order
-    of the text. In the file above, from `copy` on either line, these are both
-    `copy`, and from `shape` in `shape::sum` they are the `shape` of the
-    declaration and those of both paths.
+val same_subject : subject -> subject -> bool
+(** [same_subject a b] is whether [a] and [b] are one symbol, module, functor or
+    module type. Two symbols are compared by their ids, two modules as
+    {!Modules.same_module} does. Only subjects of one check can be compared. *)
 
-    Only names spelled as the one at [offset] are looked at. So `#include` in
-    [module shape = #include "shape";] has none, though it stands for `shape`,
-    and from `shape` the `again` of [module again = shape;] is not found.
+val names_like : Driver.analysis -> int -> t list
+(** [names_like analysis offset] is each name in the root of [analysis] that is
+    spelled like the name at [offset], with what it stands for, in the order of
+    the text. That one is there too. In the file above, from `copy` these are
+    both `copy`, and from `x` in `copy.x` they are none, as no `x` stands for
+    anything.
 
-    It is empty where {!at} is [None]. *)
+    It is empty where {!at} is [None], and where the cursor is on a word that is
+    no name, as `#include` in [module shape = #include "shape";]. *)

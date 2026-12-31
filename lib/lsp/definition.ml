@@ -2,16 +2,31 @@ module Types = Linol.Lsp.Types
 module Offsets = Map.Make (Int)
 
 type goal = Declaration | Definition
-type target = { path : Path.t; text : string; span : Source.Span.t }
+type written_in = Clam of Driver.file | C_header
 
-let in_source ({ path; text; _ } : Driver.file) span = { path; text; span }
+type target = {
+  path : Path.t;
+  text : string;
+  span : Source.Span.t;
+  written_in : written_in;
+}
+
+let in_source ({ path; text; _ } as file : Driver.file) span =
+  { path; text; span; written_in = Clam file }
 
 (* A place in a C header. It is the start of the name only, as a macro can
    declare a name that is not written there. [None] if the header has gone since
    it was read. *)
 let in_header ({ file; offset } : C_include.place) =
   match Fs.read file with
-  | text -> Some { path = file; text; span = Source.Span.make offset offset }
+  | text ->
+      Some
+        {
+          path = file;
+          text;
+          span = Source.Span.make offset offset;
+          written_in = C_header;
+        }
   | exception Sys_error _ -> None
 
 (* Where something is written in the files of a check, in the order of the files.
@@ -29,6 +44,8 @@ type checked = {
       (** the files of each module: its [.clmi] and its [.clm] *)
   functors : places Symbol.Application.Functor_map.t Lazy.t;
   root_tokens : Token.t Offsets.t Lazy.t;  (** by where they start *)
+  in_functions : int Symbol.Map.t Lazy.t;
+      (** where the root declares each name in a function *)
 }
 
 type context = {
@@ -96,6 +113,7 @@ let checked context (analysis : Driver.analysis) =
         modules = lazy (files_of_modules analysis.files);
         functors = lazy (written_functors analysis.files);
         root_tokens = lazy (tokens_by_start analysis.root);
+        in_functions = lazy (Resolve.definition_starts analysis.uses);
       })
 
 let instances context analysis = Lazy.force (checked context analysis).instances
@@ -111,9 +129,10 @@ let implementation context (interface : Driver.file) =
 
 (* A name that is declared in a function: a variable or a parameter. *)
 let in_function context (analysis : Driver.analysis) symbol =
-  Resolve.definition_start symbol analysis.uses
+  let checked = checked context analysis in
+  Symbol.Map.find_opt symbol (Lazy.force checked.in_functions)
   |> Option.and_then (fun start ->
-      Offsets.find_opt start (Lazy.force (checked context analysis).root_tokens))
+      Offsets.find_opt start (Lazy.force checked.root_tokens))
   |> Option.map (fun (name : Token.t) -> in_source analysis.root name.span)
 
 let first = function [] -> None | found :: _ -> Some found
@@ -382,7 +401,7 @@ let rec of_module goal context ({ analysis; followed; _ } as search) module_ =
       | Some (search, found) -> of_module goal context search found
       | None -> of_module_here goal context analysis module_)
 
-let location (doc : Document.t) { path; text; span } =
+let location (doc : Document.t) { path; text; span; written_in = _ } =
   let positions = Text_pos.make (Text_pos.encoding doc.positions) text in
   Types.Location.create ~uri:(Document.uri_of doc path)
     ~range:(Text_pos.range positions span)

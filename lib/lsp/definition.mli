@@ -22,6 +22,34 @@ type goal =
           `s::compare` in `int_ord` for `module s : Ord = int_ord;`, and in the
           braces for [module s : Ord { ... }]. *)
 
+type written_in =
+  | Clam of Driver.file
+  | C_header  (** read again from the disk, to find the line *)
+
+type target = {
+  path : Path.t;
+  text : string;  (** of the file at [path] *)
+  span : Source.Span.t;
+      (** the name. In a C header it is only where the name starts. *)
+  written_in : written_in;
+}
+(** A place that a search found. *)
+
+type context
+(** What the searches of one request find out once: what the files of each check
+    declare, what each instance leads to, and the check of each [.clm] that a
+    search needed. *)
+
+val context : Document.t -> context
+(** [context doc] is for the searches of a request about the file of [doc]. *)
+
+val of_subject :
+  goal -> context -> Driver.analysis -> Cursor.subject -> target list
+(** [of_subject goal context analysis subject] is where [subject], which a name
+    in the root of [analysis] stands for, is declared or defined, as for {!at}.
+    Each step of the search is a lookup in what [context] has found, so many
+    searches in one request cost as much as their steps. *)
+
 val at :
   goal ->
   Document.t ->
