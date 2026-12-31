@@ -94,9 +94,6 @@ type expected =
       (** Clam has one type where OCaml has two, so OCaml rejects the program.
           What it prints is compared with what OCaml prints without its
           {!Converts}. *)
-  | Error_unlike_ocaml of string
-      (** Clam gives one error, as for [Error], and OCaml accepts the program.
-      *)
 
 type program = {
   files : file list;

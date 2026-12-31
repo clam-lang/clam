@@ -1,5 +1,5 @@
-// Other arguments give other types. So does a module that is made outside of the
-// functor, which is another module than the one in the body.
+// Other arguments give other types. So does `d`, which is made outside of the
+// functor. `a::down` is the `down` of the body, so `f3` is right.
 module sigs = #include "sigs";
 module coll = #include "coll";
 module ints {

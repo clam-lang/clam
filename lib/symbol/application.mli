@@ -103,14 +103,13 @@ and written_in = File_top | Body_of of functor_ | Application of t
     }
     module a = map(int_ord);
     module b = map(int_ord);
-    module c = sorted(a::falling);                 Module, at the top
+    module c = sorted(a::falling);                 Module, in map(int_ord)
     v}
 
     `a::least` is `sorted(map(int_ord)::falling)`, and so is `b::least`: the
     argument there is [Module] with the `falling` of the body and the
-    [Application] `map(int_ord)`. So the two have the same types. Named from
-    outside, `a::falling` and `b::falling` are two modules as any others, and
-    the argument of `c` is only the first. *)
+    [Application] `map(int_ord)`. So the two have the same types. It is that
+    also where it is named from outside, as in `c`. *)
 and identity =
   | File of Module_id.t
   | C_headers of Header_id.t list

@@ -1,4 +1,5 @@
-// Each application has an `own` and an `order` of its own, and `same` is `own`.
+// `own` and `order` are other modules than the argument, and `same` is `own`. In
+// `a` and in `b` they are the same arguments, as both are `wrap(int_ord)`.
 module int_ord = #include "int_ord";
 
 module type Ord {
@@ -27,9 +28,9 @@ module from_b = cell(b::own);
 
 from_a::Cell* fine(from_a_again::Cell* c) { return c; }
 
-from_a::Cell* wrong(from_b::Cell* c) { return c; }
+from_a::Cell* fine_too(from_b::Cell* c) { return c; }
 
-from_file::Cell* wrong_too(from_a::Cell* c) { return c; }
+from_file::Cell* wrong(from_a::Cell* c) { return c; }
 
 from_file::Cell* another_name(from_order::Cell* c) { return c; }
 

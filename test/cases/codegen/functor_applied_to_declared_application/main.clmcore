@@ -1,0 +1,38 @@
+// main.clmcore
+type Set = struct { int*; };
+
+import Set* get();
+import int size(Set*);
+import int u::size(Set);
+
+int main() {
+  int one;
+  one = 1;
+  Set s;
+  int* %2 = &one;
+  s = (Set){%2};
+  int %3 = u::size(s);
+  int %4 = %3 - 1;
+  Set* %5 = get();
+  int %6 = size(%5);
+  int %7 = %4 + %6;
+  return %7;
+}
+
+// main.functors.clmcore
+type Set = struct { int*; };
+
+import int two::down::compare(int*, int*);
+
+bool u::is_before(int* a, int* b) {
+  int %2 = two::down::compare(a, b);
+  bool %3 = %2 < 0;
+  return %3;
+}
+
+int u::size(Set set) {
+  bool %5 = set.smallest == nullptr;
+  int %6;
+  if (%5) { %6 = 0; } else { %6 = 1; }
+  return %6;
+}

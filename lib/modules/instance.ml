@@ -459,13 +459,38 @@ let arguments_inside becomes ~outer ~module_ =
 
 (* What makes the module that [base] is in the body of a functor, once that is
    applied, by [application]. For the `keys` above it is `sorted(int_ord)`, and
-   not `map(int_ord)`. *)
-let applied_with becomes ~application base =
+   not `map(int_ord)`. [whole] is what the whole body declares. *)
+let applied_with becomes ~application ~whole base =
+  let in_body =
+    if base == whole then None
+    else
+      Some
+        (identity_inside becomes ~outer:application (Argument.of_module base))
+  in
   match base.bodies with
-  | Instance { applied = Some { application = inner; of_ }; _ } ->
-      { application = application_inside becomes ~outer:application inner; of_ }
+  | Instance { applied = Some { application = inner; of_; in_body = _ }; _ } ->
+      {
+        application = application_inside becomes ~outer:application inner;
+        of_;
+        in_body;
+      }
   | Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _ ->
-      { application; of_ = base.bodies }
+      { application; of_ = base.bodies; in_body }
+
+(* [result], which is made by applying again what makes [shown] in the body of a
+   functor, as the argument that [shown] is there. *)
+let made_for made ~shown result =
+  match (result.bodies, made.applying) with
+  | ( Instance ({ applied = Some applied; _ } as instance),
+      Some { application; _ } ) ->
+      let in_body =
+        identity_inside made.becomes ~outer:application
+          (Argument.of_module shown)
+      in
+      let applied = Some { applied with in_body = Some in_body } in
+      { result with bodies = Instance { instance with applied } }
+  | (Instance _ | Of_file | Written_in _ | Module_body _), _ ->
+      failwith "a module that no application makes"
 
 (* What the module [instance] of a body is in the instance. *)
 let instance_inside becomes instance =
@@ -814,7 +839,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
             applied =
               (match symbols with
               | Applied { application; _ } ->
-                  Some (applied_with made.becomes ~application base)
+                  Some (applied_with made.becomes ~application ~whole base)
               | New | Kept | Kept_by_alias _ | Kept_for_types -> None);
           };
     }
@@ -1054,7 +1079,9 @@ and apply_again made functor_ shown ~id ~owner ~symbols =
       (List.map2 argument functor_.takes arguments)
       ~at ~id ~owner
   in
-  (applied.result, { made with applied_again = applied :: made.applied_again })
+  let result = made_for made ~shown applied.result in
+  let applied = { applied with result } in
+  (result, { made with applied_again = applied :: made.applied_again })
 
 (* Applies [functor_], which an argument has. [made_as] is for a module that the
    body of a functor makes. *)

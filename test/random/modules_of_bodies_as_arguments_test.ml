@@ -16,10 +16,11 @@
                                     Clam                  OCaml
      a0::m1::T                      f0(f1(x)::m0)::T      f0(a0::m0)::T
      a1::m1::T                      f0(f1(x)::m0)::T      f0(a1::m0)::T
-     a2::T                          f0(a0::m0)::T         f0(a0::m0)::T
+     a2::T                          f0(f1(x)::m0)::T      f0(a0::m0)::T
 
-   In OCaml a module of a body is another one in each application, and so the
-   first and the third are one type. In Clam the first two are. *)
+   In OCaml a module of a body is another one in each application, and so only
+   the first and the third are one type. In Clam all three are. Where the two
+   differ, it is only because of applications with the same arguments. *)
 
 open Twin
 open Choice
@@ -69,10 +70,13 @@ module Meaning = struct
     | Type_is ty -> ty
     | Module_is _ | Functor_is _ | Another_name _ -> failwith "no type"
 
-  (* [module_], as whoever made it calls it and the modules in it. *)
+  (* [module_], as whoever made it calls it. In OCaml the modules in it are others
+     too, and in Clam they are what they are in every such application. *)
   let rec called identity { members; _ } =
     let member name = function
-      | Module_is inner -> Module_is (called (inside identity name) inner)
+      | Module_is ({ identity = { clam; _ }; _ } as inner) ->
+          let { ocaml; _ } = inside identity name in
+          Module_is (called { clam; ocaml } inner)
       | (Type_is _ | Another_name _ | Functor_is _) as value -> value
     in
     { identity; members = Names.mapi member members }
@@ -293,7 +297,7 @@ let conversion random sees =
     | true, true -> Accepted
     | false, false -> Error "mismatched types"
     | true, false -> Accepted_unlike_ocaml
-    | false, true -> Error_unlike_ocaml "mismatched types"
+    | false, true -> failwith "one type in OCaml, and two in Clam"
   in
   let pairs =
     List.concat_map
@@ -308,13 +312,7 @@ let conversion random sees =
     List.filter (fun (_, _, outcome) -> outcome = expected) pairs
   in
   let ones =
-    List.map with_
-      [
-        Accepted;
-        Error "mismatched types";
-        Accepted_unlike_ocaml;
-        Error_unlike_ocaml "mismatched types";
-      ]
+    List.map with_ [ Accepted; Error "mismatched types"; Accepted_unlike_ocaml ]
     |> List.filter (function [] -> false | _ :: _ -> true)
   in
   match ones with

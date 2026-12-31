@@ -1,0 +1,9 @@
+module coll = #include "coll";
+module lib = #include "lib";
+module u = coll::sorted(lib::two::down);
+
+int main() {
+    int one = 1;
+    u::Set s = { &one };
+    return u::size(s) - 1 + lib::size(lib::get());
+}

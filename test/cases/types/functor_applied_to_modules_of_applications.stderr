@@ -1,0 +1,28 @@
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:61:62
+ 61 │  of_a::Set through_a_module_type(of_sealed::Set set) { return set; }
+    │                                                               ^^^ expected `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::ints)::down)::Set`, found `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::sealed::down)::Set`
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:63:56
+ 63 │  of_sealed::Set through_two(of_again::Set set) { return set; }
+    │                                                         ^^^ expected `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::sealed::down)::Set`, found `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::again::down)::Set`
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:65:51
+ 65 │  of_a::Set made_by_hand(of_made::Set set) { return set; }
+    │                                                    ^^^ expected `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::ints)::down)::Set`, found `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::made)::Set`
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:67:60
+ 67 │  of_a::Set for_other_arguments(of_others::Set set) { return set; }
+    │                                                             ^^^ expected `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::ints)::down)::Set`, found `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::others)::down)::Set`
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:69:63
+ 69 │  of_a::Set two_modules_of_one_body(of_twice::Set set) { return set; }
+    │                                                                ^^^ expected `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::ints)::down)::Set`, found `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::ints)::twice)::Set`
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:71:55
+ 71 │  of_a::Set a_module_in_it(of_helper::Set set) { return set; }
+    │                                                        ^^^ expected `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::map(functor_applied_to_modules_of_applications::ints)::down)::Set`, found `functor_applied_to_modules_of_applications::sorted(functor_applied_to_modules_of_applications::reversed(functor_applied_to_modules_of_applications::ints)::helper)::Set`
+error: mismatched types
+    ┌─ functor_applied_to_modules_of_applications.clm:76:61
+ 76 │  holds_a::Held the_applications(holds_b::Held held) { return held; }
+    │                                                              ^^^^ expected `functor_applied_to_modules_of_applications::holds(functor_applied_to_modules_of_applications::a)::Held`, found `functor_applied_to_modules_of_applications::holds(functor_applied_to_modules_of_applications::b)::Held`
