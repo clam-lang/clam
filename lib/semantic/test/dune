@@ -1,0 +1,8 @@
+(library
+ (name semantic_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source symbol semantic driver)
+ (preprocess
+  (pps ppx_expect)))
