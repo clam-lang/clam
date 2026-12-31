@@ -2,9 +2,10 @@
     long its lines may be, after {{:https://spec.editorconfig.org/}the spec}.
     `clam-fmt` and the language server format a file with them.
 
-    An `.editorconfig` has sections, each for the files that its glob matches
-    (`glob.mli` shows them). Before them, `root = true` says that no file in a
-    directory above counts:
+    An `.editorconfig` has sections, each for the files that its glob matches.
+    The globs are those of the [dune-glob] library, which are not what the spec
+    says: `glob.mli` shows them and where they differ. Before them, `root =
+    true` says that no file in a directory above counts:
 
     {v
     /src/.editorconfig          /src/lib/.editorconfig

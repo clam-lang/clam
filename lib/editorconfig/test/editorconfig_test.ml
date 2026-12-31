@@ -234,29 +234,19 @@ let%expect_test "a glob that ends with a slash is for no file" =
     lib/a.clm    no
     |}]
 
-let%expect_test "** goes across slashes, and **/ is any directories" =
+let%expect_test "** crosses a slash only at the start of a glob" =
+  matching "**/a.clm" [ "x/a.clm"; "x/y/a.clm"; "a.clm" ];
   matching "lib/**/*.clm"
-    [ "lib/a.clm"; "lib/x/a.clm"; "lib/x/y/a.clm"; "a.clm" ];
+    [ "lib/x/a.clm"; "lib/a.clm"; "lib/x/y/a.clm"; "lib/.x/a.clm" ];
   [%expect
     {|
-    lib/a.clm    yes
-    lib/x/a.clm  yes
-    lib/x/y/a.clm yes
-    a.clm        no
-    |}];
-  matching "lib**.clm" [ "lib.clm"; "libx/y.clm"; "x/lib.clm" ];
-  [%expect
-    {|
-    lib.clm      yes
-    libx/y.clm   yes
-    x/lib.clm    yes
-    |}];
-  matching "**/a.clm" [ "a.clm"; "x/a.clm"; "xa.clm" ];
-  [%expect
-    {|
-    a.clm        yes
     x/a.clm      yes
-    xa.clm       no
+    x/y/a.clm    yes
+    a.clm        no
+    lib/x/a.clm  yes
+    lib/a.clm    no
+    lib/x/y/a.clm no
+    lib/.x/a.clm no
     |}]
 
 let%expect_test "? is one character, not a slash" =
@@ -274,11 +264,8 @@ let%expect_test "? is one character, not a slash" =
 let%expect_test "brackets" =
   matching "[ab].clm" [ "a.clm"; "b.clm"; "c.clm" ];
   matching "[!ab].clm" [ "a.clm"; "c.clm" ];
-  matching "[a-c].clm" [ "b.clm"; "d.clm" ];
   matching "[*{]" [ "*"; "{"; "a" ];
   matching "x[!a]y" [ "x/y"; "xby" ];
-  matching "[\\]]" [ "]" ];
-  matching "[ab" [ "[ab"; "a" ];
   [%expect
     {|
     a.clm        yes
@@ -286,16 +273,11 @@ let%expect_test "brackets" =
     c.clm        no
     a.clm        no
     c.clm        yes
-    b.clm        yes
-    d.clm        no
     *            yes
     {            yes
     a            no
     x/y          no
     xby          yes
-    ]            yes
-    [ab          yes
-    a            no
     |}]
 
 let%expect_test "braces" =
@@ -303,8 +285,6 @@ let%expect_test "braces" =
   matching "{a,lib/b}.clm" [ "a.clm"; "lib/b.clm"; "x/a.clm" ];
   matching "{a,{b,c}d}" [ "a"; "bd"; "cd"; "d" ];
   matching "{,x}y" [ "y"; "xy" ];
-  matching "{a}" [ "{a}"; "a" ];
-  matching "{a,b" [ "{a,b"; "a" ];
   matching "\\{a,b\\}" [ "{a,b}"; "a" ];
   matching "{a\\,b,c}" [ "a,b"; "c"; "a" ];
   [%expect
@@ -322,10 +302,6 @@ let%expect_test "braces" =
     d            no
     y            yes
     xy           yes
-    {a}          yes
-    a            no
-    {a,b         yes
-    a            no
     {a,b}        yes
     a            no
     a,b          yes
@@ -333,52 +309,52 @@ let%expect_test "braces" =
     a            no
     |}]
 
-let%expect_test "ranges of numbers" =
-  matching "t{1..12}.clm"
-    [ "t1.clm"; "t12.clm"; "t01.clm"; "t0.clm"; "t13.clm"; "t.clm" ];
-  matching "t{-2..2}" [ "t-2"; "t0"; "t2"; "t-3"; "t-"; "t--1" ];
-  matching "{3..1}" [ "{3..1}"; "2" ];
-  matching "{1..1}" [ "1"; "2" ];
-  matching "{1..3}{1..3}" [ "13"; "31"; "14"; "1" ];
-  matching "{1..9999999999}" [ "{1..9999999999}"; "5" ];
+let%expect_test "where dune-glob differs from the EditorConfig spec" =
+  matching "*" [ ".bashrc"; "a" ];
+  matching "[a-c]" [ "b"; "-" ];
+  matching "a/x[!a]y" [ "a/x/y" ];
+  matching "{1..3}" [ "2"; "1..3" ];
+  matching "{a}" [ "{a}"; "a" ];
+  matching "a\\" [ "a\\"; "a" ];
   [%expect
     {|
-    t1.clm       yes
-    t12.clm      yes
-    t01.clm      yes
-    t0.clm       no
-    t13.clm      no
-    t.clm        no
-    t-2          yes
-    t0           yes
-    t2           yes
-    t-3          no
-    t-           no
-    t--1         no
-    {3..1}       yes
+    .bashrc      no
+    a            yes
+    b            no
+    -            yes
+    a/x/y        yes
     2            no
-    1            yes
-    2            no
-    13           yes
-    31           yes
-    14           no
-    1            no
-    {1..9999999999} yes
-    5            no
+    1..3         yes
+    {a}          no
+    a            yes
+    a\           no
+    a            yes
+    |}]
+
+let%expect_test "a glob that dune-glob rejects is for no file" =
+  matching "[ab" [ "[ab"; "a" ];
+  matching "{a,b" [ "{a,b"; "a" ];
+  matching "a]" [ "a]" ];
+  matching "a}" [ "a}" ];
+  [%expect
+    {|
+    [ab          no
+    a            no
+    {a,b         no
+    a            no
+    a]           no
+    a}           no
     |}]
 
 let%expect_test "a backslash makes a character stand for itself" =
   matching "\\*.clm" [ "*.clm"; "a.clm" ];
   matching "a\\?" [ "a?"; "ab" ];
-  matching "a\\" [ "a\\"; "a" ];
   [%expect
     {|
     *.clm        yes
     a.clm        no
     a?           yes
     ab           no
-    a\           yes
-    a            no
     |}]
 
 let%expect_test "many stars cost no more than one" =

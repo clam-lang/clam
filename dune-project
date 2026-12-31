@@ -16,6 +16,7 @@
   zarith
   otoml
   linol
+  dune-glob
   eio
   eio_main
   logs
