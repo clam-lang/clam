@@ -1,0 +1,5 @@
+error: a `constexpr` function in a module type is not supported
+    ┌─ constexpr_function_module_type.clm:2:5
+  2 │      constexpr int count(int n); // not decided
+    │      ^^^^^^^^^ 
+    = note: the language has not decided this yet

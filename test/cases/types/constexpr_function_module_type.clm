@@ -1,0 +1,3 @@
+module type Counting {
+    constexpr int count(int n); // not decided
+}

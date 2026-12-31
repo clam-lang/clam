@@ -1,0 +1,12 @@
+error: passing a pointer to a variable of the module to a `constexpr` function is not implemented yet
+    ┌─ constexpr_call_not_implemented.clm:17:12
+ 17 │  int read = reads(&counter); // not implemented: points to a variable
+    │             ^^^^^^^^^^^^^^^ 
+error: a function of C as the result of a `constexpr` function in a constant is not implemented yet
+    ┌─ constexpr_call_not_implemented.clm:18:24
+ 18 │  int(int)* c_function = absolute(); // not implemented: a function of C
+    │                         ^^^^^^^^^^ 
+error: passing a slice that is not of a string literal to a `constexpr` function in a constant is not implemented yet
+    ┌─ constexpr_call_not_implemented.clm:19:14
+ 19 │  int summed = sum({ 1, 2 }); // not implemented: a slice of an array
+    │               ^^^^^^^^^^^^^ 

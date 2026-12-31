@@ -1,0 +1,10 @@
+constexpr int count(int n) {
+    int i = 0;
+    while (i < n) {
+        i++;
+    }
+    return i;
+}
+
+int few = count(1);
+int many = count(10); // error: more than 16 steps

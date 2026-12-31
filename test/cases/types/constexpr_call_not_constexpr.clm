@@ -1,0 +1,21 @@
+module c = #include "<stdlib.h>";
+
+int plain(int n) { return n; }
+
+constexpr int marked(int n) { return n; }
+
+int variable = plain(1); // error: `plain` is not `constexpr`
+int header = c::abs(1); // error: a function of C is not `constexpr`
+constexpr int CONSTANT = plain(2);
+int[plain(3)] sized = {};
+int(int)* pointer = plain; // fine: only the address
+int fine = marked(4);
+
+int main() {
+    switch (fine) {
+        case plain(4): // error: in a `case` label too
+            return 1;
+        case marked(5): return 2;
+    }
+    return 0;
+}

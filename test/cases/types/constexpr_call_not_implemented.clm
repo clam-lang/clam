@@ -1,0 +1,19 @@
+module c = #include "<stdlib.h>";
+
+int counter = 0;
+
+constexpr int reads(int* p) { return *p; }
+
+constexpr int(int)* absolute() { return c::abs; }
+
+constexpr int sum(int[] values) {
+    int total = 0;
+    for (unsigned long i = 0; i < values.len; i++) {
+        total += values[i];
+    }
+    return total;
+}
+
+int read = reads(&counter); // not implemented: points to a variable
+int(int)* c_function = absolute(); // not implemented: a function of C
+int summed = sum({ 1, 2 }); // not implemented: a slice of an array

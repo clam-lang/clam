@@ -1,0 +1,21 @@
+error: cannot call non-`constexpr` function `plain` in a `constexpr` function
+    ┌─ constexpr_body.clm:9:12
+  9 │      return plain(n); // error: not `constexpr`
+    │             ^^^^^ not `constexpr`
+error: cannot call non-`constexpr` function `abs` in a `constexpr` function
+    ┌─ constexpr_body.clm:13:12
+ 13 │      return c::abs(n); // error: a function of C
+    │             ^^^^^^ not `constexpr`
+error: `constexpr` functions cannot refer to the variables of a module
+    ┌─ constexpr_body.clm:17:12
+ 17 │      return counter; // error: a variable of the module
+    │             ^^^^^^^ a variable of a module
+error: `constexpr` functions cannot refer to the variables of a module
+    ┌─ constexpr_body.clm:21:12
+ 21 │      return &counter; // error: a variable of the module
+    │             ^^^^^^^^ a variable of a module
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ constexpr_body.clm:39:15
+ 39 │  int through = calls_through(plain, 1);
+    │                ^^^^^^^^^^^^^^^^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time

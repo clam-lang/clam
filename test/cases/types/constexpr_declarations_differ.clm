@@ -1,0 +1,7 @@
+int first(int n);
+
+constexpr int first(int n) { // error: the first declaration is not `constexpr`
+    return n;
+}
+
+int main() { return first(0); }

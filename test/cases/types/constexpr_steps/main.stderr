@@ -1,0 +1,5 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:10:12
+ 10 │  int many = count(10); // error: more than 16 steps
+    │             ^^^^^^^^^ it takes more than 16 steps
+    = help: raise the limit with `-fconstexpr-steps=N`

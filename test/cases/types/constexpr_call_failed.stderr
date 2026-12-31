@@ -1,0 +1,48 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:4:12
+  4 │      return n + 1; // overflows for `INT_MAX`
+    │             ^^^^^ this overflows
+    ·  
+ 48 │  int overflow = next(2147483647);
+    │                 ---------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:9:12
+  9 │      return values[i]; // out of bounds for 2
+    │             ^^^^^^^^^ this is out of bounds
+    ·  
+ 49 │  int out_of_bounds = second(2);
+    │                      --------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:12:37
+ 12 │  constexpr int tenth(int n) { return 10 / n; }
+    │                                      ^^^^^^ this divides by zero
+    ·  
+ 50 │  int by_zero = tenth(0);
+    │                -------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:25:5
+ 25 │      return *dangling(); // reads `m`
+    │      ^^^^^^^^^^^^^^^^^^^ this uses a pointer to a variable that no longer exists
+    ·  
+ 51 │  int freed = reads_dangling();
+    │              ---------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:40:5
+ 40 │      return n.i; // `f` is the member that was set
+    │      ^^^^^^^^^^^ this reads a member that is not the one set
+    ·  
+ 54 │  int inactive = as_int();
+    │                 -------- in this call
+error: a constant cannot point to memory of its evaluation
+    ┌─ constexpr_call_failed.clm:52:20
+ 52 │  int* points_into = local();
+    │                     ^^^^^^^ the result points to a local of the call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:53:17
+ 53 │  int*? nowhere = empty();
+    │                  ^^^^^^^ the result is only known when the program runs
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_failed.clm:55:16
+ 55 │  int too_long = forever();
+    │                 ^^^^^^^^^ it takes more than 1048576 steps
+    = help: raise the limit with `-fconstexpr-steps=N`

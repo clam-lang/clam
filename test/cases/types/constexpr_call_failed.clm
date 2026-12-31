@@ -1,0 +1,56 @@
+type Number = union { int i; float f; };
+
+constexpr int next(int n) {
+    return n + 1; // overflows for `INT_MAX`
+}
+
+constexpr int second(int i) {
+    int[2] values = { 1, 2 };
+    return values[i]; // out of bounds for 2
+}
+
+constexpr int tenth(int n) { return 10 / n; }
+
+constexpr int* dangling() {
+    int n = 1;
+    int* p = &n;
+    {
+        int m = 2;
+        p = &m;
+    }
+    return p; // `m` no longer exists
+}
+
+constexpr int reads_dangling() {
+    return *dangling(); // reads `m`
+}
+
+constexpr int* local() {
+    int n = 1;
+    return &n; // fine in the call, but not as a constant
+}
+
+constexpr int*? empty() {
+    int[] none = {};
+    return none.ptr; // points to no object
+}
+
+constexpr int as_int() {
+    Number n = { .f = 1.0 };
+    return n.i; // `f` is the member that was set
+}
+
+constexpr int forever() {
+    while (true) {}
+    return 0;
+}
+
+int overflow = next(2147483647);
+int out_of_bounds = second(2);
+int by_zero = tenth(0);
+int freed = reads_dangling();
+int* points_into = local();
+int*? nowhere = empty();
+int inactive = as_int();
+int too_long = forever();
+int fine = next(1);

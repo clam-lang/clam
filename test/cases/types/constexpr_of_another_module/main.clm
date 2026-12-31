@@ -1,0 +1,3 @@
+module numbers = #include "numbers";
+
+int four = numbers::twice(2); // not implemented: `twice` is in another module
