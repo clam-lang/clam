@@ -1,0 +1,11 @@
+module h = #include "counter.h";
+
+module type Any { type Key; }
+
+module type Counts { int counter; }
+
+module type Made { int get(); }
+
+module make(e : Any) : Made;
+module takes(given : Counts) : Made;
+h::point origin();

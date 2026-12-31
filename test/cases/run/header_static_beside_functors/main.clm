@@ -1,0 +1,27 @@
+module lib = #include "lib";
+module h = #include "counter.h";
+module stdio = #include "<stdio.h>";
+
+module ints {
+    type Key = int;
+}
+
+module mine(given : lib::Counts) {
+    int get() { return 3; }
+}
+
+module made = lib::make(ints);
+
+int main() {
+    h::point p = lib::origin();
+    lib::h::point q = p;
+    stdio::printf(
+        c"%d %d %d %d %d\n",
+        made::get(),
+        q.x,
+        h::counter,
+        lib::h::next(),
+        h::next()
+    );
+    return 0;
+}

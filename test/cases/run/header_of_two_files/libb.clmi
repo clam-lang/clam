@@ -1,0 +1,6 @@
+module stdio = #include "<stdio.h>";
+module shapes = #include "point.h";
+
+module type Outer { module inner = shapes; }
+
+void hello_b();

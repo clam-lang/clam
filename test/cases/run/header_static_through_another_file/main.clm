@@ -1,0 +1,36 @@
+// `main` has a `counter` of its own, and uses all of the header of `lib` that is the
+// same in each C file.
+module c = #include "<stdio.h>";
+module h = #include "counter.h";
+module lib = #include "lib";
+
+module type Counts { int counter; }
+
+module type Any { type Key; }
+
+module ints {
+    type Key = int;
+}
+
+module own : Counts = h;
+
+module holds(elem : Any) {
+    module inner = h;
+}
+
+module made = holds(ints);
+
+int main() {
+    lib::add();
+    lib::add();
+    c::printf(c"%d %d %d\n", lib::count(), lib::next(), h::counter);
+    h::next();
+    own::counter += 10;
+    c::printf(c"%d %d %d\n", lib::count(), h::counter, made::inner::counter);
+    lib::h::point point = { lib::h::twice(lib::h::TEN) };
+    lib::h::color color = lib::h::BLUE;
+    c::printf(c"%d %d\n", point.x, (int)(color == h::BLUE));
+    c::printf(c"%d %d\n", lib::h::limit, lib::limits::limit);
+    c::printf(c"%d %d\n", (int)(lib::h::size == 4), (int)(lib::h::SIZE == 4));
+    return 0;
+}

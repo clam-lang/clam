@@ -30,12 +30,6 @@ module e = in_body(ints);
 module f = bump(lib::u::inner);
 
 int main() {
-    c::printf(
-        c"%d %d %d %d\n",
-        a::up(),
-        f::up(),
-        lib::s::counter,
-        lib::u::inner::counter
-    );
+    c::printf(c"%d %d %d\n", a::up(), f::up(), lib::u::inner::counter);
     return 0;
 }

@@ -1,0 +1,30 @@
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:22:12
+ 22 │      return lib::h::counter
+    │             ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:23:11
+ 23 │          + theirs::counter
+    │            ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:24:11
+ 24 │          + theirs_again::counter
+    │            ^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:25:11
+ 25 │          + sealed_theirs::counter
+    │            ^^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:26:11
+ 26 │          + sealed_theirs_again::counter;
+    │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`

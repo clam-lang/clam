@@ -1,0 +1,37 @@
+module lib = #include "lib";
+module h = #include "counter.h";
+
+module theirs = lib::h;
+module mine = h;
+module mine_again = mine;
+module theirs_again = theirs;
+module sealed_theirs : lib::Counts = lib::h;
+module sealed_mine : lib::Counts = h;
+module sealed_mine_again : lib::Counts = mine_again;
+module sealed_theirs_again : lib::Counts = theirs_again;
+
+int right() {
+    return h::counter
+        + mine::counter
+        + mine_again::counter
+        + sealed_mine::counter
+        + sealed_mine_again::counter;
+}
+
+int wrong() {
+    return lib::h::counter
+        + theirs::counter
+        + theirs_again::counter
+        + sealed_theirs::counter
+        + sealed_theirs_again::counter;
+}
+
+int right_again() {
+    return sealed_mine_again::counter
+        + sealed_mine::counter
+        + mine_again::counter
+        + mine::counter
+        + h::counter;
+}
+
+int main() { return 0; }

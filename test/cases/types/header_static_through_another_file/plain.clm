@@ -1,0 +1,18 @@
+// It has no interface, so its users see all of this.
+module h = #include "counter.h";
+
+module type Counts { int counter; }
+
+module type Any { type Key; }
+
+module again = h;
+module own : Counts = h;
+
+module in_braces {
+    module inner = h;
+}
+
+module holds(elem : Any) {
+    module inner = h;
+    module sealed : Counts = h;
+}

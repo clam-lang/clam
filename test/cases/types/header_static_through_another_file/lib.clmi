@@ -1,0 +1,10 @@
+module h = #include "counter.h";
+
+module type Counts { int counter; }
+
+module type Any { type Key; }
+
+module again = h;
+module own : Counts = h;
+
+module holds(elem : Any) : { module inner : Counts; };

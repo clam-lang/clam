@@ -2193,7 +2193,7 @@ let check_functor (types : types) all_known ~incomplete
 (* Each function and variable that the module type of one of [pairs] names, if the
    module has something for it that each C file has its own of. [real_values] says
    what the variable of a module like `module s : Counts = h;` is. *)
-let statics_of_headers types (known : Matching.known) real_values pairs =
+let statics_of_headers types (known : Matching.known) real_values pairs ~user =
   let is_mismatched declared given =
     Given_names.mem { declared; given } types.mismatched
   in
@@ -2205,10 +2205,13 @@ let statics_of_headers types (known : Matching.known) real_values pairs =
             Modules.symbol_in other symbol
             |> Option.and_then (fun given ->
                 if is_mismatched symbol given then None
-                else known.found.value (Real_values.real real_values given))
-            |> Option.and_then Value.static
-            |> Option.map (fun static : Static_of_header.t ->
-                { path; name = Symbol.name symbol; static })
+                else
+                  let real = Real_values.real real_values given in
+                  known.found.value real
+                  |> Option.and_then Value.static
+                  |> Option.and_then
+                       (Static_of_header.other_copy user ~path
+                          ~name:(Symbol.name symbol) real))
         | Type | Constant -> None)
   in
   List.concat_map in_pair pairs
@@ -2218,7 +2221,7 @@ let statics_of_headers types (known : Matching.known) real_values pairs =
 let check_static_arguments (types : types) known real_values
     ({ arguments; _ } as application : Modules.application) =
   let check at pairs =
-    statics_of_headers types known real_values pairs
+    statics_of_headers types known real_values pairs ~user:Functors
     |> List.iter (fun variable ->
         Static_of_header.in_argument variable at
         |> Diagnostics.report types.diagnostics)
@@ -2249,6 +2252,7 @@ let check_static_definitions (types : types) known real_values decls ~defined
     ~defined_functors =
   let check in_definition at pairs =
     statics_of_headers types known real_values pairs
+      ~user:Files_that_include_this_one
     |> List.iter (fun ({ path; _ } as static : Static_of_header.t) ->
         let { Type_places.at; path } = Type_places.in_braces decls ~at ~path in
         in_definition { static with path } at

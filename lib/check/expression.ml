@@ -137,15 +137,22 @@ let kind_of (st : State.t) symbol =
       Some Type_name
   | None, None, None -> None
 
-(* [symbol] can be of a module like `own` after `module own : Counts = h;`. *)
-let report_static_in_functor (st : State.t) e symbol =
-  if State.is_in_functor st then
-    Symbols.find_opt (st.real_value symbol) st.interface.values
-    |> Option.and_then Interface.static
-    |> Option.iter (fun static ->
-        report_expr st e
-          (Interface.Static_of_header.in_body
-             { path = []; name = Symbol.name symbol; static }))
+(* Reports a use of something `static` of a C header that is in another C file
+   than this code. [symbol] can be of a module like `own` after `module own :
+   Counts = h;`. *)
+let report_other_copy (st : State.t) e symbol =
+  let user, error =
+    if State.is_in_functor st then
+      (Interface.Static_of_header.Functors, Interface.Static_of_header.in_body)
+    else (File st.module_id, Interface.Static_of_header.through_another_file)
+  in
+  let real = st.real_value symbol in
+  Symbols.find_opt real st.interface.values
+  |> Option.and_then Interface.static
+  |> Option.and_then
+       (Interface.Static_of_header.other_copy user ~path:[]
+          ~name:(Symbol.name symbol) real)
+  |> Option.iter (fun other -> report_expr st e (error other))
 
 let without_parens = Uses.without_parens
 
@@ -989,7 +996,7 @@ and locate_as_read st e =
 and locate_name st e =
   let constant kind ty = Value (typed (expr_span e) kind ty) in
   let found = named st e in
-  Option.iter (fun (symbol, _) -> report_static_in_functor st e symbol) found;
+  Option.iter (fun (symbol, _) -> report_other_copy st e symbol) found;
   match found with
   | None -> Value (invalid (expr_span e))
   | Some (symbol, Local_or_global { ty; _ }) when Flow.is_unset st.flow symbol
@@ -1234,7 +1241,7 @@ and target st e =
   let found =
     match named st e with
     | Some (symbol, Local_or_global slot) ->
-        report_static_in_functor st e symbol;
+        report_other_copy st e symbol;
         Some (Typed.Variable symbol, slot)
     | Some (_, Function_name _) ->
         report_expr st e Errors.not_a_variable;

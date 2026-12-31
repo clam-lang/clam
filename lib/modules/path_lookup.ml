@@ -46,7 +46,7 @@ and through module_name span ~last next rest ~missing = function
   | Some (Not_implemented what) -> Error (Diagnostic.not_implemented span what)
   | None -> Error missing
 
-let in_opened find ~same (token : Token.t) name used =
+let in_opened find ~same ~either (token : Token.t) name used =
   let candidates =
     used.opened
     |> List.filter_map (fun { path; source } ->
@@ -59,27 +59,35 @@ let in_opened find ~same (token : Token.t) name used =
   | [] -> None
   | (path, entry) :: rest -> (
       match List.find_opt (fun (_, other) -> not (same entry other)) rest with
-      | None -> Some (Ok entry)
+      | None ->
+          let either entry (_, other) = either entry other in
+          Some (Ok (List.fold ~init:entry either rest))
       | Some (other, _) -> Some (Error (ambiguous name token.span path other)))
 
 (* A name that a `using` gives hides those of a whole module. *)
-let used_entry named find ~same token name used =
+let used_entry named find ~same ~either token name used =
   match Names.find_opt name (named used) with
   | Some { entry; _ } -> Some (Ok entry)
-  | None -> in_opened find ~same token name used
+  | None -> in_opened find ~same ~either token name used
 
-let used_entity token =
-  used_entry (fun used -> used.named_entities) find ~same:same_entity token
+let used_entity module_id token =
+  used_entry
+    (fun used -> used.named_entities)
+    find ~same:same_entity
+    ~either:(entity_of_another_file module_id)
+    token
 
-let used_module token =
+let used_module module_id token =
   used_entry
     (fun used -> used.named_modules)
-    find_module ~same:same_module token
+    find_module ~same:same_module
+    ~either:(module_of_another_file module_id)
+    token
 
 let used_module_type token =
   used_entry
     (fun used -> used.named_module_types)
-    find_module_type ~same:same_module_type token
+    find_module_type ~same:same_module_type ~either:Fun.const token
 
 let rec opened { used; around; _ } =
   used.opened @ Option.fold ~none:[] ~some:opened around
@@ -125,7 +133,8 @@ let known_at_top token module_ ~otherwise = function
   | None -> missing module_ otherwise
 
 let module_at_top module_ (token : Token.t) name =
-  at_top module_ ~own:(find_module name) ~in_used:(used_module token name)
+  at_top module_ ~own:(find_module name)
+    ~in_used:(used_module module_.id token name)
   |> known_at_top token module_ ~otherwise:(no_module name token.span)
 
 let module_type_at_top module_ (token : Token.t) name =
@@ -135,7 +144,7 @@ let module_type_at_top module_ (token : Token.t) name =
 
 let entity_at_top module_ (token : Token.t) name =
   let found =
-    at_top module_ ~own:(find name) ~in_used:(used_entity token name)
+    at_top module_ ~own:(find name) ~in_used:(used_entity module_.id token name)
   in
   match (found, Prelude.find name) with
   | Some (Ok entry), _ -> of_entry token entry

@@ -1,0 +1,4 @@
+module h = #include "limit.h";
+
+int limit();
+int size();

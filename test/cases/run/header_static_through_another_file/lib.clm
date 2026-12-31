@@ -1,0 +1,5 @@
+void add() { h::counter += 1; }
+
+int count() { return h::counter; }
+
+int next() { return h::next(); }

@@ -1,0 +1,32 @@
+// A header is one module, also if several files include it.
+module liba = #include "liba";
+module libb = #include "libb";
+
+using module liba;
+using module libb;
+
+module type Points { type point = struct { int x; }; }
+
+module pairs(given : Points) {
+    type Pair = struct { given::point a; given::point b; };
+}
+
+module of_a = pairs(liba::shapes);
+module of_b = pairs(libb::shapes);
+
+module has_inner {
+    module inner = libb::shapes;
+}
+module outer : liba::Outer = has_inner;
+
+int main() {
+    hello_a();
+    hello_b();
+    stdio::puts(c"main");
+    of_a::Pair pair = { { 1 }, { 2 } };
+    of_b::Pair same = pair;
+    outer::inner::point point = same.b;
+    shapes::point again = point;
+    stdio::printf(c"%d %d\n", same.a.x, again.x);
+    return 0;
+}

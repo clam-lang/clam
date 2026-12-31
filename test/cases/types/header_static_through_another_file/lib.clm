@@ -1,0 +1,5 @@
+module holds(elem : Any) {
+    module inner {
+        int counter = 0;
+    }
+}

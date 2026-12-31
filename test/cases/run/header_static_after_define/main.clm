@@ -1,0 +1,16 @@
+module pre = #include "pre.h";
+module h = #include "limit.h";
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    h::pair mine = { 1 };
+    stdio::printf(
+        c"%d %d %d %d\n",
+        h::limit,
+        lib::h::limit,
+        lib::limit(),
+        h::counter
+    );
+    return 0;
+}
