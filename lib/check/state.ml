@@ -81,7 +81,7 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         elaborate =
           Elaborate.create target module_id In_function ~diagnostics
             ~structs:interface.structs ~enums:interface.enums
-            ~constant:(fun use e -> constant (Lazy.force st) use e)
+            ~constant:(fun purpose e -> constant (Lazy.force st) purpose e)
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path)
             ~declare:(fun enumerator ->

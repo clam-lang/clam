@@ -57,7 +57,7 @@
 type t
 
 (** What a constant expression in a type is for, which messages say. *)
-type use =
+type constant_purpose =
   | Length  (** `4` in `int[4]` *)
   | Index
       (** `2` in [int[*] a = { [2] = 7, [0] = 5, 6 };], a designator that gives
@@ -71,8 +71,8 @@ type evaluated = {
   diagnostics : Source.Diagnostic.t list;
 }
 
-type constant = use -> Ast.expr -> evaluated
-(** A function that evaluates a constant expression. [constant use e] is the
+type constant = constant_purpose -> Ast.expr -> evaluated
+(** A function that evaluates a constant expression. [constant purpose e] is the
     value of [e], and what there is to report about it. It knows the names that
     are in scope where [e] is written: for the second value of
 
