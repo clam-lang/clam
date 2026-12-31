@@ -371,7 +371,8 @@ Attribute syntax is C23's (6.7.13). One attribute is added: `[[export("name")]]`
 
 Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` functions added as in C++. Nothing else is evaluated at compile time.
 
-- `constexpr` may be a specifier of a function declaration. It is part of the function's type for a declaration in an interface or a module type, which must have it when the definition has it.
+- `constexpr` may be a specifier of a function declaration.
+- A `constexpr` function that a `.clmi` declares is defined there, with its body, and the `.clm` inherits it as it inherits a type that the `.clmi` defines. A declaration without a body there is an error. This is the only function with a body in a `.clmi`.
 - A call of a `constexpr` function whose arguments are constant expressions is a constant expression. It is evaluated at compile time where a constant expression is required, and is an ordinary call elsewhere. A call of a function that is not `constexpr` is never a constant expression: ``cannot call non-`constexpr` function `f` in a constant expression``.
 - The body of a `constexpr` function can call only `constexpr` functions: ``cannot call non-`constexpr` function `f` in a `constexpr` function``.
 - In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
@@ -1207,7 +1208,7 @@ Generics:
 Constant expressions:
 
 - What the body of a `constexpr` function can do besides calling `constexpr` functions: pointers, the variables of a module, and allocation.
-- Where the body of a `constexpr` function of another module comes from, when a call of it is evaluated at compile time.
+- A `constexpr` function in a module type other than that of a `.clmi`.
 
 C interoperation:
 
