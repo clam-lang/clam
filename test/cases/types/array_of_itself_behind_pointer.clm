@@ -1,0 +1,12 @@
+type Node = struct { int n; Node[3]* next; };
+type First = struct { Second[2]* seconds; };
+type Second = struct { First first; };
+type Call = struct { int(Call[2]*)* f; };
+type Slices = struct { Slices[][2]* more; };
+type Either = union { int n; Either[1]* one; };
+
+// These have an end, and C can declare them.
+type Tree = struct { Tree[] children; Tree*[2] sides; int(Tree)* f; };
+type Row = struct { int[3]* cells; Tree[2]* trees; };
+
+int main() { return 0; }

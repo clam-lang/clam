@@ -7,7 +7,7 @@ static const char* clam_file = "restrict.clm";
 struct clam_array2_to_int;
 struct clam_array2_to_int { int* clam_0[2]; };
 extern void clam_restrict_add(unsigned long, int*, const int*);
-extern int clam_restrict_first(int**, struct clam_array2_to_int);
+extern int clam_restrict_first(int* restrict*, struct clam_array2_to_int);
 
 void clam_restrict_add(unsigned long clam_0_n, int* restrict clam_1_into, const int* restrict clam_2_from)
 {
@@ -34,8 +34,9 @@ void clam_restrict_add(unsigned long clam_0_n, int* restrict clam_1_into, const 
     clam_end_6:;
 }
 
-int clam_restrict_first(int** clam_9_at, struct clam_array2_to_int clam_10_both)
+int clam_restrict_first(int* restrict* clam_9_at_given, struct clam_array2_to_int clam_10_both)
 {
+    int** clam_9_at = ((int**)clam_9_at_given);
     int* clam_11_p;
     clam_11_p = (*clam_9_at);
     unsigned long clam_12_tmp = clam_index_signed(0, 2UL, clam_file, 7, 22);

@@ -9,108 +9,103 @@ let defined_by line =
       Some (kind ^ " " ^ name)
   | _ -> None
 
-(* `void* clam_param_0` without its name, and without the qualifiers that are
-   about the parameter itself, which C ignores in the type of a function:
+let is_in_word = function
+  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true
+  | _ -> false
 
-     void* restrict clam_param_0     void*
+(* `int ( *clam_f)(int* )` is `int`, `(`, `*`, `clam_f`, `)`, `(`, `int`, `*` and
+   `)`. *)
+let tokens line =
+  let add (tokens, word) c =
+    let ended = if word = "" then tokens else word :: tokens in
+    if is_in_word c then (tokens, word ^ String.make 1 c)
+    else if c = ' ' then (ended, "")
+    else (String.make 1 c :: ended, "")
+  in
+  let tokens, last = String.fold_left add ([], "") line in
+  List.rev (if last = "" then tokens else last :: tokens)
+
+let is_qualifier = function
+  | "const" | "volatile" | "restrict" -> true
+  | _ -> false
+
+(* [before], the tokens before the name of a parameter with the last one first,
+   without the qualifiers of the parameter itself. C ignores those in the type of
+   a function:
+
      int* const clam_1_p             int*
+     int ( * const clam_1_f)(int)    int ( * )(int)
      const int clam_1_n              int *)
-let without_name param =
-  let without_last_word =
-    match String.rindex_opt param ' ' with
-    | Some space -> String.take space param
-    | None -> param
+let without_own_qualifiers before =
+  let rec of_base = function
+    | (("," | "(") :: _ | []) as rest -> rest
+    | token :: rest when is_qualifier token -> of_base rest
+    | token :: rest -> token :: of_base rest
   in
-  match String.rindex_opt param '*' with
-  | Some last -> String.take (last + 1) param
-  | None ->
-      String.split_on_char ' ' without_last_word
-      |> List.filter (fun word -> word <> "const" && word <> "volatile")
-      |> String.concat " "
+  match List.drop_while is_qualifier before with
+  | "*" :: _ as pointer -> pointer
+  | base -> of_base base
 
-let without_names params =
-  String.split_on_char ',' params
-  |> List.map (fun param -> without_name (String.trim param))
-  |> String.concat ", "
-
-(* The name of the function that [line] declares or defines, and its type:
-
-     extern int clam_lib_seen(void* );         clam_lib_seen, int(void* )
-     int clam_lib_seen(void* clam_param_0)     the same
-
-   A definition ends with its parameters, and the `{` is on the next line. *)
-let function_of line =
-  let in_parentheses ~after ~ending =
-    match String.index_opt line '(' with
-    | Some opening when String.ends_with line ~suffix:ending ->
-        let before = String.slice ~start:after ~stop:opening line in
-        let params =
-          String.slice ~start:(opening + 1)
-            ~stop:(String.length line - String.length ending)
-            line
-        in
-        Option.map
-          (fun space ->
-            (String.drop (space + 1) before, String.take space before, params))
-          (String.rindex_opt before ' ')
-    | Some _ | None -> None
+let without_names_of_params tokens =
+  let is_param token =
+    String.starts_with token ~prefix:"clam_"
+    && String.length token > 5
+    && match token.[5] with '0' .. '9' -> true | _ -> false
   in
+  List.fold ~init:[]
+    (fun before token ->
+      if is_param token then without_own_qualifiers before else token :: before)
+    tokens
+  |> List.rev
+
+(* The function or the variable that has the declaration: the first name of the
+   compiler's that is not the tag of a struct. *)
+let rec declared_name = function
+  | ("struct" | "union") :: _ :: rest -> declared_name rest
+  | token :: _ when String.starts_with token ~prefix:"clam_" -> Some token
+  | _ :: rest -> declared_name rest
+  | [] -> None
+
+(* The declaration in [line], if it is one of a function or a variable:
+
+     extern int clam_lib_seen(int* );          int clam_lib_seen(int* )
+     int clam_lib_seen(int* clam_0_n)          the same
+     int* clam_lib_kept = (&clam_lib_n);       int* clam_lib_kept
+
+   A definition of a function ends with its parameters, and the `{` is on the next
+   line. *)
+let declaration_in line =
   let extern = "extern " in
-  let typed name result params =
-    Some (name, Format.asprintf "%s %s(%s)" result name params)
-  in
   if String.starts_with line ~prefix:extern then
-    match in_parentheses ~after:(String.length extern) ~ending:");" with
-    | Some (name, result, params) -> typed name result params
-    | None -> None
+    if String.ends_with line ~suffix:");" && String.contains line '"' then None
+    else
+      Some
+        (String.slice ~start:(String.length extern)
+           ~stop:(String.length line - 1)
+           line)
   else if
-    String.starts_with line ~prefix:" " || String.starts_with line ~prefix:"#"
+    List.exists
+      (fun prefix -> String.starts_with line ~prefix)
+      [ " "; "#"; "static"; "//" ]
   then None
   else
-    match in_parentheses ~after:0 ~ending:")" with
-    | Some (name, result, "") -> typed name result ""
-    | Some (name, result, params) -> typed name result (without_names params)
+    match String.index_opt line '=' with
+    | Some equals -> Some (String.take equals line)
+    | None when String.ends_with line ~suffix:")" -> Some line
     | None -> None
 
-(* The name of the variable that [line] declares or defines, and its type:
-
-     extern int* clam_lib_kept;                clam_lib_kept, int*
-     int* clam_lib_kept = (&clam_lib_n);       the same *)
-let variable_of line =
-  let extern = "extern " in
-  let declared =
-    if String.starts_with line ~prefix:extern then
-      Some (String.drop (String.length extern) line)
-    else if
-      String.starts_with line ~prefix:" "
-      || String.starts_with line ~prefix:"static"
-    then None
-    else
-      Option.map
-        (fun equals -> String.take (equals - 1) line ^ ";")
-        (String.index_opt line '=')
-  in
-  match declared with
-  | Some declared when String.ends_with declared ~suffix:";" ->
-      String.rindex_opt declared ' '
-      |> Option.map (fun space ->
-          let name =
-            String.slice ~start:(space + 1)
-              ~stop:(String.length declared - 1)
-              declared
-          in
-          (name, Format.asprintf "%s %s" (String.take space declared) name))
-  | Some _ | None -> None
+let function_or_variable_of line =
+  Option.bind (declaration_in line) (fun declaration ->
+      let tokens = without_names_of_params (tokens declaration) in
+      declared_name tokens
+      |> Option.map (fun name -> (name, String.concat " " tokens)))
 
 (* What [line] says of a struct, a function or a variable: its name, and what is
    compared. *)
 let said_by line =
   match defined_by line with
   | Some name -> Some (name, line)
-  | None -> (
-      match function_of line with
-      | Some _ as function_ -> function_
-      | None -> variable_of line)
+  | None -> function_or_variable_of line
 
 let add_line known line =
   match said_by line with

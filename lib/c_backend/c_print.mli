@@ -16,6 +16,11 @@ val pp_commas :
 
 val pp_ty : Format.formatter -> C_ast.ty -> unit
 
+val pp_declaration : Format.formatter -> C_ast.ty * string -> unit
+(** [pp_declaration ppf (ty, name)] declares [name] as a [ty], without a `;`.
+    The name of a pointer to a function is in the middle of its type: `int (
+    *clam_0_f)(int)`. *)
+
 val pp_expr : Format.formatter -> C_ast.expr -> unit
 (** [pp_expr ppf expr] writes [expr]. A number has the suffix of its type: `5L`
     for a `long`. *)

@@ -214,6 +214,17 @@ let contains_itself span =
     ~notes:[ Help "use a pointer, `T*` or `T*?`, to break the cycle" ]
     "recursive type has infinite size"
 
+let array_of_itself span =
+  Diagnostic.error span ~label:"recursive through an array"
+    ~notes:
+      [
+        Note
+          "as in C, an array needs the size of its elements, also behind a \
+           pointer";
+        Help "use a pointer to an element or a slice, `T*` or `T[]`";
+      ]
+    "the elements of an array need the type that is being defined"
+
 let function_as_value ty span =
   Diagnostic.error span ~label:"not a pointer"
     ~notes:
@@ -1123,14 +1134,23 @@ let report_repeated t members =
    name to report, here `next`. The members of what stands for it are looked for,
    so it has to be a struct or a union:
 
-     type Node = struct { struct { Node next; }; }; *)
+     type Node = struct { struct { Node next; }; };
+
+   A pointer to an array of it, as in
+
+     type Node = struct { Node[3]* next; };
+
+   has an end, but C can't declare it: `struct Node ( *next)[3];` needs the size of
+   a `Node`. *)
 let without_itself t id { member; span; name_span = _ } : Ty.member =
-  if
-    Option.is_some member.name
-    && Ty.holds_by_value t.store.structs id member.slot.ty
-  then (
-    report t (contains_itself span);
-    { member with slot = Ty.mutable_ Error })
+  let without message =
+    report t (message span);
+    { member with slot = Ty.mutable_ Error }
+  in
+  let { slot = { ty; _ }; name; _ } : Ty.member = member in
+  if Option.is_none name then member
+  else if Ty.holds_by_value t.store.structs id ty then without contains_itself
+  else if Ty.needs_first t.store.structs id ty then without array_of_itself
   else member
 
 let set_body t id body =

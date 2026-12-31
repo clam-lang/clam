@@ -105,13 +105,13 @@ let kind_text tags id =
   | Union -> "union"
   | Enum_union -> "enum_union"
 
-let pp_local ppf ({ index; kind; _ } : local) =
+let local_name ({ index; kind; _ } : local) =
   let name =
     match kind with
     | Variable (Some name) -> name
     | Variable None | Temporary -> "tmp"
   in
-  Format.fprintf ppf "clam_%d_%s" index name
+  String.concat "_" [ "clam"; string_of_int index; name ]
 
 let pp_label ppf (Label index) = Format.fprintf ppf "clam_end_%d" index
 let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "clam_%d" index
@@ -180,23 +180,32 @@ let c_adt tags id : C_ast.ty =
   let name = Format.asprintf "clam_%a" (pp_adt_name tags) id in
   match kind with Struct | Enum_union -> Struct name | Union -> Union name
 
-(* What every pointer to a function is, in `clam.h`. *)
-let c_function : C_ast.ty = Typedef "clam_function"
-
-(* `restrict` is only on a parameter. It is a promise about the block that a
-   variable is in, and a block here can have more in it than in the source. It is
-   always allowed to leave it out. *)
 let qualified access ty : C_ast.ty =
   Qualified ({ access; aliasing = May_alias }, ty)
 
-let rec c_ty tags : ty -> C_ast.ty = function
+(* Where a type is. A `restrict` behind a pointer is a part of a function's type,
+   and a call through another type is undefined, so it is written there:
+   `int ( *f)(int* restrict* p)`.
+
+   It is left out of the type of a variable. It is a promise about the block that
+   the variable is in, and a block here can have more in it than in the source. *)
+type written_in = Function_type | Object
+
+(* The type of a value. An array is a struct, so that C can copy it. *)
+let rec c_type written_in tags : ty -> C_ast.ty = function
   | Integer ty -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
   | Void -> Struct "clam_void"
+  | Pointer { pointee = Void; access; _ } -> Pointer (qualified access Void)
   | Pointer { pointee; access; _ } ->
-      Pointer (qualified access (c_result tags pointee))
-  | Function_pointer _ -> c_function
+      let qualifiers : Qualifier.qualifiers =
+        match written_in with
+        | Function_type -> Core_type.qualifiers { ty = pointee; access }
+        | Object -> { access; aliasing = May_alias }
+      in
+      Pointer (Qualified (qualifiers, c_place written_in tags pointee))
+  | Function_pointer signature -> Pointer (c_function tags signature)
   | Adt id -> c_adt tags id
   | Abstract symbol -> no_abstract_type symbol
   | (Array _ | Slice _) as ty ->
@@ -204,18 +213,36 @@ let rec c_ty tags : ty -> C_ast.ty = function
         (Format.asprintf "clam_%a" (pp_tag tags)
            (Core_type.drop_outer_restrict ty))
 
-(* What a function gives, or a pointer points to. Only there is `void` a type of
-   C, and elsewhere it is the empty struct `clam_void`. *)
+(* The type of what a pointer points to, or an element. An array is one of C there,
+   so an `int[3]* p` is an `int ( *p)[3]`, as in a header. *)
+and c_place written_in tags : ty -> C_ast.ty = function
+  | Array { element; length } -> Array (c_place written_in tags element, length)
+  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+    | Adt _ | Abstract _ | Slice _ ) as ty ->
+      c_type written_in tags ty
+
+(* Only what a function gives is C's `void`. Elsewhere it is an empty struct. *)
 and c_result tags : ty -> C_ast.ty = function
   | Void -> Void
   | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
-      c_ty tags ty
+      c_type Function_type tags ty
 
+and c_function tags { params; result; is_variadic } : C_ast.ty =
+  Function
+    {
+      result = c_result tags result;
+      params = Iarray.to_list params |> List.map (c_type Function_type tags);
+      is_variadic;
+    }
+
+let c_ty = c_type Object
 let c_slot tags ({ ty; access } : slot) = qualified access (c_ty tags ty)
+
+let c_place_slot tags ({ ty; access } : slot) =
+  qualified access (c_place Object tags ty)
+
 let pp_ty tags ppf ty = C_print.pp_ty ppf (c_ty tags ty)
-let pp_slot tags ppf slot = C_print.pp_ty ppf (c_slot tags slot)
-let pp_result tags ppf result = C_print.pp_ty ppf (c_result tags result)
 
 (* Short names for what is built most. *)
 
@@ -223,6 +250,11 @@ let address e : C_ast.expr = Unary (Address, e)
 let deref e : C_ast.expr = Unary (Deref, e)
 let cast ty e : C_ast.expr = Cast (ty, e)
 let call name args : C_ast.expr = Call (Name name, args)
+
+(* A pointer to a function of any type, which is never called as this one. A cast
+   between two types of functions goes through it, as compilers warn of one that
+   does not. *)
+let any_function e = cast (Typedef "clam_function") e
 let int value : C_ast.expr = Integer_literal (Integer.int, Z.of_int value)
 let init_item init : C_ast.init_item = { designator = None; init }
 let value e = init_item (C_ast.Value e)
@@ -235,7 +267,7 @@ let designated member init : C_ast.init_item =
 
 (* Values
 
-   An array or a pointer has another type here than in the header, so a variable
+   A pointer to a struct has another type here than in the header, so a variable
    is seen as one of the type it has here: its address is cast to a pointer to
    that type, which is then followed. *)
 let global tags import : C_ast.expr =
@@ -244,7 +276,9 @@ let global tags import : C_ast.expr =
   | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
   | Header_function { name; _ } | Header_macro name -> Header_name name
   | Header_variable { name; slot } ->
-      Header_name name |> address |> cast (Pointer (c_slot tags slot)) |> deref
+      Header_name name |> address
+      |> cast (Pointer (c_place_slot tags slot))
+      |> deref
 
 let pp_global tags ppf import = C_print.pp_expr ppf (global tags import)
 let function_ tags f signature = global tags (Import_function (f, signature))
@@ -282,8 +316,7 @@ let constant tags : constant -> C_ast.expr = function
   | Integer_value { ty; value } -> Integer_literal (ty, value)
   | Floating_value { ty; value } -> Floating_literal (ty, value)
   | Null _ -> cast (Pointer Void) (int 0)
-  | Function { global = f; signature } ->
-      cast c_function (function_ tags f signature)
+  | Function { global = f; signature } -> address (function_ tags f signature)
   | Text { element; units } -> text element units
   | Zero ty -> Compound (c_ty tags ty, [])
   | Align_of ty -> Alignof (c_ty tags ty)
@@ -378,11 +411,7 @@ let typed_pointer tags ty e =
   | Abstract _ | Array _ | Slice _ ->
       e
 
-let local at : C_ast.expr = Name (Format.asprintf "%a" pp_local at)
-
-let root tags = function
-  | Local at -> local at
-  | Global { global; slot } -> variable tags global slot
+let local at : C_ast.expr = Name (local_name at)
 
 let index : index -> C_ast.expr = function
   | Index_local at -> local at
@@ -393,6 +422,12 @@ let index : index -> C_ast.expr = function
    C could not say that a `const` is lost by mistake. *)
 let is_implicit ~from ~into =
   match (from, into) with
+  | Function_pointer _, Function_pointer _ -> from = into
+  (* Until C23, a pointer to an `int[2]` was not converted to one to a
+     `const int[2]`, and compilers can still warn. *)
+  | Pointer { pointee = Array _; access; _ }, Pointer into
+    when into.pointee <> Void && access <> into.access ->
+      false
   | Pointer from, Pointer into ->
       (into.pointee = Void
       || Core_type.drop_outer_restrict into.pointee
@@ -403,13 +438,34 @@ let is_implicit ~from ~into =
       _ ) ->
       false
 
-(* The step from [e], which has the type [ty]. *)
-let projection tags ty e : projection -> C_ast.expr = function
-  | Deref -> deref (typed_pointer tags ty e)
-  | Member { member = m; _ } -> member e m
-  | Tag _ -> Member (e, "clam_tag")
-  | Element at -> Index (Member (e, "clam_0"), index at)
-  | Deref_element at -> Index (e, index at)
+let convert tags e ~from ~into =
+  match (from, into) with
+  | Function_pointer _, Function_pointer _ ->
+      cast (c_ty tags into) (any_function e)
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Adt _ | Abstract _ | Array _ | Slice _ ),
+      _ ) ->
+      cast (c_ty tags into) e
+
+(* C can copy a struct and not an array, so an array of the program is a struct
+   with an array in it. A pointer to one points to the array itself, as C's do:
+
+   {v
+   int[3] xs;             struct clam_array3_int clam_0_xs;
+   int[3]* p = &xs;       int ( *clam_1_p)[3] = &clam_0_xs.clam_0;
+   v}
+
+   So what is read through a pointer is an array of C's, and so is an element of
+   another array, as an `int[2][3]` has an `int clam_0[2][3]` in it. *)
+type form =
+  | As_value  (** C can assign it. An array is in its struct. *)
+  | C_array
+
+let form_behind_pointer : ty -> form = function
+  | Array _ -> C_array
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+  | Adt _ | Abstract _ | Slice _ ->
+      As_value
 
 (* A place so far, as the projections are followed one after another. For the text
    of Core `a.ptr[%2]`, where `a` is an `int[]`:
@@ -422,28 +478,81 @@ let projection tags ty e : projection -> C_ast.expr = function
 
    The type is needed for the next step: a `void*` is cast before it is
    followed. *)
-type typed_place = { slot : slot; e : C_ast.expr }
+type typed_place = { slot : slot; e : C_ast.expr; form : form }
 
-let project tags { slot; e } next =
-  {
-    slot = Core_type.of_projection slot next;
-    e = projection tags slot.ty e next;
-  }
+(* The array of C's in it, if it is an array. *)
+let without_struct { slot = { ty; _ }; e; form } : C_ast.expr =
+  match (form, ty) with
+  | As_value, Array _ -> Member (e, "clam_0")
+  | C_array, _
+  | ( As_value,
+      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Adt _ | Abstract _ | Slice _ ) ) ->
+      e
 
-let start tags from = { slot = Core_type.of_root from; e = root tags from }
+(* The step to a place of the type [ty]. *)
+let project tags ({ slot; e; _ } as from) next =
+  let ({ ty; _ } as slot') = Core_type.of_projection slot next in
+  let e, form =
+    match next with
+    | Deref -> (deref (typed_pointer tags slot.ty e), form_behind_pointer ty)
+    | Member { member = m; _ } -> (member e m, As_value)
+    | Tag _ -> (C_ast.Member (e, "clam_tag"), As_value)
+    | Element at ->
+        (C_ast.Index (without_struct from, index at), form_behind_pointer ty)
+    | Deref_element at -> (Index (e, index at), form_behind_pointer ty)
+  in
+  { slot = slot'; e; form }
 
-let projected tags from projections =
-  let { e; _ } = List.fold ~init:from (project tags) projections in
-  e
+(* A variable of C is an array of C's. *)
+let global_place tags global (slot : slot) =
+  let form =
+    match global with
+    | Native _ -> As_value
+    | C_symbol _ | Header_variable _ | Header_function _ | Header_macro _ ->
+        form_behind_pointer slot.ty
+  in
+  { slot; e = variable tags global slot; form }
+
+let start tags = function
+  | Local at as from ->
+      { slot = Core_type.of_root from; e = local at; form = As_value }
+  | Global { global; slot } -> global_place tags global slot
 
 let place tags { root; projections } =
-  projected tags (start tags root) projections
+  List.fold ~init:(start tags root) (project tags) projections
+
+(* Copies the bytes at [from] to [into], both of which are pointers. The two can
+   be the same array, as in `*p = *q;`. *)
+let copy tags ty ~from ~into =
+  call "__builtin_memmove" [ into; from; Sizeof (c_place Object tags ty) ]
+
+(* An array of C's as a value: it is copied to a new struct, which is then read.
+
+   {v
+   *(struct clam_array3_int* )memmove(&(struct clam_array3_int){}, p, 12)
+   v} *)
+let as_value tags { slot = { ty; _ }; e; form } : C_ast.expr =
+  match form with
+  | As_value -> e
+  | C_array ->
+      let into = address (C_ast.Compound (c_ty tags ty, [])) in
+      copy tags ty ~from:(address e) ~into
+      |> cast (Pointer (c_ty tags ty))
+      |> deref
 
 let operand tags : operand -> C_ast.expr = function
   | Constant value -> constant tags value
-  | Load ({ projections; _ } as at) -> load (place tags at) projections
+  | Load ({ projections; _ } as at) ->
+      load (as_value tags (place tags at)) projections
 
-let aggregate tags part : _ aggregate -> C_ast.expr =
+(* [part] is the value of a part, and [elements] is what the braces of one have in
+   them that is an array in another array, which is an array of C's:
+
+   {v
+   {{1, 2}, {3, 4}}       int[2][2], as (struct clam_array2_array2_int){{{1, 2}, {3, 4}}}
+   v} *)
+let aggregate tags ~part ~elements : _ aggregate -> C_ast.expr =
   let values_of = List.map (fun e -> value (part e)) in
   function
   | Make_struct (ty, values) -> Compound (c_ty tags ty, values_of values)
@@ -451,31 +560,85 @@ let aggregate tags part : _ aggregate -> C_ast.expr =
       Compound (c_adt tags id, [ designated member (Value (part value)) ])
   | Make_case { id; case; tag; payload } ->
       Compound (c_adt tags id, case_items case tag (Value (part payload)))
-  | Make_array { values; _ } as array ->
+  | Make_array { element; values } as array ->
+      let values = Iarray.to_list values in
+      let items =
+        match form_behind_pointer element with
+        | As_value -> values_of values
+        | C_array ->
+            List.map (fun e -> init_item (C_ast.Braces (elements e))) values
+      in
       Compound
-        ( c_ty tags (Core_type.of_aggregate array),
-          [ init_item (Braces (values_of (Iarray.to_list values))) ] )
+        (c_ty tags (Core_type.of_aggregate array), [ init_item (Braces items) ])
+
+let elements_of_literal : C_ast.expr -> C_ast.init_item list = function
+  | Compound (_, []) -> []
+  | Compound (_, [ { init = Braces items; _ } ]) -> items
+  | _ -> failwith "the elements of what is not a literal of an array"
 
 let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
   | Address_of { root; projections } ->
-      address (projected tags (static_root tags root) projections)
+      List.fold ~init:(static_root tags root) (project tags) projections
+      |> without_struct |> address
   | Cast (into, value) when is_implicit ~from:(Core_type.of_static value) ~into
     ->
       static tags value
-  | Cast (ty, value) -> cast (c_ty tags ty) (static tags value)
-  | Aggregate parts -> aggregate tags (static tags) parts
+  | Cast (ty, value) ->
+      convert tags (static tags value)
+        ~from:(Core_type.of_static value)
+        ~into:ty
+  | Aggregate parts ->
+      let elements e = elements_of_literal (static tags e) in
+      aggregate tags ~part:(static tags) ~elements parts
 
 and static_root tags = function
-  | Variable { global; slot } -> { slot; e = variable tags global slot }
+  | Variable { global; slot } -> global_place tags global slot
   | Variable_at pointer ->
       let from =
         {
           slot = Core_type.unqualified (Core_type.of_static pointer);
           e = static tags pointer;
+          form = As_value;
         }
       in
       project tags from Deref
+
+(* C has no way to write an array that is in a variable into the braces of another
+   one. It is left out there, and copied to its place afterwards: for an `int[2][2]`
+   made of `a` and `b`,
+
+   {v
+   struct clam_array2_array2_int clam_2_both = {{{}, {}}};
+   __builtin_memmove(&clam_2_both.clam_0[0], &clam_0_a, sizeof(struct clam_array2_int));
+   __builtin_memmove(&clam_2_both.clam_0[1], &clam_1_b, sizeof(struct clam_array2_int));
+   v} *)
+let operand_elements tags = function
+  | Constant value -> elements_of_literal (constant tags value)
+  | Load _ -> []
+
+type copied_part = {
+  part_ty : ty;
+  from : place;
+  into : C_ast.expr -> C_ast.expr;  (** the part, in that aggregate *)
+}
+
+let copied_parts : operand aggregate -> copied_part list = function
+  | Make_struct _ | Make_union _ | Make_case _ -> []
+  | Make_array { element; values } -> (
+      let copied index = function
+        | Constant _ -> None
+        | Load from ->
+            let into e : C_ast.expr = Index (Member (e, "clam_0"), int index) in
+            Some { part_ty = element; from; into }
+      in
+      match form_behind_pointer element with
+      | As_value -> []
+      | C_array ->
+          Iarray.to_list values |> List.mapi copied |> List.filter_map Fun.id)
+
+let has_copied_parts parts =
+  match copied_parts parts with [] -> false | _ :: _ -> true
 
 (* One step is one expression of C:
 
@@ -492,14 +655,20 @@ let rvalue ({ tags; _ } as context) : rvalue -> C_ast.expr =
   let operand = operand tags in
   function
   | Use e -> operand e
-  | Address_of at -> address (place tags at)
-  | Aggregate parts -> aggregate tags operand parts
+  | Address_of at -> address (without_struct (place tags at))
+  | Aggregate parts ->
+      aggregate tags ~part:operand ~elements:(operand_elements tags) parts
   | Check_bound { kind; ty; value; limit; at } ->
       helper (bound_helper kind) (sign_suffix ty)
         ([ operand value; operand limit ] @ position context at)
   | Cast (into, e) when is_implicit ~from:(Core_type.of_operand e) ~into ->
       operand e
-  | Cast (ty, e) -> cast (c_ty tags ty) (operand e)
+  | Cast (ty, e) ->
+      convert tags (operand e) ~from:(Core_type.of_operand e) ~into:ty
+  | Assert_present { ty = Function_pointer _ as ty; pointer; at } ->
+      call "clam_present_function"
+        (any_function (operand pointer) :: position context at)
+      |> cast (c_ty tags ty)
   | Assert_present { ty; pointer; at } ->
       call "clam_present" (operand pointer :: position context at)
       |> cast (c_ty tags ty)
@@ -538,27 +707,42 @@ let pp_initial tags ppf e =
 
 let pp_operand tags ppf e = C_print.pp_expr ppf (operand tags e)
 let pp_rvalue context ppf e = C_print.pp_expr ppf (rvalue context e)
-let pp_place tags ppf at = C_print.pp_expr ppf (place tags at)
-
-let pp_params tags ppf { params; is_variadic; result = _ } =
-  let rest = if is_variadic then ", ..." else "" in
-  Format.fprintf ppf "(%a%s)"
-    (C_print.pp_commas (pp_ty tags))
-    (Iarray.to_list params) rest
 
 let pp_declaration tags ppf (local : local) =
-  Format.fprintf ppf "%a %a" (pp_slot tags) local.slot pp_local local
+  C_print.pp_declaration ppf (c_slot tags local.slot, local_name local)
+
+(* If a parameter has a `restrict` behind a pointer, a variable has another type
+   than it has in the type of the function ([written_in]). *)
+let rec is_restrict_behind_pointer : ty -> bool = function
+  | Pointer { pointee; access; _ } ->
+      let rec innermost_element : ty -> ty = function
+        | Array { element; _ } -> innermost_element element
+        | ( Integer _ | Floating _ | Bool | Void | Pointer _
+          | Function_pointer _ | Adt _ | Abstract _ | Slice _ ) as ty ->
+            ty
+      in
+      (Core_type.qualifiers { ty = pointee; access }).aliasing = Restrict
+      || is_restrict_behind_pointer (innermost_element pointee)
+  | Array _ | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+  | Abstract _ | Slice _ ->
+      false
+
+let given_name local = local_name local ^ "_given"
 
 (* An array is a struct here, so one of `restrict` pointers is not `restrict`. *)
 let pp_param tags ppf ({ slot = { ty; access }; _ } as local : local) =
-  let slot : C_ast.ty =
+  let aliasing : Qualifier.aliasing =
     match ty with
-    | Pointer { aliasing; _ } -> Qualified ({ access; aliasing }, c_ty tags ty)
+    | Pointer { aliasing; _ } -> aliasing
     | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
     | Abstract _ | Array _ | Slice _ ->
-        qualified access (c_ty tags ty)
+        May_alias
   in
-  Format.fprintf ppf "%a %a" C_print.pp_ty slot pp_local local
+  let name =
+    if is_restrict_behind_pointer ty then given_name local else local_name local
+  in
+  C_print.pp_declaration ppf
+    (Qualified ({ access; aliasing }, c_type Function_type tags ty), name)
 
 (* Those after the last parameter are variable arguments. *)
 let rec with_types params args =
@@ -587,16 +771,22 @@ let header_argument tags (param, e) =
       |> cast (Pointer (Typeof_header written))
       |> deref
 
+let convert_for_function tags ty e =
+  if is_restrict_behind_pointer ty then cast (c_type Function_type tags ty) e
+  else e
+
+let argument tags (param, e) =
+  let e = operand tags e in
+  Option.fold param ~none:e ~some:(fun ty -> convert_for_function tags ty e)
+
 (* A call. What is called decides how:
 
    {v
    a function from a header    (abs)(clam_1_n)
    a macro from a header       (NEXT)
    a function by its name      clam_m_6f8f5771_first(clam_0_p)
-   v}
-
-   A pointer to a function is a `clam_function`, whatever its type in Clam, so it
-   is cast to its own type and then called. *)
+   a pointer                   clam_0_f(clam_1_n)
+   v} *)
 let called tags callee args : C_ast.expr =
   match callee with
   | Constant
@@ -611,21 +801,18 @@ let called tags callee args : C_ast.expr =
           List.map (header_argument tags) (with_types params args) )
   | Constant (Function { global = Header_macro _ as macro; signature }) ->
       function_ tags macro signature
-  | Constant (Function { global = f; signature }) ->
-      Call (function_ tags f signature, List.map (operand tags) args)
+  | Constant (Function { global = f; signature = { params; _ } as signature })
+    ->
+      Call
+        ( function_ tags f signature,
+          List.map (argument tags) (with_types (Iarray.to_list params) args) )
   | Constant _ | Load _ ->
-      let { params; result; is_variadic } =
+      let ({ params; _ } : signature) =
         Core_type.signature (Core_type.of_operand callee)
       in
-      let ty : C_ast.ty =
-        Pointer_to_function
-          {
-            result = c_result tags result;
-            params = Iarray.to_list params |> List.map (c_ty tags);
-            is_variadic;
-          }
-      in
-      Call (cast ty (operand tags callee), List.map (operand tags) args)
+      Call
+        ( operand tags callee,
+          List.map (argument tags) (with_types (Iarray.to_list params) args) )
 
 (* The structs of a header have a type of their own here, as an array in one is
    a value, with the same layout. So a pointer is converted, and a struct is
@@ -703,9 +890,105 @@ let write_call tags w (result : local option) callee args =
         | Constant (Function { global = Header_function _ | Header_macro _; _ })
           ->
             convert_header_result tags ty value
+        | (Constant _ | Load _) when is_restrict_behind_pointer ty ->
+            cast (c_ty tags ty) value
         | Constant _ | Load _ -> value
       in
       write_line "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
+
+let write_copy tags w ty ~from ~into =
+  Writer.line w "%a;" C_print.pp_expr (copy tags ty ~from ~into)
+
+let write_copied_parts tags w parts ~into:e =
+  List.iter
+    (fun { part_ty; from; into } ->
+      let { e = from; _ } = place tags from in
+      write_copy tags w part_ty ~from:(address from) ~into:(address (into e)))
+    parts
+
+(* C can't assign an array of its own, so the bytes are copied. If a part of an
+   aggregate is copied too, that is made in a variable first, as a part can be
+   read from the place that is written. *)
+let write_assignment ({ tags; _ } as context) w at e =
+  let { e = into; form; slot = { ty; _ } } = place tags at in
+  let write_value (value : C_ast.expr) =
+    match form with
+    | As_value ->
+        Writer.line w "%a = %a;" C_print.pp_expr into C_print.pp_expr value
+    | C_array -> write_copy tags w ty ~from:(address value) ~into:(address into)
+  in
+  match e with
+  | Use (Load from) when form = C_array || (place tags from).form = C_array ->
+      let { e = from; _ } = place tags from in
+      write_copy tags w ty ~from:(address from) ~into:(address into)
+  | Aggregate parts when has_copied_parts parts ->
+      let name = "clam_value" in
+      Writer.line w "{";
+      let inner = Writer.indented w in
+      Writer.line inner "%a = %a;" C_print.pp_declaration
+        (c_ty tags ty, name)
+        (pp_rvalue context) e;
+      write_copied_parts tags inner (copied_parts parts) ~into:(Name name);
+      (match form with
+      | As_value -> Writer.line inner "%a = %s;" C_print.pp_expr into name
+      | C_array ->
+          write_copy tags inner ty ~from:(address (Name name))
+            ~into:(address into));
+      Writer.line w "}"
+  | _ -> write_value (rvalue context e)
+
+(* One element after another, as the bytes of what is `volatile` can't be
+   copied. *)
+let rec write_elements w ty ~from ~into ~depth =
+  match ty with
+  | Array { element; length } ->
+      let i = Format.asprintf "clam_i%d" depth in
+      let at array : C_ast.expr = Index (array, Name i) in
+      Writer.line w "for (unsigned long %s = 0; %s < %dUL; %s++)" i i length i;
+      write_elements (Writer.indented w) element ~from:(at from) ~into:(at into)
+        ~depth:(depth + 1)
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+  | Adt _ | Abstract _ | Slice _ ->
+      Writer.line w "%a = %a;" C_print.pp_expr into C_print.pp_expr from
+
+let write_volatile_read tags w local ({ projections; _ } as from) =
+  let from = place tags from in
+  match from.form with
+  | As_value ->
+      Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
+        (load from.e projections)
+  | C_array ->
+      Writer.line w "%a;" (pp_declaration tags) local;
+      write_elements w local.slot.ty ~from:from.e
+        ~into:(Member (Name (local_name local), "clam_0"))
+        ~depth:0
+
+let write_volatile_write tags w at value =
+  let into = place tags at in
+  match into.form with
+  | As_value ->
+      Writer.line w "%a = %a;" C_print.pp_expr into.e (pp_operand tags) value
+  | C_array ->
+      let from : C_ast.expr =
+        match value with
+        | Load from -> without_struct (place tags from)
+        | Constant _ -> Member (operand tags value, "clam_0")
+      in
+      write_elements w into.slot.ty ~from ~into:into.e ~depth:0
+
+let write_declaration ({ tags; _ } as context) w local e =
+  let name : C_ast.expr = Name (local_name local) in
+  match e with
+  | Use (Load from) when (place tags from).form = C_array ->
+      let { e = from; _ } = place tags from in
+      Writer.line w "%a;" (pp_declaration tags) local;
+      write_copy tags w local.slot.ty ~from:(address from) ~into:(address name)
+  | _ ->
+      Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue context) e;
+      let parts =
+        match e with Aggregate parts -> copied_parts parts | _ -> []
+      in
+      write_copied_parts tags w parts ~into:name
 
 let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
   let w = Writer.within_part w span in
@@ -719,15 +1002,10 @@ let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
            e) ) ->
       write_macro_line w "%a = %a;" (pp_declaration tags) local
         (pp_rvalue context) e
-  | Declare (local, Some e) ->
-      Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue context) e
-  | Assign (place, e) ->
-      Writer.line w "%a = %a;" (pp_place tags) place (pp_rvalue context) e
-  | Read_volatile (local, from) ->
-      Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
-        (load (place tags from) from.projections)
-  | Write_volatile (place, e) ->
-      Writer.line w "%a = %a;" (pp_place tags) place (pp_operand tags) e
+  | Declare (local, Some e) -> write_declaration context w local e
+  | Assign (at, e) -> write_assignment context w at e
+  | Read_volatile (local, from) -> write_volatile_read tags w local from
+  | Write_volatile (at, e) -> write_volatile_write tags w at e
   | Call { result; callee; args } -> write_call tags w result callee args
   | If { condition; then_; else_ } ->
       Writer.line w "if (%a)" (pp_operand tags) condition;
@@ -746,7 +1024,10 @@ let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
   | Switch { value; cases; default } -> write_switch tags w value cases default
   | Block body -> write_block context w body
   | Return (Constant (Zero Void)) -> Writer.line w "return;"
-  | Return e -> Writer.line w "return %a;" (pp_operand tags) e
+  | Return e ->
+      operand tags e
+      |> convert_for_function tags (Core_type.of_operand e)
+      |> Writer.line w "return %a;" C_print.pp_expr
 
 and write_else context w = function
   | [] -> ()
@@ -767,18 +1048,30 @@ and write_block context w body =
 (* Declarations *)
 
 let write_import tags w import =
+  let write global ty =
+    let name = Format.asprintf "%a" (pp_global tags) import in
+    Writer.line w "extern %a%a;" C_print.pp_declaration (ty, name) pp_symbol
+      global
+  in
   match import with
-  | Import_function (global, ({ result; _ } as signature)) ->
-      Writer.line w "extern %a %a%a%a;" (pp_result tags) result (pp_global tags)
-        import (pp_params tags) signature pp_symbol global
-  | Import_variable (global, slot) ->
-      Writer.line w "extern %a %a%a;" (pp_slot tags) slot (pp_global tags)
-        import pp_symbol global
+  | Import_function (global, signature) ->
+      write global (c_function tags signature)
+  | Import_variable (global, ({ ty; access } as slot)) ->
+      let { form; _ } = global_place tags global slot in
+      let ty =
+        match form with
+        | As_value -> c_ty tags ty
+        | C_array -> c_place Object tags ty
+      in
+      write global (qualified access ty)
 
 let write_variable tags w ({ symbol; slot; value; span; file } : variable) =
+  let name = Format.asprintf "%a" pp_native symbol in
   Writer.line
     (Writer.within w { file; span })
-    "%a %a = %a;" (pp_slot tags) slot pp_native symbol (pp_initial tags) value
+    "%a = %a;" C_print.pp_declaration
+    (c_slot tags slot, name)
+    (pp_initial tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
@@ -792,17 +1085,18 @@ let write_type_declaration tags w aggregate =
 
 (* C cannot assign to a struct with a `const` member, and a local can get its
    first value after it is declared. *)
-let pp_member_slot tags ppf ({ ty; access } : slot) =
-  pp_slot tags ppf { ty; access = { access with constness = Mutable } }
+let pp_member_slot tags ppf (({ ty; access } : slot), index) =
+  C_print.pp_declaration ppf
+    ( c_slot tags { ty; access = { access with constness = Mutable } },
+      Format.asprintf "clam_%d" index )
 
 let pp_numbered tags ppf index slot =
-  Format.fprintf ppf " %a clam_%d;" (pp_member_slot tags) slot index
+  Format.fprintf ppf " %a;" (pp_member_slot tags) (slot, index)
 
 let pp_member_decl tags ppf index = function
   | Whole slot -> pp_numbered tags ppf index slot
   | Bits { slot; width } ->
-      Format.fprintf ppf " %a clam_%d : %d;" (pp_member_slot tags) slot index
-        width
+      Format.fprintf ppf " %a : %d;" (pp_member_slot tags) (slot, index) width
   | Padding { ty; width } ->
       Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
@@ -816,7 +1110,8 @@ let pp_members tags ppf : Aggregates.t -> unit = function
         (fun ppf -> Iarray.iteri (pp_numbered tags ppf))
         payloads
   | Array { element; length } ->
-      Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
+      Format.fprintf ppf " %a;" C_print.pp_declaration
+        (Array (c_place Object tags element, length), "clam_0")
   | Slice element ->
       Iarray.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
 
@@ -838,6 +1133,11 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
   | Adt { packing = None; _ } | Array _ | Slice _ ->
       Writer.line w "%a;" pp_body ()
 
+let write_given_param tags w ({ slot = { ty; _ }; _ } as local : local) =
+  if is_restrict_behind_pointer ty then
+    Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
+      (cast (c_ty tags ty) (Name (given_name local)))
+
 let write_function tags file_names w
     ({ symbol; params; result; body; span; closing_brace; file } : fn) =
   Writer.line w "";
@@ -849,10 +1149,14 @@ let write_function tags file_names w
     }
   in
   let w = Writer.within w { file; span } in
-  Writer.line w "%a %a(%a)" (pp_result tags) result pp_native symbol
-    (C_print.pp_commas (pp_param tags))
-    params;
+  let declarator =
+    Format.asprintf "%a(%a)" pp_native symbol
+      (C_print.pp_commas (pp_param tags))
+      params
+  in
+  Writer.line w "%a" C_print.pp_declaration (c_result tags result, declarator);
   Writer.line w "{";
+  List.iter (write_given_param tags (Writer.indented w)) params;
   write_flat context (Writer.indented w) body;
   Writer.line (Writer.within_part w closing_brace) "}"
 

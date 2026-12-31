@@ -325,7 +325,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 ### Type definitions
 
 - `type N = T;` makes `N` a name for the type `T`. It is the only way to name a type. `N` and `T` are the same type (section 2).
-- `N` is in scope in `T`, so a type may refer to itself: `type Node = struct { int value; Node*? next; };`.
+- `N` is in scope in `T`, so a type may refer to itself: `type Node = struct { int value; Node*? next; };`. A struct, union or enum union must not contain itself, and as in C23 (6.7.7.3) the element type of an array must be complete, also behind a pointer: a member `Node[3]* next;` of `Node` is an error, and `Node[] next;` is not.
 - With *type-parameters*, `N` is a generic type (section 7).
 - The form without `= T` declares an abstract type. It is valid only in a module type or a `.clmi` file (section 6).
 

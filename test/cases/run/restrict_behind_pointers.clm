@@ -1,0 +1,31 @@
+module stdio = #include "<stdio.h>";
+
+int seven = 7;
+
+// The `restrict` is a part of the type of the function, and `at` and `rows` are
+// variables of another type in C.
+int* restrict* next(
+    int* restrict* at,
+    int* restrict[2]* rows,
+    int* restrict** deep
+) {
+    at = &at[0];
+    **at += *(*rows)[1] + ***deep;
+    return at;
+}
+
+int main() {
+    int one = 1;
+    int two = 2;
+    int*[2] both = { &one, &two };
+    int* restrict* first = (int* restrict*)&both[0];
+    int* restrict[2] row = { &one, &seven };
+    int* restrict*(
+        int* restrict*,
+        int* restrict[2]*,
+        int* restrict**
+    )* call = &next;
+    stdio::printf(c"%d", **next(first, &row, &first));
+    stdio::printf(c" %d\n", **call(first, &row, &first));
+    return 0;
+}

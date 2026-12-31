@@ -1,0 +1,9 @@
+type Item;
+type Visit;
+
+module type Getter { int get(Item* restrict out, int n); }
+
+Item* item();
+int each(Item* restrict a, Visit* v);
+int seen(Item* restrict* p, int(Item* restrict, Item*)* f);
+Visit* visit();

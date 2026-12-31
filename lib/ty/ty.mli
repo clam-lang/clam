@@ -591,6 +591,16 @@ val holds_by_value : structs -> Body_id.t -> t -> bool
 
     A struct that [structs] does not have yet counts as empty. *)
 
+val needs_first : structs -> Body_id.t -> t -> bool
+(** [needs_first structs id t] is whether C has to know the members of [id] to
+    declare something of type [t]. That is so if a value of [t] holds an [id],
+    and also for a pointer to an array of it:
+
+    {v
+    type Node = struct { int value; Node[3]* next; };   next needs the size of a Node
+    type Node = struct { int value; Node[] next; };     next is a Node* and a length
+    v} *)
+
 val has_size_zero : structs -> t -> bool
 (** [has_size_zero structs t] is whether a value of [t] takes no room:
 

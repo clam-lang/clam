@@ -64,28 +64,88 @@ let binary_text = function
   | Compare op -> Operator.compare_text op
   | Floating_arith op -> Floating.operator_text op
 
+(* The part of a declaration around the name, which is made from the inside out.
+   For a pointer `p` to an array of 3 pointers to `int`:
+
+   {v
+   Pointer (Array (Pointer Integer, 3))      p
+   Array (Pointer Integer, 3)                *p
+   Pointer Integer                           ( *p)[3]
+   Integer                                   *( *p)[3]
+   v}
+
+   What comes after a name binds more tightly than the `*` before it, so there
+   are parentheses between the two. *)
+type declarator =
+  | Declared of string  (** also none, for a type alone *)
+  | Pointed_to of { stars : string; name : string }
+
+let followed_by declarator text =
+  match declarator with
+  | Declared name -> Declared (name ^ text)
+  | Pointed_to { stars; name } ->
+      let space = if String.ends_with ~suffix:"*" stars then "" else " " in
+      Declared (String.concat "" [ "("; stars; space; name; ")"; text ])
+
+(* The stars are beside the type, as in `int** p`. *)
+let pp_declarator ppf declarator =
+  let pp_name ppf name = if name <> "" then Format.fprintf ppf " %s" name in
+  match declarator with
+  | Declared name -> pp_name ppf name
+  | Pointed_to { stars; name } -> Format.fprintf ppf "%s%a" stars pp_name name
+
+let pointed_to qualifiers declarator =
+  let star =
+    match Option.bind qualifiers Qualifier.qualifiers_text with
+    | None -> "*"
+    | Some text -> "* " ^ text
+  in
+  match declarator with
+  | Declared name -> Pointed_to { stars = star; name }
+  | Pointed_to { stars; name } -> Pointed_to { stars = star ^ stars; name }
+
 (* A qualifier comes before a type, as in `const int`, but after a pointer, as in
-   `int* const`. Before it, it would be about what the pointer points to. *)
-let rec pp_ty ppf = function
-  | Void -> Format.pp_print_string ppf "void"
-  | Bool -> Format.pp_print_string ppf "bool"
-  | Integer ty -> Integer.pp ppf ty
-  | Floating ty -> Floating.pp ppf ty
-  | Struct name -> Format.fprintf ppf "struct %s" name
-  | Union name -> Format.fprintf ppf "union %s" name
-  | Typedef name -> Format.pp_print_string ppf name
-  | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
-  | Qualified (qualifiers, ty) -> (
-      match (Qualifier.qualifiers_text qualifiers, ty) with
-      | None, _ -> pp_ty ppf ty
-      | Some text, Pointer _ -> Format.fprintf ppf "%a %s" pp_ty ty text
-      | Some text, _ -> Format.fprintf ppf "%s %a" text pp_ty ty)
-  | Array (element, length) -> Format.fprintf ppf "%a[%d]" pp_ty element length
-  | Pointer_to_function { result; params; is_variadic } ->
-      Format.fprintf ppf "%a (*)(%a%s)" pp_ty result (pp_commas pp_ty) params
-        (if is_variadic then ", ..." else "")
-  | Typeof expr -> Format.fprintf ppf "typeof(%a)" pp_expr expr
-  | Typeof_header text -> Format.fprintf ppf "typeof(%s)" text
+   `int* const`. Before it, it would be about what the pointer points to. One of
+   an array is that of its elements. *)
+let rec pp_declared declarator ppf ty =
+  let pp_named text =
+    Format.pp_print_string ppf text;
+    pp_declarator ppf declarator
+  in
+  match ty with
+  | Void -> pp_named "void"
+  | Bool -> pp_named "bool"
+  | Integer ty ->
+      Format.fprintf ppf "%a%a" Integer.pp ty pp_declarator declarator
+  | Floating ty ->
+      Format.fprintf ppf "%a%a" Floating.pp ty pp_declarator declarator
+  | Struct name -> pp_named ("struct " ^ name)
+  | Union name -> pp_named ("union " ^ name)
+  | Typedef name -> pp_named name
+  | Pointer ty -> pp_declared (pointed_to None declarator) ppf ty
+  | Qualified (qualifiers, Pointer ty) ->
+      pp_declared (pointed_to (Some qualifiers) declarator) ppf ty
+  | Qualified (qualifiers, Array (element, length)) ->
+      pp_declared declarator ppf
+        (Array (Qualified (qualifiers, element), length))
+  | Qualified (qualifiers, ty) ->
+      Qualifier.qualifiers_text qualifiers
+      |> Option.iter (Format.fprintf ppf "%s ");
+      pp_declared declarator ppf ty
+  | Array (element, length) ->
+      let length = Format.asprintf "[%d]" length in
+      pp_declared (followed_by declarator length) ppf element
+  | Function { result; params; is_variadic } ->
+      let params =
+        Format.asprintf "(%a%s)" (pp_commas pp_ty) params
+          (if is_variadic then ", ..." else "")
+      in
+      pp_declared (followed_by declarator params) ppf result
+  | Typeof expr ->
+      Format.fprintf ppf "typeof(%a)%a" pp_expr expr pp_declarator declarator
+  | Typeof_header text -> pp_named ("typeof(" ^ text ^ ")")
+
+and pp_ty ppf ty = pp_declared (Declared "") ppf ty
 
 and pp_expr ppf = function
   | Name name -> Format.pp_print_string ppf name
@@ -100,6 +160,7 @@ and pp_expr ppf = function
       Format.fprintf ppf "(%a %s %a)" pp_expr a (binary_text op) pp_expr b
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
   | Alignof ty -> Format.fprintf ppf "alignof(%a)" pp_ty ty
+  | Sizeof ty -> Format.fprintf ppf "sizeof(%a)" pp_ty ty
   | Call (callee, args) ->
       Format.fprintf ppf "%a(%a)" pp_expr callee (pp_commas pp_expr) args
   | Member (e, name) -> Format.fprintf ppf "%a.%s" pp_expr e name
@@ -117,3 +178,5 @@ and pp_init_items ppf items =
 and pp_init_item ppf { designator; init } =
   Option.iter (Format.fprintf ppf ".%s = ") designator;
   pp_init ppf init
+
+let pp_declaration ppf (ty, name) = pp_declared (Declared name) ppf ty

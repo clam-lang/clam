@@ -21,16 +21,16 @@ extern struct clam_array2_int clam_constant_pointer_casts_numbers;
 extern int* clam_constant_pointer_casts_element;
 extern const unsigned char* clam_constant_pointer_casts_text;
 extern int clam_constant_pointer_casts_twice(int);
-extern clam_function clam_constant_pointer_casts_function;
+extern unsigned int (*clam_constant_pointer_casts_function)(unsigned int);
 struct clam_constant_pointer_casts_A clam_constant_pointer_casts_a = {1, 2, 3};
 int* clam_constant_pointer_casts_plain = (&clam_constant_pointer_casts_a.clam_2);
 void* clam_constant_pointer_casts_untyped = (&clam_constant_pointer_casts_a);
 struct clam_constant_pointer_casts_B* clam_constant_pointer_casts_cast = ((struct clam_constant_pointer_casts_B*)(&clam_constant_pointer_casts_a));
 int* clam_constant_pointer_casts_member = (&(*((struct clam_constant_pointer_casts_B*)(&clam_constant_pointer_casts_a))).clam_1);
 struct clam_array2_int clam_constant_pointer_casts_numbers = {{1, 2}};
-int* clam_constant_pointer_casts_element = (&(*((struct clam_array1_int*)(&clam_constant_pointer_casts_numbers.clam_0[1UL]))).clam_0[0UL]);
+int* clam_constant_pointer_casts_element = (&(*((int (*)[1])(&clam_constant_pointer_casts_numbers.clam_0[1UL])))[0UL]);
 const unsigned char* clam_constant_pointer_casts_text = ((const unsigned char*)((const char*)"a"));
-clam_function clam_constant_pointer_casts_function = ((clam_function)((clam_function)clam_constant_pointer_casts_twice));
+unsigned int (*clam_constant_pointer_casts_function)(unsigned int) = ((unsigned int (*)(unsigned int))((clam_function)(&clam_constant_pointer_casts_twice)));
 
 int clam_constant_pointer_casts_twice(int clam_0_x)
 {

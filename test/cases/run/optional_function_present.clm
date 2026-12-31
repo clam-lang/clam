@@ -1,0 +1,9 @@
+int twice(int n) { return n * 2; }
+
+int call(int(int)*? f, int n) { return f!(n); }
+
+int main() {
+    int(int)*?[2] both = { &twice, nullptr };
+    int two = call(both[0], 1);
+    return call(both[1], two);
+}

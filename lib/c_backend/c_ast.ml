@@ -26,13 +26,14 @@ type ty =
   | Struct of string  (** by its tag: `struct clam_slice_int` *)
   | Union of string
   | Typedef of string  (** a name alone, as `clam_function` *)
-  | Pointer of ty
+  | Pointer of ty  (** `int*`, and `int ( *f)(int)` for one to a [Function] *)
   | Qualified of Qualifier.qualifiers * ty
       (** `const int`, or `int* const` for a pointer *)
   | Array of ty * int
-      (** C's own, which is only in the type of a compound literal. An array of
-          the program is a [Struct]. *)
-  | Pointer_to_function of { result : ty; params : ty list; is_variadic : bool }
+      (** C's own, which is not a value: what a pointer to an array points to,
+          and the member of the [Struct] that an array of the program is as a
+          value *)
+  | Function of { result : ty; params : ty list; is_variadic : bool }
   | Typeof of expr
   | Typeof_header of string  (** a type as a C header writes it *)
 
@@ -61,6 +62,7 @@ and expr =
   | Binary of expr * binary * expr
   | Cast of ty * expr
   | Alignof of ty
+  | Sizeof of ty
   | Call of expr * expr list
   | Member of expr * string
   | Index of expr * expr

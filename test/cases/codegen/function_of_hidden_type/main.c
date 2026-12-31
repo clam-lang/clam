@@ -9,7 +9,7 @@ struct clam_slice_to_const_int;
 struct clam_array2_to_const_int { const int* clam_0[2]; };
 struct clam_slice_to_const_int { const int** clam_0; unsigned long clam_1; };
 extern int* clam_lib_start();
-extern clam_function clam_lib_reader();
+extern int (*clam_lib_reader())(int*);
 extern int clam_lib_seen(int*);
 extern struct clam_array2_to_const_int clam_lib_both();
 extern int clam_lib_first(struct clam_slice_to_const_int);
@@ -17,16 +17,16 @@ extern int clam_main_main();
 
 int clam_main_main()
 {
-    clam_function clam_0_read;
-    clam_function clam_1_tmp = clam_lib_reader();
+    int (*clam_0_read)(int*);
+    int (*clam_1_tmp)(int*) = clam_lib_reader();
     clam_0_read = clam_1_tmp;
     struct clam_array2_to_const_int clam_2_both;
     struct clam_array2_to_const_int clam_3_tmp = clam_lib_both();
     clam_2_both = clam_3_tmp;
     int clam_4_before;
-    clam_function clam_6_tmp = clam_0_read;
+    int (*clam_6_tmp)(int*) = clam_0_read;
     int* clam_5_tmp = clam_lib_start();
-    int clam_7_tmp = ((int (*)(int*))clam_6_tmp)(clam_5_tmp);
+    int clam_7_tmp = clam_6_tmp(clam_5_tmp);
     clam_4_before = clam_7_tmp;
     int clam_8_after;
     int* clam_9_tmp = clam_lib_start();
