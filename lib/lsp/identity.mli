@@ -29,8 +29,10 @@ val context : Document.t -> context
 (** [context doc] is for a request about the file of [doc]. *)
 
 val of_referent : context -> Driver.analysis -> Semantic.Referent.t -> t
-(** [of_referent context analysis referent] is what [referent] stands for, which
-    a name in the root of [analysis] does. *)
+(** [of_referent context analysis referent] is the places where [referent],
+    which a name in the root of [analysis] stands for, is defined, as
+    {!Definition.of_referent} finds them. It is [referent] itself if it is
+    defined only in a module type, or has no place. *)
 
 val same : t -> t -> bool
 (** [same a b] is whether [a] and [b] are one thing: two that are defined in the

@@ -97,7 +97,7 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
   in
   seen_among outermost_first file
 
-(* What is found once for all the tokens of a request. *)
+(* What is found once, and asked for each token that is looked at. *)
 type found_once = {
   declared_at_top : Symbol.t Source.Offset.Map.t;
       (** the symbol of each name that the root declares outside of functions,
@@ -205,7 +205,7 @@ let referent_of_module (token : Token.t) : Modules.module_ -> Referent.t option
 (* Every name in a path but the last is a module, and in a module expression the
    last is one too. *)
 let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
-  let is_at_cursor ((name : Token.t), _) =
+  let is_at_token ((name : Token.t), _) =
     Source.Span.equal name.span at.token.span
   in
   let names = names_at analysis at in
@@ -214,7 +214,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
     | last :: _ -> Source.Span.equal last.span at.token.span
     | [] -> false
   in
-  match Modules.modules_along path names |> List.find_opt is_at_cursor with
+  match Modules.modules_along path names |> List.find_opt is_at_token with
   | Some (_, module_) when (not is_last) || is_of_module at.owner ->
       referent_of_module at.token module_
   | Some _ | None -> (
@@ -227,12 +227,12 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
 (* The name in `module type Ord { ... }`, and the `Key` of `Ord<Key = int>`. *)
 let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
   let names = names_at analysis at in
-  let is_at_cursor (name : Token.t) =
+  let is_at_token (name : Token.t) =
     Source.Span.equal name.span at.token.span
   in
   let declared decl =
     match Module_type_decl.name decl with
-    | Some token when is_at_cursor token ->
+    | Some token when is_at_token token ->
         Token.name token
         |> Option.and_then (fun name ->
             Modules.find_module_type name names
@@ -243,7 +243,7 @@ let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
   in
   let given node =
     let is_binding binding =
-      Type_binding.name binding |> Option.exists is_at_cursor
+      Type_binding.name binding |> Option.exists is_at_token
     in
     if List.exists is_binding (Mt_with.bindings node) then
       Mt_with.path node
@@ -269,7 +269,7 @@ let is_in_body decl token =
       is_in body token
   | Some (Functor_declared _ | Module_bound _ | Module_declared) | None -> false
 
-(* The module that a declaration names, with the cursor anywhere in it but in the
+(* The module that a declaration names, with the token anywhere in it but in the
    braces of a body or in its module type. *)
 let in_module_declaration (analysis : Driver.analysis) at =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
