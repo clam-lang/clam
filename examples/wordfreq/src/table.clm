@@ -4,10 +4,9 @@ module string = #include "<string.h>";
 // short.
 //
 // TODO: allocate the slots and the letters, and let them grow, when there is
-// `sizeof`. Until then, make `SLOTS` `constexpr` and use it for the length of
-// `slots` when a name can be the length of an array.
-const size_t SLOTS = 2048;
-Entry[2048] slots = {};
+// `sizeof`.
+constexpr size_t SLOTS = 2048;
+Entry[SLOTS] slots = {};
 size_t used = 0;
 
 // The letters of the words, one after another.
