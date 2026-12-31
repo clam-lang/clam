@@ -40,6 +40,10 @@ let child_tokens n =
     | Green.Token token -> Some { token; owner = n }
     | Green.Tree _ -> None)
 
+let rec tokens n =
+  children n
+  |> List.concat_map (function Token t -> [ t ] | Node child -> tokens child)
+
 let parent n = n.parent
 
 let rec ancestors n =

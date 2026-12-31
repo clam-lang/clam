@@ -195,6 +195,105 @@ let%expect_test "definition" =
     Point -> shape.clmi:1:6-1:11
     |}]
 
+let%expect_test "highlight" =
+  highlight files places;
+  [%expect
+    {|
+    shape -> 1:8-1:13, 12:10-12:15, 15:12-15:17
+    shape" -> nothing
+    Id -> 3:6-3:8, 12:27-12:29
+    Id -> 3:6-3:8, 12:27-12:29
+    RED -> 4:8-4:11, 18:26-18:29
+    colour -> 4:21-4:27
+    n * 2 -> 8:15-8:16, 9:12-9:13
+    shape::Point -> 1:8-1:13, 12:10-12:15, 15:12-15:17
+    Point -> 12:17-12:22
+    p, Id -> 12:24-12:25, 14:18-14:19, 15:23-15:24
+    i++ -> 13:14-13:15, 13:21-13:22, 13:28-13:29, 13:39-13:40
+    twice(i) -> 6:5-6:10, 8:5-8:10, 13:33-13:38
+    (i) -> 6:5-6:10, 8:5-8:10, 13:33-13:38
+    shape::sum -> 1:8-1:13, 12:10-12:15, 15:12-15:17
+    sum -> 15:19-15:22
+    copy.x -> 14:10-14:14, 15:28-15:32
+    x + id -> nothing
+    return -> nothing
+    Point -> 1:9-1:14
+    sum -> 1:5-1:8
+    Point -> 1:6-1:11, 2:9-2:14
+    |}]
+
+let%expect_test "highlight what is spelled alike but is another" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; }
+}
+
+module cell(elem : Ord) {
+    int checks = 0;
+
+    bool same(elem::Key a, elem::Key b) {
+        checks++;
+        return elem::compare(a, b) == 0;
+    }
+}
+
+module a = cell(int_ord);
+module b = cell(int_ord);
+module again = a;
+
+int first(int x) { return x; }
+
+int second(int x) { return x + a::checks + b::checks + again::checks; }
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "Ord {";
+      place "main.clm" "Ord)";
+      place "main.clm" "int_ord {";
+      place "main.clm" "cell(elem";
+      place "main.clm" "cell(int_ord)";
+      place "main.clm" "elem : Ord";
+      place "main.clm" "elem::Key a";
+      place "main.clm" "Key a, elem";
+      place "main.clm" "checks++";
+      place "main.clm" "a::checks";
+      place "main.clm" "checks + b";
+      place "main.clm" "a = cell";
+      place "main.clm" "x; }";
+      place "main.clm" "x + a";
+    ]
+  in
+  highlight files places;
+  [%expect
+    {|
+    Ord { -> 1:13-1:16, 12:20-12:23
+    Ord) -> 1:13-1:16, 12:20-12:23
+    int_ord { -> 6:8-6:15, 21:17-21:24, 22:17-22:24
+    cell(elem -> nothing
+    cell(int_ord) -> 21:12-21:16, 22:12-22:16
+    elem : Ord -> nothing
+    elem::Key a -> 15:15-15:19, 15:28-15:32, 17:16-17:20
+    Key a, elem -> 15:21-15:24, 15:34-15:37
+    checks++ -> 13:9-13:15, 16:9-16:15
+    a::checks -> 21:8-21:9, 23:16-23:17, 27:32-27:33
+    checks + b -> 27:35-27:41, 27:63-27:69
+    a = cell -> 21:8-21:9, 23:16-23:17, 27:32-27:33
+    x; } -> 25:15-25:16, 25:27-25:28
+    x + a -> 27:16-27:17, 27:28-27:29
+    |}]
+
 let%expect_test "a path through a `using`" =
   let files =
     [

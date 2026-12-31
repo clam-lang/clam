@@ -38,6 +38,10 @@ val child_tokens : t -> token list
     down. For the [Variable] of `int x = 1;` they are `x` and `=`, and the `1`
     is in the [ELit]. *)
 
+val tokens : t -> token list
+(** [tokens node] is every token in [node], at any depth, in the order of the
+    source. *)
+
 val parent : t -> t option
 
 val ancestors : t -> t list

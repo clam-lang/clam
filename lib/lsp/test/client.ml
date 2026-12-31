@@ -138,13 +138,16 @@ let show_latest_published directory replies =
         (show_diagnostic directory)
         (Get.to_list (Get.member "diagnostics" params)))
 
-(* With the path that the URI has after the directory's. *)
+(* With the path that the URI has after the directory's. A highlight has no
+   URI, as it is in the file of the request. *)
 let show_location directory json =
   let start = Format.asprintf "file://%a/" Path.pp directory in
-  Format.asprintf "%s:%s"
-    (Get.to_string (Get.member "uri" json)
-    |> String.replace_all ~sub:start ~by:"")
-    (show_range (Get.member "range" json))
+  match Get.member "uri" json with
+  | `Null -> show_range (Get.member "range" json)
+  | uri ->
+      Format.asprintf "%s:%s"
+        (Get.to_string uri |> String.replace_all ~sub:start ~by:"")
+        (show_range (Get.member "range" json))
 
 let show_result directory = function
   | `Null | `List [] -> "nothing"
@@ -199,6 +202,8 @@ let declaration ?saved ?links files places =
 
 let implementation ?saved files places =
   ask ?saved "textDocument/implementation" files places
+
+let highlight files places = ask "textDocument/documentHighlight" files places
 
 let watching_files =
   let supported = `Assoc [ ("dynamicRegistration", `Bool true) ] in
