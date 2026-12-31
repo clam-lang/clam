@@ -118,7 +118,9 @@ Models to follow: `lib/check/flow.mli` for a module with state, `lib/core_build/
 
 ## Performance
 
-Be careful not to write accidentally quadratic code: the cost for one item must not grow with the number of items, such as a list searched, joined or counted for each one. But do not add significant complexity for speed, unless it saves time that someone would notice on a realistic program. If unsure, see `docs/performance.md`.
+Never write quadratic code: the cost for one item must not grow with the number of items, such as a list searched, joined or counted for each one, or a walk of the whole file for each name in it. The only exception is a number that is strictly bounded and always tiny, such as the parameters of one functor. "It is fast enough on the test" is not a bound. Plan the cost before writing the code, and measure it on a large generated program, as [`docs/performance.md`](docs/performance.md) says. That document has the usual traps and what to do instead.
+
+Otherwise, do not add significant complexity for speed, unless it saves time that someone would notice on a realistic program (`docs/performance.md`, "When not to fix it").
 
 ## Structure
 
