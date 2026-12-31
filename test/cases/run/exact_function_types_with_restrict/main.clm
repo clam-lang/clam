@@ -1,0 +1,61 @@
+module c = #include "own.h";
+module io = #include "<stdio.h>";
+module lib = #include "lib";
+
+int plain(int*? a, int*? b) { return *a! - *b!; }
+int strict(int*? restrict a, int*? restrict b) { return *a! * *b!; }
+int copied(char*? restrict to, const char*? restrict from) {
+    *to! = *from!;
+    return 1;
+}
+
+type Loose = struct { int(int*?, int*?)*[2] fs; };
+type Tight = struct { int(int*? restrict, int*? restrict)*[2] fs; };
+
+module loose {
+    // Without the `restrict` that `lib::Getter` has.
+    int get(lib::Item* out, int n) { return lib::each(out, lib::visit()) + n; }
+}
+
+module twice(g : lib::Getter) {
+    int get(lib::Item* restrict a) {
+        int(lib::Item* restrict, int)* f = g::get;
+        return f(a, 1) + g::get(a, 2);
+    }
+    int(lib::Item* restrict, int)*[2] both = { g::get, g::get };
+}
+
+module t = twice(loose);
+
+int same(lib::Item* a, lib::Item* b) { return a == b ? 9 : 0; }
+
+int main() {
+    int x = 3;
+    int y = 4;
+    // Two types in Clam, and one in C, which ignores a `restrict` on a parameter.
+    Loose loose_fs = { { plain, plain } };
+    Tight tight = { { c::both, plain } };
+    int(int*?, int*?)*[] ls = loose_fs.fs[..];
+    int(int*? restrict, int*? restrict)*[] ts = tight.fs[..];
+    io::printf(c"%d %d %d\n", ls[0](&x, &y), ts[0](&x, &y), ts[1](&x, &y));
+
+    // The header declares the parameter with and without a `restrict`.
+    auto first = c::first;
+    auto given = c::give();
+    int applied = c::apply(plain, &x, &y) + c::apply(strict, &x, &y);
+    io::printf(c"%d %d %d\n", first(&x, 1), given!(&x, &y), applied);
+
+    struct c::ops ops = { copied, 1 };
+    char from = 'a';
+    char to = 'b';
+    ops.copy!(&to, &from);
+    lib::Item* restrict item = lib::item();
+    io::printf(
+        c"%c %d %d %d\n",
+        (int)to,
+        t::get(item),
+        lib::seen(&item, same),
+        t::both[1](item, 3)
+    );
+    return 0;
+}

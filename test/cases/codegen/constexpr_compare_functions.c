@@ -5,8 +5,8 @@
 static const char* clam_file = "constexpr_compare_functions.clm";
 
 extern int clam_constexpr_compare_functions_one();
-extern bool clam_constexpr_compare_functions_is_null(clam_function);
-extern bool clam_constexpr_compare_functions_not_null(clam_function);
+extern bool clam_constexpr_compare_functions_is_null(int (*)());
+extern bool clam_constexpr_compare_functions_not_null(int (*)());
 extern bool clam_constexpr_compare_functions_none;
 extern bool clam_constexpr_compare_functions_some;
 extern bool clam_constexpr_compare_functions_empty;
@@ -19,13 +19,13 @@ int clam_constexpr_compare_functions_one()
     return 1;
 }
 
-bool clam_constexpr_compare_functions_is_null(clam_function clam_0_x)
+bool clam_constexpr_compare_functions_is_null(int (*clam_0_x)())
 {
     bool clam_1_tmp = (clam_0_x == ((void*)0));
     return clam_1_tmp;
 }
 
-bool clam_constexpr_compare_functions_not_null(clam_function clam_2_x)
+bool clam_constexpr_compare_functions_not_null(int (*clam_2_x)())
 {
     bool clam_3_tmp = (clam_2_x != ((void*)0));
     return clam_3_tmp;

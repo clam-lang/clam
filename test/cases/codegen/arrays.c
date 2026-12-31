@@ -7,7 +7,7 @@ static const char* clam_file = "arrays.clm";
 struct clam_array3_int;
 struct clam_array2_array3_int;
 struct clam_array3_int { int clam_0[3]; };
-struct clam_array2_array3_int { struct clam_array3_int clam_0[2]; };
+struct clam_array2_array3_int { int clam_0[2][3]; };
 extern struct clam_array3_int clam_arrays_made(int);
 extern int clam_arrays_element(struct clam_array3_int, unsigned long);
 extern int clam_arrays_fixed(struct clam_array3_int);
@@ -36,5 +36,5 @@ int clam_arrays_grid(struct clam_array2_array3_int clam_8_xs, int clam_9_i)
 {
     unsigned long clam_10_tmp = clam_index_signed(clam_9_i, 2UL, clam_file, 4, 42);
     unsigned long clam_11_tmp = clam_index_signed(1, 3UL, clam_file, 4, 45);
-    return clam_8_xs.clam_0[clam_10_tmp].clam_0[clam_11_tmp];
+    return clam_8_xs.clam_0[clam_10_tmp][clam_11_tmp];
 }

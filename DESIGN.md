@@ -3557,6 +3557,14 @@ type Meters = int;
 type Node = struct { int value; Node*? next; };   // recursive, no forward declaration
 ```
 
+A struct can have a pointer to itself or a slice of itself, and not a pointer to an array of itself, which C can't declare either:
+
+```c
+type Tree = struct { int value; Tree[] children; };   // a slice is a pointer to one, and a length
+type Node = struct { int value; Node[3]* next; };     // error: the elements of an array need the
+                                                      //        type that is being defined
+```
+
 `type` is always an alias. It names whatever type the right-hand side denotes and never creates one. This is an axiom: replacing an alias with the type it names never changes what a program means. Whether two types are the same depends on the kind of type expression:
 
 - **Structural**: `T*`, `T*?`, `T[]`, `T[4]`, `R(A)*`. Two of these are the same type when their parts are the same.

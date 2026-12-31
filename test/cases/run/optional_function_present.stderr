@@ -1,0 +1,2 @@
+optional_function_present.clm:3:41: check failed: the operand of `!` is null
+exit status 134

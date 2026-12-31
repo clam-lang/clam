@@ -188,13 +188,23 @@ let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
     let ty = Core_type.drop_outer_restrict held in
     match ty with
     | Integer _ | Floating _ | Bool | Void -> progress
+    (* C has no array of a type whose size is not known, also behind a
+       pointer. *)
+    | Pointer { pointee = Array { element; _ } as array; _ } ->
+        let progress =
+          match behind_pointers with
+          | Named_only -> progress
+          | Defined ->
+              let array = Core_type.drop_outer_restrict array in
+              add_name progress array (Incomplete array)
+        in
+        define progress element
     | Pointer { pointee; _ } -> name progress pointee
     | Function_pointer { params; result; is_variadic = _ } ->
         List.fold ~init:progress name (result :: Iarray.to_list params)
     | Adt id -> add_name progress ty (declared id)
     | Abstract _ | Array _ | Slice _ -> add_name progress ty (Incomplete ty)
-  in
-  let rec define progress held =
+  and define progress held =
     let ty = Core_type.drop_outer_restrict held in
     match ty with
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _ ->

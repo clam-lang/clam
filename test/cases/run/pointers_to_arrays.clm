@@ -1,0 +1,95 @@
+type P = struct { int x; int y; };
+type Unused = struct { int n; };
+type Held = struct { int[3][2] rows; int[3]* row; };
+type Either = union { int[2] both; long one; };
+type Choice = enum union {
+    int[3] three;
+    void none;
+};
+module stdio = #include "<stdio.h>";
+
+int[2][3] table = { { 1, 2, 3 }, { 4, 5, 6 } };
+int[3]* second = &table[1];
+int* last = &table[1][2];
+P[2][2] points = { { { 1, 2 }, { 3, 4 } }, {} };
+
+int sum(int[3] xs) { return xs[0] + xs[1] + xs[2]; }
+
+int sum_at(const int[3]* xs) { return sum(*xs); }
+
+int[3] doubled(int[3]* xs) {
+    for (int i = 0; i < 3; i++) {
+        (*xs)[i] *= 2;
+    }
+    return *xs;
+}
+
+int all(const int[][3] rows) {
+    int total = 0;
+    for (size_t i = 0; i < rows.len; i++) {
+        total += sum(rows[i]);
+    }
+    return total;
+}
+
+int nothing(Unused[2]* unused, Unused[][4]* more) { return 0; }
+
+int main() {
+    int[3] a = { 1, 2, 3 };
+    int[3] b = doubled(&a);
+    int[3]* p = &a;
+    *p = *p;
+    *p = b;
+    b = *second;
+    int[2][3] both = { a, b };
+    both = { both[1], both[0] };
+    int[2][3]* whole = &both;
+    *whole = { (*whole)[1], (*whole)[0] };
+    int[2][3] copy = *whole;
+    (*whole)[0] = {};
+    stdio::printf(
+        c"%d %d %d %d\n",
+        sum_at(p),
+        sum_at(second),
+        all(copy[..]),
+        all(both[..])
+    );
+
+    int[2][2][3] deep = { copy, { b, { 7, 8, 9 } } };
+    deep = { deep[1], deep[0] };
+    stdio::printf(
+        c"%d %d %d\n",
+        all(deep[0][..]),
+        all(deep[1][..]),
+        deep[0][1][2]
+    );
+
+    Held h = { { { copy[0][0], 2 }, {}, { 5, 6 } }, &both[1] };
+    int[2] pair = { 7, 8 };
+    h.rows[1] = pair;
+    h.rows = { h.rows[1], pair, h.rows[0] };
+    Either e = { .both = h.rows[0] };
+    Choice c = { .three = *h.row };
+    int[2]*[2] pointers = { &h.rows[2], &e.both };
+    *pointers[1] = *pointers[0];
+    switch (c) {
+        case .three(*three):
+            stdio::printf(c"%d %d %d\n", sum(*three), sum_at(three), e.both[1]);
+            break;
+        case .none: break;
+    }
+
+    Unused[2] unused = { { 1 }, { 2 } };
+    Unused[][4] more = {};
+    P[2]* row = &points[0];
+    row[0] = points[1];
+    points[1][1].y = 9;
+    stdio::printf(
+        c"%d %d %d %d\n",
+        (*row)[1].y,
+        points[1][1].y,
+        *last,
+        nothing(&unused, &more)
+    );
+    return 0;
+}

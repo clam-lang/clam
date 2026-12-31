@@ -247,6 +247,50 @@ struct clam_types_Shape {
 - An array that differs from another only in the `restrict` of its elements is the same struct in C.
 - A struct and a union are what they are in C. An enum union is a struct of its tag and an unnamed union of the payloads.
 
+### A pointer to an array points to an array of C's
+
+```c
+int[2][3] table = { { 1, 2, 3 }, { 4, 5, 6 } };
+
+int[3]* row(size_t i) {
+    return &table[i];
+}
+
+int first(int[3]* at) {
+    int[3] copy = *at;
+    *at = {};
+    return copy[0];
+}
+```
+
+```c
+struct clam_array3_int { int clam_0[3]; };
+struct clam_array2_array3_int { int clam_0[2][3]; };
+
+int (*clam_arr_47c80780_row(unsigned long clam_0_i))[3]
+{
+    unsigned long clam_1_tmp = clam_index_unsigned(clam_0_i, 2UL, clam_file, 4, 18);
+    int (*clam_2_tmp)[3] = (&clam_arr_47c80780_table.clam_0[clam_1_tmp]);
+    return clam_2_tmp;
+}
+
+int clam_arr_47c80780_first(int (*clam_3_at)[3])
+{
+    struct clam_array3_int clam_4_copy;
+    __builtin_memmove((&clam_4_copy), (&(*clam_3_at)), sizeof(int [3]));
+    __builtin_memmove((&(*clam_3_at)), (&(struct clam_array3_int){}), sizeof(int [3]));
+    unsigned long clam_5_tmp = clam_index_signed(0, 3UL, clam_file, 10, 16);
+    return clam_4_copy.clam_0[clam_5_tmp];
+}
+```
+
+- `int[3]*` is `int (*)[3]`, the type that C has for it. A pointer to our struct would be another type, and a function of C that takes the first can't be called as one that takes the second.
+- So a place has a `form`. `As_value` is a struct, which C can assign. `C_array` is an array of C's: what is behind a pointer, an element of another array, and a variable of C.
+- One `C_array` is copied by its bytes. If it is read in the middle of an expression, it is copied to a new struct first (`as_value`).
+- The bytes of a `volatile` one can't be copied, so its elements are read or written one after another (`write_elements`).
+- C can't put an array that is in a variable into the braces of another. That one is left out of the braces and copied to its place afterwards (`copied_parts`).
+- C needs the size of the elements for `struct Point (*)[3]`, so `Aggregates` has the definition of `Point` for it. That is why a struct can't have a pointer to an array of itself ([check.md](check.md)).
+
 ### A type comes after what it has in it by value
 
 C has to know the size of a part before it can lay out the whole. So `Point` is first, then `Point[2]`, then `Path`. A pointer or a slice needs only the name of what it points to, which is why all types are declared before any is defined.
@@ -376,30 +420,109 @@ A named block has no braces in the C: it is its statements and then its label. W
 
 A label that nothing jumps to is left out (`Jumped_to`), as after a `switch` whose cases all return. At the end of a function, GCC would take it for a way to the end: with `-O0 -fsanitize=address` it then warns `control reaches end of non-void function`.
 
-## Every pointer to a function has one type
+## A function has its exact type everywhere
 
 ```c
 extern int putchar(int c);
+
 int twice(int(int)* f, int n) {
     return f(f(n));
 }
+
 int g(int n) {
     return twice(&putchar, n);
 }
 ```
 
 ```c
-int clam_call_53b9e967_twice(clam_function clam_0_f, int clam_1_n)
+int clam_fp_0666f0ac_twice(int (*clam_0_f)(int), int clam_1_n)
 {
-    clam_function clam_3_tmp = clam_0_f;
-    int clam_2_tmp = ((int (*)(int))clam_0_f)(clam_1_n);
-    int clam_4_tmp = ((int (*)(int))clam_3_tmp)(clam_2_tmp);
+    int (*clam_3_tmp)(int) = clam_0_f;
+    int clam_2_tmp = clam_0_f(clam_1_n);
+    int clam_4_tmp = clam_3_tmp(clam_2_tmp);
     return clam_4_tmp;
 }
 ```
 
-- `clam_function` is the C type of all of them. A call converts the pointer back to the type of the function. One that is called by its name needs no pointer (`called`).
-- The tag of an array or a slice of them has the whole type in it, as `clam_array2_function1_int_int`, as Core has a type for each.
+- C calls a function through the type that it is defined with, or the call is undefined (6.5.3.3). So a pointer to one has its whole type, also in a struct, in an array and in the type of another function. Then a function of C can call one of Clam, and the other way round.
+- `C_print.pp_declaration` writes the name into the middle of the type: `int (*clam_0_f)(int)`.
+- The tag of an array or a slice of them has the whole type in it, as `clam_array2_function1_int_int`.
+- A cast from one type of function to another goes through `clam_function`, as compilers warn of one that does not. Nothing is ever called as a `clam_function`.
+
+### An `enum` of a header is an integer in the type of a function
+
+```c
+// color.h
+enum color { RED, GREEN };
+static inline enum color twice(enum color (*step)(enum color), enum color c) {
+    return step(step(c));
+}
+```
+```c
+// main.clm
+module h = #include "color.h";
+
+enum h::color other(enum h::color c) {
+    return c == h::RED ? h::GREEN : h::RED;
+}
+
+int main() {
+    return (int)h::twice(other, h::RED); // the header calls `other`
+}
+```
+
+```c
+unsigned int clam_main_fad58de7_other(unsigned int clam_0_c)
+```
+
+- That is right in C. An `enum` is compatible with one integer type (6.7.3.3), here `unsigned int`, and so are the types of functions that differ only in that. The call is defined.
+- Clang's `-fsanitize=function` stops it all the same, as it compares the names of the types.
+- To write `enum color`, Core would need a type for it, with a cast wherever one becomes an integer. An `enum` also can't be declared without its body. So a file that only passes a pointer on, to a type that another module hides, would have to include the header if that type is an `enum` of it. Two headers that conflict would then be an error in a file that uses nothing of one of them.
+
+### `restrict` behind a pointer is a part of the type of a function
+
+```c
+int first(int* restrict* at) {
+    return **at;
+}
+```
+
+```c
+int clam_main_fad58de7_first(int* restrict* clam_0_at_given)
+{
+    int** clam_0_at = ((int**)clam_0_at_given);
+    return (**clam_0_at);
+}
+```
+
+A variable has no `restrict` behind a pointer, for the reason that is below. So the parameter is put into a variable of the other type. A call casts such an argument to the type of the parameter (`convert_for_function`).
+
+### `restrict` on a parameter itself is no part of a function type in C
+
+Clam tells `int(int* restrict, int)` from `int(int*, int)` ([DESIGN.md](../../DESIGN.md)). C ignores the `restrict` there when it compares two types, as it ignores a `const` there. So it is written only on the parameter of a definition:
+
+```c
+int plain(int* a, int n) { return *a + n; }
+
+int call(int* restrict a) {
+    int(int* restrict, int)* f = plain;    // gains a `restrict`: another type in Clam
+    return f(a, 1);
+}
+```
+
+```c
+extern int clam_main_fad58de7_call(int*);
+
+int clam_main_fad58de7_call(int* restrict clam_3_a)     // the same type as above
+{
+    int (*clam_4_f)(int*, int);                         // the type of `plain` too
+    clam_4_f = ((int (*)(int*, int))((clam_function)(&clam_main_fad58de7_plain)));
+    int clam_5_tmp = clam_4_f(clam_3_a, 1);
+    return clam_5_tmp;
+}
+```
+
+The declaration of a header can have the `restrict` or not, and the types in the C agree either way. `plain` is called through its own type.
 
 ## `void` can be stored
 
@@ -461,8 +584,6 @@ int clam_quals_6d727f10_read(const struct clam_quals_6d727f10_Point* clam_0_p, i
 
 Core has a cast from `int*` to `const int*` or to `void*`. In the C it is left out (`is_implicit`). A cast in the C would hide a `const` that is lost by mistake.
 
-What a pointer to a function points to is not checked by C, as they are all a `clam_function`.
-
 ### A member is not `const` in the C
 
 ```c
@@ -484,7 +605,7 @@ The result of `?:` is declared before it gets a value:
 
 C gives what is `const` its value only where it is declared, and can't assign to a struct with a `const` member. A variable in a `switch` and the array of a slice literal are declared first too. So the `const` of a member is only in Core: the struct is `{ int clam_0; int clam_1; }` (`pp_member_slot`).
 
-### `restrict` is only on a parameter
+### `restrict` is only on a parameter, and in the type of a function
 
 It is a promise about the block that a variable is in. A block in the C can have more in it than in the source, so elsewhere it could promise too much. To leave it out is always allowed.
 
@@ -515,7 +636,7 @@ const float clam_consts_70164462_half = (0x1.8p+0f);
 const double clam_consts_70164462_big = (__builtin_inf());
 struct clam_slice_const_char clam_consts_70164462_name = {((const char*)"hi"), 2UL};
 struct clam_slice_const_uint clam_consts_70164462_wide = {((const unsigned int*)U"" U"\x68" U"\x69"), 2UL};
-struct clam_array2_function1_int_int clam_consts_70164462_table = {{((clam_function)clam_consts_70164462_one), ((clam_function)clam_consts_70164462_one)}};
+struct clam_array2_function1_int_int clam_consts_70164462_table = {{(&clam_consts_70164462_one), (&clam_consts_70164462_one)}};
 long clam_consts_70164462_least = (-9223372036854775807L - 1);
 ```
 

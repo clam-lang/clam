@@ -1,0 +1,10 @@
+type Item = struct { int n; };
+type Visit = struct { int(Item* restrict)* f; };
+
+Item only = { 5 };
+int look(Item* a) { return a.n; }
+Visit looks = { look };
+Visit* visit() { return &looks; }
+Item* item() { return &only; }
+int each(Item* restrict a, Visit* v) { return v.f(a); }
+int seen(Item* restrict* p, int(Item* restrict, Item*)* f) { return f(*p, *p); }

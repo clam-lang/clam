@@ -10,7 +10,7 @@ struct clam_array2_to_void;
 struct clam_array2_to_struct_stack_Stack { struct clam_stack_Stack* clam_0[2]; };
 struct clam_array2_to_void { void* clam_0[2]; };
 extern void clam_main_add(struct clam_stack_Stack*);
-extern clam_function clam_main_copier();
+extern struct clam_stack_Stack (*clam_main_copier())(struct clam_stack_Stack*);
 extern void* clam_main_untyped(struct clam_stack_Stack*);
 extern struct clam_array2_to_struct_stack_Stack clam_main_both(struct clam_stack_Stack*);
 extern struct clam_array2_to_void clam_main_any(void*);
@@ -22,9 +22,9 @@ void clam_main_add(struct clam_stack_Stack* clam_0_s)
     clam_stack_push(clam_0_s, 1);
 }
 
-clam_function clam_main_copier()
+struct clam_stack_Stack (*clam_main_copier())(struct clam_stack_Stack*)
 {
-    return ((clam_function)clam_stack_copy);
+    return (&clam_stack_copy);
 }
 
 void* clam_main_untyped(struct clam_stack_Stack* clam_1_s)

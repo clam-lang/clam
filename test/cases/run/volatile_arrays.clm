@@ -1,0 +1,16 @@
+module stdio = #include "<stdio.h>";
+
+volatile int[3][2] table = { { 1, 2 }, { 3, 4 }, { 5, 6 } };
+
+int last(volatile int[3][2]* at) {
+    int[3][2] all = *at;
+    int[2] row = (*at)[1];
+    (*at)[0] = row;
+    (*at)[2] = {};
+    return all[2][1] * 100 + row[0] * 10 + (*at)[0][1] + (*at)[2][1];
+}
+
+int main() {
+    stdio::printf(c"%d\n", last(&table));
+    return 0;
+}

@@ -13,8 +13,9 @@
 /* The value of a `void`, which has size 0. That is an extension of clang and gcc. */
 struct clam_void {};
 
-/* A pointer to a function of any type, which a call converts back. */
-typedef void (*clam_function)();
+/* A pointer to a function of any type, on the way from one type to another. It is
+   never called. */
+typedef void (*clam_function)(void);
 
 /* What a program declares `extern` has another name here than the symbol's, as
    a header can declare that too. */
@@ -139,4 +140,9 @@ CLAM_POSITION(slice_start, value <= limit, "the slice starts after its end")
 CLAM_HELPER void* clam_present(const volatile void* pointer, CLAM_AT) {
     CLAM_CHECK(pointer, "the operand of `!` is null");
     return (void*)pointer;
+}
+
+CLAM_HELPER clam_function clam_present_function(clam_function function, CLAM_AT) {
+    CLAM_CHECK(function, "the operand of `!` is null");
+    return function;
 }

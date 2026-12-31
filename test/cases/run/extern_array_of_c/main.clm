@@ -1,0 +1,11 @@
+module table = #include "table.h";
+
+// The same variable, declared here and by its header.
+extern int[3] shared_table;
+
+int main() {
+    int[3] copy = shared_table;
+    shared_table = { copy[2], copy[1], copy[0] };
+    int[3]* whole = &table::shared_table;
+    return (*whole)[0] - table::shared_table[0] + shared_table[2] - 1;
+}

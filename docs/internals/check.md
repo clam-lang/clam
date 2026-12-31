@@ -247,6 +247,21 @@ error: recursive type has infinite size
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 ```
 
+A pointer to an array of itself has an end, but C can't declare it. `struct Node (*next)[3];` needs the size of a `Node`, which is not known before the `}`. So it is an error too (`Ty.needs_first`):
+
+```c
+type Node = struct { int n; Node[3]* next; };
+```
+
+```
+error: the elements of an array need the type that is being defined
+    ┌─ main.clm:1:38
+  1 │  type Node = struct { int n; Node[3]* next; };
+    │                                       ^^^^ recursive through an array
+    = note: as in C, an array needs the size of its elements, also behind a pointer
+    = help: use a pointer to an element or a slice, `T*` or `T[]`
+```
+
 The type of that member becomes `Ty.Error`. So later phases can walk the members of a struct without a check for cycles.
 
 ### `const` is about a place, or about what a pointer points to

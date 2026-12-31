@@ -1,4 +1,4 @@
-two C files differ: int clam_two_two(struct clam__C__2_typedef_T*)
-two C files differ: int clam_two_two(struct clam__C__typedef_T*)
+two C files differ: int clam_two_two ( struct clam__C__2_typedef_T * )
+two C files differ: int clam_two_two ( struct clam__C__typedef_T * )
 two C files differ: struct clam__C__typedef_T { char clam_0; };
 two C files differ: struct clam__C__typedef_T { int clam_0; };
