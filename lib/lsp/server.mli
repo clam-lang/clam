@@ -27,9 +27,10 @@
     changes on disk, if the editor can say so.
 
     Messages are read while a check runs. Changes that come meanwhile are
-    checked together after it, and a request waits until the changes before it
-    are checked. A request about a file that has changed since it was sent gets
-    the error [ContentModified], and the editor asks again. *)
+    checked together after it, and a request about a file waits until that file
+    is checked since the request came. A request about a file that has changed
+    since it was sent gets the error [ContentModified], and the editor asks
+    again. *)
 
 val run : input:Unix.file_descr -> output:Unix.file_descr -> unit
 (** [run ~input ~output] serves one editor, which writes to [input] and reads
