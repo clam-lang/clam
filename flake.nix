@@ -47,6 +47,7 @@
             pkgs.ocamlPackages.zarith
             pkgs.ocamlPackages.otoml
             pkgs.ocamlPackages.linol
+            pkgs.ocamlPackages.dune-glob
             pkgs.ocamlPackages.eio_main
             pkgs.ocamlPackages.ctypes
             pkgs.ocamlPackages.ctypes-foreign

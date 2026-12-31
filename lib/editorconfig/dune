@@ -2,4 +2,4 @@
  (name editorconfig)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs))
+ (libraries stdx fs dune-glob))
