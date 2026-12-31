@@ -1,0 +1,32 @@
+// Constants and other values of a smaller type, in a bit-field that is wider than an `int`.
+module h = #include "wide.h";
+module c = #include "<stdio.h>";
+
+void show(struct h::wide wide) {
+    c::printf(
+        c"%llu %lld %llu\n",
+        (unsigned long long)wide.a,
+        (long long)wide.b,
+        (unsigned long long)wide.c
+    );
+}
+
+int main() {
+    struct h::wide wide = {};
+    wide.a = 1;
+    wide.b = -1;
+    wide.c = 3;
+    show(wide);
+    int small = 7;
+    bool is_large = wide.a > 1;
+    wide.a = small;
+    wide.b = -small;
+    wide.c = is_large ? 1 : 2;
+    show(wide);
+    auto shared = h::shared()!;
+    shared.a = 1099511627775;
+    shared.b = 5;
+    shared.c = 8589934591;
+    show(*shared);
+    return 0;
+}

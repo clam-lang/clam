@@ -133,6 +133,11 @@ val is_through_pointer : Core.projection -> bool
     the outer place is in. It is true for `*p` and `p[i]`, and false for `s.x`,
     `#tag(s)` and an element of an array, which are parts of the outer place. *)
 
+val is_bit_field : Core.projection list -> bool
+(** [is_bit_field projections] is whether a place with these [projections] is a
+    bit-field, as `flags.level` after [struct flags { int level : 4; };]. Only
+    the last one counts. *)
+
 val of_projection : Core.slot -> Core.projection -> Core.slot
 (** [of_projection outer projection] is the place that [projection] leads to
     from a place [outer]. As in C, a part of what is `const` or `volatile` is so

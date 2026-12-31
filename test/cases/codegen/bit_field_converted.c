@@ -13,15 +13,15 @@ extern struct clam_bit_field_converted_Flags clam_bit_field_converted_make(long)
 void clam_bit_field_converted_put(struct clam_bit_field_converted_Flags* clam_0_f, int clam_1_n)
 {
     int clam_2_tmp = ((int)clam_stored_signed(clam_1_n, 0LL, 7ULL, clam_file, 4, 15));
-    (*clam_0_f).clam_0 = ((unsigned char)clam_2_tmp);
+    (*clam_0_f).clam_0 = (unsigned char){((unsigned char)clam_2_tmp)};
     unsigned char clam_3_tmp = ((unsigned char)clam_1_n);
     (*clam_0_f).clam_0 = ((unsigned char)clam_stored_unsigned(clam_3_tmp, 7ULL, clam_file, 5, 15));
     int clam_4_tmp = ((int)((unsigned char)(*clam_0_f).clam_0));
     int clam_5_tmp = clam_add_int(clam_4_tmp, clam_1_n, clam_file, 6, 13);
     int clam_6_tmp = ((int)clam_stored_signed(clam_5_tmp, 0LL, 7ULL, clam_file, 6, 13));
-    (*clam_0_f).clam_0 = ((unsigned char)clam_6_tmp);
+    (*clam_0_f).clam_0 = (unsigned char){((unsigned char)clam_6_tmp)};
     unsigned char clam_7_tmp = ((unsigned char)clam_stored_unsigned(((unsigned char)(*clam_0_f).clam_0), 7ULL, clam_file, 7, 15));
-    (*clam_0_f).clam_1 = ((int)clam_7_tmp);
+    (*clam_0_f).clam_1 = (int){((int)clam_7_tmp)};
 }
 
 struct clam_bit_field_converted_Flags clam_bit_field_converted_make(long clam_8_n)

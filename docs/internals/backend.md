@@ -681,6 +681,17 @@ C makes any access to a `volatile` place a volatile one. So Core's `read volatil
 
 C may read a bit-field as an `int`. So a read has a cast to the type of the member: `((unsigned int)(*clam_0_f).clam_0)`.
 
+### A converted value goes into a bit-field through a literal
+
+For `wide.bits = 1;`, where the header has `unsigned long bits : 40`, the 1 is an `int` that is checked and then converted:
+
+```c
+int clam_2_tmp = ((int)clam_stored_signed(1, 0LL, 1099511627775ULL, clam_file, 4, 17));
+(*clam_0_wide).clam_0 = (unsigned long){((unsigned long)clam_2_tmp)};   // GCC does not look into the literal
+```
+
+With only the cast, GCC sees the `int` behind it, and warns that the sign may change (`-Wsign-conversion`). It does not look into a literal.
+
 ## Constants
 
 ```c

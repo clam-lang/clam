@@ -1,0 +1,98 @@
+module h = #include "wide.h";
+module stdio = #include "<stdio.h>";
+
+void show(struct h::wide* w) {
+    stdio::printf(
+        c"%lu %ld %llu %d %d %lu %u %d\n",
+        (unsigned long)w.a,
+        (long)w.b,
+        (unsigned long long)w.c,
+        (int)w.d,
+        (int)w.e,
+        (unsigned long)w.f,
+        (unsigned)w.g,
+        (int)w.h
+    );
+}
+
+unsigned long big() { return 1099511627775; }
+
+int main() {
+    int small = 5;
+    short tiny = -3;
+    unsigned char byte = 200;
+    unsigned u = 4000000000;
+    long l = -549755813888;
+    unsigned long ul = 1099511627775;
+    bool yes = true;
+    float f = 2.5f;
+    enum h::colour col = h::BLUE;
+    struct h::wide w = { small, tiny, byte, yes, col, h::HUGE, u, 7 };
+    show(&w);
+    struct h::wide v = {
+        .a = ul,
+        .b = l,
+        .c = u,
+        .d = small > 2,
+        .e = h::GREEN,
+        .f = h::SMALL,
+        .g = byte,
+        .h = byte > 100 ? 1 : 2
+    };
+    show(&v);
+    w.a = byte;
+    w.b = tiny;
+    w.c = 18446744073709551615u;
+    w.d = !yes;
+    w.e = h::RED;
+    w.f = h::HUGE;
+    w.g = small;
+    w.h = (unsigned char)small;
+    show(&w);
+    w.a = big();
+    w.a -= small;
+    w.b = l;
+    w.b += small;
+    w.c -= byte;
+    w.g += byte;
+    w.g *= 2;
+    w.a /= 3;
+    w.a %= 1000;
+    w.a <<= 20;
+    w.a |= ul;
+    w.a &= u;
+    w.a ^= small;
+    w.a >>= 1;
+    w.h--;
+    w.h -= 2;
+    show(&w);
+    w.a = (unsigned long)f;
+    w.b = (long)-f;
+    w.a = w.a + 1;
+    w.b = w.b - small;
+    w.c = w.a;
+    w.g = (unsigned)w.h;
+    show(&w);
+    struct h::outer o = {};
+    o.inner.a = small;
+    o.many[1].b = tiny;
+    o.x = small;
+    o.x++;
+    auto p = &o;
+    p.many[0].a = ul;
+    p.inner.b--;
+    (*p).inner.a += 2;
+    show(&o.inner);
+    show(&o.many[0]);
+    show(&o.many[1]);
+    union h::either e = {};
+    e.u = small;
+    e.s = tiny;
+    stdio::printf(
+        c"%lu %ld %lu\n",
+        (unsigned long)o.x,
+        (long)e.s,
+        (unsigned long)e.u
+    );
+    return 0;
+}

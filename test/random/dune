@@ -28,6 +28,7 @@
   interface_artifact
   clam_lsp
   semantic
-  linol)
+  linol
+  zarith)
  (preprocess
   (pps ppx_expect)))

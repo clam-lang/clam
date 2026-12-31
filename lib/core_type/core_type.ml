@@ -99,6 +99,11 @@ let is_through_pointer : projection -> bool = function
   | Deref | Deref_element _ -> true
   | Member _ | Tag _ | Element _ -> false
 
+let rec is_bit_field = function
+  | [] -> false
+  | [ Member { member = { is_bit_field; _ }; _ } ] -> is_bit_field
+  | _ :: rest -> is_bit_field rest
+
 (* A part of a place has the access that both allow: a member of a `const`
    struct is `const`. Behind a pointer only the type of the pointer counts, so for
    `int* const p`, `*p` can be assigned to. *)

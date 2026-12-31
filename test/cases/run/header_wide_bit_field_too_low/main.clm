@@ -1,0 +1,9 @@
+// The smallest value is -549755813888.
+module h = #include "wide.h";
+
+int main() {
+    int one = 1;
+    struct h::wide wide = { 0, -549755813888 };
+    wide.b -= one;
+    return 0;
+}

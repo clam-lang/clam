@@ -1,0 +1,8 @@
+// The largest value is 1099511627775.
+module h = #include "wide.h";
+
+int main() {
+    struct h::wide wide = { 1099511627775, 0 };
+    wide.a++;
+    return 0;
+}
