@@ -35,24 +35,17 @@
     The last one is as in C: what is in a variable is not a constant, even if
     its initializer is. *)
 
-(** Why an operation has no value: what C23 leaves undefined for the operators
-    on integers, and what else Clam checks. When the program runs, each of these
-    is a check that stops it. *)
-type undefined =
-  | Overflow  (** `2147483647 + 1` *)
-  | Division_by_zero  (** `1 / 0` and `1 % 0` *)
+(** Why an operation has no value, as {!Arithmetic} says. *)
+type undefined = Arithmetic.undefined =
+  | Overflow
+  | Division_by_zero
   | Shift_count
-      (** `1 << 32`: negative, or not less than the width of the type *)
-  | Shift_of_negative  (** `-1 << 2`, to the left only *)
+  | Shift_of_negative
   | Does_not_fit
-      (** `(int)(1e30)`: a floating number with no value in the integer type it
-          is converted to *)
   | No_enumerator
-      (** `#to_enum(Color, 7)`, where no enumerator of `Color` is 7 *)
-  | Out_of_bounds  (** `table[4]` of an `int[4]` *)
+  | Out_of_bounds
   | Outside of Integer.range
-      (** 9 for a bit-field `unsigned mode : 3`, which has these values *)
-  | Null_pointer  (** `p!`, where `p` is null *)
+  | Null_pointer
 
 type error =
   | Not_constant  (** It depends on what the program does. *)
