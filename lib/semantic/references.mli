@@ -26,7 +26,7 @@ val in_file : Workspace.t -> Path.t -> Source.Offset.t -> Source.Span.t list
     and the name at [offset] is one of them. It is empty if there is no name
     there, or the file could not be checked. *)
 
-type in_file = {
+type file_references = {
   path : Path.t;  (** as {!Workspace.module_files} has it *)
   text : string;
   names : Source.Span.t list;  (** in the order of [text] *)
@@ -38,7 +38,7 @@ val in_workspace :
   include_declaration:bool ->
   Path.t ->
   Source.Offset.t ->
-  in_file list
+  file_references list
 (** [in_workspace workspace ~include_declaration path offset] is each name that
     is the same thing as the name at [offset] in the file at [path], as for
     {!in_file}, in that file first and then in each other of

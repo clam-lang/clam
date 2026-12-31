@@ -37,8 +37,9 @@ let same a b =
 
 let is_declaration workspace (analysis : Driver.analysis)
     ({ span; referent } : Name.t) =
+  let root = Workspace.canonical workspace analysis.root.path in
   let is_here ({ path; span = place; _ } : Definition.target) =
-    Path.equal path analysis.root.path
+    Path.equal (Workspace.canonical workspace path) root
     && Source.Offset.equal place.start span.start
   in
   List.exists

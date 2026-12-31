@@ -5,7 +5,8 @@
     for each name that it compares. Going through all the declarations or all
     the instances of the files for each step would cost as much as the program
     for each search. So these are found once for each check, the first time that
-    a search asks, and a {!Workspace} keeps them. *)
+    a search asks, and a {!Workspace} keeps them. Only the queries of [Semantic]
+    use this module. *)
 
 type t
 

@@ -66,7 +66,7 @@ shape.clm 4..7
 | the modules of the workspace (`module_files`) | the open files, then the folders on disk, without `_build` and hidden directories |
 | the text of a C header (`header_text`) | the disk, once |
 
-A workspace remembers what it found for as long as it lives: each check, and what the files of each check declare (`Check_index`). So it stands for one state of the files. The language server makes one for each request, with the check of the file of the request (`~analysed`), so that this is not made again. A client that does not change the files, as an indexer, can keep one for all its questions.
+A workspace remembers what it found for as long as it lives: each check, by the canonical path of the file, what the files of each check declare (`Check_index`), and the modules under the folders, which it lists the first time a query asks. So it stands for one state of the files. The language server makes one for each request, with the check of the file of the request (`~analysed`), so that this is not made again. A client that does not change the files, as an indexer, can keep one for all its questions.
 
 A query takes a path and not a check, so that the check comes from the workspace, and two queries that need the same file check it once.
 
@@ -339,7 +339,7 @@ For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the funct
 
 ### Each step of a search is a lookup
 
-A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and `References` makes one search for each name it compares. So a `Workspace` keeps a `Check_index` for each check that a search goes through. It finds once what the files declare and what each instance leads to, in maps (`Instances.index`, `Module_types.index`). The workspace also checks each `.clm` only once.
+A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and `References` makes one search for each name it compares. So a `Workspace` keeps a `Check_index` for each check that a search goes through. It finds once what the files declare and what each instance leads to, in maps (`Instances.index`, `Module_types.index`). The workspace also checks each `.clm` only once, as it knows a file by its canonical path, also when it is reached by two paths.
 
 Each map keeps the first entry of each key, in the order in which the search went through the list before. So what a search finds does not change.
 
