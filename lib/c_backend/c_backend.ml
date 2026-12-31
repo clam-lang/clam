@@ -289,7 +289,7 @@ let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
   | No_case -> "the `switch` has no case for the value of its enum"
 
-let text element units =
+let text ({ element; units } : Long_texts.text) =
   let text : C_ast.text =
     match Integer.width element with
     | 8 ->
@@ -300,7 +300,7 @@ let text element units =
     | 32 -> Units { prefix = "U"; units }
     | _ -> failwith "a character of another width"
   in
-  cast (Pointer (qualified Qualifier.read_only (Integer element))) (Text text)
+  C_ast.Text text
 
 (* The tag and the payload of an enum union. *)
 let case_items (case : member) tag payload : C_ast.init_item list =
@@ -318,7 +318,11 @@ let constant tags : constant -> C_ast.expr = function
       address (function_ f signature)
       |> cast (c_ty tags (Function_pointer signature))
   | Function { global = f; signature } -> address (function_ f signature)
-  | Text { element; units } -> text element units
+  | Text { element; units } ->
+      let long : Long_texts.text = { element; units } in
+      Tags.long_text long tags
+      |> Option.fold ~none:(text long) ~some:(fun name -> C_ast.Name name)
+      |> cast (Pointer (qualified Qualifier.read_only (Integer element)))
   | Zero ty -> Compound (c_ty tags ty, [])
   | Align_of ty -> Alignof (c_ty tags ty)
 
@@ -1257,6 +1261,15 @@ let write_import tags w import =
       in
       write global (qualified access c_ty)
 
+let write_long_text w (name, ({ element; units } : Long_texts.text)) =
+  let unit_ ppf value =
+    C_print.pp_expr ppf
+      (Integer_literal (element, Integer.wrap element (Z.of_int value)))
+  in
+  Writer.line w "static const %a %s[] = {%a};" Integer.pp element name
+    (C_print.pp_commas unit_)
+    (Iarray.to_list units @ [ 0 ])
+
 let write_variable tags w ({ symbol; slot; value; span; file } : variable) =
   let name = Format.asprintf "%a" pp_native symbol in
   Writer.line
@@ -1322,11 +1335,21 @@ let pp_members tags ppf : Aggregates.t -> unit = function
   | Slice element ->
       Iarray.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
 
+let has_no_member : Aggregates.t -> bool = function
+  | Adt { body = Struct slots | Union slots; _ } -> Iarray.length slots = 0
+  | Adt { body = Enum_union _; _ }
+  | Declared _ | Incomplete _ | Array _ | Slice _ ->
+      false
+
 let write_type_definition tags w (aggregate : Aggregates.t) =
   match (header_struct_of tags aggregate, aggregate) with
   | Some _, _ | None, (Declared _ | Incomplete _) -> ()
   | None, (Adt _ | Array _ | Slice _) ->
-      Writer.line w "%a {%a };" (pp_ty tags) (type_of aggregate)
+      (* C has no struct without a member. *)
+      let extension =
+        if has_no_member aggregate then "__extension__ " else ""
+      in
+      Writer.line w "%s%a {%a };" extension (pp_ty tags) (type_of aggregate)
         (pp_members tags) aggregate
 
 (* Assertions
@@ -1531,7 +1554,10 @@ let emit ?source_lines ?entry_point ~root
     List.concat_map (fun { C_include.enums; _ } -> enums) headers
     |> List.sort_uniq Stdlib.compare
   in
-  let tags = Tags.make ~struct_of_header ~enums ~headers ~macros types in
+  let long_texts = Long_texts.in_core core in
+  let tags =
+    Tags.make ~struct_of_header ~enums ~headers ~macros ~long_texts types
+  in
   let file_names = File_names.of_functions functions in
   let w = Writer.create source_lines in
   write_start w file file_names;
@@ -1542,6 +1568,7 @@ let emit ?source_lines ?entry_point ~root
   List.iter (write_type_definition tags w) types;
   write_assertions tags w core types enums;
   List.iter (write_import tags w) imports;
+  List.iter (write_long_text w) (Long_texts.bindings long_texts);
   List.iter (write_variable tags w) variables;
   List.iter (write_function tags file_names w) functions;
   Option.iter (write_entry_point w functions) entry_point;
@@ -1609,6 +1636,8 @@ let runtime target = Format.asprintf "%a%s" pp_target target Prelude.runtime
 let warnings =
   [
     "-Werror";
+    (* Only C23, and what `clam.h` allows by name. *)
+    "-pedantic-errors";
     "-Wall";
     "-Wextra";
     "-Wconversion";

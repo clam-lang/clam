@@ -33,7 +33,8 @@
     leaves the C of the modules that include it as it was. *)
 
 type t
-(** The tag of each struct of a module and of what it includes. *)
+(** The tag of each struct of a module and of what it includes, and the name of
+    each long text. *)
 
 type kind =
   | Of_clam of Core.adt_kind
@@ -54,11 +55,12 @@ val make :
   enums:C_include.enum list ->
   headers:C_include.entity list ->
   macros:String.Set.t ->
+  long_texts:Long_texts.t ->
   Aggregates.t list ->
   t
-(** [make ~struct_of_header ~enums ~headers ~macros aggregates] gives a tag to
-    each struct, union and enum union in [aggregates]. Arrays and slices have
-    none, as their names are made from their elements.
+(** [make ~struct_of_header ~enums ~headers ~macros ~long_texts aggregates]
+    gives a tag to each struct, union and enum union in [aggregates]. Arrays and
+    slices have none, as their names are made from their elements.
 
     {v
     the first struct with a name          Pair
@@ -76,11 +78,17 @@ val make :
     two is of the header and of that, so it is the same in every C file.
 
     `Lower` has counted them ({!Core.adt}), so the module itself and every
-    module that includes it give them the same tags. *)
+    module that includes it give them the same tags.
+
+    [long_texts] is for {!long_text}. *)
 
 val find : Symbol.Body_id.t -> t -> tag
 (** [find id tags] is the tag of the struct [id]. It raises [Not_found] if it
     was not among the aggregates. *)
+
+val long_text : Long_texts.text -> t -> string option
+(** [long_text text tags] is {!Long_texts.name} for the long texts of the
+    module. *)
 
 val hidden_macros : t -> string list
 (** [hidden_macros tags] is each macro that has the name of a struct or an enum

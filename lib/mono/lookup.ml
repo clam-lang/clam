@@ -346,7 +346,7 @@ let language t : (ty, Realized.application) Nested_applications.language =
     opaque = (fun symbol -> Abstract symbol);
     substitute =
       (fun { abstract; body } ->
-        Core_map.ty { abstract; body; global = Fun.id });
+        Core_map.ty { abstract; body; global = Fun.id; constant = Fun.id });
     real_argument = argument_from t ~seen:Arguments_followed.none;
     other_names =
       {
@@ -723,6 +723,7 @@ let rec mapper_from t ~seen : Core_map.mapper =
     abstract;
     body = body_from t ~seen:Bodies_followed.none;
     global = mapped_global (global t);
+    constant = Fun.id;
   }
 
 (* What the type [symbol], which the functor of [application_id] has, is in that
@@ -745,6 +746,7 @@ and types_in_application t ~seen application_id : Core_map.mapper =
     abstract = type_in_application t ~seen application_id;
     body = body_in_application t ~seen:Bodies_followed.none application_id;
     global = Fun.id;
+    constant = Fun.id;
   }
 
 let mapper t = mapper_from t ~seen:Types_followed.none

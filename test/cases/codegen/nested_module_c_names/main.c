@@ -3,10 +3,12 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #include <stdio.h>
 #include <stdlib.h>
-# 10 "" 2
+# 11 "" 2
+CLAM_LINE_MARKERS_END
 
 struct clam_main_T;
 struct clam_main_1m_T;

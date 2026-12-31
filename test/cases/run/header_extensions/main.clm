@@ -1,0 +1,18 @@
+// Headers have what is not standard C, and a module can use what they declare with it.
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    own::with_unnamed w = { 1, { 2, 3 } };
+    struct own::bits bits = { 1, 2 };
+    stdio::printf(
+        c"%d %d %d %d %d %d\n",
+        own::largest(2, 3),
+        own::range(4),
+        own::or_default(0),
+        own::zero_init(),
+        w.y,
+        own::BINARY
+    );
+    return 0;
+}

@@ -42,9 +42,13 @@ type mapper = {
       (** which struct, union or enum union to put for one *)
   global : Core.global -> Core.global;
       (** which function or variable to put where one is used *)
+  constant : Core.constant -> Core.constant;
+      (** what to put for a constant, once the types and the function in it are
+          replaced *)
 }
 (** What to put for each thing. For one that stays as it is, the function
-    returns the same: [Core.Abstract symbol], the id or the global.
+    returns the same: [Core.Abstract symbol], the id, the global or the
+    constant.
 
     What [abstract] returns is put there as it is, and not gone through again.
     If there can be something to replace in it, [abstract] has to do that. *)

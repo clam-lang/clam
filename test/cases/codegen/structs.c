@@ -9,7 +9,7 @@ struct clam_structs_Line;
 struct clam_structs_Empty;
 struct clam_structs_Point { int clam_0; int clam_1; };
 struct clam_structs_Line { struct clam_structs_Point clam_0; struct clam_structs_Point clam_1; };
-struct clam_structs_Empty { };
+__extension__ struct clam_structs_Empty { };
 CLAM_CHECK_LAYOUT(struct clam_structs_Point, 8, 4);
 CLAM_CHECK_LAYOUT(struct clam_structs_Line, 16, 4);
 CLAM_CHECK_LAYOUT(struct clam_structs_Empty, 0, 1);

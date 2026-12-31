@@ -3,13 +3,15 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("floats.h")
 #include "floats.h"
 #else
 #include "floats.h"
 #endif
-# 13 "" 2
+# 14 "" 2
+CLAM_LINE_MARKERS_END
 
 struct clam_array2_float;
 struct clam_array2_float { float clam_0[2]; };

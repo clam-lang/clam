@@ -100,7 +100,9 @@ let line t format =
    a debugger.
 
    Without them there is no name to give. Then 1 enters another file, and 2 goes
-   back to this one, at the line after the marker. *)
+   back to this one, at the line after the marker.
+
+   Such a marker is an extension, which `clam.h` allows between the two names. *)
 let header_lines t lines =
   let write () =
     List.fold ~init:0
@@ -109,18 +111,20 @@ let header_lines t lines =
         written + 1)
       lines
   in
-  match line_to_tell t with
+  write_line t.output ~depth:0 "CLAM_LINE_MARKERS_BEGIN";
+  (match line_to_tell t with
   | Some ({ file; number } as next) ->
       Format.asprintf "# %d %a 3" number pp_file file
       |> write_directive t.output ~next;
-      let number = number + write () in
+      let number = number + write () - 1 in
       Format.asprintf "# %d %a" number pp_file file
       |> write_directive t.output ~next:{ file; number }
   | None ->
       write_line t.output ~depth:0 {|# 1 "clam-headers" 1 3|};
       let _written : int = write () in
       Format.asprintf {|# %d "" 2|} (t.output.next_line + 1)
-      |> write_line t.output ~depth:0
+      |> write_line t.output ~depth:0);
+  write_line t.output ~depth:0 "CLAM_LINE_MARKERS_END"
 
 let text t = Buffer.contents t.output.buffer
 let source_map t = t.output.source_map
