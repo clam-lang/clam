@@ -56,8 +56,9 @@ type t = { span : Source.Span.t; referent : Referent.t }
 (** A name in the text, and what it stands for. *)
 
 val at : Driver.analysis -> Source.Offset.t -> t option
-(** [at analysis offset] is the name at [offset] in the root of [analysis], or
-    the one that ends there, as an editor has the cursor behind a word that was
+(** [at analysis offset] is the name at [offset] in the root of [analysis], and
+    else the name that ends at [offset]. So the offset just after a word gives
+    that word, which is where an editor has its cursor after a word that was
     just typed.
 
     It is [None] where there is no name, or one that could not be resolved. A
@@ -73,4 +74,5 @@ val word_at : Driver.analysis -> Source.Offset.t -> string option
 val spelled : Driver.analysis -> string -> t list
 (** [spelled analysis word] is each name in the root of [analysis] that is
     spelled [word], with what it stands for, in the order of the text. A name
-    that stands for nothing, as `x` in `copy.x`, is left out. *)
+    that stands for nothing, as `missing` in `return missing;` where nothing
+    declares `missing`, is left out. *)

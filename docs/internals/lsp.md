@@ -156,7 +156,7 @@ Something can also go wrong outside the language, such as a file that cannot be 
 
 ### A member goes to its name in the body
 
-A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds that token in the file and the name in the body that starts there (`Members.name_in_body`). Its declaration and its definition are the same place.
+A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds that token in the file and the name in the body that starts there (`Semantic.Members.name_in_body`). Its declaration and its definition are the same place.
 
 A body that a functor makes for an application is the one written in the functor. So `count` of `a::Box` and of `b::Box` below go to one line, and a highlight marks them together, as it does `a::checks` and `b::checks`:
 
@@ -210,9 +210,9 @@ int main() { return one::next() - 1; }
 
 The declaration of `one::next` is line 2, and its definition is line 8. For `module two : Counter = one;` the definition of `two::next` is line 8 too, and that of `two` is `one`.
 
-`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. In that body, a parameter has no code, so `elem::compare` is defined in the module type.
+`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Semantic.Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. In that body, a parameter has no code, so `elem::compare` is defined in the module type.
 
-A functor in a module type follows the rule too. After `module c : Collections = coll;` the declaration of `c::sorted` is the `sorted` of `Collections`, and its definition is that of `coll` (`Instances.functor_in_code`).
+A functor in a module type follows the rule too. After `module c : Collections = coll;` the declaration of `c::sorted` is the `sorted` of `Collections`, and its definition is that of `coll` (`Semantic.Instances.functor_in_code`).
 
 The last step that has a place is the answer. A type that only the module type has is defined there.
 
@@ -250,7 +250,7 @@ With the cursor on `m::make` in `apply`, nobody knows what `m` is, and the answe
 | `made` is made by `m::make` | the `size` that `m::make` makes | the same |
 | `m` is `tools` | the `size` in the body of `tools::make` | `e` is `elem`, which is `keys` |
 
-So a step into a functor has bindings (`Instances.step`), and `Definition` keeps them with the search. Each binding also has the search as it was where the argument is written (`given.at`): the argument can be a parameter too, or a module of another file, and only there is it known what that is.
+So a step into a functor has bindings (`Semantic.Instances.step`), and `Definition` keeps them with the search. Each binding also has the search as it was where the argument is written (`given.at`): the argument can be a parameter too, or a module of another file, and only there is it known what that is.
 
 A step from a parameter to its argument also goes back to the names that the search had followed there. The body of one functor can be entered twice with other arguments, and that is no circle.
 
@@ -281,7 +281,7 @@ For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the funct
 
 ### Each step of a search is a lookup
 
-A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and a highlight makes one search for each name it compares. So a request makes a `Definition.context`. For each check that a search goes through, it finds once what the files declare and what each instance leads to, in maps (`Instances.index`, `Module_types.index`). It also checks each `.clm` only once.
+A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and a highlight makes one search for each name it compares. So a request makes a `Definition.context`. For each check that a search goes through, it finds once what the files declare and what each instance leads to, in maps (`Semantic.Instances.index`, `Semantic.Module_types.index`). It also checks each `.clm` only once.
 
 Each map keeps the first entry of each key, in the order in which the search went through the list before. So what a search finds does not change.
 
@@ -341,7 +341,7 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 ### What only a module type defines is compared by what it is
 
-`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Semantic.Referent.same`). The same holds for a name that the search finds no place for.
+`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Semantic.Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Semantic.Referent.same`). The same holds for a name that the search finds no place for.
 
 ### Only names spelled alike are looked at
 
