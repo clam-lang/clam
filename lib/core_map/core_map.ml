@@ -4,6 +4,7 @@ type mapper = {
   abstract : Symbol.t -> ty;
   body : Symbol.Body_id.t -> Symbol.Body_id.t;
   global : global -> global;
+  constant : constant -> constant;
 }
 
 (* Types *)
@@ -30,15 +31,17 @@ let local mapper (local : local) = { local with slot = slot mapper local.slot }
 
 (* Values *)
 
-let constant mapper : constant -> constant = function
+let constant mapper (value : constant) =
+  mapper.constant
+  @@
+  match value with
   | Null held -> Null (ty mapper held)
   | Function { global = called; signature = its } ->
       Function
         { global = mapper.global called; signature = signature mapper its }
   | Zero held -> Zero (ty mapper held)
   | Align_of held -> Align_of (ty mapper held)
-  | (Integer_value _ | Floating_value _ | Bool_value _ | Text _) as constant ->
-      constant
+  | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> value
 
 let index mapper = function
   | Index_local l -> Index_local (local mapper l)

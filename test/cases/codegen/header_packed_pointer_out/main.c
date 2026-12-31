@@ -3,13 +3,15 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("held.h")
 #include "held.h"
 #else
 #include "held.h"
 #endif
-# 13 "" 2
+# 14 "" 2
+CLAM_LINE_MARKERS_END
 
 struct clam_array2_to_int;
 struct clam_array2_to_int { int* clam_0[2]; };

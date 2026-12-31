@@ -609,16 +609,18 @@ A header in quotes is included by its full path if that exists, and one in angle
 ```c
 #include "clam.h"
 static const char* clam_file = "use.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("/home/me/project/own.h")
 #include "/home/me/project/own.h"
 #else
 #include "own.h"
 #endif
-# 13 "" 2
+# 14 "" 2
+CLAM_LINE_MARKERS_END
 ```
 
-The lines that start with `# 1` and `# 13` have the C compiler take what is between them for a header of the system. It reports no warnings there: only the C made here is ours to fix.
+The lines that start with `# 1` and `# 14` have the C compiler take what is between them for a header of the system. It reports no warnings there: only the C made here is ours to fix.
 
 A module that uses only constants of a header does not include it, as nothing in its C names the header. For a struct it is included if the C uses a member or the size.
 

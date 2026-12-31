@@ -9,10 +9,11 @@ type kind =
   | Endless_recursion
 
 (* What clang is asked for: only what is about the program and not about the way
-   that we write C. *)
+   that we write C. The C has to be that of the standard, or [wrong_c] raises. *)
 let options =
   [
     "-Wno-everything";
+    "-Werror=pedantic";
     "-Wformat";
     "-Wformat-security";
     "-Wtautological-compare";

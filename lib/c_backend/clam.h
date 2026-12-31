@@ -8,10 +8,30 @@
 #pragma GCC diagnostic ignored "-Wsign-compare"
 #endif
 
+/* C has `%p` print only a `void*`. Clam lets it print any pointer, as the systems
+   that it is for pass all of them in the same way. GCC does not look for this. */
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Wformat-pedantic"
+#endif
+
 [[noreturn]] extern void clam_fail(const char* file, int line, int column, const char* reason);
 
-/* The value of a `void`, which has size 0. That is an extension of clang and gcc. */
-struct clam_void {};
+/* The C is built with `-pedantic-errors`. An empty struct, which has size 0, is an
+   extension of clang and gcc that is used on purpose, so each has `__extension__`.
+   This one is the value of a `void`. */
+__extension__ struct clam_void {};
+
+/* The other extension is a line marker, as `# 7 "main.clm" 3`. It has no option of
+   its own in gcc. What is between two markers is a header's, and has no warnings
+   anyway. */
+#if defined(__clang__)
+#define CLAM_LINE_MARKERS_BEGIN \
+    _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wgnu-line-marker\"")
+#else
+#define CLAM_LINE_MARKERS_BEGIN \
+    _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wpedantic\"")
+#endif
+#define CLAM_LINE_MARKERS_END _Pragma("GCC diagnostic pop")
 
 /* A pointer to a function of any type, on the way from one type to another. It is
    never called. */

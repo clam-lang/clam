@@ -3,13 +3,15 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("each.h")
 #include "each.h"
 #else
 #include "each.h"
 #endif
-# 13 "" 2
+# 14 "" 2
+CLAM_LINE_MARKERS_END
 
 extern int clam_main_next(int);
 extern void clam_main_visit(int (*)(int));

@@ -3,13 +3,15 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("names.h")
 #include "names.h"
 #else
 #include "names.h"
 #endif
-# 13 "" 2
+# 14 "" 2
+CLAM_LINE_MARKERS_END
 
 CLAM_CHECK_LAYOUT(struct point, 4, 4);
 CLAM_CHECK_OFFSET(struct point, x, 0);

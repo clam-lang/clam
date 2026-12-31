@@ -490,7 +490,12 @@ let used_by fn =
   in
   let _ : Core.fn =
     Core_map.fn
-      { abstract = (fun symbol -> Abstract symbol); body = Fun.id; global }
+      {
+        abstract = (fun symbol -> Abstract symbol);
+        body = Fun.id;
+        global;
+        constant = Fun.id;
+      }
       fn
   in
   List.rev !used

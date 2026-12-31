@@ -17,6 +17,7 @@
   operator
   core
   core_type
+  core_map
   aggregates
   layout
   core_layout))

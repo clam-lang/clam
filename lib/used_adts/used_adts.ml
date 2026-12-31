@@ -12,6 +12,7 @@ let ids go_through =
       Core_map.abstract = (fun symbol -> Abstract symbol);
       body;
       global = Fun.id;
+      constant = Fun.id;
     };
   !found
 

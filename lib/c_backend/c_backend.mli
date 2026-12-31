@@ -147,8 +147,8 @@ val emit :
 
 val compiler_flags : string list
 (** The options that the C compiler must have for this C. They have the version
-    of C, the warnings, which are all errors, and what C must not assume, as
-    strict aliasing. *)
+    of C, which is checked strictly, the warnings, which are all errors, and
+    what C must not assume, as strict aliasing. *)
 
 val header : string
 (** `clam.h`, which has to be in the directory of the C that includes it. *)

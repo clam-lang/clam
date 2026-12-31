@@ -3,36 +3,48 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("own.h")
 #include "own.h"
 #else
 #include "own.h"
 #endif
-# 13 "" 2
+# 14 "" 2
+CLAM_LINE_MARKERS_END
 
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 CLAM_CHECK_TYPE((NEXT), int);
 CLAM_CHECK_TYPE(&(LEVEL), int*);
-# 18 "" 2
+# 21 "" 2
+CLAM_LINE_MARKERS_END
 extern int clam_main_main();
 
 int clam_main_main()
 {
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
     int* clam_0_tmp = (&(LEVEL));
-# 25 "" 2
+# 30 "" 2
+CLAM_LINE_MARKERS_END
     (*clam_0_tmp) = clam_add_int((*clam_0_tmp), 2, clam_file, 4, 16);
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
     (NEXT);
-# 29 "" 2
+# 36 "" 2
+CLAM_LINE_MARKERS_END
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
     int* clam_1_tmp = (&(LEVEL));
-# 32 "" 2
+# 41 "" 2
+CLAM_LINE_MARKERS_END
     int clam_3_tmp = (*clam_1_tmp);
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
     int clam_2_tmp = (NEXT);
-# 36 "" 2
+# 47 "" 2
+CLAM_LINE_MARKERS_END
     int clam_4_tmp = clam_add_int(clam_3_tmp, clam_2_tmp, clam_file, 6, 23);
     int clam_5_tmp = clam_sub_int(clam_4_tmp, 4, clam_file, 6, 35);
     return clam_5_tmp;

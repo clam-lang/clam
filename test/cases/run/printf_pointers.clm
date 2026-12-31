@@ -1,0 +1,26 @@
+// C has `%p` only for a `void*`. In Clam it is for every pointer, also one to a function.
+module stdio = #include "<stdio.h>";
+module string = #include "<string.h>";
+
+type Point = struct { int x; };
+
+int next(int n) { return n + 1; }
+
+int main() {
+    int n = 1;
+    Point point = { 1 };
+    int(int)*? pointer = next;
+    char[64] typed = {};
+    char[64] untyped = {};
+    stdio::snprintf(&typed[0], 64, c"%p %p", &n, &point);
+    stdio::snprintf(&untyped[0], 64, c"%p %p", (void*)&n, (void*)&point);
+    stdio::printf(c"%d\n", string::strcmp(&typed[0], &untyped[0]));
+    stdio::snprintf(&typed[0], 64, c"%p", next);
+    stdio::snprintf(&untyped[0], 64, c"%p", pointer);
+    stdio::printf(c"%d\n", string::strcmp(&typed[0], &untyped[0]));
+    int*? read = nullptr;
+    stdio::snprintf(&typed[0], 64, c"%p", &n);
+    stdio::sscanf(&typed[0], c"%p", &read);
+    stdio::printf(c"%d\n", read == &n);
+    return 0;
+}

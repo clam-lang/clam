@@ -829,6 +829,7 @@ let outside_functor : Core_map.mapper =
       (fun global ->
         expect_global_outside_functor global;
         global);
+    constant = Fun.id;
   }
 
 let all_outside_functor { adts; imports; variables; functions; _ } =

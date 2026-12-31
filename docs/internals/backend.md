@@ -706,6 +706,7 @@ long clam_consts_70164462_least = (-9223372036854775807L - 1);
 
 - A floating number is written in hexadecimal, which is exact. An infinity or a NaN is a call of a builtin of the compiler.
 - A string is C's, with a cast to a pointer to its elements. If they have 16 or 32 bits, it has the prefix `u` or `U` and a literal for each one, as a hexadecimal escape has no end of its own.
+- C has string literals of up to 4095 characters. A longer text is an array of numbers at the start of the file, `static const char clam_text_1[] = {121, 121, ...};`, which is used by its name ([long_texts.mli](../../lib/c_backend/long_texts.mli)).
 - What a module's variable starts as has no type in front of its braces (`without_types`), as `(struct P){1, 2}` is not a constant in C.
 
 ## C headers
@@ -719,9 +720,11 @@ int f() {
 ```
 
 ```c
+CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #include <errno.h>
-# 9 "" 2
+# 10 "" 2
+CLAM_LINE_MARKERS_END
 ```
 
 - The headers of what a module uses are included after `clam.h`. What they declare is called by its name, in parentheses, so that a macro with parameters and the same name is not used.
@@ -729,9 +732,11 @@ int f() {
 - A macro is the header's text too, and the C compiler puts it in a line of ours. `#define MASK (id(3) + 1u)` has a conversion that we would not write. So a line that evaluates a macro, or takes the address of one, is marked in the same way. With `-g` it keeps its line of the module, here line 7:
 
 ```c
+CLAM_LINE_MARKERS_BEGIN
 # 7 "main.clm" 3
     unsigned int clam_0_tmp = (MASK);
-# 8 "main.clm"
+# 7 "main.clm"
+CLAM_LINE_MARKERS_END
 ```
 
 `C_warnings` has no warning about such a line either: a `printf` in a macro with a wrong format is the header's to fix.
@@ -932,7 +937,37 @@ They are `C_backend.compiler_flags`:
 | `-ffp-contract=off` | two floating steps are not made into one |
 | `-Werror` and strict warnings | a warning in the C is a bug in the backend |
 | `-Wno-psabi` | GCC notes what its version 4.6 passed in another way, for a right program |
+| `-pedantic-errors` | the C is that of the standard, see below |
 | `-Wno-format` and others | these are about the program, and `C_warnings` has shown the ones that matter |
+
+### The C is C23 with two extensions
+
+`-pedantic-errors` makes an error of what the standard does not allow. There is no option that turns it off, only two exceptions, each where it is used:
+
+| Extension | Used for | How it is allowed |
+|---|---|---|
+| an empty struct | `void` as a value, and `struct {}` in a module | `__extension__` in front of it |
+| a line marker, `# 7 "main.clm" 3` | lines that are a header's | `CLAM_LINE_MARKERS_BEGIN` and `CLAM_LINE_MARKERS_END`, which are pragmas in `clam.h` |
+
+GCC has no option for either of them alone. The pragma turns `-Wpedantic` off from one marker to the other.
+
+`C_warnings` has `-Werror=pedantic`. So clang checks the same, each time that `clamc` makes C, whichever compiler builds it. **Trap:** `-pedantic-errors` does nothing there, after `-Wno-everything`.
+
+One part of it is off in `clam.h`, `-Wformat-pedantic`, as it is about the program and not about our C. By the standard, `%p` prints only a `void*`. In Clam it can print every pointer:
+
+```c
+module stdio = #include "<stdio.h>";
+
+int main() {
+    int n = 1;
+    stdio::printf(c"%p %p\n", &n, main);        // fine: an `int*` and a pointer to a function
+    return 0;
+}
+```
+
+The pointers are passed as they are, and all the systems that Clam is for pass every kind in the same way. The C could have a cast to `void*` for `&n`, if the backend read the format. It has none for `main`, as the standard has no conversion from a pointer to a function to `void*`.
+
+Neither compiler sees what is wrong in a line that is marked as a header's: a call of a macro and the address of one. They also do not look for what is an extension by its meaning and not by its form, such as a call of a function through another type.
 
 # Where to look
 

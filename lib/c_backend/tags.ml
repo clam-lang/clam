@@ -9,6 +9,7 @@ type t = {
   with_volatile : Body_id.Set.t;
   hidden_macros : string list;
   arguments_as : string option list String.Map.t;
+  long_texts : Long_texts.t;
 }
 
 let empty =
@@ -18,6 +19,7 @@ let empty =
     with_volatile = Body_id.Set.empty;
     hidden_macros = [];
     arguments_as = String.Map.empty;
+    long_texts = Long_texts.empty;
   }
 
 let numbered name number =
@@ -126,7 +128,7 @@ let arguments_of_functions headers =
     headers
   |> String.Map.of_list
 
-let make ~struct_of_header ~enums ~headers ~macros aggregates =
+let make ~struct_of_header ~enums ~headers ~macros ~long_texts aggregates =
   let tags = tags_of ~struct_of_header aggregates in
   {
     tags;
@@ -134,11 +136,13 @@ let make ~struct_of_header ~enums ~headers ~macros aggregates =
     without_assignment = with_member (is_const_in_c tags) aggregates;
     with_volatile = with_member is_volatile aggregates;
     arguments_as = arguments_of_functions headers;
+    long_texts;
   }
 
 let hidden_macros t = t.hidden_macros
 let find id { tags; _ } = Body_id.Map.find id tags
 let is_assignable ty t = not (is_among t.without_assignment ty)
+let long_text text { long_texts; _ } = Long_texts.name text long_texts
 
 let arguments_as name { arguments_as; _ } =
   String.Map.find_opt name arguments_as |> Option.value ~default:[]
