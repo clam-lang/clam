@@ -35,7 +35,8 @@ val analyse :
     check read in the same order come from [header_cache].
 
     This does not raise when the compiler has a mistake in it: the exception is
-    logged and becomes the failure of this file, so that the server goes on. *)
+    logged and becomes the failure of this file, as {!Semantic.Workspace.check}
+    says. *)
 
 val canonical_path : Linol.Lsp.Types.DocumentUri.t -> Path.t
 (** [canonical_path uri] is the path of the file at [uri], without symbolic
@@ -46,10 +47,14 @@ val read_from_editor : Linol.Lsp.Types.DocumentUri.t -> bool
     editor when it is open there, as it does a [.clm] or a [.clmi]. A C header
     is always read from disk. *)
 
-val implementation : t -> Driver.file -> Driver.analysis option
-(** [implementation doc interface] is what a check finds in the [.clm] beside
-    [interface], which is a [.clmi] that the file of [doc] includes. It is read
-    and checked when this is called, and [None] if there is none. *)
+val path : t -> Path.t
+(** [path doc] is the path that the file of [doc] was checked at, which the
+    queries of [Semantic] take. *)
+
+val workspace : folders:Path.t list -> t -> Semantic.Workspace.t
+(** [workspace ~folders doc] is what the queries of a request about [doc] read:
+    the files that were open when it was checked, the modules under [folders],
+    and its check, which is not made again. *)
 
 val uri_of : t -> Path.t -> Linol.Lsp.Types.DocumentUri.t
 (** [uri_of doc path] is the URI to send for the file at [path]. For an open

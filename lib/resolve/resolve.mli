@@ -106,8 +106,8 @@ val use : Ast.path -> t -> Symbol.t option
 
 val definition_starts : t -> Source.Offset.t Symbol.Map.t
 (** [definition_starts t] is the offset of the name that declares each symbol in
-    a function. It goes through all the definitions, so the language server
-    makes it once for all that it asks. *)
+    a function. It goes through all the definitions, so [Semantic.Check_index]
+    makes it once for each check. *)
 
 val use_at : Source.Offset.t -> t -> Symbol.t option
 (** [use_at start t] is what the path that starts at the offset [start] stands
