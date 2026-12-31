@@ -1,14 +1,19 @@
-let format source =
-  match Formatter.format source with
-  | Formatted formatted -> print_string formatted
+(* A tab is shown as <TAB>, so that the expected output shows it. *)
+let format_with options source =
+  match Formatter.format options source with
+  | Formatted formatted ->
+      String.split_on_char '\t' formatted
+      |> String.concat "<TAB>" |> print_string
   | Turned_off -> print_endline "turned off"
   | Wrong_comment errors | Invalid errors ->
       errors
       |> List.iter (fun e -> print_endline (Source.Diagnostic.to_string e))
 
+let format = format_with Formatter.Options.default
+
 let format_twice source =
   format source;
-  match Formatter.format source with
+  match Formatter.format Formatter.Options.default source with
   | Formatted formatted -> format formatted
   | Turned_off | Wrong_comment _ | Invalid _ -> ()
 
@@ -465,4 +470,69 @@ let%expect_test "a file of comments" =
     // one
 
     // two
+    |}]
+
+let call_in_a_loop =
+  {|void f(int n) { for (int i = 0; i < n; i++) { print(c"%d of %d\n", i, n); } }|}
+
+let%expect_test "the width and the indentation are options" =
+  let options : Formatter.Options.t =
+    { width = Columns 34; indentation = Spaces 2 }
+  in
+  format_with options call_in_a_loop;
+  format_with { options with indentation = Spaces 4 } call_in_a_loop;
+  [%expect
+    {|
+    void f(int n) {
+      for (int i = 0; i < n; i++) {
+        print(c"%d of %d\n", i, n);
+      }
+    }
+    void f(int n) {
+        for (int i = 0; i < n; i++) {
+            print(
+                c"%d of %d\n",
+                i,
+                n
+            );
+        }
+    }
+    |}]
+
+let%expect_test "a level can be a tab, which counts as its width" =
+  let options : Formatter.Options.t =
+    { width = Columns 40; indentation = Tabs 4 }
+  in
+  format_with options call_in_a_loop;
+  format_with { options with indentation = Tabs 8 } call_in_a_loop;
+  [%expect
+    {|
+    void f(int n) {
+    <TAB>for (int i = 0; i < n; i++) {
+    <TAB><TAB>print(c"%d of %d\n", i, n);
+    <TAB>}
+    }
+    void f(int n) {
+    <TAB>for (int i = 0; i < n; i++) {
+    <TAB><TAB>print(
+    <TAB><TAB><TAB>c"%d of %d\n",
+    <TAB><TAB><TAB>i,
+    <TAB><TAB><TAB>n
+    <TAB><TAB>);
+    <TAB>}
+    }
+    |}]
+
+let%expect_test "with no limit, a long call stays on one line" =
+  let options : Formatter.Options.t =
+    { width = Unbounded; indentation = Spaces 4 }
+  in
+  format_with options
+    {|void f() { print(c"error: %s in the file %s at the line %d, column %d\n", message_of(error), name_of(file), line, column); exit(1); }|};
+  [%expect
+    {|
+    void f() {
+        print(c"error: %s in the file %s at the line %d, column %d\n", message_of(error), name_of(file), line, column);
+        exit(1);
+    }
     |}]

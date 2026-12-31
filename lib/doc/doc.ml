@@ -56,7 +56,18 @@ let concat docs =
 
 let nest doc = { doc with node = Nest doc }
 let group doc = { doc with node = Group doc }
-let indent_width = 4
+
+type width = Columns of int | Unbounded
+type indentation = Spaces of int | Tabs of int
+
+(* [depth] is the number of levels of [nest] around a line. *)
+let indent_columns indentation ~depth =
+  match indentation with Spaces n | Tabs n -> n * depth
+
+let indent_text indentation ~depth =
+  match indentation with
+  | Spaces n -> String.make (n * depth) ' '
+  | Tabs _ -> String.make depth '\t'
 
 type mode = Flat | Broken
 
@@ -65,9 +76,10 @@ type mode = Flat | Broken
 type pending =
   | No_space
   | One_space
-  | Newline of { blank : blank; indent : int }
+  | Newline of { blank : blank; depth : int }
 
 type output = {
+  indentation : indentation;
   buffer : Buffer.t;
   mutable column : int;
   mutable pending : pending;
@@ -78,10 +90,10 @@ let next_column out =
   match out.pending with
   | No_space -> out.column
   | One_space -> out.column + 1
-  | Newline { indent; _ } -> indent
+  | Newline { depth; _ } -> indent_columns out.indentation ~depth
 
 (* A part of the document that is still to be written. *)
-type item = { indent : int; mode : mode; doc : t }
+type item = { depth : int; mode : mode; doc : t }
 
 let push_all item docs rest =
   List.fold_right (fun doc rest -> { item with doc } :: rest) docs rest
@@ -103,19 +115,19 @@ let rec fits room = function
       | Concat docs, _ -> fits room (push_all item docs rest)
       | (Nest doc | Group doc), _ -> fits room ({ item with doc } :: rest))
 
-let add_newline out ~blank ~indent =
+let add_newline out ~blank ~depth =
   Buffer.add_char out.buffer '\n';
   (match blank with
   | Blank_line -> Buffer.add_char out.buffer '\n'
   | No_blank_line -> ());
-  Buffer.add_string out.buffer (String.make indent ' ')
+  Buffer.add_string out.buffer (indent_text out.indentation ~depth)
 
-let write_pending out ~indent =
+let write_pending out ~depth =
   match out.pending with
   | _ when Buffer.length out.buffer = 0 -> ()
-  | Newline { blank; indent } -> add_newline out ~blank ~indent
+  | Newline { blank; depth } -> add_newline out ~blank ~depth
   | (No_space | One_space) when out.in_comment ->
-      add_newline out ~blank:No_blank_line ~indent
+      add_newline out ~blank:No_blank_line ~depth
   | One_space -> Buffer.add_char out.buffer ' '
   | No_space -> ()
 
@@ -124,25 +136,26 @@ let column_after s ~start =
   | Some newline -> String.length s - newline - 1
   | None -> start + String.length s
 
-let write out ~indent ~in_comment s =
+let write out ~depth ~in_comment s =
   let start =
     match out.pending with
-    | (No_space | One_space) when out.in_comment -> indent
+    | (No_space | One_space) when out.in_comment ->
+        indent_columns out.indentation ~depth
     | No_space | One_space | Newline _ -> next_column out
   in
-  write_pending out ~indent;
+  write_pending out ~depth;
   Buffer.add_string out.buffer s;
   out.column <- column_after s ~start;
   out.pending <- No_space;
   out.in_comment <- in_comment
 
-let request_newline out ~blank ~indent =
+let request_newline out ~blank ~depth =
   let blank =
     match out.pending with
     | Newline { blank = Blank_line; _ } -> Blank_line
     | Newline { blank = No_blank_line; _ } | No_space | One_space -> blank
   in
-  out.pending <- Newline { blank; indent }
+  out.pending <- Newline { blank; depth }
 
 let request_space out =
   match out.pending with
@@ -154,45 +167,48 @@ let group_mode out ~width ~mode doc rest =
   match mode with
   | Flat -> Flat
   | Broken ->
-      let flat = { indent = 0; mode = Flat; doc } in
-      if (not doc.breaks) && fits (width - next_column out) (flat :: rest) then
-        Flat
-      else Broken
+      let flat = { depth = 0; mode = Flat; doc } in
+      let fits_on_the_line =
+        match width with
+        | Columns width -> fits (width - next_column out) (flat :: rest)
+        | Unbounded -> true
+      in
+      if (not doc.breaks) && fits_on_the_line then Flat else Broken
 
 let rec render_items out ~width = function
   | [] -> ()
-  | ({ indent; mode; doc } as item) :: rest -> (
+  | ({ depth; mode; doc } as item) :: rest -> (
       let continue = render_items out ~width in
       match (doc.node, mode) with
       | Empty, _ | Line (Flat_nothing, _), Flat -> continue rest
       | Text s, _ ->
-          write out ~indent ~in_comment:false s;
+          write out ~depth ~in_comment:false s;
           continue rest
       | Line_comment s, _ ->
-          write out ~indent ~in_comment:true s;
+          write out ~depth ~in_comment:true s;
           continue rest
       | Space, _ | Line (Flat_space, _), Flat ->
           request_space out;
           continue rest
       | Line (_, blank), Broken | Hardline blank, _ ->
-          request_newline out ~blank ~indent;
+          request_newline out ~blank ~depth;
           continue rest
       | Concat docs, _ -> continue (push_all item docs rest)
-      | Nest doc, _ ->
-          continue ({ item with indent = indent + indent_width; doc } :: rest)
+      | Nest doc, _ -> continue ({ item with depth = depth + 1; doc } :: rest)
       | Group doc, _ ->
           let mode = group_mode out ~width ~mode doc rest in
           continue ({ item with mode; doc } :: rest))
 
-let render ~width doc =
+let render ~width ~indentation doc =
   let out =
     {
+      indentation;
       buffer = Buffer.create 4096;
       column = 0;
       pending = No_space;
       in_comment = false;
     }
   in
-  render_items out ~width [ { indent = 0; mode = Broken; doc } ];
+  render_items out ~width [ { depth = 0; mode = Broken; doc } ];
   if Buffer.length out.buffer > 0 then Buffer.add_char out.buffer '\n';
   Buffer.contents out.buffer

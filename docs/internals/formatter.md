@@ -1,6 +1,8 @@
 # The formatter
 
-`clam-fmt` gives a file of Clam its one layout. It has no options, but a file can be left out. It uses the lexer and the parser and nothing after them, so a program with a wrong type can be formatted and one with a syntax error cannot.
+`clam-fmt` gives a file of Clam its one layout for the options it is given, and a file can be left out. It uses the lexer and the parser and nothing after them, so a program with a wrong type can be formatted and one with a syntax error cannot.
+
+The options are how long a line can be, in columns or without a limit, and what one level of indentation is: a number of spaces, or a tab that counts as a number of columns. The default is 80 columns and 4 spaces, and it is what every file in this repository is formatted with ([`Formatter.Options`](../../lib/formatter/formatter.mli)).
 
 ```
 source  --Lexer, Parser-->  tree and comments  --Layout-->  Doc  --Doc.render-->  text
@@ -22,7 +24,7 @@ The tree has the tokens and not the comment. [Trivia](../../lib/formatter/trivia
 group( print( nest( softline  name,  line  group( message_of( ... ) ) ) softline ) )  ;  // why
 ```
 
-[Doc](../../lib/doc/doc.mli) then decides for each group, from the outside in. The outer one fits in 80 columns, so every `line` in it is a space and every `softline` is nothing:
+[Doc](../../lib/doc/doc.mli) then decides for each group, from the outside in. With the default options, the outer one fits in 80 columns, so every `line` in it is a space and every `softline` is nothing:
 
 ```c
     print(name, message_of(error)); // why
