@@ -589,6 +589,8 @@ The instance is always the one in the body, which no application replaces. `Symb
 
 The names go the other way. `a::cells` has to call the functions of `a::same`, so an instance keeps which module each parameter really is (`given_arguments` in `becomes`), and what each name of the body has become (`names`). [mono.md](mono.md) uses the first to fill in the code.
 
+`Symbol.Application.compare` stops where two applications are one value in memory. A body with `f(down, down)` in it has the application around `down` twice in its argument, and a chain of such functors twice at each level. With `f(down, e)` it grows by 1.6 at each level: see [performance.md](../performance.md). A chain of functors that take one argument has no such growth.
+
 ### A functor in a functor knows which application it is from
 
 ```c

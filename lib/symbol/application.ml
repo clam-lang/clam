@@ -82,15 +82,19 @@ let rec compare_identities a b =
       1
 
 and compare a b =
-  match compare_functors a.functor_ b.functor_ with
-  | 0 -> (
-      match compare_written_in a.functor_.written_in b.functor_.written_in with
-      | 0 ->
-          List.compare
-            (fun a b -> compare_identities a.identity b.identity)
-            a.arguments b.arguments
-      | order -> order)
-  | order -> order
+  if a == b then 0
+  else
+    match compare_functors a.functor_ b.functor_ with
+    | 0 -> (
+        match
+          compare_written_in a.functor_.written_in b.functor_.written_in
+        with
+        | 0 ->
+            List.compare
+              (fun a b -> compare_identities a.identity b.identity)
+              a.arguments b.arguments
+        | order -> order)
+    | order -> order
 
 (* The two are of one functor or one module, so what is around that is one functor
    too. *)
