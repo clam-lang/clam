@@ -19,7 +19,8 @@ type t = {
   analysis : (Driver.analysis, Driver.failure) result;
   files_read : files_read;
       (** a change to one of them can change [analysis], and no other can *)
-  open_files : open_file list;  (** when it was checked *)
+  open_files : open_file list;
+      (** when it was checked, and those open now in a request about it *)
   header_cache : C_headers.Cache.t;
       (** of the server, for the files that are checked for this one later *)
 }
@@ -53,8 +54,11 @@ val path : t -> Path.t
 
 val workspace : folders:Path.t list -> t -> Semantic.Workspace.t
 (** [workspace ~folders doc] is what the queries of a request about [doc] read:
-    the files that were open when it was checked, the modules under [folders],
-    and its check, which is not made again. *)
+    the files in [doc.open_files], the modules under [folders], and the check of
+    [doc], which is not made again. The server answers a request with the files
+    that are open then in [doc.open_files], so a file that a query checks has
+    the newest text of the editor, while the check of [doc] is only up to date
+    with the files that it read. *)
 
 val uri_of : t -> Path.t -> Linol.Lsp.Types.DocumentUri.t
 (** [uri_of doc path] is the URI to send for the file at [path]. For an open

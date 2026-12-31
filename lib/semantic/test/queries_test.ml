@@ -195,7 +195,7 @@ let%expect_test
 
 let print_references references =
   List.iter
-    (fun ({ path; text; names } : Semantic.References.in_file) ->
+    (fun ({ path; text; names } : Semantic.References.file_references) ->
       List.iter (print_place ~path ~text) names)
     references
 
@@ -218,6 +218,66 @@ let%expect_test
   references ~include_declaration:false;
   [%expect {| main.clm 100..103: return shape::sum(p) + copy.x; |}]
 
+let%expect_test "an open file that is not a module has no references" =
+  (* Clam text in a C header that is open. Only modules are checked for
+     references, and `Driver.analyse` would reject `x.h` too. *)
+  let header =
+    {|module shape = #include "shape";
+
+int twice(shape::Point* p) { return 2 * shape::sum(p); }
+|}
+  in
+  let workspace =
+    workspace
+      [
+        ("shape.clmi", shape_interface);
+        ("shape.clm", shape);
+        ("main.clm", main);
+        ("x.h", header);
+      ]
+  in
+  Semantic.References.in_workspace workspace ~include_declaration:true
+    (Path.of_string "main.clm")
+    (offset_of main "sum(p)")
+  |> print_references;
+  [%expect
+    {|
+    main.clm 100..103: return shape::sum(p) + copy.x;
+    shape.clm 4..7: int sum(Point* p) {
+    shape.clmi 43..46: int sum(Point* p);
+    |}]
+
+let%expect_test "a file reached by two paths is checked once" =
+  Fs.with_temporary_directory ~prefix:"two-paths" @@ fun directory ->
+  let source = Path.(directory / "src") in
+  let link = Path.(directory / "link") in
+  Fs.make_directory source;
+  Fs.symlink ~target:source link;
+  List.iter
+    (fun (name, text) -> Fs.write Path.(source / name) text)
+    [
+      ("shape.clmi", shape_interface); ("shape.clm", shape); ("main.clm", main);
+    ];
+  let workspace = workspace ~folders:[ link ] [] in
+  (* the definition checks `shape.clm` beside `src/shape.clmi` *)
+  Semantic.Definition.at Definition workspace
+    Path.(source / "main.clm")
+    (offset_of main "sum(p)")
+  |> List.iter (fun ({ path; text; span; _ } : Semantic.Definition.target) ->
+      print_place ~path:(Path.relative_to ~directory path) ~text span);
+  (match
+     ( Semantic.Workspace.analysis workspace Path.(source / "shape.clm"),
+       Semantic.Workspace.analysis workspace Path.(link / "shape.clm") )
+   with
+  | Ok through_source, Ok through_link ->
+      Format.printf "one check: %b@." (through_source == through_link)
+  | Error failure, _ | _, Error failure -> print_endline failure);
+  [%expect
+    {|
+    src/shape.clm 4..7: int sum(Point* p) {
+    one check: true
+    |}]
+
 let%expect_test "the references in the folders, but not in `_build`" =
   Fs.with_temporary_directory ~prefix:"references" @@ fun directory ->
   let in_directory name = Path.(directory / name) in
@@ -237,10 +297,11 @@ let%expect_test "the references in the folders, but not in `_build`" =
   in
   Semantic.References.in_workspace workspace ~include_declaration:true
     (in_directory "main.clm") (offset_of main "sum(p)")
-  |> List.iter (fun ({ path; text; names } : Semantic.References.in_file) ->
-      List.iter
-        (print_place ~path:(Path.relative_to ~directory path) ~text)
-        names);
+  |> List.iter
+       (fun ({ path; text; names } : Semantic.References.file_references) ->
+         List.iter
+           (print_place ~path:(Path.relative_to ~directory path) ~text)
+           names);
   [%expect
     {|
     main.clm 100..103: return shape::sum(p) + copy.x;

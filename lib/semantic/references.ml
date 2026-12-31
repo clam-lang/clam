@@ -1,4 +1,8 @@
-type in_file = { path : Path.t; text : string; names : Source.Span.t list }
+type file_references = {
+  path : Path.t;
+  text : string;
+  names : Source.Span.t list;
+}
 
 (* Whether [text] has [word] in it, also inside a longer word. It costs the
    length of [text] times that of [word], which is that of a name. *)
@@ -72,6 +76,7 @@ let in_workspace workspace ~include_declaration path offset =
           in
           in_analysis path analysis
           :: List.filter_map other (Workspace.module_files workspace)
-          |> List.filter (fun { names; _ } -> not (List.is_empty names))
+          |> List.filter (fun ({ names; _ } : file_references) ->
+              not (List.is_empty names))
       | None -> [])
   | Error _ -> []

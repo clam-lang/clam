@@ -6,7 +6,8 @@
     about one state of the files, as the language server does for a request. A
     workspace remembers each check that it made and what was found out from it,
     for as long as it lives. So two questions in one workspace check a file only
-    once, and see the same files.
+    once, and see the same files: the folders are read once too, the first time
+    that a query lists them.
 
     {v
     open files, folders --> Workspace.make
@@ -33,6 +34,10 @@ val check :
     and the others from disk. C headers that an earlier check read in the same
     order come from [header_cache].
 
+    It is for a client that checks a file outside of any workspace, as the
+    language server does in [Document.analyse] for the diagnostics of an open
+    file. A workspace checks its files with it.
+
     This does not raise when the compiler has a mistake in it: the exception is
     logged and becomes the failure, so that a client goes on with the other
     files. *)
@@ -46,16 +51,15 @@ val make :
 (** [make ~header_cache ~folders ~analysed open_files] is a workspace with the
     files in [open_files], and the modules on disk under [folders]. [analysed]
     has checks that the client made already of these files, by the path that
-    each was checked at, so that they are not checked again. *)
+    each was checked at, so that they are not checked again.
+
+    A file is known by its canonical path ({!canonical}), so a file that is
+    reached by two paths, as through a symbolic link, is checked once. *)
 
 val analysis : t -> Path.t -> (Driver.analysis, Driver.failure) result
 (** [analysis t path] is the check of the file at [path], as {!check} makes it.
-    It is made the first time that it is asked for, and then remembered. *)
-
-val implementation : t -> Driver.file -> Driver.analysis option
-(** [implementation t interface] is the check of the [.clm] beside [interface],
-    which is a [.clmi], as {!analysis} makes it. It is [None] if there is no
-    such file, or its check failed. *)
+    It is made the first time that it is asked for, by any path to the file, and
+    then remembered. *)
 
 val module_files : t -> open_file list
 (** [module_files t] is each [.clm] and [.clmi] that is open in [t] or is under
@@ -63,7 +67,18 @@ val module_files : t -> open_file list
     the text and the path that the client gave, and one on disk its text there
     and its canonical path. A directory whose name starts with `.` or `_` is
     left out, as `.git` and the `_build` of dune, which has a copy of each file.
-*)
+    The folders are read the first time that this is asked for, and a change on
+    disk after that is not seen in [t]. *)
+
+(** {1 For the queries of [Semantic]}
+
+    A client does not need these: they are how the queries read the workspace,
+    and what they find out once. *)
+
+val implementation : t -> Driver.file -> Driver.analysis option
+(** [implementation t interface] is the check of the [.clm] beside [interface],
+    which is a [.clmi], as {!analysis} makes it. It is [None] if there is no
+    such file, or its check failed. *)
 
 val header_text : t -> Path.t -> string option
 (** [header_text t path] is the text of the C header at [path], read from disk

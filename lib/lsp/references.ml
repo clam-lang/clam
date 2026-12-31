@@ -1,7 +1,7 @@
 module Types = Linol.Lsp.Types
 
 let locations (doc : Document.t)
-    ({ path; text; names } : Semantic.References.in_file) =
+    ({ path; text; names } : Semantic.References.file_references) =
   let uri = Document.uri_of doc path in
   let positions = Text_pos.make (Text_pos.encoding doc.positions) text in
   List.map

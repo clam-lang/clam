@@ -49,7 +49,7 @@ int area(shape::Point* p) {
 ```
 
 1. The editor opens `main.clm` and sends its text. The server checks it, which also reads `shape.clmi`, and sends back an empty list of diagnostics.
-2. The mouse is over `sum`, on the line with `return`. The editor sends that place, as a line and a character in it, both from 0: line 5, character 19.
+2. The mouse is over `sum`, on the line with `return`. The editor sends that place, as a line and a character in it, both from 0: line 4, character 19.
 3. The server turns this into an offset in the text, finds the word there, and then what it stands for: the function `sum` of the module `shape`. It answers with `int sum(Point*)`.
 4. The user asks for the declaration of `sum`. The answer is its name in `shape.clmi`.
 5. The user asks for the definition. Now the server reads and checks `shape.clm`, which it did not need before, and the answer is the name there.
@@ -155,7 +155,7 @@ What a name stands for, where it is declared or defined, and which names are the
 ```
 the request                    lib/lsp                           lib/semantic
 -----------------------------  --------------------------------  ---------------------------------
-main.clm, line 5, character 19 Text_pos.offset: the offset 101
+main.clm, line 4, character 19 Text_pos.offset: the offset 101
                                Document.workspace: the open
                                files, the folders, and the check
                                of main.clm                   ->  Definition.at Definition
@@ -164,7 +164,7 @@ main.clm, line 5, character 19 Text_pos.offset: the offset 101
 a Location                 <-  Document.uri_of, Text_pos.range
 ```
 
-Each request has its own `Semantic.Workspace`. It has the open files as they were when the file of the request was checked, and that check, so nothing is checked twice in a request. Each request has one adapter of a few lines: `Hover`, `Definition`, `Highlight` and `References`.
+Each request has its own `Semantic.Workspace`. It has the files that are open when the request is answered, and the last check of the file of the request, which is not made again. That check is up to date with every file that it read, and other open files may have changed since. So a file that a query checks in the workspace, such as the `.clm` beside a `.clmi`, or another file for the references, has the newest text of the editor. Each request has one adapter of a few lines: `Hover`, `Definition`, `Highlight` and `References`.
 
 A hover is the summary of the name (`Semantic.Summary`), a line of Clam, in a block of Markdown.
 
