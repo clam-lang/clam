@@ -1024,6 +1024,29 @@ A statement has as its span the innermost expression or statement of the program
 
 `State.within` gives the state for a smaller part of the source, and `Core_build.emit` puts the span on each statement that it makes.
 
+## A function can be lowered alone
+
+`Check` runs a `constexpr` function where a constant is needed, before the rest of the module is checked, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function, and gives it with the structs that it names, and those that these have in them. It needs only the interface, as `Lower.run` does for each function:
+
+```c
+type Point = struct { int x; int y; };
+type Line = struct { Point from; Point to; };
+type Unused = struct { long z; };
+int width(Line line) { return line.to.x - line.from.x; }
+```
+
+```
+type Point = struct { int; int; };
+type Line = struct { Point; Point; };
+
+int width(Line line) {
+  int %1 = line.to.x - line.from.x;
+  return %1;
+}
+```
+
+`Unused` is left out. A function makes no variable of its module: the array of a slice literal in it is a local. So nothing else comes with it.
+
 ## Where to look
 
 [lower.mli](../../lib/lower/lower.mli) is the only module that others see. It has the functions, the variables and the imports of a module, and the table for `Mono`. The others are listed so that each uses only the ones above it:
