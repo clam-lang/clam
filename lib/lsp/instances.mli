@@ -19,6 +19,17 @@ type origin =
   | From of Modules.t
       (** an instance of this one: a module type, or what the body of a functor
           has *)
+  | Second_name_of_argument of Modules.t
+      (** `a::copy`, for the `copy` in the body of the functor:
+
+          {v
+          module apply(elem : Any) { module copy = elem; }
+          module a = apply(keys);
+          v}
+
+          `a::copy` is a module of its own, but what is in it are the names of
+          `keys`. So only the module leads to the body, and its `Key` does not.
+      *)
   | In_braces  (** [module counter { ... }], whose names are declared there *)
 
 type binding = { parameter : Modules.t; given : Modules.t }

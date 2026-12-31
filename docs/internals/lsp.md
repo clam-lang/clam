@@ -205,6 +205,8 @@ So a step into a functor has bindings (`Instances.step`), and `Definition` keeps
 
 A step from a parameter to its argument also goes back to the names that the search had followed there. The body of one functor can be entered twice with other arguments, and that is no circle.
 
+If the body of `apply` has `module copy = elem;`, then `a::copy` is a module of its own, but it has the names of `keys`. So the module leads to the `copy` in the body, and `a::copy::Key` is just the `Key` of `keys` (`Second_name_of_argument`). A step from that `Key` into the body would be wrong for every other use of `keys::Key`, which is the same symbol.
+
 ### What a module of an interface has is defined where the `.clm` says
 
 A `.clmi` can give a module only its module type:

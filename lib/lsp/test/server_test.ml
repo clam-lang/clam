@@ -619,10 +619,10 @@ module cell(elem : Ord) {
     b; -> main.clm:3:8-3:9
     Cell* c, b -> coll.clm:7:10-7:14
     own::compare -> int_ord.clm:1:1-1:1
-    compare(1 -> coll.clm:3:9-3:16
+    compare(1 -> int_ord.clm:3:5-3:12
     copy::Key k) -> int_ord.clm:1:1-1:1
-    Key k) -> coll.clm:2:10-2:13
-    compare(k -> coll.clm:3:9-3:16
+    Key k) -> int_ord.clm:1:6-1:9
+    compare(k -> int_ord.clm:3:5-3:12
     |}]
 
 let%expect_test "in what a functor makes in its body" =
@@ -2662,3 +2662,103 @@ let%expect_test "an open file that changes on disk" =
   changed_on_disk session [ "m.clmi" ];
   show_received session;
   [%expect {| |}]
+
+let%expect_test "a second name for a parameter in the body of a functor" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Any {
+    type Key;
+    module type Boxes;
+    module box : Boxes;
+}
+
+module type CellOf { int size(); }
+
+module type Maker { module make(elem : Any) : CellOf; }
+
+module keys {
+    type Key = int;
+    module type Boxes { int depth; }
+    module box { int depth = 1; }
+}
+
+module tools : Maker {
+    module make(e : Any) {
+        int size() { return 1; }
+    }
+}
+
+module apply(m : Maker, elem : Any) {
+    module made = m::make(elem);
+    module copy = elem;
+    module maker = m;
+}
+
+module twice(m : Maker) {
+    module once = apply(m, keys);
+}
+
+module a = apply(tools, keys);
+module b = twice(tools);
+module direct = tools::make(keys);
+module again = a::maker::make(a::copy);
+
+keys::Key key = 1;
+a::copy::Key other = 2;
+
+int main() {
+    return a::made::size() + b::once::made::size() + direct::size() + again::size() - 4;
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "Key = int";
+      place "main.clm" "Boxes {";
+      place "main.clm" "make(keys)";
+      place "main.clm" "make(a::copy)";
+      place "main.clm" "copy);";
+      place "main.clm" "Key key";
+      place "main.clm" "Key other";
+      place "main.clm" "copy::Key other";
+      place "main.clm" "size() + b";
+      place "main.clm" "size() + direct";
+      place "main.clm" "size() + again";
+      place "main.clm" "size() - 4";
+    ]
+  in
+  declaration files places;
+  [%expect
+    {|
+    Key = int -> main.clm:12:10-12:13
+    Boxes { -> main.clm:13:17-13:22
+    make(keys) -> main.clm:9:28-9:32
+    make(a::copy) -> main.clm:9:28-9:32
+    copy); -> main.clm:25:12-25:16
+    Key key -> main.clm:12:10-12:13
+    Key other -> main.clm:12:10-12:13
+    copy::Key other -> main.clm:25:12-25:16
+    size() + b -> main.clm:7:26-7:30
+    size() + direct -> main.clm:7:26-7:30
+    size() + again -> main.clm:7:26-7:30
+    size() - 4 -> main.clm:7:26-7:30
+    |}];
+  definition files places;
+  [%expect
+    {|
+    Key = int -> main.clm:12:10-12:13
+    Boxes { -> main.clm:13:17-13:22
+    make(keys) -> main.clm:18:12-18:16
+    make(a::copy) -> main.clm:18:12-18:16
+    copy); -> main.clm:11:8-11:12
+    Key key -> main.clm:12:10-12:13
+    Key other -> main.clm:12:10-12:13
+    copy::Key other -> main.clm:11:8-11:12
+    size() + b -> main.clm:19:13-19:17
+    size() + direct -> main.clm:19:13-19:17
+    size() + again -> main.clm:19:13-19:17
+    size() - 4 -> main.clm:19:13-19:17
+    |}]
