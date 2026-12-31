@@ -6,6 +6,7 @@ static const char* clam_file = "restrict.clm";
 
 struct clam_array2_to_int;
 struct clam_array2_to_int { int* clam_0[2]; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_to_int, int* [2]);
 extern void clam_restrict_add(unsigned long, int*, const int*);
 extern int clam_restrict_first(int* restrict*, struct clam_array2_to_int);
 

@@ -18,6 +18,11 @@ struct clam_main_1m_T { int clam_0; int clam_1; int clam_2; };
 struct clam_main_1m_1g_T { char clam_0; };
 struct clam_main_m_T { int clam_0; };
 struct clam_main_1m_m_T { char clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_main_T, 16, 8);
+CLAM_CHECK_LAYOUT(struct clam_main_1m_T, 12, 4);
+CLAM_CHECK_LAYOUT(struct clam_main_1m_1g_T, 1, 1);
+CLAM_CHECK_LAYOUT(struct clam_main_m_T, 4, 4);
+CLAM_CHECK_LAYOUT(struct clam_main_1m_m_T, 1, 1);
 extern int clam_m_f();
 extern int clam_m_m_f();
 extern int clam_m_1m_f();
@@ -76,18 +81,18 @@ int clam_main_main()
     int clam_8_tmp = clam_main_g();
     int clam_9_tmp = clam_main_1m_g_h();
     int clam_10_tmp = clam_main_1m_m();
-    (printf)(((const void*)((const char*)"%d %d %d %d %d %d\012")), clam_5_tmp, clam_6_tmp, clam_7_tmp, clam_8_tmp, clam_9_tmp, clam_10_tmp);
+    (printf)(((const char*)"%d %d %d %d %d %d\012"), clam_5_tmp, clam_6_tmp, clam_7_tmp, clam_8_tmp, clam_9_tmp, clam_10_tmp);
     int clam_11_tmp = clam_main_1m_1g_h();
     int clam_12_tmp = clam_main_1m_1m_f();
     int clam_13_tmp = clam_main_1m_1m_main();
     int clam_14_tmp = clam_main_1m_main();
     int clam_15_tmp = clam_main_m();
-    (printf)(((const void*)((const char*)"%d %d %d %d %d\012")), clam_11_tmp, clam_12_tmp, clam_13_tmp, clam_14_tmp, clam_15_tmp);
+    (printf)(((const char*)"%d %d %d %d %d\012"), clam_11_tmp, clam_12_tmp, clam_13_tmp, clam_14_tmp, clam_15_tmp);
     int clam_16_tmp = clam_m_f();
     int clam_17_tmp = clam_m_m_f();
     int clam_18_tmp = clam_m_1m_f();
     int clam_19_tmp = clam_main_1m_3inc_back();
-    (printf)(((const void*)((const char*)"%d %d %d %d\012")), clam_16_tmp, clam_17_tmp, clam_18_tmp, clam_19_tmp);
+    (printf)(((const char*)"%d %d %d %d\012"), clam_16_tmp, clam_17_tmp, clam_18_tmp, clam_19_tmp);
     long clam_20_tmp = clam_add_long(clam_0_t.clam_0, clam_0_t.clam_1, clam_file, 86, 13);
     int clam_21_tmp = clam_add_int(clam_1_mt.clam_0, clam_1_mt.clam_1, clam_file, 87, 14);
     int clam_22_tmp = clam_add_int(clam_21_tmp, clam_1_mt.clam_2, clam_file, 87, 21);
@@ -95,7 +100,7 @@ int clam_main_main()
     int clam_25_tmp = clam_3_file_t.clam_0;
     char clam_24_tmp = clam_4_inner_t.clam_0;
     int clam_23_tmp = clam_extern_abs((-5));
-    (printf)(((const void*)((const char*)"%ld %d %c %d %c %d\012")), clam_20_tmp, clam_22_tmp, clam_26_tmp, clam_25_tmp, clam_24_tmp, clam_23_tmp);
+    (printf)(((const char*)"%ld %d %c %d %c %d\012"), clam_20_tmp, clam_22_tmp, clam_26_tmp, clam_25_tmp, clam_24_tmp, clam_23_tmp);
     clam_main_1m_3inc_say();
     return 0;
 }
@@ -147,5 +152,5 @@ int clam_main_1m_3inc_back()
 
 void clam_main_1m_3inc_say()
 {
-    (printf)(((const void*)((const char*)"inside\012")));
+    (printf)(((const char*)"inside\012"));
 }

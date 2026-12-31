@@ -6,6 +6,7 @@ static const char* clam_file = "bit_fields.clm";
 
 struct clam_bit_fields_Flags;
 struct clam_bit_fields_Flags { unsigned int clam_0 : 1; int clam_1 : 4; };
+CLAM_CHECK_LAYOUT_AT_MOST(struct clam_bit_fields_Flags, 8, 4);
 extern void clam_bit_fields_set(struct clam_bit_fields_Flags*, int);
 
 void clam_bit_fields_set(struct clam_bit_fields_Flags* clam_0_f, int clam_1_level)

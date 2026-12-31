@@ -30,5 +30,5 @@ extern void clam_main_1a_show(int);
 void clam_main_1a_show(int clam_0_n)
 {
     int clam_1_tmp = (abs)(clam_0_n);
-    (printf)(((const void*)((const char*)"%d\012")), clam_1_tmp);
+    (printf)(((const char*)"%d\012"), clam_1_tmp);
 }

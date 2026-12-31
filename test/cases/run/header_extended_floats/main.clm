@@ -1,0 +1,12 @@
+module stdlib = #include "<stdlib.h>";
+module math = #include "<math.h>";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    // only calls: glibc declares these with `_Float32` and `_Float64`, which GCC does not take for `float` and `double`
+    float parsed = stdlib::strtof32(c"1.5", nullptr);
+    double root = math::sqrtf64(2.25);
+    float sum = math::fmaf32(parsed, 2.0f, (float)root);
+    stdio::printf(c"%.2f %.2f %.2f\n", (double)parsed, root, (double)sum);
+    return 0;
+}

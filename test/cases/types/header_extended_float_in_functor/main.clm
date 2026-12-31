@@ -1,0 +1,14 @@
+module c = #include "floats.h";
+
+module type Halved { float half(float x); }
+
+module twice(h : Halved) {
+    float quarter(float x) {
+        float(float)* f = h::half;
+        return f(f(x));
+    }
+}
+
+module quarters = twice(c);
+
+int main() { return (int)quarters::quarter(1.0f); }

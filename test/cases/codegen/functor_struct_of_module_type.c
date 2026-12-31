@@ -7,6 +7,7 @@ static const char* clam_file = "functor_struct_of_module_type.clm";
 
 struct clam_functor_struct_of_module_type_5holds_A_5store_Open;
 struct clam_functor_struct_of_module_type_5holds_A_5store_Open { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_functor_struct_of_module_type_5holds_A_5store_Open, 4, 4);
 extern int clam_functor_struct_of_module_type_main();
 extern int clam_functor_struct_of_module_type_1a_one();
 extern int clam_functor_struct_of_module_type_1a_5store_size(struct clam_functor_struct_of_module_type_5holds_A_5store_Open);
@@ -29,6 +30,7 @@ static const char* clam_file = "functor_struct_of_module_type.clm";
 
 struct clam_functor_struct_of_module_type_5holds_A_5store_Open;
 struct clam_functor_struct_of_module_type_5holds_A_5store_Open { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_functor_struct_of_module_type_5holds_A_5store_Open, 4, 4);
 extern int clam_functor_struct_of_module_type_1a_one();
 extern int clam_functor_struct_of_module_type_1a_5store_size(struct clam_functor_struct_of_module_type_5holds_A_5store_Open);
 

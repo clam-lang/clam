@@ -11,8 +11,16 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
-static_assert(sizeof(struct packet) == 6 && alignof(struct packet) == 1);
-static_assert(sizeof(struct two) == 6 && alignof(struct two) == 2);
+CLAM_CHECK_LAYOUT(struct packet, 6, 1);
+CLAM_CHECK_OFFSET(struct packet, a, 0);
+CLAM_CHECK_TYPE(&(*(struct packet*)0).a, char*);
+CLAM_CHECK_OFFSET(struct packet, b, 1);
+CLAM_CHECK_TYPE(&(*(struct packet*)0).b, int*);
+CLAM_CHECK_OFFSET(struct packet, c, 5);
+CLAM_CHECK_TYPE(&(*(struct packet*)0).c, char*);
+CLAM_CHECK_LAYOUT(struct two, 6, 2);
+CLAM_CHECK_OFFSET(struct two, a, 0);
+CLAM_CHECK_TYPE(&(*(struct two*)0).a, char*);
 extern int clam_main_sum(struct packet, struct two);
 
 int clam_main_sum(struct packet clam_0_p, struct two clam_1_t)

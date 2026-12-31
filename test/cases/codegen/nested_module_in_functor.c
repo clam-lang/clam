@@ -7,6 +7,7 @@ static const char* clam_file = "nested_module_in_functor.clm";
 
 struct clam_nested_module_in_functor_5holds_A_4pair_Pair;
 struct clam_nested_module_in_functor_5holds_A_4pair_Pair { int clam_0; int clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_nested_module_in_functor_5holds_A_4pair_Pair, 8, 4);
 extern int clam_nested_module_in_functor_f(struct clam_nested_module_in_functor_5holds_A_4pair_Pair);
 extern int clam_nested_module_in_functor_1a_4pair_first(struct clam_nested_module_in_functor_5holds_A_4pair_Pair);
 extern int clam_nested_module_in_functor_1b_4pair_first(struct clam_nested_module_in_functor_5holds_A_4pair_Pair);
@@ -28,6 +29,7 @@ static const char* clam_file = "nested_module_in_functor.clm";
 
 struct clam_nested_module_in_functor_5holds_A_4pair_Pair;
 struct clam_nested_module_in_functor_5holds_A_4pair_Pair { int clam_0; int clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_nested_module_in_functor_5holds_A_4pair_Pair, 8, 4);
 extern int clam_nested_module_in_functor_1a_calls;
 extern int clam_nested_module_in_functor_1a_4pair_first(struct clam_nested_module_in_functor_5holds_A_4pair_Pair);
 extern int clam_nested_module_in_functor_1b_calls;

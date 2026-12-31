@@ -8,6 +8,7 @@ type t = {
   without_assignment : Body_id.Set.t;
   with_volatile : Body_id.Set.t;
   hidden_macros : string list;
+  arguments_as : string option list String.Map.t;
 }
 
 let empty =
@@ -16,6 +17,7 @@ let empty =
     without_assignment = Body_id.Set.empty;
     with_volatile = Body_id.Set.empty;
     hidden_macros = [];
+    arguments_as = String.Map.empty;
   }
 
 let numbered name number =
@@ -115,16 +117,30 @@ let macros_among macros ~enums tags =
           enums)
   |> String.Set.of_list |> String.Set.inter macros |> String.Set.elements
 
-let make ~struct_of_header ~enums ~macros aggregates =
+let arguments_of_functions headers =
+  List.filter_map
+    (fun ({ use; extended_float; _ } : C_include.entity) ->
+      match (use, extended_float) with
+      | Value name, Some { arguments_as; _ } -> Some (name, arguments_as)
+      | Value _, None | Type _, _ -> None)
+    headers
+  |> String.Map.of_list
+
+let make ~struct_of_header ~enums ~headers ~macros aggregates =
   let tags = tags_of ~struct_of_header aggregates in
   {
     tags;
     hidden_macros = macros_among macros ~enums tags;
     without_assignment = with_member (is_const_in_c tags) aggregates;
     with_volatile = with_member is_volatile aggregates;
+    arguments_as = arguments_of_functions headers;
   }
 
 let hidden_macros t = t.hidden_macros
 let find id { tags; _ } = Body_id.Map.find id tags
 let is_assignable ty t = not (is_among t.without_assignment ty)
+
+let arguments_as name { arguments_as; _ } =
+  String.Map.find_opt name arguments_as |> Option.value ~default:[]
+
 let has_volatile_member ty t = is_among t.with_volatile ty

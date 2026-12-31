@@ -9,6 +9,8 @@ struct clam_lib_4pair_A_Key;
 struct clam_lib_4pair_B_Key;
 struct clam_lib_4pair_A_Key { int clam_0; int clam_1; };
 struct clam_lib_4pair_B_Key { struct clam_lib_4pair_A_Key clam_0; struct clam_lib_4pair_A_Key clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_lib_4pair_A_Key, 8, 4);
+CLAM_CHECK_LAYOUT(struct clam_lib_4pair_B_Key, 16, 4);
 extern int clam_main_main();
 extern int clam_main_1b_number(struct clam_lib_4pair_B_Key);
 
@@ -34,6 +36,8 @@ struct clam_lib_4pair_A_Key;
 struct clam_lib_4pair_B_Key;
 struct clam_lib_4pair_A_Key { int clam_0; int clam_1; };
 struct clam_lib_4pair_B_Key { struct clam_lib_4pair_A_Key clam_0; struct clam_lib_4pair_A_Key clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_lib_4pair_A_Key, 8, 4);
+CLAM_CHECK_LAYOUT(struct clam_lib_4pair_B_Key, 16, 4);
 extern int clam_ints_number(int);
 extern int clam_main_1a_number(struct clam_lib_4pair_A_Key);
 extern int clam_main_1b_number(struct clam_lib_4pair_B_Key);

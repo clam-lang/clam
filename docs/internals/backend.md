@@ -298,7 +298,62 @@ C has to know the size of a part before it can lay out the whole. So `Point` is 
 
 ### C decides the size and the alignment
 
-Core has neither. All that it has to say about layout is `Align_of`, which becomes an `alignof`. The `layout` of a struct from a C header is there for [Core_layout](../../lib/core_layout/core_layout.mli), which looks for a type that is too large, and for a `static_assert` that the C compiler has the same.
+Core has neither. All that it has to say about layout is `Align_of`, which becomes an `alignof`. But [Core_layout](../../lib/core_layout/core_layout.mli) works out each size, to find a type that is too large. The C checks that its compiler agrees.
+
+### The C checks what is taken for granted about its compiler
+
+```c
+// own.h
+#pragma once
+
+struct flags { unsigned int ready : 1; int count; };
+extern int level;
+static inline int next(int n) { return n + 1; }
+```
+```c
+// main.clm
+module own = #include "own.h";
+
+type Bits = struct { int a : 3; int b : 3; };
+
+int read(struct own::flags flags, Bits bits, int[] xs) {
+    return flags.count + bits.a + xs[0] + own::level;
+}
+
+int(int)* step() {
+    return own::next;
+}
+```
+
+```c
+CLAM_CHECK_LAYOUT(struct flags, 8, 4);
+CLAM_CHECK_OFFSET(struct flags, count, 4);
+CLAM_CHECK_TYPE(&(*(struct flags*)0).count, int*);
+CLAM_CHECK_LAYOUT_AT_MOST(struct clam_main_fad58de7_Bits, 8, 4);
+CLAM_CHECK_LAYOUT(struct clam_slice_int, 16, 8);
+CLAM_CHECK_FUNCTION((next), int, (int));
+CLAM_CHECK_TYPE(&(level), int*);
+```
+
+These are macros in `clam.h`, each a `static_assert` whose message names the type. They are in one block after the types (`write_assertions`). `cc` can be another compiler than the clang that reads the headers, or have an option such as `-fshort-enums`.
+
+| What is taken for granted | Where it is checked |
+| --- | --- |
+| the size and alignment of a struct, a union, an enum union or a slice | `CLAM_CHECK_LAYOUT` |
+| at most this size, for one with a bit-field: C puts several into one unit, and `Core_layout` counts each as a whole one | `CLAM_CHECK_LAYOUT_AT_MOST` |
+| an array of C's and the struct around ours have one layout, as one is copied to the other | `CLAM_CHECK_SAME_LAYOUT` |
+| where a header has a member, and with which type | `CLAM_CHECK_OFFSET`, `CLAM_CHECK_TYPE` |
+| the type of a header's variable or macro, and the integer type of an `enum` | `CLAM_CHECK_TYPE` |
+| the type of a header's function whose address is taken | `CLAM_CHECK_FUNCTION` |
+| the size of each number, of `bool`, of a pointer and of `clam_void` | once, in `runtime.c` (`pp_target`) |
+| a pointer with `restrict` and one without, a string literal and the integers in it | once, in `runtime.c` (`assertions_for_casts`) |
+
+- **A call of a header's function needs no check.** No argument and no result has a cast, so the C compiler compares the types itself. An assertion would also reject what is right: in GCC, glibc's `strtof32` gives a `_Float32`, which is not the type `float` and converts to it.
+- **A pointer to a `_Float32` is cast at the call.** To clang, which reads the headers, `_Float32` is another name for `float`, and to GCC it is a type of its own. So `modff32(2.75f, &whole)` becomes `(modff32)(0x1.6p+1f, (typeof(_Float32)*)clam_2_tmp)`. Only such an argument has a cast (`lib/c_headers/extended_floats.mli`). A pointer to `modff32` itself is an error of Clam, as no type is right for both.
+- **GCC has another type for a function that is declared `indirect_return`**, as glibc's `swapcontext` is on arm64. `CLAM_CHECK_FUNCTION` takes that one too.
+- **A cast that the program writes has none.** `(char*)p` differs on purpose.
+- **A constant of a header has none.** Only its value is in Core, and the C often does not include that header.
+- What is checked of a header is written as a line of a header, so that a deprecated function is not warned of twice.
 
 ## A checked operation is a function in `clam.h`
 
@@ -482,7 +537,7 @@ unsigned int clam_main_fad58de7_other(unsigned int clam_0_c)
   | `enum large { D = 0x1ffffffffLL };` | `unsigned long` |
   | `enum __attribute__((packed)) tight { E };` | `unsigned char` |
 
-- The type is the one that clang has. `cc` can be another compiler, or have an option such as `-fshort-enums`, so the C checks each enum in what it uses of a header (`write_enum_check`): `static_assert(_Generic((enum plain){0}, unsigned int: true, default: false), ...);`.
+- The type is the one that clang has, and the C checks each `enum` in what it uses of a header: `CLAM_CHECK_TYPE((enum plain){0}, unsigned int);`.
 - Clang's `-fsanitize=function` stops it all the same, as it compares the names of the types.
 - To write `enum color`, Core would need a type for it, with a cast wherever one becomes an integer. C can't declare an `enum` ahead either, unless its type is written, as in `enum small : uint8_t;`. So a file that only passes a pointer on, to a type that another module hides, would have to include the header if that type is an `enum` of it. Two headers that conflict would then be an error in a file that uses nothing of one of them.
 
@@ -721,7 +776,7 @@ The C has no struct of ours for it. C takes a function that is called as an `int
 | `side` in `struct shape { union { int side; }; };` | `side`, with no step for the union |
 
 - **A header is included for its structs too.** It can be one that the module does not name, as when `tree::shape_of` returns a struct of a header that only `tree` includes (`with_headers_of_structs` in the driver). If the C only needs `struct point*`, it says `struct point;` and includes nothing.
-- **A pointer is passed as a `void*`.** C converts that to the type of the parameter, which can be an `enum color*` where we have an `unsigned int*`.
+- **An argument has no cast.** C compares its type with that of the parameter. An `unsigned int*` is right for an `enum color*`, as the two are compatible.
 
 ### An array in a struct of a header is an array of C's
 
@@ -805,10 +860,10 @@ The C compiler counts on from a `#line` by itself, so there is one only where it
 
 ## C's types must be those that the program was checked with
 
-`C_backend.runtime` puts `static_assert`s in front of `runtime.c`, one of which is
+`C_backend.runtime` puts assertions in front of `runtime.c`, one of which is
 
 ```c
-static_assert(sizeof(int) == 4 && sizeof(long) == 8);
+CLAM_CHECK_LAYOUT(int, 4, 4);
 ```
 
 They compare C's types with those of `Target`, so that a mismatch stops the C compiler.

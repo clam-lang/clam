@@ -8,6 +8,8 @@ struct clam_array2_to_const_int;
 struct clam_slice_to_const_int;
 struct clam_array2_to_const_int { const int* clam_0[2]; };
 struct clam_slice_to_const_int { const int** clam_0; unsigned long clam_1; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_to_const_int, const int* [2]);
+CLAM_CHECK_LAYOUT(struct clam_slice_to_const_int, 16, 8);
 extern int* clam_lib_start();
 extern int (*clam_lib_reader())(int*);
 extern int clam_lib_seen(int*);

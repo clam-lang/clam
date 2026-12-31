@@ -32,6 +32,7 @@ int connect(Addr* addr) { ... }
 
 - Every other symbol is mangled. The scheme is an implementation detail and not meant to be used from C.
 - **The generated C has no undefined behaviour of its own**, also where all compilers do what one expects. What a program does wrong itself, as with a pointer that it casts, can still be undefined. For example, each function is called with exactly the type that it is defined with ([below](#the-c-has-the-type-behind-an-abstract-one)), and a struct of a header is the header's ([below](#the-c-uses-the-struct-of-the-header-and-an-array-in-it-is-still-a-value)).
+- **The C checks what is taken for granted about its compiler**, with a `static_assert` for each size, offset and type that Clam worked with. `cc` can be another compiler than the clang that reads the headers. Then a difference is an error of the build and not a wrong program. A cast that the program writes has no check, as it can differ on purpose.
 - Exposing a library to C means writing exported wrapper functions, as in Rust. Generic functions and functors cannot be exported; a wrapper that uses a concrete instance can.
 - A type can appear in an exported declaration only if its layout is specified. Layouts that are not specified yet, such as those of abstract types, are not ABI safe.
 

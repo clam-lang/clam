@@ -6,6 +6,7 @@ static const char* clam_file = "check_order.clm";
 
 struct clam_slice_int;
 struct clam_slice_int { int* clam_0; unsigned long clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_slice_int, 16, 8);
 extern int clam_check_order_sum(struct clam_slice_int, unsigned long, struct clam_slice_int, unsigned long);
 extern int clam_check_order_divide(int, int, struct clam_slice_int, unsigned long);
 extern void clam_check_order_copy(struct clam_slice_int, unsigned long, struct clam_slice_int, unsigned long);

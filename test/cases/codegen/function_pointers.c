@@ -8,6 +8,8 @@ struct clam_array2_function2_int_int_int;
 struct clam_array2_function0_void;
 struct clam_array2_function2_int_int_int { int (*clam_0[2])(int, int); };
 struct clam_array2_function0_void { void (*clam_0[2])(); };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_function2_int_int_int, int (*[2])(int, int));
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_function0_void, void (*[2])());
 extern int clam_function_pointers_add(int, int);
 extern int clam_function_pointers_apply(int (*)(int, int), int);
 extern int clam_function_pointers_called();

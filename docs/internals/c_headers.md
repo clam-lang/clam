@@ -305,7 +305,7 @@ struct __attribute__((packed, aligned(4))) both { char c; int i; };
 | the alignment | 4 | The same, for a struct that has a `both` in it. |
 | the offsets, in bits | 0 and 8 | `&b.i` is an error, as an `int*` may not point to an odd address. |
 
-The program is checked with these numbers, so the C compiler has to agree. The C says so with a `static_assert(sizeof(struct both) == 8 && alignof(struct both) == 4);` for each struct that it looks into.
+The program is checked with these numbers, so the C compiler has to agree. The C says so with a `CLAM_CHECK_LAYOUT(struct both, 8, 4);` for each struct that it looks into.
 
 A struct or a union gets a body only if each of its members can be used and C has a way to write its type. If not, it can still be pointed to. Where a size is needed, `Elaborate.incomplete` gives the error.
 
@@ -332,6 +332,16 @@ A tag that is declared inside a struct is in the same scope as the struct, and s
 It is the integer type that clang gives it (`integer_of_enum`). That is unsigned for one with no negative enumerator and no written type.
 
 The enumerators can have another type (`integer_of_enumerator`): those of `enum { A, B }` are `int`, as in C.
+
+### `_Float32` can only be a value or behind a pointer in a call
+
+glibc declares `_Float32 modff32(_Float32 x, _Float32* whole);`. For clang it has a typedef of `float`, and for GCC the `_Float32` is a type of its own. So what clang says is right only where C converts a value (`Extended_floats`):
+
+| | |
+| --- | --- |
+| `math::modff32(2.75f, &whole)` | the value is converted, and the C has a cast for the pointer |
+| `auto f = math::modff32;` | error: no type is right for both compilers. The driver finds it in Core (`check_extended_floats`), so also where a functor does it with its argument |
+| a result `_Float32*`, a callback that takes one, a variable or a member | not implemented yet |
 
 ## How a macro gets a type
 
@@ -538,7 +548,7 @@ each use becomes, with shorter names than the real ones and fewer parentheses:
 | `own::PLACE = 5;` | `int* tmp = &(PLACE); (*tmp) = 5;` | A place is used through its address, also taken once. |
 | `own::COUNTER` | `(ticks)` | It is another name for the variable. |
 | `struct own::point p;` | `struct point p;` | A struct is the one of the header ([backend.md](backend.md#a-struct-of-a-header-is-the-headers)). |
-| `own::move(&p);` | `struct point* tmp = &p; (move)((void*)tmp);` | A pointer is passed as a `void*`, as an enum can have another name for its type here than in the header. |
+| `own::move(&p);` | `struct point* tmp = &p; (move)(tmp);` | There is no cast, so the C compiler checks the type. |
 | `p = own::origin();` | `struct point tmp = (origin)(); p = tmp;` | A struct is returned as it is. |
 
 ### The headers come after `clam.h`

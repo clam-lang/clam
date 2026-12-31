@@ -11,9 +11,13 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
-static_assert(_Generic((enum color){0}, unsigned int: true, default: false), "this C compiler has another type for the enum than the one that Clam read the header with");
-static_assert(_Generic((enum small){0}, unsigned char: true, default: false), "this C compiler has another type for the enum than the one that Clam read the header with");
-static_assert(sizeof(struct pixel) == 8 && alignof(struct pixel) == 4);
+CLAM_CHECK_LAYOUT(struct pixel, 8, 4);
+CLAM_CHECK_OFFSET(struct pixel, size, 0);
+CLAM_CHECK_TYPE(&(*(struct pixel*)0).size, unsigned char*);
+CLAM_CHECK_OFFSET(struct pixel, at, 4);
+CLAM_CHECK_TYPE(&(*(struct pixel*)0).at, int*);
+CLAM_CHECK_TYPE((enum color){0}, unsigned int);
+CLAM_CHECK_TYPE((enum small){0}, unsigned char);
 extern unsigned int clam_main_after(struct pixel*);
 
 unsigned int clam_main_after(struct pixel* clam_0_p)

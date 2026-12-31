@@ -6,6 +6,7 @@ static const char* clam_file = "nested_module_with_type.clm";
 
 struct clam_nested_module_with_type_7counter_Step;
 struct clam_nested_module_with_type_7counter_Step { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_nested_module_with_type_7counter_Step, 4, 4);
 extern int clam_nested_module_with_type_twice();
 extern int clam_nested_module_with_type_7counter_count;
 extern int clam_nested_module_with_type_7counter_add(struct clam_nested_module_with_type_7counter_Step);

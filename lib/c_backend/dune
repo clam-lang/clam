@@ -17,7 +17,9 @@
   operator
   core
   core_type
-  aggregates))
+  aggregates
+  layout
+  core_layout))
 
 ; The two files as strings, so that the compiler has them in it.
 

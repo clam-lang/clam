@@ -7,6 +7,7 @@ static const char* clam_file = "main.clm";
 
 struct clam_coll_6sorted_A_Set;
 struct clam_coll_6sorted_A_Set { int* clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_coll_6sorted_A_Set, 8, 8);
 extern struct clam_coll_6sorted_A_Set* clam_lib_get();
 extern int clam_lib_size(struct clam_coll_6sorted_A_Set*);
 extern int clam_main_main();
@@ -36,6 +37,7 @@ static const char* clam_file = "coll.clm";
 
 struct clam_coll_6sorted_A_Set;
 struct clam_coll_6sorted_A_Set { int* clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_coll_6sorted_A_Set, 8, 8);
 extern int clam_lib_3two_4down_compare(int*, int*);
 extern bool clam_main_1u_is_before(int*, int*);
 extern int clam_main_1u_size(struct clam_coll_6sorted_A_Set);

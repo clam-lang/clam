@@ -136,12 +136,13 @@ let rec pp_declared declarator ppf ty =
       let length = Format.asprintf "[%d]" length in
       pp_declared (followed_by declarator length) ppf element
   | Function { result; params; is_variadic } ->
-      let params =
-        Format.asprintf "(%a%s)" (pp_commas pp_ty) params
-          (if is_variadic then ", ..." else "")
-      in
+      let params = Format.asprintf "%a" pp_params (params, is_variadic) in
       pp_declared (followed_by declarator params) ppf result
   | Header_type text -> pp_named text
+
+and pp_params ppf (params, is_variadic) =
+  Format.fprintf ppf "(%a%s)" (pp_commas pp_ty) params
+    (if is_variadic then ", ..." else "")
 
 and pp_ty ppf ty = pp_declared (Declared "") ppf ty
 

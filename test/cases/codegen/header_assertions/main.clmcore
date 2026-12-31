@@ -1,0 +1,17 @@
+type Bits = struct { int : 3; int : 3; };
+type struct flags = struct { unsigned int : 1; int; };
+
+int read(struct flags flags, unsigned int* color, Bits bits, int[] xs) {
+  *color = 1;
+  int %4 = flags.count + bits.a;
+  unsigned long %5 = #check_index(0, xs.len);
+  int %6 = %4 + xs.ptr[%5];
+  int %7 = %6 + header::level;
+  int %8 = header::TOTAL();
+  int %9 = %7 + %8;
+  return %9;
+}
+
+int(int)* step() {
+  return &header::next;
+}

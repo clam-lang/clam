@@ -1,0 +1,10 @@
+float second(float[2] xs) {
+  float into;
+  float %2 = header::half(0x1.8p+1);
+  into = %2;
+  float* %3 = &into;
+  unsigned long %4 = #check_index(0, 2);
+  float* %5 = &xs[%4];
+  header::store(%3, %5);
+  return into;
+}

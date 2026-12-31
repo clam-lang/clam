@@ -6,6 +6,7 @@ static const char* clam_file = "globals.clm";
 
 struct clam_array3_int;
 struct clam_array3_int { int clam_0[3]; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array3_int, int [3]);
 extern int clam_globals_count;
 extern const struct clam_array3_int clam_globals_table;
 extern int* clam_globals_where;

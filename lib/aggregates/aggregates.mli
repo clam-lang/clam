@@ -127,8 +127,29 @@ val needed_in_types : definitions -> Core.ty list -> needed
 (** [needed_in_types definitions types] is as {!needed_in_core}, for values of
     [types]. *)
 
+val used_of_headers : Core.t -> Core.import list
+(** [used_of_headers core] is each variable and macro of a C header that [core]
+    uses, and each function that it takes the address of, once, with the type
+    that it was checked with. With
+
+    {v
+    module c = #include "<stdlib.h>";
+
+    int magnitude(int n) {
+        int(int)* f = c::abs;
+        return n == 0 ? c::rand() : f(n);
+    }
+    v}
+
+    it is `abs` as an `int(int)`. `rand` is only called, and C checks the types
+    of a call itself. A constant is not among them, as there is only its value
+    in Core. *)
+
 (** Something that code uses, for {!first_use}. *)
-type used = Type of t | Global of Core.global
+type used =
+  | Type of t
+  | Global of Core.global  (** a variable, or a function as a value *)
+  | Called of Core.global  (** a function that is called by its name *)
 
 val first_use : (used -> bool) -> Core.t -> (Path.t * Source.Span.t) option
 (** [first_use is_wanted core] is where [core] first uses something that

@@ -25,6 +25,17 @@
     The interface does not say either what an abstract type of `large` is. The
     code need not use it, so the driver gives these types too. *)
 
+type size =
+  | Exactly of Layout.t
+  | At_most of Layout.t
+      (** for one with a bit-field in it: C can put several into one unit, and
+          each counts as a whole one here *)
+
+val sizes : Aggregates.t list -> size Symbol.Body_id.Map.t
+(** [sizes aggregates] is the size of each struct, union and enum union in
+    [aggregates], which has each after those that it has in it by value. The C
+    asserts that its compiler agrees. *)
+
 type too_large = { ty : Core.ty; reason : Size_errors.reason }
 
 val too_large : ?also:Core.ty list -> Core.t -> too_large list

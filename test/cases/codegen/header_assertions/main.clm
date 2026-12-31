@@ -1,0 +1,10 @@
+module own = #include "own.h";
+
+type Bits = struct { int a : 3; int b : 3; };
+
+int read(struct own::flags flags, enum own::color* color, Bits bits, int[] xs) {
+    *color = own::GREEN;
+    return flags.count + bits.a + xs[0] + own::level + own::TOTAL;
+}
+
+int(int)* step() { return own::next; }

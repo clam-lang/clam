@@ -339,6 +339,11 @@ type 'unit shape =
 
 val shape : 'unit ty -> 'unit shape
 
+val typedef : 'unit ty -> 'unit cursor option
+(** [typedef ty] is the declaration of the typedef that [ty] is written with, as
+    that of `Id` for `const Id`. It is [None] for `Id*`, and for a type that is
+    written without one. *)
+
 val text : 'unit ty -> string
 (** [text ty] is the type as C writes it, with the names of its typedefs. *)
 

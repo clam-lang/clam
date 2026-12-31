@@ -24,6 +24,7 @@ static const char* clam_file = "lib.clm";
 
 struct clam_types_Used;
 struct clam_types_Used { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_types_Used, 4, 4);
 extern int clam_main_1a_first(int);
 
 int clam_main_1a_first(int clam_0_n)

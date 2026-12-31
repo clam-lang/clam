@@ -9,6 +9,8 @@ struct clam_array2_to_struct_stack_Stack;
 struct clam_array2_to_void;
 struct clam_array2_to_struct_stack_Stack { struct clam_stack_Stack* clam_0[2]; };
 struct clam_array2_to_void { void* clam_0[2]; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_to_struct_stack_Stack, struct clam_stack_Stack* [2]);
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_to_void, void* [2]);
 extern void clam_main_add(struct clam_stack_Stack*);
 extern struct clam_stack_Stack (*clam_main_copier())(struct clam_stack_Stack*);
 extern void* clam_main_untyped(struct clam_stack_Stack*);

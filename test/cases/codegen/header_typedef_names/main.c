@@ -11,8 +11,12 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
-static_assert(sizeof(struct point) == 4 && alignof(struct point) == 4);
-static_assert(sizeof(struct_point) == 8 && alignof(struct_point) == 8);
+CLAM_CHECK_LAYOUT(struct point, 4, 4);
+CLAM_CHECK_OFFSET(struct point, x, 0);
+CLAM_CHECK_TYPE(&(*(struct point*)0).x, int*);
+CLAM_CHECK_LAYOUT(struct_point, 8, 8);
+CLAM_CHECK_OFFSET(struct_point, y, 0);
+CLAM_CHECK_TYPE(&(*(struct_point*)0).y, long*);
 extern long clam_main_f(struct point*, struct_point*);
 
 long clam_main_f(struct point* clam_0_tagged, struct_point* clam_1_named)

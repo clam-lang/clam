@@ -11,7 +11,11 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
-static_assert(sizeof(struct point) == 8 && alignof(struct point) == 4);
+CLAM_CHECK_LAYOUT(struct point, 8, 4);
+CLAM_CHECK_OFFSET(struct point, x, 0);
+CLAM_CHECK_TYPE(&(*(struct point*)0).x, int*);
+CLAM_CHECK_OFFSET(struct point, y, 4);
+CLAM_CHECK_TYPE(&(*(struct point*)0).y, int*);
 extern int clam_main_sum(struct point);
 extern void clam_main_clear(struct point*);
 
