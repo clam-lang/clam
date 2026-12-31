@@ -1,0 +1,1 @@
+void hello_b() { stdio::puts(c"b"); }

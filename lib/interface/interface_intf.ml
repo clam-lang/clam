@@ -359,10 +359,10 @@ module type S = sig
 
   val static : value -> C_include.static option
   (** [static value] is what a use of [value] leads to that each C file has its
-      own of, so that a functor cannot use it ({!Static_of_header}): a `static`
-      variable of a C header that can change, or a `static` function that is not
-      `inline`. After [static int counter;] it is `counter` for the variable,
-      and for a macro `NEXT` that is `(counter + 1)`. *)
+      own of, so that no other C file can use it ({!Static_of_header}): a
+      `static` variable of a C header that can change, or a `static` function
+      that is not `inline`. After [static int counter;] it is `counter` for the
+      variable, and for a macro `NEXT` that is `(counter + 1)`. *)
 
   val only_called : value -> string option
   (** [only_called value] is the C type of a function of a C header that can be

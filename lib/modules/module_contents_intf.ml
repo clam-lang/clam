@@ -1265,6 +1265,20 @@ module type S = sig
       has been reported is the same as anything, so that it is not reported
       again. *)
 
+  val entity_of_another_file :
+    Symbol.Module_id.t -> entity entry -> entity entry -> entity entry
+  (** [entity_of_another_file module_id a b] is [a] or [b], which are the same
+      entity. It is [b] if that is of a C header that another file than
+      [module_id] includes, and otherwise [a]. After `using h::counter;` and
+      `using lib::h::counter;`, in any order, `counter` is the one of `lib`, for
+      which {!Symbol.include_by} matters. *)
+
+  val module_of_another_file :
+    Symbol.Module_id.t -> module_ entry -> module_ entry -> module_ entry
+  (** [module_of_another_file module_id a b] is [a] or [b], which are the same
+      module. It is [b] if that is a C header that another file than [module_id]
+      includes, and otherwise [a]. *)
+
   val same_entity : entity entry -> entity entry -> bool
   (** [same_entity a b] compares two functions, variables, types or constants by
       their symbols, and two typedefs or tags of C headers by the types that

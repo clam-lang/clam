@@ -5,7 +5,7 @@
     fixed for the module            grows as functions are checked
     ------------------------------  --------------------------------------
     target, resolved, interface     locals, local_types, constants
-    real_value, addressed           diagnostics, next_label, flow, and the
+    module_id, real_value,          diagnostics, next_label, flow, and the
                                     bodies that [elaborate] has met
     v}
 
@@ -25,6 +25,7 @@ type t = {
   resolved : Resolve.t;  (** the symbol of each name *)
   interface : Interface.t;
       (** the types of the module's own names and of those it includes *)
+  module_id : Symbol.Module_id.t;  (** the file that is checked *)
   real_value : Symbol.t -> Symbol.t;  (** {!Interface.real_value} *)
   diagnostics : Diagnostics.t;
   mutable elaborate : Interface.Elaborate.t;

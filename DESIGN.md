@@ -141,7 +141,7 @@ struct stdio::tm* t;
 
   The alternative was one symbol for all the typedefs of one name and one type. That puts the type in what identifies the symbol, and a symbol would then depend on the types of the other imports. With a symbol for each import, what an import declares depends only on its headers, so it can be kept between compilations as it is.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
-- The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. What that means for a functor is not decided (see "Functors"). If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error at the use, which names both headers. One of them can be moved into a module of its own.
+- The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. Only the file that includes the header can use a `static` variable or function of it ("A `static` variable of a C header is used only in the file that includes it"). If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error at the use, which names both headers. One of them can be moved into a module of its own.
 - Declarations in the header are already macro-expanded by the time they are imported. Macro definitions are different: they are not declarations, so each one is imported by parsing its body as a C expression.
   - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
   - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
@@ -1926,6 +1926,57 @@ error: a module of the interface with a `static` variable of a C header is not s
 - **However the header gets there.** It is the same error for `module own : Counts = h; module s = own;`, for an `inner` in `module s { module inner = h; }`, for what a functor makes, and for a functor that the `.clmi` declares, if what it makes has such a variable.
 - **Fine:** a variable that is `const` all through, as each copy has the same value; an `extern` variable, of which there is one; other functions, `static inline` ones too; and a header whose `static` variable the module type does not name. In `lib.clm` itself, `module own : Counts = h;` is fine too, if the interface does not have `own`.
 - **Alternative: share the variable by its address.** `lib` would give other files a pointer to its `counter`, and `lib::s::counter` would go through that. Then a variable of a module is sometimes one more step away, which depends on what is in the `.clm`, and the type `Counts` cannot say so. A header with an `extern` variable does the same in the open.
+
+#### A `static` variable of a C header is used only in the file that includes it
+
+```c
+// counter.h
+static int counter = 5;                      // each C file that includes this has its own
+```
+```c
+// lib.clmi
+module h = #include "counter.h";             // the `#include` is in `lib`, so `h::counter` is of `lib`
+
+void add();
+```
+```c
+// lib.clm
+void add() {
+    h::counter += 1;                         // fine: the copy of `lib`, now 6
+}
+```
+```c
+// main.clm
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+int main() {
+    lib::add();                              // changes the copy of `lib`
+    c::printf(c"%d\n", lib::h::counter);
+    return 0;
+}
+```
+
+```
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:6:24
+  6 │      c::printf(c"%d\n", lib::h::counter);
+    │                         ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+```
+
+- **What goes wrong.** Each C file that includes `counter.h` has its own `counter`. `add` changes the one of `lib`, and `lib::h::counter` would read the one of `main`, so without the error this prints 5 and not 6. In C, the two `#include` lines are there to see. In Clam there is one, and `lib::h::counter` looks like the variable of `lib`.
+- **One rule for all of these.** The code that uses such a name has to be in the C file that the name is from. A functor has a C file of its own ("A functor cannot use a `static` variable or function of a C header"), and who uses a module of the interface is in another file than who defines it ("A module of the interface has no `static` variable of a C header"). Here it is the file with the `#include`.
+- **However the name gets here.** It is the same error after `module s = lib::h;`, `module s : Counts = lib::h;` or `using module lib::h;`, for a module in braces of `lib`, and for what a functor of `lib` makes. If two `using`s bring in `counter` from here and from `lib`, it is an error too, in any order.
+- **A file that only has the `#include` is another file too.** If `wrap.clm` is just `module h = #include "counter.h";`, then `wrap::h::counter` is an error in each file that includes `wrap`. Two of them would each have a `counter` of their own by that one name.
+- **The header is one module, whoever includes it.** If `liba` and `libb` both have `module stdio = #include "<stdio.h>";`, then after `using module liba;` and `using module libb;` the name `stdio` is not ambiguous. Only for something `static` does it matter which file has the `#include`.
+- **Also what leads to it:** a plain `static` function, a macro such as `#define NEXT (counter + 1)`, and a `static` pointer that starts as `&counter`.
+- **Fine:** everything else of the header, as `lib::h::Point`, enumerators and constants, ordinary, `extern` and `static inline` functions, and a variable that is `const` all through.
+- **Fine too:** `module h = #include "counter.h";` in `main.clm`. Then `h::counter` is the one of `main`, and says so by its name. `lib::h::counter` is still an error.
+- **C++ does the same.** A declaration there must not name an entity that is local to another translation unit ([\[basic.link\]](https://eel.is/c++draft/basic.link), paragraph 18). It has an exception for header units, which we don't take: it lets each file have a copy, as in the program above.
+- **Not taken: leaving it as it is in C.** The program would silently read another variable.
+- **Not taken: an error for the `#include` in the interface.** Then `lib` could not show a type of a header that happens to have a `static` variable.
 
 #### C functions and `extern`
 

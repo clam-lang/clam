@@ -1,0 +1,1 @@
+void add() { h::counter += 1; }

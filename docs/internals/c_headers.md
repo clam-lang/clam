@@ -749,7 +749,7 @@ static int next(void) { static int n; return ++n; }
 static inline int one(void) { return 1; }
 ```
 
-The code of functors is in a second C file, and both files include `counter.h`. So `counter` there is another variable than in the first, and `next` counts for itself. That is an error ([DESIGN.md](../../DESIGN.md), "A functor cannot use a `static` variable or function of a C header").
+Each file that includes `counter.h` becomes a C file with its own `counter`. The code of functors is in one more C file, and has another `counter` again. So there is one rule: the code that uses such a name has to be in the C file that the name is from. [DESIGN.md](../../DESIGN.md) has the reasons, under "A `static` variable of a C header is used only in the file that includes it".
 
 `Own_copies` finds what a use of each name leads to, from the tree of the header:
 
@@ -763,10 +763,10 @@ The code of functors is in a second C file, and both files include `counter.h`. 
 | `next` | `next` | it is `static` and not `inline` |
 | `one` | none | it is `inline` |
 
-It is a part of the `C_include.entity`, so it goes with the name through every phase. Three places look at it, with the errors of `static_of_header.mli`:
+It is a part of the `C_include.entity`, so it goes with the name through every phase. `Static_of_header.other_copy` is the rule, and gets who uses the name. Three places ask it:
 
 1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also in what a functor of the argument makes. It is an error also if the body does not use it.
-2. `Check`: a name in the body of a functor. If `coll.clmi` declares the functor and `coll.clm` has its body, this is reported in `coll.clm`, once, also when the body is read for an application in another file.
+2. `Check` (`report_other_copy`): a name in a function or an initializer. In a file, it is an error if another file includes the header. In the body of a functor, it always is. If `coll.clmi` declares the functor and `coll.clm` has its body, this is reported in `coll.clm`, once, also when the body is read for an application in another file.
 3. `Interface.check_static_definitions`: a module or a functor that the `.clmi` declares, where the `.clm` defines it. `main.c` would have a copy of it, and `lib.c` another.
 
 The name can be one of a module with a module type, and then its `value` says nothing of a header:
@@ -784,6 +784,10 @@ module a = holding(ints);
 `Real_values` goes from `a::inner::counter` to the `inner::counter` of `holding`, and from there to `h::counter`. It has what the interfaces show, and no more. That is enough: if `lib.clmi` has `module s : Counts;`, the third place has looked at what `lib.clm` makes of it. So `Mono`, which sees the whole program, has nothing left to find.
 
 A name of a parameter is not followed to the argument, as the first place reports that.
+
+The headers are read once for the whole program, so `h::counter` in `main` and `lib::h::counter` are one symbol. To tell them apart, `Modules` puts the file with the `#include` in each symbol of a header (`Symbol.include_by`, in `included_here`). An alias, a `using` and `Real_values` pass the symbol on, and so they keep the file. Two symbols are still compared without it, as `lib::h::size_t` and `h::size_t` are one type. Two modules of a header are compared by its files (`Module_contents.same_module`), so `h` and `lib::h` are one module.
+
+**Trap:** a `Symbol.Map` finds an entry with either of the two, and the key that it has can be the other one. So take the symbol from the path or from `Real_values`, and never from a key. When two `using`s bring in the same name from two files, `Module_contents.entity_of_another_file` chooses the one that is an error. `module_of_another_file` does the same for the module of a header.
 
 The copies of `limit` have one value and two addresses, so `&h::limit` in a functor is not `&h::limit` in the module. C has that between two files too, and it is accepted.
 

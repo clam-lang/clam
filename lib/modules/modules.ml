@@ -530,14 +530,26 @@ let known_or_report st = function
   | Ok None -> (Unknown, st)
   | Error diagnostic -> (Unknown, report diagnostic st)
 
-let plain (included : t option) =
-  Option.map (fun included -> Plain included) included
+(* The names of a header are the same in every file, and each remembers which
+   file includes it. *)
+let from_header module_id entry =
+  match entry with
+  | Known ({ symbol; _ } as entity : entity) ->
+      Known { entity with symbol = Symbol.include_by symbol module_id }
+  | Unknown | Not_implemented _ -> entry
+
+let included_here st (m : t) =
+  if Module_id.equal m.id Module_id.c then
+    { m with entities = Names.map (from_header st.module_.id) m.entities }
+  else m
 
 let included_entry include_ macro st =
   match span macro with
   | None -> (Unknown, st)
   | Some span ->
-      included include_ macro span |> Result.map plain |> known_or_report st
+      included include_ macro span
+      |> Result.map (Option.map (fun m -> Plain (included_here st m)))
+      |> known_or_report st
 
 let module_type_span = function
   | Mt_path node -> span node

@@ -1,0 +1,114 @@
+// Each way to a copy that another file has of something `static`.
+module h = #include "counter.h";
+module lib = #include "lib";
+module plain = #include "plain";
+module between = #include "between";
+
+module ints {
+    type Key = int;
+}
+
+module alias = lib::h;
+module alias_of_alias = alias;
+module sealed : lib::Counts = lib::h;
+module in_braces {
+    module inner = lib::h;
+}
+module made = plain::holds(ints);
+
+module opens {
+    using module lib::h;
+    int get() { return counter; }
+}
+
+module names {
+    using lib::h::counter;
+    int get() { return counter; }
+}
+
+module names_module {
+    using lib::h;
+    int get() { return h::counter; }
+}
+
+module both {
+    using module h;
+    using module lib::h;
+    int get() { return counter; }
+}
+
+module both_the_other_way {
+    using module lib::h;
+    using module h;
+    int get() { return counter; }
+}
+
+module here = h;
+module mine {
+    module h = here;
+}
+
+module both_modules {
+    using module mine;
+    using module lib;
+    int get() { return h::counter; }
+}
+
+module both_modules_the_other_way {
+    using module lib;
+    using module mine;
+    int get() { return h::counter; }
+}
+
+module both_names {
+    using h::counter;
+    using lib::h::counter;
+    int get() { return counter; }
+}
+
+module both_names_the_other_way {
+    using lib::h::counter;
+    using h::counter;
+    int get() { return counter; }
+}
+
+int* starts_as = &lib::h::counter;
+int()* function = lib::h::next;
+
+int by_interface() {
+    return lib::h::counter + lib::again::counter + lib::own::counter;
+}
+
+int by_file() {
+    return plain::h::counter + plain::again::counter + plain::own::counter;
+}
+
+int by_module_in_braces() { return plain::in_braces::inner::counter; }
+
+int by_two_files() { return between::lib::h::counter; }
+
+int by_alias() {
+    return alias::counter + alias_of_alias::counter + in_braces::inner::counter;
+}
+
+int by_module_type() { return sealed::counter; }
+
+int by_functor() { return made::inner::counter + made::sealed::counter; }
+
+int by_what_uses_it() { return lib::h::NEXT + *lib::h::at!; }
+
+void change() {
+    lib::h::counter = 1;
+    lib::h::counter += 1;
+    lib::h::counter++;
+    int* at = &lib::h::counter;
+}
+
+void call() {
+    lib::h::next();
+    auto next = lib::h::next;
+}
+
+int right() { return h::counter + h::next() + h::NEXT; }
+
+int main() { return 0; }

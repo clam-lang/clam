@@ -130,6 +130,29 @@ val owner : t -> Owner.t
 (** [owner t] is what the definition is in, inside its module. For the [Key] of
     [module type Ord { type Key; }] it is [Module_type]. *)
 
+val include_by : t -> Module_id.t -> t
+(** [include_by t module_id] is [t], a name of a C header, as the `#include` in
+    [module_id] gives it. It is equal to [t]: the headers say one thing in every
+    file. But each C file has its own copy of what they define as `static`, so
+    it has to be known which file a path leads to:
+
+    {v
+    // lib.clm
+    module h = #include "counter.h";
+
+    // main.clm
+    module h = #include "counter.h";
+    module lib = #include "lib";
+
+    h::counter          included by `main`
+    lib::h::counter     included by `lib`, and equal to the other
+    v} *)
+
+val included_by : t -> Module_id.t option
+(** [included_by t] is the file that {!include_by} was given, and [None] for
+    what is not from a header. An alias, a `using` and a module that is defined
+    as the header all keep it. *)
+
 val index : t -> int option
 (** [index t] is its index in the module, for text that tells two definitions
     with one name apart. It is [None] for a declaration of a C header, which

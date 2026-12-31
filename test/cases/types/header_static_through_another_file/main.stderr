@@ -1,0 +1,198 @@
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:21:24
+ 21 │      int get() { return counter; }
+    │                         ^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:26:24
+ 26 │      int get() { return counter; }
+    │                         ^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:31:24
+ 31 │      int get() { return h::counter; }
+    │                         ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:37:24
+ 37 │      int get() { return counter; }
+    │                         ^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:43:24
+ 43 │      int get() { return counter; }
+    │                         ^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:54:24
+ 54 │      int get() { return h::counter; }
+    │                         ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:60:24
+ 60 │      int get() { return h::counter; }
+    │                         ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:66:24
+ 66 │      int get() { return counter; }
+    │                         ^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:72:24
+ 72 │      int get() { return counter; }
+    │                         ^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:75:19
+ 75 │  int* starts_as = &lib::h::counter;
+    │                    ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` function of a C header through another file is not supported
+    ┌─ main.clm:76:19
+ 76 │  int()* function = lib::h::next;
+    │                    ^^^^^^^^^^^^ `next`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `next` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:79:12
+ 79 │      return lib::h::counter + lib::again::counter + lib::own::counter;
+    │             ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:79:30
+ 79 │      return lib::h::counter + lib::again::counter + lib::own::counter;
+    │                               ^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:79:52
+ 79 │      return lib::h::counter + lib::again::counter + lib::own::counter;
+    │                                                     ^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:83:12
+ 83 │      return plain::h::counter + plain::again::counter + plain::own::counter;
+    │             ^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `plain` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `plain`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:83:32
+ 83 │      return plain::h::counter + plain::again::counter + plain::own::counter;
+    │                                 ^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `plain` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `plain`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:83:56
+ 83 │      return plain::h::counter + plain::again::counter + plain::own::counter;
+    │                                                         ^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `plain` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `plain`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:86:36
+ 86 │  int by_module_in_braces() { return plain::in_braces::inner::counter; }
+    │                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `plain` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `plain`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:88:29
+ 88 │  int by_two_files() { return between::lib::h::counter; }
+    │                              ^^^^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:91:12
+ 91 │      return alias::counter + alias_of_alias::counter + in_braces::inner::counter;
+    │             ^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:91:29
+ 91 │      return alias::counter + alias_of_alias::counter + in_braces::inner::counter;
+    │                              ^^^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:91:55
+ 91 │      return alias::counter + alias_of_alias::counter + in_braces::inner::counter;
+    │                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:94:31
+ 94 │  int by_module_type() { return sealed::counter; }
+    │                                ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:96:27
+ 96 │  int by_functor() { return made::inner::counter + made::sealed::counter; }
+    │                            ^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `plain` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `plain`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:96:50
+ 96 │  int by_functor() { return made::inner::counter + made::sealed::counter; }
+    │                                                   ^^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `plain` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `plain`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:98:32
+ 98 │  int by_what_uses_it() { return lib::h::NEXT + *lib::h::at!; }
+    │                                 ^^^^^^^^^^^^ `NEXT`, which uses `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:98:48
+ 98 │  int by_what_uses_it() { return lib::h::NEXT + *lib::h::at!; }
+    │                                                 ^^^^^^^^^^ `at`, which uses `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:101:5
+101 │      lib::h::counter = 1;
+    │      ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:102:5
+102 │      lib::h::counter += 1;
+    │      ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:103:5
+103 │      lib::h::counter++;
+    │      ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:104:16
+104 │      int* at = &lib::h::counter;
+    │                 ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` function of a C header through another file is not supported
+    ┌─ main.clm:108:5
+108 │      lib::h::next();
+    │      ^^^^^^^^^^^^ `next`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `next` in a function of `lib`
+error: using a `static` function of a C header through another file is not supported
+    ┌─ main.clm:109:17
+109 │      auto next = lib::h::next;
+    │                  ^^^^^^^^^^^^ `next`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `next` in a function of `lib`

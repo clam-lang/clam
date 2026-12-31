@@ -581,6 +581,24 @@ let same_entity a b =
       Module_id.equal (Symbol.module_id symbol) Module_id.c
   | Not_implemented _, Not_implemented _ | Unknown, _ | _, Unknown -> true
 
+let is_of_another_file module_id : entity entry -> bool = function
+  | Known { symbol; _ } ->
+      Symbol.included_by symbol
+      |> Option.exists (fun file -> not (Module_id.equal file module_id))
+  | Unknown | Not_implemented _ -> false
+
+let entity_of_another_file module_id a b =
+  if is_of_another_file module_id b then b else a
+
+let module_of_another_file module_id a b =
+  match b with
+  | Known (Plain { entities; _ })
+    when Names.exists
+           (fun _ entity -> is_of_another_file module_id entity)
+           entities ->
+      b
+  | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> a
+
 (* `a::inner` and `b::inner` are two, also if `a` and `b` are made by `outer` with
    the same argument: each uses the variables of its own module. *)
 let same_functor a b =
@@ -590,8 +608,10 @@ let same_functor a b =
   Symbol.Application.equal_functors a.functor_ b.functor_
   && Option.equal Instance_id.equal (made a) (made b)
 
-(* Every list of headers is a module with the one id, and one that is given a
-   module type has that of its file. *)
+(* Every list of headers is a module with the one id, so they go by their files. In
+   each file that includes them, the names are the same and remember that file
+   ([Symbol.include_by]). A module that is given a module type has the id of its
+   file. *)
 let same_module a b =
   match (a, b) with
   | Known (Plain a), Known (Plain b) -> (
@@ -600,7 +620,9 @@ let same_module a b =
       ||
       match (a.bodies, b.bodies) with
       | Of_file, Of_file ->
-          Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c)
+          Module_id.equal a.id b.id
+          && List.compare Symbol.Header_id.compare a.header_files b.header_files
+             = 0
       | Module_body { instance = a; _ }, Module_body { instance = b; _ } ->
           Instance_id.equal a b
       | (Of_file | Instance _ | Written_in _ | Module_body _), _ -> false)

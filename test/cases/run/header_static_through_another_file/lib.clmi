@@ -1,0 +1,9 @@
+module h = #include "counter.h";
+
+module type Limits { const int limit; }
+
+module limits : Limits = h;
+
+void add();
+int count();
+int next();

@@ -17,12 +17,15 @@ let pp_segments ppf segments =
 
 (* Adds what a `using` names to [names], those that the `using`s before it gave.
    Naming the same thing twice is fine. A name that the file declares itself
-   ([taken]), or that an earlier `using` gave another thing, is an error. *)
-let add_named ~same ~taken name ({ entry; span; source } as named) names =
+   ([taken]), or that an earlier `using` gave another thing, is an error.
+   [either] chooses between two that are the same. *)
+let add_named ~same ~either ~taken name ({ entry; span; source } as named) names
+    =
   let twice earlier = Error (declared_twice name span ~earlier) in
   match (Names.find_opt name names, taken name, entry) with
   | Some earlier, _, _ when same earlier.entry entry ->
-      Ok (Names.add name { earlier with source } names)
+      let entry = either earlier.entry entry in
+      Ok (Names.add name { earlier with entry; source } names)
   | Some earlier, _, _ -> twice earlier.span
   | None, Some (Declared_at earlier), (Known _ | Not_implemented _) ->
       twice earlier
@@ -68,20 +71,20 @@ let brought source ~module_name (token : Token.t) name =
 (* Brings in one name of `using m::{a, b};`. A name can stand for a module, a
    module type and a function or the like, all at once, and all are brought
    in. *)
-let use_name ~(taken : taken) (source : source) ~module_name (used, diagnostics)
-    (token : Token.t) =
+let use_name module_id ~(taken : taken) (source : source) ~module_name
+    (used, diagnostics) (token : Token.t) =
   match Token.name token with
   | None -> (used, diagnostics)
   | Some name ->
       let { as_entity; as_module; as_module_type }, missing =
         brought source.contents ~module_name token name
       in
-      let add ~same ~taken entry names =
+      let add ~same ~either ~taken entry names =
         match entry with
         | None -> (names, [])
         | Some entry -> (
             match
-              add_named ~same ~taken name
+              add_named ~same ~either ~taken name
                 { entry; span = token.span; source }
                 names
             with
@@ -89,14 +92,18 @@ let use_name ~(taken : taken) (source : source) ~module_name (used, diagnostics)
             | Error diagnostic -> (names, [ diagnostic ]))
       in
       let named_entities, entity_clash =
-        add ~same:same_entity ~taken:taken.entity as_entity used.named_entities
+        add ~same:same_entity
+          ~either:(entity_of_another_file module_id)
+          ~taken:taken.entity as_entity used.named_entities
       in
       let named_modules, module_clash =
-        add ~same:same_module ~taken:taken.module_ as_module used.named_modules
+        add ~same:same_module
+          ~either:(module_of_another_file module_id)
+          ~taken:taken.module_ as_module used.named_modules
       in
       let named_module_types, module_type_clash =
-        add ~same:same_module_type ~taken:taken.module_type as_module_type
-          used.named_module_types
+        add ~same:same_module_type ~either:Fun.const ~taken:taken.module_type
+          as_module_type used.named_module_types
       in
       ( { used with named_entities; named_modules; named_module_types },
         diagnostics @ missing @ entity_clash @ module_clash @ module_type_clash
@@ -126,7 +133,8 @@ let bring_in ~taken ~first_named decl module_ =
     let module_name = Format.asprintf "%a" pp_segments segments in
     let source, diagnostics = source segments in
     tokens
-    |> List.fold ~init:(used, diagnostics) (use_name ~taken source ~module_name)
+    |> List.fold ~init:(used, diagnostics)
+         (use_name module_.id ~taken source ~module_name)
   in
   match Using_decl.form decl with
   | None -> (used, [])

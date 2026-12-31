@@ -1,0 +1,6 @@
+int limit() { return h::limit; }
+
+int size() {
+    h::pair p = { 1 };
+    return p.a;
+}

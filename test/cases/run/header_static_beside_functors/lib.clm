@@ -1,0 +1,12 @@
+module make(e : Any) {
+    int get() { return 1; }
+}
+
+module takes(given : Counts) {
+    int get() { return 2; }
+}
+
+h::point origin() {
+    h::counter += 1;
+    return { h::counter };
+}

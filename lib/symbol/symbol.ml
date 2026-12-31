@@ -15,10 +15,18 @@ type t = {
   local : local;
   name : string;
   instance : Instance_id.t option;
+  included_by : Module_id.t option;
 }
 
 let make ?(owner = Owner.In_file []) module_id ~index name =
-  { module_id; owner; local = Index index; name; instance = None }
+  {
+    module_id;
+    owner;
+    local = Index index;
+    name;
+    instance = None;
+    included_by = None;
+  }
 
 let of_c key name =
   {
@@ -27,6 +35,7 @@ let of_c key name =
     local = C_declaration key;
     name;
     instance = None;
+    included_by = None;
   }
 
 let instantiate s instance ~owner =
@@ -43,6 +52,8 @@ let owner s = s.owner
 let index s =
   match s.local with Index index -> Some index | C_declaration _ -> None
 
+let included_by s = s.included_by
+let include_by s module_id = { s with included_by = Some module_id }
 let name s = s.name
 let application s = Owner.application s.owner
 let apply s application = { s with owner = Owner.apply s.owner application }
