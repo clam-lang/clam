@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx source formatter)
+ (libraries stdx source editorconfig formatter)
  (preprocess
   (pps ppx_expect)))

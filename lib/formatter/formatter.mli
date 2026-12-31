@@ -32,6 +32,24 @@ module Options : sig
 
   val default : t
   (** Lines of at most 80 columns, and 4 spaces for each level. *)
+
+  val with_editorconfig : Editorconfig.t -> t -> t
+  (** [with_editorconfig editorconfig fallback] is the options that
+      [editorconfig] gives, and those of [fallback] where it says nothing. For
+      the indentation that is:
+
+      {v
+      indent_style   indentation   its columns, the first that is set
+      tab            Tabs          tab_width, fallback
+      space          Spaces        indent_size, fallback
+      not set        of fallback   tab_width for Tabs and indent_size for
+                                   Spaces, fallback
+      v}
+
+      An [indent_size] alone sets the [tab_width] too, as {!Editorconfig} says.
+
+      The width is [max_line_length] as [Columns], [Unbounded] for
+      [max_line_length = off], and that of [fallback] if it is not set. *)
 end
 
 type outcome =

@@ -536,3 +536,93 @@ let%expect_test "with no limit, a long call stays on one line" =
         exit(1);
     }
     |}]
+
+(* [from_editorconfig text fallback] shows the options that an `.editorconfig`
+   of [text] gives for a file beside it, over [fallback]. *)
+let from_editorconfig text (fallback : Formatter.Options.t) =
+  let directory = Path.of_string "/project" in
+  let editorconfig =
+    Editorconfig.properties
+      [ Editorconfig.parse ~directory text ]
+      (Path.( / ) directory "main.clm")
+  in
+  let { width; indentation } : Formatter.Options.t =
+    Formatter.Options.with_editorconfig editorconfig fallback
+  in
+  Format.printf "%s, %s@."
+    (match width with
+    | Columns n -> Format.sprintf "%d columns" n
+    | Unbounded -> "unbounded")
+    (match indentation with
+    | Spaces n -> Format.sprintf "%d spaces" n
+    | Tabs n -> Format.sprintf "tabs of %d" n)
+
+let spaces : Formatter.Options.t =
+  { width = Columns 80; indentation = Spaces 3 }
+
+let tabs : Formatter.Options.t = { width = Columns 80; indentation = Tabs 5 }
+
+let%expect_test "an .editorconfig that says nothing keeps the fallback" =
+  from_editorconfig "" spaces;
+  from_editorconfig {|[*.h]
+indent_size = 2
+max_line_length = 40|} tabs;
+  [%expect {|
+    80 columns, 3 spaces
+    80 columns, tabs of 5
+    |}]
+
+let%expect_test "indent_style = tab gives tabs of the tab_width" =
+  from_editorconfig {|[*]
+indent_style = tab
+tab_width = 2|} spaces;
+  from_editorconfig {|[*]
+indent_style = tab
+indent_size = 6|} spaces;
+  from_editorconfig {|[*]
+indent_style = tab|} spaces;
+  [%expect
+    {|
+    80 columns, tabs of 2
+    80 columns, tabs of 6
+    80 columns, tabs of 3
+    |}]
+
+let%expect_test "indent_style = space gives spaces of the indent_size" =
+  from_editorconfig {|[*]
+indent_style = space
+indent_size = 2|} tabs;
+  from_editorconfig {|[*]
+indent_style = space
+tab_width = 7|} tabs;
+  [%expect {|
+    80 columns, 2 spaces
+    80 columns, 5 spaces
+    |}]
+
+let%expect_test "with no indent_style, the columns change but not the style" =
+  from_editorconfig {|[*]
+indent_size = 2|} spaces;
+  from_editorconfig {|[*]
+indent_size = 2|} tabs;
+  from_editorconfig {|[*]
+tab_width = 7|} spaces;
+  from_editorconfig {|[*]
+tab_width = 7|} tabs;
+  [%expect
+    {|
+    80 columns, 2 spaces
+    80 columns, tabs of 2
+    80 columns, 3 spaces
+    80 columns, tabs of 7
+    |}]
+
+let%expect_test "max_line_length gives the width" =
+  from_editorconfig {|[*]
+max_line_length = 40|} spaces;
+  from_editorconfig {|[*]
+max_line_length = off|} spaces;
+  [%expect {|
+    40 columns, 3 spaces
+    unbounded, 3 spaces
+    |}]
