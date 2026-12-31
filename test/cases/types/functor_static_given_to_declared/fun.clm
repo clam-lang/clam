@@ -1,0 +1,17 @@
+module bump(by : sig::Counts) {
+    int up() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+module deep(has : sig::HasCounts) {
+    int up() {
+        has::inner::counter += 1;
+        return has::inner::counter;
+    }
+}
+
+module fresh(ids : sig::Ids) {
+    int id() { return ids::next(); }
+}

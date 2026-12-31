@@ -1,0 +1,13 @@
+module type Counts { int counter; }
+
+module type Ids { int next(); }
+
+module type Any { type Key; }
+
+module type HasCounts { module inner : Counts; }
+
+module type MakesIds { module make(elem : Any) : Ids; }
+
+module type Ups { int up(); }
+
+module type IdOf { int id(); }

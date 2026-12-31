@@ -1,0 +1,22 @@
+module sig = #include "sig";
+module h = #include "h.h";
+
+module own : sig::Counts = h;
+
+module ids : sig::Ids = h;
+
+module holder {
+    module inner = h;
+}
+
+module maker {
+    module make(elem : sig::Any) {
+        int next() { return 0; }
+    }
+}
+
+module header_maker(elem : sig::Any) {
+    module inner : sig::Counts = h;
+}
+
+void add() { h::counter += 1; }

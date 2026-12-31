@@ -1,0 +1,5 @@
+module h = #include "h.h";
+
+module s = h;
+
+int now() { return h::counter; }

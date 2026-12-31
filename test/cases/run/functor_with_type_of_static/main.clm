@@ -1,0 +1,29 @@
+// C does not read `counter` or call `next` for any of these.
+module c = #include "<stdio.h>";
+module h = #include "h.h";
+
+module type Any { type Key; }
+
+module ints {
+    type Key = int;
+}
+
+module uses(elem : Any) {
+    long a() { return h::by_typeof + h::by_sizeof; }
+    long b() { return (long)h::LENGTH; }
+    long c() { return (long)h::ALIGN; }
+    long d() { return h::GENERIC; }
+    long e() { return h::GENERIC_FN; }
+    long f() { return (long)h::SIZE_OF_CALL; }
+    long g() { return (long)h::SIZE_OF_ADDRESS; }
+    long i() { return h::TYPED; }
+    long k() { return (long)h::sizes[0] + (long)h::wrapped.n; }
+}
+
+module a = uses(ints);
+
+int main() {
+    c::printf(c"%ld %ld %ld %ld %ld\n", a::a(), a::b(), a::c(), a::d(), a::e());
+    c::printf(c"%ld %ld %ld %ld\n", a::f(), a::g(), a::i(), a::k());
+    return 0;
+}
