@@ -63,7 +63,11 @@ Asking for an implementation gives the same as asking for the definition.
 
 ### A change checks every open file again
 
-Any open file can include the one that changed. Nothing is kept from the check before, so C headers are read again too.
+Any open file can include the one that changed. Nothing of the Clam is kept from the check before.
+
+### A C header is read once, until it changes
+
+The server keeps one `C_headers.Cache` for as long as it runs, and gives it to every check. Reading `<stdio.h>` takes clang about 40 ms, and the rest of a small file takes less than one. So the second check of a file that includes it takes about 1 ms, and so does a check of another file that includes the same headers first. A header is read again when it changes on disk, or one that it includes does. `docs/internals/c_headers.md` has how this works.
 
 ### A change on disk counts too, if the editor says so
 

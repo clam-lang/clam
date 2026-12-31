@@ -169,16 +169,22 @@ type analysis = {
     written nearly always has some. *)
 
 val analyse :
+  ?header_cache:C_headers.Cache.t ->
   options ->
   open_files:(Path.t * string) list ->
   Path.t ->
   (analysis, failure) result
-(** [analyse options ~open_files path] takes the [.clm] or [.clmi] at [path]
-    through the phases down to the check, and gives all that they found.
+(** [analyse ?header_cache options ~open_files path] takes the [.clm] or [.clmi]
+    at [path] through the phases down to the check, and gives all that they
+    found.
 
     [open_files] has the path and the text of each file that is open in the
     editor. Such a file is read from there, so it need not be saved, or exist.
-    That goes for [path] and for the modules it includes. *)
+    That goes for [path] and for the modules it includes. C headers are always
+    read from the disk.
+
+    With a [header_cache], C headers that an earlier call read in the same order
+    are not read again, unless they changed. *)
 
 (** {1 Compiling one module}
 

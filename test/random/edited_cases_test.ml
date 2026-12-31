@@ -176,7 +176,12 @@ let edited_in_editor random ~names files { name; text } =
   in
   let open_files = List.map open_file files in
   let lines = Array.of_list (String.split_on_char '\n' text) in
-  let doc = Document.analyse Utf8 ~open_files (open_file { name; text }) in
+  let doc =
+    Document.analyse Utf8
+      ~header_cache:(C_headers.Cache.create ())
+      ~open_files
+      (open_file { name; text })
+  in
   let ask () =
     let line = below random (Array.length lines) in
     match Edit.words lines.(line) with

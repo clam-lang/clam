@@ -73,3 +73,16 @@ let write_if_changed path text =
     | exception Sys_error _ -> false
   in
   if not is_there then write path text
+
+module Stamp = struct
+  type t = { changed : float; size : int; inode : int }
+
+  let of_file path =
+    match Unix.stat (Path.to_string path) with
+    | { st_mtime; st_size; st_ino; _ } ->
+        Some { changed = st_mtime; size = st_size; inode = st_ino }
+    | exception Unix.Unix_error ((ENOENT | ENOTDIR), _, _) -> None
+
+  let equal a b =
+    Float.equal a.changed b.changed && a.size = b.size && a.inode = b.inode
+end

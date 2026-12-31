@@ -100,9 +100,23 @@ type t
     There is one [t] for each module that is compiled, and [import] adds to it.
 *)
 
-val create : project_root:Path.t -> t
-(** [create ~project_root] has read no headers. [project_root] is absolute and
-    without symbolic links, as for {!Symbol.Header_id.make}. *)
+(** What reading headers found, kept from one {!t} to the next. A language
+    server has one, as it checks the same files again at each change, and each
+    `#include` of a system header takes clang tens of milliseconds. A reading is
+    done again when a file that clang read for it has changed. *)
+module Cache : sig
+  type t
+
+  val create : unit -> t
+end
+
+val create : ?cache:Cache.t -> project_root:Path.t -> unit -> t
+(** [create ?cache ~project_root ()] has read no headers. [project_root] is
+    absolute and without symbolic links, as for {!Symbol.Header_id.make}.
+
+    With a [cache], {!import} takes from it what an earlier [t] read in the same
+    order, and puts in it what it reads. What [t] has is then the same as if it
+    had read all of that itself. *)
 
 type configuration = {
   include_paths : Path.t list;  (** as `-I` gives them, looked in first *)

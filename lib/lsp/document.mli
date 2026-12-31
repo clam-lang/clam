@@ -12,11 +12,19 @@ type t = {
       (** converts the places in its text to those of the editor *)
   analysis : (Driver.analysis, Driver.failure) result;
   open_files : open_file list;  (** when it was checked *)
+  header_cache : C_headers.Cache.t;
+      (** of the server, for the files that are checked for this one later *)
 }
 
-val analyse : Text_pos.encoding -> open_files:open_file list -> open_file -> t
-(** [analyse encoding ~open_files file] checks [file]. The editor counts the
-    characters of a line by [encoding].
+val analyse :
+  Text_pos.encoding ->
+  header_cache:C_headers.Cache.t ->
+  open_files:open_file list ->
+  open_file ->
+  t
+(** [analyse encoding ~header_cache ~open_files file] checks [file]. The editor
+    counts the characters of a line by [encoding]. C headers that an earlier
+    check read in the same order come from [header_cache].
 
     This does not raise when the compiler has a mistake in it: the exception is
     logged and becomes the failure of this file, so that the server goes on. *)

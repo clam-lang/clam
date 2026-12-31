@@ -95,6 +95,7 @@ class server =
   object (self)
     inherit Rpc.server as super
     val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
+    val header_cache = C_headers.Cache.create ()
     val mutable client_watches_files = false
     method spawn_query_handler f = f ()
 
@@ -160,7 +161,8 @@ class server =
       open_docs
       |> List.iter (fun ({ uri; content; version; _ } : Rpc.doc_state) ->
           let doc =
-            Document.analyse encoding ~open_files { uri; text = content }
+            Document.analyse encoding ~header_cache ~open_files
+              { uri; text = content }
           in
           Hashtbl.replace checked uri doc;
           publish ~notify_back ~version uri (Diagnostics.of_document doc))

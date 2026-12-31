@@ -7,6 +7,7 @@ type t = {
   positions : Text_pos.t;
   analysis : (Driver.analysis, Driver.failure) result;
   open_files : open_file list;
+  header_cache : C_headers.Cache.t;
 }
 
 let options : Driver.options =
@@ -20,11 +21,11 @@ let options : Driver.options =
 
 let path_of uri = Path.of_string (Types.DocumentUri.to_path uri)
 
-let check ~open_files path =
+let check ~header_cache ~open_files path =
   let open_files =
     List.map (fun { uri; text } -> (path_of uri, text)) open_files
   in
-  Driver.analyse options ~open_files path
+  Driver.analyse ~header_cache options ~open_files path
 
 (* An exception is a mistake in the compiler. It is the failure of this file, so
    that the others are still checked. *)
@@ -41,17 +42,20 @@ let catching uri f =
             reason backtrace);
       Error (Format.asprintf "internal error: %s" reason)
 
-let analyse encoding ~open_files { uri; text } =
+let analyse encoding ~header_cache ~open_files { uri; text } =
   {
     uri;
     positions = Text_pos.make encoding text;
-    analysis = catching uri (fun () -> check ~open_files (path_of uri));
+    analysis =
+      catching uri (fun () -> check ~header_cache ~open_files (path_of uri));
     open_files;
+    header_cache;
   }
 
-let implementation { open_files; _ } (interface : Driver.file) =
+let implementation { open_files; header_cache; _ } (interface : Driver.file) =
   Path.with_extension "clm" interface.path
-  |> check ~open_files |> Result.to_option
+  |> check ~header_cache ~open_files
+  |> Result.to_option
 
 let uri_of { open_files; _ } path =
   let canonical path =
