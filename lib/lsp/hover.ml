@@ -91,8 +91,8 @@ let subject analysis : Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->
-      Module_types.written_as analysis.files
-        (Instances.in_files analysis.files)
+      Module_types.written_as
+        (Module_types.index analysis.files (Instances.in_files analysis.files))
         ~name declares
       |> Option.and_then (fun ({ name; _ } : Module_types.t) -> Token.name name)
       |> Option.map (Format.asprintf "module type %s")
@@ -102,9 +102,9 @@ let subject analysis : Cursor.subject -> string option = function
           (Instances.in_files analysis.files)
           functor_
       in
-      List.find_map
-        (fun file -> List.nth_opt (Functors.in_file functor_ file) 0)
-        analysis.files
+      Symbol.Application.Functor_map.find_opt functor_
+        (Functors.in_files analysis.files)
+      |> Option.and_then (fun written -> List.nth_opt written 0)
       |> Option.map Functors.header
 
 let hover (doc : Document.t) span text =

@@ -74,29 +74,37 @@ type 'a step = {
     the step from `b::order` leads to the `order` of `cell`, where `elem` is
     `int_ord`. *)
 
-val in_files : Driver.file list -> t list
+type index
+(** The modules of {!t} that some files make, with what each step of a search
+    can lead to, found once for all searches. *)
+
+val in_files : Driver.file list -> index
 (** [in_files files] is each of these modules that [files] make: `module s : S =
     a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor, `module inner =
     elem;` in one, and `module a = cell(s);`, also inside a module type or a
     functor. What a functor of another file makes is found only if that file is
-    there too. *)
+    there too.
 
-val declared_as : t list -> Symbol.t -> Symbol.t
-(** [declared_as instances symbol] is what a module type declares, of which
-    [symbol] is the copy in one of [instances]: the `Key` of `Ord` for `s::Key`.
-    It goes through an instance of an instance, as for `module s : Ord<Key =
-    int> = a;`. It is [symbol] itself if that is no such copy. *)
+    The functions below look up what they need in maps, which are made the first
+    time one of them needs each. So a search costs as much as its steps, and not
+    as much as all the modules of the program. *)
+
+val declared_as : index -> Symbol.t -> Symbol.t
+(** [declared_as index symbol] is what a module type declares, of which [symbol]
+    is the copy in one of the modules of [index]: the `Key` of `Ord` for
+    `s::Key`. It goes through an instance of an instance, as for `module s :
+    Ord<Key = int> = a;`. It is [symbol] itself if that is no such copy. *)
 
 val functor_declared_as :
-  t list -> Symbol.Application.functor_ -> Symbol.Application.functor_
-(** [functor_declared_as instances functor_] is the functor of a module type
-    that [functor_] is the copy of in one of [instances]: the `sorted` of
+  index -> Symbol.Application.functor_ -> Symbol.Application.functor_
+(** [functor_declared_as index functor_] is the functor of a module type that
+    [functor_] is the copy of in one of the modules of [index]: the `sorted` of
     `Collections` for `c::sorted`, after `module c : Collections = coll;`. It is
     [functor_] itself if that is no such copy. *)
 
-val made_from : t list -> Symbol.t -> Symbol.t step option
-(** [made_from instances symbol] is one step from [symbol] to where it is
-    defined. That is what the code of one of [instances] has for it, or else
+val made_from : index -> Symbol.t -> Symbol.t step option
+(** [made_from index symbol] is one step from [symbol] to where it is defined.
+    That is what the code of one of the modules of [index] has for it, or else
     what the module type or the functor declares that the instance is made from:
 
     {v
@@ -108,23 +116,23 @@ val made_from : t list -> Symbol.t -> Symbol.t step option
 
     It is [None] if [symbol] is not of an instance. *)
 
-val module_made_from : t list -> Modules.t -> Modules.t step option
-(** [module_made_from instances m] is one step from the module [m] to where it
-    is defined: `int_ord` for the `s` of `module s : Ord = int_ord;`. A module
-    in another goes to the one that the code has there, as in {!made_from}. *)
+val module_made_from : index -> Modules.t -> Modules.t step option
+(** [module_made_from index m] is one step from the module [m] to where it is
+    defined: `int_ord` for the `s` of `module s : Ord = int_ord;`. A module in
+    another goes to the one that the code has there, as in {!made_from}. *)
 
 val functor_copied_from :
-  t list ->
+  index ->
   Symbol.Application.functor_ ->
   Symbol.Application.functor_ step option
-(** [functor_copied_from instances functor_] is one step of
-    {!functor_declared_as}, or [None] if [functor_] is no copy. *)
+(** [functor_copied_from index functor_] is one step of {!functor_declared_as},
+    or [None] if [functor_] is no copy. *)
 
 val functor_in_body :
-  t list ->
+  index ->
   Symbol.Application.functor_ ->
   Symbol.Application.functor_ step option
-(** [functor_in_body instances functor_] is, for a functor in a module that an
+(** [functor_in_body index functor_] is, for a functor in a module that an
     application makes, the same one in the body of the functor that is applied:
 
     {v
@@ -137,18 +145,18 @@ val functor_in_body :
     [None] for any other functor. *)
 
 val functor_in_code :
-  t list ->
+  index ->
   Symbol.Application.functor_ ->
   Symbol.Application.functor_ step option
-(** [functor_in_code instances functor_] is what the code of one of [instances]
-    has for a functor of its module type: the `sorted` of `coll` for
+(** [functor_in_code index functor_] is what the code of one of the modules of
+    [index] has for a functor of its module type: the `sorted` of `coll` for
     `c::sorted`, after `module c : Collections = coll;`. It is [None] if none of
     them has [functor_], or has no code in its file. *)
 
-val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
-(** [place_of instances m] is where the name of [m] is declared, if [m] is one
-    of [instances]. For a module inside another, it is in the module type, or in
-    the body of the functor that makes it:
+val place_of : index -> Modules.t -> (Driver.file * Token.t) option
+(** [place_of index m] is where the name of [m] is declared, if [m] is one of
+    the modules of [index]. For a module inside another, it is in the module
+    type, or in the body of the functor that makes it:
 
     {v
     // coll.clm
@@ -159,9 +167,24 @@ val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
     module b = coll::cell(int_ord);        `b`
     v} *)
 
-val definition_of : Driver.file -> Symbol.t -> Symbol.t step option
-(** [definition_of file symbol] is what [file] defines [symbol] as, for a
-    [symbol] of a module that its interface declares by a module type:
+val module_type_in_base : index -> name:string -> Modules.t -> Modules.t option
+(** [module_type_in_base index ~name declares] is the module type [name] of what
+    an instance is made from, where [declares] is its module type [name] and
+    that is another: the `Step` of `Counter` for that of `one`, after
+    [module one : Counter { ... }]. *)
+
+type beside
+(** What a [.clm] defines the modules and functors of its interface as. *)
+
+val beside_interface : Driver.file -> beside
+(** [beside_interface file] is what [file], a [.clm], defines what its interface
+    declares by a module type as. It is found the first time one of the
+    functions below asks. *)
+
+val definition_of : beside -> Symbol.t -> Symbol.t step option
+(** [definition_of beside symbol] is what the [.clm] of [beside] defines
+    [symbol] as, for a [symbol] of a module that its interface declares by a
+    module type:
 
     {v
     // lib.clmi
@@ -172,26 +195,32 @@ val definition_of : Driver.file -> Symbol.t -> Symbol.t step option
     }
     v}
 
-    What a functor of the `.clmi` makes goes to what the functor in [file]
-    makes. It is [None] for any other symbol, and for what [file] does not
+    What a functor of the `.clmi` makes goes to what the functor in the [.clm]
+    makes. It is [None] for any other symbol, and for what the [.clm] does not
     define. *)
 
-val module_definition_of : Driver.file -> Modules.t -> Modules.t step option
-(** [module_definition_of file module_] is the module that [file] defines
-    [module_] as, for one that its interface declares by a module type, or one
-    inside that: the `counter` of `lib.clm` above for that of `lib.clmi`. *)
+val module_definition_of : beside -> Modules.t -> Modules.t step option
+(** [module_definition_of beside module_] is the module that the [.clm] of
+    [beside] defines [module_] as, for one that its interface declares by a
+    module type, or one inside that: the `counter` of `lib.clm` above for that
+    of `lib.clmi`. *)
 
 val functor_definition_of :
-  Driver.file ->
+  beside ->
   Symbol.Application.functor_ ->
   Symbol.Application.functor_ step option
-(** [functor_definition_of file functor_] is the functor that [file] defines
-    [functor_] as, for one in a module that its interface declares by a module
-    type: the `sorted` in the braces for `lib::c::sorted`, with `module c :
-    Collections;` in `lib.clmi` and
+(** [functor_definition_of beside functor_] is the functor that the [.clm] of
+    [beside] defines [functor_] as, for one in a module that its interface
+    declares by a module type: the `sorted` in the braces for `lib::c::sorted`,
+    with `module c : Collections;` in `lib.clmi` and
     [module c { module sorted(e : Ord) { ... } }] in `lib.clm`. It is [None] for
-    a functor that the `.clmi` declares itself, which is the same one in [file].
-*)
+    a functor that the `.clmi` declares itself, which is the same one in the
+    [.clm]. *)
+
+(** {1 What is given for a parameter}
+
+    These pair the parameter with what is given at each call, which costs as
+    much as the module type of the parameter. *)
 
 val given_for : binding -> Symbol.t -> Symbol.t step option
 (** [given_for binding symbol] is what the module that is given has for a

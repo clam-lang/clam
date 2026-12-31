@@ -603,6 +603,17 @@ let same_module a b =
 (* Each is made where it is declared, and shared by all who name it. *)
 let equal_module_types a b = aliased a == aliased b
 
+(* By where the module type is written, or which instance it is, as [made] keeps
+   them in [Instance]. *)
+module Module_type_map = struct
+  type 'a t = 'a Module_types.t
+
+  let empty = Module_types.empty
+  let add m value map = Module_types.add (aliased m).bodies value map
+  let mem m map = Module_types.mem (aliased m).bodies map
+  let find_opt m map = Module_types.find_opt (aliased m).bodies map
+end
+
 let same_module_type a b =
   match (a, b) with
   | Known a, Known b -> equal_module_types a b

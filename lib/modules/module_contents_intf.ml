@@ -905,6 +905,20 @@ module type Reading = sig
       declares, which can have several names. Two that are written alike are
       different. *)
 
+  (** Maps whose keys are module types, so that what is known of one can be
+      found again without comparing it with each of the others. Two keys are one
+      where {!equal_module_types} says so: one module type, by any of its names.
+  *)
+  module Module_type_map : sig
+    type key := t
+    type 'a t
+
+    val empty : 'a t
+    val add : key -> 'a -> 'a t -> 'a t
+    val mem : key -> 'a t -> bool
+    val find_opt : key -> 'a t -> 'a option
+  end
+
   val same_module : module_ entry -> module_ entry -> bool
   (** [same_module a b] compares two modules. A file is one module wherever it
       is included. One that is given a module type is another one than the
