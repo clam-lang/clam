@@ -47,7 +47,8 @@ let span t (sp : Span.t) =
   | Some origin ->
       let start = origin.(Offset.to_int sp.start) in
       let stop =
-        if Offset.equal sp.start sp.stop then start
-        else origin.(Offset.to_int sp.stop - 1) + 1
+        if Offset.length ~from:sp.start ~until:sp.stop > 0 then
+          origin.(Offset.to_int sp.stop - 1) + 1
+        else start
       in
       Span.make (Offset.of_int start) (Offset.of_int stop)
