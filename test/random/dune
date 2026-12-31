@@ -24,6 +24,7 @@
   build_plan
   c_headers
   clam_lsp
+  semantic
   linol)
  (preprocess
   (pps ppx_expect)))

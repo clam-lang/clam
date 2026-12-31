@@ -16,9 +16,9 @@ a file is opened or changed -> the files that read it are
                                and the files that it read
 hover, or go to, at a place -> wait until that file is
                                up to date
-                               what is the name there?   -->  Semantic.Name
-                            <- its type, its place, or   <--  Hover, Definition,
-                               the names in the file          Highlight
+                               ask lib/semantic          -->  Semantic.Summary,
+                            <- its type, its place, or   <--  Definition,
+                               the names in the file          References
 ```
 
 ## A session
@@ -148,239 +148,37 @@ An error in an included file is not shown in the one that includes it.
 
 Something can also go wrong outside the language, such as a file that cannot be read. That becomes a diagnostic at the start of the file. So does an exception, which is a mistake in the compiler. It is logged, and the other files are still checked.
 
-## What the name at a place stands for
+## Requests are answered by `Semantic`
 
-`Semantic.Name.at` answers this from what the check found, and [semantic.md](semantic.md) has how. The server only turns the line and character of the request into an offset (`Text_pos.offset`), and the span of the answer back into a range.
+What a name stands for, where it is declared or defined, and which names are the same thing are questions about the compiler, and `lib/semantic` answers them ([semantic.md](semantic.md)). The server only converts. For a request about `sum` in `main.clm`:
 
-## Going to a declaration or a definition
-
-### A member goes to its name in the body
-
-A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds that token in the file and the name in the body that starts there (`Semantic.Members.name_in_body`). Its declaration and its definition are the same place.
-
-A body that a functor makes for an application is the one written in the functor. So `count` of `a::Box` and of `b::Box` below go to one line, and a highlight marks them together, as it does `a::checks` and `b::checks`:
-
-```c
-module type Any { type Key; }
-
-module boxes(elem : Any) {
-    type Box = struct { elem::Key* key; int count; }; // where both `count` go
-}
-
-module ints { type Key = int; }
-
-module a = boxes(ints);
-module b = boxes(ints);
-
-int total(a::Box* first, b::Box* second) {
-    return first.count + second.count;
-}
+```
+the request                    lib/lsp                           lib/semantic
+-----------------------------  --------------------------------  ---------------------------------
+main.clm, line 5, character 19 Text_pos.offset: the offset 101
+                               Document.workspace: the open
+                               files, the folders, and the check
+                               of main.clm                   ->  Definition.at Definition
+                                                                   workspace main.clm 101
+                                                             <-  shape.clm, its text, 4..7
+a Location                 <-  Document.uri_of, Text_pos.range
 ```
 
-A body of an instance of a module type, as `Pair` of `module p : Pairs = q;` where `Pairs` has the body, belongs to the module that made the instance, and not to the one that wrote it. Nothing here finds the module type that it was written in, so such a member goes nowhere, and two of them are compared by their body and index.
+Each request has its own `Semantic.Workspace`. It has the open files as they were when the file of the request was checked, and that check, so nothing is checked twice in a request. Each request has one adapter of a few lines: `Hover`, `Definition`, `Highlight` and `References`.
 
-### A declaration is in the interface, a definition in the code
-
-A declaration is looked for in the interfaces first, and a definition in the `.clm` files first.
-
-To check `main.clm`, only the interfaces of other modules are read. So the `.clm` of one is read and checked when a definition in it is asked for (`Document.implementation`). The symbols of a module get the same numbers each time it is read, so `sum` is found there by its id.
-
-The `.clm` does not have everything. `Point` above has its body in `shape.clmi`, so that is where it is defined.
-
-### A module type declares, and the code behind it defines
-
-An interface is the module type of a file, so a module type in a file follows the same rule:
-
-```c
-module type Counter {
-    int next();
-}
-
-module one : Counter {
-    int count = 0;
-
-    int next() {
-        count += 1;
-        return count;
-    }
-}
-
-int main() { return one::next() - 1; }
-```
-
-The declaration of `one::next` is line 2, and its definition is line 8. For `module two : Counter = one;` the definition of `two::next` is line 8 too, and that of `two` is `one`.
-
-`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Semantic.Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. In that body, a parameter has no code, so `elem::compare` is defined in the module type.
-
-A functor in a module type follows the rule too. After `module c : Collections = coll;` the declaration of `c::sorted` is the `sorted` of `Collections`, and its definition is that of `coll` (`Semantic.Instances.functor_in_code`).
-
-The last step that has a place is the answer. A type that only the module type has is defined there.
-
-### A search that comes through an application knows what a parameter is
-
-```c
-module type Any { type Key; }
-
-module type CellOf { int size(); }
-
-module type Maker { module make(elem : Any) : CellOf; }
-
-module keys { type Key = int; }
-
-module tools : Maker {
-    module make(e : Any) {
-        int size() { return 1; }
-    }
-}
-
-module apply(m : Maker, elem : Any) {
-    module made = m::make(elem);
-}
-
-module a = apply(tools, keys);
-
-int main() { return a::made::size() - 1; }
-```
-
-With the cursor on `m::make` in `apply`, nobody knows what `m` is, and the answer is the `make` of `Maker`. For `a::made::size` it is `tools`, so the definition is the `size` in the braces of `tools`:
-
-| step | leads to | what is known there |
-|---|---|---|
-| `a` is made by `apply` | `made::size` in the body of `apply` | `m` is `tools`, `elem` is `keys` |
-| `made` is made by `m::make` | the `size` that `m::make` makes | the same |
-| `m` is `tools` | the `size` in the body of `tools::make` | `e` is `elem`, which is `keys` |
-
-So a step into a functor has bindings (`Semantic.Instances.step`), and `Definition` keeps them with the search. Each binding also has the search as it was where the argument is written (`given.at`): the argument can be a parameter too, or a module of another file, and only there is it known what that is.
-
-A step from a parameter to its argument also goes back to the names that the search had followed there. The body of one functor can be entered twice with other arguments, and that is no circle.
-
-If the body of `apply` has `module copy = elem;`, then `a::copy` is a module of its own, but it has the names of `keys`. So the module leads to the `copy` in the body, and `a::copy::Key` is just the `Key` of `keys` (`Second_name_of_argument`). A step from that `Key` into the body would be wrong for every other use of `keys::Key`, which is the same symbol.
-
-### What a module of an interface has is defined where the `.clm` says
-
-A `.clmi` can give a module only its module type:
-
-```c
-// lib.clmi
-module counter : { int add(int n); };
-```
-
-```c
-// lib.clm
-module counter {
-    int count = 0;
-
-    int add(int n) {
-        count += n;
-        return count;
-    }
-}
-```
-
-For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes, and for a functor in the module type of `counter`. It remembers where it has been, as two files with a mistake can define a module as each other.
-
-### Each step of a search is a lookup
-
-A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and a highlight makes one search for each name it compares. So a request makes a `Definition.context`. For each check that a search goes through, it finds once what the files declare and what each instance leads to, in maps (`Semantic.Instances.index`, `Semantic.Module_types.index`). It also checks each `.clm` only once.
-
-Each map keeps the first entry of each key, in the order in which the search went through the list before. So what a search finds does not change.
-
-What is given for a parameter is the exception. It is paired with the parameter at each step that needs it, which costs as much as the module type of the parameter.
-
-### A C name goes to its header
-
-The check gives the places of what the C headers declare (`header_places`). A module of C headers goes to each header that it names (`Modules.header_files`).
-
-Such a place is an offset, so `Definition` reads the header to find the line. It gives only the start of the name and not its end, as a macro can declare a name that is not written there.
+A hover is the summary of the name (`Semantic.Summary`), a line of Clam, in a block of Markdown.
 
 ### An open file keeps the editor's name
 
 A place is sent with the URI of its file. If the file is open, this is the URI that the editor has for it. Otherwise it is made from the canonical path, with links followed (`Document.uri_of`).
 
-## Marking the names that stand for the same thing
-
-### Two names are the same where they are defined
-
-A highlight marks each name in the file that is spelled like the one at the cursor, and that has the same definition. In this file, from `checks` in `a::checks`, these are the `checks` of the body of `cell`, of `a::checks` and of `b::checks`. From `compare` in `s::compare`, they are that one, the one of `int_ord::compare`, and the one that `int_ord` defines:
-
-```c
-module type Ord {
-    type Key;
-    int compare(Key a, Key b); // where `elem::compare` and `item::compare` are defined
-}
-
-module int_ord {
-    type Key = int;
-
-    int compare(int a, int b) { return a - b; }
-}
-
-module cell(elem : Ord) {
-    int checks = 0; // where `a::checks` and `b::checks` are defined
-
-    int same(elem::Key a, elem::Key b) {
-        checks++;
-        return elem::compare(a, b);
-    }
-}
-
-module tree(item : Ord) {
-    int trees(item::Key a, item::Key b) { return item::compare(a, b); }
-}
-
-module a = cell(int_ord);
-module b = cell(int_ord);
-module s : Ord<Key = int> = int_ord; // `s::compare` is defined by `int_ord`
-
-int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::compare(x, x); }
-```
-
-`a::checks` and `b::checks` are two variables when the program runs, but they come from one line of code. Renaming that line renames both, so they are one name here. rust-analyzer does the same for the instances of a generic function.
-
-`Identity` turns what a name stands for into its definition, as `Definition` finds it.
-
-### What only a module type defines is compared by what it is
-
-`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Semantic.Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Semantic.Referent.same`). The same holds for a name that the search finds no place for.
-
-### Only names spelled alike are looked at
-
-Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the cursor are looked at (`Semantic.Name.spelled`). Each search is a few lookups (see "Each step of a search is a lookup"), so the cost grows with the number of such names.
-
-| file | names spelled alike | time |
-|---|---|---|
-| 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
-| 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
-| 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
-| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.82 s |
-
-So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
-
-A name whose definition is in a `.clm` that the check did not read has that file read and checked, once for each request, as for going to a definition.
-
 ### Which names are written is not said
 
 The protocol can mark a name as read or as written. Every name is marked as text, as nothing here knows which.
 
-## Finding references
+### The folders of the references are the editor's
 
-### References are a highlight in every file that could have one
-
-From `sum` in `main.clm` of the session above, the references are `shape::sum` there, the `int sum(Point* p);` of `shape.clmi`, and the `sum` that `shape.clm` defines. Each name is compared as for a highlight: it has the same definition, or is the same referent where that is in a module type.
-
-The files are the open ones, with the text of the editor, and each `.clm` and `.clmi` in the folders of the workspace, with the text on disk. The editor gives the folders when it starts (`workspaceFolders`, or else `rootUri`).
-
-### Only the files that have the word are checked
-
-A file can only use `sum` if its text has `sum` in it, so the others are not checked. This is how rust-analyzer finds them too. Each file that has the word is checked once, and its names spelled `sum` are compared, so the cost is that of checking those files.
-
-### `_build` and hidden directories are left out
-
-`dune` copies each source into `_build`, so every name would be found twice. A directory whose name starts with `.` or `_` is left out, with all that is in it.
-
-### Without the declaration, the places that declare and define are left out
-
-The editor can ask for the references without the declaration (`includeDeclaration`). Then a name that `Definition` gives as the declaration or the definition of what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above.
+The references are looked for in the open files and in the folders of the workspace ([semantic.md](semantic.md)). The editor gives the folders when it starts (`workspaceFolders`, or else `rootUri`), and asks with or without the declaration (`includeDeclaration`).
 
 ## Counting characters
 
@@ -389,18 +187,12 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 ## What is missing
 
 - Noticing a change on disk to a C header with an extension other than `.h`.
-- Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
-- The name of a functor in its declaration, and the name of a parameter in it, stand for nothing: `cell` and `elem` in `module cell(elem : Ord) { ... }`.
-- Hover for a type or an enumerator that is declared in a function.
-- The place of a C name that is not implemented.
-- Options such as `-I` and `-D`.
-- References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
+- What `lib/semantic` cannot answer yet ([semantic.md](semantic.md), "What is missing").
 
 ## Where to look
 
 1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` and `changed_on_disk` decide which files are out of date, `check` is a sweep, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a sweep.
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
-3. `lib/lsp/document.mli`: an open file with what its check found and read, and `lib/lsp/dependencies.mli`, the graph of what each read.
-4. `lib/semantic/name.mli` takes `shape::sum` from an offset to its symbol. See [semantic.md](semantic.md).
-5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `Semantic.Name.spelled` finds the names that a highlight compares, and `identity.mli` compares them. `references.mli` does that in each file that could have one.
-6. `analyse` in `lib/driver/driver.mli` does the check.
+3. `lib/lsp/document.mli`: an open file with what its check found and read, and the workspace of a request about it. `lib/lsp/dependencies.mli` is the graph of what each read.
+4. `lib/lsp/hover.mli`, `definition.mli`, `highlight.mli` and `references.mli` convert a request to a query of `lib/semantic` and its answer back. The queries are in [semantic.md](semantic.md).
+5. `analyse` in `lib/driver/driver.mli` does the check.

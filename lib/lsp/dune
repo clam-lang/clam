@@ -6,18 +6,7 @@
   stdx
   fs
   source
-  token
-  cst
-  ast
-  symbol
-  integer
-  ty
-  typed
-  modules
-  c_include
   c_headers
-  interface
-  resolve
   driver
   semantic
   logs

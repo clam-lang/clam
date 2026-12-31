@@ -1,25 +1,90 @@
 # Semantic
 
-`lib/semantic` answers questions about a file that has been checked: which name is at an offset, what it stands for, and where that is written. It speaks in the terms of the compiler: offsets and spans in bytes (`Source.Offset.t`, `Source.Span.t`), symbols, modules and members. It knows nothing of an editor, of lines and columns, or of the Language Server Protocol, and its `dune` file has none of `linol`, `eio` or `lsp`.
+`lib/semantic` answers questions about the files of a program: which name is at an offset, what it stands for, where that is declared and defined, what it is as a line of Clam, and which other names are the same thing. It speaks in the terms of the compiler: paths, offsets and spans in bytes (`Source.Offset.t`, `Source.Span.t`), symbols, modules and members. It knows nothing of an editor, of lines and columns, or of the Language Server Protocol, and its `dune` file has none of `linol`, `eio` or `lsp`.
 
-The language server ([lsp.md](lsp.md)) is one client of it. It turns the line and character that an editor sends into an offset, asks `Semantic`, and turns the spans that come back into ranges of the protocol.
+The language server ([lsp.md](lsp.md)) is one client of it. It turns the line and character that an editor sends into an offset, asks `Semantic`, and turns the places that come back into locations of the protocol. An indexer that lists every name with what it stands for would be another.
 
 ```
 editor          lib/lsp                       lib/semantic
---------------  ----------------------------  ------------------------------
-line, char  ->  Text_pos.offset           ->  Name.at analysis offset
-                                          <-  { span; referent }
-range       <-  Text_pos.range span
+--------------  ----------------------------  ---------------------------------
+line, char  ->  Text_pos.offset           ->  Definition.at goal workspace
+                                                path offset
+                                          <-  a path, its text, a span
+location    <-  Document.uri_of,
+                Text_pos.range span
 ```
+
+## The queries
+
+A client makes a `Workspace` and asks it about the name at an offset of a file:
+
+| Query | What it gives |
+|---|---|
+| `Summary.at workspace path offset` | the span of the name, and what it stands for as Clam: `int sum(Point*)` |
+| `Definition.at Declaration workspace path offset` | where the name is declared: each place as a path, the text of that file, and the span of the name there |
+| `Definition.at Definition workspace path offset` | where it is defined, in the same form |
+| `References.in_file workspace path offset` | the spans of the names in that file that are the same thing |
+| `References.in_workspace workspace ~include_declaration path offset` | those names in every file of the workspace, by file |
+| `Identity.of_referent workspace analysis referent` | what a referent is, in a form that `Identity.same` compares, also with a name of another file |
+| `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
+
+With the three files of the next section open (`shape_interface`, `shape` and `main` are their texts), this goes to the definition of `sum` in `shape::sum`, at the offset 100 of `main.clm`:
+
+```ocaml
+let workspace =
+  Semantic.Workspace.make
+    ~header_cache:(C_headers.Cache.create ())
+    ~folders:[] ~analysed:[]
+    [
+      { path = Path.of_string "shape.clmi"; text = shape_interface };
+      { path = Path.of_string "shape.clm"; text = shape };
+      { path = Path.of_string "main.clm"; text = main };
+    ]
+
+let () =
+  Semantic.Definition.at Definition workspace
+    (Path.of_string "main.clm")
+    (Source.Offset.of_int 100 (* `sum` in `shape::sum` *))
+  |> List.iter (fun ({ path; span; _ } : Semantic.Definition.target) ->
+      Format.printf "%a %a@." Path.pp path Source.Span.pp span)
+```
+
+It prints, as `lib/semantic/test/queries_test.ml` checks:
+
+```
+shape.clm 4..7
+```
+
+### A workspace is what the queries read
+
+`Workspace` is the only module here that reads files. It is made from the files that the client has open, with their text, saved or not, the folders of the workspace, and the cache of C headers. A query reads only through it:
+
+| What a query needs | Where it comes from |
+|---|---|
+| the check of a file (`analysis`) | `Driver.analyse`, with the open files, once |
+| the `.clm` beside a `.clmi` (`implementation`) | the same, when a definition is asked for |
+| the modules of the workspace (`module_files`) | the open files, then the folders on disk, without `_build` and hidden directories |
+| the text of a C header (`header_text`) | the disk, once |
+
+A workspace remembers what it found for as long as it lives: each check, and what the files of each check declare (`Check_index`). So it stands for one state of the files. The language server makes one for each request, with the check of the file of the request (`~analysed`), so that this is not made again. A client that does not change the files, as an indexer, can keep one for all its questions.
+
+A query takes a path and not a check, so that the check comes from the workspace, and two queries that need the same file check it once.
 
 ## One name through `Name.at`
 
-These are two files:
+These are three files:
 
 ```c
 // shape.clmi
 type Point = struct { int x; int y; };
 int sum(Point* p);
+```
+
+```c
+// shape.clm
+int sum(Point* p) {
+    return p.x + p.y;
+}
 ```
 
 ```c
@@ -133,7 +198,7 @@ A member of an anonymous struct is one of that struct, as `depth` above, so its 
 
 ## A place comes from the syntax, as a `Modules.t` has none
 
-A `Modules.t` knows what a module declares, but not where. These modules find the places, for the searches of the language server:
+A `Modules.t` knows what a module declares, but not where. These modules find the places, for the searches of `Definition`:
 
 `Declarations` goes through the syntax of a file and finds where the name of each symbol is.
 
@@ -145,10 +210,243 @@ A module type is found by what it declares (`Module_types`), as another name for
 
 What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, the declaration of `a::holds` is the `holds` in there, as for any module with one.
 
+## Going to a declaration or a definition
+
+### A member goes to its name in the body
+
+A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds that token in the file and the name in the body that starts there (`Members.name_in_body`). Its declaration and its definition are the same place.
+
+A body that a functor makes for an application is the one written in the functor. So `count` of `a::Box` and of `b::Box` below go to one line, and `References.in_file` finds them together, as it does `a::checks` and `b::checks`:
+
+```c
+module type Any { type Key; }
+
+module boxes(elem : Any) {
+    type Box = struct { elem::Key* key; int count; }; // where both `count` go
+}
+
+module ints { type Key = int; }
+
+module a = boxes(ints);
+module b = boxes(ints);
+
+int total(a::Box* first, b::Box* second) {
+    return first.count + second.count;
+}
+```
+
+A body of an instance of a module type, as `Pair` of `module p : Pairs = q;` where `Pairs` has the body, belongs to the module that made the instance, and not to the one that wrote it. Nothing here finds the module type that it was written in, so such a member goes nowhere, and two of them are compared by their body and index.
+
+### A declaration is in the interface, a definition in the code
+
+A declaration is looked for in the interfaces first, and a definition in the `.clm` files first.
+
+To check `main.clm`, only the interfaces of other modules are read. So the `.clm` of one is read and checked when a definition in it is asked for (`Workspace.implementation`). The symbols of a module get the same numbers each time it is read, so `sum` is found there by its id.
+
+The `.clm` does not have everything. `Point` above has its body in `shape.clmi`, so that is where it is defined.
+
+### A module type declares, and the code behind it defines
+
+An interface is the module type of a file, so a module type in a file follows the same rule:
+
+```c
+module type Counter {
+    int next();
+}
+
+module one : Counter {
+    int count = 0;
+
+    int next() {
+        count += 1;
+        return count;
+    }
+}
+
+int main() { return one::next() - 1; }
+```
+
+The declaration of `one::next` is line 2, and its definition is line 8. For `module two : Counter = one;` the definition of `two::next` is line 8 too, and that of `two` is `one`.
+
+`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. In that body, a parameter has no code, so `elem::compare` is defined in the module type.
+
+A functor in a module type follows the rule too. After `module c : Collections = coll;` the declaration of `c::sorted` is the `sorted` of `Collections`, and its definition is that of `coll` (`Instances.functor_in_code`).
+
+The last step that has a place is the answer. A type that only the module type has is defined there.
+
+### A search that comes through an application knows what a parameter is
+
+```c
+module type Any { type Key; }
+
+module type CellOf { int size(); }
+
+module type Maker { module make(elem : Any) : CellOf; }
+
+module keys { type Key = int; }
+
+module tools : Maker {
+    module make(e : Any) {
+        int size() { return 1; }
+    }
+}
+
+module apply(m : Maker, elem : Any) {
+    module made = m::make(elem);
+}
+
+module a = apply(tools, keys);
+
+int main() { return a::made::size() - 1; }
+```
+
+From `m::make` in `apply`, nobody knows what `m` is, and the answer is the `make` of `Maker`. For `a::made::size` it is `tools`, so the definition is the `size` in the braces of `tools`:
+
+| step | leads to | what is known there |
+|---|---|---|
+| `a` is made by `apply` | `made::size` in the body of `apply` | `m` is `tools`, `elem` is `keys` |
+| `made` is made by `m::make` | the `size` that `m::make` makes | the same |
+| `m` is `tools` | the `size` in the body of `tools::make` | `e` is `elem`, which is `keys` |
+
+So a step into a functor has bindings (`Instances.step`), and `Definition` keeps them with the search. Each binding also has the search as it was where the argument is written (`given.at`): the argument can be a parameter too, or a module of another file, and only there is it known what that is.
+
+A step from a parameter to its argument also goes back to the names that the search had followed there. The body of one functor can be entered twice with other arguments, and that is no circle.
+
+If the body of `apply` has `module copy = elem;`, then `a::copy` is a module of its own, but it has the names of `keys`. So the module leads to the `copy` in the body, and `a::copy::Key` is just the `Key` of `keys` (`Second_name_of_argument`). A step from that `Key` into the body would be wrong for every other use of `keys::Key`, which is the same symbol.
+
+### What a module of an interface has is defined where the `.clm` says
+
+A `.clmi` can give a module only its module type:
+
+```c
+// lib.clmi
+module counter : { int add(int n); };
+```
+
+```c
+// lib.clm
+module counter {
+    int count = 0;
+
+    int add(int n) {
+        count += n;
+        return count;
+    }
+}
+```
+
+For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes, and for a functor in the module type of `counter`. It remembers where it has been, as two files with a mistake can define a module as each other.
+
+### Each step of a search is a lookup
+
+A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and `References` makes one search for each name it compares. So a `Workspace` keeps a `Check_index` for each check that a search goes through. It finds once what the files declare and what each instance leads to, in maps (`Instances.index`, `Module_types.index`). The workspace also checks each `.clm` only once.
+
+Each map keeps the first entry of each key, in the order in which the search went through the list before. So what a search finds does not change.
+
+What is given for a parameter is the exception. It is paired with the parameter at each step that needs it, which costs as much as the module type of the parameter.
+
+### A C name goes to its header
+
+The check gives the places of what the C headers declare (`header_places`). A module of C headers goes to each header that it names (`Modules.header_files`).
+
+Such a place is an offset, so `Definition` gives the text of the header with it (`Workspace.header_text`), for a client to find the line. It gives only the start of the name and not its end, as a macro can declare a name that is not written there.
+
+## Finding the names that are the same thing
+
+### Two names are the same where they are defined
+
+`References.in_file` finds each name in the file that is spelled like the one at the offset, and that has the same definition. An editor marks these when the cursor is on a name (a highlight). In this file, from `checks` in `a::checks`, these are the `checks` of the body of `cell`, of `a::checks` and of `b::checks`. From `compare` in `s::compare`, they are that one, the one of `int_ord::compare`, and the one that `int_ord` defines:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b); // where `elem::compare` and `item::compare` are defined
+}
+
+module int_ord {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; }
+}
+
+module cell(elem : Ord) {
+    int checks = 0; // where `a::checks` and `b::checks` are defined
+
+    int same(elem::Key a, elem::Key b) {
+        checks++;
+        return elem::compare(a, b);
+    }
+}
+
+module tree(item : Ord) {
+    int trees(item::Key a, item::Key b) { return item::compare(a, b); }
+}
+
+module a = cell(int_ord);
+module b = cell(int_ord);
+module s : Ord<Key = int> = int_ord; // `s::compare` is defined by `int_ord`
+
+int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::compare(x, x); }
+```
+
+`a::checks` and `b::checks` are two variables when the program runs, but they come from one line of code. Renaming that line renames both, so they are one name here. rust-analyzer does the same for the instances of a generic function.
+
+`Identity` turns what a name stands for into its definition, as `Definition` finds it.
+
+### What only a module type defines is compared by what it is
+
+`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Referent.same`). The same holds for a name that the search finds no place for.
+
+### Only names spelled alike are looked at
+
+Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the offset are looked at (`Name.spelled`). Each search is a few lookups (see "Each step of a search is a lookup"), so the cost grows with the number of such names.
+
+| file | names spelled alike | time |
+|---|---|---|
+| 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
+| 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
+| 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
+| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.82 s |
+
+So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
+
+A name whose definition is in a `.clm` that the check did not read has that file read and checked, once for each workspace, as for going to a definition.
+
+### The references are the same names in every file that could have one
+
+`References.in_workspace` does what `in_file` does, in each file that could have such a name. From `sum` in `main.clm` above, with a `shape.clm` that defines `sum`, the references are `shape::sum` there, the `int sum(Point* p);` of `shape.clmi`, and the `sum` that `shape.clm` defines. Each name is compared as in one file: it has the same definition, or is the same referent where that is in a module type.
+
+The files are the open ones, with the text that the client has, and each `.clm` and `.clmi` in the folders of the workspace, with the text on disk (`Workspace.module_files`).
+
+### Only the files that have the word are checked
+
+A file can only use `sum` if its text has `sum` in it, so the others are not checked. This is how rust-analyzer finds them too. Each file that has the word is checked once, and its names spelled `sum` are compared, so the cost is that of checking those files.
+
+### `_build` and hidden directories are left out
+
+`dune` copies each source into `_build`, so every name would be found twice. A directory whose name starts with `.` or `_` is left out, with all that is in it.
+
+### Without the declaration, the places that declare and define are left out
+
+A client can ask for the references without the declaration (`~include_declaration:false`). Then a name that `Definition` gives as the declaration or the definition of what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above.
+
+## What is missing
+
+- Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
+- The name of a functor in its declaration, and the name of a parameter in it, stand for nothing: `cell` and `elem` in `module cell(elem : Ord) { ... }`.
+- A summary of a type or an enumerator that is declared in a function.
+- The place of a C name that is not implemented.
+- Options such as `-I` and `-D`.
+- References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
+
 ## Where to look
 
-1. `lib/semantic/name.mli`: `at`, `word_at` and `spelled`, and the walk from an offset to a referent. In `name.ml`, `referent` tries each kind of name in turn.
-2. `lib/semantic/referent.mli`: what a name can stand for, and `same`.
-3. `lib/semantic/members.mli` goes between the name of a member and its body.
-4. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
-5. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets.
+1. `lib/semantic/workspace.mli`: what a query reads, and what it remembers.
+2. `lib/semantic/name.mli`: `at`, `word_at` and `spelled`, and the walk from an offset to a referent. In `name.ml`, `referent` tries each kind of name in turn.
+3. `lib/semantic/referent.mli`: what a name can stand for, and `same`.
+4. `lib/semantic/definition.mli`: the search for a declaration or a definition. `check_index.mli` has what it looks up.
+5. `lib/semantic/identity.mli` compares two referents by their definitions, and `references.mli` uses it to find the names that are the same thing.
+6. `lib/semantic/summary.mli`: what a name stands for, as Clam.
+7. `lib/semantic/members.mli` goes between the name of a member and its body.
+8. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
+9. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets, and `queries_test.ml` the queries through a workspace.

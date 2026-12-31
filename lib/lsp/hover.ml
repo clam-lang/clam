@@ -1,139 +1,14 @@
 module Types = Linol.Lsp.Types
 
-let pp_params ppf ({ params; is_variadic; _ } : Ty.signature) =
-  let params = List.map (Format.asprintf "%a" Ty.pp) params in
-  Format.pp_print_string ppf
-    (String.concat ", " (params @ if is_variadic then [ "..." ] else []))
-
-(* Each of the functions here gives a line of Clam, as `int EXIT_FAILURE =
-   1`. *)
-
-let constant name : Interface.constant -> string = function
-  | Integer_constant { ty; value } ->
-      Format.asprintf "%a %s = %a" Integer.pp ty name Z.pp_print value
-  | Enumerator { enum; value } ->
-      Format.asprintf "%a %s = %a" Ty.pp (Enum enum) name Z.pp_print value
-  | Floating_constant { ty; _ } ->
-      Format.asprintf "%a %s" Ty.pp (Floating ty) name
-  | Bool_constant value -> Format.asprintf "bool %s = %b" name value
-  | C_string { element; _ } ->
-      Format.asprintf "%a %s" Ty.pp (Interface.c_string element) name
-  | Null -> Format.asprintf "%s = nullptr" name
-
-let value name ({ kind; _ } : Interface.value) =
-  match kind with
-  | Function signature ->
-      Format.asprintf "%a %s(%a)" Ty.pp signature.result name pp_params
-        signature
-  | Variable slot | Expression { slot; _ } ->
-      Format.asprintf "%a %s" Ty.pp_slot slot name
-  | Constant c -> constant name c
-
-let member ({ name; slot; _ } : Ty.member) =
-  Format.asprintf "    %a%s;" Ty.pp_slot slot
-    (Option.fold ~none:"" ~some:(Format.asprintf " %s") name)
-
-(* The body of [ty], which is a [keyword] with the id [id]. A C header can declare
-   a struct and not say what is in it, as `typedef struct handle handle_t;`. That
-   is only its name, `struct handle`. *)
-let body keyword (types : Interface.t) ty id =
-  if Ty.Body_id.Map.mem id types.structs then
-    let members =
-      Ty.members types.structs id
-      |> List.map (fun (_, declared) -> member declared)
-    in
-    String.concat "\n" (((keyword ^ " {") :: members) @ [ "}" ])
-  else Format.asprintf "%a" Ty.pp ty
-
-(* An abstract type is only declared: `type Key;`. One that stands for an abstract
-   type often has its name, so that one has its module too: `type Key =
-   elem::Key;`. *)
-let type_ types symbol name (slot : Ty.slot) =
-  let defined definition = Format.asprintf "type %s = %s;" name definition in
-  match slot.ty with
-  | Abstract abstract when Symbol.equal abstract symbol ->
-      Format.asprintf "type %s;" name
-  | Abstract _ -> defined (Format.asprintf "%a" Ty.pp_qualified slot)
-  | Struct id -> defined (body "struct" types slot.ty id)
-  | Union id -> defined (body "union" types slot.ty id)
-  | Enum_union id -> defined (body "enum union" types slot.ty id)
-  | Enum { underlying; _ } ->
-      defined (Format.asprintf "enum : %a" Integer.pp underlying)
-  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Array _ | Slice _ | Function _ | Error ->
-      defined (Format.asprintf "%a" Ty.pp_slot slot)
-
-(* [None] for a local type or enumerator, whose meaning [Check] does not
-   give. *)
-let symbol (analysis : Driver.analysis) symbol =
-  let name = Token.spell_name (Symbol.name symbol) in
-  let { Interface.values; types; _ } = analysis.types in
-  match
-    (Symbol.Map.find_opt symbol values, Symbol.Map.find_opt symbol types)
-  with
-  | Some v, _ -> Some (value name v)
-  | None, Some slot -> Some (type_ analysis.types symbol name slot)
-  | None, None ->
-      Semantic.Locals.types analysis.functions
-      |> Symbol.Map.find_opt symbol
-      |> Option.map (fun ty -> Format.asprintf "%a %s" Ty.pp ty name)
-
-(* A module is shown by its own name, so an alias shows what it stands for. One that
-   a module type declares has none, as each module of that type has its own:
-
-     module type Has { module inner : Any; }          module inner       *)
-let module_named name module_ =
-  match Modules.owner module_ with
-  | Module_type -> Format.asprintf "module %s" name
-  | In_file _ | Module _ | Parameter _ | Functor _ | Application _ ->
-      Format.asprintf "module %a" Modules.pp_name module_
-
-(* A member is shown as a variable of its type is: `int x`. *)
-let member_named (analysis : Driver.analysis)
-    ({ body_id; index; name } : Semantic.Members.declared) =
-  if Ty.Body_id.Map.mem body_id analysis.structs then
-    List.nth_opt (Ty.all_members analysis.structs body_id) index
-    |> Option.map (fun ({ slot; _ } : Ty.member) ->
-        Format.asprintf "%a %s" Ty.pp_slot slot name)
-  else None
-
-let text_of_referent analysis : Semantic.Referent.t -> string option = function
-  | Symbol s -> symbol analysis s
-  | Module { name; module_ } -> Some (module_named name module_)
-  | Module_type { name; declares } ->
-      Semantic.Module_types.written_as
-        (Semantic.Module_types.index analysis.files
-           (Semantic.Instances.in_files analysis.files))
-        ~name declares
-      |> Option.and_then (fun ({ name; _ } : Semantic.Module_types.t) ->
-          Token.name name)
-      |> Option.map (Format.asprintf "module type %s")
-  | Functor functor_ ->
-      let functor_ =
-        Semantic.Instances.functor_declared_as
-          (Semantic.Instances.in_files analysis.files)
-          functor_
-      in
-      Symbol.Application.Functor_map.find_opt functor_
-        (Semantic.Functors.in_files analysis.files)
-      |> Option.and_then (fun written -> List.nth_opt written 0)
-      |> Option.map Semantic.Functors.header
-  | Member member -> member_named analysis member
-
-let hover (doc : Document.t) span text =
-  let value = Format.asprintf {|```clam
+let at workspace (doc : Document.t) position =
+  Semantic.Summary.at workspace (Document.path doc)
+    (Text_pos.offset doc.positions position)
+  |> Option.map (fun ({ span; text } : Semantic.Summary.t) ->
+      let value = Format.asprintf {|```clam
 %s
 ```|} text in
-  Types.Hover.create
-    ~contents:
-      (`MarkupContent (Types.MarkupContent.create ~kind:Markdown ~value))
-    ~range:(Text_pos.range doc.positions span)
-    ()
-
-let at (doc : Document.t) position =
-  Result.to_option doc.analysis
-  |> Option.and_then (fun analysis ->
-      Semantic.Name.at analysis (Text_pos.offset doc.positions position)
-      |> Option.and_then (fun (found : Semantic.Name.t) ->
-          text_of_referent analysis found.referent
-          |> Option.map (hover doc found.span)))
+      Types.Hover.create
+        ~contents:
+          (`MarkupContent (Types.MarkupContent.create ~kind:Markdown ~value))
+        ~range:(Text_pos.range doc.positions span)
+        ())

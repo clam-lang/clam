@@ -166,15 +166,16 @@ class server ~sw ~background =
       }
 
     method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ _ =
-      self#answer uri (fun document -> Hover.at document pos) |> Option.join
+      self#query uri (fun workspace document -> Hover.at workspace document pos)
+      |> Option.join
 
     method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_
         ~partialResultToken:_ _ =
-      self#locations Definition.Definition uri pos
+      self#locations Semantic.Definition.Definition uri pos
 
     method private locations goal uri position : Types.Locations.t option =
-      self#answer uri (fun document ->
-          `Location (Definition.at goal document position))
+      self#query uri (fun workspace document ->
+          `Location (Definition.at goal workspace document position))
 
     (* Those that [linol] has no method for. *)
     method! on_request_unhandled : type r.
@@ -185,18 +186,31 @@ class server ~sw ~background =
       fun ~notify_back ~id request ->
         match request with
         | TextDocumentDeclaration { textDocument; position; _ } ->
-            self#locations Definition.Declaration textDocument.uri position
+            self#locations Semantic.Definition.Declaration textDocument.uri
+              position
         | TextDocumentImplementation { textDocument; position; _ } ->
-            self#locations Definition.Definition textDocument.uri position
+            self#locations Semantic.Definition.Definition textDocument.uri
+              position
         | TextDocumentReferences
             { textDocument; position; context = { includeDeclaration }; _ } ->
-            self#answer textDocument.uri (fun document ->
-                References.at ~folders ~include_declaration:includeDeclaration
+            self#query textDocument.uri (fun workspace document ->
+                References.at ~include_declaration:includeDeclaration workspace
                   document position)
         | TextDocumentHighlight { textDocument; position; _ } ->
-            self#answer textDocument.uri (fun document ->
-                Highlight.at document position)
+            self#query textDocument.uri (fun workspace document ->
+                Highlight.at workspace document position)
         | _ -> super#on_request_unhandled ~notify_back ~id request
+
+    (* [query uri f] is [f] of what the queries of [Semantic] read for the
+       request about [uri], and of its analysis, as for [answer]. *)
+    method private query :
+        'a.
+        Types.DocumentUri.t ->
+        (Semantic.Workspace.t -> Document.t -> 'a) ->
+        'a option =
+      fun uri f ->
+        self#answer uri (fun document ->
+            f (Document.workspace ~folders document) document)
 
     (* [answer uri f] is [f] of the analysis of [uri], once it is up to date
        with every change that [uri] depends on. Changes to other files do not

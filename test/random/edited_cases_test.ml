@@ -182,6 +182,7 @@ let edited_in_editor random ~names files { name; text } =
       ~open_files
       (open_file { name; text })
   in
+  let workspace = Document.workspace ~folders:[] doc in
   let ask () =
     let line = below random (Array.length lines) in
     match Edit.words lines.(line) with
@@ -189,13 +190,14 @@ let edited_in_editor random ~names files { name; text } =
     | words ->
         let ({ start = character; _ } : Edit.word) = one_of random words in
         let position = Linol.Lsp.Types.Position.create ~line ~character in
-        ignore (Hover.at doc position : Linol.Lsp.Types.Hover.t option);
+        ignore
+          (Hover.at workspace doc position : Linol.Lsp.Types.Hover.t option);
         List.iter
           (fun goal ->
             ignore
-              (Definition.at goal doc position
+              (Definition.at goal workspace doc position
                 : Linol.Lsp.Types.Location.t list))
-          [ Definition.Declaration; Definition ]
+          [ Semantic.Definition.Declaration; Definition ]
   in
   match doc.analysis with
   | Error failure -> Some failure

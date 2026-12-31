@@ -12,15 +12,6 @@ type t = {
   header_cache : C_headers.Cache.t;
 }
 
-let options : Driver.options =
-  {
-    project_root = Path.here;
-    include_paths = [];
-    defines = [];
-    verify = false;
-    line_directives = false;
-  }
-
 let path_of uri = Path.of_string (Types.DocumentUri.to_path uri)
 let canonical path = Fs.canonicalize_file_opt path |> Option.value ~default:path
 let canonical_path uri = canonical (path_of uri)
@@ -36,30 +27,17 @@ let read_from_editor uri =
   | Some ("clm" | "clmi") -> true
   | Some _ | None -> false
 
-let check ~header_cache ~open_files path =
-  let open_files =
-    List.map (fun { uri; text } -> (path_of uri, text)) open_files
-  in
-  Driver.analyse ~header_cache options ~open_files path
-
-(* An exception is a mistake in the compiler. It is the failure of this file, so
-   that the others are still checked. *)
-let catching uri f =
-  match f () with
-  | result -> result
-  | exception ((Out_of_memory | Sys.Break) as stop) -> raise stop
-  | exception bug ->
-      let backtrace = Printexc.get_backtrace () in
-      let reason = Printexc.to_string bug in
-      Logs.err (fun m ->
-          m "internal error while checking %s: %s@.%s"
-            (Types.DocumentUri.to_string uri)
-            reason backtrace);
-      Error (Format.asprintf "internal error: %s" reason)
+let workspace_files open_files =
+  List.map
+    (fun { uri; text } : Semantic.Workspace.open_file ->
+      { path = path_of uri; text })
+    open_files
 
 let analyse encoding ~header_cache ~open_files { uri; text } =
   let analysis =
-    catching uri (fun () -> check ~header_cache ~open_files (path_of uri))
+    Semantic.Workspace.check ~header_cache
+      ~open_files:(workspace_files open_files)
+      (path_of uri)
   in
   {
     uri;
@@ -70,10 +48,12 @@ let analyse encoding ~header_cache ~open_files { uri; text } =
     header_cache;
   }
 
-let implementation { open_files; header_cache; _ } (interface : Driver.file) =
-  Path.with_extension "clm" interface.path
-  |> check ~header_cache ~open_files
-  |> Result.to_option
+let path { uri; _ } = path_of uri
+
+let workspace ~folders { uri; analysis; open_files; header_cache; _ } =
+  Semantic.Workspace.make ~header_cache ~folders
+    ~analysed:[ (path_of uri, analysis) ]
+    (workspace_files open_files)
 
 let uri_of { open_files; _ } path =
   let path = canonical path in

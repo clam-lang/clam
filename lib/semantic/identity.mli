@@ -18,18 +18,13 @@
     Two instances of a functor have one definition: what is written once in its
     body. But what is defined only in a module type has no code. Each module
     with the module type gives its own, so two such names are compared by what
-    they are, as {!Semantic.Referent.same} does. *)
+    they are, as {!Referent.same} does. *)
 
 type t
+(** The identity of what a name stands for. Two are compared with {!same}. *)
 
-type context
-(** For the comparisons of one request. *)
-
-val context : Document.t -> context
-(** [context doc] is for a request about the file of [doc]. *)
-
-val of_referent : context -> Driver.analysis -> Semantic.Referent.t -> t
-(** [of_referent context analysis referent] is the places where [referent],
+val of_referent : Workspace.t -> Driver.analysis -> Referent.t -> t
+(** [of_referent workspace analysis referent] is the places where [referent],
     which a name in the root of [analysis] stands for, is defined, as
     {!Definition.of_referent} finds them. It is [referent] itself if it is
     defined only in a module type, or has no place. *)
@@ -40,7 +35,7 @@ val same : t -> t -> bool
     referent. Something that has no place is the same only as its own referent.
 *)
 
-val is_declaration : context -> Driver.analysis -> Semantic.Name.t -> bool
-(** [is_declaration context analysis name] is whether [name], in the root of
+val is_declaration : Workspace.t -> Driver.analysis -> Name.t -> bool
+(** [is_declaration workspace analysis name] is whether [name], in the root of
     [analysis], is where what it stands for is declared or defined: the `sum` of
     `int sum(Point* p) { ... }`, and not that of `shape::sum(p)`. *)
