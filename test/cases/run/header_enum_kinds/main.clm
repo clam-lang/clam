@@ -1,0 +1,34 @@
+module c = #include "enums.h";
+module stdio = #include "<stdio.h>";
+
+int plain(enum c::plain v) { return (int)v; }
+
+int negative(enum c::negative v) { return (int)v; }
+
+int small(enum c::small v) { return (int)v; }
+
+int large(enum c::large v) { return (int)((long)v >> 32); }
+
+int tight(enum c::tight v) { return (int)v; }
+
+c::State state(const struct c::lamp*? lamp) { return lamp!.state; }
+
+// Each of these functions has the integer type of the enum in its C, and the
+// header calls it with the enum.
+int main() {
+    stdio::printf(
+        c"%d %d %d\n",
+        c::on_plain(plain, c::PLAIN_B),
+        c::on_negative(negative, c::NEGATIVE),
+        c::on_small(small, c::SMALL_B)
+    );
+    stdio::printf(
+        c"%d %d\n",
+        c::on_large(large, c::LARGE),
+        c::on_tight(tight, c::TIGHT_B)
+    );
+    struct c::lamp lamp = { c::GREEN, c::BRIGHT, c::ON };
+    auto color = &lamp.color;
+    stdio::printf(c"%d %d %d\n", *color, lamp.level, c::is_on(&lamp, state));
+    return 0;
+}

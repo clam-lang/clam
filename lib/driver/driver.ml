@@ -1719,18 +1719,10 @@ type emitted = {
   warnings : Source.Diagnostic.t list Path.Map.t;  (** by the file *)
 }
 
-let header_names st core : C_backend.header_names =
-  let add structs id =
-    C_headers.struct_in_c st.headers id
-    |> Option.fold ~none:structs ~some:(fun struct_ ->
-        Symbol.Body_id.Map.add id struct_ structs)
-  in
+let header_names { headers; _ } : C_backend.header_names =
   {
-    structs =
-      Aggregates.in_definition_order core
-      |> List.filter_map id_of_struct
-      |> List.fold ~init:Symbol.Body_id.Map.empty add;
-    macros = C_headers.macros st.headers;
+    struct_of_header = C_headers.struct_in_c headers;
+    macros = C_headers.macros headers;
   }
 
 (* The C is made here, so what clang finds in it is about the program. *)
@@ -1741,7 +1733,7 @@ let emit ?entry_point st core =
   in
   let { C_backend.text; source_map } =
     C_backend.emit ?source_lines ?entry_point ~root
-      ~header_names:(header_names st core) core
+      ~header_names:(header_names st) core
   in
   let warnings =
     C_warnings.diagnostics

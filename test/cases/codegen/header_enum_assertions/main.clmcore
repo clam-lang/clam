@@ -1,0 +1,14 @@
+type struct pixel = struct { unsigned char; int; };
+
+unsigned int after(struct pixel* p) {
+  int %1 = (int)p->size;
+  bool %3 = %1 == 1;
+  unsigned int %4;
+  if (%3) {
+    unsigned int %2 = header::next(0);
+    %4 = %2;
+  } else {
+    %4 = 1;
+  }
+  return %4;
+}

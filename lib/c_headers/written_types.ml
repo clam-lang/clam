@@ -1,5 +1,6 @@
 type t = {
-  names : string Clang.Table.t;  (** of the structs with no name of their own *)
+  names : string Clang.Table.t;
+      (** of the structs and the enums with no name of their own *)
   searched : unit Clang.Table.t;
       (** the structs and the files whose declarations are all in [names] *)
 }
@@ -22,8 +23,8 @@ let of_builtin cursor =
       Some (Format.asprintf "typeof(%s[0])" (some_value_of "__builtin_va_list"))
   | (Some _ | None), _ -> None
 
-(* The struct with no name that the type [ty] leads to, and an expression for it,
-   if [text] is one of the type [ty]. Nothing evaluates the expression:
+(* The struct or the enum with no name that the type [ty] leads to, and an
+   expression for it, if [text] is one of the type [ty]. Nothing evaluates the expression:
 
      typedef struct { int w; }* Handle;
 
@@ -31,7 +32,7 @@ let of_builtin cursor =
      *Handle   ( *( *(Handle* )0))      the struct *)
 let rec nameless_in ty text =
   match Clang.shape ty with
-  | Record cursor ->
+  | Record cursor | Enumeration cursor ->
       Clang.definition cursor
       |> Option.and_then (fun definition ->
           if Clang.is_anonymous definition then Some (definition, text)
@@ -39,8 +40,8 @@ let rec nameless_in ty text =
   | Pointer pointee -> nameless_in pointee (Format.asprintf "(*%s)" text)
   | Array { element; _ } | Unsized_array element ->
       nameless_in element (Format.asprintf "%s[0]" text)
-  | Void | Bool | Integer _ | Floating _ | Enumeration _ | Function_type
-  | Invalid | Unknown_shape ->
+  | Void | Bool | Integer _ | Floating _ | Function_type | Invalid
+  | Unknown_shape ->
       None
 
 (* The declaration can have a `const` that the struct has not: `static const
@@ -56,8 +57,7 @@ let rec find t cursor =
       Clang.Table.find_opt t.names cursor
 
 (* All declarations of [scope] are looked at together and once, as it can have
-   any number of structs with no name. The first one that leads to a struct
-   counts. *)
+   any number of types with no name. The first one that leads to a type counts. *)
 and search t scope =
   Clang.Table.replace t.searched scope ();
   let value_of_scope = lazy (Option.map some_value_of (around t scope)) in
@@ -66,6 +66,8 @@ and search t scope =
     match Clang.kind declaration with
     | Typedef -> nameless_in (Clang.underlying declaration) (some_value_of name)
     | Variable -> nameless_in (Clang.type_ declaration) name
+    (* C has no `typeof` of a bit-field. *)
+    | Field when Option.is_some (Clang.bit_width declaration) -> None
     | Field ->
         Lazy.force value_of_scope
         |> Option.and_then (fun value ->

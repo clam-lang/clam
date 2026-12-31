@@ -1,0 +1,7 @@
+module c = #include "color.h";
+
+// The C uses `unsigned int` for `enum color` and `unsigned char` for `enum small`,
+// and checks that its compiler does too.
+enum c::color after(struct c::pixel* p) {
+    return p.size == c::TINY ? c::next(c::RED) : c::GREEN;
+}

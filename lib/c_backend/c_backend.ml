@@ -1348,6 +1348,15 @@ let write_layout_check tags w ty ({ size; alignment; _ } : C_include.layout) =
   Writer.line w "static_assert(sizeof(%a) == %d && alignof(%a) == %d);"
     (pp_ty tags) ty size (pp_ty tags) ty alignment
 
+(* The integer type that we write for an enum of a header is what clang has, and
+   `cc` can be another compiler. *)
+let write_enum_check w ({ written; integer } : C_include.enum) =
+  Writer.line w
+    "static_assert(_Generic((%s){0}, %a: true, default: false), \"this C \
+     compiler has another type for the enum than the one that Clam read the \
+     header with\");"
+    written Integer.pp integer
+
 let write_type_definition tags w (aggregate : Aggregates.t) =
   match (header_struct_of tags aggregate, aggregate) with
   | Some { written = Some _; _ }, Adt { id; layout = Some layout; _ } ->
@@ -1437,24 +1446,30 @@ let write_entry_point w functions { main; parameters } =
 type emitted = { text : string; source_map : Source_map.t }
 
 type header_names = {
-  structs : C_include.struct_ Symbol.Body_id.Map.t;
+  struct_of_header : Symbol.Body_id.t -> C_include.struct_ option;
   macros : String.Set.t;
 }
 
 let no_header_names =
-  { structs = Symbol.Body_id.Map.empty; macros = String.Set.empty }
+  { struct_of_header = Fun.const None; macros = String.Set.empty }
 
-let emit ?source_lines ?entry_point ~root ~header_names:{ structs; macros }
+let emit ?source_lines ?entry_point ~root
+    ~header_names:{ struct_of_header; macros }
     ({ file; imports; variables; functions; headers; adts = _; declared = _ } as
      core) =
   let types = Aggregates.in_definition_order core in
-  let tags = Tags.make ~header_structs:structs ~macros types in
+  let enums =
+    List.concat_map (fun { C_include.enums; _ } -> enums) headers
+    |> List.sort_uniq Stdlib.compare
+  in
+  let tags = Tags.make ~struct_of_header ~enums ~macros types in
   let file_names = File_names.of_functions functions in
   let w = Writer.create source_lines in
   write_start w file file_names;
   C_include.include_all ~root (C_include.imports headers) |> write_includes w;
   hide_macros tags w;
   Writer.line w "";
+  List.iter (write_enum_check w) enums;
   List.iter (write_type_declaration tags w) types;
   List.iter (write_type_definition tags w) types;
   List.iter (write_import tags w) imports;

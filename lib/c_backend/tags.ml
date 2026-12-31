@@ -37,9 +37,9 @@ let name_of_header_struct id written =
         C_name.pp_hash
         (Format.asprintf "%s %s" file written)
 
-let tags_of ~header_structs aggregates =
+let tags_of ~struct_of_header aggregates =
   let tag kind id number =
-    match Body_id.Map.find_opt id header_structs with
+    match struct_of_header id with
     | Some struct_ ->
         let name =
           Option.fold struct_.C_include.written ~none:"anonymous"
@@ -84,8 +84,10 @@ let with_member is_wanted aggregates =
   in
   List.fold ~init:Body_id.Set.empty add aggregates
 
-let is_const_in_c ~header_structs id ({ constness; _ } : Qualifier.access) =
-  constness = Const && Body_id.Map.mem id header_structs
+let is_const_in_c tags id ({ constness; _ } : Qualifier.access) =
+  match (Body_id.Map.find id tags).kind with
+  | Of_header _ -> constness = Const
+  | Of_clam _ -> false
 
 let is_volatile _ ({ volatility; _ } : Qualifier.access) = volatility = Volatile
 
@@ -97,7 +99,7 @@ let words_in text =
     text
   |> String.split_on_char ' '
 
-let macros_among macros tags =
+let macros_among macros ~enums tags =
   let names { kind; _ } =
     match kind with
     | Of_clam _ -> []
@@ -107,14 +109,18 @@ let macros_among macros tags =
   in
   Body_id.Map.bindings tags
   |> List.concat_map (fun (_, tag) -> names tag)
+  |> List.append
+       (List.concat_map
+          (fun ({ written; _ } : C_include.enum) -> words_in written)
+          enums)
   |> String.Set.of_list |> String.Set.inter macros |> String.Set.elements
 
-let make ~header_structs ~macros aggregates =
-  let tags = tags_of ~header_structs aggregates in
+let make ~struct_of_header ~enums ~macros aggregates =
+  let tags = tags_of ~struct_of_header aggregates in
   {
     tags;
-    hidden_macros = macros_among macros tags;
-    without_assignment = with_member (is_const_in_c ~header_structs) aggregates;
+    hidden_macros = macros_among macros ~enums tags;
+    without_assignment = with_member (is_const_in_c tags) aggregates;
     with_volatile = with_member is_volatile aggregates;
   }
 

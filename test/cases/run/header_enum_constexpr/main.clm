@@ -1,0 +1,14 @@
+// Constants of a header as `constexpr` constants: in a member, an argument and
+// the length of an array.
+module h = #include "h.h";
+module c = #include "<stdio.h>";
+constexpr enum h::color FIRST = h::GREEN;
+constexpr enum h::small T = h::TINY;
+constexpr int N = h::LIMIT;
+int[N] table = { 0, 0, 0, 3 };
+int[h::LIMIT + N] big = {};
+int main() {
+    struct h::pix p = { FIRST, T, table };
+    c::printf(c"%d %zu %d\n", h::sum(p), big[..].len, p.xs[N - 1]);
+    return 0;
+}
