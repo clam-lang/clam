@@ -88,12 +88,13 @@ val same_subject : subject -> subject -> bool
     module type. Two symbols are compared by their ids, two modules as
     {!Modules.same_module} does. Only subjects of one check can be compared. *)
 
-val names_like : Driver.analysis -> int -> t list
-(** [names_like analysis offset] is each name in the root of [analysis] that is
-    spelled like the name at [offset], with what it stands for, in the order of
-    the text. That one is there too. In the file above, from `copy` these are
-    both `copy`, and from `x` in `copy.x` they are none, as no `x` stands for
-    anything.
+val word_at : Driver.analysis -> int -> string option
+(** [word_at analysis offset] is the name that {!at} finds at [offset], as it is
+    spelled: `sum` in `shape::sum`. It is [None] where {!at} is, and where the
+    cursor is on a word that is no name, as `#include` in
+    [module shape = #include "shape";], though that stands for `shape`. *)
 
-    It is empty where {!at} is [None], and where the cursor is on a word that is
-    no name, as `#include` in [module shape = #include "shape";]. *)
+val named : Driver.analysis -> string -> t list
+(** [named analysis name] is each name in the root of [analysis] that is spelled
+    [name], with what it stands for, in the order of the text. A name that
+    stands for nothing, as `x` in `copy.x`, is left out. *)

@@ -8,18 +8,24 @@ type t =
 type context = {
   definitions : Definition.context;
   module_types : (Path.t, Module_type_bodies.t) Hashtbl.t;  (** by file *)
+  canonical : (Path.t, Path.t) Hashtbl.t;
+      (** so that two checks that reach one file by two paths agree *)
 }
 
 let context doc =
-  { definitions = Definition.context doc; module_types = Hashtbl.create 4 }
+  {
+    definitions = Definition.context doc;
+    module_types = Hashtbl.create 4;
+    canonical = Hashtbl.create 4;
+  }
+
+let canonical context path =
+  Remembered.find_or_add context.canonical path (fun () ->
+      Fs.canonicalize_file_opt path |> Option.value ~default:path)
 
 let module_types_of context (file : Driver.file) =
-  match Hashtbl.find_opt context.module_types file.path with
-  | Some bodies -> bodies
-  | None ->
-      let bodies = Module_type_bodies.of_file file in
-      Hashtbl.replace context.module_types file.path bodies;
-      bodies
+  Remembered.find_or_add context.module_types file.path (fun () ->
+      Module_type_bodies.of_file file)
 
 let in_module_type context ({ span; written_in; _ } : Definition.target) =
   match written_in with
@@ -38,7 +44,7 @@ let of_subject context analysis subject =
       Defined_at
         (List.map
            (fun ({ path; span; _ } : Definition.target) ->
-             { path; start = span.start })
+             { path = canonical context path; start = span.start })
            targets)
 
 let same_place a b = Path.equal a.path b.path && a.start = b.start
@@ -48,3 +54,14 @@ let same a b =
   | Defined_at a, Defined_at b -> List.equal same_place a b
   | Declared_only a, Declared_only b -> Cursor.same_subject a b
   | (Defined_at _ | Declared_only _), _ -> false
+
+let is_declaration context (analysis : Driver.analysis)
+    ({ span; subject } : Cursor.t) =
+  let is_here ({ path; span = place; _ } : Definition.target) =
+    Path.equal path analysis.root.path && place.start = span.start
+  in
+  List.exists
+    (fun goal ->
+      Definition.of_subject goal context.definitions analysis subject
+      |> List.exists is_here)
+    [ Definition.Declaration; Definition ]

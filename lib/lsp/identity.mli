@@ -36,3 +36,8 @@ val same : t -> t -> bool
 (** [same a b] is whether [a] and [b] are one thing: two that are defined in the
     same places, or two that are defined only in a module type and are one
     subject. Something that has no place is the same only as its own subject. *)
+
+val is_declaration : context -> Driver.analysis -> Cursor.t -> bool
+(** [is_declaration context analysis name] is whether [name], in the root of
+    [analysis], is where what it stands for is declared or defined: the `sum` of
+    `int sum(Point* p) { ... }`, and not that of `shape::sum(p)`. *)

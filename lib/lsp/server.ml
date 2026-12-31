@@ -25,6 +25,16 @@ let content_modified () =
        (Linol.Jsonrpc.Response.Error.make ~code:ContentModified
           ~message:"the file changed while the request waited" ()))
 
+(* The folders of the workspace, where references are looked for. A client that
+   gives no folders gives the root, or nothing. *)
+let workspace_folders (params : Types.InitializeParams.t) =
+  let path uri = Path.of_string (Types.DocumentUri.to_path uri) in
+  match (params.workspaceFolders, params.rootUri) with
+  | Some (Some folders), _ ->
+      List.map (fun ({ uri; _ } : Types.WorkspaceFolder.t) -> path uri) folders
+  | (Some None | None), Some root -> [ path root ]
+  | (Some None | None), None -> []
+
 (* Whether the client can be asked to say when files change on disk. *)
 let watches_files (params : Types.InitializeParams.t) =
   match params.capabilities.workspace with
@@ -93,6 +103,7 @@ class server ~sw ~background =
 
     val header_cache = C_headers.Cache.create ()
     val mutable client_watches_files = false
+    val mutable folders : Path.t list = []
     val mutable last_edited : Types.DocumentUri.t option = None
 
     (* [linol] calls the handlers of requests and of changes to documents
@@ -136,6 +147,7 @@ class server ~sw ~background =
 
     method! on_req_initialize ~notify_back params =
       client_watches_files <- watches_files params;
+      folders <- workspace_folders params;
       super#on_req_initialize ~notify_back params
 
     method! set_positionEncoding params =
@@ -150,6 +162,7 @@ class server ~sw ~background =
         declarationProvider = Some (`Bool true);
         implementationProvider = Some (`Bool true);
         documentHighlightProvider = Some (`Bool true);
+        referencesProvider = Some (`Bool true);
       }
 
     method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ _ =
@@ -175,6 +188,11 @@ class server ~sw ~background =
             self#locations Definition.Declaration textDocument.uri position
         | TextDocumentImplementation { textDocument; position; _ } ->
             self#locations Definition.Definition textDocument.uri position
+        | TextDocumentReferences
+            { textDocument; position; context = { includeDeclaration }; _ } ->
+            self#answer textDocument.uri (fun document ->
+                References.at ~folders ~include_declaration:includeDeclaration
+                  document position)
         | TextDocumentHighlight { textDocument; position; _ } ->
             self#answer textDocument.uri (fun document ->
                 Highlight.at document position)

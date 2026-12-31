@@ -345,6 +345,44 @@ int both(int a) { return s::compare(a, a) + int_ord::compare(a, a); }
     Key b) { return elem -> 13:21-13:24, 13:34-13:37
     |}]
 
+let%expect_test "references" =
+  let other =
+    {|module shape = #include "shape";
+
+int perimeter(shape::Point* p) { return shape::sum(p) * 2; }
+
+int sum(int a) { return a; }
+|}
+  in
+  let saved =
+    [
+      ("shape.clmi", shape);
+      ("shape.clm", shape_code);
+      ("other.clm", other);
+      ("_build/default/other.clm", other);
+      ("notes/unrelated.clm", "int count() { return 0; }\n");
+    ]
+  in
+  let files = [ ("main.clm", main) ] in
+  let places =
+    [
+      place "main.clm" "sum";
+      place "main.clm" "Point*";
+      place "main.clm" "copy =";
+    ]
+  in
+  references ~saved files places;
+  references ~saved ~include_declaration:false files places;
+  [%expect
+    {|
+    sum -> main.clm:15:19-15:22, other.clm:3:48-3:51, shape.clm:1:5-1:8, shape.clmi:2:5-2:8
+    Point* -> main.clm:12:17-12:22, other.clm:3:22-3:27, shape.clm:1:9-1:14, shape.clmi:1:6-1:11, shape.clmi:2:9-2:14
+    copy = -> main.clm:14:10-14:14, main.clm:15:28-15:32
+    sum -> main.clm:15:19-15:22, other.clm:3:48-3:51
+    Point* -> main.clm:12:17-12:22, other.clm:3:22-3:27, shape.clm:1:9-1:14, shape.clmi:2:9-2:14
+    copy = -> main.clm:15:28-15:32
+    |}]
+
 let%expect_test "a path through a `using`" =
   let files =
     [

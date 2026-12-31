@@ -1,6 +1,6 @@
 # Language server
 
-`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, and marks the other names in the file that stand for the same thing (highlight).
+`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, marks the other names in the file that stand for the same thing (highlight), and finds those in all the files of the workspace (references).
 
 It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages, over Eio (`Eio_io`). The checks run on a domain of their own, so messages are read while one runs.
 
@@ -364,7 +364,7 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 ### Only names spelled alike are looked at
 
-Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the cursor are looked at (`Cursor.names_like`). Each search is a few lookups (see "Each step of a search is a lookup"), so the cost grows with the number of such names.
+Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the cursor are looked at (`Cursor.named`). Each search is a few lookups (see "Each step of a search is a lookup"), so the cost grows with the number of such names.
 
 | file | names spelled alike | time |
 |---|---|---|
@@ -380,6 +380,26 @@ A name whose definition is in a `.clm` that the check did not read has that file
 
 The protocol can mark a name as read or as written. Every name is marked as text, as nothing here knows which.
 
+## Finding references
+
+### References are a highlight in every file that could have one
+
+From `sum` in `main.clm` of the session above, the references are `shape::sum` there, the `int sum(Point* p);` of `shape.clmi`, and the `sum` that `shape.clm` defines. Each name is compared as for a highlight: it has the same definition, or is the same subject where that is in a module type.
+
+The files are the open ones, with the text of the editor, and each `.clm` and `.clmi` in the folders of the workspace, with the text on disk. The editor gives the folders when it starts (`workspaceFolders`, or else `rootUri`).
+
+### Only the files that have the word are checked
+
+A file can only use `sum` if its text has `sum` in it, so the others are not checked. This is how rust-analyzer finds them too. Each file that has the word is checked once, and its names spelled `sum` are compared, so the cost is that of checking those files.
+
+### `_build` and hidden directories are left out
+
+`dune` copies each source into `_build`, so every name would be found twice. A directory whose name starts with `.` or `_` is left out, with all that is in it.
+
+### Without the declaration, the places that declare and define are left out
+
+The editor can ask for the references without the declaration (`includeDeclaration`). Then a name that `Definition` gives as the declaration or the definition of what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above.
+
 ## Counting characters
 
 The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherwise UTF-16 code units, so the two differ after a character that is not ASCII. `Text_pos` converts between them.
@@ -392,6 +412,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 - Hover for a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
+- References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
 
 ## Where to look
 
@@ -399,5 +420,5 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found and read, and `lib/lsp/dependencies.mli`, the graph of what each read.
 4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
-5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `names_like` in `cursor.mli` finds the names that a highlight compares, and `identity.mli` compares them.
+5. `lib/lsp/definition.mli`, `lib/lsp/hover.mli` and `lib/lsp/highlight.mli` make the answers. `named` in `cursor.mli` finds the names that a highlight compares, and `identity.mli` compares them. `references.mli` does that in each file that could have one.
 6. `analyse` in `lib/driver/driver.mli` does the check.
