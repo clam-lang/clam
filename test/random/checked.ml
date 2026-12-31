@@ -84,6 +84,7 @@ let compile ~root others =
       let said, outcome =
         Process.fold_lines (On_path "cc")
           (C_backend.compiler_flags
+          @ Build_plan.c_flags_of_environment ()
           @ [ "-O0"; "-o"; executable; "runtime.c" ]
           @ files)
           ~init:[]
