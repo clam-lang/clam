@@ -1,0 +1,15 @@
+(library
+ (name core_eval)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  source
+  symbol
+  integer
+  floating
+  zarith
+  operator
+  arithmetic
+  core
+  core_type))

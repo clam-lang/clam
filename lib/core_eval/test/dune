@@ -1,0 +1,21 @@
+(library
+ (name core_eval_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  fs
+  source
+  symbol
+  integer
+  floating
+  zarith
+  arithmetic
+  core
+  typed
+  lower
+  core_eval
+  front_end)
+ (preprocess
+  (pps ppx_expect)))

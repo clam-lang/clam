@@ -147,6 +147,8 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 |---|---|---|
 | The driver, which reads the files and runs the phases | [backend.md](backend.md) | [lib/driver](../../lib/driver/driver.mli) |
 | C headers that a module includes | [c_headers.md](c_headers.md) | [lib/c_headers](../../lib/c_headers/c_headers.mli) |
+| Running a `constexpr` function at compile time, on its Core | [core_eval.md](core_eval.md) | [lib/core_eval](../../lib/core_eval/core_eval.mli) |
+| The operators on numbers, which both evaluators of constants use | [core_eval.md](core_eval.md) | [lib/arithmetic](../../lib/arithmetic/arithmetic.mli) |
 | `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
 | Running other programs, such as ninja and `cc` | | [lib/process](../../lib/process/process.mli) |
 | What the names of a file stand for, as the phases noted it while they resolved them: so far the members | [semantic.md](semantic.md) | [lib/named](../../lib/named/named.mli) |

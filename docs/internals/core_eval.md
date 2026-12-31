@@ -1,0 +1,112 @@
+# Evaluating at compile time
+
+`Core_eval` runs a `constexpr` function while the compiler runs, where the program needs a constant. It takes the Core of the function, which `Lower.function_alone` makes, and does what each statement says, in order, as the program would. A check that would stop the program stops the evaluation, and `Check` reports it.
+
+```
+   int table = triangle(3);
+        |
+      Check            needs a constant here, finds a call of a `constexpr` function
+        |
+      Check            checks `triangle`, if it has not yet
+      Lower            lowers `triangle` alone
+        |
+      Core_eval        runs its Core with the argument 3
+        |
+      Check            6, as the value of `table`
+```
+
+## One call, step by step
+
+```c
+constexpr int triangle(int n) {
+    int total = 0;
+    for (int i = 1; i <= n; i++) total += i;
+    return total;
+}
+
+int table = triangle(3);
+```
+
+This is the Core of `triangle`, with what each statement leaves in memory:
+
+```
+int triangle(int n) {               n          3
+  int total;                        total      unset
+  total = 0;                        total      0
+  {
+    int i;
+    i = 1;                          i          1
+    l3: loop {                      once for each i: 1, 2, 3, 4
+      bool %5 = i <= n;
+      if (%5) {} else { break l3; }   with i = 4, out of the loop
+      total = total + i;            total      1, 3, 6
+      i = i + 1;
+    }
+  }                                 i is freed
+  return total;                     the result: 6
+}
+```
+
+Each statement is a step, and so is each turn of the loop.
+
+## It runs on Core, and not on the typed tree
+
+`Lower` has already decided what the program does: the order in which operands are evaluated, where the copies of a `defer` run, how a `switch` jumps, and which checks there are. An evaluator of the typed tree would decide all of this a second time, and the two would drift apart. On Core, a `constexpr` function does at compile time exactly what its C does when the program runs.
+
+The checks of Core are those of `Check.Constant`, which evaluates the constants that call nothing. Both take the arithmetic from [Arithmetic](../../lib/arithmetic/arithmetic.mli), so that `2147483647 + 1` is an `Overflow` in both.
+
+## Each local is a block of memory, and a pointer is a block and a path
+
+A block holds one value, which can have others in it. Its parts that were never set are `Filled Unset`, and those of `{}` are `Filled Zero`, so an array of a thousand zeros takes no room:
+
+```c
+int later() {
+    int[4] values = {};               block 2: Parts {} with the rest Zero
+    int* p = &values[1];              Pointer { block 2, [ Element 1 of 4 ] }
+    values[1] = 7;                    block 2: Parts { 1: 7 } with the rest Zero
+    return *p;                        7
+}
+```
+
+```
+   p                    block 2: values
++------------+        +---+---+---+---+
+| block 2    |------->| 0 | 7 | 0 | 0 |
+| Element 1  |        +---+---+---+---+
++------------+              ^ the path ends here
+```
+
+- A path has a step for each member and element: `Field` of a struct or a slice, `Alternative` of a union, `Payload` of an enum union, and `Element` of an array, with its length. A pointer can have the length as its index, past the last element, as `values[4..]` has.
+- `p[i]` moves the index at the end of the path. If that leaves the array, the evaluation stops, as C leaves it undefined.
+- A pointer knows the type of what it points to. A cast to a pointer of another type than that or `void` stops the evaluation.
+- A block is freed at the end of the list of statements that declares it, and a parameter when the call returns. `Lower` declares a variable where it has to live (see [lower.md](lower.md), "What a body of a `switch` declares lasts until its end"), so the end of the list is the end of its life.
+- A string literal is memory of its own, which can be read and not written. The address of an empty slice is `alignof(T)` as a pointer, which points to nothing.
+
+## What stops an evaluation
+
+| Problem | A function that has it |
+|---|---|
+| `Undefined Overflow`, and every other failed check | `return n + 1;` with `n` the largest `int` |
+| `No_case` | a `switch` on an enum value that no `case` has |
+| `Unset_value` | a read of a part that was never set |
+| `Freed` | `return *local();`, where `local` returns the address of its own variable |
+| `Reinterpreted` | `(long*)(&i)` of an `int i`, or a pointer as an integer |
+| `Inactive_member` | `n.i` of a union that holds `n.f` |
+| `Volatile` | any read or write of what is `volatile` |
+| `Writes_text` | a write to a string literal, through a cast |
+| `Not_constant` | `alignof(T)` as a number, or the order of pointers to two objects |
+
+Each is reported at the statement where it happened, in the innermost function.
+
+An evaluation also stops when it takes more steps than it may (`Too_many_steps`), so that a loop that never ends stops the compiler. And it stops where it calls a function that the caller cannot give it (`Stopped`), as one with an error.
+
+## A body cannot reach outside of the evaluation
+
+`Check` makes sure that the body of a `constexpr` function calls only `constexpr` functions, and names no variable of a module. So everything that an evaluation reads, it made itself, or it is an argument, a string literal or a constant. The evaluator raises if it meets a variable of a module or a call of C: that is a mistake of the compiler.
+
+## Where to look
+
+1. [core_eval.mli](../../lib/core_eval/core_eval.mli), for the values, the pointers and what can stop an evaluation.
+2. `stmts` and `stmt` in `core_eval.ml`, a function for the statements, with the blocks that each list declares.
+3. `locate` and `project`, which follow a place to a block and a path, and `value_in` and `with_value`, which read and write there.
+4. The tests in `lib/core_eval/test`, a program for each thing above.
