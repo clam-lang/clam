@@ -1,0 +1,9 @@
+module log = #include "log.h";
+module stdarg = #include "<stdarg.h>";
+
+type Hidden;
+
+int at(const char*? format, stdarg::va_list*? arguments);
+int kept(struct log::call*? call);
+Hidden* hide(stdarg::va_list* arguments);
+int shown(const char* format, Hidden* hidden);

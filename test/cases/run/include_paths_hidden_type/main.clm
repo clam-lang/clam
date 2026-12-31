@@ -1,0 +1,22 @@
+// `geo` is found through `-I`, and hides a type made of one that `deep/low`
+// hides, with lengths that are `constexpr` constants of three files.
+module geo = #include "<geo>";
+module c = #include "<stdio.h>";
+constexpr geo::Kind KEPT = geo::DEFAULT;
+type Holder = struct {
+    geo::Box*[geo::COUNT] boxes;
+    geo::Kind[geo::COUNT] kinds;
+    int(geo::Box*)* f;
+};
+int twice(geo::Box* b) { return geo::total(b) * 2; }
+int main() {
+    auto one = geo::made(5);
+    Holder h = { { one, one, one }, { KEPT, geo::SMALL, geo::DEFAULT }, twice };
+    c::printf(
+        c"%d %d %d\n",
+        geo::each(h.f, h.boxes[1]),
+        geo::total(h.boxes[2]),
+        (int)h.kinds[2]
+    );
+    return 0;
+}

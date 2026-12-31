@@ -1,0 +1,2 @@
+constexpr int WIDTH = (int)TOP * 2;
+type Cell = struct { int[WIDTH] wide; };

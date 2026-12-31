@@ -1,0 +1,12 @@
+module a = #include "a.h";
+module b = #include "b.h";
+module lib = #include "lib";
+module c = #include "c.h";
+
+int main() {
+    // `c.h` is used first, `b.h` only for its struct, and `d.h` comes through `lib`
+    int n = c::three() + a::one();
+    struct b::mid mid = { n };
+    auto low = lib::made(mid.value);
+    return low.n - 4;
+}

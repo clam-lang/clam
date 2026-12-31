@@ -1,0 +1,7 @@
+type Box;
+type Kind = enum { SMALL, LARGE };
+constexpr Kind DEFAULT = LARGE;
+constexpr size_t COUNT = 3;
+Box* made(int n);
+int total(Box* b);
+int each(int(Box*)* f, Box* b);

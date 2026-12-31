@@ -1,0 +1,3 @@
+module d = #include "d.h";
+
+struct d::low made(int n);
