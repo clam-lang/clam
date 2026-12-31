@@ -1,0 +1,31 @@
+import int* start();
+import int(int*)* reader();
+import int seen(int*);
+import const int*[2] both();
+import int first(const int*[]);
+
+int main() {
+  int(int*)* read;
+  int(int*)* %1 = reader();
+  read = %1;
+  const int*[2] both%2;
+  const int*[2] %3 = both();
+  both%2 = %3;
+  int before;
+  int(int*)* %6 = read;
+  int* %5 = start();
+  int %7 = %6(%5);
+  before = %7;
+  int after;
+  int* %9 = start();
+  int %10 = seen(%9);
+  after = %10;
+  int %11 = after - before;
+  int %12 = %11 - 1;
+  const int** %13 = &both%2[0];
+  const int*[] %14 = (const int*[]){.ptr = %13, .len = 2};
+  int %15 = first(%14);
+  int %16 = %12 + %15;
+  int %17 = %16 - 43;
+  return %17;
+}

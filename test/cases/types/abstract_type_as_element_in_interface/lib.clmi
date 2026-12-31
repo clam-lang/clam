@@ -1,0 +1,6 @@
+type Total;
+
+Total[] all();
+int count(Total[] totals);
+int first(Total[2]* pair);
+int(Total[])* counter();

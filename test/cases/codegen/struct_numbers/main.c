@@ -4,12 +4,12 @@
 #include "clam.h"
 static const char* clam_file = "main.clm";
 
-struct clam_main_Pair;
 struct clam_main_2_Pair;
+struct clam_main_Pair;
 struct clam_shape_2;
 struct clam_shape_Other;
-struct clam_main_Pair { int clam_0; };
 struct clam_main_2_Pair { long clam_0; };
+struct clam_main_Pair { int clam_0; };
 struct clam_shape_2 { bool clam_0; };
 struct clam_shape_Other { struct clam_shape_2 clam_0; };
 extern int clam_main_local();

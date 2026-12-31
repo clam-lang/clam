@@ -3,34 +3,61 @@ module Body_id = Symbol.Body_id
 
 type t =
   | Adt of adt
+  | Declared of adt
   | Incomplete of ty
   | Array of { element : ty; length : int }
   | Slice of slot
 
-(* The types written in a module's code. That of any other part of a value is one
-   of these or is inside one. *)
+(* A type in a module's code is [Sized] if C has to know its size there, and
+   [Named] if only a pointer to it can be made of it. That of any other part of a
+   value is one of these or is inside one. *)
+type use = Sized of ty | Named of ty
 
-let of_constant : constant -> ty list = function
-  | Null ty | Zero ty | Align_of ty -> [ ty ]
-  | Bool_value _ | Integer_value _ | Floating_value _ | Function _ | Text _ ->
-      []
+let of_constant : constant -> use list = function
+  | Null ty -> [ Named ty ]
+  | Zero ty | Align_of ty -> [ Sized ty ]
+  | Function { signature = { params; result; _ }; _ } ->
+      List.map (fun ty -> Named ty) (result :: Iarray.to_list params)
+  | Bool_value _ | Integer_value _ | Floating_value _ | Text _ -> []
 
-let of_place ({ root; projections = _ } : place) =
-  match root with Local _ -> [] | Global { slot; _ } -> [ slot.ty ]
+(* What a step goes through: the struct that has the member, or the element that
+   others are before. *)
+let of_step (from : slot) = function
+  | Deref -> Named from.ty
+  | Member _ | Tag _ | Element _ -> Sized from.ty
+  | Deref_element _ -> Sized (Core_type.pointee from.ty).ty
 
-let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
-  | Make_struct (ty, values) -> ty :: List.concat_map of_part values
-  | Make_union { value; _ } -> of_part value
-  | Make_case { payload; _ } -> of_part payload
+let of_steps from projections =
+  let _, uses =
+    List.fold ~init:(from, [ Named from.ty ])
+      (fun (from, uses) step ->
+        (Core_type.of_projection from step, of_step from step :: uses))
+      projections
+  in
+  uses
+
+let of_address ({ root; projections } : place) =
+  of_steps (Core_type.of_root root) projections
+
+(* Of a place that is read or written. *)
+let of_place place = Sized (Core_type.of_place place).ty :: of_address place
+
+let of_aggregate (of_part : _ -> use list) : _ aggregate -> use list = function
+  | Make_struct (ty, values) -> Sized ty :: List.concat_map of_part values
+  | Make_union { id; value; _ } -> Sized (Adt id) :: of_part value
+  | Make_case { id; payload; _ } -> Sized (Adt id) :: of_part payload
   | Make_array { values; _ } as array ->
-      Core_type.of_aggregate array
+      Sized (Core_type.of_aggregate array)
       :: List.concat_map of_part (Iarray.to_list values)
 
-let rec of_static : static -> ty list = function
+let rec of_static : static -> use list = function
   | Constant constant -> of_constant constant
-  | Address_of { root = Variable { slot; _ }; _ } -> [ slot.ty ]
-  | Address_of { root = Variable_at pointer; _ } -> of_static pointer
-  | Cast (ty, value) -> ty :: of_static value
+  | Address_of { root = Variable { slot; _ }; projections } ->
+      of_steps slot projections
+  | Address_of { root = Variable_at pointer; projections } ->
+      of_static pointer
+      @ of_steps (Core_type.pointee (Core_type.of_static pointer)) projections
+  | Cast (ty, value) -> Named ty :: of_static value
   | Aggregate aggregate -> of_aggregate of_static aggregate
 
 let of_operand = function
@@ -38,7 +65,7 @@ let of_operand = function
   | Load place -> of_place place
 
 let of_rvalue = function
-  | Address_of place -> of_place place
+  | Address_of place -> of_address place
   | Aggregate aggregate -> of_aggregate of_operand aggregate
   | Use e
   | Bit_not (_, e)
@@ -47,24 +74,28 @@ let of_rvalue = function
   | In_range { value = e; _ }
   | Floating_to_integer { value = e; _ } ->
       of_operand e
-  | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_operand e
+  | Cast (ty, e) | Assert_present { ty; pointer = e; _ } ->
+      Named ty :: of_operand e
   | Check_bound { value = a; limit = b; _ }
   | Arith { lhs = a; rhs = b; _ }
   | Floating_arith { lhs = a; rhs = b; _ }
   | Compare (_, a, b) ->
       of_operand a @ of_operand b
 
-let of_signature { params; result; is_variadic = _ } =
-  result :: Iarray.to_list params
+let of_local ({ slot; _ } : local) = Sized slot.ty
 
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with
-  | Declare ({ slot; _ }, value) -> slot.ty :: of_option of_rvalue value
-  | Read_volatile ({ slot; _ }, place) -> slot.ty :: of_place place
+  | Declare (local, value) -> of_local local :: of_option of_rvalue value
+  | Read_volatile (local, place) -> of_local local :: of_place place
   | Assign (place, e) -> of_place place @ of_rvalue e
   | Write_volatile (place, e) -> of_place place @ of_operand e
   | Call { result; callee; args } ->
-      of_option (fun (local : local) -> [ local.slot.ty ]) result
+      let { params; result = given; is_variadic = _ } =
+        Core_type.signature (Core_type.of_operand callee)
+      in
+      List.map (fun ty -> Sized ty) (given :: Iarray.to_list params)
+      @ of_option (fun local -> [ of_local local ]) result
       @ List.concat_map of_operand (callee :: args)
   | If { condition; then_; else_ } ->
       of_operand condition @ of_stmts then_ @ of_stmts else_
@@ -75,18 +106,21 @@ let rec of_stmt ({ kind; _ } : stmt) =
 
 and of_stmts body = List.concat_map of_stmt body
 
-and of_option : 'a. ('a -> ty list) -> 'a option -> ty list =
+and of_option : 'a. ('a -> use list) -> 'a option -> use list =
  fun f -> Option.fold ~none:[] ~some:f
 
 let of_function { params; result; body; _ } =
-  (result :: List.map (fun ({ slot; _ } : local) -> slot.ty) params)
-  @ of_stmts body
+  (Sized result :: List.map of_local params) @ of_stmts body
 
+(* A function that is called, or a variable that is read, has its types from
+   there. *)
 let of_import = function
-  | Import_variable (_, { ty; _ }) -> [ ty ]
-  | Import_function (_, signature) -> of_signature signature
+  | Import_variable (_, { ty; _ }) -> [ Named ty ]
+  | Import_function (_, { params; result; is_variadic = _ }) ->
+      List.map (fun ty -> Named ty) (result :: Iarray.to_list params)
 
-let of_variable ({ slot; value; _ } : variable) = slot.ty :: of_static value
+let of_variable ({ slot; value; _ } : variable) =
+  Sized slot.ty :: of_static value
 
 let ty_of_member = function
   | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } -> ty
@@ -98,35 +132,30 @@ let members_of { body; _ } =
   | Enum_union { tag; payloads } ->
       Integer tag :: (Iarray.to_list payloads |> List.map (fun { ty; _ } -> ty))
 
-let written { adts; imports; variables; functions; file = _; headers = _ } =
-  let members =
-    Body_id.Map.bindings adts
-    |> List.concat_map (fun (id, adt) -> (Adt id : ty) :: members_of adt)
-  in
-  members
-  @ List.concat_map of_import imports
+let uses { imports; variables; functions; adts = _; file = _; headers = _ } =
+  List.concat_map of_import imports
   @ List.concat_map of_variable variables
   @ List.concat_map of_function functions
 
-(* C needs the definition of a type before one that has it by value. What a
-   pointer or a slice points to is defined too, but anywhere.
+(* C needs the definition of a type before one that has it by value, and before
+   any code that uses its size. For what is behind a pointer it needs a name.
 
-   There are two walks. [by_value] defines a type after its parts, and does not
-   follow pointers. [all] starts one for a type that is written in the module,
-   and then for what is behind its pointers. For `int[][]`, a slice of slices:
+   So there are two walks. [define] defines a type after its parts. [name] stops
+   at the first struct, whose members nobody asks for. For a function that has a
+   variable of the type `Path`, with
+
+     type Path = struct { Line[2] lines; Path*? next; Point[]* marks; };
+
+   they go like this:
 
    {v
-   all int[][]
-     by_value int[][]       defined: clam_slice_slice_int
-     all int[]
-       by_value int[]       defined: clam_slice_int
-       all int              nothing to define
-   v}
-
-   The outer one is first, as it has only a pointer to the other in it.
-
-   The members of every struct of the module are written types too, so a pointer
-   in a struct needs no other walk. *)
+   define Path
+     define Line[2]
+       define Line          defined: Line, and then Line[2]
+     name Path              it is on the way
+     name Point[]           declared: clam_slice_struct_Point
+                            defined: Path
+   v} *)
 
 module Types = Map.Make (struct
   type t = ty
@@ -134,50 +163,100 @@ module Types = Map.Make (struct
   let compare = Stdlib.compare
 end)
 
-(* [seen] has a type from when its parts are looked at, and not only once it is
+(* [whole] has a type from when its parts are looked at, and not only once it is
    defined. Two types that only differ in a `restrict` are one here, as they are
    one struct in C. *)
-type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
+type progress = {
+  whole : unit Types.t;
+  defined : t list;  (** the last one first *)
+  named : t Types.t;
+}
 
-let in_definition_order ?(also = []) ({ adts; _ } as core) =
-  let rec by_value progress held =
+type behind_pointers = Named_only | Defined
+
+let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
+  let declared id : t =
+    match Body_id.Map.find_opt id adts with
+    | Some adt -> Declared adt
+    | None -> Incomplete (Adt id)
+  in
+  let add_name progress ty aggregate =
+    if Types.mem ty progress.named then progress
+    else { progress with named = Types.add ty aggregate progress.named }
+  in
+  let rec name progress held =
     let ty = Core_type.drop_outer_restrict held in
     match ty with
-    | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _ ->
-        progress
-    | (Adt _ | Abstract _ | Array _ | Slice _) when Types.mem ty progress.seen
+    | Integer _ | Floating _ | Bool | Void -> progress
+    | Pointer { pointee; _ } -> name progress pointee
+    | Function_pointer { params; result; is_variadic = _ } ->
+        List.fold ~init:progress name (result :: Iarray.to_list params)
+    | Adt id -> add_name progress ty (declared id)
+    | Abstract _ | Array _ | Slice _ -> add_name progress ty (Incomplete ty)
+  in
+  let rec define progress held =
+    let ty = Core_type.drop_outer_restrict held in
+    match ty with
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _ ->
+        name progress ty
+    | (Adt _ | Abstract _ | Array _ | Slice _) when Types.mem ty progress.whole
       ->
         progress
     | Adt id -> (
         match Body_id.Map.find_opt id adts with
-        | Some adt -> define progress ty (Adt adt) ~parts:(members_of adt)
-        | None -> define progress ty (Incomplete ty) ~parts:[])
-    | Abstract _ -> define progress ty (Incomplete ty) ~parts:[]
+        | Some adt -> after progress ty (Adt adt) ~parts:(members_of adt)
+        | None -> name progress ty)
+    | Abstract _ -> name progress ty
     | Array { element; length } ->
-        define progress ty (Array { element; length }) ~parts:[ element ]
+        after progress ty (Array { element; length }) ~parts:[ element ]
     | Slice _ ->
-        define progress ty (Slice (Core_type.slice_element ty)) ~parts:[]
-  and define progress ty aggregate ~parts =
-    let progress = { progress with seen = Types.add ty () progress.seen } in
-    let progress = List.fold ~init:progress by_value parts in
+        let element = Core_type.slice_element ty in
+        after progress ty (Slice element)
+          ~parts:[ Core_type.pointer_to element ]
+  and after progress ty aggregate ~parts =
+    let progress = { progress with whole = Types.add ty () progress.whole } in
+    let progress = List.fold ~init:progress define parts in
     { progress with defined = aggregate :: progress.defined }
   in
-  let rec all progress (ty : ty) =
-    let progress = by_value progress ty in
-    match ty with
-    | Integer _ | Floating _ | Bool | Void | Adt _ | Abstract _ -> progress
-    | Function_pointer signature ->
-        List.fold ~init:progress all (of_signature signature)
-    | Pointer { pointee = ty; _ }
-    | Array { element = ty; _ }
-    | Slice { element = ty; _ } ->
-        all progress ty
+  let add progress = function
+    | Sized ty -> define progress ty
+    | Named ty -> name progress ty
   in
-  let { defined; _ } =
-    written core @ also
-    |> List.fold ~init:{ seen = Types.empty; defined = [] } all
+  let only_named { whole; named; _ } =
+    Types.filter (fun ty _ -> not (Types.mem ty whole)) named |> Types.bindings
   in
-  List.rev defined
+  (* What is behind the pointers of these can lead to more. *)
+  let rec define_named progress =
+    match only_named progress with
+    | [] -> progress
+    | named ->
+        let define progress (ty, aggregate) =
+          match aggregate with
+          | Incomplete (Adt _ | Abstract _) ->
+              { progress with whole = Types.add ty () progress.whole }
+          | Adt _ | Declared _ | Incomplete _ | Array _ | Slice _ ->
+              define progress ty
+        in
+        List.fold ~init:progress define named |> define_named
+  in
+  let progress =
+    List.fold
+      ~init:{ whole = Types.empty; defined = []; named = Types.empty }
+      add uses
+  in
+  let ({ defined; _ } as progress) =
+    match behind_pointers with
+    | Named_only -> progress
+    | Defined -> define_named progress
+  in
+  List.map (fun (_, aggregate) -> aggregate) (only_named progress)
+  @ List.rev defined
+
+let in_definition_order core = walk (uses core) core ~behind_pointers:Named_only
+
+let with_what_is_behind_pointers ?(also = []) core =
+  let also = List.map (fun ty -> Sized ty) also in
+  walk (uses core @ also) core ~behind_pointers:Defined
 
 let having_member ty ({ adts; _ } : Core.t) =
   let is_the_type member =

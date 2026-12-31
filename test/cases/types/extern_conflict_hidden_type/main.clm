@@ -1,0 +1,12 @@
+module lib = #include "lib";
+
+extern long time(long* now);
+extern int same_type(long* s);
+extern int not_used(long* u);
+
+int main() {
+    long now = 0;
+    long first = lib::time(lib::start()) + lib::same_type(lib::same());
+    long second = time(&now) + same_type(&now);
+    return first == second ? 0 : not_used(&now);
+}

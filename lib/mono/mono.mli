@@ -130,6 +130,8 @@ type error = Lookup.error =
   | Not_available of Symbol.Module_id.t
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)
+  | Type_not_available of Symbol.t
+      (** The same, for this type, which the `.clmi` leaves abstract. *)
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
       circle : Symbol.Application.step list;
@@ -168,6 +170,9 @@ type monomorphised = {
       (** the abstract types of an application in any module that was read, for
           the module that it makes. One is left out if a `.clm` says what it is
           and nothing in [program] or [made] needed that file. *)
+  real_import : Core.import -> Core.import;
+      (** a declaration of the module, or of one that it includes, with what
+          each type in it is *)
 }
 
 val run :

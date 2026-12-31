@@ -1,0 +1,70 @@
+// Every kind of pointer as a parameter and as a result: `const`, `volatile` and
+// `restrict` ones, one that is assigned to in the body, and those in arrays and structs.
+module stdio = #include "<stdio.h>";
+
+type Point = struct { int x; int* where; };
+
+type Holder = struct { int(int*)* call; };
+
+void copy(int* restrict into, const int* restrict from, int n) {
+    for (int i = 0; i < n; i++) {
+        into[i] = from[i];
+    }
+}
+
+int assigned(int* p, int** pp, volatile int* v, const volatile int* cv) {
+    p = *pp;
+    int** again = &p;
+    **again = 3;
+    return *p + *v + *cv;
+}
+
+int* const_param(int* const p, const int* const q) {
+    *p = *q;
+    return p;
+}
+
+int*? maybe(int*? p) { return p; }
+
+int sum(int*[2] both, int*[] many, int*[2][2] grid) {
+    return *both[0] + *both[1] + *many[0] + *grid[1][1];
+}
+
+int*[2] pair(int* a, int* b) { return { a, b }; }
+
+Point by_value(Point p, Point* q) {
+    q.x = p.x;
+    return p;
+}
+
+int through(int(int*)* f, int* p, Holder h) { return f(p) + h.call(p); }
+
+int deref(int* p) { return *p; }
+
+int array_pointer(int[4]* a, int(int*)** fp, int n) {
+    return (*a)[n] + (*fp)(&(*a)[0]);
+}
+
+int main() {
+    int a = 1;
+    int b = 2;
+    int[4] xs = { 5, 6, 7, 8 };
+    int[4] ys = { 0, 0, 0, 0 };
+    copy(&ys[0], &xs[0], 4);
+    int* pa = &a;
+    auto r1 = assigned(&b, &pa, &a, &b);
+    auto both = pair(&a, &b);
+    int*[2][2] grid = { { &a, &b }, { &a, &b } };
+    int*[1] one = { &a };
+    auto r2 = sum(both, one, grid);
+    Point p = { 7, &a };
+    Point q = { 0, &b };
+    auto r3 = by_value(p, &q).x + q.x;
+    Holder h = { deref };
+    int(int*)* f = deref;
+    auto r4 = through(deref, &b, h) + array_pointer(&xs, &f, 2);
+    auto r5 = *const_param(&ys[0], &xs[3])
+        + (maybe(nullptr) == nullptr ? 1 : 0);
+    stdio::printf(c"%d %d %d %d %d %d\n", r1, r2, r3, r4, r5, ys[3]);
+    return 0;
+}

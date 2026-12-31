@@ -40,14 +40,14 @@ int clam_main_main()
 #include "clam.h"
 static const char* clam_file = "coll.clm";
 
-struct clam_coll_4cell_A_Cell;
-struct clam_coll_4cell_B_Cell;
 struct clam_array2_char;
 struct clam_slice_char;
-struct clam_coll_4cell_A_Cell { int clam_0; };
-struct clam_coll_4cell_B_Cell { long clam_0; };
+struct clam_coll_4cell_A_Cell;
+struct clam_coll_4cell_B_Cell;
 struct clam_array2_char { char clam_0[2]; };
 struct clam_slice_char { char* clam_0; unsigned long clam_1; };
+struct clam_coll_4cell_A_Cell { int clam_0; };
+struct clam_coll_4cell_B_Cell { long clam_0; };
 extern struct clam_array2_char clam_main_1a_0;
 extern int clam_ints_compare(int, int);
 extern struct clam_slice_char clam_main_1a_name;

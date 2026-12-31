@@ -8,16 +8,16 @@ static const char* clam_file = "main.clm";
 #include <stdlib.h>
 # 10 "" 2
 
-struct clam_main_m_T;
 struct clam_main_T;
 struct clam_main_1m_T;
-struct clam_main_1m_m_T;
 struct clam_main_1m_1g_T;
-struct clam_main_m_T { int clam_0; };
+struct clam_main_m_T;
+struct clam_main_1m_m_T;
 struct clam_main_T { long clam_0; long clam_1; };
 struct clam_main_1m_T { int clam_0; int clam_1; int clam_2; };
-struct clam_main_1m_m_T { char clam_0; };
 struct clam_main_1m_1g_T { char clam_0; };
+struct clam_main_m_T { int clam_0; };
+struct clam_main_1m_m_T { char clam_0; };
 extern int clam_m_f();
 extern int clam_m_m_f();
 extern int clam_m_1m_f();
@@ -34,7 +34,6 @@ extern int clam_main_1m_main();
 extern int clam_main_1m_1g_h();
 extern int clam_main_1m_1m_f();
 extern int clam_main_1m_1m_main();
-extern int clam_extern_abs(int) CLAM_SYMBOL("abs");
 extern int clam_main_1m_3inc_back();
 extern void clam_main_1m_3inc_say();
 extern int clam_other_back();

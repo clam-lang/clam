@@ -1,0 +1,12 @@
+// Both call themselves for ever. Clang does not say so of `f`, as it does not look at a
+// function whose end cannot be reached. It is the same for a C program.
+void f(int n) {
+    f(n + 1);
+    for (;;) {
+        n = 0;
+    }
+}
+
+void g(int n) { g(n + 1); }
+
+int main() { return 0; }

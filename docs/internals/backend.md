@@ -187,19 +187,6 @@ module a = coll::cell(int_ord);
 - A functor in a module has the names of both, as in `5small4cell`. So the types of `small::cell(int_ord)` and `big::cell(int_ord)` have different names.
 - No name depends on a line or an offset, so `main.c` stays as it is if `coll.clm` gets a new line.
 
-### A C symbol with two types has two names
-
-`lib.clmi` declares `extern long time(Time* now);` with an abstract `Time`, and `raw.clm` declares `extern long time(long* now);`. A module that includes both does not know whether they agree, so this is no error (`DESIGN.md`, "Two modules can declare one C symbol, with one type"). To C they are two types, which it does not accept for one name:
-
-```c
-extern long clam_extern_time(struct clam_lib_e8acc63b_Time*) CLAM_SYMBOL("time");
-extern long clam_extern_2_time(long*) CLAM_SYMBOL("time");
-```
-
-- Both are linked to `time`. The number counts the types in the order of the imports, and the first has none, so most programs never show it.
-- In Core both are `extern::time`. Each use has its type with it, and `Tags.extern_name` finds the name from that. `Core_check` finds the import in the same way.
-- The alternative was one declaration, and a cast of its address at each use. To call a function as one of another type is undefined behaviour in C.
-
 ### Two structs with one name have a number
 
 A function can declare a struct, so a module can have several with one name:
@@ -412,22 +399,36 @@ int clam_call_53b9e967_twice(clam_function clam_0_f, int clam_1_n)
 ```
 
 - `clam_function` is the C type of all of them. A call converts the pointer back to the type of the function. One that is called by its name needs no pointer (`called`).
-- So the C types of the parameters are needed only where a function is called. A pointer can then be to a function that takes an abstract type.
 - The tag of an array or a slice of them has the whole type in it, as `clam_array2_function1_int_int`, as Core has a type for each.
 
 ## `void` can be stored
 
 As the result of a function and behind a pointer, `void` is C's own. One that is stored, such as the payload of a case, is `struct clam_void`. It is empty, and has the size 0 in clang and GCC. What a `void*` points to is read and written as one too.
 
-## An abstract type is a struct that is never defined
-
-For `type Stack;` in `stack.clmi`, the modules that include it have only
+## A struct behind a pointer has only its name in the C
 
 ```c
-struct clam_stack_fac2a47a_Stack;
+type Inner = struct { int n; };
+type Kept = struct { int[2] xs; Inner* inner; };
+
+int first(Kept* k, Inner[]* unused) {
+    return k.xs[0];                // looks into a `Kept`, and not into an `Inner`
+}
 ```
 
-It is a `struct` there whatever the type is in its own module. C lets a function that takes or returns one by value be declared and pointed to.
+```c
+struct clam_main_fad58de7_Inner;
+struct clam_slice_struct_main_fad58de7_Inner;
+struct clam_array2_int;
+struct clam_main_fad58de7_Kept;
+struct clam_array2_int { int clam_0[2]; };
+struct clam_main_fad58de7_Kept { struct clam_array2_int clam_0; struct clam_main_fad58de7_Inner* clam_1; };
+```
+
+- A struct is defined if the code needs its size or a member: for a local, a parameter or a result of a function that is defined or called, a place that is read or written, or a member of another such struct. Everything else is only declared. [Aggregates](../../lib/aggregates/aggregates.mli) finds out which is which.
+- So the C stays as it is when a struct changes that the module only passes on, and `cc` does not run. That is most of all for the structs behind abstract types, which the module can't look into.
+- If one that is needed was left out by mistake, the C would not compile.
+- [Core_layout](../../lib/core_layout/core_layout.mli) looks at all of them, as a type that is too large is an error also behind a pointer.
 
 A union that a C header only declares is a `struct` here too, as Core does not say which it is.
 

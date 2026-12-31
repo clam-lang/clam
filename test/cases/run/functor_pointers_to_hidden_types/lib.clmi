@@ -1,0 +1,9 @@
+module sigs = #include "sigs";
+
+type Total;
+
+module make(e : sigs::Any) : sigs::Store<Key = e::Key>;
+
+int(Total*)*? handler;
+Total* start();
+int handle();

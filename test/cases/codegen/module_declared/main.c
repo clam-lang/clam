@@ -5,7 +5,6 @@
 static const char* clam_file = "main.clm";
 
 struct clam_shape_Point;
-struct clam_shape_Point { int clam_0; int clam_1; };
 extern int clam_shape_count;
 extern int clam_shape_sum(struct clam_shape_Point*);
 extern int* clam_main_where;

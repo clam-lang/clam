@@ -1,0 +1,35 @@
+type Total = int[2];
+
+module make(e : sigs::Any) {
+    type Slot = int;
+    type Key = e::Key;
+    int kept = 0;
+
+    int* fill(Key* key) {
+        kept = e::num(key);
+        return &kept;
+    }
+
+    int read(int* slot) { return *slot; }
+
+    int(Slot*)* reader() { return read; }
+
+    Ops ops() { return { read, fill }; }
+
+    int each(int*[2] slots, int(int*)* visit) {
+        return visit(slots[0]) + visit(slots[1]);
+    }
+}
+
+int[2] total = { 40, 2 };
+
+int(Total*)*? handler = nullptr;
+
+Total* start() { return &total; }
+
+int handle() {
+    if (handler == nullptr) {
+        return -1;
+    }
+    return handler!(&total);
+}

@@ -1,0 +1,4 @@
+warning: function always calls itself
+    ┌─ endless_loop_after_call.clm:10:6
+ 10 │  void g(int n) { g(n + 1); }
+    │       ^ never returns

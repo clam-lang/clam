@@ -1,0 +1,16 @@
+module type Any {
+    type Key;
+    int num(Key* key);
+}
+
+module type Store {
+    type Slot;
+    type Key;
+    type Ops = struct { int(Slot*)* read; Slot*(Key*)* fill; };
+
+    Slot* fill(Key* key);
+    int read(Slot* slot);
+    int(Slot*)* reader();
+    Ops ops();
+    int each(Slot*[2] slots, int(Slot*)* visit);
+}

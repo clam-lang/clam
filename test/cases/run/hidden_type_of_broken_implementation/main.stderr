@@ -1,0 +1,5 @@
+error: cannot find `Missing` in this scope
+    ┌─ lib.clm:1:23
+  1 │  type Total = struct { Missing* m; };
+    │                        ^^^^^^^ not found in this scope
+exit status 2

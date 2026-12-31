@@ -1,0 +1,6 @@
+module lib = #include "lib";
+
+int main() {
+    lib::total();
+    return 0;
+}

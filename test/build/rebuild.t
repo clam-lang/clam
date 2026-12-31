@@ -179,10 +179,10 @@ A build of a file can go on from another directory:
   $ echo 'module m = #include "lib/m"; int main() { return 1 - m::f(); }' > project/main.clm
   $ (cd two/deep && clam run "$project/main.clm" --build-dir "$project/out")
 
-A file that has only a pointer to an abstract type does not need to know what it
-is, also if the interface declares a functor or a module. So neither `user` nor
-`main` is compiled again when the function in the functor changes, nor when the
-struct has another member:
+The C of a file has the real type behind an abstract one, so `clamc` runs again for
+`user` and `main` when `lib.clm` changes. They have only pointers to `Total`, so
+their C has only the name of the struct. `cc` does not run for them, neither when
+a function changes nor when the struct has another member:
 
   $ mkdir hidden && cd hidden
   $ cat > lib.clmi <<EOF
@@ -219,14 +219,50 @@ struct has another member:
   $ build >/dev/null
   $ sed 's/return 1;/return 2;/' lib.clm > new && mv new lib.clm
   $ build
-  [1/3] clamc lib.clm
+  [1/7] clamc main.clm
+  [2/6] clamc lib.clm
+  [3/5] clamc user.clm
   $ sed 's/{ int n; }/{ int n; int more; }/; s/{ 5 }/{ 5, 0 }/' lib.clm > new && mv new lib.clm
+  $ build
+  [1/7] clamc main.clm
+  [2/6] clamc lib.clm
+  [3/6] clamc user.clm
+  [4/5] cc target/main/lib-831a67ba.c
+  [5/5] link target/main/main
+  $ ./target/main/main
+  $ clamc user.clm -o user.c && grep -c 'Total;' user.c && grep -c 'Total {' user.c
+  1
+  0
+  [1]
+  $ sed 's/type Total = .*/type Total = int;/; s/{ 5, 0 }/5/; s/total.n/*total/' lib.clm > new && mv new lib.clm
+  $ build
+  [1/7] clamc main.clm
+  [2/7] clamc lib.clm
+  [3/7] clamc user.clm
+  [4/7] cc target/main/main-3c4f3b90.c
+  [5/7] cc target/main/lib-831a67ba.c
+  [6/7] cc target/main/user-d1075bab.c
+  [7/7] link target/main/main
+  $ ./target/main/main
+  $ mv lib.clm away && clamc user.clm -o user.c
+  error: cannot find `lib.clm`
+      = in user.clm
+      = note: `lib.clmi` declares the type `Total`, and only `lib.clm` says what it is
+  [2]
+  $ mv away lib.clm
+
+A file that uses nothing with such a type does not read `lib.clm`:
+
+  $ cat > other.clm <<EOF
+  > module lib = #include "lib";
+  > type Handle = lib::Total*;
+  > int one() { return 1; }
+  > EOF
+  $ echo 'module other = #include "other"; int main() { return other::one() - 1; }' > main.clm
+  $ build >/dev/null
+  $ echo 'int more() { return 1; }' >> lib.clm
   $ build
   [1/3] clamc lib.clm
   [2/3] cc target/main/lib-831a67ba.c
   [3/3] link target/main/main
-  $ ./target/main/main
-  $ mv lib.clm away && clamc user.clm -o user.c && grep -c 'Total {' user.c
-  0
-  [1]
   $ cd ..

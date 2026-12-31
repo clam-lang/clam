@@ -7,16 +7,25 @@ type names = {
   definition : Symbol.t -> Symbol.t;
 }
 
+(* A C symbol is here once for each type that it is declared with. More than one
+   is an error, which the driver reports. *)
 let once imports =
-  let add (declared, imports) import =
+  let add ((symbols, c), imports) import =
     match Core_type.imported import with
-    | Native symbol when Symbol.Set.mem symbol declared -> (declared, imports)
-    | Native symbol -> (Symbol.Set.add symbol declared, import :: imports)
-    | C_symbol _ -> (declared, import :: imports)
+    | Native symbol when Symbol.Set.mem symbol symbols -> ((symbols, c), imports)
+    | Native symbol -> ((Symbol.Set.add symbol symbols, c), import :: imports)
+    | C_symbol name ->
+        let others = String.Map.find_opt name c |> Option.value ~default:[] in
+        if List.exists (( = ) import) others then ((symbols, c), imports)
+        else
+          ( (symbols, String.Map.add name (import :: others) c),
+            import :: imports )
     | Header_function _ | Header_variable _ | Header_macro _ ->
-        (declared, imports)
+        ((symbols, c), imports)
   in
-  let _, imports = List.fold ~init:(Symbol.Set.empty, []) add imports in
+  let _, imports =
+    List.fold ~init:((Symbol.Set.empty, String.Map.empty), []) add imports
+  in
   List.rev imports
 
 let header { global; _ } import =

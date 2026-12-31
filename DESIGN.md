@@ -3300,6 +3300,55 @@ A module cannot include itself, as in OCaml. It has all of its names already.
 
 The alternative was that every circle of includes is an error. Then `Point` would have to move to a third file.
 
+#### The C has the type behind an abstract one
+
+`lib.clmi` hides what `Total` is, and `main` can pass a pointer to one on:
+
+```c
+// lib.clmi
+type Total;                                // hidden from whoever includes `lib`
+Total* start();
+int next(Total* t);
+```
+```c
+// lib.clm
+type Total = int;                          // what it is
+Total kept = 1;
+
+Total* start() {
+    return &kept;
+}
+
+int next(Total* t) {
+    return ++*t;
+}
+```
+```c
+// main.clm
+module lib = #include "lib";
+
+int main() {
+    int(lib::Total*)* call = &lib::next;   // for `main`, a `Total` is only a name
+    return call(lib::start()) - 2;         // an `int(int*)` is called as one
+}
+```
+
+`main` is checked against `lib.clmi` alone. No message says that a `Total` is an `int`, and `main` can't use it as one. Only then does the compiler read the declarations of `lib.clm`, to write the C. There `next` takes an `int*` in every file:
+
+```c
+extern int clam_lib_e8acc63b_next(int*);   // the C of `main`; that of `lib` has the same type
+```
+
+- The reason is that C has no other way to call a function. A function is called with the type that it is defined with, or the call is undefined behaviour (C23 6.5.3.3). The same goes for a variable: all files must declare it with one type (6.2.7).
+- The cost is that `main` can't be turned into C without `lib.clm`. If the file is not there, that is an error. It can still be checked without what is in the functions of `lib.clm`.
+- `clamc` compiles `main` again when `lib.clm` changes. If the C comes out the same, as when a hidden struct gets a member, `cc` does not run.
+- A file that uses no function, variable or struct with such a type does not read `lib.clm`.
+
+Not taken:
+
+- A struct for each abstract type that is never defined, `struct Total*`. That is what a C programmer writes by hand, and there `lib.c` includes the header and uses the struct too. In Clam a `Total` can be an `int`, and then the two files differ.
+- `void*` for every pointer in the type of a function, which each function converts back. All Clam files then agree. But C calls a callback with its own type, as an `int(int*)`, and that is not the type of a function that takes a `void*`.
+
 #### Two modules can declare one C symbol, with one type
 
 C has one `abs` for the whole program. So a module that sees two `extern` declarations of it must find one type in them:
@@ -3334,17 +3383,17 @@ error: `abs` is declared `extern` with different types
 - If `c.clm` includes `b` and `c.clmi` does not, `main` can include `a` and `c` with no error. Nothing that is compiled by itself sees both then.
 - Two structs of two modules are two types, also with the same members. An `extern` function that takes one has to be declared in one module, or with a struct that both include.
 
-A type that is abstract to the module can be any type, so a difference in one is no error:
+A type that is abstract to the module can be any type, so a difference in one is no error by itself:
 
 ```c
 // lib.clmi
 type Time;
 Time* start();
-extern long time(Time* now);
+extern long time(Time* now);               // `main` can't tell whether a `Time` is a `long`
 ```
 ```c
 // lib.clm
-type Time = long;
+type Time = long;                          // it is, so the two are the same
 Time kept = 0;
 
 Time* start() {
@@ -3366,7 +3415,17 @@ int main() {
 }
 ```
 
-`main` can't know that `Time` is a `long`. An error would tell it something about `lib` that `lib.clmi` hides. If `lib.clm` includes `raw`, it does know, and has the error if `Time` is an `int`.
+`main` can't know that `Time` is a `long`. If `lib.clm` includes `raw`, it does know, and has the error if `Time` is an `int`.
+
+If `main` uses both, as here, the compiler finds out what `Time` is when it writes the C. With `type Time = int;` in `lib.clm` the program has no meaning in C, so it is an error. The types in it are those that `main` can see:
+
+```
+error: `time` is declared `extern` with different types
+  2 │  module raw = #include "raw";
+    │               ^^^^^^^^^^^^^^ `raw` declares it as `long(long*)`
+    = note: `lib` declares it as `long(Time*)`
+    = note: they differ also where the abstract types are known
+```
 
 The alternative was to report only a use of both. Then a wrong declaration would stay hidden until some module uses the other one, and the error would be in that module.
 

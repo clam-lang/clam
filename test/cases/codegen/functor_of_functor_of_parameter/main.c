@@ -14,7 +14,6 @@ static const char* clam_file_2 = "counts.clm";
 static const char* clam_file = "main.clm";
 
 struct clam_counts_4also_A_Pair;
-struct clam_counts_4also_A_Pair { int* clam_0; long* clam_1; };
 extern int clam_main_4used_count();
 extern int clam_main_4used_4both_count(struct clam_counts_4also_A_Pair*);
 extern int clam_main_4used_6by_int_calls;

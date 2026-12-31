@@ -1,0 +1,12 @@
+// The array is at an address that no pointer to an array can have, so it is copied.
+module c = #include "held.h";
+
+int sum(int*?[2] both) { return *both[0]! + *both[1]!; }
+
+int main() {
+    int a = 1;
+    int b = 2;
+    struct c::held held = { 'a', { &a, &b } };
+    struct c::held* at = &held;
+    return sum(held.both) + sum(at.both) - 6;
+}

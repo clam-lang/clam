@@ -8,7 +8,6 @@ import int f();
 import int m::m_f#1();
 import int m::m::f#3();
 import int extern::abs(int);
-import int extern::abs(int);
 import int back();
 
 int main::m_f#0() {

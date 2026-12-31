@@ -12,6 +12,7 @@ type error = Lookup.error =
   | Defined_as_itself of { module_ : named_module; through : named_module list }
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
   | Not_available of Symbol.Module_id.t
+  | Type_not_available of Symbol.t
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
       circle : Symbol.Application.step list;
@@ -60,6 +61,7 @@ type monomorphised = {
   program : Core.t;
   made : made list;
   known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
+  real_import : Core.import -> Core.import;
 }
 
 type waiting = {
@@ -149,10 +151,8 @@ let rec make_all lookup ~body_of ~nothing made = function
       make_all lookup ~body_of ~nothing made (inside @ waiting)
 
 (* The names of [own] are followed first, so that a module which is defined as
-   itself is an error also if nothing uses it. This is done again if a module that
-   was read on the way says what an earlier type is. Each time at least one more was
-   read, so it ends. *)
-let rec monomorphise program ~own ~body_of ~applications lookup =
+   itself is an error also if nothing uses it. *)
+let monomorphise program ~own ~body_of ~applications lookup =
   Lookup.check_functors_end lookup own;
   Lookup.follow_all_of lookup own;
   let monomorphic = core lookup program in
@@ -167,17 +167,15 @@ let rec monomorphise program ~own ~body_of ~applications lookup =
         })
     |> make_all lookup ~body_of ~nothing:(together program.file []) []
   in
-  if Lookup.is_out_of_date lookup then
-    Lookup.again lookup |> monomorphise program ~own ~body_of ~applications
-  else
-    {
-      program = monomorphic;
-      made;
-      known_abstract_types =
-        (fun instance_id ->
-          Lookup.application lookup instance_id
-          |> Option.fold ~none:[] ~some:(Instance.known_abstract_types lookup));
-    }
+  {
+    program = monomorphic;
+    made;
+    known_abstract_types =
+      (fun instance_id ->
+        Lookup.application lookup instance_id
+        |> Option.fold ~none:[] ~some:(Instance.known_abstract_types lookup));
+    real_import = Core_map.import (Lookup.mapper lookup);
+  }
 
 let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
     program =

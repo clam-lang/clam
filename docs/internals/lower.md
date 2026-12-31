@@ -899,7 +899,7 @@ int f(int(stack::Stack)* unused) {
 }
 ```
 
-the Core is
+`Lower` makes this Core, in which `Mono` then puts what a `Stack` is ([mono.md](mono.md)):
 
 ```
 import stack::Stack* make();

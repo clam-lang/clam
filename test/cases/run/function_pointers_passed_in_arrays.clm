@@ -1,0 +1,69 @@
+// Arrays and slices of function pointers, of pointers and of arrays of these, by value.
+module stdio = #include "<stdio.h>";
+
+type Point = struct { int x; int* where; };
+
+int one(int* p) { return *p; }
+
+int two(int* p) { return *p * 2; }
+
+int calls(int(int*)*[2] table, int* p) { return table[0](p) + table[1](p); }
+
+int(int*)*[2] table_of() { return { one, two }; }
+
+int slices(
+    int(int*)*[] many,
+    const int*[] views,
+    int*[1][1] nested,
+    int*?[2] maybe
+) {
+    int a = 4;
+    return many[0](&a)
+        + *views[0]
+        + *nested[0][0]
+        + (maybe[0] == nullptr ? 100 : 0);
+}
+
+int points(Point[] ps, Point[2] two_points, Point*[2] pointers, int**[2] deep) {
+    return ps[0].x + two_points[1].x + pointers[0].x + **deep[1];
+}
+
+const int*[2] views_of(const int* a, const int* b) { return { a, b }; }
+
+int*[] same(int*[] slice) {
+    slice[0] = slice[1];
+    return slice;
+}
+
+int main() {
+    int a = 1;
+    int b = 2;
+    int* pa = &a;
+    int* pb = &b;
+    auto table = table_of();
+    auto r1 = calls(table, &b);
+    int(int*)*[1] many = { two };
+    const int*[1] views = { &a };
+    int*[1] inner = { &b };
+    int*[1][1] nested = { inner };
+    int*?[2] maybe = { nullptr, &a };
+    auto r2 = slices(many, views, nested, maybe);
+    Point p = { 10, &a };
+    Point q = { 20, &b };
+    Point[2] ps = { p, q };
+    Point*[2] pointers = { &q, &p };
+    int**[2] deep = { &pa, &pb };
+    auto r3 = points(ps, ps, pointers, deep);
+    auto vs = views_of(&a, &b);
+    int*[2] sw = { &a, &b };
+    auto again = same(sw);
+    stdio::printf(
+        c"%d %d %d %d %d\n",
+        r1,
+        r2,
+        r3,
+        *vs[0] + *vs[1],
+        *again[0] + *sw[0]
+    );
+    return 0;
+}

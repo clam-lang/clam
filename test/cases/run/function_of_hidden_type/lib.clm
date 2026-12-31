@@ -1,0 +1,15 @@
+type Total = int;
+
+int total = 42;
+
+int read(int* n) { return *n; }
+
+Total* start() { return &total; }
+
+int(Total*)* reader() { return read; }
+
+int seen(Total* total) { return ++*total; }
+
+const Total*[2] both() { return { &total, &total }; }
+
+int first(const Total*[] totals) { return *totals[0]; }

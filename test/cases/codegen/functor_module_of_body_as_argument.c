@@ -6,7 +6,6 @@
 static const char* clam_file = "functor_module_of_body_as_argument.clm";
 
 struct clam_functor_module_of_body_as_argument_6sorted_A_Set;
-struct clam_functor_module_of_body_as_argument_6sorted_A_Set { int clam_0; };
 extern bool clam_functor_module_of_body_as_argument_both(struct clam_functor_module_of_body_as_argument_6sorted_A_Set*, int*);
 extern int clam_functor_module_of_body_as_argument_4ints_compare(int*, int*);
 extern bool clam_functor_module_of_body_as_argument_1a_4keys_is_first(struct clam_functor_module_of_body_as_argument_6sorted_A_Set*, int*);

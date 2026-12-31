@@ -71,7 +71,7 @@ type declared = {
   types : Interface.t;  (** its own and those of the modules that it reaches *)
   applications : Interface.application list;  (** those in the file *)
   includes : Module_id.t list;
-  externs : Externs.seen;
+  externs : Externs.sources;
   diagnostics : Source.Diagnostic.t list;
 }
 
@@ -477,6 +477,7 @@ type resolved = {
   uses : Resolve.t;
   types : Interface.t;  (** its own and those of the modules that it reaches *)
   applications : Interface.application list;
+  externs : Externs.sources;
   diagnostics : Source.Diagnostic.t list;
 }
 
@@ -531,7 +532,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
     types;
     applications;
     includes = module_ids includes;
-    externs = Externs.seen sources;
+    externs = sources;
     diagnostics = name_diagnostics @ type_diagnostics @ extern_diagnostics;
   }
 
@@ -564,7 +565,7 @@ let resolve_module st path =
          ~file:
            (file_of parsed names ~declared_names
               (Lazy.from_val member_declarations))
-         ~includes ~types:own ~externs
+         ~includes ~types:own ~externs:(Externs.seen externs)
         : interface);
   {
     parsed;
@@ -574,6 +575,7 @@ let resolve_module st path =
     uses;
     types;
     applications;
+    externs;
     diagnostics = diagnostics @ use_diagnostics;
   }
 
@@ -939,6 +941,21 @@ let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
           ]
   in
   let inside id path = String.concat "::" (Module_id.name id :: path) in
+  let cannot_find_implementation id ~declares =
+    let name = Module_id.name id in
+    add_diagnostics st parsed
+      [
+        Source.Diagnostic.file_error
+          ~notes:
+            [
+              Note
+                (Format.asprintf
+                   "`%s.clmi` declares %s, and only `%s.clm` says what it is"
+                   name declares name);
+            ]
+          (Format.asprintf "cannot find `%s.clm`" name);
+      ]
+  in
   function
   | Defined_as_itself { module_ = { module_id; path } as module_; through } ->
       let circle = module_ :: through in
@@ -963,22 +980,13 @@ let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
            in
            Modules.Applied_in_own_body.through_others circle ~applied_by at);
         ]
-  | Not_available _ when has_errors st -> ()
+  | (Not_available _ | Type_not_available _) when has_errors st -> ()
   | Not_available id ->
-      let name = Module_id.name id in
-      add_diagnostics st parsed
-        [
-          Source.Diagnostic.file_error
-            ~notes:
-              [
-                Note
-                  (Format.asprintf
-                     "`%s.clmi` declares a module or a functor by its module \
-                      type, and only `%s.clm` says what it is"
-                     name name);
-              ]
-            (Format.asprintf "cannot find `%s.clm`" name);
-        ]
+      cannot_find_implementation id
+        ~declares:"a module or a functor by its module type"
+  | Type_not_available symbol ->
+      cannot_find_implementation (Symbol.module_id symbol)
+        ~declares:(Format.asprintf "the type `%s`" (Symbol.name symbol))
 
 (* A module with functors that are applied, checked as far as they need it. *)
 type with_functors = {
@@ -1204,6 +1212,41 @@ let check_sizes_of_program st parsed ~known_abstract_types program =
             Size_errors.used_by_file ?in_struct Core_text.pp_qualified_ty ty)
         |> add_diagnostics st parsed
 
+(* The names of the C symbols in [imports] that have more than one type there. *)
+let with_two_types imports =
+  let add found import =
+    match Core_type.imported import with
+    | C_symbol name ->
+        String.Map.update name
+          (fun others -> Some (import :: Option.value others ~default:[]))
+          found
+    | Native _ | Header_function _ | Header_variable _ | Header_macro _ -> found
+  in
+  List.fold ~init:String.Map.empty add imports
+  |> String.Map.filter (fun _ imports ->
+      match List.sort_uniq Stdlib.compare imports with
+      | [] | [ _ ] -> false
+      | _ :: _ :: _ -> true)
+  |> String.Map.bindings
+  |> List.map (fun (name, _) -> name)
+
+(* `Externs.check` lets two declarations differ in an abstract type. What that is
+   is known now. *)
+let check_externs st ({ parsed; types; externs; _ } : resolved)
+    ({ program; made; real_import; _ } : Mono.monomorphised) =
+  let real symbol =
+    Symbol.Map.find symbol types.values
+    |> Lower.declaration symbol |> real_import
+  in
+  program.imports
+  @ List.concat_map
+      (fun ({ instance = { code; _ }; _ } : Mono.made) -> code.imports)
+      made
+  |> with_two_types
+  |> Externs.check_used ~known:types externs ~differ:(fun a b ->
+      real a <> real b)
+  |> add_diagnostics st parsed
+
 type generated = {
   checked : checked;
   program : Core.t;
@@ -1253,7 +1296,8 @@ let generate st path =
     | Error error ->
         not_monomorphised st checked.module_ error;
         None
-    | Ok { program; made; known_abstract_types } ->
+    | Ok ({ program; made; known_abstract_types; _ } as monomorphised) ->
+        check_externs st checked.module_ monomorphised;
         let checked_as_written core =
           checked_core st Module core |> with_headers_for_c st
         in

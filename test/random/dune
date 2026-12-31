@@ -23,6 +23,7 @@
   c_backend
   build_plan
   c_headers
+  c_agreement
   clam_lsp
   semantic
   linol)

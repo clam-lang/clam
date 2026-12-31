@@ -268,12 +268,11 @@ A member that is added to `Kept` changes the C of whoever uses it:
   $ sed 's/{ int n; }/{ long more; int n; }/' coll.clm > new && mv new coll.clm
   $ build
   [1/9] clamc main.clm
-  [2/9] clamc coll.clm
-  [3/8] clamc other.clm
-  [4/7] cc target/main/main-3c4f3b90.c
-  [5/7] cc target/main/main-3c4f3b90.functors.c
-  [6/7] cc target/main/other-f4be0e34.functors.c
-  [7/7] link target/main/main
+  [2/8] clamc coll.clm
+  [3/7] clamc other.clm
+  [4/6] cc target/main/main-3c4f3b90.functors.c
+  [5/6] cc target/main/other-f4be0e34.functors.c
+  [6/6] link target/main/main
   $ ./target/main/main
 
 A declaration that is added to the interface makes each user read it again, and
