@@ -6,11 +6,19 @@
 type open_file = { uri : Linol.Lsp.Types.DocumentUri.t; text : string }
 (** A file as the editor has it, saved or not. *)
 
+(** The files that a check read: its own, the [.clmi] and [.clm] files of the
+    modules that it includes, and the C headers. *)
+type files_read =
+  | Only of Path.Set.t  (** by their canonical paths *)
+  | Any  (** of a check that failed, as what it read is not known *)
+
 type t = {
   uri : Linol.Lsp.Types.DocumentUri.t;
   positions : Text_pos.t;
       (** converts the places in its text to those of the editor *)
   analysis : (Driver.analysis, Driver.failure) result;
+  files_read : files_read;
+      (** a change to one of them can change [analysis], and no other can *)
   open_files : open_file list;  (** when it was checked *)
   header_cache : C_headers.Cache.t;
       (** of the server, for the files that are checked for this one later *)
@@ -28,6 +36,15 @@ val analyse :
 
     This does not raise when the compiler has a mistake in it: the exception is
     logged and becomes the failure of this file, so that the server goes on. *)
+
+val canonical_path : Linol.Lsp.Types.DocumentUri.t -> Path.t
+(** [canonical_path uri] is the path of the file at [uri], without symbolic
+    links if the file exists, as in {!files_read}. *)
+
+val read_from_editor : Linol.Lsp.Types.DocumentUri.t -> bool
+(** [read_from_editor uri] is whether a check reads the file at [uri] from the
+    editor when it is open there, as it does a [.clm] or a [.clmi]. A C header
+    is always read from disk. *)
 
 val implementation : t -> Driver.file -> Driver.analysis option
 (** [implementation doc interface] is what a check finds in the [.clm] beside

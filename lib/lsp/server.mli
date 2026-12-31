@@ -22,15 +22,14 @@
     exit                             -->
     v}
 
-    A change in one open file can break any other that includes it, so all of
-    them are checked. The same happens when a [.clm], a [.clmi] or a [.h]
-    changes on disk, if the editor can say so.
+    A change in one file can break any open file that read it, so those are
+    checked again. The same happens when a [.clm], a [.clmi] or a [.h] changes
+    on disk, if the editor can say so.
 
     Messages are read while a check runs. Changes that come meanwhile are
     checked together after it, and a request about a file waits until that file
-    is checked since the request came. A request about a file that has changed
-    since it was sent gets the error [ContentModified], and the editor asks
-    again. *)
+    is up to date with them. A request about a file that has changed since it
+    was sent gets the error [ContentModified], and the editor asks again. *)
 
 val run : input:Unix.file_descr -> output:Unix.file_descr -> unit
 (** [run ~input ~output] serves one editor, which writes to [input] and reads

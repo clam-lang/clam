@@ -29,30 +29,19 @@ let rec frames channel =
   | None -> []
   | Some json -> json :: frames channel
 
-let in_directory f =
-  let directory = Unix.realpath (Filename.temp_dir "clam-lsp" "") in
-  let rec remove path =
-    if (Unix.lstat path).st_kind = S_DIR then (
-      Sys.readdir path
-      |> Array.iter (fun name -> remove (Filename.concat path name));
-      Sys.rmdir path)
-    else Sys.remove path
-  in
-  Fun.protect ~finally:(fun () -> remove directory) @@ fun () -> f directory
+let in_directory f = Fs.with_temporary_directory ~prefix:"clam-lsp" f
 
 let replies directory messages =
-  let input = Filename.concat directory "input" in
-  let output = Filename.concat directory "output" in
+  let input = Path.(directory / "input") in
+  let output = Path.(directory / "output") in
   let initialize = request 0 "initialize" [ ("capabilities", `Assoc []) ] in
-  Out_channel.with_open_bin input (fun channel ->
-      initialize :: messages
-      |> List.iter (fun m -> output_string channel (frame m)));
-  In_channel.with_open_bin input (fun ic ->
-      Out_channel.with_open_bin output (fun oc ->
+  initialize :: messages |> List.map frame |> String.concat "" |> Fs.write input;
+  In_channel.with_open_bin (Path.to_string input) (fun ic ->
+      Out_channel.with_open_bin (Path.to_string output) (fun oc ->
           Clam_lsp.Server.run
             ~input:(Unix.descr_of_in_channel ic)
             ~output:(Unix.descr_of_out_channel oc)));
-  In_channel.with_open_bin output frames
+  In_channel.with_open_bin (Path.to_string output) frames
 
 (* Where a client is, by the [n]th place a text is in a file. *)
 type place = { file : string; text : string; nth : int }
@@ -69,7 +58,10 @@ let offset_of source { text; nth; _ } =
   in
   find 0 nth
 
-let uri directory name = `String ("file://" ^ Filename.concat directory name)
+let path_in directory name = Path.join directory (Path.of_string name)
+
+let uri directory name =
+  `String ("file://" ^ Path.to_string (path_in directory name))
 
 let position directory files place =
   let _, source =
@@ -105,7 +97,10 @@ let did_change directory (name, text) =
       ("contentChanges", `List [ `Assoc [ ("text", `String text) ] ]);
     ]
 
-let base json = Filename.basename (Get.to_string json)
+let base json =
+  match Path.file_name (Path.of_string (Get.to_string json)) with
+  | Some name -> name
+  | None -> failwith "a URI with no file name"
 
 let show_range json =
   let point name =
@@ -116,16 +111,19 @@ let show_range json =
   in
   point "start" ^ "-" ^ point "end"
 
-let show_diagnostic json =
+(* With the paths in the message from the directory, which differs each
+   time. *)
+let show_diagnostic directory json =
   Format.printf "  %s %s@."
     (show_range (Get.member "range" json))
     (Get.to_string (Get.member "message" json)
+    |> String.replace_all ~sub:(Path.to_string directory ^ "/") ~by:""
     |> String.split_on_char '\n' |> String.concat " | ")
 
 (* The diagnostics that the server published last for each file, by the name
    of the file. How many it publishes before those, and in which order, depends
    on how fast it checks. *)
-let show_latest_published replies =
+let show_latest_published directory replies =
   let add latest reply =
     match Get.member "method" reply with
     | `String "textDocument/publishDiagnostics" ->
@@ -136,11 +134,13 @@ let show_latest_published replies =
   List.fold_left add String.Map.empty replies
   |> String.Map.iter (fun name params ->
       Format.printf "%s:@." name;
-      List.iter show_diagnostic (Get.to_list (Get.member "diagnostics" params)))
+      List.iter
+        (show_diagnostic directory)
+        (Get.to_list (Get.member "diagnostics" params)))
 
 (* With the path that the URI has after the directory's. *)
 let show_location directory json =
-  let start = Format.asprintf "file://%s/" directory in
+  let start = Format.asprintf "file://%a/" Path.pp directory in
   Format.asprintf "%s:%s"
     (Get.to_string (Get.member "uri" json)
     |> String.replace_all ~sub:start ~by:"")
@@ -160,16 +160,16 @@ let show_result directory = function
 let diagnostics ?(changes = []) files =
   in_directory @@ fun directory ->
   List.map (did_open directory) files @ List.map (did_change directory) changes
-  |> replies directory |> show_latest_published
+  |> replies directory
+  |> show_latest_published directory
 
 let save directory (name, text) =
-  let path = Filename.concat directory name in
-  let parent = Filename.dirname path in
-  if not (Sys.file_exists parent) then Sys.mkdir parent 0o777;
-  Out_channel.with_open_bin path (fun channel -> output_string channel text)
+  let path = path_in directory name in
+  Option.iter Fs.make_directory (Path.parent path);
+  Fs.write path text
 
 let link directory (name, target) =
-  Unix.symlink target (Filename.concat directory name)
+  Fs.symlink ~target:(Path.of_string target) (path_in directory name)
 
 (* Open files and print the reply to a request at each place. Those that are
    [saved] are only on disk. [links] are symbolic links, with their targets. *)
@@ -204,13 +204,18 @@ let watching_files =
   let supported = `Assoc [ ("dynamicRegistration", `Bool true) ] in
   `Assoc [ ("workspace", `Assoc [ ("didChangeWatchedFiles", supported) ]) ]
 
+(* As the protocol numbers them. *)
+type disk_change = Created | Changed | Deleted
+
 type session = {
-  directory : string;
+  directory : Path.t;
   send : Json.t -> unit;
   received : String.Set.t -> Json.t list;
       (** what the server has sent since the last time, once it has checked the
           files of the set *)
   mutable open_files : String.Set.t;
+  mutable on_disk : disk_change String.Map.t;
+      (** what happened to each file since the last [changed_on_disk] *)
 }
 
 module Ids = Set.Make (Int)
@@ -258,8 +263,8 @@ let session ?(capabilities = `Assoc []) f =
   let request_and_wait method_ params =
     until_replies (Ids.singleton (request method_ params))
   in
-  (* A request about an open file is answered once the server has checked it
-     since the request came, so the replies to one about each open file come
+  (* A request about an open file is answered once the file is up to date with
+     the changes before it, so the replies to one about each open file come
      after the diagnostics of the changes before them. One about a file that
      is not open is answered at once, after what the server sent as it read
      the messages before it. *)
@@ -284,7 +289,14 @@ let session ?(capabilities = `Assoc []) f =
     (fun () ->
       ignore (request_and_wait "initialize" [ ("capabilities", capabilities) ]);
       send (notification "initialized" []);
-      f { directory; send; received; open_files = String.Set.empty })
+      f
+        {
+          directory;
+          send;
+          received;
+          open_files = String.Set.empty;
+          on_disk = String.Map.empty;
+        })
 
 let show_watched reply =
   match Get.member "method" reply with
@@ -296,21 +308,48 @@ let show_watched reply =
             (Json.to_string (Get.member "registerOptions" registration)))
   | _ -> ()
 
-let show_received { received; open_files; _ } =
-  received open_files |> show_latest_published
+let show_received { directory; received; open_files; _ } =
+  received open_files |> show_latest_published directory
 
 let open_file session ((name, _) as file) =
   session.open_files <- String.Set.add name session.open_files;
   session.send (did_open session.directory file)
 
-let save_file { directory; _ } file = save directory file
+let note_on_disk session name change =
+  session.on_disk <- String.Map.add name change session.on_disk
 
-let remove_file { directory; _ } name =
-  Sys.remove (Filename.concat directory name)
+let change_file session file = session.send (did_change session.directory file)
 
-(* Say that files have changed on disk. *)
-let changed_on_disk { directory; send; _ } names =
-  let change name = `Assoc [ ("uri", uri directory name); ("type", `Int 2) ] in
-  send
+let save_file session ((name, _) as file) =
+  let change : disk_change =
+    match String.Map.find_opt name session.on_disk with
+    | Some Created -> Created
+    | Some (Changed | Deleted) | None ->
+        if Fs.exists (path_in session.directory name) then Changed else Created
+  in
+  save session.directory file;
+  note_on_disk session name change
+
+let remove_file session name =
+  Fs.remove (path_in session.directory name);
+  note_on_disk session name Deleted
+
+(* Say that files have changed on disk, as what [save_file] and [remove_file]
+   did to them, or as changed. *)
+let changed_on_disk session names =
+  let number : disk_change -> int = function
+    | Created -> 1
+    | Changed -> 2
+    | Deleted -> 3
+  in
+  let change name =
+    let happened =
+      String.Map.find_opt name session.on_disk |> Option.value ~default:Changed
+    in
+    session.on_disk <- String.Map.remove name session.on_disk;
+    `Assoc
+      [ ("uri", uri session.directory name); ("type", `Int (number happened)) ]
+  in
+  session.send
     (notification "workspace/didChangeWatchedFiles"
        [ ("changes", `List (List.map change names)) ])

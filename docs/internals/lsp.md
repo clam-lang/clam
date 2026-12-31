@@ -7,14 +7,15 @@ It serves one editor over standard input and output, in the Language Server Prot
 ```
 editor                         clam-lsp: the main domain      the domain of the checks
 -----------------------------  -----------------------------  ------------------------
-a file is opened or changed -> the files are stale
-                               a sweep checks each open  -->  Driver.analyse
-                               file, the edited one first
+a file is opened or changed -> the files that read it are
+                               out of date
+                               a sweep checks each one,  -->  Driver.analyse
+                               the edited one first
                             <- the diagnostics of each   <--
-                               keep what each check found
-hover, or go to, at a place -> wait until the sweep has
-                               caught up with the changes
-                               before it
+                               keep what each check found,
+                               and the files that it read
+hover, or go to, at a place -> wait until that file is
+                               up to date
                                what is the name there?   -->  Cursor
                             <- its type, or its place    <--  Hover, Definition
 ```
@@ -62,13 +63,40 @@ Asking for an implementation gives the same as asking for the definition.
 
 ## Checking
 
-### A change checks every open file again
+### A change checks again the open files that read it
 
-Any open file can include the one that changed. Nothing of the Clam is kept from the check before. The file that was edited last is checked first, and its diagnostics are sent before the others are checked.
+The server keeps a graph of which open file read which files in its last check (`Dependencies`). A change to a file makes these out of date: the file itself, and each open file whose check read it. The next sweep checks only those. Nothing of the Clam is kept from the check before.
+
+```c
+// shape.clmi, open
+type Point = struct { int x; int y; };
+
+// main.clm, open
+module shape = #include "shape";
+
+int f(shape::Point p) {
+    return p.x;
+}
+
+// notes.clm, open
+int count = 0;
+```
+
+```
+main.clm  ──> main.clm, shape.clmi
+notes.clm ──> notes.clm
+shape.clmi ─> shape.clmi
+```
+
+A change to `notes.clm` checks only `notes.clm`. A change to `shape.clmi` checks `shape.clmi` and `main.clm`. A check reads the interfaces that an interface includes too, so the edges already go to every file that can matter. Nothing has to follow them further.
+
+Some changes can make an include find another file, or a file where there was none. The graph has no edge for a file that an include looked for and did not find. So opening or closing a file in the editor, and creating or deleting one on disk, make every open file out of date. A check that failed makes its file read every file, as what it read is not known.
+
+The file that was edited last is checked first, and its diagnostics are sent before the others are checked.
 
 ### Changes that come during a check are checked together
 
-A change only makes the files stale and starts a new revision. A fiber checks them in sweeps (`Background`): a sweep checks each open file, one after the other. A sweep that a newer change overtakes stops after the file it is checking, and sends nothing more. The next sweep checks the newest text:
+A change only makes the files stale and starts a new revision. A fiber checks them in sweeps (`Background`): a sweep checks each open file that is out of date, one after the other. A sweep that a newer change overtakes stops after the file it is checking, and sends nothing more. The next sweep checks the newest text:
 
 ```
 messages   open a.clm    change a.clm   change a.clm     hover a.clm
@@ -82,7 +110,7 @@ The checks run on a domain of their own, so that the editor's messages are read 
 
 ### A request waits only for its own file
 
-A request about a file waits until a sweep that started after the request came has checked that file (`answer` in `server.ml`). Changes to other files don't hold it up. A file that a request waits for is checked first in each sweep (`Check_order`), so the wait is at most the file being checked plus this one.
+A request about a file waits until that file is up to date: no change since its last check is to a file that it read (`answer` in `server.ml`). Changes to other files don't hold it up. A file that a request waits for is checked first in each sweep (`Check_order`), so the wait is at most the file being checked plus this one.
 
 In a file of 22,000 lines, typed in every 50 ms, each sweep is overtaken while it checks that file. A hover on a small file, asked during the typing, was answered only after the typing stopped: about 2.8 s later in that test. Now it's answered in about 0.3 s.
 
@@ -102,10 +130,10 @@ The server keeps one `C_headers.Cache` for as long as it runs, and gives it to e
 
 ### A change on disk counts too, if the editor says so
 
-The files are also checked again when a `.clm`, `.clmi` or `.h` changes on disk, unless it is open. The server asks the editor to watch for these (`watch_files` in `server.ml`).
+The files that read a `.clm`, `.clmi` or `.h` are also checked again when it changes on disk. A module that is open is the exception, as the editor has its text. A C header is read from disk even when it is open, so saving one counts. The server asks the editor to watch for these (`watch_files` in `server.ml`).
 
 - The editor decides which directories it watches. That is usually the workspace.
-- An editor that cannot watch files says nothing. Then a change on disk is seen at the next change in the editor.
+- An editor that cannot watch files says nothing. Then a change on disk is seen when a file that read it is checked again, as after an edit to that file.
 
 ### A file need not be saved
 
@@ -289,9 +317,9 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 
 ## Where to look
 
-1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` makes the files stale, `check` is a sweep, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a sweep.
+1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` and `changed_on_disk` decide which files are out of date, `check` is a sweep, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a sweep.
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
-3. `lib/lsp/document.mli`: an open file with what its check found.
+3. `lib/lsp/document.mli`: an open file with what its check found and read, and `lib/lsp/dependencies.mli`, the graph of what each read.
 4. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
 5. `lib/lsp/definition.mli` and `lib/lsp/hover.mli` make the answers.
 6. `analyse` in `lib/driver/driver.mli` does the check.

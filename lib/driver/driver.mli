@@ -164,6 +164,9 @@ type analysis = {
   functions : Typed.fn list;  (** those of the root, checked *)
   header_places : C_headers.places Symbol.Map.t;
       (** where the names of the C headers it includes are *)
+  headers_read : Path.t list;
+      (** the C headers that it includes, and those that they include, each by
+          the path that clang found it at *)
 }
 (** What an editor asks about a file: where a name is declared, and what type it
     has. It is there also when the file has errors, as a file that is being
