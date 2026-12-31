@@ -866,7 +866,7 @@ module-type-path:
 
 `#include "name"`, where `name` has no extension, is a *module-expression* that denotes the module in another file.
 
-- `"name"` is looked up relative to the directory of the including file, and may start with `./`. `"<name>"` is looked up through the include paths of the build configuration.
+- `"name"` is looked up relative to the directory of the including file, and may start with `./`. `"<name>"` is looked up in each `-I` directory of the build configuration, in order, and then in the directory of the standard library. The first file found is taken. `"name"` is looked up only beside the including file.
 - The module is seen through `name.clmi` if that file exists, and otherwise through `name.clm`.
 - A name ending in `.clm` or `.clmi` is an error. A name with any other extension is a C header (section 9).
 - A module is identified by the file it resolves to. Every include of that file denotes the same module, with the same types, and the module is compiled once.
@@ -1082,6 +1082,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 
 - The headers are preprocessed and parsed as C23, together and in the order given, as one translation unit.
 - Include paths and macro definitions come from the build configuration and are the same for every import in a program.
+- A header in angle brackets is looked up in the `-I` directories of section 6, and then in the directories of the C compiler, as in C. A header in quotes is looked up beside the including file first, as in C.
 - The module contains every declaration the translation unit contains, including those from headers that the named headers include.
 - All imports share one set of C entities. A tag is identified by its name, a function or object by its name, and a type with no tag by the place of its declaration. `stdio::size_t` and `stdlib::size_t` are the same type.
 - If two imports give one tag definitions that are not compatible under C23 6.2.7, it is an error. So it is if they give one function or object types that are not compatible.

@@ -3162,7 +3162,7 @@ int main() { return tcp::connect(80) - 80; }
 ```
 
 - The name resolves to `tcp.clmi` if it exists, otherwise `tcp.clm`. Writing either extension is an error. A name with an extension, such as `"<stdio.h>"`, is a C header.
-- The search is C's: a plain name is looked up relative to the including file, and may start with `./`; a name in angle brackets, `"<std/io>"`, through the paths in the build configuration.
+- The search is C's: a plain name is looked up relative to the including file, and may start with `./`; a name in angle brackets, `"<std/io>"`, in the `-I` directories and then in the standard library. See "Where a name in angle brackets is found".
 - A module is identified by its resolved file. Including it from several places gives the same module, with the same types, and it is compiled once.
 - There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.clm` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
 - Module paths are written with `::`. `.` is only for members and method calls, so a local variable never hides a module. Module names are lower case.
@@ -3899,6 +3899,52 @@ The checks are for signed overflow, division by zero, everything C leaves undefi
 A check that constants make certain to fail, as in `x / 0`, is an error at compile time. As many mistakes as can be found then should be. Code that a constant condition leaves out is not looked at, so that a program can choose by `sizeof`.
 
 A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C. Floating arithmetic follows IEEE 754, as in C's Annex F, and has no checks. `a * b + c` is never fused into one operation, which C allows, so that it gives the same result in every mode.
+
+## Standard library
+
+The standard library is a set of Clam modules in a directory `std` that is installed with the compiler. A program includes one as `#include "<std/NAME>"`, as it would any other module.
+
+It is a layer over libc. Its functions take slices and optionals, and call the C library underneath. C headers stay available beside it, so a program reaches what the library does not cover with `#include "<stdio.h>"`, as it does now.
+
+- A library of its own, which makes system calls on each target as Zig's does, was not taken. Every platform with a C compiler has a libc, and Clam reaches it already. Writing the calls again for each target is a great deal of work for nothing that a C programmer would miss.
+- A thin set of wrappers, which gives libc's functions again with slices in their parameters, was not taken either. It adds too little over including the header.
+
+### Where a name in angle brackets is found
+
+`"<name>"` is looked for as C's `<name>` is. The `-I` directories come first, in the order given, and then a directory that depends on the kind of file. The first file that is found is taken.
+
+| Include | After the `-I` directories |
+|---|---|
+| `"<geo.h>"`, a C header | the directories of the C compiler, which `cc -E -v` lists |
+| `"<shapes>"`, a module | the `std` directory of the compiler |
+
+```
+/opt/geo/geo.h
+/opt/geo/shapes.clm
+src/main.clm
+```
+```c
+// /opt/geo/geo.h
+int geo_area(int w, int h);
+```
+```c
+// /opt/geo/shapes.clm
+int square(int side) { return side * side; }
+```
+```c
+// src/main.clm, compiled with `-I /opt/geo`
+module geo = #include "<geo.h>";       // `/opt/geo/geo.h`
+module shapes = #include "<shapes>";   // `/opt/geo/shapes.clm`
+
+int main() {
+    return geo::geo_area(2, 3) - shapes::square(2) - 2;
+}
+```
+
+- C headers and modules share one list of `-I` directories. The extension says which kind of file a name is, so a header never hides a module, nor a module a header. A library that has both `.h` files and modules needs one flag.
+- A `-I` directory comes before `std`, so it can hide a module of the standard library, as in C it can hide a system header.
+- A name in quotes is looked for only beside the including file. In C, `"shapes.h"` is looked for in the `<>` directories when it is not there. Clam does not do that, so that `#include "shapes"` in `src/main.clm` is an error when `src/shapes.clm` is missing, and does not take `/opt/geo/shapes.clm` instead.
+- The alternative was a flag of its own for modules. A program that uses both would then need two flags, which say the same thing.
 
 ## Compile time
 
