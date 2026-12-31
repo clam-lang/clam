@@ -195,7 +195,7 @@ let of_functor (file : Driver.file)
   @ List.concat_map (of_body file)
       (Modules.bodies_of_functor functor_ file.names)
 
-let in_files files =
+let all_in_files files =
   let in_file (file : Driver.file) =
     let decls = File.decls file.tree in
     List.concat_map (of_body file) (Modules.bodies_of_file decls file.names)
@@ -214,16 +214,6 @@ let other_counterpart declared other symbol =
   match Modules.counterpart (Modules.pair_with declared other) symbol with
   | Some found when not (Symbol.equal found symbol) -> Some found
   | Some _ | None -> None
-
-let in_base symbol { module_; origin; _ } =
-  match origin with
-  | From base -> other_counterpart module_ base symbol
-  | Second_name_of_argument _ | In_braces -> None
-
-let rec declared_as instances symbol =
-  match List.find_map (in_base symbol) instances with
-  | Some declared -> declared_as instances declared
-  | None -> symbol
 
 (* [pairs], with the parameters and the results of the functors in them. The step
    from a declared one to the other leads into another functor:
@@ -275,90 +265,6 @@ let functor_counterpart functor_ pair =
       then Some other.functor_
       else None)
 
-let first_in_code counterpart instances =
-  instances
-  |> List.find_map (fun { module_; code; _ } ->
-      Option.and_then
-        (fun code ->
-          Modules.pair_with module_ code
-          |> steps_inside
-          |> first_counterpart counterpart)
-        code)
-
-let first_in_base step_to instances =
-  instances
-  |> List.find_map (fun ({ bindings; _ } as instance : t) ->
-      step_to instance
-      |> Option.map (fun found -> { found; bindings; bindings_around = [] }))
-
-let made_from instances symbol =
-  match first_in_code (symbol_counterpart symbol) instances with
-  | Some _ as defined -> defined
-  | None -> first_in_base (in_base symbol) instances
-
-let module_made_from instances module_ =
-  let in_base { name; module_ = made; origin; _ } =
-    match (name, origin) with
-    | None, (From base | Second_name_of_argument base)
-      when is_same_instance made module_ ->
-        Some base
-    | (Some _ | None), (From _ | Second_name_of_argument _ | In_braces) -> None
-  in
-  match first_in_code (module_counterpart module_) instances with
-  | Some _ as defined -> defined
-  | None -> first_in_base in_base instances
-
-let functor_copied_from instances functor_ =
-  let in_base { functors; _ } =
-    functors
-    |> List.find_map (fun ({ declared; other; _ } : Modules.paired_functor) ->
-        if
-          Symbol.Application.equal_functors other.functor_ functor_
-          && not (Symbol.Application.equal_functors declared.functor_ functor_)
-        then Some declared.functor_
-        else None)
-  in
-  first_in_base in_base instances
-
-let functor_in_body instances (functor_ : Symbol.Application.functor_) =
-  let is_made_by application (other : Symbol.Application.functor_) =
-    match other.written_in with
-    | Application made_by -> Symbol.Application.equal made_by application
-    | File_top | Body_of _ -> false
-  in
-  let in_base application ({ functors; _ } : t) =
-    functors
-    |> List.find_map (fun ({ declared; other; _ } : Modules.paired_functor) ->
-        if
-          Symbol.Application.equal_functors other.functor_ functor_
-          && Symbol.Application.equal_functors declared.functor_ functor_
-          && is_made_by application other.functor_
-          && not (is_made_by application declared.functor_)
-        then Some declared.functor_
-        else None)
-  in
-  match functor_.written_in with
-  | Application application -> first_in_base (in_base application) instances
-  | File_top | Body_of _ -> None
-
-let rec functor_declared_as instances functor_ =
-  match functor_copied_from instances functor_ with
-  | Some { found; _ } -> functor_declared_as instances found
-  | None -> functor_
-
-let functor_in_code instances functor_ =
-  first_in_code (functor_counterpart functor_) instances
-
-let rec place_of instances module_ =
-  match
-    List.find_opt (fun made -> is_same_instance made.module_ module_) instances
-  with
-  | Some { file; name = Some name; _ } -> Some (file, name)
-  | Some { name = None; origin = From base | Second_name_of_argument base; _ }
-    ->
-      place_of instances base
-  | Some { name = None; origin = In_braces; _ } | None -> None
-
 (* The modules that the interface of [file] declares by a module type, and what
    the functors in it make, each with the one that [file] defines it as, and those
    inside them. *)
@@ -385,15 +291,6 @@ let defined_for_interface (file : Driver.file) =
   List.concat_map of_module decls
   @ List.concat_map of_functor (Modules.written_functors decls file.names)
 
-let definition_of file symbol =
-  defined_for_interface file |> first_counterpart (symbol_counterpart symbol)
-
-let module_definition_of file module_ =
-  defined_for_interface file |> first_counterpart (module_counterpart module_)
-
-let functor_definition_of file functor_ =
-  defined_for_interface file |> first_counterpart (functor_counterpart functor_)
-
 let steps_to_given { parameter; given } =
   Modules.pair_with parameter given |> steps_inside
 
@@ -405,3 +302,295 @@ let module_given_for binding module_ =
 
 let functor_given_for binding functor_ =
   steps_to_given binding |> first_counterpart (functor_counterpart functor_)
+
+(* {1 Indexes}
+
+   A search asks for one step at a time, and a highlight asks for many. So what
+   the steps can lead to is put in maps once, in the order in which a search would
+   find it, and the first of each key is kept. *)
+
+let first_of_symbol key value map =
+  if Symbol.Map.mem key map then map else Symbol.Map.add key value map
+
+let first_of_instance key value map =
+  if Symbol.Instance_id.Map.mem key map then map
+  else Symbol.Instance_id.Map.add key value map
+
+let first_of_functor key value map =
+  if Symbol.Application.Functor_map.mem key map then map
+  else Symbol.Application.Functor_map.add key value map
+
+(* What [Modules.counterpart pairs] gives, for each symbol that it gives
+   something for. *)
+let counterparts pairs =
+  let of_pair found ({ declared; other; _ } : Modules.paired) =
+    let add found ({ symbol; _ } : Modules.entity) =
+      let name = Symbol.name symbol in
+      match (Modules.find name declared, Modules.find name other) with
+      | Some (Known own), Some (Known counterpart)
+        when Symbol.equal own.symbol symbol ->
+          first_of_symbol symbol counterpart.symbol found
+      | (Some (Known _ | Unknown | Not_implemented _) | None), _ -> found
+    in
+    List.fold_left add found (Modules.entities declared)
+  in
+  List.fold_left of_pair Symbol.Map.empty pairs
+
+type steps = {
+  symbols : Symbol.t step Symbol.Map.t;
+  modules : Modules.t step Symbol.Instance_id.Map.t;
+  functors : Symbol.Application.functor_ step Symbol.Application.Functor_map.t;
+}
+
+(* Where [first_counterpart] finds each symbol, module and functor in [steps]. *)
+let index_steps steps =
+  let add index
+      ({ found = ({ declared; other; _ } : Modules.paired); _ } as step) =
+    let symbols =
+      Symbol.Map.fold
+        (fun symbol found symbols ->
+          if Symbol.equal found symbol then symbols
+          else first_of_symbol symbol { step with found } symbols)
+        (counterparts (Modules.pair_with declared other))
+        index.symbols
+    in
+    let modules =
+      match Modules.instance_id declared with
+      | Some id when not (is_same_instance other declared) ->
+          first_of_instance id { step with found = other } index.modules
+      | Some _ | None -> index.modules
+    in
+    let functors =
+      List.fold_left
+        (fun functors ({ declared; other; _ } : Modules.paired_functor) ->
+          if Symbol.Application.equal_functors declared.functor_ other.functor_
+          then functors
+          else
+            first_of_functor declared.functor_
+              { step with found = other.functor_ }
+              functors)
+        index.functors
+        (Modules.paired_functors step.found)
+    in
+    { symbols; modules; functors }
+  in
+  List.fold_left add
+    {
+      symbols = Symbol.Map.empty;
+      modules = Symbol.Instance_id.Map.empty;
+      functors = Symbol.Application.Functor_map.empty;
+    }
+    steps
+
+let in_base ~found ~bindings = { found; bindings; bindings_around = [] }
+
+type index = {
+  in_code : steps Lazy.t;
+  symbols_in_base : Symbol.t step Symbol.Map.t Lazy.t;
+  modules_in_base : Modules.t step Symbol.Instance_id.Map.t Lazy.t;
+  named : t Symbol.Instance_id.Map.t Lazy.t;
+  functors_copied :
+    Symbol.Application.functor_ step Symbol.Application.Functor_map.t Lazy.t;
+  functors_in_body :
+    Symbol.Application.functor_ step Symbol.Application.Map.t
+    Symbol.Application.Functor_map.t
+    Lazy.t;
+  module_types_in_base : Modules.t String.Map.t Modules.Module_type_map.t Lazy.t;
+}
+
+let steps_in_code instances =
+  instances
+  |> List.concat_map (fun { module_; code; _ } ->
+      Option.fold code ~none:[] ~some:(fun code ->
+          Modules.pair_with module_ code |> steps_inside))
+
+let symbols_in_base instances =
+  List.fold_left
+    (fun index { module_; origin; bindings; _ } ->
+      match origin with
+      | From base ->
+          Symbol.Map.fold
+            (fun symbol found index ->
+              if Symbol.equal found symbol then index
+              else first_of_symbol symbol (in_base ~found ~bindings) index)
+            (counterparts (Modules.pair_with module_ base))
+            index
+      | Second_name_of_argument _ | In_braces -> index)
+    Symbol.Map.empty instances
+
+let modules_in_base instances =
+  List.fold_left
+    (fun index { name; module_; origin; bindings; _ } ->
+      match (name, origin, Modules.instance_id module_) with
+      | None, (From base | Second_name_of_argument base), Some id ->
+          first_of_instance id (in_base ~found:base ~bindings) index
+      | (Some _ | None), (From _ | Second_name_of_argument _ | In_braces), _ ->
+          index)
+    Symbol.Instance_id.Map.empty instances
+
+let named instances =
+  List.fold_left
+    (fun index instance ->
+      match Modules.instance_id instance.module_ with
+      | Some id -> first_of_instance id instance index
+      | None -> index)
+    Symbol.Instance_id.Map.empty instances
+
+let functors_copied instances =
+  List.fold_left
+    (fun index { functors; bindings; _ } ->
+      List.fold_left
+        (fun index ({ declared; other; _ } : Modules.paired_functor) ->
+          if Symbol.Application.equal_functors declared.functor_ other.functor_
+          then index
+          else
+            first_of_functor other.functor_
+              (in_base ~found:declared.functor_ ~bindings)
+              index)
+        index functors)
+    Symbol.Application.Functor_map.empty instances
+
+(* The application that makes the module that [functor_] is in, if one does. *)
+let made_by (functor_ : Symbol.Application.functor_) =
+  match functor_.written_in with
+  | Application application -> Some application
+  | File_top | Body_of _ -> None
+
+(* By the functor, and then by the application that makes the module that it is
+   in, as [functor_in_body] asks. *)
+let functors_in_body instances =
+  let add bindings index ({ declared; other; _ } : Modules.paired_functor) =
+    match made_by other.functor_ with
+    | Some application
+      when Symbol.Application.equal_functors declared.functor_ other.functor_
+           && not
+                (Option.exists
+                   (Symbol.Application.equal application)
+                   (made_by declared.functor_)) ->
+        let of_functor =
+          Symbol.Application.Functor_map.find_opt other.functor_ index
+          |> Option.value ~default:Symbol.Application.Map.empty
+        in
+        if Symbol.Application.Map.mem application of_functor then index
+        else
+          Symbol.Application.Functor_map.add other.functor_
+            (Symbol.Application.Map.add application
+               (in_base ~found:declared.functor_ ~bindings)
+               of_functor)
+            index
+    | Some _ | None -> index
+  in
+  List.fold_left
+    (fun index { functors; bindings; _ } ->
+      List.fold_left (add bindings) index functors)
+    Symbol.Application.Functor_map.empty instances
+
+(* By a module type of an instance and its name there, the one of that name in
+   what the instance is made from, if that is another. *)
+let module_types_in_base instances =
+  let add base index (name, made) =
+    let of_made =
+      Modules.Module_type_map.find_opt made index
+      |> Option.value ~default:String.Map.empty
+    in
+    match Modules.find_module_type name base with
+    | Some (Known of_base)
+      when (not (Modules.equal_module_types of_base made))
+           && not (String.Map.mem name of_made) ->
+        Modules.Module_type_map.add made
+          (String.Map.add name of_base of_made)
+          index
+    | Some (Known _ | Unknown | Not_implemented _) | None -> index
+  in
+  List.fold_left
+    (fun index { module_; origin; _ } ->
+      match origin with
+      | From base ->
+          List.fold_left (add base) index (Modules.known_module_types module_)
+      | Second_name_of_argument _ | In_braces -> index)
+    Modules.Module_type_map.empty instances
+
+let index_of instances =
+  {
+    in_code = lazy (index_steps (steps_in_code instances));
+    symbols_in_base = lazy (symbols_in_base instances);
+    modules_in_base = lazy (modules_in_base instances);
+    named = lazy (named instances);
+    functors_copied = lazy (functors_copied instances);
+    functors_in_body = lazy (functors_in_body instances);
+    module_types_in_base = lazy (module_types_in_base instances);
+  }
+
+let in_files files = index_of (all_in_files files)
+
+let rec declared_as index symbol =
+  match Symbol.Map.find_opt symbol (Lazy.force index.symbols_in_base) with
+  | Some { found; _ } -> declared_as index found
+  | None -> symbol
+
+let made_from index symbol =
+  match Symbol.Map.find_opt symbol (Lazy.force index.in_code).symbols with
+  | Some _ as defined -> defined
+  | None -> Symbol.Map.find_opt symbol (Lazy.force index.symbols_in_base)
+
+let module_made_from index module_ =
+  Modules.instance_id module_
+  |> Option.and_then (fun id ->
+      match
+        Symbol.Instance_id.Map.find_opt id (Lazy.force index.in_code).modules
+      with
+      | Some _ as defined -> defined
+      | None ->
+          Symbol.Instance_id.Map.find_opt id (Lazy.force index.modules_in_base))
+
+let functor_copied_from index functor_ =
+  Symbol.Application.Functor_map.find_opt functor_
+    (Lazy.force index.functors_copied)
+
+let functor_in_body index functor_ =
+  made_by functor_
+  |> Option.and_then (fun application ->
+      Symbol.Application.Functor_map.find_opt functor_
+        (Lazy.force index.functors_in_body)
+      |> Option.and_then (Symbol.Application.Map.find_opt application))
+
+let rec functor_declared_as index functor_ =
+  match functor_copied_from index functor_ with
+  | Some { found; _ } -> functor_declared_as index found
+  | None -> functor_
+
+let functor_in_code index functor_ =
+  Symbol.Application.Functor_map.find_opt functor_
+    (Lazy.force index.in_code).functors
+
+let rec place_of index module_ =
+  match
+    Modules.instance_id module_
+    |> Option.and_then (fun id ->
+        Symbol.Instance_id.Map.find_opt id (Lazy.force index.named))
+  with
+  | Some { file; name = Some name; _ } -> Some (file, name)
+  | Some { name = None; origin = From base | Second_name_of_argument base; _ }
+    ->
+      place_of index base
+  | Some { name = None; origin = In_braces; _ } | None -> None
+
+let module_type_in_base index ~name declares =
+  Modules.Module_type_map.find_opt declares
+    (Lazy.force index.module_types_in_base)
+  |> Option.and_then (String.Map.find_opt name)
+
+type beside = steps Lazy.t
+
+let beside_interface file = lazy (index_steps (defined_for_interface file))
+
+let definition_of beside symbol =
+  Symbol.Map.find_opt symbol (Lazy.force beside).symbols
+
+let module_definition_of beside module_ =
+  Modules.instance_id module_
+  |> Option.and_then (fun id ->
+      Symbol.Instance_id.Map.find_opt id (Lazy.force beside).modules)
+
+let functor_definition_of beside functor_ =
+  Symbol.Application.Functor_map.find_opt functor_ (Lazy.force beside).functors

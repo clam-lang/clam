@@ -298,6 +298,14 @@ module counter {
 
 For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes, and for a functor in the module type of `counter`. It remembers where it has been, as two files with a mistake can define a module as each other.
 
+### Each step of a search is a lookup
+
+A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and a highlight makes one search for each name it compares. So a request makes a `Definition.context`. For each check that a search goes through, it finds once what the files declare and what each instance leads to, in maps (`Instances.index`, `Module_types.index`). It also checks each `.clm` only once.
+
+Each map keeps the first entry of each key, in the order in which the search went through the list before. So what a search finds does not change.
+
+What is given for a parameter is the exception. It is paired with the parameter at each step that needs it, which costs as much as the module type of the parameter.
+
 ### A C name goes to its header
 
 The check gives the places of what the C headers declare (`header_places`). A module of C headers goes to each header that it names (`Modules.header_files`).

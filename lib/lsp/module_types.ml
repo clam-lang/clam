@@ -46,24 +46,29 @@ let in_file ({ names; tree; _ } as file : Driver.file) =
   List.concat_map of_body (Modules.bodies_of_file decls names)
   @ List.concat_map of_functor (Modules.written_functors decls names)
 
-let written_as files instances ~name declares =
-  let all = List.concat_map in_file files in
+type index = {
+  written : t Modules.Module_type_map.t;
+  instances : Instances.index;
+}
+
+let index files instances =
+  let add written ({ declares; _ } as module_type) =
+    if Modules.Module_type_map.mem declares written then written
+    else Modules.Module_type_map.add declares module_type written
+  in
+  {
+    written =
+      List.concat_map in_file files
+      |> List.fold_left add Modules.Module_type_map.empty;
+    instances;
+  }
+
+let written_as { written; instances } ~name declares =
   let rec find declares =
-    let is_it other = Modules.equal_module_types declares other.declares in
-    match List.find_opt is_it all with
+    match Modules.Module_type_map.find_opt declares written with
     | Some _ as found -> found
     | None ->
-        let in_base ({ module_; origin; _ } : Instances.t) =
-          match (known name module_, origin) with
-          | Some made, From base when Modules.equal_module_types declares made
-            ->
-              known name base
-              |> Option.and_then (fun of_base ->
-                  if Modules.equal_module_types of_base declares then None
-                  else Some of_base)
-          | (Some _ | None), (From _ | Second_name_of_argument _ | In_braces) ->
-              None
-        in
-        List.find_map in_base instances |> Option.and_then find
+        Instances.module_type_in_base instances ~name declares
+        |> Option.and_then find
   in
   find declares

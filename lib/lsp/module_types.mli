@@ -22,9 +22,15 @@ val in_file : Driver.file -> t list
     `S<N = T>`, and that has a name there. It can be in a module, a functor or
     another module type. *)
 
-val written_as :
-  Driver.file list -> Instances.t list -> name:string -> Modules.t -> t option
-(** [written_as files instances ~name declares] is the module type that
-    [declares] is, which a path that ends in [name] has found. One that is in an
-    instance is not written there, as the `Step` of `one` above. It is found in
-    what that is made from. *)
+type index
+(** The module types that some files write, by what they declare. *)
+
+val index : Driver.file list -> Instances.index -> index
+(** [index files instances] is the module types that [files] write, with
+    [instances], the modules that they make. *)
+
+val written_as : index -> name:string -> Modules.t -> t option
+(** [written_as index ~name declares] is the module type that [declares] is,
+    which a path that ends in [name] has found. One that is in an instance is
+    not written there, as the `Step` of `one` above. It is found in what that is
+    made from. *)
