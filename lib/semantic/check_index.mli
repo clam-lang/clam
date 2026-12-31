@@ -51,3 +51,9 @@ val beside_interface : t -> Instances.beside
 val in_module_type : t -> Driver.file -> Source.Offset.t -> bool
 (** [in_module_type t file offset] is whether [offset] is in the braces of a
     module type in [file], as {!Module_type_bodies.holds} says. *)
+
+val local_type : t -> Symbol.t -> Ty.t option
+(** [local_type t symbol] is the type of [symbol], a parameter or a variable
+    that the root of the check declares in a function, as {!Locals.types} gives
+    it. The types of all of them are found once, the first time that one is
+    asked for. *)

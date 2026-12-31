@@ -5,8 +5,13 @@
      clam-scip --output out.scip src
 
    The paths in the index are from the directory. It skips the directories whose
-   names start with `.` or `_`, as the language server does. It exits with 0,
-   and with 1 if it cannot write the index. *)
+   names start with `.` or `_`, as the language server does. It names on
+   standard error each file that could not be checked, which has a document
+   with no names, and each that is a symbolic link to a file outside the
+   directory, which has none.
+
+   It exits with 0, with 1 if it cannot write the index, and with 124 if the
+   arguments are wrong, as Cmdliner does. *)
 
 open Cmdliner
 
@@ -16,9 +21,21 @@ let write ~root ~output =
       ~header_cache:(C_headers.Cache.create ())
       ~folders:[ root ] ~analysed:[] []
   in
-  match
-    Fs.write output (Scip_index.encode (Scip_index.index ~root workspace))
-  with
+  let { index; outside_root; not_checked } : Scip_index.outcome =
+    Scip_index.index ~root workspace
+  in
+  List.iter
+    (fun (path, failure) ->
+      Format.eprintf "clam-scip: %a could not be checked: %s@." Path.pp path
+        failure)
+    not_checked;
+  List.iter
+    (fun path ->
+      Format.eprintf
+        "clam-scip: %a is left out, as it is a link to a file outside %a@."
+        Path.pp path Path.pp root)
+    outside_root;
+  match Fs.write output (Scip_index.encode index) with
   | () -> 0
   | exception Sys_error message ->
       Format.eprintf "clam-scip: %s@." message;

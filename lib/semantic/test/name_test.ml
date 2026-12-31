@@ -203,10 +203,9 @@ let%expect_test "every name in a file" =
   (* `module`, `#include` and the `::` of a path stand for a module or a symbol
      at an offset, but are no names, so they are not listed. *)
   List.iter
-    (fun ({ span; referent } : Semantic.Name.t) ->
-      Format.printf "%a `%s`: %a@." Source.Span.pp span
-        (Source.Span.text main span)
-        pp_referent referent)
+    (fun ({ word; name = { span; referent } } : Semantic.Name.spelled_name) ->
+      Format.printf "%a `%s`: %a@." Source.Span.pp span word pp_referent
+        referent)
     (Semantic.Name.all analysis);
   [%expect
     {|

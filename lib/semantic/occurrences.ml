@@ -1,5 +1,6 @@
 type t = {
   span : Source.Span.t;
+  word : string;
   referent : Referent.t;
   role : Identity.role;
   moniker : Moniker.t;
@@ -49,17 +50,18 @@ let in_file workspace path =
       let names = Name.all analysis in
       let declared =
         List.fold_left
-          (fun declared ({ span; referent } : Name.t) ->
-            Source.Offset.Map.add span.start referent declared)
+          (fun declared ({ name = { span; referent }; _ } : Name.spelled_name)
+             -> Source.Offset.Map.add span.start referent declared)
           Source.Offset.Map.empty names
       in
-      let occurrence numbers (name : Name.t) =
+      let occurrence numbers ({ word; name } : Name.spelled_name) =
         let { moniker; defined_by }, numbers =
           monikers workspace analysis ~declared numbers name.referent
         in
         ( numbers,
           {
             span = name.span;
+            word;
             referent = name.referent;
             role = Identity.role workspace analysis name;
             moniker;
