@@ -4128,6 +4128,37 @@ int one = apply(plain, 1);    // error: cannot call non-`constexpr` function `pl
 
 This is the one way in which a body that is accepted can fail for a function that is not `constexpr`, and the function is named by the caller, in the constant. Rejecting calls through pointers would forbid callbacks, which C++ allows since C++20.
 
+Two pointers to functions can be compared in a body. A function is equal to itself and never null. Two functions of different names are known to differ only if the module defines both, in the file or in a module with a body in it. Any other name may stand for a function of another name, and only `mono`, which runs after the check, finds out which. A comparison with such a name stops the evaluation:
+
+```c
+module counter {
+    int get() { return 1; }
+}
+
+module type Getter { int get(); }
+
+module viewed : Getter = counter;
+
+int local() { return 2; }
+
+constexpr bool same(int()* x, int()* y) { return x == y; }
+
+bool itself = same(counter::get, counter::get); // fine: `true`, one function
+bool two = same(counter::get, local); // fine: `false`, the module defines both
+bool alias = same(viewed::get, counter::get); // error: `viewed::get` may be `counter::get`
+```
+
+The error is ``cannot compare pointers to `viewed::get` and `counter::get` in a constant expression``, at `x == y`, with the call as a related span and the note ``only two functions that this module defines are known to differ at compile time``. These names may stand for another function:
+
+- a function of a module with a module type, as `viewed::get`, also of one with a body, as `module shown : Getter { int get() { return 2; } }`, as its users see it through `Getter`;
+- a function of a module that a functor makes, as `made::get` after `module made = holds(ints);`;
+- a function of an included module, as `shape::area` after `module shape = #include "shape";`;
+- a function of C, declared `extern` or in a header, as `puts` and `stdlib::abs`. Two names of C can be one function in the linker.
+
+`viewed::get == counter::get` is true when the program runs, as `viewed::get` is `counter::get`. Taking two symbols for two functions would give `false` at compile time, and a constant would differ from the same expression at run time. A pointer to a function compared with one to an object is a type error already, and `<` on pointers to functions is ``cannot compare pointers to functions with `<` ``.
+
+The alternative was to find out in the check what `viewed::get` stands for. That is a part of what `mono` does, and it works only where the target can be seen. After `module s : Ord;` in `lib.clmi`, only `lib.clm` says which module `s` is, as `module s = int_ord;`, and no phase before `mono` reads it ("A `constexpr` function of an interface is defined there"). The rule can be relaxed later, as each constant that it accepts keeps its value.
+
 Every declaration of a function says `constexpr`, or none does, as in C++ ([dcl.constexpr]):
 
 ```c

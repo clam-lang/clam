@@ -1,0 +1,28 @@
+module c = #include "<stdio.h>";
+
+int one() { return 1; }
+
+module inner {
+    int two() { return 2; }
+}
+
+constexpr bool same(int()* x, int()* y) { return x == y; }
+
+constexpr bool is_null(int()*? x) { return x == nullptr; }
+
+bool itself = same(one, one); // `true` at compile time
+bool other = same(one, inner::two); // `false`: the module defines both
+bool nested = same(inner::two, inner::two); // `true`
+bool none = is_null(one); // `false`: a function is never null
+
+int main() {
+    c::printf(c"%d %d %d %d\n", itself, other, nested, none);
+    c::printf( // the same comparisons when the program runs
+        c"%d %d %d %d\n",
+        same(one, one),
+        same(one, inner::two),
+        same(inner::two, inner::two),
+        is_null(one)
+    );
+    return 0;
+}

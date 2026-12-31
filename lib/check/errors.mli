@@ -1056,6 +1056,24 @@ val enumerator_not_constant :
     memory of its evaluation``. A function that is not `constexpr` cannot run at
     all ({!not_constexpr_call}).
 
+    Two pointers to functions of different names are compared only if the module
+    defines both. Any other name may stand for the same function:
+
+    {v
+    module counter {
+        int get() { return 1; }
+    }
+    module type Getter { int get(); }
+    module viewed : Getter = counter;
+    constexpr bool same(int()* x, int()* y) { return x == y; }
+    bool alias = same(viewed::get, counter::get);
+
+    error: cannot compare pointers to `viewed::get` and `counter::get` in a constant expression
+      label at `x == y`: these may point to the same function
+      label at `same(viewed::get, counter::get)`: in this call
+      note: only two functions that this module defines are known to differ at compile time
+    v}
+
     Not implemented yet are a call of a function of another module, an argument
     that points to a variable of the module or is a slice that is not of a
     string literal, and a result that is a function of C. *)

@@ -1,0 +1,15 @@
+bool itself = true;
+bool other = false;
+
+int one() {
+  return 1;
+}
+
+bool same(int()* x, int()* y) {
+  bool %2 = x == y;
+  return %2;
+}
+
+int inner::two() {
+  return 2;
+}

@@ -1,0 +1,8 @@
+error: cannot compare pointers to `shape::area` and `area` in a constant expression
+    ┌─ main.clm:5:56
+  5 │  constexpr bool same(int(int)* x, int(int)* y) { return x == y; }
+    │                                                         ^^^^^^ these may point to the same function
+  6 │  
+  7 │  bool included = same(shape::area, area); // error: `shape::area` is of another module
+    │                  ----------------------- in this call
+    = note: only two functions that this module defines are known to differ at compile time

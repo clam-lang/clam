@@ -1,0 +1,10 @@
+int one() { return 1; }
+
+module inner {
+    int two() { return 2; }
+}
+
+constexpr bool same(int()* x, int()* y) { return x == y; }
+
+bool itself = same(one, one); // `true` in the C
+bool other = same(one, inner::two); // `false` in the C

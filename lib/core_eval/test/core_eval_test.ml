@@ -70,13 +70,24 @@ let run ?(steps = 10000) src name args =
     | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
         Error ()
   in
+  let identity : Core.global -> identity = function
+    | Native symbol -> (
+        match Symbol.owner symbol with
+        | In_file _ -> Defined_here
+        | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
+            May_be_another)
+    | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
+        May_be_another
+  in
   let f =
     snd (List.find (fun (s, _) -> String.equal (Symbol.name s) name) functions)
   in
-  match call ~steps ~find f args with
+  match call ~steps ~find ~identity f args with
   | Ok value -> Format.printf "%a@." pp_value value
   | Error (Failed { problem = p; at }) ->
       Format.printf "%s at `%s`@." (problem p) (Source.Span.text src at)
+  | Error (Maybe_same_function { at; _ }) ->
+      Format.printf "maybe the same function at `%s`@." (Source.Span.text src at)
   | Error Too_many_steps -> print_endline "too many steps"
   | Error (Stopped ()) -> print_endline "stopped"
 
@@ -283,3 +294,37 @@ let%expect_test "an empty slice points to nothing" =
     |}
     "empty" [];
   [%expect {| 0 |}]
+
+let%expect_test "two functions that the module defines are not equal" =
+  run
+    {|
+    int one() { return 1; }
+    module inner {
+        int two() { return 2; }
+    }
+    bool compared() {
+        int()* f = one;
+        int()* g = inner::two;
+        int()*? none = nullptr;
+        return f != g && f == one && f != none;
+    }
+    |}
+    "compared" [];
+  [%expect {| true |}]
+
+let%expect_test "a function of a module with a module type may be another" =
+  run
+    {|
+    module counter {
+        int get() { return 1; }
+    }
+    module type Getter { int get(); }
+    module viewed : Getter = counter;
+    bool compared() {
+        int()* f = viewed::get;
+        int()* g = counter::get;
+        return f == g;
+    }
+    |}
+    "compared" [];
+  [%expect {| maybe the same function at `f == g` |}]
