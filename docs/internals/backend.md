@@ -387,6 +387,8 @@ int clam_sw_43b36d42_weight(int clam_0_n)
 
 A named block has no braces in the C: it is its statements and then its label. With braces, each case would be nested in the one after it, and clang takes no more than 2048 brackets inside one another. So a `switch` can have thousands of cases. A chain of `else if` is flat in Core already.
 
+A label that nothing jumps to is left out (`Jumped_to`), as after a `switch` whose cases all return. At the end of a function, GCC would take it for a way to the end: with `-O0 -fsanitize=address` it then warns `control reaches end of non-void function`.
+
 ## Every pointer to a function has one type
 
 ```c
