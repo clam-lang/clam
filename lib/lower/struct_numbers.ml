@@ -30,13 +30,22 @@ module Alike = Map.Make (struct
     | order -> order
 end)
 
+(* The path without the application in it, which [alike] has already. As text it
+   could be very long: `f(down, down)` has the application that made `down` in it
+   twice, and that has the one around it in it twice. *)
+let names_in_path owner =
+  Symbol.Owner.segments owner
+  |> List.filter_map (function
+    | Symbol.Application.Name name -> Some name
+    | Applied _ -> None)
+
 let of_structs structs =
   let add id _ (numbers, counts) =
     let alike =
       {
         module_id = Body_id.module_id id;
         application = Body_id.application id;
-        path = Symbol.Owner.path (Body_id.owner id);
+        path = names_in_path (Body_id.owner id);
         name = Body_id.name id;
       }
     in
