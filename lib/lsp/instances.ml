@@ -1,6 +1,10 @@
 open Ast
 
-type origin = From of Modules.t | In_braces
+type origin =
+  | From of Modules.t
+  | Second_name_of_argument of Modules.t
+  | In_braces
+
 type binding = { parameter : Modules.t; given : Modules.t }
 
 type t = {
@@ -80,13 +84,28 @@ let rec of_shown_functor ~bindings file
   }
   :: List.concat_map (of_shown_functor ~bindings file) inside
 
+(* `a::copy` for `module a = apply(keys);`, if the body of `apply` has `module copy
+   = elem;`. *)
+let of_named_parameter ~bindings file ({ declared; other; _ } : Modules.paired)
+    =
+  {
+    file;
+    name = None;
+    module_ = other;
+    origin = Second_name_of_argument declared;
+    code = None;
+    functors = [];
+    bindings;
+  }
+
 (* What a functor makes, and each module in that which has a module type. *)
 let of_application (file : Driver.file) name node =
   match Modules.written_application node file.names with
   | None -> []
   | Some ({ shown; named_parameters; arguments; around; _ } as application) ->
       let bindings = bindings_of arguments @ bindings_around around in
-      of_pairs ~bindings file name (shown @ named_parameters)
+      of_pairs ~bindings file name shown
+      @ List.map (of_named_parameter ~bindings file) named_parameters
       @ List.concat_map
           (of_shown_functor ~bindings file)
           (Modules.shown_functors application)
@@ -199,7 +218,7 @@ let other_counterpart declared other symbol =
 let in_base symbol { module_; origin; _ } =
   match origin with
   | From base -> other_counterpart module_ base symbol
-  | In_braces -> None
+  | Second_name_of_argument _ | In_braces -> None
 
 let rec declared_as instances symbol =
   match List.find_map (in_base symbol) instances with
@@ -280,8 +299,10 @@ let made_from instances symbol =
 let module_made_from instances module_ =
   let in_base { name; module_ = made; origin; _ } =
     match (name, origin) with
-    | None, From base when is_same_instance made module_ -> Some base
-    | (Some _ | None), (From _ | In_braces) -> None
+    | None, (From base | Second_name_of_argument base)
+      when is_same_instance made module_ ->
+        Some base
+    | (Some _ | None), (From _ | Second_name_of_argument _ | In_braces) -> None
   in
   match first_in_code (module_counterpart module_) instances with
   | Some _ as defined -> defined
@@ -333,7 +354,9 @@ let rec place_of instances module_ =
     List.find_opt (fun made -> is_same_instance made.module_ module_) instances
   with
   | Some { file; name = Some name; _ } -> Some (file, name)
-  | Some { name = None; origin = From base; _ } -> place_of instances base
+  | Some { name = None; origin = From base | Second_name_of_argument base; _ }
+    ->
+      place_of instances base
   | Some { name = None; origin = In_braces; _ } | None -> None
 
 (* The modules that the interface of [file] declares by a module type, and what

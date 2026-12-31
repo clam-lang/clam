@@ -61,7 +61,8 @@ let written_as files instances ~name declares =
               |> Option.and_then (fun of_base ->
                   if Modules.equal_module_types of_base declares then None
                   else Some of_base)
-          | (Some _ | None), (From _ | In_braces) -> None
+          | (Some _ | None), (From _ | Second_name_of_argument _ | In_braces) ->
+              None
         in
         List.find_map in_base instances |> Option.and_then find
   in
