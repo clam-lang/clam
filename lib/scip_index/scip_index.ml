@@ -4,16 +4,17 @@ let from_root ~root path =
   Path.strip_prefix ~prefix:root path |> Option.value ~default:path
 
 (* A name in backticks, with each backtick in it doubled, as the grammar of
-   SCIP's symbols has it. *)
+   SCIP's symbols has it. It must have a character that a bare name cannot have,
+   as the `.` of a path does. *)
 let escaped name =
   "`" ^ String.concat "``" (String.split_on_char '`' name) ^ "`"
 
 let symbol ~root : Semantic.Moniker.t -> string = function
   | Global places ->
       let descriptor ({ path; start } : Semantic.Identity.place) =
-        Format.asprintf "%s/%s."
+        Format.asprintf "%s/%d."
           (escaped (Path.to_string (from_root ~root path)))
-          (escaped (string_of_int (Source.Offset.to_int start)))
+          (Source.Offset.to_int start)
       in
       "clam . . . " ^ String.concat "" (List.map descriptor places)
   | Local number -> Format.asprintf "local %d" number
@@ -23,19 +24,23 @@ let role_bits : Semantic.Identity.role -> int32 = function
   | Declares -> 0x40l
   | Uses -> 0l
 
-(* A name is on one line, so its range is the line and the bytes where it starts
-   and stops, from 0. *)
+(* The range of a name, by lines and bytes from 0. A name is on one line, but
+   for one that a backslash and a newline splice, as `su\` and `m` on the next
+   line. *)
 let range lines ({ start; stop } : Source.Span.t) =
-  let ({ line; column } : Source.Lines.position) =
-    Source.Lines.position lines start
-  in
+  let start = Source.Lines.position lines start in
   let stop = Source.Lines.position lines stop in
-  Scip_proto.Single_line_range
-    (Scip_proto.make_single_line_range
-       ~line:(Int32.of_int (line - 1))
-       ~start_character:(Int32.of_int (column - 1))
-       ~end_character:(Int32.of_int (stop.column - 1))
-       ())
+  let from_0 n = Int32.of_int (n - 1) in
+  if start.line = stop.line then
+    Scip_proto.Single_line_range
+      (Scip_proto.make_single_line_range ~line:(from_0 start.line)
+         ~start_character:(from_0 start.column)
+         ~end_character:(from_0 stop.column) ())
+  else
+    Scip_proto.Multi_line_range
+      (Scip_proto.make_multi_line_range ~start_line:(from_0 start.line)
+         ~start_character:(from_0 start.column) ~end_line:(from_0 stop.line)
+         ~end_character:(from_0 stop.column) ())
 
 let occurrence ~root lines ({ span; role; moniker; _ } : Semantic.Occurrences.t)
     =
@@ -47,8 +52,9 @@ module Moniker_map = Map.Make (Semantic.Moniker)
 (* What the document says of a symbol: its summary, and where it is defined if
    that is another symbol. *)
 let information ~root workspace analysis
-    ({ referent; moniker; defined_by; _ } : Semantic.Occurrences.t) =
+    ({ word; referent; moniker; defined_by; _ } : Semantic.Occurrences.t) =
   Scip_proto.make_symbol_information ~symbol:(symbol ~root moniker)
+    ~display_name:word
     ?signature_documentation:
       (Semantic.Summary.of_referent workspace analysis referent
       |> Option.map (fun text ->
@@ -82,13 +88,12 @@ let symbols ~root workspace path occurrences =
       |> Moniker_map.bindings
       |> List.map (fun (_, information) -> information)
 
-let document ~root workspace ({ path; text } : Semantic.Workspace.open_file) =
+let document ~root workspace ~relative_path
+    ({ path; text } : Semantic.Workspace.open_file) =
   let lines = Source.Lines.of_text text in
   let occurrences = Semantic.Occurrences.in_file workspace path in
   Scip_proto.make_document ~language:"clam"
-    ~relative_path:
-      (Path.to_string
-         (from_root ~root (Semantic.Workspace.canonical workspace path)))
+    ~relative_path:(Path.to_string relative_path)
     ~occurrences:(List.map (occurrence ~root lines) occurrences)
     ~symbols:(symbols ~root workspace path occurrences)
     ~position_encoding:Utf8_code_unit_offset_from_line_start ()
@@ -109,17 +114,47 @@ let file_uri path =
     (Path.to_string path);
   Buffer.contents buffer
 
+type outcome = {
+  index : Scip_proto.index;
+  outside_root : Path.t list;
+  not_checked : (Path.t * Driver.failure) list;
+}
+
 let index ~root workspace =
   let root = Fs.canonicalize root in
-  Scip_proto.make_index
-    ~metadata:
-      (Scip_proto.make_metadata
-         ~tool_info:(Scip_proto.make_tool_info ~name:"clam-scip" ())
-         ~project_root:(file_uri root) ~text_document_encoding:Utf8 ())
-    ~documents:
-      (List.map (document ~root workspace)
-         (Semantic.Workspace.module_files workspace))
-    ()
+  let files = Semantic.Workspace.module_files workspace in
+  let in_root (file : Semantic.Workspace.open_file) =
+    Path.strip_prefix ~prefix:root
+      (Semantic.Workspace.canonical workspace file.path)
+  in
+  let documents =
+    List.filter_map
+      (fun file ->
+        in_root file
+        |> Option.map (fun relative_path ->
+            document ~root workspace ~relative_path file))
+      files
+  in
+  let not_checked (file : Semantic.Workspace.open_file) =
+    match Semantic.Workspace.analysis workspace file.path with
+    | Ok _ -> None
+    | Error failure -> Some (file.path, failure)
+  in
+  {
+    index =
+      Scip_proto.make_index
+        ~metadata:
+          (Scip_proto.make_metadata
+             ~tool_info:(Scip_proto.make_tool_info ~name:"clam-scip" ())
+             ~project_root:(file_uri root) ~text_document_encoding:Utf8 ())
+        ~documents ();
+    outside_root =
+      List.filter_map
+        (fun (file : Semantic.Workspace.open_file) ->
+          match in_root file with Some _ -> None | None -> Some file.path)
+        files;
+    not_checked = List.filter_map not_checked files;
+  }
 
 let encode index =
   let encoder = Pbrt.Encoder.create () in

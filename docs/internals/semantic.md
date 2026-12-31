@@ -547,25 +547,27 @@ clam-scip --output index.scip src
 ```
   16:19-22 Key      0 local 2
   18:21-28 compare  0 local 5
-  22:7-8 a        1 clam . . . `main.clm`/`347`.
+  22:7-8 a        1 clam . . . `main.clm`/347.
   28:9-13 word     1 local 7
   28:31-35 copy     1 local 8
-  30:18-21 sum      0 clam . . . `shape.clm`/`4`.
+  30:18-21 sum      0 clam . . . `shape.clm`/4.
 ```
 
 and of its symbols:
 
 ```
-  local 5
+  local 5, compare
     clam: int compare(Key, Key)
-    defined by clam . . . `main.clm`/`74`.: true
+    defined by clam . . . `main.clm`/74.: true
 ```
 
 ### A symbol is the moniker, from the directory
 
-A global moniker is `clam . . . ` and a descriptor `` `path`/`offset`. `` for each place, with the path from the directory and each backtick in it doubled, as git-nit's indexers write theirs. A local is `local n`, which SCIP keeps to its document.
+A global moniker is `clam . . . ` and a descriptor `` `path`/offset. `` for each place, with the path from the directory and each backtick in it doubled, as git-nit's indexers write theirs. The path has a `.` at least, which a name in backticks must have, and the offset is a bare name. A local is `local n`, which SCIP keeps to its document. Each symbol has the name as it is spelled as its `display_name`, so that a viewer does not show the offset.
 
 A name of a C header has the absolute path of the header, which is outside the directory. It has a symbol and no document, as the header is no file of the project.
+
+A module file that is a symbolic link to a file outside the directory has no document either, as SCIP has the path of each document from the directory. `clam-scip` names it on standard error, and each file that could not be checked, which has a document with no names.
 
 ### Defines is a definition, and declares is a forward definition
 
@@ -573,7 +575,11 @@ A name of a C header has the absolute path of the header, which is outside the d
 
 ### A position is a line and a byte
 
-The documents say `UTF8CodeUnitOffsetFromLineStart`: a character is a byte, as an offset of the compiler is. So the `copy` after `"日本"` above starts at byte 31 of its line, and nothing is converted. A reader that counts UTF-16, as git-nit does, converts with the text of the file, which SCIP allows. Each document finds its lines once (`Source.Lines`).
+The documents say `UTF8CodeUnitOffsetFromLineStart`: a character is a byte, as an offset of the compiler is. So the `copy` after `"日本"` above starts at byte 31 of its line, and nothing is converted. A name that a backslash and a newline splice, as `su\` and `m` on the next line, has a range of two lines. A reader that counts UTF-16, as git-nit does, converts with the text of the file, which SCIP allows. Each document finds its lines once (`Source.Lines`).
+
+### A summary finds the type of a local in a map
+
+A summary of a local looks up its type in a map of all the locals of the file, which `Check_index` makes once. Making it for each summary cost as much as the file had locals, for each local: 2.65 s for one function of 4,000 locals, against 0.05 s now, and 0.19 s for 16,000.
 
 ### The encoding is made by ocaml-protoc
 
@@ -587,6 +593,8 @@ The documents say `UTF8CodeUnitOffsetFromLineStart`: a character is a byte, as a
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
+- The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
+- The name of a functor and of its parameters in `module cell(elem : Ord)` have no occurrence, as they stand for nothing (above), so an index has no definition for them.
 
 ## Where to look
 

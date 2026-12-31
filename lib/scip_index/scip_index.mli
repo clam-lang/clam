@@ -7,19 +7,24 @@
     name that {!Semantic.Occurrences.in_file} finds:
 
     {v
+    // shape.clm
+    int sum(int a, int b) { return a + b; }
+
     // main.clm
     module shape = #include "shape";
 
-    int twice(shape::Point* p) { return 2 * shape::sum(p); }
+    int twice(int a) { return shape::sum(a, a); }
     v}
 
-    The `sum` there is an occurrence at line 2, bytes 47 to 50, with the symbol
-    [clam . . . `shape.clm`/`4`.], where `shape.clm` defines `sum`.
+    The `sum` of `main.clm` is an occurrence at line 2, bytes 33 to 36, with the
+    symbol [clam . . . `shape.clm`/4.], as `shape.clm` defines `sum` at its
+    offset 4.
 
     - A moniker {!Semantic.Moniker.Global} is the symbol
-      [clam . . . `path`/`offset`.], with the path from [root], and a descriptor
-      for each place if it has several. A name of a C header, whose path is
-      outside [root], has its absolute path, and no document.
+      [clam . . . `path`/offset.], with the path from [root] and each backtick
+      in it doubled, and a descriptor for each place if it has several. A name
+      of a C header, whose path is outside [root], has its absolute path, and no
+      document.
     - A {!Semantic.Moniker.Local} is the symbol [local n].
     - [Defines] is the role [Definition], [Declares] is [ForwardDefinition], and
       [Uses] has no role.
@@ -28,13 +33,26 @@
       [clam]. A local with a [defined_by] has it as a relationship
       [is_definition].
     - A position is a line from 0 and a byte in it, from 0: the encoding
-      [UTF8CodeUnitOffsetFromLineStart]. *)
+      [UTF8CodeUnitOffsetFromLineStart]. A name that a backslash and a newline
+      splice has a range of several lines.
+    - A symbol has the name as it is spelled as its [display_name]. *)
 
-val index : root:Path.t -> Semantic.Workspace.t -> Scip_proto.index
+type outcome = {
+  index : Scip_proto.index;
+  outside_root : Path.t list;
+      (** the module files under [root] that are symbolic links to files outside
+          it, as found by their canonical paths. They have no document, as SCIP
+          has the path of each document from [root]. *)
+  not_checked : (Path.t * Driver.failure) list;
+      (** the files that could not be checked, with why. Each has a document
+          with no occurrences. *)
+}
+(** An index, and what a client tells the user about the files. *)
+
+val index : root:Path.t -> Semantic.Workspace.t -> outcome
 (** [index ~root workspace] is a document for each of
-    {!Semantic.Workspace.module_files} of [workspace], with its path from
-    [root], in the order of the files. A file that could not be checked has a
-    document with no occurrences. *)
+    {!Semantic.Workspace.module_files} of [workspace] that is in [root], with
+    its path from [root], in the order of the files. *)
 
 val encode : Scip_proto.index -> string
 (** [encode index] is [index] in the binary form of protobuf, as a file of SCIP

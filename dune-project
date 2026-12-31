@@ -23,6 +23,10 @@
   (bechamel :with-test)
   ctypes
   ctypes-foreign
-  ocaml-protoc
-  pbrt
+  (ocaml-protoc
+   (and
+    :build
+    (>= 4.1)))
+  (pbrt
+   (>= 4.1))
   (ppx_expect :with-test)))

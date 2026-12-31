@@ -630,6 +630,23 @@ let module_key m =
       Instance_of instance
   | Written_in braces -> Written braces
 
+let compare_origins (a : Symbol.Body_id.origin) (b : Symbol.Body_id.origin) =
+  match (a, b) with
+  | Interface, Interface | Implementation, Implementation -> 0
+  | Interface, Implementation -> -1
+  | Implementation, Interface -> 1
+
+let compare_braces a b =
+  match compare_origins a.origin b.origin with
+  | 0 -> (
+      match Source.Offset.compare a.span.start b.span.start with
+      | 0 -> (
+          match Source.Offset.compare a.span.stop b.span.stop with
+          | 0 -> Option.compare Instance_id.compare a.inherited b.inherited
+          | order -> order)
+      | order -> order)
+  | order -> order
+
 module Module_keys = Map.Make (struct
   type t = module_key
 
@@ -638,7 +655,7 @@ module Module_keys = Map.Make (struct
     | File a, File b -> Module_id.compare a b
     | Headers a, Headers b -> List.compare Symbol.Header_id.compare a b
     | Instance_of a, Instance_of b -> Instance_id.compare a b
-    | Written a, Written b -> Stdlib.compare a b
+    | Written a, Written b -> compare_braces a b
     | File _, _ -> -1
     | _, File _ -> 1
     | Headers _, _ -> -1

@@ -77,10 +77,18 @@ val spelled : Driver.analysis -> string -> t list
     that stands for nothing, as `missing` in `return missing;` where nothing
     declares `missing`, is left out. *)
 
-val all : Driver.analysis -> t list
+type spelled_name = {
+  word : string;
+      (** the name as it is spelled, without the backslashes and newlines that
+          splice its lines: `sum` *)
+  name : t;
+}
+(** A name, and how it is spelled. *)
+
+val all : Driver.analysis -> spelled_name list
 (** [all analysis] is each name in the root of [analysis], with what it stands
-    for, in the order of the text. As for {!spelled}, a name that stands for
-    nothing is left out, and so is a word that is no name, as `#include` in
-    [module shape = #include "shape";]. Each token is looked at once, from the
-    declarations around it ({!at}), so the cost grows as the file does and not
-    faster. *)
+    for and how it is spelled, in the order of the text. As for {!spelled}, a
+    name that stands for nothing is left out, and so is a word that is no name,
+    as `#include` in [module shape = #include "shape";]. Each token is looked at
+    once, from the declarations around it ({!at}), so the cost grows as the file
+    does and not faster. *)
