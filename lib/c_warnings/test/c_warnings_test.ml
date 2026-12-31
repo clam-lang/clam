@@ -11,7 +11,7 @@ let no_core : Core.t =
 
 (* Lines 3 and 5 of the C are of one part of the source, and line 4 of
    another. *)
-let show c =
+let show ?(without_text = C_warnings.Raises) c =
   let file = Path.of_string "main.clm" in
   let place start stop : Source_map.place =
     {
@@ -34,8 +34,8 @@ let show c =
   in
   let header = "int printf(const char*, ...);" in
   match
-    C_warnings.diagnostics configuration ~root:Path.here ~header source_map
-      ~core:no_core c
+    C_warnings.diagnostics configuration ~root:Path.here ~header ~without_text
+      source_map ~core:no_core c
   with
   | by_file ->
       Path.Map.find_opt file by_file
@@ -78,3 +78,28 @@ let%expect_test "what is not about the program" =
   show {|int f(int a) { return b; }|};
   [%expect
     {| clang cannot read line 1 of the generated C: use of undeclared identifier 'b' |}]
+
+(* The pragma turns a warning on that [C_warnings] does not ask for, so it has no
+   text for it. A new clang can have such a one in a group that is on. *)
+let%expect_test "a warning without a text" =
+  let on_line_3 =
+    {|#pragma clang diagnostic warning "-Wunused-variable"
+void f(void) {
+    int n;
+}|}
+  in
+  show on_line_3 ~without_text:Is_shown;
+  [%expect
+    {|
+    warning 20..30: clang warns about the C that this is compiled to
+      note: clang says: unused variable 'n'
+      note: clam has no text of its own for `-Wunused-variable` yet: please report this
+    |}];
+  show on_line_3 ~without_text:Raises;
+  [%expect
+    {| clang warns about line 3 of the generated C: unused variable 'n' [-Wunused-variable] |}];
+  show ~without_text:Is_shown
+    {|#pragma clang diagnostic warning "-Wunused-variable"
+void f(void) { int n; }|};
+  [%expect
+    {| clang warns about line 2 of the generated C: unused variable 'n' [-Wunused-variable] |}]

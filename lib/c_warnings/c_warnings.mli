@@ -62,22 +62,42 @@
               type 'int'
     v} *)
 
+(** What to do with a warning whose flag this library does not know, as a new
+    clang can have one. *)
+type without_text =
+  | Is_shown
+      (** as a warning at its place in the source, with what clang says:
+
+          {v
+          warning: clang warns about the C that this is compiled to
+            = note: clang says: unused variable 'n'
+            = note: clam has no text of its own for `-Wunused-variable` yet:
+                    please report this
+          v}
+
+          The program may be fine, so it is still built. *)
+  | Raises
+      (** For `-fverify-intermediate-code`, which looks for mistakes in the
+          compiler, and which all of our tests have. *)
+
 val diagnostics :
   C_headers.configuration ->
   root:Path.t ->
   header:string ->
+  without_text:without_text ->
   Source_map.t ->
   core:Core.t ->
   string ->
   Source.Diagnostic.t list Path.Map.t
-(** [diagnostics configuration ~root ~header source_map ~core c] is the warnings
-    about each file that [c] was generated from, sorted by position.
-    [source_map] is the one that came with [c], and [core] is what [c] was made
-    from.
+(** [diagnostics configuration ~root ~header ~without_text source_map ~core c]
+    is the warnings about each file that [c] was generated from, sorted by
+    position. [source_map] is the one that came with [c], and [core] is what [c]
+    was made from.
 
     [header] is the text of `clam.h`, which [c] includes. No file with that name
     is read. [root] is the directory that the C headers which [c] includes are
     looked up from, and [configuration] says where else to look.
 
     This raises if clang finds an error in [c], or warns about a line that comes
-    from no part of the source. Either is a mistake in the compiler. *)
+    from no part of the source. Either is a mistake in the compiler.
+    [without_text] says what a warning with an unknown flag does. *)

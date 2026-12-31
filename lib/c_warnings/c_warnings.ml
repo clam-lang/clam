@@ -10,6 +10,9 @@ type kind =
   | Null_argument
   | Deprecated
   | Marked_call
+  | Without_text of { flag : string }
+
+type without_text = Is_shown | Raises
 
 (* What clang is asked for: only what is about the program and not about the way
    that we write C. The C has to be that of the standard, or [wrong_c] raises. *)
@@ -31,14 +34,14 @@ let options =
    `-Wformat-extra-args`. *)
 let kind_of_flag flag =
   let is prefix = String.starts_with ~prefix flag in
-  if is "-Wformat" then Some Format
-  else if is "-Wtautological" then Some Known_comparison
-  else if is "-Wstring-compare" then Some Compared_texts
-  else if is "-Wself-assign" then Some Self_assignment
-  else if is "-Winfinite-recursion" then Some Endless_recursion
-  else if is "-Wnonnull" then Some Null_argument
-  else if is "-Wdeprecated-declarations" then Some Deprecated
-  else None
+  if is "-Wformat" then Format
+  else if is "-Wtautological" then Known_comparison
+  else if is "-Wstring-compare" then Compared_texts
+  else if is "-Wself-assign" then Self_assignment
+  else if is "-Winfinite-recursion" then Endless_recursion
+  else if is "-Wnonnull" then Null_argument
+  else if is "-Wdeprecated-declarations" then Deprecated
+  else Without_text { flag }
 
 (* What clang says *)
 
@@ -85,22 +88,29 @@ let is_about_type ({ headers; _ } : Core.t) { Clang.message; flag; _ } =
         String.split_on_char ' ' written |> List.exists is_named
     | { use = Value _; _ } -> false
   in
-  kind_of_flag flag = Some Deprecated && List.exists is_named_by headers
+  kind_of_flag flag = Deprecated && List.exists is_named_by headers
 
 (* From a line of the C to a part of the source. The C has lines of its own that
    name a deprecated member, to check where it is in its struct. *)
-let locate source_map ({ message; flag; place } : Clang.warning) =
-  match (Source_map.find ~line:place.line source_map, kind_of_flag flag) with
-  | Some place, Some kind -> Some { place; kind; text = message }
-  | None, Some Deprecated -> None
-  | None, _ | _, None ->
-      failwith
-        (Format.asprintf "clang warns about line %d of the generated C: %s [%s]"
-           place.line message flag)
+let locate source_map ~without_text ({ message; flag; place } : Clang.warning) =
+  let fail () =
+    failwith
+      (Format.asprintf "clang warns about line %d of the generated C: %s [%s]"
+         place.line message flag)
+  in
+  match
+    ( Source_map.find ~line:place.line source_map,
+      kind_of_flag flag,
+      without_text )
+  with
+  | None, Deprecated, _ -> None
+  | None, _, _ | Some _, Without_text _, Raises -> fail ()
+  | Some place, kind, _ -> Some { place; kind; text = message }
 
 (* The warning for all that clang says about one part of the source. [texts] is
    that in its own words. They are only shown where they say more than we do: the
-   types of a format, or what the header says of a deprecated name. *)
+   types of a format, or what the header says of a deprecated name, or where we have
+   no text. *)
 let diagnostic span kind texts =
   let clang_says () =
     List.map (fun text -> Diagnostic.Note ("clang says: " ^ text)) texts
@@ -133,6 +143,17 @@ let diagnostic span kind texts =
           (List.map
              (fun text -> Diagnostic.Note ("the header says: " ^ text))
              texts)
+  | Without_text { flag } ->
+      Diagnostic.warning span "clang warns about the C that this is compiled to"
+        ~notes:
+          (clang_says ()
+          @ [
+              Note
+                (Format.asprintf
+                   "clam has no text of its own for `%s` yet: please report \
+                    this"
+                   flag);
+            ])
 
 (* What was found, by the part of the source and the kind. A deferred statement
    is in the C once for each exit, and clang warns about each copy. *)
@@ -147,7 +168,7 @@ let add_text text = function
   | Some texts when List.exists (String.equal text) texts -> Some texts
   | Some texts -> Some (texts @ [ text ])
 
-let diagnostics configuration ~root ~header source_map ~core c =
+let diagnostics configuration ~root ~header ~without_text source_map ~core c =
   let add_to_file file diagnostic by_file =
     let add found = Some (diagnostic :: Option.value ~default:[] found) in
     Path.Map.update file add by_file
@@ -158,7 +179,7 @@ let diagnostics configuration ~root ~header source_map ~core c =
   in
   read configuration ~root ~header c
   |> List.filter (fun warning -> not (is_about_type core warning))
-  |> List.filter_map (locate source_map)
+  |> List.filter_map (locate source_map ~without_text)
   |> List.append marked_calls
   |> List.fold ~init:About.empty (fun about { place; kind; text } ->
       About.update (place, kind) (add_text text) about)
