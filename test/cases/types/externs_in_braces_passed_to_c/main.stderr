@@ -1,0 +1,30 @@
+error: the size of `Buffer` is not known
+    ┌─ main.clm:6:23
+  6 │      extern int second(lib::Buffer buffer);
+    │                        ^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:7:22
+  7 │      extern void each(void(lib::Buffer)* visit);
+    │                       ^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Buffer`
+    = note: only `lib.clm` knows its definition
+    = help: use a pointer: `void(Buffer*)*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:12:22
+ 12 │      extern int first(lib::Buffer buffer);
+    │                       ^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:20:27
+ 20 │          extern void third(Empty empty);
+    │                            ^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:21:25
+ 21 │          extern void add(Node* node);
+    │                          ^^^^^ leads to the member `call` of `Node`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
