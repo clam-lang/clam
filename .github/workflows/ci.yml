@@ -25,9 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
+      - run: nix develop -c dune build --root . @fmt
       - run: nix develop -c dune build --root . @all
       - run: nix develop -c test/sanitized.sh
-      - run: nix develop -c dune build --root . @fmt
 
   # Compares the compiler with the one that the pull request starts from. It
   # fails if that cannot be measured, and not if something is slower.
