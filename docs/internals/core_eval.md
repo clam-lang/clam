@@ -116,9 +116,44 @@ constexpr int calls_through(int(int)* f, int n) {
 int through = calls_through(plain, 1); // error: `plain` is not `constexpr`
 ```
 
+## Two functions of different names are different only if the module defines both
+
+A pointer to a function is `Function` of its name in Core. Before `mono`, two names can stand for one function, so the evaluator cannot always say whether two pointers are equal:
+
+```c
+module counter {
+    int get() { return 1; }
+}
+
+module type Getter { int get(); }
+
+module viewed : Getter = counter; // `viewed::get` is `counter::get`
+
+int local() { return 2; }
+
+constexpr bool same(int()* x, int()* y) { return x == y; }
+
+bool two = same(counter::get, local); // `false`
+bool alias = same(viewed::get, counter::get); // error: cannot compare pointers to `viewed::get` and `counter::get` in a constant expression
+```
+
+`function_order` decides:
+
+| The two names | The result |
+|---|---|
+| one name, as `counter::get` twice | equal |
+| a function and null | not equal |
+| both `Defined_here`, as `counter::get` and `local` | not equal |
+| any other, as `viewed::get` and `counter::get` | the evaluation stops with `Maybe_same_function` |
+
+The evaluator does not know what the module defines, so `call` asks `identity` for each name, as it asks `find` for each function that it calls. `Check` answers `Defined_here` for a function of Clam whose symbol is of this module, with the owner `In_file`. That leaves out what a module type, a functor, another module or C gives. An argument of the call gives a function of C as a symbol of Clam too, so `Check` looks at its linkage as well.
+
+`Check` reports `Maybe_same_function` at the comparison, with the call in the constant. It names the functions there, as only it knows which module is this one: `shape::area` for a function of an included module, and `puts` for one of C.
+
 ## Where to look
 
 1. [core_eval.mli](../../lib/core_eval/core_eval.mli), for the values, the pointers and what can stop an evaluation.
 2. `stmts` and `stmt` in `core_eval.ml`, a function for the statements, with the blocks that each list declares.
 3. `locate` and `project`, which follow a place to a block and a path, and `value_in` and `with_value`, which read and write there.
-4. The tests in `lib/core_eval/test`, a program for each thing above.
+4. `pointer_order` and `function_order`, which compare pointers, and `identity` and `path_of_global` in [check.ml](../../lib/check/check.ml), which say which functions the module defines and how a message names them.
+5. The tests in `lib/core_eval/test`, a program for each thing above.

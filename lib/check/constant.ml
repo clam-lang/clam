@@ -16,6 +16,7 @@ type call_failure =
   | Of_another_module
   | Being_checked of Symbol.t
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
+  | Maybe_same_function of { left : string; right : string; at : Source.Span.t }
   | Too_many_steps of int
   | Points_into_evaluation
   | Unset_in_result

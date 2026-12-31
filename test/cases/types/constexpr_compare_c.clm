@@ -1,0 +1,17 @@
+module stdlib = #include "<stdlib.h>";
+
+extern int puts(const char* text);
+
+int local(const char* text) { return 0; }
+
+int value(int n) { return n; }
+
+constexpr bool same_puts(int(const char*)* x, int(const char*)* y) {
+    return x == y;
+}
+
+constexpr bool differ(int(int)* x, int(int)* y) { return x != y; }
+
+bool declared = same_puts(puts, local); // error: `puts` is a function of C
+bool from_header = differ(stdlib::abs, value); // error: so is `stdlib::abs`
+bool one_name = differ(stdlib::abs, stdlib::abs); // fine: `false`

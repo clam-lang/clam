@@ -1,0 +1,8 @@
+module shape = #include "shape";
+
+int area(int side) { return side * side; }
+
+constexpr bool same(int(int)* x, int(int)* y) { return x == y; }
+
+bool included = same(shape::area, area); // error: `shape::area` is of another module
+bool itself = same(shape::area, shape::area); // fine: `true`

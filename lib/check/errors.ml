@@ -747,6 +747,18 @@ let call_failed what call (failure : Constant.call_failure) =
       Diagnostic.error at ~label:(problem_label problem)
         ~related:[ (call, "in this call") ]
         failed
+  | Maybe_same_function { left; right; at } ->
+      Diagnostic.error at ~label:"these may point to the same function"
+        ~related:[ (call, "in this call") ]
+        ~notes:
+          [
+            Note
+              "only two functions that this module defines are known to differ \
+               at compile time";
+          ]
+        (Format.asprintf
+           "cannot compare pointers to `%s` and `%s` in a constant expression"
+           left right)
   | Too_many_steps limit ->
       Diagnostic.error call
         ~label:(Format.asprintf "it takes more than %d steps" limit)
