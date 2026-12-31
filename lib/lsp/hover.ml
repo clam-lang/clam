@@ -74,7 +74,7 @@ let symbol (analysis : Driver.analysis) symbol =
   | Some v, _ -> Some (value name v)
   | None, Some slot -> Some (type_ analysis.types symbol name slot)
   | None, None ->
-      Locals.types analysis.functions
+      Semantic.Locals.types analysis.functions
       |> Symbol.Map.find_opt symbol
       |> Option.map (fun ty -> Format.asprintf "%a %s" Ty.pp ty name)
 
@@ -90,32 +90,34 @@ let module_named name module_ =
 
 (* A member is shown as a variable of its type is: `int x`. *)
 let member_named (analysis : Driver.analysis)
-    ({ body_id; index; name } : Members.declared) =
+    ({ body_id; index; name } : Semantic.Members.declared) =
   if Ty.Body_id.Map.mem body_id analysis.structs then
     List.nth_opt (Ty.all_members analysis.structs body_id) index
     |> Option.map (fun ({ slot; _ } : Ty.member) ->
         Format.asprintf "%a %s" Ty.pp_slot slot name)
   else None
 
-let subject analysis : Cursor.subject -> string option = function
+let subject analysis : Semantic.Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->
-      Module_types.written_as
-        (Module_types.index analysis.files (Instances.in_files analysis.files))
+      Semantic.Module_types.written_as
+        (Semantic.Module_types.index analysis.files
+           (Semantic.Instances.in_files analysis.files))
         ~name declares
-      |> Option.and_then (fun ({ name; _ } : Module_types.t) -> Token.name name)
+      |> Option.and_then (fun ({ name; _ } : Semantic.Module_types.t) ->
+          Token.name name)
       |> Option.map (Format.asprintf "module type %s")
   | Functor functor_ ->
       let functor_ =
-        Instances.functor_declared_as
-          (Instances.in_files analysis.files)
+        Semantic.Instances.functor_declared_as
+          (Semantic.Instances.in_files analysis.files)
           functor_
       in
       Symbol.Application.Functor_map.find_opt functor_
-        (Functors.in_files analysis.files)
+        (Semantic.Functors.in_files analysis.files)
       |> Option.and_then (fun written -> List.nth_opt written 0)
-      |> Option.map Functors.header
+      |> Option.map Semantic.Functors.header
   | Member member -> member_named analysis member
 
 let hover (doc : Document.t) span text =
@@ -131,6 +133,6 @@ let hover (doc : Document.t) span text =
 let at (doc : Document.t) position =
   Result.to_option doc.analysis
   |> Option.and_then (fun analysis ->
-      Cursor.at analysis (Text_pos.offset doc.positions position)
-      |> Option.and_then (fun (found : Cursor.t) ->
+      Semantic.Cursor.at analysis (Text_pos.offset doc.positions position)
+      |> Option.and_then (fun (found : Semantic.Cursor.t) ->
           subject analysis found.subject |> Option.map (hover doc found.span)))

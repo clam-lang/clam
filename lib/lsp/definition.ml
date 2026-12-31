@@ -35,8 +35,8 @@ type places = (Driver.file * target) list
 (* What the files of one check declare, found once for all the searches of a
    request, so that each step of a search is a lookup. *)
 type checked = {
-  instances : Instances.index Lazy.t;
-  module_types : Module_types.index Lazy.t;
+  instances : Semantic.Instances.index Lazy.t;
+  module_types : Semantic.Module_types.index Lazy.t;
   symbols : places Symbol.Map.t Lazy.t;
       (** where each symbol is declared outside of functions *)
   modules : Driver.file list Symbol.Module_id.Map.t Lazy.t;
@@ -50,7 +50,7 @@ type context = {
   doc : Document.t;
   checked : (Path.t, checked) Hashtbl.t;  (** by the root of the check *)
   implementations :
-    (Path.t, (Driver.analysis * Instances.beside) option) Hashtbl.t;
+    (Path.t, (Driver.analysis * Semantic.Instances.beside) option) Hashtbl.t;
       (** by the [.clmi] that each [.clm] is beside *)
   tokens : (Path.t, Cst.Node.token Source.Offset.Map.t) Hashtbl.t;
       (** of each file, by where they start *)
@@ -73,7 +73,7 @@ let declared_symbols files =
   in
   List.fold_left
     (fun index file ->
-      List.fold_left (add file) index (Declarations.in_file file))
+      List.fold_left (add file) index (Semantic.Declarations.in_file file))
     Symbol.Map.empty files
   |> Symbol.Map.map List.rev
 
@@ -87,9 +87,9 @@ let files_of_modules files =
   |> Symbol.Module_id.Map.map List.rev
 
 let written_functors files =
-  Functors.in_files files
+  Semantic.Functors.in_files files
   |> Symbol.Application.Functor_map.map
-       (List.map (fun ({ file; name; _ } : Functors.t) ->
+       (List.map (fun ({ file; name; _ } : Semantic.Functors.t) ->
             (file, in_source file name.span)))
 
 let tokens_by_start context (file : Driver.file) =
@@ -102,11 +102,12 @@ let tokens_by_start context (file : Driver.file) =
 
 let checked context (analysis : Driver.analysis) =
   Remembered.find_or_add context.checked analysis.root.path (fun () ->
-      let instances = lazy (Instances.in_files analysis.files) in
+      let instances = lazy (Semantic.Instances.in_files analysis.files) in
       {
         instances;
         module_types =
-          lazy (Module_types.index analysis.files (Lazy.force instances));
+          lazy
+            (Semantic.Module_types.index analysis.files (Lazy.force instances));
         symbols = lazy (declared_symbols analysis.files);
         modules = lazy (files_of_modules analysis.files);
         functors = lazy (written_functors analysis.files);
@@ -122,7 +123,7 @@ let implementation context (interface : Driver.file) =
   Remembered.find_or_add context.implementations interface.path (fun () ->
       Document.implementation context.doc interface
       |> Option.map (fun (analysis : Driver.analysis) ->
-          (analysis, Instances.beside_interface analysis.root)))
+          (analysis, Semantic.Instances.beside_interface analysis.root)))
 
 (* A name that is declared in a function: a variable or a parameter. *)
 let in_function context (analysis : Driver.analysis) symbol =
@@ -218,15 +219,15 @@ type 'set search = {
   followed : 'set;
 }
 
-and 'set given = { binding : Instances.binding; at : 'set search }
+and 'set given = { binding : Semantic.Instances.binding; at : 'set search }
 
 let search_from analysis ~followed = { analysis; given = []; followed }
 
 (* The search goes on at [into], where a step from [search] leads. What the step
    binds is known where it started, and what is bound around the functor that it
    leads to is known where that is. *)
-let enter search ~into ({ found; bindings; bindings_around } : _ Instances.step)
-    =
+let enter search ~into
+    ({ found; bindings; bindings_around } : _ Semantic.Instances.step) =
   let known at = List.map (fun binding -> { binding; at }) in
   let given = known search bindings @ known into bindings_around in
   ({ into with given = given @ into.given }, found)
@@ -267,9 +268,9 @@ let step context search module_id ~given ~beside ~made_from =
 
 let symbol_step context search symbol =
   step context search (Symbol.module_id symbol)
-    ~given:(fun binding -> Instances.given_for binding symbol)
-    ~beside:(fun beside -> Instances.definition_of beside symbol)
-    ~made_from:(fun instances -> Instances.made_from instances symbol)
+    ~given:(fun binding -> Semantic.Instances.given_for binding symbol)
+    ~beside:(fun beside -> Semantic.Instances.definition_of beside symbol)
+    ~made_from:(fun instances -> Semantic.Instances.made_from instances symbol)
 
 (* The last step that has a place is the definition. *)
 let rec of_symbol goal context ({ analysis; _ } as search) symbol =
@@ -287,7 +288,7 @@ let rec of_symbol goal context ({ analysis; _ } as search) symbol =
           match defined with
           | Some target -> Some target
           | None ->
-              Instances.declared_as (instances context analysis) symbol
+              Semantic.Instances.declared_as (instances context analysis) symbol
               |> symbol_in
               |> in_files goal context analysis))
 
@@ -303,7 +304,7 @@ and further_defined context search symbol =
 (* A module that is given a module type, or that a functor makes, is declared
    where its name is, and so is the parameter of a functor. *)
 let of_instance context analysis module_ =
-  Instances.place_of (instances context analysis) module_
+  Semantic.Instances.place_of (instances context analysis) module_
   |> Option.map (fun (file, (name : Token.t)) -> in_source file name.span)
 
 let written_functor goal context analysis functor_ =
@@ -315,9 +316,12 @@ let written_functor goal context analysis functor_ =
 (* The functor in the code behind the module type that declares [functor_]. *)
 let functor_step context search (functor_ : Symbol.Application.functor_) =
   step context search functor_.module_id
-    ~given:(fun binding -> Instances.functor_given_for binding functor_)
-    ~beside:(fun beside -> Instances.functor_definition_of beside functor_)
-    ~made_from:(fun instances -> Instances.functor_in_code instances functor_)
+    ~given:(fun binding ->
+      Semantic.Instances.functor_given_for binding functor_)
+    ~beside:(fun beside ->
+      Semantic.Instances.functor_definition_of beside functor_)
+    ~made_from:(fun instances ->
+      Semantic.Instances.functor_in_code instances functor_)
 
 (* The body of a module with a module type defines the functors in the instance of
    that which it starts from. So a functor is where it is written, and only one
@@ -328,7 +332,9 @@ let functor_step context search (functor_ : Symbol.Application.functor_) =
      } *)
 let rec functor_definition context search functor_ =
   let search, functor_ =
-    Instances.functor_in_body (instances context search.analysis) functor_
+    Semantic.Instances.functor_in_body
+      (instances context search.analysis)
+      functor_
     |> Option.fold ~none:(search, functor_) ~some:(enter search ~into:search)
   in
   let search =
@@ -347,7 +353,7 @@ let rec functor_definition context search functor_ =
       match written_functor Definition context search.analysis functor_ with
       | Some target -> Some target
       | None ->
-          Instances.functor_copied_from
+          Semantic.Instances.functor_copied_from
             (instances context search.analysis)
             functor_
           |> Option.map (enter search ~into:search)
@@ -356,7 +362,9 @@ let rec functor_definition context search functor_ =
 let of_functor goal context (analysis : Driver.analysis) functor_ =
   match goal with
   | Declaration ->
-      Instances.functor_declared_as (instances context analysis) functor_
+      Semantic.Instances.functor_declared_as
+        (instances context analysis)
+        functor_
       |> written_functor goal context analysis
   | Definition ->
       functor_definition context
@@ -364,10 +372,10 @@ let of_functor goal context (analysis : Driver.analysis) functor_ =
         functor_
 
 let of_module_type context analysis ~name declares =
-  Module_types.written_as
+  Semantic.Module_types.written_as
     (Lazy.force (checked context analysis).module_types)
     ~name declares
-  |> Option.map (fun ({ file; name; _ } : Module_types.t) ->
+  |> Option.map (fun ({ file; name; _ } : Semantic.Module_types.t) ->
       in_source file name.span)
 
 let of_module_here goal context analysis module_ =
@@ -389,9 +397,11 @@ let of_module_here goal context analysis module_ =
 
 let module_step context search module_ =
   step context search (Modules.id module_)
-    ~given:(fun binding -> Instances.module_given_for binding module_)
-    ~beside:(fun beside -> Instances.module_definition_of beside module_)
-    ~made_from:(fun instances -> Instances.module_made_from instances module_)
+    ~given:(fun binding -> Semantic.Instances.module_given_for binding module_)
+    ~beside:(fun beside ->
+      Semantic.Instances.module_definition_of beside module_)
+    ~made_from:(fun instances ->
+      Semantic.Instances.module_made_from instances module_)
 
 let rec of_module goal context ({ analysis; followed; _ } as search) module_ =
   match (goal, Modules.instance_id module_) with
@@ -411,7 +421,7 @@ let rec of_module goal context ({ analysis; followed; _ } as search) module_ =
    the one written in the functor. One of an instance is written in a module
    type, which nothing here finds, and one of a C header is not Clam. *)
 let of_member context (analysis : Driver.analysis)
-    ({ body_id; name; index = _ } : Members.declared) =
+    ({ body_id; name; index = _ } : Semantic.Members.declared) =
   let written =
     match Ty.Body_id.unapply body_id with
     | Some (_, in_functor) -> in_functor
@@ -425,7 +435,7 @@ let of_member context (analysis : Driver.analysis)
   let in_file (file : Driver.file) =
     Source.Offset.Map.find_opt (Ty.Body_id.start written)
       (tokens_by_start context file)
-    |> Option.and_then (fun first -> Members.name_in_body first name)
+    |> Option.and_then (fun first -> Semantic.Members.name_in_body first name)
     |> Option.map (fun (name : Token.t) -> in_source file name.span)
   in
   match (Ty.Body_id.file written, Ty.Body_id.instance written) with
@@ -441,7 +451,8 @@ let location (doc : Document.t) { path; text; span; written_in = _ } =
   Types.Location.create ~uri:(Document.uri_of doc path)
     ~range:(Text_pos.range positions span)
 
-let of_subject goal context analysis : Cursor.subject -> target list = function
+let of_subject goal context analysis : Semantic.Cursor.subject -> target list =
+  function
   | Symbol symbol ->
       of_symbol goal context
         (search_from analysis ~followed:Symbol.Set.empty)
@@ -460,8 +471,8 @@ let of_subject goal context analysis : Cursor.subject -> target list = function
 let at goal (doc : Document.t) position =
   Result.to_option doc.analysis
   |> Option.and_then (fun analysis ->
-      Cursor.at analysis (Text_pos.offset doc.positions position)
-      |> Option.map (fun ({ subject; _ } : Cursor.t) ->
+      Semantic.Cursor.at analysis (Text_pos.offset doc.positions position)
+      |> Option.map (fun ({ subject; _ } : Semantic.Cursor.t) ->
           of_subject goal (context doc) analysis subject))
   |> Option.value ~default:[]
   |> List.map (location doc)

@@ -44,7 +44,7 @@ val context : Document.t -> context
 (** [context doc] is for the searches of a request about the file of [doc]. *)
 
 val of_subject :
-  goal -> context -> Driver.analysis -> Cursor.subject -> target list
+  goal -> context -> Driver.analysis -> Semantic.Cursor.subject -> target list
 (** [of_subject goal context analysis subject] is where [subject], which a name
     in the root of [analysis] stands for, is declared or defined, as for {!at}.
     Each step of the search is a lookup in what [context] has found, so many

@@ -1,0 +1,5 @@
+(library
+ (name semantic)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token cst ast symbol ty typed modules resolve driver))
