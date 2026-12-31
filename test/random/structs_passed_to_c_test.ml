@@ -14,7 +14,15 @@
 
    There has to be an error at `f0`, which is the first to lead to the `m0` of
    `S1`, and at `f1`, but none at `f2`. This is found here from how the program was
-   made, and compared with what the compiler says. *)
+   made, and compared with what the compiler says.
+
+   In the second test, all is in `main.clm`. A module type hides the structs, and
+   the declarations are in three places, in a random order:
+
+     module lib : Lib { ... }
+     module user { extern lib::S1* f20; }
+     extern void f23(lib::S2* s);
+     module deep { module inner { extern void f27(lib::S0 s); } }  *)
 
 open Choice
 module Ids = Set.Make (Int)
@@ -85,12 +93,18 @@ let implementation structs =
     structs
   |> String.concat ""
 
-let extern_text index (id, use, place) =
+(* A line of `main.clm`. *)
+type line = Text of string | Extern of (int * use * place)
+
+let texts text =
+  String.split_on_char '\n' text |> List.map (fun line -> Text line)
+
+let extern_text number (id, use, place) =
   let star = match use with By_value -> "" | By_pointer -> "*" in
   match place with
-  | Parameter -> Format.asprintf "extern void f%d(lib::S%d%s s);" index id star
-  | Result -> Format.asprintf "extern lib::S%d%s f%d();" id star index
-  | Variable -> Format.asprintf "extern lib::S%d%s f%d;" id star index
+  | Parameter -> Format.asprintf "extern void f%d(lib::S%d%s s);" number id star
+  | Result -> Format.asprintf "extern lib::S%d%s f%d();" id star number
+  | Variable -> Format.asprintf "extern lib::S%d%s f%d;" id star number
 
 let an_extern random ~count =
   let id = below random count in
@@ -119,24 +133,44 @@ let rec reached structs (seen, is_wrong) id =
         | Cannot_be_called _ -> (seen, true))
       members
 
-let first_extern_line = 3
+let numbered lines = List.mapi (fun index line -> (index + 1, line)) lines
 
-let wrong_lines structs externs =
-  let add (seen, lines) (index, (id, use, _)) =
-    let { is_hidden; _ } = List.nth structs id in
-    let seen, leads_to_wrong = reached structs (seen, false) id in
-    let is_wrong =
-      match use with
-      | By_value -> is_hidden || leads_to_wrong
-      | By_pointer -> leads_to_wrong
-    in
-    (seen, if is_wrong then Ids.add (index + first_extern_line) lines else lines)
+let wrong_lines structs lines =
+  let add (seen, wrong) = function
+    | _, Text _ -> (seen, wrong)
+    | number, Extern (id, use, _) ->
+        let { is_hidden; _ } = List.nth structs id in
+        let seen, leads_to_wrong = reached structs (seen, false) id in
+        let is_wrong =
+          match use with
+          | By_value -> is_hidden || leads_to_wrong
+          | By_pointer -> leads_to_wrong
+        in
+        (seen, if is_wrong then Ids.add number wrong else wrong)
   in
-  let _, lines =
-    List.mapi (fun index extern -> (index, extern)) externs
-    |> List.fold ~init:(Ids.empty, Ids.empty) add
+  let _, wrong = numbered lines |> List.fold ~init:(Ids.empty, Ids.empty) add in
+  wrong
+
+let in_files _ structs externs =
+  Checked.write "lib.clmi" (interface structs);
+  Checked.write "lib.clm" (implementation structs);
+  texts {|module lib = #include "lib";
+|} @ externs
+
+let in_braces random structs externs =
+  let in_module name lines =
+    texts (Format.asprintf "module %s {" name) @ lines @ texts "}"
   in
-  lines
+  let user, others =
+    List.partition (fun _ -> happens random ~percent:33) externs
+  in
+  let deep, top = List.partition (fun _ -> happens random ~percent:50) others in
+  let places =
+    [ in_module "user" user; in_module "deep" (in_module "inner" deep); top ]
+  in
+  in_module "type Lib" (texts (interface structs))
+  @ in_module "lib : Lib" (texts (implementation structs))
+  @ List.concat (shuffled random places)
 
 (* The lines of `main.clm` in a report, which has `main.clm:3:17` for each error.
    An error in another file is a mistake here. *)
@@ -151,24 +185,24 @@ let reported_lines report =
       | _ -> None)
   |> Ids.of_list
 
-let check_program seed =
+(* [main] gives the lines of `main.clm`, and writes the other files. *)
+let check_program main files seed =
   let random = Random.State.make [| seed |] in
   let count = 2 + below random 10 in
   let structs = List.init count (fun _ -> a_struct random ~count) in
   let externs =
-    List.init (1 + below random 10) (fun _ -> an_extern random ~count)
+    List.init (1 + below random 10) (fun _ -> Extern (an_extern random ~count))
   in
-  Checked.write "lib.clmi" (interface structs);
-  Checked.write "lib.clm" (implementation structs);
+  let lines = main random structs externs in
+  let line_text = function
+    | _, Text text -> text
+    | number, Extern extern -> extern_text number extern
+  in
   Checked.write "main.clm"
-    ({|module lib = #include "lib";
-
-|}
-    ^ (List.mapi extern_text externs |> String.concat "\n")
-    ^ "\n");
-  let expected = wrong_lines structs externs in
+    ((numbered lines |> List.map line_text |> String.concat "\n") ^ "\n");
+  let expected = wrong_lines structs lines in
   let found =
-    match Checked.check [ "lib.clm"; "main.clm" ] with
+    match Checked.check files with
     | Accepted -> Ids.empty
     | Rejected { report; _ } -> reported_lines report
     | Raised said -> failwith (Format.asprintf "%d: %s" seed said)
@@ -177,12 +211,20 @@ let check_program seed =
     failwith (Format.asprintf "%d: the errors are at other lines" seed);
   Ids.cardinal expected
 
-let%expect_test
-    "each member that C cannot call is reported where it is first reached" =
+let check_programs main files =
   let wrong =
-    Checked.in_new_directory (fun () -> List.init 200 check_program)
+    Checked.in_new_directory (fun () ->
+        List.init 200 (check_program main files))
   in
   let programs = List.length (List.filter (fun count -> count > 0) wrong) in
   Format.printf "%d programs with an error, %d errors" programs
-    (List.fold ~init:0 ( + ) wrong);
+    (List.fold ~init:0 ( + ) wrong)
+
+let%expect_test
+    "each member that C cannot call is reported where it is first reached" =
+  check_programs in_files [ "lib.clm"; "main.clm" ];
   [%expect {| 108 programs with an error, 168 errors |}]
+
+let%expect_test "what is first is so for the whole file, also in braces" =
+  check_programs in_braces [ "main.clm" ];
+  [%expect {| 108 programs with an error, 169 errors |}]

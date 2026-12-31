@@ -8,3 +8,6 @@ val one_of : Random.State.t -> 'a list -> 'a
 
 val happens : Random.State.t -> percent:int -> bool
 (** [happens random ~percent] is true in [percent] of 100 calls. *)
+
+val shuffled : Random.State.t -> 'a list -> 'a list
+(** [shuffled random items] is [items] in a random order. *)

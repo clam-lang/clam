@@ -757,7 +757,7 @@ type state = {
       (** whether an abstract type is one that only the `.clm` of this `.clmi`
           defines *)
   mutable shared : Passed_to_c.t list;
-      (** the types written in `extern` declarations, in reverse *)
+      (** the types written in `extern` declarations *)
   mutable externs : (Symbol.t * Source.Span.t) list;
 }
 
@@ -836,6 +836,17 @@ let has_unknown_size st ty =
       None
   | In_file _, Some symbol when st.is_defined_later symbol -> None
   | In_file _, (Some _ | None) -> Elaborate.incomplete st.elaborate ty
+
+(* The scopes of a file are read one after the other, and the top of the file is
+   the first. A module in braces can be written before a declaration there:
+
+     module user { extern void add(Node* node); }
+     extern void remove(Node* node);  *)
+let in_file_order shared =
+  List.sort
+    (fun (a : Passed_to_c.t) (b : Passed_to_c.t) ->
+      Int.compare a.at.start b.at.start)
+    shared
 
 let share st linkage node ty use =
   match (linkage, Option.bind node span) with
@@ -2393,7 +2404,8 @@ let read target module_ origin ~interface ~included ~constant file =
   in
   List.map given_bodies parts |> List.iter add_values;
   Elaborate.finish elaborate;
-  defined_for_c @ List.concat_map (fun st -> List.rev st.shared) states
+  defined_for_c @ List.concat_map (fun st -> st.shared) states
+  |> in_file_order
   |> Passed_to_c.check
        (Elaborate.structs elaborate)
        ~module_id:(Modules.id module_)

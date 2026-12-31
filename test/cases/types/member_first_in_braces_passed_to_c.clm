@@ -1,0 +1,9 @@
+type Node = struct { void(int[4])* call; };
+
+module user {
+    extern void add(Node* node);
+}
+
+extern void remove(Node* node);
+
+int main() { return 0; }
