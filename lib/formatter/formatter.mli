@@ -13,8 +13,26 @@
     text                    the one that fits
     v}
 
-    There are no options: a file has one way to be formatted, or is left as it
-    is if it says so with a {!Control_comment}. *)
+    The {!Options} say how long a line can be and what indents it. With the same
+    options a file has one way to be formatted, or is left as it is if it says
+    so with a {!Control_comment}. [clam-fmt] and the language server choose the
+    options. *)
+
+(** How long a line can be and what indents it. *)
+module Options : sig
+  type width = Doc.width =
+    | Columns of int  (** at most this many columns *)
+    | Unbounded  (** no limit: what has no newline in it stays on one line *)
+
+  type indentation = Doc.indentation =
+    | Spaces of int  (** each level is this many spaces *)
+    | Tabs of int  (** each level is a tab, which counts as this many columns *)
+
+  type t = { width : width; indentation : indentation }
+
+  val default : t
+  (** Lines of at most 80 columns, and 4 spaces for each level. *)
+end
 
 type outcome =
   | Formatted of string
@@ -29,8 +47,8 @@ exception Changed_program
 (** The result would not have the tokens and comments of the source: a bug in
     the formatter, whatever the input. *)
 
-val format : string -> outcome
-(** [format source] is [source] formatted, in lines of at most 80 columns. A
-    line is longer only if it has no place to break it, as in a long string or
-    comment. A file that is [Turned_off] is not parsed, so it can have errors.
-*)
+val format : Options.t -> string -> outcome
+(** [format options source] is [source] formatted, in lines no longer than the
+    width of [options]. A line is longer only if it has no place to break it, as
+    in a long string or comment. A file that is [Turned_off] is not parsed, so
+    it can have errors. *)

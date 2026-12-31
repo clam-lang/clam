@@ -72,13 +72,39 @@ val line_comment : string -> t
 val concat : t list -> t
 
 val nest : t -> t
-(** [nest doc] is [doc] with the newlines in it indented by 4 more columns. *)
+(** [nest doc] is [doc] with the newlines in it indented by one more level. How
+    wide a level is, and whether it is spaces or a tab, is up to {!render}. *)
 
 val group : t -> t
 (** [group doc] is [doc] on one line if that fits and has no newline in it, and
     otherwise with all its own lines broken. What follows the group on the same
     line, such as a [;], has to fit too. *)
 
-val render : width:int -> t -> string
-(** [render ~width doc] is the text of [doc], in lines of at most [width] bytes
-    where the groups allow it. It ends in a newline, unless it is empty. *)
+(** How long a line can be. *)
+type width =
+  | Columns of int  (** at most this many columns *)
+  | Unbounded  (** no limit: every group without a newline in it fits *)
+
+(** What one level of {!nest} is at the start of a line. *)
+type indentation =
+  | Spaces of int  (** this many spaces *)
+  | Tabs of int  (** one tab, which counts as this many columns *)
+
+val render : width:width -> indentation:indentation -> t -> string
+(** [render ~width ~indentation doc] is the text of [doc], in lines no longer
+    than [width] where the groups allow it. A column is a byte, but for a tab of
+    the [indentation]. The text ends in a newline, unless it is empty.
+
+    With [~width:(Columns 12)], this call breaks with [Tabs 8] and not with
+    [Spaces 4], as the tab before [g] counts as 8 columns:
+
+    {v
+    Spaces 4             Tabs 8 (a tab shown as <TAB>)
+    f(                   f(
+        g(a, b),         <TAB>g(
+        c                <TAB><TAB>a,
+    )                    <TAB><TAB>b
+                         <TAB>),
+                         <TAB>c
+                         )
+    v} *)

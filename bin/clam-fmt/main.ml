@@ -23,7 +23,7 @@ let print_errors path text errors =
   errors |> List.iter (fun error -> prerr_endline (Report.render file error))
 
 let format_text mode path text =
-  match (Formatter.format text, mode) with
+  match (Formatter.format Formatter.Options.default text, mode) with
   | (Wrong_comment errors | Invalid errors), _ ->
       print_errors path text errors;
       Failed
@@ -55,7 +55,7 @@ let format_file mode path =
 
 let format_input mode =
   let text = In_channel.input_all stdin in
-  match (Formatter.format text, mode) with
+  match (Formatter.format Formatter.Options.default text, mode) with
   | (Wrong_comment errors | Invalid errors), _ ->
       print_errors (Path.of_string "<stdin>") text errors;
       Failed

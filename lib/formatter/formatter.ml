@@ -6,7 +6,13 @@ type outcome =
 
 exception Changed_program
 
-let width = 80
+module Options = struct
+  type width = Doc.width = Columns of int | Unbounded
+  type indentation = Doc.indentation = Spaces of int | Tabs of int
+  type t = { width : width; indentation : indentation }
+
+  let default = { width = Columns 80; indentation = Spaces 4 }
+end
 
 let comments source (lexed : Lexer.result) =
   List.map
@@ -26,15 +32,15 @@ let end_of_file (lexed : Lexer.result) =
   | eof :: _ -> eof
   | [] -> invalid_arg "Formatter: the lexer gave no end of file"
 
-let format_parsed source lexed tree =
+let format_parsed (options : Options.t) source lexed tree =
   let formatted =
     Layout.file ~source (Trivia.make source lexed) tree ~eof:(end_of_file lexed)
-    |> Doc.render ~width
+    |> Doc.render ~width:options.width ~indentation:options.indentation
   in
   if same_program source lexed formatted then formatted
   else raise Changed_program
 
-let format source =
+let format options source =
   let lexed = Lexer.run source in
   match Control_comment.read source lexed with
   | Error errors -> Wrong_comment errors
@@ -45,4 +51,4 @@ let format source =
         List.filter Source.Diagnostic.is_error (lexed.diagnostics @ diagnostics)
       with
       | _ :: _ as errors -> Invalid errors
-      | [] -> Formatted (format_parsed source lexed tree))
+      | [] -> Formatted (format_parsed options source lexed tree))

@@ -18,6 +18,8 @@
 
    It prints what is wrong, and exits with 1 if there is anything. *)
 
+let format = Formatter.format Formatter.Options.default
+
 let rec files path =
   let name = Path.to_string path in
   if Sys.is_directory name then
@@ -38,8 +40,7 @@ let ends_in_space line =
 let problems source formatted =
   [
     ("the tree is another one", tree source <> tree formatted);
-    ( "formatting it again changes it",
-      Formatter.format formatted <> Formatted formatted );
+    ("formatting it again changes it", format formatted <> Formatted formatted);
     ( "a line ends in white space",
       String.split_on_char '\n' formatted |> List.exists ends_in_space );
   ]
@@ -66,7 +67,7 @@ let without_empty_lines text =
 let same_layout source formatted =
   (Lexer.run source).comments <> []
   ||
-  match Formatter.format (respaced source (fun _ -> "\n")) with
+  match format (respaced source (fun _ -> "\n")) with
   | Formatted other -> without_empty_lines other = without_empty_lines formatted
   | Turned_off | Wrong_comment _ | Invalid _ -> false
 
@@ -89,7 +90,7 @@ let comment_problems source =
   [ 0; 1; 2 ]
   |> List.concat_map (fun start ->
       let source = with_comments source ~start in
-      match Formatter.format source with
+      match format source with
       | Formatted formatted ->
           problems source formatted
           |> List.map (Format.asprintf "with comments from %d: %s" start)
@@ -98,7 +99,7 @@ let comment_problems source =
 
 let check path =
   let source = Fs.read path in
-  match Formatter.format source with
+  match format source with
   | Turned_off | Invalid _ -> []
   | Wrong_comment _ -> [ "a wrong comment: run `clam-fmt` on it" ]
   | Formatted formatted ->
