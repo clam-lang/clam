@@ -1,0 +1,26 @@
+// functor_struct_of_module_type.clmcore
+type Open = struct { int; };
+
+import int a::one();
+import int a::store::size(Open);
+
+int main() {
+  Open %0 = (Open){1};
+  int %1 = a::store::size(%0);
+  int %2 = a::one();
+  int %3 = %1 - %2;
+  return %3;
+}
+
+// functor_struct_of_module_type.functors.clmcore
+type Open = struct { int; };
+
+int a::one() {
+  Open %0 = (Open){1};
+  int %1 = a::store::size(%0);
+  return %1;
+}
+
+int a::store::size(Open open) {
+  return open.n;
+}

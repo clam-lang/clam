@@ -220,6 +220,7 @@ long second() {
 The first is `clam_tagnames_f73ef7e2_Pair` and the second `clam_tagnames_f73ef7e2_2_Pair`. One with no name has only a number.
 
 - `Lower` counts them (`Struct_numbers`), while it still knows every struct of each interface. `Mono` then leaves out those that the module does not use. So every module gives a struct the same tag.
+- With `module store : Store { ... }` in the body of a functor, the body knows a struct of `Store` twice: in `store`, and as whoever uses `store` sees it. Both are one struct in an application, with the number of the one that it really is (`own_adts` in `Mono`'s `Instance`).
 - Those of the interface are counted first, and those in functions last, as only the module itself sees them.
 - A struct in C has its tag, as `struct_point`. One that only has a typedef name has `typedef_` before it, as C can have a `struct point` and a typedef `struct_point`.
 - A struct of a C header that has no tag can have another number in another module, as each counts only those of the headers that it includes. That is one with no name at all, or a second one with the same typedef name in another header.
