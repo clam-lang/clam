@@ -7,6 +7,32 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 - Language decisions belong to the user. Ask, with options and a recommendation, one question at a time, and record the answer in `DESIGN.md` and then `SPEC.md`.
 - Every decision in `DESIGN.md` comes with examples and its rationale: what is accepted, what is rejected and with which error, why, and which alternative was not taken.
 - Every code example has its full context, in documents, reviews and pull requests. It shows the declaration of each name that it uses, and each file that it includes under the file's name, so that a reader can copy it and compile it. No `...` in the place of code. If two examples need the same declarations, repeat them. Compile the examples, as far as the compiler can.
+- Annotate the key points of a code example with short comments in it, in documents, reviews and pull requests: the line that the text is about, what is accepted, what is an error and which one, what a value or a type is there, and what differs from the line above. A reader who sees only the snippet should know where to look and why. Leave the other lines without a comment.
+
+  ```c
+  module type Any { type Key; }
+
+  module holds(elem : Any) {
+      type Box = struct { elem::Key key; };
+
+      int calls = 0;
+  }
+
+  module ints {
+      type Key = int;
+  }
+
+  module a = holds(ints);
+  module b = holds(ints); // the same functor and argument as `a`
+
+  a::Box same(b::Box box) {
+      return box; // fine: `a::Box` and `b::Box` are one type
+  }
+
+  int* counter() {
+      return &a::calls; // the variable of `a`: `b::calls` is another
+  }
+  ```
 - A point marked **Unspecified** in `SPEC.md` is undecided. Never fill one in by guessing. In the compiler, reject the construct with a diagnostic that says it is not decided.
 - C text keeps its C meaning or is rejected. It never silently means something else.
 - Code that is legitimate but pointless is a warning, not an error (`DESIGN.md`, "Errors and warnings"). A new check on such code follows this without asking.
