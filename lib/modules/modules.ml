@@ -447,13 +447,6 @@ let included_entry include_ macro st =
   | Some span ->
       included include_ macro span |> Result.map plain |> known_or_report st
 
-let module_expr_span = function
-  | Me_path node -> span node
-  | Me_macro node -> span node
-  | Me_apply node -> span node
-  | Me_switch node -> span node
-  | Me_error node -> span node
-
 let module_type_span = function
   | Mt_path node -> span node
   | Mt_with node -> span node

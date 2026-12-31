@@ -29,7 +29,18 @@ val in_file : Ast.decl list -> Modules.t -> t Symbol.Map.t
 val of_module_in_file :
   Ast.decl list -> Modules.t -> path:string list -> Source.Span.t option
 (** [of_module_in_file decls m ~path] is where the file with [decls] defines a
-    module that its `.clmi` declares by a module type: the `two` of `module s =
-    two;` above for [[ "s" ]], and also for [[ "s"; "inner" ]] if `s` has an
-    `inner`. It is [None] if the `.clmi` declares no such module, or the file
-    does not define it. *)
+    module that its `.clmi` declares by a module type, or one inside it. It is
+    the `two` of `module s = two;` above for [[ "s" ]].
+
+    For a module inside, it goes as far into the braces of this file as it can:
+
+    {v
+    module outer {
+        module inner = b::t;       ["s"; "inner"]     at `b::t`
+    }
+    module s = outer;              ["s"]              at `outer`
+    v}
+
+    With `module s = b::u;` it is `b::u` for both, as the `inner` of `b::u` is
+    in another file. It is [None] if the `.clmi` declares no module of that
+    name, or the file does not define it. *)
