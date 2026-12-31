@@ -1,0 +1,120 @@
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+// Of a struct whose C type has no name, and of one that C cannot assign.
+struct own::shape shape = { { 1, 2 }, { { 3 }, { 4 } } };
+struct own::fixed fixed = { 5, 6 };
+struct own::variant variant = { .tag = 1, .lo = 2, .hi = 0, .last = 3 };
+struct own::grid[2] grids = { { { { 1, 2, 3 }, { 4, 5, 6 } }, {} }, {} };
+
+int twice(int n) { return n * 2; }
+
+struct own::fixed chosen(bool first, struct own::fixed a) {
+    // One variable of a type that C cannot assign, with two first values.
+    struct own::fixed b = { 7, 8 };
+    return first ? a : b;
+}
+
+int arrays() {
+    struct own::grid g = own::grid_of(2);
+    auto copy = g;
+    copy.cells[1][2] = 40;
+    int[3] row = copy.cells[1];
+    g.cells[0] = row;
+    g.cells[0][0] += 1;
+    const int[2][3] all = g.cells;
+    struct own::grid made = { all, copy.name };
+    return own::grid_sum(g)
+        + own::grid_sum(made)
+        + all[0][2]
+        + grids[0].cells[1][1];
+}
+
+int constants() {
+    int sum = 0;
+    for (int i = 0; i < 3; i++) {
+        // A new one each time around.
+        struct own::fixed f = { i, i };
+        auto g = chosen(i == 1, f);
+        struct own::holder h = { g, i };
+        h.first.uses += 100;
+        sum += own::fixed_sum(f) + h.first.uses + own::fixed_of(i).uses;
+        sum += (i == 0 ? f : g).id;
+    }
+    return sum + fixed.id;
+}
+
+int constant_elements(int n) {
+    int[2] ids = { n, 2 };
+    struct own::fixed[2] rows = { { 3, n }, own::fixed_of(4) };
+    auto both = rows;
+    struct own::table t = { ids, both };
+    auto again = t;
+    auto kept = again.rows;
+    return own::table_sum(again) + kept[0].uses + again.ids[1];
+}
+
+int macros() {
+    struct own::action a = { .u_ = { .other_ = 0 }, .plain = 4 };
+    a.u_.handler_ = 3;
+    struct own::callbacks c = { twice };
+    return a.plain * a.u_.handler_ + c.apply!(5);
+}
+
+int unnamed() {
+    auto s = shape;
+    auto corner = s.corner;
+    corner.x += 10;
+    s.corner = corner;
+    s.sizes[1].w = 7;
+    auto sizes = s.sizes;
+    own::Size size = { 2 };
+    auto handle = own::handle_of(9)!;
+    auto pointee = *handle;
+    return s.corner.x
+        + sizes[1].w
+        + shape.sizes[1].w
+        + (int)size.a
+        + pointee.value;
+}
+
+int anonymous(int n) {
+    struct own::variant v = { .tag = n, .lo = 0, .hi = (short)n, .last = 1 };
+    v.lo = 5;
+    struct own::variant w = { .tag = 0, .f = 0.0f, .last = 0 };
+    w = v;
+    struct own::variant braced = { n, { 6 }, 3 };
+    w.last += braced.i * 100 + braced.last;
+    w.i -= 4;
+    return own::variant_sum(w) + variant.lo + variant.last;
+}
+
+int bits(unsigned int n) {
+    struct own::bits b = { n, -2, 1 };
+    b.b -= 1;
+    auto c = b;
+    c.a += 1;
+    return (int)c.a * 100 + c.b + (int)c.c;
+}
+
+int others() {
+    struct own::packed p = { 1, 2, 3 };
+    union own::number number = { .both = { 8, 9 } };
+    number.i += 1;
+    struct own::ticking t = { 1, nullptr };
+    t.next = &t;
+    t.next!.now += 1;
+    return p.b + (int)p.c + number.both[0] + number.both[1] + t.now;
+}
+
+int main() {
+    stdio::printf(c"arrays %d\n", arrays());
+    stdio::printf(c"constants %d\n", constants());
+    stdio::printf(c"constant elements %d\n", constant_elements(1));
+    stdio::printf(c"macros %d\n", macros());
+    stdio::printf(c"unnamed %d\n", unnamed());
+    stdio::printf(c"anonymous %d\n", anonymous(2));
+    stdio::printf(c"bits %d\n", bits(4));
+    stdio::printf(c"others %d\n", others());
+    return 0;
+}

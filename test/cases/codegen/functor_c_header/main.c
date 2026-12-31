@@ -21,8 +21,8 @@ int clam_main_main()
 #include "clam.h"
 static const char* clam_file = "out.clm";
 # 1 "clam-headers" 1 3
-#include <stdio.h>
 #include <stdlib.h>
+#include <stdio.h>
 # 10 "" 2
 
 extern void clam_main_1a_show(int);

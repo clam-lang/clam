@@ -1,0 +1,5 @@
+b::T one = { 1 };
+
+b::T made(int n) { return { (char)n }; }
+
+b::T* kept() { return &one; }

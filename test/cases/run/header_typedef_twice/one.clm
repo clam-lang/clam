@@ -1,1 +1,6 @@
-int one(a::T* p) { return p.a; }
+int read(a::T* p) { return p.a; }
+
+int one() {
+    a::T t = { 300 };
+    return read(&t);
+}

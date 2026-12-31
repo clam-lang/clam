@@ -131,6 +131,10 @@ val members : t -> Symbol.Body_id.t -> (int * Ty.member) list
 (** [members st id] is the members of the struct [id] that are not padding, each
     with its place among all of them. It is [Ty.members]. *)
 
+val is_assignable : t -> Ty.slot -> bool
+(** [is_assignable st slot] is [Ty.is_assignable] for the structs of [st]:
+    whether nothing in [slot] is `const`. *)
+
 val adt_member_slot : t -> Symbol.Body_id.t -> Typed.member -> Core.slot
 (** [adt_member_slot st id m] is what the member [m] of the struct or union [id]
     holds, or the payload if [id] is an enum union and [m] a case. *)

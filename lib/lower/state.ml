@@ -76,10 +76,10 @@ let global_of symbol (value : Interface.value) : Core.global =
       | Functor { declared = By_body; _ }
       | Application _ ) ) ->
       C_symbol (Symbol.name symbol)
-  | C_header { name; params; _ }, _ -> (
+  | C_header { use = Type _; _ }, _ -> failwith "a value that is a type of C"
+  | C_header { use = Value name; _ }, _ -> (
       match value.kind with
-      | Function _ ->
-          Header_function { name; param_types_in_c = Iarray.of_list params }
+      | Function _ -> Header_function name
       | Variable held | Expression { slot = held; gives = Place } ->
           Header_variable { name; slot = slot held }
       | Expression { gives = Value; _ } -> Header_macro name
@@ -125,6 +125,7 @@ let new_array { shared; supply } slot value : Core.global =
   Native symbol
 
 let members st = Ty.members st.shared.structs
+let is_assignable st = Ty.is_assignable st.shared.structs
 
 let adt_member_slot st id ({ index; _ } : Typed.member) =
   match Ty.member_at st.shared.structs id index with

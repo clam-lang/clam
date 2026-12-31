@@ -1,0 +1,8 @@
+module c = #include "s.h";
+
+int main() {
+    c::entry first = { 1, { 2, 3 } };
+    // a copy of what is `const`
+    c::entry second = first;
+    return c::entry_sum(second) - 4;
+}

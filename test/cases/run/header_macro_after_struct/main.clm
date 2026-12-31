@@ -1,0 +1,20 @@
+module c = #include "s.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    struct c::s x = { 10, 20 };
+    // one statement with the member `size` and a macro that uses the macro `size`
+    x.size = c::SHARED_SIZE;
+    stdio::printf(c"%d %d\n", x.size, x.other);
+    x.size += c::TWICE_SIZE + x.size;
+    stdio::printf(c"%d %d\n", x.size, x.other);
+    // the macro as a place, and the member of the same name beside it
+    c::SHARED_SIZE = x.size + 1;
+    stdio::printf(
+        c"%d %d %d\n",
+        c::shared.size,
+        c::shared.other,
+        x.size + c::SHARED_SIZE
+    );
+    return 0;
+}

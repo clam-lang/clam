@@ -10,9 +10,9 @@ two headers, compiled: accepted, 8 parsed, 0 alive
 two headers, analysed: 0 diagnostics, 4 parsed, 0 alive
 two declarations that differ, compiled: rejected, 4 parsed, 0 alive
 two declarations that differ, analysed: 1 diagnostics, 4 parsed, 0 alive
-a header that rejects the other, compiled: rejected, 5 parsed, 0 alive
+a header that rejects the other, compiled: rejected, 8 parsed, 0 alive
 a header that rejects the other, analysed: 0 diagnostics, 4 parsed, 0 alive
-a header that the other changes, compiled: rejected, 7 parsed, 0 alive
+a header that the other changes, compiled: rejected, 16 parsed, 0 alive
 a header that the other changes, analysed: 0 diagnostics, 4 parsed, 0 alive
 the language server: 5 edits, 2 parsed, 0 alive
 an exception while a unit is read: raised, 1 parsed, 0 alive

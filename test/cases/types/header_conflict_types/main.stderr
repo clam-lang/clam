@@ -1,5 +1,9 @@
-error: the C headers that this module uses conflict
-    = in main.clm
+error: the C headers `size.h` and `room.h` conflict
+    ┌─ main.clm:7:11
+  6 │      int n = size::unit()
+    │              ------------ `unit` is from `size.h`
+  7 │          + room::fill(&r)
+    │            ^^^^^^^^^^^^^^ `fill` is from `room.h`
     = note: `fill`, or something that it uses, is defined differently after the other headers
     = note: `visit`, or something that it uses, is defined differently after the other headers
     = note: `next`, or something that it uses, is defined differently after the other headers
@@ -14,3 +18,4 @@ error: the C headers that this module uses conflict
     = note: `both`, or something that it uses, is defined differently after the other headers
     = note: `unnamed`, or something that it uses, is defined differently after the other headers
     = note: `FIRST`, or something that it uses, is defined differently after the other headers
+    = note: `struct room`, or something that it uses, is defined differently after the other headers

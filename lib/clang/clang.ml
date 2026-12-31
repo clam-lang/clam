@@ -223,6 +223,18 @@ let definition cursor =
 
 let parent = F.parent
 let equal a b = is_set (F.are_equal a b)
+
+module Table = struct
+  include Hashtbl.Make (struct
+    type t = T.cursor structure
+
+    let equal = equal
+    let hash cursor = Unsigned.UInt.to_int (F.hash cursor)
+  end)
+
+  let create () = create 16
+end
+
 let referenced = F.referenced
 let is_function_like cursor = is_set (F.is_function_like cursor)
 let is_anonymous cursor = is_set (F.is_anonymous cursor)

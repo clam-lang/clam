@@ -1,0 +1,18 @@
+// This module includes no header with `Shape` or `struct point`. The C that is made
+// of it does, as it uses their members.
+module tree = #include "tree";
+module stdio = #include "<stdio.h>";
+
+int corner(int side) {
+    auto shape = tree::shape_of(side);
+    auto point = shape.corner;
+    point.x += 1;
+    return point.x * 10 + shape.corner.y;
+}
+
+int main() {
+    auto kept = tree::kept();
+    kept.corner.y = 7;
+    stdio::printf(c"%d %ld %d\n", corner(3), kept.area, tree::kept().corner.y);
+    return 0;
+}

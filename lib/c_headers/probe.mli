@@ -28,6 +28,13 @@ val text_macros : string
 (** The definition of `CLAM_TEXT_OF`, which has to come before the probes that
     {!expansion_probe} writes. *)
 
+val type_probe : int -> string -> string
+(** [type_probe i text] is the same for a type, which C writes as [text]. The
+    variable is a pointer to it:
+
+    {v void clam_value_2(void) { __auto_type clam_value = ((struct s* )0); } v}
+*)
+
 val expansion_name : int -> string
 (** [expansion_name i] is the name of the {!expansion_probe} of the macro with
     number [i]: `clam_text_0` above. *)

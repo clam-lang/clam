@@ -1,0 +1,4 @@
+module b = #include "b.h";
+
+b::T made(int n);
+b::T* kept();

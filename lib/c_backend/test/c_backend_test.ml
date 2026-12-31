@@ -15,7 +15,10 @@ int f(int int_, bool b) {
       ~file:(Path.of_string "a\\\"b.clm")
       ~text:src typed
   in
-  let { C_backend.text; _ } = C_backend.emit ~root:(Path.of_string "/") core in
+  let { C_backend.text; _ } =
+    C_backend.emit ~root:(Path.of_string "/")
+      ~header_names:C_backend.no_header_names core
+  in
   print_string text;
   [%expect
     {|
@@ -87,7 +90,8 @@ let emit ?source_lines ?entry_point src =
       typed
   in
   Core_check.run Module core |> Result.iter_error print_endline;
-  C_backend.emit ?source_lines ?entry_point ~root:(Path.of_string "/") core
+  C_backend.emit ?source_lines ?entry_point ~root:(Path.of_string "/")
+    ~header_names:C_backend.no_header_names core
 
 let show src = print_string (emit src).text
 

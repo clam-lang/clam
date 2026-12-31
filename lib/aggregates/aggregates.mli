@@ -68,6 +68,18 @@ val with_what_is_behind_pointers : ?also:Core.ty list -> Core.t -> t list
     of [core] or a type in [also] leads to, in the same order. For `Path` it has
     the definition of `Point` too. {!Core_layout} looks at the size of each. *)
 
+(** Something that code uses, for {!first_use}. *)
+type used = Type of t | Global of Core.global
+
+val first_use : (used -> bool) -> Core.t -> (Path.t * Source.Span.t) option
+(** [first_use is_wanted core] is where [core] first uses something that
+    [is_wanted], with the file that it is in. That is the innermost statement
+    that does, the name of a function if its parameters or its result do, or a
+    variable of the module. A type is used where C has to know it, so for a
+    `Path` it is asked about each type that {!in_definition_order} has for it.
+
+    It goes through [core] again for each statement, so it is for an error. *)
+
 val having_member : Core.ty -> Core.t -> Symbol.Body_id.t list
 (** [having_member ty core] is each struct, union and enum union in [core] with
     a member that has the type [ty], as {!with_what_is_behind_pointers} gives

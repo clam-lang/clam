@@ -1,0 +1,13 @@
+module c = #include "s.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    // without designators: `cells` is 1 and `other` is 2
+    struct c::s x = { 1, 2 };
+    // the member that the struct declares as `cells`, so 1
+    stdio::printf(c"%d\n", x.cells);
+    x.cells = 5;
+    // `first` reads `other` in C, as the macro says: 2
+    stdio::printf(c"%d %d\n", x.other, c::first(&x));
+    return 0;
+}

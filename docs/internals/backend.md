@@ -209,8 +209,7 @@ The first is `clam_tagnames_f73ef7e2_Pair` and the second `clam_tagnames_f73ef7e
 - `Lower` counts them (`Struct_numbers`), while it still knows every struct of each interface. `Mono` then leaves out those that the module does not use. So every module gives a struct the same tag.
 - With `module store : Store { ... }` in the body of a functor, the body knows a struct of `Store` twice: in `store`, and as whoever uses `store` sees it. Both are one struct in an application, with the number of the one that it really is (`own_adts` in `Mono`'s `Instance`).
 - Those of the interface are counted first, and those in functions last, as only the module itself sees them.
-- A struct in C has its tag, as `struct_point`. One that only has a typedef name has `typedef_` before it, as C can have a `struct point` and a typedef `struct_point`.
-- A struct of a C header that has no tag can have another number in another module, as each counts only those of the headers that it includes. That is one with no name at all, or a second one with the same typedef name in another header.
+- A struct of a C header has the name that the header gives it, and no other ([below](#a-struct-of-a-header-is-the-headers)).
 - The offset of a body is not in its tag. A comment in an interface would then change the C of other modules.
 - `Tags` keeps for each struct what kind it is, beside its name.
 
@@ -287,7 +286,7 @@ int clam_arr_47c80780_first(int (*clam_3_at)[3])
 - `int[3]*` is `int (*)[3]`, the type that C has for it. A pointer to our struct would be another type, and a function of C that takes the first can't be called as one that takes the second.
 - So a place has a `form`. `As_value` is a struct, which C can assign. `C_array` is an array of C's: what is behind a pointer, an element of another array, and a variable of C.
 - One `C_array` is copied by its bytes. If it is read in the middle of an expression, it is copied to a new struct first (`as_value`).
-- The bytes of a `volatile` one can't be copied, so its elements are read or written one after another (`write_elements`).
+- The bytes of a `volatile` one can't be copied, so its elements are read or written one after another (`write_elements`). So are those of an array whose structs have a `volatile` member, and the arrays in the value of such a struct (`Tags.has_volatile_member`).
 - C can't put an array that is in a variable into the braces of another. That one is left out of the braces and copied to its place afterwards (`copied_parts`).
 - C needs the size of the elements for `struct Point (*)[3]`, so `Aggregates` has the definition of `Point` for it. That is why a struct can't have a pointer to an array of itself ([check.md](check.md)).
 
@@ -295,14 +294,11 @@ int clam_arr_47c80780_first(int (*clam_3_at)[3])
 
 C has to know the size of a part before it can lay out the whole. So `Point` is first, then `Point[2]`, then `Path`. A pointer or a slice needs only the name of what it points to, which is why all types are declared before any is defined.
 
-`Aggregates.in_definition_order` finds every struct, array and slice type that the module uses, and puts them in that order. What comes from a C header is not among the imports, so its types are found where they are used.
+`Aggregates.in_definition_order` finds every struct, array and slice type that the module uses, and puts them in that order. What comes from a C header is not among the imports, so its types are found where they are used. A struct of a header has its definition there, and needs none here.
 
 ### C decides the size and the alignment
 
-Core has neither. It has only two things to say about layout:
-
-- The `packing` of a struct from a C header. It becomes a `#pragma pack`, or `__attribute__((packed))` if it is 1.
-- `Align_of`, which becomes an `alignof`.
+Core has neither. All that it has to say about layout is `Align_of`, which becomes an `alignof`. The `packing` of a struct from a C header is there for [Core_layout](../../lib/core_layout/core_layout.mli), which looks for a type that is too large.
 
 ## A checked operation is a function in `clam.h`
 
@@ -368,7 +364,7 @@ Types and expressions become a `C_ast`, which `C_print` writes.
 
 - An operator or a cast is always in parentheses: `bool clam_5_tmp = (clam_2_i < clam_0_xs.clam_1);`. So an expression means the same wherever it is put, and nothing that makes one has to think of precedence.
 - What can be in braces is an `init` and not an `expr`, as in C.
-- C that is copied from a header is only in `Header_name` and `Typeof_header`.
+- C that names something of a header is only in `Header_name` and `Header_type`.
 
 Statements and declarations have no tree. `C_backend` writes them line by line with a `Writer`, which indents them. Each brace of a statement has a line of its own.
 
@@ -553,7 +549,7 @@ struct clam_main_fad58de7_Kept { struct clam_array2_int clam_0; struct clam_main
 - If one that is needed was left out by mistake, the C would not compile.
 - [Core_layout](../../lib/core_layout/core_layout.mli) looks at all of them, as a type that is too large is an error also behind a pointer.
 
-A union that a C header only declares is a `struct` here too, as Core does not say which it is.
+
 
 ## The C compiler checks qualifiers too
 
@@ -604,6 +600,8 @@ The result of `?:` is declared before it gets a value:
 ```
 
 C gives what is `const` its value only where it is declared, and can't assign to a struct with a `const` member. A variable in a `switch` and the array of a slice literal are declared first too. So the `const` of a member is only in Core: the struct is `{ int clam_0; int clam_1; }` (`pp_member_slot`).
+
+A struct of a header keeps its `const`, as the header has it. There a variable is declared where it gets its value, and a pointer tells apart the two values of a `?:` ([First_values](../../lib/c_backend/first_values.mli)).
 
 ### `restrict` is only on a parameter, and in the type of a function
 
@@ -672,42 +670,96 @@ int f() {
 
 `C_warnings` has no warning about such a line either: a `printf` in a macro with a wrong format is the header's to fix.
 
-### A struct of a header has a second type
-
-An array in a struct is a value here, and in the header it is not. So a struct from a header gets a type of its own in the C, with the same layout. For `point.h` with
+### A struct of a header is the header's
 
 ```c
+// point.h
 struct point { int x; int y; };
 typedef struct point point;
 extern point origin;
 void move(point* p, point by);
 ```
-
-and
-
 ```c
+// hstruct.clm
 module c = #include "point.h";
+
 int f(c::point* p, c::point q) {
     c::move(p, q);
-    return c::origin.x;
+    return c::origin.x + q.y;
+}
+```
+```c
+int clam_hstruct_32b25726_f(struct point* clam_0_p, struct point clam_1_q)
+{
+    (move)(((void*)clam_0_p), clam_1_q);          // the struct as it is
+    int clam_2_tmp = clam_add_int((origin).x, clam_1_q.y, clam_file, 5, 24);
+    return clam_2_tmp;
 }
 ```
 
-the function is
+The C has no struct of ours for it. C takes a function that is called as an `int(struct ours*)` and defined as an `int(struct point*)` for a mistake, and may read a wrong value if one object is used as two struct types.
+
+`C_headers.struct_in_c` says how to write the type and the names of its members, and `Tags` keeps that (`Of_header`):
+
+| In the header | In the C |
+|---|---|
+| `struct point { int x; };` | `struct point` |
+| `typedef struct { int w; } Size;` | `Size` |
+| the type of `corner` in `struct shape { struct { int x; } corner; };` | `typeof_unqual((*(struct shape*)0).corner)` |
+| the member `x` | `x`, and not `clam_0` |
+| `side` in `struct shape { union { int side; }; };` | `side`, with no step for the union |
+
+- **A header is included for its structs too.** It can be one that the module does not name, as when `tree::shape_of` returns a struct of a header that only `tree` includes (`with_headers_of_structs` in the driver). If the C only needs `struct point*`, it says `struct point;` and includes nothing.
+- **A pointer is passed as a `void*`.** C converts that to the type of the parameter, which can be an `enum color*` where we have an `unsigned int*`.
+
+### An array in a struct of a header is an array of C's
+
+In Clam it is a value, and in C it is not. This is the only place where the two meet:
 
 ```c
-int clam_hstruct_32b25726_f(struct clam__C__b9566085_struct_point* clam_0_p, struct clam__C__b9566085_struct_point clam_1_q)
+// row.h
+struct row { int cells[3]; const int id; };
+```
+```c
+// row.clm
+module c = #include "row.h";
+
+int[3] cells(struct c::row* r) {
+    r.cells[0] = 1;                  // one element: directly
+    return r.cells;                  // all of them: copied by their bytes
+}
+
+struct c::row made(int[3] cells) {
+    struct c::row r = { cells, 7 };  // `id` is `const`, so nothing can be copied in later
+    return r;
+}
+```
+```c
+struct clam_array3_int clam_row_f1965a85_cells(struct row* clam_0_r)
 {
-    (move)(((void*)clam_0_p), (*((typeof(point)*)(struct clam__C__b9566085_struct_point[1]){clam_1_q})));
-    return (*((struct clam__C__b9566085_struct_point*)(&(origin)))).clam_0;
+    unsigned long clam_1_tmp = clam_index_signed(0, 3UL, clam_file, 4, 12);
+    (*clam_0_r).cells[clam_1_tmp] = 1;
+    return (*((struct clam_array3_int*)__builtin_memmove((&(struct clam_array3_int){}), (&(*clam_0_r).cells), sizeof(int [3]))));
+}
+
+struct row clam_row_f1965a85_made(struct clam_array3_int clam_2_cells)
+{
+    struct row clam_3_r = (struct row){{clam_2_cells.clam_0[0], clam_2_cells.clam_0[1], clam_2_cells.clam_0[2]}, 7};
+    return clam_3_r;
 }
 ```
 
-| What | In the C |
-|---|---|
-| a pointer that is passed or returned | is cast |
-| a struct that is passed or returned | is read through a pointer to the other type |
-| a variable | is seen as the type that it has here: `(*((T*)(&(name))))` |
+It is a place with the form `C_array`, like what is behind an `int[3]*` ([above](#a-pointer-to-an-array-points-to-an-array-of-cs)). No pointer is cast from one struct to another.
+
+### A macro with the name of a member is taken away
+
+```c
+// action.h, as `struct sigaction` is in glibc
+struct action { union { int handler; long other; } u; };
+#define handler u.handler
+```
+
+With this macro, `a.u.handler` is `a.u.u.handler` to C. So after the headers come `#pragma push_macro("handler")` and `#undef handler`, for each macro that has the name of a struct or of a member that the module uses (`Tags.hidden_macros`). A line that evaluates a macro of the header has it back for that line, as the other macro can use it.
 
 ## Each line knows where it is from
 
@@ -820,7 +872,7 @@ They are `C_backend.compiler_flags`:
 1. [c_backend.mli](../../lib/c_backend/c_backend.mli), for the parts of a file, and then `emit` in `c_backend.ml`, which writes them in order.
 2. `write_stmt` in `c_backend.ml`, with an arm for each statement of Core, and `rvalue`, with one for each step.
 3. [clam.h](../../lib/c_backend/clam.h), for the checks.
-4. [aggregates.mli](../../lib/aggregates/aggregates.mli) and [tags.mli](../../lib/c_backend/tags.mli), for the types and their names.
+4. [aggregates.mli](../../lib/aggregates/aggregates.mli) and [tags.mli](../../lib/c_backend/tags.mli), for the types and their names, and [first_values.mli](../../lib/c_backend/first_values.mli) for the variables that C can't assign.
 5. [writer.mli](../../lib/c_backend/writer.mli) and [c_warnings.mli](../../lib/c_warnings/c_warnings.mli), for the way back to the source.
 
 `test/cases/codegen/` has a small module for each feature, with the Core and the C that it becomes beside it.

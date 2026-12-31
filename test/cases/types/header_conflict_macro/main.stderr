@@ -1,3 +1,7 @@
-error: the C headers that this module uses conflict
-    = in main.clm
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:4:32
+  4 │  int main() { return a::VALUE + b::next_b(); }
+    │                      --------   ^^^^^^^^^^^ `next_b` is from `b.h`
+    │                      │
+    │                      `VALUE` is from `a.h`
     = note: `VALUE`, or something that it uses, is defined differently after the other headers

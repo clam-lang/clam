@@ -142,6 +142,39 @@ let select st condition ~then_ ~else_ =
   let+ () = if_ st.supply condition ~then_:(side then_) ~else_:(side else_) in
   use (Load place)
 
+(* [layout] with [put i] for each [Value_at i] in it. *)
+let rec with_values put : Typed.layout -> Typed.layout = function
+  | Value_at index -> put index
+  | Struct_of (id, parts) -> Struct_of (id, List.map (with_values put) parts)
+  | Union_of (id, member, part) -> Union_of (id, member, with_values put part)
+  | Array_of (element, parts) ->
+      Array_of (element, List.map (with_values put) parts)
+
+(* The braces in other braces as a part of those. In [{ 1, { a, 2 } }] the second
+   value is a list of its own, which can be for an anonymous member:
+
+   {v
+     values    0: 1    1: { a, 2 }        0: 1    1: a    2: 2
+     layout    Struct_of S                Struct_of S
+                 |-- Value_at 0             |-- Value_at 0
+                 +-- Value_at 1             +-- Struct_of (the member)
+                                                  |-- Value_at 1
+                                                  +-- Value_at 2
+   v} *)
+let rec without_inner_braces values layout =
+  let add (first, values, layouts) (value : Typed.expr) =
+    let inner, layout =
+      match value.kind with
+      | Members { values; layout } -> without_inner_braces values layout
+      | _ -> (Iarray.of_list [ value ], Typed.Value_at 0)
+    in
+    let layout = with_values (fun i -> Typed.Value_at (first + i)) layout in
+    (first + Iarray.length inner, inner :: values, layout :: layouts)
+  in
+  let _, inner, layouts = List.fold ~init:(0, [], []) add values in
+  let layouts = List.rev layouts |> Array.of_list in
+  (Iarray.concat (List.rev inner), with_values (Array.get layouts) layout)
+
 (* What has the type `void` has no value to compute, but something can still ask
    for it. It is lowered to what it does, and the value is the only one that
    `void` has. *)
@@ -447,7 +480,8 @@ and slice_literal st values elements ~element:held =
 (* `{ .y = a, .x = b }`. The values are evaluated in the order written, and
    [laid_out] then puts each where it belongs. *)
 and make_members st values layout =
-  let* values = operands st values in
+  let values, layout = without_inner_braces values layout in
+  let* values = operands st (Iarray.to_list values) in
   laid_out st (Array.of_list values) layout
 
 and make_case st t case payload =

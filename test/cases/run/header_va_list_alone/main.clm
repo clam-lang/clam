@@ -1,0 +1,7 @@
+module stdarg = #include "<stdarg.h>";
+
+int main() {
+    // made, and never started: only its type is used
+    stdarg::va_list arguments = {};
+    return 0;
+}

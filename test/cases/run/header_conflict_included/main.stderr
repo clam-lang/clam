@@ -1,4 +1,6 @@
-error: the C headers that this module uses conflict
-    = in sizes.clm
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ sizes.clm:4:21
+  4 │  int both() { return a::size() + b::size(); }
+    │                      ^^^^^^^^^ `size` is in both
     = note: b.h:1: redefinition of 'size'
 exit status 2

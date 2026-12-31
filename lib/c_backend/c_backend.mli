@@ -116,19 +116,33 @@ type emitted = {
       (** the part of the source that each line of [text] was made from *)
 }
 
+type header_names = {
+  structs : C_include.struct_ Symbol.Body_id.Map.t;
+      (** how C writes each struct of a header that the module needs *)
+  macros : String.Set.t;
+      (** the macros without parameters of the headers that it includes *)
+}
+(** What the C has to know of the headers to use their structs. *)
+
+val no_header_names : header_names
+(** For a module that has no struct of a header. *)
+
 val emit :
   ?source_lines:Source.Lines.t Path.Map.t ->
   ?entry_point:entry_point ->
   root:Path.t ->
+  header_names:header_names ->
   Core.t ->
   emitted
-(** [emit ?source_lines ?entry_point ~root core] is the C source of the module
-    [core], which includes {!header}.
+(** [emit ?source_lines ?entry_point ~root ~header_names core] is the C source
+    of the module [core], which includes {!header}.
 
-    [root] is what the directories of its C headers are relative to. With
-    [source_lines], which has the lines of each file that something in [core] is
-    from, there is a `#line` wherever it is needed, so that a debugger shows
-    those files and not the C. With an [entry_point], C's `main` is at the end.
+    [root] is what the directories of its C headers are relative to. A struct of
+    a header that is not in [header_names] is taken for one of Clam, and [core]
+    has to name a header that defines each of the others. With [source_lines],
+    which has the lines of each file that something in [core] is from, there is
+    a `#line` wherever it is needed, so that a debugger shows those files and
+    not the C. With an [entry_point], C's `main` is at the end.
 
     It raises if [core] is not what [Lower] and [Mono] make. *)
 

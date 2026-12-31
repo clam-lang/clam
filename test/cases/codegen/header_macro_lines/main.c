@@ -24,7 +24,7 @@ unsigned int clam_main_f()
 #line 4
     clam_0_one = clam_1_tmp;
 # 5 "main.clm" 3
-    int* clam_2_tmp = (&(*((int*)(&(CALLS)))));
+    int* clam_2_tmp = (&(CALLS));
 # 6 "main.clm"
 #line 5
     (*clam_2_tmp) = 3;

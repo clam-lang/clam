@@ -1,0 +1,15 @@
+module h = #include "log.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    char[32] text = {};
+    struct h::logger logger = { .write = c::vsnprintf, .pending = nullptr };
+    // The type of `write` has the struct behind a `va_list` in it, which no
+    // header defines.
+    auto write = logger.write;
+    auto pending = logger.pending;
+    struct h::logger copy = { write, pending };
+    int n = h::log_to(copy, &text[0], 32, c"%d %s", 7, c"seven");
+    c::printf(c"%d: %s\n", n, &text[0]);
+    return 0;
+}

@@ -1,2 +1,3 @@
 module a = #include "a.h";
-int one(a::T* p);
+int read(a::T* p);
+int one();

@@ -1,0 +1,26 @@
+module c = #include "regs.h";
+module stdio = #include "<stdio.h>";
+
+struct c::cell[2][2] flipped(struct c::cell[2][2] cells) {
+    return { cells[1], cells[0] };
+}
+
+int main() {
+    struct c::device d = { { 1, 2 }, 3 };
+    // all of the array at once, out and in
+    int[2] kept = d.regs;
+    d.regs[0] = 10;
+    d.regs = kept;
+    stdio::printf(c"%d\n", c::device_sum(&d));
+
+    // here the `volatile` is in the elements
+    struct c::cell[2] row = { { 1 }, { 2 } };
+    struct c::grid g = { { row, { { 3 }, { 4 } } } };
+    stdio::printf(c"%d\n", c::grid_sum(&g));
+    auto cells = g.cells;
+    g.cells = { cells[1], row };
+    stdio::printf(c"%d\n", c::grid_sum(&g));
+    g.cells = flipped(g.cells);
+    stdio::printf(c"%d\n", c::grid_sum(&g));
+    return 0;
+}

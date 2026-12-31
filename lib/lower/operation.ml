@@ -6,6 +6,40 @@ open State
 let use operand : Core.rvalue = Use operand
 let constant_value value : Core.rvalue = Use (Constant value)
 
+let is_anonymous (member : Core.member) =
+  Option.is_none member.name && not member.is_bit_field
+
+(* The parts of a struct with their members. *)
+let parts_of_struct st id parts =
+  List.map2
+    (fun (index, ({ name; bits; slot; _ } : Ty.member)) part ->
+      let member : Core.member =
+        { index; name; is_bit_field = Option.is_some bits }
+      in
+      (member, Lower_type.slot slot, part))
+    (State.members st id) parts
+
+(* Whether what is in the anonymous members that get a value is assigned. What is
+   `const` can't be. A struct of a header has no body then, so this one is of
+   Clam, and the C has a name for the type of the member. *)
+let is_made_in_steps st id (layout : Typed.layout) =
+  let has_value index =
+    match layout with
+    | Struct_of _ -> true
+    | Union_of (_, inside, _) -> Int.equal inside.index index
+    | Value_at _ | Array_of _ -> false
+  in
+  let anonymous =
+    State.members st id
+    |> List.filter_map (fun (index, (member : Ty.member)) ->
+        if Option.is_none member.name && has_value index then Some member
+        else None)
+  in
+  (not (List.is_empty anonymous))
+  && List.for_all
+       (fun ({ slot; _ } : Ty.member) -> State.is_assignable st slot)
+       anonymous
+
 (* From the outside in. For a struct with an array in it, as in
    `{ .side = a, .at = { b, 0 }, .kind = 1 }`, the parts become temporaries:
 
@@ -16,6 +50,9 @@ let constant_value value : Core.rvalue = Use (Constant value)
    v} *)
 let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
   | Value_at index -> pure (use values.(index))
+  | (Struct_of (id, _) | Union_of (id, _, _)) as layout
+    when is_made_in_steps st id layout ->
+      in_steps st values id layout
   | Struct_of (id, parts) ->
       let+ parts = all (List.map (laid_out_part st values) parts) in
       Core.Aggregate (Make_struct (Adt id, parts))
@@ -30,6 +67,73 @@ let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
 and laid_out_part st values part =
   let* value = laid_out st values part in
   Build.operand st.supply value
+
+(* C has no name for the type of an anonymous member of a struct of a header, so no
+   variable can have such a value. What is in the member is assigned. A struct of
+   Clam is made in the same way, as in the body of a functor it can stand for one
+   of a header. With
+
+     struct shape { int kind; union { int side; float radius; }; };
+
+   the value `{ .side = a, .kind = 1 }` is
+
+   {v
+     struct shape shape;
+     shape = (struct shape){1, (union@20){}};
+     shape.<1>.side = a;
+   v} *)
+and in_steps st values id layout =
+  let local = Build.variable st.supply None (Core_type.unqualified (Adt id)) in
+  let place = Build.place_of_local local in
+  let zero_if_anonymous (member, ({ ty; _ } : Core.slot), part) =
+    if is_anonymous member then pure (Core.Constant (Zero ty))
+    else laid_out_part st values part
+  in
+  let* start =
+    match layout with
+    | Struct_of (_, parts) ->
+        let+ parts =
+          parts_of_struct st id parts |> List.map zero_if_anonymous |> all
+        in
+        Core.Aggregate (Make_struct (Adt id, parts))
+    | Union_of _ | Value_at _ | Array_of _ ->
+        pure (constant_value (Zero (Adt id)))
+  in
+  let* () = emit st.supply (Declare (local, None)) in
+  let* () = emit st.supply (Assign (place, start)) in
+  let+ () = assign_inside_anonymous st values place layout in
+  use (Load place)
+
+(* What is in the anonymous members of what is at [place]. One that has no value
+   in the source is a [Value_at], the zero that is there already. *)
+and assign_inside_anonymous st values place layout =
+  let assign (member, slot, part) =
+    if not (is_anonymous member) then pure ()
+    else
+      let place = Build.project place [ Member { member; slot } ] in
+      let* () = assign_parts st values place part in
+      assign_inside_anonymous st values place part
+  in
+  let+ _ = parts_at st layout |> List.map assign |> all in
+  ()
+
+and assign_parts st values place layout =
+  let assign (member, slot, part) =
+    if is_anonymous member then pure ()
+    else
+      let* value = laid_out st values part in
+      emit st.supply
+        (Assign (Build.project place [ Member { member; slot } ], value))
+  in
+  let+ _ = parts_at st layout |> List.map assign |> all in
+  ()
+
+and parts_at st : Typed.layout -> _ = function
+  | Struct_of (id, parts) -> parts_of_struct st id parts
+  | Union_of (id, inside, part) ->
+      [ (member inside, State.adt_member_slot st id inside, part) ]
+  | Value_at _ -> []
+  | Array_of _ -> failwith "an anonymous member that is an array"
 
 let read st place : Ty.volatility -> Core.operand Build.t = function
   | Stable -> pure (Core.Load place)

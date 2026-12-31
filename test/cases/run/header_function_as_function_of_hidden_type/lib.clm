@@ -1,0 +1,9 @@
+module own = #include "own.h";
+
+type Total = int;
+
+int total = 21;
+
+Total* start() { return &total; }
+
+int(Total*?)* reader() { return own::twice; }

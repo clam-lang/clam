@@ -1,1 +1,6 @@
-int two(b::T* p) { return p.b; }
+int read(b::T* p) { return p.b; }
+
+int two() {
+    b::T t = { 3 };
+    return read(&t);
+}

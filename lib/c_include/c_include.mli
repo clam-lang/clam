@@ -15,6 +15,7 @@ type t = {
     "<stdio.h>");`. *)
 
 module Map : Map.S with type key = t
+module Set : Set.S with type elt = t
 
 val include_lines : t -> string
 (** [include_lines headers] is C that includes [headers], for a file that is in
@@ -47,18 +48,23 @@ val include_all : root:Path.t -> t list -> string
     `/home/me/project` here. The macros are defined once, as every import of a
     program has the same ones. *)
 
+val describe : t -> string
+(** [describe headers] names the [headers] in a message, each with its
+    directory: [`ui/shape.h`, `<stdio.h>`]. *)
+
 val equal : t -> t -> bool
 
 (** Something that a header declares `static`, by its name. Each C file that
     includes the header has its own. *)
 type static = Static_variable of string | Static_function of string
 
+type use =
+  | Value of string  (** a function, a variable or a macro, by its name *)
+  | Type of string  (** a type as C writes it: `struct point` *)
+
 type entity = {
   headers : t;  (** what has to be included for it *)
-  name : string;  (** of a function, a variable or a macro *)
-  params : string list;
-      (** the types of a function's parameters, as C writes them, and empty for
-          anything else *)
+  use : use;
   static : static option;
       (** what the use of this one from two C files would mix up, if there is
           such a thing: a variable that can change, or a function that is not
@@ -66,6 +72,22 @@ type entity = {
           `lib/c_headers/own_copies.mli`. *)
 }
 (** Something of a header that the C of a module names. *)
+
+type struct_ = {
+  written : string option;
+      (** the type as C can write it after the header: `struct point`, or `Size`
+          for a typedef. For one with no name it leads there from something that
+          has one: [typeof_unqual((( *(struct shape* )0)).corner)]. An anonymous
+          member has a type that C can't write. *)
+  members : string option list;
+      (** the name of each member, in order. An anonymous one has none, and a
+          bit-field that is only padding is left out. *)
+}
+(** A struct or a union of a header. *)
+
+val has_tag : string -> bool
+(** [has_tag written] is whether [written] is `struct point` or `union value`,
+    which C lets us declare again, and not a typedef or a `typeof`. *)
 
 type place = { file : Path.t; offset : Source.Offset.t }
 (** Where a header has something. *)

@@ -141,9 +141,7 @@ let rec pp_declared declarator ppf ty =
           (if is_variadic then ", ..." else "")
       in
       pp_declared (followed_by declarator params) ppf result
-  | Typeof expr ->
-      Format.fprintf ppf "typeof(%a)%a" pp_expr expr pp_declarator declarator
-  | Typeof_header text -> pp_named ("typeof(" ^ text ^ ")")
+  | Header_type text -> pp_named text
 
 and pp_ty ppf ty = pp_declared (Declared "") ppf ty
 
@@ -161,6 +159,9 @@ and pp_expr ppf = function
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
   | Alignof ty -> Format.fprintf ppf "alignof(%a)" pp_ty ty
   | Sizeof ty -> Format.fprintf ppf "sizeof(%a)" pp_ty ty
+  (* `(s.f)(1)` calls the member also if the header has a macro `f(x)`. *)
+  | Call ((Member _ as callee), args) ->
+      Format.fprintf ppf "(%a)(%a)" pp_expr callee (pp_commas pp_expr) args
   | Call (callee, args) ->
       Format.fprintf ppf "%a(%a)" pp_expr callee (pp_commas pp_expr) args
   | Member (e, name) -> Format.fprintf ppf "%a.%s" pp_expr e name

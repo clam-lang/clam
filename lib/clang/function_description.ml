@@ -108,6 +108,7 @@ module Functions (F : Ctypes.FOREIGN) = struct
     foreign "clang_equalCursors"
       (Types.cursor @-> Types.cursor @-> returning uint)
 
+  let hash = of_cursor "clang_hashCursor" uint
   let printing_policy = of_cursor "clang_getCursorPrintingPolicy" (ptr void)
 
   let dispose_printing_policy =

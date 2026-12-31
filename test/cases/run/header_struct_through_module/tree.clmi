@@ -1,0 +1,3 @@
+module h = #include "point.h";
+h::Shape shape_of(int side);
+h::Shape* kept();

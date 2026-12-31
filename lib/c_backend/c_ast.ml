@@ -34,8 +34,8 @@ type ty =
           and the member of the [Struct] that an array of the program is as a
           value *)
   | Function of { result : ty; params : ty list; is_variadic : bool }
-  | Typeof of expr
-  | Typeof_header of string  (** a type as a C header writes it *)
+  | Header_type of string
+      (** a type of a header, as C writes it: `struct point` *)
 
 and text =
   | Bytes of string

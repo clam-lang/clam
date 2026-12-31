@@ -1,0 +1,3 @@
+module stat = #include "<sys/stat.h>";
+
+bool is_there(struct stat::stat* found);

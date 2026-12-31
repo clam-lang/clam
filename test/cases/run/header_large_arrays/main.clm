@@ -1,0 +1,17 @@
+module c = #include "big.h";
+module stdio = #include "<stdio.h>";
+
+struct c::fixed renamed(struct c::fixed* from, int n) {
+    // a copy with another `n`: the `const` array is given whole
+    return { from.name, from.grid, n };
+}
+
+int main() {
+    struct c::big b = {};
+    b.name[1023] = 'x';
+    struct c::big b2 = { b.name, 1 };
+    struct c::fixed f = { b2.name, {}, 2 };
+    auto g = renamed(&f, 3);
+    stdio::printf(c"%c %d %d\n", g.name[1023], g.n, b2.n);
+    return 0;
+}

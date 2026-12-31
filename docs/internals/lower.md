@@ -741,6 +741,34 @@ Point turned(int a, int b) {
 
 `a` is evaluated first, as it is written first. The typed tree has the values in that order, and a `layout` that says where each goes.
 
+A struct of a C header can have a member without a name, and C has no name for the type of that one either. So no value of it is made. The struct starts with zeros there, and then each part that has a name gets its value (`in_steps` in `operation.ml`):
+
+```c
+// shape.h
+struct shape {
+    struct { int x; } corner;
+    union { int side; float radius; };
+};
+```
+```c
+module c = #include "shape.h";
+
+int f(int n) {
+    struct c::shape s = { { n }, .side = n };   // `side` is in the union
+    return s.corner.x + s.side;
+}
+```
+
+```
+  struct@(tag shape.0) %3 = (struct@(tag shape.0)){n};
+  struct shape %2;
+  %2 = (struct shape){%3, (struct@(tag shape.2)){}};
+  %2._1.side = n;
+  s = %2;
+```
+
+A struct of Clam is made in the same way, as in the body of a functor it can stand for one of a header. Braces inside of braces are only one list here (`without_inner_braces`): `{ { n }, { n } }` would otherwise have a value for the union.
+
 ## Qualifiers are part of a type
 
 Core keeps the `const`, `volatile` and `restrict` of the program, where `Ty` has them:

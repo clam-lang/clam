@@ -188,7 +188,7 @@ val import :
     headers [names], read together in that order. `"point.h"` is named
     [point.h], and `"<stdio.h>"` is named [<stdio.h>], with its brackets. One
     with no brackets is looked up in [directory] first. What the [importer] is
-    only matters for {!as_compiled_module_wrote}.
+    only matters for {!as_compiled_module_wrote} and {!in_order_of_imports}.
 
     The result is an [Error] if clang cannot read a header, or if one declares a
     name in another way than the headers of an earlier import. Its strings say
@@ -304,3 +304,40 @@ val header_of_struct : t -> Symbol.Body_id.t -> Symbol.Header_id.t option
     It is [None] for a struct of Clam, and for one whose members are not known.
     {!Symbol.Body_id.file} is not enough for a message about the definition: a
     struct with a tag is one type for all headers, so it names none there. *)
+
+val in_order_of_imports : t -> C_include.entity list -> C_include.entity list
+(** [in_order_of_imports t entities] is [entities] in the order in which the C
+    of the module that is compiled includes their headers. With
+
+    {v
+    module info = #include "info.h";         1
+    module lib = #include "lib";             lib.clmi includes "size.h": 3
+    module stat = #include "<sys/stat.h>";   2
+    v}
+
+    it is the order of the imports of the module itself, whatever it uses first,
+    and then those of other modules, as they were read. A header can depend on
+    the ones before it: <sys/stat.h> has [#define st_mtime st_mtim.tv_sec]. *)
+
+val struct_in_c : t -> Symbol.Body_id.t -> C_include.struct_ option
+(** [struct_in_c t id] is how the C of a module writes the struct [id] and its
+    members, once a header with it is included. It is [None] for a struct that
+    no header has. *)
+
+val headers_with_struct :
+  t -> Symbol.Body_id.t -> included:C_include.Set.t -> C_include.entity option
+(** [headers_with_struct t id ~included] is what the C has to include to know
+    the members of the struct [id], or [None] if no header that was read defines
+    it.
+
+    Several imports can have it, as `struct point` in `"point.h"` and in
+    `"shape.h"`, which includes that. One that is among [included] is best, as
+    it adds nothing. Else it is one that the module itself has, if there is any.
+*)
+
+val macros : t -> String.Set.t
+(** [macros t] is the name of each macro without parameters in the headers read
+    so far, also of those that no Clam code can use. *)
+
+val have_been_read : t -> bool
+(** [have_been_read t] is whether there was any {!import} so far. *)

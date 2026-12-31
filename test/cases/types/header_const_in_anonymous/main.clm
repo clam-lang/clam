@@ -1,0 +1,7 @@
+module own = #include "own.h";
+
+int kind(struct own::variant* v) { return v.kind; }
+
+struct own::variant copy(struct own::variant* v) { return *v; }
+
+struct own::variant* same(struct own::variant* v) { return v; }

@@ -192,10 +192,8 @@ type global =
       (** a function or variable of that name in C, which the program declares
           itself: `extern int putchar(int c);`. Its text is `extern::putchar`.
       *)
-  | Header_function of { name : string; param_types_in_c : string iarray }
-      (** a function that a C header declares, with the types of its parameters
-          as C writes them, such as `struct point`. Its text is `header::abs`.
-      *)
+  | Header_function of string
+      (** a function that a C header declares. Its text is `header::abs`. *)
   | Header_variable of { name : string; slot : slot }
       (** a variable of a C header, or a macro that stands for a place, as
           `errno` *)

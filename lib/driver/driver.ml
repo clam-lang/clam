@@ -739,21 +739,227 @@ let with_headers_for_c st (core : Core.t) =
   in
   { core with headers }
 
+let id_of_struct : Aggregates.t -> Symbol.Body_id.t option = function
+  | Adt { id; _ } | Declared { id; _ } | Incomplete (Adt id) -> Some id
+  | Incomplete _ | Array _ | Slice _ -> None
+
+(* The C has no definition of its own for a struct of a header, so it includes one
+   that has it. It can declare `struct point;` without that, but not a typedef. *)
+let struct_with_header st (aggregate : Aggregates.t) =
+  let id = id_of_struct aggregate in
+  let is_typedef id =
+    C_headers.struct_in_c st.headers id
+    |> Option.and_then (fun ({ written; _ } : C_include.struct_) -> written)
+    |> Option.exists (fun written -> not (C_include.has_tag written))
+  in
+  match aggregate with
+  | Adt _ -> id
+  | Declared _ | Incomplete _ ->
+      Option.bind id (fun id -> if is_typedef id then Some id else None)
+  | Array _ | Slice _ -> None
+
+(* The structs of headers that [core] needs, each with what has to be included for
+   it. *)
+let headers_of_structs st (core : Core.t) =
+  let add (found, included) id =
+    match C_headers.headers_with_struct st.headers id ~included with
+    | None -> (found, included)
+    | Some ({ headers; _ } as entity) ->
+        ((id, entity) :: found, C_include.Set.add headers included)
+  in
+  let found, _ =
+    Aggregates.in_definition_order core
+    |> List.filter_map (struct_with_header st)
+    |> List.fold
+         ~init:([], C_include.Set.of_list (C_include.imports core.headers))
+         add
+  in
+  List.rev found
+
+let with_headers_of_structs st (core : Core.t) =
+  if C_headers.have_been_read st.headers then
+    let added =
+      headers_of_structs st core |> List.map (fun (_, entity) -> entity)
+    in
+    let headers =
+      C_headers.in_order_of_imports st.headers (core.headers @ added)
+    in
+    { core with headers }
+  else core
+
+(* The code of several applications, which is in one C file. *)
+let together st path codes =
+  let code = Mono.together path codes in
+  { code with headers = C_headers.in_order_of_imports st.headers code.headers }
+
+(* The structs of [core] that the [entity] of a header is there for. *)
+let structs_of_entity st (core : Core.t) entity =
+  let headers =
+    List.filter
+      (fun ({ use; _ } : C_include.entity) ->
+        match use with Value _ -> true | Type _ -> false)
+      core.headers
+  in
+  headers_of_structs st { core with headers }
+  |> List.filter (fun (_, (other : C_include.entity)) -> other = entity)
+  |> List.map (fun (id, _) -> id)
+  |> Symbol.Body_id.Set.of_list
+
+(* Where [core] first uses something of a header. Two headers can both have a
+   function `size`, and Core does not tell those apart. *)
+let use_of_header st (core : Core.t) ({ use; _ } as entity : C_include.entity) =
+  let is_struct =
+    let ids = structs_of_entity st core entity in
+    fun aggregate ->
+      struct_with_header st aggregate
+      |> Option.exists (fun id -> Symbol.Body_id.Set.mem id ids)
+  in
+  let is_used : Aggregates.used -> bool = function
+    | Type aggregate -> is_struct aggregate
+    | Global
+        (Header_function name | Header_variable { name; _ } | Header_macro name)
+      -> (
+        match use with Value used -> String.equal name used | Type _ -> false)
+    | Global (Native _ | C_symbol _) -> false
+  in
+  Aggregates.first_use is_used core
+
+let headers_are_compatible st entities =
+  C_headers.check_compatible (header_configuration st)
+    ~root:(Fs.working_directory ()) entities
+
+(* Two of the [entities] of a module whose headers cannot be in one C file, with
+   the one that comes first in the C first. *)
+let conflicting_entities st entities =
+  let conflict entities =
+    Result.is_error (headers_are_compatible st entities)
+  in
+  let of_import headers =
+    List.filter
+      (fun (entity : C_include.entity) ->
+        C_include.equal entity.headers headers)
+      entities
+  in
+  let rec first_conflict before = function
+    | [] -> None
+    | import :: rest -> (
+        let own = of_import import in
+        let is_against earlier = conflict (earlier @ own) in
+        match List.rev before |> List.find_opt is_against with
+        | Some earlier -> Some (earlier, own)
+        | None -> first_conflict (own :: before) rest)
+  in
+  first_conflict [] (C_include.imports entities)
+  |> Option.and_then (fun (earlier, later) ->
+      match
+        List.find_opt (fun entity -> conflict (earlier @ [ entity ])) later
+      with
+      | None -> None
+      | Some later ->
+          List.find_opt (fun entity -> conflict [ entity; later ]) earlier
+          |> Option.map (fun earlier -> (earlier, later)))
+
+(* Whether [ty] is one of the [structs], or an array of one, or leads to one
+   through pointers. *)
+let rec leads_to structs : Core.ty -> bool = function
+  | Adt id -> Symbol.Body_id.Set.mem id structs
+  | Pointer { pointee; _ } -> leads_to structs pointee
+  | Array { element; _ } -> leads_to structs element
+  | Slice _ as slice -> leads_to structs (Core_type.slice_element slice).ty
+  | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Abstract _ ->
+      false
+
+(* What a module that uses one of the [structs] has to be told of it. [lowered] is
+   the module's Core before [Mono], which has a struct only if the interfaces show
+   it. If they don't, it is behind a type that another module hides:
+
+     lib.clmi     type Hidden;
+     lib.clm      type Hidden = b::T;       `b.h` is behind `Hidden` of `lib` *)
+type behind = Shown | Hidden_type of Symbol.t | Hidden_somewhere
+
+let behind st ~lowered structs =
+  let is_shown =
+    Symbol.Body_id.Map.exists
+      (fun id _ -> Symbol.Body_id.Set.mem id structs)
+      lowered.Core.adts
+  in
+  if is_shown || Symbol.Body_id.Set.is_empty structs then Shown
+  else
+    let in_implementation (_, ({ types; _ } : declared)) =
+      let { names = { type_of; _ }; _ } : Mono.Realized.t =
+        Lower.realized types
+      in
+      Symbol.Map.bindings type_of
+      |> List.find_opt (fun (_, ty) -> leads_to structs ty)
+      |> Option.map (fun (symbol, _) -> symbol)
+    in
+    Ids.bindings st.implementations
+    |> List.find_map in_implementation
+    |> Option.fold ~none:Hidden_somewhere ~some:(fun symbol ->
+        Hidden_type symbol)
+
+(* The error for two headers that cannot be in one C file is at the use of the
+   later one:
+
+     error: the C headers `a.h` and `b.h` conflict
+         ┌─ main.clm:6:5
+       5 │      a::T t = { 300 };
+         │      ---------------- `T` is from `a.h`
+       6 │      b::T u = { 3 };
+         │      ^^^^^^^^^^^^^^ `T` is from `b.h`
+         = note: b.h:1: typedef redefinition ...  *)
+let headers_conflict st { module_; _ } ~lowered core reasons =
+  let notes = List.map (fun reason -> Source.Diagnostic.Note reason) reasons in
+  let of_file () =
+    file_error st module_.parsed ~notes
+      "the C headers that this module uses conflict"
+  in
+  let origin
+      ({ use = Value name | Type name; headers; _ } as entity :
+        C_include.entity) =
+    let headers = C_include.describe headers in
+    match behind st ~lowered (structs_of_entity st core entity) with
+    | Shown -> Format.asprintf "`%s` is from %s" name headers
+    | Hidden_type symbol ->
+        Format.asprintf "%s is behind the type `%s`, which `%s` hides" headers
+          (Symbol.name symbol)
+          (Module_id.name (Symbol.module_id symbol))
+    | Hidden_somewhere ->
+        Format.asprintf "%s is behind a type that another module hides" headers
+  in
+  match conflicting_entities st core.Core.headers with
+  | None -> of_file ()
+  | Some (earlier, later) -> (
+      match (use_of_header st core earlier, use_of_header st core later) with
+      | _, None -> of_file ()
+      | use, Some (path, span) ->
+          let label, related, not_shown =
+            match (earlier.use, later.use, use) with
+            | Value a, Value b, _ when String.equal a b ->
+                (Format.asprintf "`%s` is in both" b, [], [])
+            | _, _, Some (other, at) when Path.equal other path && at <> span ->
+                (origin later, [ (at, origin earlier) ], [])
+            | (Value _ | Type _), (Value _ | Type _), (Some _ | None) ->
+                (origin later, [], [ Source.Diagnostic.Note (origin earlier) ])
+          in
+          add_diagnostics_at st path
+            [
+              Source.Diagnostic.error span ~label ~related
+                ~notes:(not_shown @ notes)
+                (Format.asprintf "the C headers %s and %s conflict"
+                   (C_include.describe earlier.headers)
+                   (C_include.describe later.headers));
+            ];
+          None)
+
 (* A module becomes one C file, which includes all the headers that it uses. *)
-let checked_headers st { module_; _ } (core : Core.t) =
+let checked_headers st checked ~lowered (core : Core.t) =
   match core.headers with
   | [] -> Some core
   | headers -> (
-      match
-        C_headers.check_compatible (header_configuration st)
-          ~root:(Fs.working_directory ()) headers
-      with
+      match headers_are_compatible st headers with
       | Ok () -> Some core
-      | Error reasons ->
-          file_error st module_.parsed
-            ~notes:
-              (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
-            "the C headers that this module uses conflict")
+      | Error reasons -> headers_conflict st checked ~lowered core reasons)
 
 (* What clang needs to read C that includes the headers of [entities]. Asking the
    C compiler for its directories takes longer than the rest, so it is not done
@@ -768,7 +974,9 @@ let configuration_for st : C_include.entity list -> C_headers.configuration =
    before it. Most often it is one of those that it does not go with. *)
 let check_headers_of_instances st parsed instances =
   let compatible headers =
-    let headers = List.concat headers in
+    let headers =
+      List.concat headers |> C_headers.in_order_of_imports st.headers
+    in
     C_headers.check_compatible
       (configuration_for st headers)
       ~root:(Fs.working_directory ()) headers
@@ -1299,7 +1507,8 @@ let generate st path =
     | Ok ({ program; made; known_abstract_types; _ } as monomorphised) ->
         check_externs st checked.module_ monomorphised;
         let checked_as_written core =
-          checked_core st Module core |> with_headers_for_c st
+          checked_core st Module core
+          |> with_headers_for_c st |> with_headers_of_structs st
         in
         let program = checked_as_written program in
         let codes =
@@ -1326,14 +1535,14 @@ let generate st path =
         check_variadic_arguments_of_made st made;
         if not (has_errors st) then
           check_sizes_of_program st parsed ~known_abstract_types program;
-        checked_headers st checked program
+        checked_headers st checked ~lowered:core program
         |> Option.and_then (fun program ->
             if has_errors st then None
             else
               let instances =
                 match codes with
                 | [] -> None
-                | _ :: _ -> Some (Mono.together path codes)
+                | _ :: _ -> Some (together st path codes)
               in
               Some { checked; program; instances })
 
@@ -1439,6 +1648,20 @@ type emitted = {
   warnings : Source.Diagnostic.t list Path.Map.t;  (** by the file *)
 }
 
+let header_names st core : C_backend.header_names =
+  let add structs id =
+    C_headers.struct_in_c st.headers id
+    |> Option.fold ~none:structs ~some:(fun struct_ ->
+        Symbol.Body_id.Map.add id struct_ structs)
+  in
+  {
+    structs =
+      Aggregates.in_definition_order core
+      |> List.filter_map id_of_struct
+      |> List.fold ~init:Symbol.Body_id.Map.empty add;
+    macros = C_headers.macros st.headers;
+  }
+
 (* The C is made here, so what clang finds in it is about the program. *)
 let emit ?entry_point st core =
   let root = Fs.working_directory () in
@@ -1446,7 +1669,8 @@ let emit ?entry_point st core =
     if st.options.line_directives then Some (source_lines st core) else None
   in
   let { C_backend.text; source_map } =
-    C_backend.emit ?source_lines ?entry_point ~root core
+    C_backend.emit ?source_lines ?entry_point ~root
+      ~header_names:(header_names st core) core
   in
   let warnings =
     C_warnings.diagnostics

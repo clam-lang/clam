@@ -1,0 +1,47 @@
+type struct action = struct { int; };
+type struct fixed = struct { const int; };
+type struct grid = struct { int[2]; };
+type struct shape = struct { struct@(tag shape.0); struct@(tag shape.2); };
+type struct@(tag shape.0) = struct { int; };
+type struct@(tag shape.2) = union { int; float; };
+
+int[2] arrays(struct grid g, int[2] cells) {
+  unsigned long %2 = #check_index(0, 2);
+  g.cells[%2] = 1;
+  g.cells = cells;
+  struct grid made;
+  made = (struct grid){cells};
+  return made.cells;
+}
+
+struct fixed choose(bool first, struct fixed b) {
+  struct fixed a;
+  a = (struct fixed){1};
+  struct fixed %7;
+  if (first) { %7 = a; } else { %7 = b; }
+  return %7;
+}
+
+int no_names(int n) {
+  struct@(tag shape.0) corner;
+  struct@(tag shape.0) %11 = (struct@(tag shape.0)){n};
+  struct shape %10;
+  %10 = (struct shape){%11, (struct@(tag shape.2)){}};
+  %10._1.side = n;
+  corner = %10.corner;
+  struct shape shape;
+  struct shape %13;
+  %13 = (struct shape){corner, (struct@(tag shape.2)){}};
+  %13._1.side = n;
+  shape = %13;
+  int %14 = shape.corner.x + shape._1.side;
+  return %14;
+}
+
+int macro(struct action* a) {
+  return a->handler_;
+}
+
+struct opaque* passed_on(struct opaque* o) {
+  return o;
+}

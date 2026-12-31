@@ -1,0 +1,28 @@
+module own = #include "own.h";
+
+// The elements of the header's array are used directly, and a whole one is copied.
+int[2] arrays(struct own::grid g, int[2] cells) {
+    g.cells[0] = 1;
+    g.cells = cells;
+    struct own::grid made = { cells };
+    return made.cells;
+}
+
+// C cannot assign to a `struct fixed`, so `a` is declared with its value.
+struct own::fixed choose(bool first, struct own::fixed b) {
+    struct own::fixed a = { 1 };
+    return first ? a : b;
+}
+
+// `corner` has a type with no name, and `side` is in a member with no name.
+int no_names(int n) {
+    auto corner = (struct own::shape){ .corner = { n }, .side = n }.corner;
+    struct own::shape shape = { corner, .side = n };
+    return shape.corner.x + shape.side;
+}
+
+// A macro has the name of the member.
+int macro(struct own::action* a) { return a.handler_; }
+
+// Only declared: nothing is known about its members.
+struct own::opaque*? passed_on(struct own::opaque*? o) { return o; }

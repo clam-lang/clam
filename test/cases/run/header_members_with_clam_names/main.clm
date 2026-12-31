@@ -1,0 +1,13 @@
+module c = #include "s.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    // members whose names are keywords of Clam but not of C
+    struct c::s x = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+    auto y = x;
+    y.len = 0;
+    y.clam_0 = 1;
+    y.main = 2;
+    stdio::printf(c"%d %d %d\n", c::sum(x), c::sum(y), x.len + x.clam_0);
+    return 0;
+}

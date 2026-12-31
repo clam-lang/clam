@@ -1,3 +1,7 @@
-error: the C headers that this module uses conflict
-    = in main.clm
+error: the C headers `a.h` and `b.h` conflict
+    ┌─ main.clm:4:34
+  4 │  int main() { return a::first() + b::size(); }
+    │                      ----------   ^^^^^^^^^ `size` is from `b.h`
+    │                      │
+    │                      `first` is from `a.h`
     = note: `size`, or something that it uses, is defined differently after the other headers
