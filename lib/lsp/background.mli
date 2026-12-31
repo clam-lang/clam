@@ -3,8 +3,8 @@
 
     Each change to a file makes the files stale and starts a new revision. A
     fiber checks the files again when they are stale, in sweeps: a sweep checks
-    each open file, one after the other. A sweep that a change overtakes is
-    left, and the next one checks the newer text:
+    each open file that is out of date, one after the other. A sweep that a
+    change overtakes is left, and the next one checks the newer text:
 
     {v
     messages        open a.clm     change a.clm  change a.clm        hover a.clm

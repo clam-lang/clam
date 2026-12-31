@@ -36,6 +36,7 @@ type analysis = {
   types : Interface.t;
   functions : Typed.fn list;
   header_places : C_headers.places Symbol.Map.t;
+  headers_read : Path.t list;
 }
 
 exception Failed of failure
@@ -579,6 +580,7 @@ let analyse_implementation st path =
       typed.functions
       @ List.concat_map (fun (f : Typed.functor_) -> f.functions) typed.functors;
     header_places = C_headers.places st.headers;
+    headers_read = C_headers.files st.headers;
   }
 
 let analyse_interface st path =
@@ -595,6 +597,7 @@ let analyse_interface st path =
         types = types_read st;
         functions = [];
         header_places = C_headers.places st.headers;
+        headers_read = C_headers.files st.headers;
       }
 
 let analyse ?header_cache options ~open_files path =

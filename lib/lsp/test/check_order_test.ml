@@ -1,15 +1,19 @@
 module Uri = Linol.Lsp.Types.DocumentUri
 
-let uri name = Uri.of_path ("/project/" ^ name)
+let project = Path.of_string "/project"
+let uri name = Uri.of_path (Path.to_string Path.(project / name))
+
+let name_of uri =
+  Path.relative_to ~directory:project (Path.of_string (Uri.to_path uri))
+  |> Path.to_string
 
 let show ~waited_for ~last_edited names =
   let waited_for = String.Set.of_list waited_for in
   Clam_lsp.Check_order.sort
-    ~waited_for:(fun uri ->
-      String.Set.mem (Filename.basename (Uri.to_path uri)) waited_for)
+    ~waited_for:(fun uri -> String.Set.mem (name_of uri) waited_for)
     ~last_edited:(Option.map uri last_edited)
     (List.map uri names)
-  |> List.map (fun uri -> Filename.basename (Uri.to_path uri))
+  |> List.map (fun uri -> name_of uri)
   |> String.concat " " |> print_endline
 
 let files = [ "shape.clm"; "main.clm"; "other.clm" ]

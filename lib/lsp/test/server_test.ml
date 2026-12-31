@@ -2853,6 +2853,65 @@ let%expect_test "a client that can watch files is asked to" =
   show (`Assoc []);
   [%expect {| |}]
 
+let%expect_test "a change checks again only the open files that read it" =
+  session @@ fun session ->
+  open_file session ("shape.clmi", "type Point = struct { int x; int y; };\n");
+  open_file session
+    ( "main.clm",
+      "module shape = #include \"shape\";\n\
+       int f(shape::Point p) { return p.x; }\n" );
+  open_file session ("notes.clm", "int count = 0;\n");
+  show_received session;
+  [%expect {|
+    main.clm:
+    notes.clm:
+    shape.clmi:
+    |}];
+  change_file session ("notes.clm", "int count = zero;\n");
+  show_received session;
+  [%expect
+    {|
+    notes.clm:
+      1:13-1:17 cannot find `zero` in this scope | not found in this scope
+    |}];
+  change_file session ("shape.clmi", "type Point = struct { int y; };\n");
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      2:34-2:35 no member `x` on type `Point` | unknown member
+    shape.clmi:
+    |}]
+
+let%expect_test "a change on disk checks again only the open files that read it"
+    =
+  session @@ fun session ->
+  save session.directory
+    ("shape.clmi", "type Point = struct { int x; int y; };\n");
+  save session.directory ("other.clmi", "int one();\n");
+  open_file session
+    ( "main.clm",
+      "module shape = #include \"shape\";\n\
+       int f(shape::Point p) { return p.x; }\n" );
+  open_file session ("notes.clm", "int count = 0;\n");
+  show_received session;
+  [%expect {|
+    main.clm:
+    notes.clm:
+    |}];
+  save_file session ("shape.clmi", "type Point = struct { int y; };\n");
+  changed_on_disk session [ "shape.clmi" ];
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      2:34-2:35 no member `x` on type `Point` | unknown member
+    |}];
+  save_file session ("other.clmi", "int two();\n");
+  changed_on_disk session [ "other.clmi" ];
+  show_received session;
+  [%expect {| |}]
+
 let%expect_test "files that change on disk" =
   session @@ fun session ->
   open_file session
@@ -2888,6 +2947,53 @@ let%expect_test "files that change on disk" =
     main.clm:
       1:12-1:24 cannot find `m.clmi` or `m.clm` | module not found
       3:32-3:35 cannot find `two` in module `c` | not found in `c`
+    |}]
+
+let%expect_test "a header that changes, in a project reached by a symbolic link"
+    =
+  session @@ fun session ->
+  Fs.make_directory Path.(session.directory / "real");
+  Fs.symlink ~target:(Path.of_string "real") Path.(session.directory / "link");
+  save_file session ("real/c.h", "int two(void);\n");
+  open_file session
+    ( "link/main.clm",
+      "module c = #include \"c.h\";\nint f() { return c::two(); }\n" );
+  show_received session;
+  [%expect {| main.clm: |}];
+  save_file session ("real/c.h", "int six(void);\n");
+  changed_on_disk session [ "link/c.h" ];
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      2:21-2:24 cannot find `two` in module `c` | not found in `c`
+    |}]
+
+let%expect_test "a header that is open and saved" =
+  session @@ fun session ->
+  save_file session ("c.h", "int two(void);\n");
+  open_file session
+    ("main.clm", "module c = #include \"c.h\";\nint f() { return c::two(); }\n");
+  show_received session;
+  [%expect {| main.clm: |}];
+  open_file session ("c.h", "int two(void);\n");
+  change_file session ("c.h", "int six(void);\n");
+  show_received session;
+  [%expect
+    {|
+    c.h:
+      1:1-1:1 `c.h` is not a `.clm` file
+    main.clm:
+    |}];
+  save_file session ("c.h", "int six(void);\n");
+  changed_on_disk session [ "c.h" ];
+  show_received session;
+  [%expect
+    {|
+    c.h:
+      1:1-1:1 `c.h` is not a `.clm` file
+    main.clm:
+      2:21-2:24 cannot find `two` in module `c` | not found in `c`
     |}]
 
 let%expect_test "a header is read again when it or one that it includes changes"

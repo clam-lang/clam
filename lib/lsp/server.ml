@@ -65,22 +65,23 @@ let watch_files (notify_back : Rpc.notify_back) =
 (* The revision of the checks when the request that a fiber answers came. *)
 let received_at : int Eio.Fiber.key = Eio.Fiber.create_key ()
 
-(* The analysis of a file, by the sweep that started at [revision]. *)
-type checked_file = { revision : int; document : Document.t }
-
 (* What a request about a file can be answered from. *)
 type answerable =
   | Not_open
   | Changed_since_request
-  | Checked_since_request of Document.t
+  | Up_to_date of Document.t
   | Not_yet
 
 class server ~sw ~background =
   object (self)
     inherit Rpc.server as super
+    val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
 
-    val checked : (Types.DocumentUri.t, checked_file) Hashtbl.t =
+    val out_of_date : (Types.DocumentUri.t, unit) Hashtbl.t =
+      (* the open files that read something that changed since their check *)
       Hashtbl.create 8
+
+    val mutable dependencies = Dependencies.empty
 
     val waiting : (Types.DocumentUri.t, int) Hashtbl.t =
       (* how many requests wait for each file *)
@@ -100,7 +101,7 @@ class server ~sw ~background =
     method spawn_query_handler f = Eio.Fiber.fork ~sw f
 
     (* Each request notes the revision that it came at, so that [answer] can
-       wait for the check of its file at that revision. *)
+       see that its file changed after it came. *)
     method! on_request : type r.
         notify_back:_ ->
         server_request:_ ->
@@ -116,13 +117,19 @@ class server ~sw ~background =
        next message. *)
     method! on_notification ~notify_back ~server_request notification =
       (match notification with
-      | TextDocumentDidOpen { textDocument = { uri; _ } }
+      | TextDocumentDidOpen { textDocument = { uri; _ } } ->
+          (* An include can find the open file where it found nothing, and no
+             edge says so. Closing one is the same. *)
+          self#edited uri ~affected:(uri :: self#open_uris)
       | TextDocumentDidChange { textDocument = { uri; _ }; _ } ->
-          self#edited uri
+          self#edited uri ~affected:(uri :: self#readers uri)
       | TextDocumentDidClose { textDocument = { uri } } ->
           Hashtbl.remove docs uri;
           Hashtbl.remove checked uri;
           Hashtbl.remove changed_at uri;
+          Hashtbl.remove out_of_date uri;
+          dependencies <- Dependencies.forget dependencies uri;
+          self#mark_out_of_date self#open_uris;
           Background.changed background
       | _ -> ());
       super#on_notification ~notify_back ~server_request notification
@@ -169,9 +176,9 @@ class server ~sw ~background =
             self#locations Definition.Definition textDocument.uri position
         | _ -> super#on_request_unhandled ~notify_back ~id request
 
-    (* [answer uri f] is [f] of the analysis of [uri], once a sweep that
-       started after the request came has checked [uri]. Changes to other
-       files do not hold it up. It is [None] for a file that is not open, and
+    (* [answer uri f] is [f] of the analysis of [uri], once it is up to date
+       with every change that [uri] depends on. Changes to other files do not
+       hold it up. It is [None] for a file that is not open, and
        the error [ContentModified] when [uri] changed after the request came,
        as the text that it was about is gone. *)
     method private answer :
@@ -185,14 +192,15 @@ class server ~sw ~background =
         let answerable () = self#answerable uri ~received in
         let ready () =
           match answerable () with
-          | Not_open | Changed_since_request | Checked_since_request _ -> true
+          | Not_open | Changed_since_request | Up_to_date _ -> true
           | Not_yet -> false
         in
         self#waiting_for uri (fun () -> Background.await background ready);
         match answerable () with
         | Not_open -> None
         | Changed_since_request -> content_modified ()
-        | Checked_since_request document ->
+        | Up_to_date document ->
+            let document = { document with open_files = self#open_files } in
             Some (Background.on_worker background (fun () -> f document))
         | Not_yet -> failwith "a request stopped waiting before its file was"
 
@@ -204,8 +212,8 @@ class server ~sw ~background =
       match (Hashtbl.mem docs uri, Hashtbl.find_opt checked uri) with
       | false, _ -> Not_open
       | true, _ when changed_since_request -> Changed_since_request
-      | true, Some { revision; document } when revision >= received ->
-          Checked_since_request document
+      | true, Some document when not (Hashtbl.mem out_of_date uri) ->
+          Up_to_date document
       | true, (Some _ | None) -> Not_yet
 
     (* [waiting_for uri wait] runs [wait], and the sweeps meanwhile check
@@ -218,20 +226,17 @@ class server ~sw ~background =
           | 1 -> Hashtbl.remove waiting uri
           | n -> Hashtbl.replace waiting uri (n - 1))
 
-    (* Every open file is checked again, as any can include the one that
-       changed, in the order of [Check_order]. The sweep stops when a newer
-       change overtakes it. *)
+    (* The open files that are out of date are checked again, in the order of
+       [Check_order]. The sweep stops when a newer change overtakes it. *)
     method check ~send ~revision =
-      let open_docs =
-        Hashtbl.to_seq_keys docs |> List.of_seq
+      let to_check =
+        Hashtbl.to_seq_keys out_of_date
+        |> Seq.filter (Hashtbl.mem docs)
+        |> List.of_seq
         |> Check_order.sort ~waited_for:(Hashtbl.mem waiting) ~last_edited
         |> List.map (Hashtbl.find docs)
       in
-      let open_files =
-        open_docs
-        |> List.map (fun (doc : Rpc.doc_state) ->
-            ({ uri = doc.uri; text = doc.content } : Document.open_file))
-      in
+      let open_files = self#open_files in
       let encoding : Text_pos.encoding =
         match positionEncoding with `UTF8 -> Utf8 | `UTF16 -> Utf16
       in
@@ -249,16 +254,39 @@ class server ~sw ~background =
               Background.on_worker background (analyse doc)
             in
             if Background.revision background = revision then begin
-              Hashtbl.replace checked uri { revision; document };
+              self#up_to_date uri document;
               publish ~send ~version uri diagnostics;
               Background.progressed background;
               check_each rest
             end
       in
-      check_each open_docs
+      check_each to_check
 
-    method private edited uri =
+    method private up_to_date uri (document : Document.t) =
+      Hashtbl.replace checked uri document;
+      Hashtbl.remove out_of_date uri;
+      dependencies <- Dependencies.record dependencies uri document.files_read
+
+    method private open_uris = Hashtbl.to_seq_keys docs |> List.of_seq
+
+    method private open_files =
+      Hashtbl.to_seq_values docs
+      |> Seq.map (fun (doc : Rpc.doc_state) ->
+          ({ uri = doc.uri; text = doc.content } : Document.open_file))
+      |> List.of_seq
+
+    (* The open files whose last check read the file at [uri]. *)
+    method private readers uri =
+      Dependencies.readers dependencies (Document.canonical_path uri)
+
+    method private mark_out_of_date uris =
+      List.iter (fun uri -> Hashtbl.replace out_of_date uri ()) uris
+
+    (* [edited uri ~affected] notes a change to the text of [uri] in the
+       editor, which makes [affected] out of date. *)
+    method private edited uri ~affected =
       last_edited <- Some uri;
+      self#mark_out_of_date affected;
       Background.changed background;
       Hashtbl.replace changed_at uri (Background.revision background)
 
@@ -272,11 +300,26 @@ class server ~sw ~background =
     method on_notif_doc_did_close ~notify_back { uri } =
       publish ~send:notify_back#send_notification uri []
 
-    (* An open file is read from the client, so what is on disk for it does not
-       matter. *)
+    (* A module that is open is read from the editor, so what is on disk for it
+       does not matter, but a C header is always read from disk. A file that is
+       new or gone can be one that an include looked
+       for, which no edge says, so all open files are checked again. *)
     method private changed_on_disk changes =
-      let is_open ({ uri; _ } : Types.FileEvent.t) = Hashtbl.mem docs uri in
-      if not (List.for_all is_open changes) then Background.changed background
+      let affected ({ uri; type_ } : Types.FileEvent.t) =
+        match type_ with
+        | Changed -> self#readers uri
+        | Created | Deleted -> self#open_uris
+      in
+      let read_from_editor ({ uri; _ } : Types.FileEvent.t) =
+        Hashtbl.mem docs uri && Document.read_from_editor uri
+      in
+      match
+        List.filter (fun change -> not (read_from_editor change)) changes
+      with
+      | [] -> ()
+      | changes ->
+          self#mark_out_of_date (List.concat_map affected changes);
+          Background.changed background
 
     (* Those that [linol] has no method for. *)
     method! on_notification_unhandled ~notify_back notification =

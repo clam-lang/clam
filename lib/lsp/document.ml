@@ -1,11 +1,13 @@
 module Types = Linol.Lsp.Types
 
 type open_file = { uri : Types.DocumentUri.t; text : string }
+type files_read = Only of Path.Set.t | Any
 
 type t = {
   uri : Types.DocumentUri.t;
   positions : Text_pos.t;
   analysis : (Driver.analysis, Driver.failure) result;
+  files_read : files_read;
   open_files : open_file list;
   header_cache : C_headers.Cache.t;
 }
@@ -20,6 +22,19 @@ let options : Driver.options =
   }
 
 let path_of uri = Path.of_string (Types.DocumentUri.to_path uri)
+let canonical path = Fs.canonicalize_file_opt path |> Option.value ~default:path
+let canonical_path uri = canonical (path_of uri)
+
+let files_read_by = function
+  | Error _ -> Any
+  | Ok ({ files; headers_read; _ } : Driver.analysis) ->
+      let clam = List.map (fun (file : Driver.file) -> file.path) files in
+      Only (Path.Set.of_list (List.map canonical (clam @ headers_read)))
+
+let read_from_editor uri =
+  match Path.extension (path_of uri) with
+  | Some ("clm" | "clmi") -> true
+  | Some _ | None -> false
 
 let check ~header_cache ~open_files path =
   let open_files =
@@ -43,11 +58,14 @@ let catching uri f =
       Error (Format.asprintf "internal error: %s" reason)
 
 let analyse encoding ~header_cache ~open_files { uri; text } =
+  let analysis =
+    catching uri (fun () -> check ~header_cache ~open_files (path_of uri))
+  in
   {
     uri;
     positions = Text_pos.make encoding text;
-    analysis =
-      catching uri (fun () -> check ~header_cache ~open_files (path_of uri));
+    analysis;
+    files_read = files_read_by analysis;
     open_files;
     header_cache;
   }
@@ -58,9 +76,6 @@ let implementation { open_files; header_cache; _ } (interface : Driver.file) =
   |> Result.to_option
 
 let uri_of { open_files; _ } path =
-  let canonical path =
-    Fs.canonicalize_file_opt path |> Option.value ~default:path
-  in
   let path = canonical path in
   let is_at_path (file : open_file) =
     Path.equal (canonical (path_of file.uri)) path
