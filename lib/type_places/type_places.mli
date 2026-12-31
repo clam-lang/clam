@@ -1,6 +1,7 @@
-(** Finds where a file says what a type is. A {!Modules.t} has the symbols of
-    the types and not their places, so the syntax is searched for them. That is
-    done only for an error that has no other place.
+(** Finds where a file says what a type or a module is. A {!Modules.t} has the
+    symbols of the types and not their places, and [Mono] knows of a module only
+    its path. So the syntax is searched for them. That is done only for an error
+    that has no other place.
 
     {v
     // lib.clmi
@@ -24,3 +25,11 @@ val in_file : Ast.decl list -> Modules.t -> t Symbol.Map.t
     `.clmi` declares has the place of the one in the body here. Those of a
     module that a functor makes are not included, as the functor says what they
     are. *)
+
+val of_module_in_file :
+  Ast.decl list -> Modules.t -> path:string list -> Source.Span.t option
+(** [of_module_in_file decls m ~path] is where the file with [decls] defines a
+    module that its `.clmi` declares by a module type: the `two` of `module s =
+    two;` above for [[ "s" ]], and also for [[ "s"; "inner" ]] if `s` has an
+    `inner`. It is [None] if the `.clmi` declares no such module, or the file
+    does not define it. *)

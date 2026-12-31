@@ -296,9 +296,13 @@ int main() {
 A path in one file sees only what is above it. But two files can each name a module of the other. Say `a.clm` has `module s = b::t;`, and `b.clm` has `module t = a::s;`. Neither file is wrong alone, and only `Lookup` sees both. It keeps the names that led to where it is, and stops when it comes to one of them again:
 
 ```
-error: module `a::s` is defined as itself
-    = in a.clm
+error: module `s` is defined as itself
+    ┌─ a.clm:2:12
+  2 │  module s = b::t;
+    │             ^^^^ leads back to the module being defined
 ```
+
+The error is at a definition in the circle, as for a type ([below](#a-type-that-is-defined-as-itself-is-reported-at-its-definition)).
 
 The modules of the file that is compiled are all followed first. So this is an error also if nothing uses them.
 
@@ -1024,9 +1028,10 @@ error: type is defined as itself
     │             ^^^^^^^^^^ refers to the type being defined
 ```
 
-- `Lookup` notes each type that it follows ([`Followed`](../../lib/mono/followed.mli)), so the error has the whole circle and not only the type where it closed.
-- `Mono` knows symbols and not places. The driver looks for one in the syntax ([`Type_places`](../../lib/type_places/type_places.mli)).
-- A definition in the file that is compiled comes first. If it has none, the error is at a definition in one of the other `.clm` files that were read (`circle_in_others`). The user of a type does not have to look for the file that is wrong.
+- `Lookup` notes each type that it follows ([`Followed`](../../lib/mono/followed.mli)), so the error has the whole circle and not only the type where it closed. It does so for the modules that lead to each other too.
+- That matters if the circle closes at something without such a definition, as at `own` in `types/module_declared_cycle_through_own`. The error is then at another module of the circle.
+- `Mono` knows symbols and paths of modules, and not places. The driver looks for one in the syntax ([`Type_places`](../../lib/type_places/type_places.mli)).
+- A definition in the file that is compiled comes first. If it has none, the error is at a definition in one of the other `.clm` files that were read (`at_definition`). The user of a type does not have to look for the file that is wrong.
 
 ## Finding, deciding and replacing are three modules
 

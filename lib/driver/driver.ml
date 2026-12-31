@@ -792,7 +792,7 @@ let realized_by_implementation st id =
      type Two = same::Cell;     where the `Cell` of `same` is `two::Two`
 
    A type that a functor made is looked for in the body of the functor. *)
-let circle_in_file ({ file; _ } as parsed) names circle =
+let circle_of_types_in_file ({ file; _ } as parsed) names circle =
   let places = Type_places.in_file (Ast.File.decls file) names in
   circle
   |> List.find_map (fun symbol ->
@@ -808,47 +808,63 @@ let circle_in_file ({ file; _ } as parsed) names circle =
           | By_module at -> Interface.leads_back_to_itself written at))
   |> Option.map (fun error -> (parsed, error))
 
-(* [circle_in_file] for the other files whose `.clm` was read to find it. *)
-let circle_in_others st circle =
-  List.map Symbol.module_id circle
-  |> Module_id.Set.of_list |> Module_id.Set.to_list
-  |> List.find_map (fun id ->
-      Ids.find_opt id st.implementations
-      |> Option.and_then (fun ({ parsed; names; _ } : declared) ->
-          circle_in_file parsed names circle))
+(* The same for a [circle] of modules, as with
 
-(* A type that is defined as itself is reported at its definition: in this file if
-   it is there, and otherwise in one of the others. *)
-let not_monomorphised st ({ parsed; names; types; _ } : resolved) :
+     module s = b::t;           where `b.clm` has `module t = a::s;` *)
+let circle_of_modules_in_file ({ file; _ } as parsed) names circle =
+  circle
+  |> List.find_map (fun ({ module_id; path } : Mono.named_module) ->
+      if Module_id.equal module_id (Modules.id names) then
+        Type_places.of_module_in_file (Ast.File.decls file) names ~path
+        |> Option.map (Modules.defined_as_itself (String.concat "::" path))
+      else None)
+  |> Option.map (fun error -> (parsed, error))
+
+(* The error for a circle at a definition in it, which [find] looks for: in this
+   file if it is there, and otherwise in one of the files of [module_ids], whose
+   `.clm` was read to find the circle. *)
+let at_definition st ({ parsed; names; _ } : resolved) module_ids find =
+  let in_other id =
+    Ids.find_opt id st.implementations
+    |> Option.and_then (fun ({ parsed; names; _ } : declared) ->
+        find parsed names)
+  in
+  match find parsed names with
+  | Some _ as here -> here
+  | None ->
+      Module_id.Set.of_list module_ids
+      |> Module_id.Set.to_list |> List.find_map in_other
+
+let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
     Mono.error -> unit =
   let { applications; _ } : Interface.realized = types.realized in
-  let defined_as_itself what name =
-    add_diagnostics st parsed
-      [
-        Source.Diagnostic.file_error
-          (Format.asprintf "%s `%s` is defined as itself" what name);
-      ]
+  let defined_as_itself what name circle find =
+    match at_definition st resolved circle find with
+    | Some (file, error) -> add_diagnostics st file [ error ]
+    | None ->
+        add_diagnostics st parsed
+          [
+            Source.Diagnostic.file_error
+              (Format.asprintf "%s `%s` is defined as itself" what name);
+          ]
   in
   let inside id path = String.concat "::" (Module_id.name id :: path) in
   function
-  | Defined_as_itself (id, path) -> defined_as_itself "module" (inside id path)
-  | Argument_defined_as_itself argument ->
-      Symbol.Application.argument_text ~file_name:Symbol.Named_file.name
-        argument
-      |> defined_as_itself "module"
-  | Type_defined_as_itself { symbol; through } -> (
+  | Defined_as_itself { module_ = { module_id; path } as module_; through } ->
+      let circle = module_ :: through in
+      defined_as_itself "module" (inside module_id path)
+        (List.map
+           (fun ({ module_id; path = _ } : Mono.named_module) -> module_id)
+           circle)
+        (fun parsed names -> circle_of_modules_in_file parsed names circle)
+  | Type_defined_as_itself { symbol; through } ->
       let circle = symbol :: through in
-      let defined =
-        match circle_in_file parsed names circle with
-        | Some _ as here -> here
-        | None -> circle_in_others st circle
+      let name =
+        Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
+        |> inside (Symbol.module_id symbol)
       in
-      match defined with
-      | Some (file, error) -> add_diagnostics st file [ error ]
-      | None ->
-          Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
-          |> inside (Symbol.module_id symbol)
-          |> defined_as_itself "type")
+      defined_as_itself "type" name (List.map Symbol.module_id circle)
+        (fun parsed names -> circle_of_types_in_file parsed names circle)
   | Applied_in_own_body { at; circle } ->
       add_diagnostics st parsed
         [

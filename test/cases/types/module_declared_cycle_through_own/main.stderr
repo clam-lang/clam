@@ -1,0 +1,4 @@
+error: module `s` is defined as itself
+    ┌─ a.clm:5:12
+  5 │  module s = own;
+    │             ^^^ leads back to the module being defined

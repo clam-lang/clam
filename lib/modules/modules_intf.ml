@@ -105,6 +105,11 @@ module type S = sig
   (** [abstract_type_in_module span] is the error for a `type N;` that is
       neither in an interface nor in a module type. *)
 
+  val defined_as_itself : string -> Source.Span.t -> Source.Diagnostic.t
+  (** [defined_as_itself name span] is the error for `module s = b::t;`, at
+      `b::t`, if that is `s` itself. [name] is `s`, or `s::inner` for a module
+      in it. `Mono` finds a circle that goes through other files. *)
+
   val as_argument : t -> Symbol.Application.argument
   (** [as_argument m] is the module [m] as the argument of a functor, which
       `Interface` has to know where a `.clm` defines a module of its `.clmi`. *)

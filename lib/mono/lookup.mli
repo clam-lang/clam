@@ -35,11 +35,11 @@
     that of [cell(lib::s)]. For `main` they have to be one type. *)
 
 type t
+type named_module = { module_id : Symbol.Module_id.t; path : string list }
 
 type error =
-  | Defined_as_itself of Symbol.Module_id.t * string list
+  | Defined_as_itself of { module_ : named_module; through : named_module list }
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
-  | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Symbol.Module_id.t
   | Applied_in_own_body of {
       at : Symbol.Instance_id.t;
