@@ -1,0 +1,6 @@
+int main() {
+  int c;
+  c = 1;
+  int %1 = c - 1;
+  return %1;
+}

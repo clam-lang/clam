@@ -2,23 +2,19 @@ error: a `constexpr` constant of type `Point` is not implemented yet
     ┌─ constexpr_not_implemented.clm:4:26
   4 │  constexpr Point ORIGIN = { 0, 0 };
     │                           ^^^^^^^^ 
-error: a `constexpr` constant of type `Colour` is not implemented yet
-    ┌─ constexpr_not_implemented.clm:5:26
-  5 │  constexpr Colour FIRST = RED;
-    │                           ^^^ 
 error: a `constexpr` constant of type `int*` is not implemented yet
-    ┌─ constexpr_not_implemented.clm:6:26
-  6 │  constexpr int* NOWHERE = nullptr;
+    ┌─ constexpr_not_implemented.clm:5:26
+  5 │  constexpr int* NOWHERE = nullptr;
     │                           ^^^^^^^ 
 error: a `constexpr` constant of type `int[2]` is not implemented yet
-    ┌─ constexpr_not_implemented.clm:7:25
-  7 │  constexpr int[2] PAIR = { 1, 2 };
+    ┌─ constexpr_not_implemented.clm:6:25
+  6 │  constexpr int[2] PAIR = { 1, 2 };
     │                          ^^^^^^^^ 
 error: a type name in the value of a constant is not implemented yet
-    ┌─ constexpr_not_implemented.clm:8:28
-  8 │  constexpr int CAST = (int)(Colour)1;
+    ┌─ constexpr_not_implemented.clm:7:28
+  7 │  constexpr int CAST = (int)(Colour)1;
     │                             ^^^^^^ 
 error: `auto` at module level is not implemented yet
-    ┌─ constexpr_not_implemented.clm:9:11
-  9 │  constexpr auto INFERRED = 4;
+    ┌─ constexpr_not_implemented.clm:8:11
+  8 │  constexpr auto INFERRED = 4;
     │            ^^^^ 

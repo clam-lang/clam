@@ -1,0 +1,38 @@
+module stdio = #include "<stdio.h>";
+
+type Colour = enum { RED, GREEN };
+
+constexpr Colour FIRST = RED;
+constexpr Colour LATER = BELOW; // `BELOW` is evaluated first
+constexpr Colour BELOW = GREEN;
+
+module type Palette {
+    constexpr Colour DEFAULT = GREEN;
+    Colour pick();
+}
+
+module palette : Palette {
+    Colour pick() { return DEFAULT; } // the `GREEN` of the module type
+}
+
+module picks(given : Palette) {
+    Colour pick() { return given::DEFAULT; }
+}
+
+module picked = picks(palette);
+
+int[(int)LATER + 1] counts = { 1, 2 }; // `LATER` is a `Colour`: it needs a cast
+
+const char* name(Colour c) {
+    switch (c) {
+        case FIRST: return c"first";
+        case GREEN: return c"green";
+    }
+}
+
+int main() {
+    Colour c = FIRST; // the value of `RED`
+    stdio::printf(c"%s %d %d\n", name(c), (int)LATER, counts[1]);
+    stdio::printf(c"%s %s\n", name(palette::DEFAULT), name(picked::pick()));
+    return 0;
+}

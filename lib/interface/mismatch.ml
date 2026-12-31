@@ -139,21 +139,35 @@ let type_differs { gives; right; _ } ~name ~at (wanted, found) =
     ~label:(Format.asprintf "expected `%s`, found `%s`" expected found)
     (Format.asprintf "`%s` does not have the type that %s" name gives)
 
+(* The enumerator that has the value of a constant of an enum, as `GREEN` for
+   `constexpr Colour LAST = GREEN;`. A value of an enum is always one of its
+   enumerators' in Clam, as [#to_enum] checks it. *)
+let enumerator_text enums ({ id; _ } : Ty.enum) value =
+  Symbol.Body_id.Map.find_opt id enums
+  |> Option.and_then
+       (List.find_opt (fun ({ value = other; _ } : Ty.enumerator) ->
+            Z.equal value other))
+  |> function
+  | Some ({ name; _ } : Ty.enumerator) -> name
+  | None -> failwith "a value of an enum that is not one of its enumerators"
+
 (* Only a constant that a module type can have is compared by its value. An
    enumerator is compared with its enum. *)
-let constant_text : Interface_intf.Types.constant -> string = function
+let constant_text enums : Interface_intf.Types.constant -> string = function
   | Integer_constant { value; _ } -> Z.to_string value
   | Floating_constant { value; _ } ->
       Format.asprintf "%a" Floating.pp_value value
   | Bool_constant value -> Bool.to_string value
+  | Enum_constant { enum; value } -> enumerator_text enums enum value
   | Null -> "nullptr"
   | Enumerator _ | C_string _ -> failwith "a constant compared by its value"
 
-let value_differs { gives; right; _ } ~name ~at ~wanted ~found =
+let value_differs { gives; right; _ } ~enums ~name ~at ~wanted ~found =
+  let text = constant_text enums in
   let expected, found =
     match right with
-    | Wanted -> (constant_text wanted, constant_text found)
-    | Found -> (constant_text found, constant_text wanted)
+    | Wanted -> (text wanted, text found)
+    | Found -> (text found, text wanted)
   in
   Diagnostic.error at
     ~label:(Format.asprintf "expected `%s`, found `%s`" expected found)
@@ -199,7 +213,7 @@ let function_for_abstract { wanted_in; found_in; _ } ~name ~at abstract
       ]
     (Format.asprintf "a function type cannot be the abstract type `%s`" name)
 
-let diagnostic ~name ~compared_with ~counterparts ~at mismatch =
+let diagnostic ~name ~compared_with ~counterparts ~enums ~at mismatch =
   let sides = sides compared_with in
   match mismatch with
   | Type { wanted; found } ->
@@ -213,6 +227,6 @@ let diagnostic ~name ~compared_with ~counterparts ~at mismatch =
   | Body body -> body_differs sides ~name ~counterparts ~at body
   | Not_extern -> not_extern sides ~name ~at
   | Constant_value { wanted; found } ->
-      value_differs sides ~name ~at ~wanted ~found
+      value_differs sides ~enums ~name ~at ~wanted ~found
   | Only_a_value -> only_a_value sides ~name ~at
   | Only_extern_in_module -> only_extern_in_module sides ~name ~at

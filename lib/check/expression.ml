@@ -173,7 +173,7 @@ let no_address_of (st : State.t) e =
         kind =
           Constant
             ( Integer_constant _ | Floating_constant _ | Bool_constant _
-            | C_string _ | Null );
+            | Enum_constant _ | C_string _ | Null );
         linkage = Native;
       } ->
       Errors.address_of_constexpr
@@ -995,7 +995,8 @@ and locate_name st e =
   | Some (_, Constant_name (Floating_constant { ty; value })) ->
       constant (Floating value) (Floating ty)
   | Some (_, Constant_name (Bool_constant value)) -> constant (Bool value) Bool
-  | Some (_, Constant_name (Enumerator { enum; value })) ->
+  | Some (_, Constant_name (Enumerator { enum; value }))
+  | Some (_, Constant_name (Enum_constant { enum; value })) ->
       constant (Int value) (Enum enum)
   | Some (_, Constant_name (C_string { element; units })) ->
       constant (Text units) (Interface.c_string element)

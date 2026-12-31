@@ -129,26 +129,31 @@ let integer_constant st purpose e : Integer.typed_value option =
 
      constexpr int LIMIT = 64;            Integer_constant
      constexpr bool VERBOSE = true;       Bool_constant
+     constexpr Colour FIRST = RED;        Enum_constant
 
    A struct, an array or a pointer needs an object in the C, which is not
-   implemented. An enum is not yet either: its [Enumerator] would be taken for
-   one of the enum, which [Matching] compares with the enum and not alone.
-   [has_constant_type] has kept to the types above, and the initializer has been
-   converted to the declared type, so the value is one of those types, and an
-   [Int_value] has the declared type as its own. *)
-let constant_of_value : Typed.constant -> Interface.constant = function
-  | Int_value { ty; value } -> Integer_constant { ty; value }
-  | Floating_value { ty; value } -> Floating_constant { ty; value }
-  | Bool_value value -> Bool_constant value
-  | Null_value _ -> Null
-  | Function_address _ | Address _ | Text_value _ | Array_value _ | Zero_value
-  | Slice_value _ | Struct_value _ | Union_value _ | Case_value _ ->
+   implemented. [has_constant_type] has kept to the types above, and the
+   initializer has been converted to [declared], so the value is one of those
+   types. A value of an enum is an [Int_value] of the enum's integer type, so
+   [declared] says which of the two an [Int_value] is. *)
+let constant_of_value ~(declared : Ty.t) (value : Typed.constant) :
+    Interface.constant =
+  match (declared, value) with
+  | Enum enum, Int_value { value; _ } -> Enum_constant { enum; value }
+  | _, Int_value { ty; value } -> Integer_constant { ty; value }
+  | _, Floating_value { ty; value } -> Floating_constant { ty; value }
+  | _, Bool_value value -> Bool_constant value
+  | _, Null_value _ -> Null
+  | ( _,
+      ( Function_address _ | Address _ | Text_value _ | Array_value _
+      | Zero_value | Slice_value _ | Struct_value _ | Union_value _
+      | Case_value _ ) ) ->
       failwith "a constant of a type that a constant cannot have"
 
 let has_constant_type : Ty.t -> bool = function
-  | Integer _ | Floating _ | Bool | Nullptr -> true
-  | Error | Enum _ | Void | Pointer _ | Optional _ | Function _ | Struct _
-  | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Enum _ | Nullptr -> true
+  | Error | Void | Pointer _ | Optional _ | Function _ | Struct _ | Union _
+  | Enum_union _ | Abstract _ | Array _ | Slice _ ->
       false
 
 let constant_type_not_implemented span ty =
@@ -168,7 +173,7 @@ let constant_value st ~(declared : Ty.slot) e =
   else
     let typed = Expression.expr st ~expected:declared.ty e in
     match Constant.eval typed with
-    | Ok value -> Some (constant_of_value value)
+    | Ok value -> Some (constant_of_value ~declared:declared.ty value)
     | Error error ->
         Errors.constant_not_constant (expr_span e) error
         |> Option.iter (report st);

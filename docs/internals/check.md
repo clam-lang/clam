@@ -428,7 +428,17 @@ error: cycle detected when evaluating `A`
 
 The evaluation is `Check.eval_const`, which `Interface.read` is given, as it is given `Check.constant`, and which works as that does. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value. The type of the declaration is read when its first constant is evaluated, as it could name a constant too.
 
-A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array, a pointer or an enum, and `constexpr auto` are not implemented. An enum waits because its constant would be an `Enumerator`, which `Matching` compares with its enum and not by its value.
+A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array or a pointer, and `constexpr auto` are not implemented.
+
+A constant of an enum is an `Enum_constant`, which keeps the enum and the number, and not an `Enumerator`. `Constant.eval` gives an `Int_value` of the enum's integer type, so `Check.constant_of_value` takes the declared type to tell the two apart. A use is a literal of the enum's type, as for an enumerator, so the enum stays strict:
+
+```c
+type Colour = enum { RED, GREEN };
+
+constexpr Colour FIRST = RED;  // Enum_constant { Colour, 0 }
+int[(int)FIRST + 1] one = {};  // fine: the cast makes it an `int`
+int[FIRST] none = {};          // error: mismatched types, expected an integer, found `Colour`
+```
 
 Taking the address of a constant, `&LIMIT`, is not implemented either, as the constant is only a value. C23 allows it, so the error says that it is not implemented, and not the "cannot take the address of this expression" that an enumerator and a macro of a C header get, as in C. `no_address_of` in `expression.ml` tells them apart without a new constructor: a constant that Clam declares (`linkage = Native`) and that is not an `Enumerator` is a `constexpr` one.
 
@@ -440,6 +450,25 @@ module type Buffer { constexpr int SIZE = 16; }
 module plain { constexpr int SIZE = 32; }
 
 module a : Buffer = plain; // error: `SIZE` does not have the value that the module type gives it
+```
+
+An `Enumerator` is a part of its enum, and `Matching` compares it with the enum, not alone. An `Enum_constant` is compared by its value, as the others are, and the error names the enumerator that has each value (`enumerator_text` in `mismatch.ml`):
+
+```c
+type Colour = enum { RED, GREEN };
+
+module type Palette { constexpr Colour DEFAULT = RED; }
+
+module green { constexpr Colour DEFAULT = GREEN; }
+
+module a : Palette = green; // error: `DEFAULT` does not have the value that the module type gives it
+```
+
+```
+error: `DEFAULT` does not have the value that the module type gives it
+    ┌─ main.clm:7:22
+  7 │  module a : Palette = green; // error: `DEFAULT` does not have the value that the module type gives it
+    │                       ^^^^^ expected `RED`, found `GREEN`
 ```
 
 ### A name in a constant at module level is reported by `Interface`
@@ -459,7 +488,7 @@ Each holds what one phase needs, so they are not merged. Their docs say more.
 
 | Type | What it is | Holds what the others don't |
 |---|---|---|
-| [`Interface.constant`](../../lib/interface/interface_intf.ml) | what the name of a constant means to other modules | an `Enumerator`, with its enum |
+| [`Interface.constant`](../../lib/interface/interface_intf.ml) | what the name of a constant means to other modules | an `Enumerator` or an `Enum_constant`, with its enum |
 | [`Typed.constant`](../../lib/typed/typed.ml) | what `Constant.eval` finds for a typed expression | addresses of variables, and aggregates |
 | [`Core.constant`](../../lib/core/core.ml) | an operand of Core | the alignment of a type |
 | [`Integer.typed_value`](../../lib/integer/integer.mli) | an integer and its type: the payload of `Interface.Integer_constant`, and the value of a length, a width or an enumerator in a type | only an integer |

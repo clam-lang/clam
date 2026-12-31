@@ -1,0 +1,7 @@
+type Colour = enum { RED, GREEN };
+
+constexpr Colour FIRST = RED;
+
+module type Palette { constexpr Colour DEFAULT = GREEN; }
+
+Colour first();

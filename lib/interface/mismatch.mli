@@ -55,7 +55,8 @@ type t =
       found : Interface_intf.Types.constant;
     }
       (** `constexpr int SIZE = 32;`, where the module type has `constexpr int
-          SIZE = 16;` *)
+          SIZE = 16;`. A constant of an enum is shown as the enumerator that has
+          its value. *)
   | Only_a_value
       (** `int NEXT;`, where a C header has `#define NEXT (count + 1)`. A macro
           such as `errno`, which can be assigned to, is a variable. *)
@@ -86,12 +87,13 @@ val diagnostic :
   name:string ->
   compared_with:compared_with ->
   counterparts:Ty.substitution ->
+  enums:Ty.enums ->
   at:Source.Span.t ->
   t ->
   Source.Diagnostic.t
-(** [diagnostic ~name ~compared_with ~counterparts ~at mismatch] is the error
-    for what the module type calls [name], at the span [at] of what is given for
-    it:
+(** [diagnostic ~name ~compared_with ~counterparts ~enums ~at mismatch] is the
+    error for what the module type calls [name], at the span [at] of what is
+    given for it:
 
     {v
     error: `Point` is not defined as in the module type
@@ -111,4 +113,7 @@ val diagnostic :
         type Key;
         long compare(Key a);          expected `long(Key)`, found `int(Key)`
     }
-    v} *)
+    v}
+
+    [enums] has the enumerators of the enums of both, which name the value of a
+    constant of an enum. *)

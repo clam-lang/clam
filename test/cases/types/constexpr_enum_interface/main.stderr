@@ -1,0 +1,4 @@
+error: `DEFAULT` does not have the value that the module type gives it
+    ┌─ main.clm:11:35
+ 11 │  module wrong : colours::Palette = red; // an error: `RED` is not `GREEN`
+    │                                    ^^^ expected `GREEN`, found `RED`

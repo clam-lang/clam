@@ -16,15 +16,18 @@ module Types = struct
       {v
       type Colour = enum { RED, GREEN };   GREEN: Enumerator { Colour, 1 }
       constexpr long LIMIT = 64;           LIMIT: Integer_constant { long, 64 }
+      constexpr Colour LAST = GREEN;       LAST: Enum_constant { Colour, 1 }
       v}
 
       It is kept apart from [Typed.constant], which can also be an address or an
       aggregate: a `constexpr` of a pointer or a struct would need an object in
-      the C, which is not implemented. An [Enumerator] keeps its enum, which
-      [Matching] compares, where a [Typed.Int_value] has only the integer type.
-      [Check.constant_of_value] makes one from the value of a `constexpr`
-      initializer, and [Expression.locate_name] in `Check` puts it in place of
-      each use, as a literal. *)
+      the C, which is not implemented. An [Enumerator] and an [Enum_constant]
+      keep their enum, where a [Typed.Int_value] has only the integer type. The
+      two differ in how [Matching] compares them: an enumerator is a part of its
+      enum and is compared with it, and an [Enum_constant] is compared by its
+      value, as the other constants are. [Check.constant_of_value] makes one
+      from the value of a `constexpr` initializer, and [Expression.locate_name]
+      in `Check` puts it in place of each use, as a literal. *)
   type constant =
     | Integer_constant of Integer.typed_value
         (** `#define LIMIT 3`, or `constexpr int LIMIT = 3;` *)
@@ -33,6 +36,8 @@ module Types = struct
     | Bool_constant of bool  (** `constexpr bool VERBOSE = true;` *)
     | Enumerator of { enum : Ty.enum; value : Z.t }
         (** `B` in [type E = enum { A, B };], with the value 1 *)
+    | Enum_constant of { enum : Ty.enum; value : Z.t }
+        (** `FIRST` after `constexpr E FIRST = A;`, with the value 0 *)
     | C_string of { element : Integer.t; units : int list }
         (** `#define NAME "ab"`: a string as [c"..."], with no zero at the end
             of [units] *)

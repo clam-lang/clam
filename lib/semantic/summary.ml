@@ -11,7 +11,7 @@ let pp_params ppf ({ params; is_variadic; _ } : Ty.signature) =
 let constant name : Interface.constant -> string = function
   | Integer_constant { ty; value } ->
       Format.asprintf "%a %s = %a" Integer.pp ty name Z.pp_print value
-  | Enumerator { enum; value } ->
+  | Enumerator { enum; value } | Enum_constant { enum; value } ->
       Format.asprintf "%a %s = %a" Ty.pp (Enum enum) name Z.pp_print value
   | Floating_constant { ty; _ } ->
       Format.asprintf "%a %s" Ty.pp (Floating ty) name

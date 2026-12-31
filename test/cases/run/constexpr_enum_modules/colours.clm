@@ -1,0 +1,1 @@
+Colour first() { return FIRST; } // the `FIRST` of the interface
