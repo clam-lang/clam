@@ -4,7 +4,7 @@
 
 The options are how long a line can be, in columns or without a limit, and what one level of indentation is: a number of spaces, or a tab that counts as a number of columns. The default is 80 columns and 4 spaces ([`Formatter.Options`](../../lib/formatter/formatter.mli)).
 
-`clam-fmt` takes the options of a file from the `.editorconfig` files around it ([`Editorconfig`](../../lib/editorconfig/editorconfig.mli)), and the default for what they leave out. This repository has no `.editorconfig`, so every file in it has the default. Standard input has no path, so it has the default too.
+`clam-fmt` takes the options of a file from the `.editorconfig` files around it ([`Editorconfig`](../../lib/editorconfig/editorconfig.mli)), and the default for what they leave out. This repository has no `.editorconfig`, so every file in it has the default. Standard input has no path, so it has the default too. The language server takes the options in the same way, with the editor's indentation in place of the default ([lsp.md](lsp.md)).
 
 | `.editorconfig` | options |
 | --- | --- |

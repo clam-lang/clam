@@ -28,11 +28,12 @@ let content_modified () =
 (* The folders of the workspace, where references are looked for. A client that
    gives no folders gives the root, or nothing. *)
 let workspace_folders (params : Types.InitializeParams.t) =
-  let path uri = Path.of_string (Types.DocumentUri.to_path uri) in
   match (params.workspaceFolders, params.rootUri) with
   | Some (Some folders), _ ->
-      List.map (fun ({ uri; _ } : Types.WorkspaceFolder.t) -> path uri) folders
-  | (Some None | None), Some root -> [ path root ]
+      List.map
+        (fun ({ uri; _ } : Types.WorkspaceFolder.t) -> Document.path_of_uri uri)
+        folders
+  | (Some None | None), Some root -> [ Document.path_of_uri root ]
   | (Some None | None), None -> []
 
 (* Whether the client can be asked to say when files change on disk. *)
@@ -74,6 +75,16 @@ let watch_files (notify_back : Rpc.notify_back) =
 
 (* The revision of the checks when the request that a fiber answers came. *)
 let received_at : int Eio.Fiber.key = Eio.Fiber.create_key ()
+
+let revision_of_request () =
+  match Eio.Fiber.get received_at with
+  | Some revision -> revision
+  | None -> failwith "a request is answered outside of [on_request]"
+
+let request_failed message =
+  raise
+    (Linol.Jsonrpc.Response.Error.E
+       (Linol.Jsonrpc.Response.Error.make ~code:RequestFailed ~message ()))
 
 (* What a request about a file can be answered from. *)
 type answerable =
@@ -163,7 +174,11 @@ class server ~sw ~background =
         implementationProvider = Some (`Bool true);
         documentHighlightProvider = Some (`Bool true);
         referencesProvider = Some (`Bool true);
+        documentFormattingProvider = Some (`Bool true);
       }
+
+    method private encoding : Text_pos.encoding =
+      match positionEncoding with `UTF8 -> Utf8 | `UTF16 -> Utf16
 
     method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ _ =
       self#query uri (fun workspace document -> Hover.at workspace document pos)
@@ -199,7 +214,30 @@ class server ~sw ~background =
         | TextDocumentHighlight { textDocument; position; _ } ->
             self#query textDocument.uri (fun workspace document ->
                 Highlight.at workspace document position)
+        | TextDocumentFormatting { textDocument; options; _ } ->
+            self#format textDocument.uri options
         | _ -> super#on_request_unhandled ~notify_back ~id request
+
+    (* [format uri editor] formats the text of [uri] as the editor has it now,
+       with what [Formatting] makes of the options [editor] of the request. It
+       does not wait for a check. It is [None] for a file that is not open, and
+       the error [ContentModified] when [uri] changed while it was formatted. *)
+    method private format uri editor : Types.TextEdit.t list option =
+      let received = revision_of_request () in
+      let encoding = self#encoding in
+      Option.map
+        (fun ({ content; _ } : Rpc.doc_state) ->
+          let edits =
+            Background.on_worker background (fun () ->
+                Formatting.edits encoding editor (Document.path_of_uri uri)
+                  content)
+          in
+          if self#changed_since uri ~received then content_modified ()
+          else
+            match edits with
+            | Ok edits -> edits
+            | Error message -> request_failed message)
+        (self#find_doc uri)
 
     (* [query uri f] is [f] of what the queries of [Semantic] read for the
        request about [uri], and of its analysis, as for [answer]. *)
@@ -220,11 +258,7 @@ class server ~sw ~background =
     method private answer :
         'a. Types.DocumentUri.t -> (Document.t -> 'a) -> 'a option =
       fun uri f ->
-        let received =
-          match Eio.Fiber.get received_at with
-          | Some revision -> revision
-          | None -> failwith "a request is answered outside of [on_request]"
-        in
+        let received = revision_of_request () in
         let answerable () = self#answerable uri ~received in
         let ready () =
           match answerable () with
@@ -240,14 +274,14 @@ class server ~sw ~background =
             Some (Background.on_worker background (fun () -> f document))
         | Not_yet -> failwith "a request stopped waiting before its file was"
 
+    method private changed_since uri ~received =
+      Hashtbl.find_opt changed_at uri
+      |> Option.exists (fun changed -> changed > received)
+
     method private answerable uri ~received =
-      let changed_since_request =
-        Hashtbl.find_opt changed_at uri
-        |> Option.exists (fun changed -> changed > received)
-      in
       match (Hashtbl.mem docs uri, Hashtbl.find_opt checked uri) with
       | false, _ -> Not_open
-      | true, _ when changed_since_request -> Changed_since_request
+      | true, _ when self#changed_since uri ~received -> Changed_since_request
       | true, Some document when not (Hashtbl.mem out_of_date uri) ->
           Up_to_date document
       | true, (Some _ | None) -> Not_yet
@@ -273,12 +307,9 @@ class server ~sw ~background =
         |> List.map (Hashtbl.find docs)
       in
       let open_files = self#open_files in
-      let encoding : Text_pos.encoding =
-        match positionEncoding with `UTF8 -> Utf8 | `UTF16 -> Utf16
-      in
       let analyse ({ uri; content; _ } : Rpc.doc_state) () =
         let document =
-          Document.analyse encoding ~header_cache ~open_files
+          Document.analyse self#encoding ~header_cache ~open_files
             { uri; text = content }
         in
         (document, Diagnostics.of_document document)
