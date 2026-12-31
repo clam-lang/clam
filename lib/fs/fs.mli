@@ -61,6 +61,13 @@ val symlink : target:Path.t -> Path.t -> unit
     [target]. A relative [target] is taken from the directory of [path], as the
     link is followed. *)
 
+val files_under : skip:(string -> bool) -> Path.t -> Path.t list
+(** [files_under ~skip directory] is each file in [directory] and in the
+    directories in it, at any depth, by name in each directory. A directory
+    whose name [skip] is true for is left out with all that is in it. A link to
+    a file counts, and a link to a directory is not followed, so that a circle
+    of links ends. What cannot be read is left out: this does not raise. *)
+
 val with_temporary_directory : prefix:string -> (Path.t -> 'a) -> 'a
 (** [with_temporary_directory ~prefix f] is [f directory], where [directory] is
     a new and empty directory whose name starts with [prefix], by its canonical

@@ -50,6 +50,26 @@ let rec remove_all path =
       Sys.rmdir name
   | S_REG | S_LNK | S_CHR | S_BLK | S_FIFO | S_SOCK -> Sys.remove name
 
+let rec files_under ~skip directory =
+  let entry name =
+    let path = Path.(directory / name) in
+    match (Unix.lstat (Path.to_string path)).st_kind with
+    | S_DIR -> if skip name then [] else files_under ~skip path
+    | S_REG -> [ path ]
+    | S_LNK -> (
+        match (Unix.stat (Path.to_string path)).st_kind with
+        | S_REG -> [ path ]
+        | S_DIR | S_LNK | S_CHR | S_BLK | S_FIFO | S_SOCK -> []
+        | exception Unix.Unix_error _ -> [])
+    | S_CHR | S_BLK | S_FIFO | S_SOCK -> []
+    | exception Unix.Unix_error _ -> []
+  in
+  match Sys.readdir (Path.to_string directory) with
+  | entries ->
+      Array.sort String.compare entries;
+      List.concat_map entry (Array.to_list entries)
+  | exception Sys_error _ -> []
+
 let with_temporary_directory ~prefix f =
   let directory = canonicalize (Path.of_string (Filename.temp_dir prefix "")) in
   Fun.protect ~finally:(fun () -> remove_all directory) (fun () -> f directory)

@@ -34,7 +34,13 @@ let in_directory f = Fs.with_temporary_directory ~prefix:"clam-lsp" f
 let replies directory messages =
   let input = Path.(directory / "input") in
   let output = Path.(directory / "output") in
-  let initialize = request 0 "initialize" [ ("capabilities", `Assoc []) ] in
+  let initialize =
+    request 0 "initialize"
+      [
+        ("capabilities", `Assoc []);
+        ("rootUri", `String ("file://" ^ Path.to_string directory));
+      ]
+  in
   initialize :: messages |> List.map frame |> String.concat "" |> Fs.write input;
   In_channel.with_open_bin (Path.to_string input) (fun ic ->
       Out_channel.with_open_bin (Path.to_string output) (fun oc ->
@@ -175,12 +181,15 @@ let link directory (name, target) =
   Fs.symlink ~target:(Path.of_string target) (path_in directory name)
 
 (* Open files and print the reply to a request at each place. Those that are
-   [saved] are only on disk. [links] are symbolic links, with their targets. *)
-let ask ?(saved = []) ?(links = []) method_ files places =
+   [saved] are only on disk. [links] are symbolic links, with their targets.
+   [params] are added to those of each request. *)
+let ask ?(saved = []) ?(links = []) ?(params = []) method_ files places =
   in_directory @@ fun directory ->
   List.iter (save directory) saved;
   List.iter (link directory) links;
-  let ask i place = request (i + 1) method_ (position directory files place) in
+  let ask i place =
+    request (i + 1) method_ (position directory files place @ params)
+  in
   let replies =
     List.map (did_open directory) files @ List.mapi ask places
     |> replies directory
@@ -204,6 +213,14 @@ let implementation ?saved files places =
   ask ?saved "textDocument/implementation" files places
 
 let highlight files places = ask "textDocument/documentHighlight" files places
+
+let references ?saved ?(include_declaration = true) files places =
+  ask ?saved
+    ~params:
+      [
+        ("context", `Assoc [ ("includeDeclaration", `Bool include_declaration) ]);
+      ]
+    "textDocument/references" files places
 
 let watching_files =
   let supported = `Assoc [ ("dynamicRegistration", `Bool true) ] in

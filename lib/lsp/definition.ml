@@ -59,14 +59,6 @@ type context = {
 let context doc =
   { doc; checked = Hashtbl.create 4; implementations = Hashtbl.create 4 }
 
-let remembered table key compute =
-  match Hashtbl.find_opt table key with
-  | Some value -> value
-  | None ->
-      let value = compute () in
-      Hashtbl.replace table key value;
-      value
-
 let declared_symbols files =
   let add file index (symbol, (name : Token.t)) =
     Symbol.Map.update symbol
@@ -103,7 +95,7 @@ let tokens_by_start (file : Driver.file) =
        Offsets.empty
 
 let checked context (analysis : Driver.analysis) =
-  remembered context.checked analysis.root.path (fun () ->
+  Remembered.find_or_add context.checked analysis.root.path (fun () ->
       let instances = lazy (Instances.in_files analysis.files) in
       {
         instances;
@@ -122,7 +114,7 @@ let instances context analysis = Lazy.force (checked context analysis).instances
    [interface], with what it defines the modules and the functors of [interface]
    as. It is read and checked once for a request. *)
 let implementation context (interface : Driver.file) =
-  remembered context.implementations interface.path (fun () ->
+  Remembered.find_or_add context.implementations interface.path (fun () ->
       Document.implementation context.doc interface
       |> Option.map (fun (analysis : Driver.analysis) ->
           (analysis, Instances.beside_interface analysis.root)))
