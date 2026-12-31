@@ -1,0 +1,41 @@
+module reversed(elem : sigs::Ord) {
+    type Key = elem::Key;
+    int calls = 0;
+    int compare(Key* a, Key* b) {
+        calls += 1;
+        return elem::compare(b, a);
+    }
+    int count() { return calls; }
+}
+
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { Key*? smallest; };
+    int orders = 0;
+    int order(Key* a, Key* b) {
+        orders += 1;
+        return elem::compare(a, b);
+    }
+    int seen() { return orders * 100 + elem::count(); }
+}
+
+module map(elem : sigs::Ord) {
+    type Key = elem::Key;
+    module down = reversed(elem);
+    module keys = sorted(down);
+    int total() { return down::count() * 10 + keys::seen(); }
+}
+
+module deep(elem : sigs::Ord) {
+    type Key = elem::Key;
+    module first = map(elem);
+    module second = map(first::down);
+    module holder {
+        module again = reversed(second::down);
+    }
+    module down = holder::again;
+    module keys = sorted(down);
+    int total() {
+        return first::total() * 1000000 + second::total() * 1000 + keys::seen();
+    }
+}

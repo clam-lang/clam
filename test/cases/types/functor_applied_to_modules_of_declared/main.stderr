@@ -1,0 +1,12 @@
+error: mismatched types
+    ┌─ main.clm:15:35
+ 15 │  sa::Set a_b(sb::Set set) { return set; }
+    │                                    ^^^ expected `coll::sorted(lib::a::down)::Set`, found `coll::sorted(lib::b::down)::Set`
+error: mismatched types
+    ┌─ main.clm:16:35
+ 16 │  sa::Set a_c(sc::Set set) { return set; }
+    │                                    ^^^ expected `coll::sorted(lib::a::down)::Set`, found `coll::sorted(lib::c::down)::Set`
+error: mismatched types
+    ┌─ main.clm:18:40
+ 18 │  sa::Set a_sealed(ss::Set set) { return set; }
+    │                                         ^^^ expected `coll::sorted(lib::a::down)::Set`, found `coll::sorted(main::sealed::down)::Set`
