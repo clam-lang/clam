@@ -1,0 +1,12 @@
+warning: suspicious format string
+    ┌─ main.clm:8:5
+  8 │      stdio::printf(c"%d %s %f\n", t, t, lib::next);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: format specifies type 'int' but the argument has type 'int *'
+    = note: clang says: format specifies type 'char *' but the argument has type 'int *'
+    = note: clang says: format specifies type 'double' but the argument has type 'int (*)(int *)'
+warning: suspicious format string
+    ┌─ main.clm:9:5
+  9 │      stdio::printf(c"%s\n", lib::count());
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: format specifies type 'char *' but the argument has type 'int *'

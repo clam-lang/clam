@@ -1,0 +1,6 @@
+type Total;
+type Count;
+
+Total* start();
+Count* count();
+int next(Total* t);

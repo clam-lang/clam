@@ -3,7 +3,7 @@ module Body_id = Symbol.Body_id
 
 type t =
   | Adt of adt
-  | Declared of adt
+  | Declared of declaration
   | Incomplete of ty
   | Array of { element : ty; length : int }
   | Slice of slot
@@ -138,7 +138,16 @@ let members_of { body; _ } =
   | Enum_union { tag; payloads } ->
       Integer tag :: (Iarray.to_list payloads |> List.map (fun { ty; _ } -> ty))
 
-let uses { imports; variables; functions; adts = _; file = _; headers = _ } =
+let uses
+    {
+      imports;
+      variables;
+      functions;
+      adts = _;
+      declared = _;
+      file = _;
+      headers = _;
+    } =
   List.concat_map of_import imports
   @ List.concat_map of_variable variables
   @ List.concat_map of_function functions
@@ -176,19 +185,31 @@ type progress = {
   whole : unit Types.t;
   defined : t list;  (** the last one first *)
   named : t Types.t;
+  named_last : ty list;  (** those in [named] that {!define_named} has to see *)
+}
+
+type definitions = {
+  find : Body_id.t -> adt option;
+  declaration : Body_id.t -> declaration option;
+  is_whole_behind_pointers : Body_id.t -> bool;
 }
 
 type behind_pointers = Named_only | Defined
 
-let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
-  let declared id : t =
-    match Body_id.Map.find_opt id adts with
-    | Some adt -> Declared adt
-    | None -> Incomplete (Adt id)
-  in
+let walk uses { find; declaration; is_whole_behind_pointers } ~behind_pointers =
   let add_name progress ty aggregate =
     if Types.mem ty progress.named then progress
-    else { progress with named = Types.add ty aggregate progress.named }
+    else
+      {
+        progress with
+        named = Types.add ty (aggregate ()) progress.named;
+        named_last = ty :: progress.named_last;
+      }
+  in
+  let declared id () =
+    match declaration id with
+    | Some declaration -> Declared declaration
+    | None -> Incomplete (Adt id)
   in
   let rec name progress held =
     let ty = Core_type.drop_outer_restrict held in
@@ -202,14 +223,15 @@ let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
           | Named_only -> progress
           | Defined ->
               let array = Core_type.drop_outer_restrict array in
-              add_name progress array (Incomplete array)
+              add_name progress array (fun () -> Incomplete array)
         in
         define progress element
     | Pointer { pointee; _ } -> name progress pointee
     | Function_pointer { params; result; is_variadic = _ } ->
         List.fold ~init:progress name (result :: Iarray.to_list params)
     | Adt id -> add_name progress ty (declared id)
-    | Abstract _ | Array _ | Slice _ -> add_name progress ty (Incomplete ty)
+    | Abstract _ | Array _ | Slice _ ->
+        add_name progress ty (fun () -> Incomplete ty)
   and define progress held =
     let ty = Core_type.drop_outer_restrict held in
     match ty with
@@ -219,7 +241,7 @@ let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
       ->
         progress
     | Adt id -> (
-        match Body_id.Map.find_opt id adts with
+        match find id with
         | Some adt -> after progress ty (Adt adt) ~parts:(members_of adt)
         | None -> name progress ty)
     | Abstract _ -> name progress ty
@@ -239,50 +261,98 @@ let walk uses ({ adts; _ } : Core.t) ~behind_pointers =
     | Named ty -> name progress ty
     | Of_global _ -> progress
   in
-  let only_named { whole; named; _ } =
-    Types.filter (fun ty _ -> not (Types.mem ty whole)) named |> Types.bindings
-  in
   (* What is behind the pointers of these can lead to more. *)
-  let rec define_named progress =
-    match only_named progress with
+  let rec define_named ({ named_last; _ } as progress) =
+    match List.sort Stdlib.compare named_last with
     | [] -> progress
     | named ->
-        let define progress (ty, aggregate) =
-          match aggregate with
-          | Incomplete (Adt _ | Abstract _) ->
-              { progress with whole = Types.add ty () progress.whole }
-          | Adt _ | Declared _ | Incomplete _ | Array _ | Slice _ ->
+        let define progress ty =
+          match (ty : ty) with
+          | Adt id when not (is_whole_behind_pointers id) -> progress
+          | Adt _ | Abstract _ | Array _ | Slice _ | Integer _ | Floating _
+          | Bool | Void | Pointer _ | Function_pointer _ ->
               define progress ty
         in
-        List.fold ~init:progress define named |> define_named
+        List.fold ~init:{ progress with named_last = [] } define named
+        |> define_named
   in
   let progress =
     List.fold
-      ~init:{ whole = Types.empty; defined = []; named = Types.empty }
+      ~init:
+        {
+          whole = Types.empty;
+          defined = [];
+          named = Types.empty;
+          named_last = [];
+        }
       add uses
   in
-  let ({ defined; _ } as progress) =
+  let { defined; whole; named; _ } =
     match behind_pointers with
     | Named_only -> progress
     | Defined -> define_named progress
   in
-  List.map (fun (_, aggregate) -> aggregate) (only_named progress)
-  @ List.rev defined
+  let only_named =
+    Types.filter (fun ty _ -> not (Types.mem ty whole)) named |> Types.bindings
+  in
+  List.map (fun (_, aggregate) -> aggregate) only_named @ List.rev defined
 
-let in_definition_order core = walk (uses core) core ~behind_pointers:Named_only
+let definitions_in ({ adts; declared; _ } : Core.t) =
+  let find id = Body_id.Map.find_opt id adts in
+  {
+    find;
+    declaration =
+      (fun id ->
+        match find id with
+        | Some adt -> Some (Core_type.declaration_of adt)
+        | None -> Body_id.Map.find_opt id declared);
+    is_whole_behind_pointers = Fun.const true;
+  }
+
+let in_definition_order core =
+  walk (uses core) (definitions_in core) ~behind_pointers:Named_only
+
+let also_uses types = List.map (fun ty -> Sized ty) types
 
 let with_what_is_behind_pointers ?(also = []) core =
-  let also = List.map (fun ty -> Sized ty) also in
-  walk (uses core @ also) core ~behind_pointers:Defined
+  walk
+    (uses core @ also_uses also)
+    (definitions_in core) ~behind_pointers:Defined
+
+type needed = { adts : adt Body_id.Map.t; declared : declaration Body_id.Map.t }
+
+let needed uses definitions : needed =
+  let add ({ adts; declared } as needed : needed) = function
+    | (Adt ({ id; _ } as adt) : t) ->
+        { needed with adts = Body_id.Map.add id adt adts }
+    | Declared ({ id; _ } as declaration) ->
+        { needed with declared = Body_id.Map.add id declaration declared }
+    | Incomplete _ | Array _ | Slice _ -> needed
+  in
+  walk uses definitions ~behind_pointers:Defined
+  |> List.fold
+       ~init:{ adts = Body_id.Map.empty; declared = Body_id.Map.empty }
+       add
+
+let needed_in_core definitions core = needed (uses core) definitions
+
+let used_in_core core =
+  let ({ adts; declared = _ } : needed) =
+    needed_in_core (definitions_in core) core
+  in
+  adts
+
+let needed_in_types definitions types = needed (also_uses types) definitions
 
 let first_use is_wanted core =
+  let definitions = definitions_in core in
   let is_used uses =
     List.exists
       (function
         | Of_global global -> is_wanted (Global global)
         | Sized _ | Named _ -> false)
       uses
-    || walk uses core ~behind_pointers:Named_only
+    || walk uses definitions ~behind_pointers:Named_only
        |> List.exists (fun aggregate -> is_wanted (Type aggregate))
   in
   (* A statement with others in it is the place only if none of those is. *)

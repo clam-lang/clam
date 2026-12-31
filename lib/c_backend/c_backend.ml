@@ -99,9 +99,9 @@ let pp_adt_name tags ppf id =
 let kind_text tags id =
   let { Tags.kind; _ } = Tags.find id tags in
   match kind with
-  | Struct -> "struct"
-  | Union -> "union"
-  | Enum_union -> "enum_union"
+  | Of_clam A_struct -> "struct"
+  | Of_clam A_union -> "union"
+  | Of_clam An_enum_union -> "enum_union"
   (* Its name says it. *)
   | Of_header _ -> "header"
 
@@ -179,8 +179,8 @@ let c_adt tags id : C_ast.ty =
   let { Tags.kind; _ } = Tags.find id tags in
   let name = Format.asprintf "clam_%a" (pp_adt_name tags) id in
   match kind with
-  | Struct | Enum_union -> Struct name
-  | Union -> Union name
+  | Of_clam (A_struct | An_enum_union) -> Struct name
+  | Of_clam A_union -> Union name
   | Of_header { written = Some written; _ } -> Header_type written
   | Of_header { written = None; _ } ->
       failwith "a value that has the type of an anonymous member"
@@ -507,7 +507,7 @@ let project_member tags { slot; e; _ } next (m : member) =
   | Adt id -> (
       let { Tags.kind; _ } = Tags.find id tags in
       match (kind, m.name) with
-      | (Struct | Union | Enum_union), _ -> of_ours
+      | Of_clam _, _ -> of_ours
       | Of_header _, Some name ->
           {
             slot = slot';
@@ -655,9 +655,7 @@ let init_in_c tags { value_of; ty_of; elements; _ } part : C_ast.init =
 
 let header_struct tags id =
   let { Tags.kind; _ } = Tags.find id tags in
-  match kind with
-  | Of_header struct_ -> Some struct_
-  | Struct | Union | Enum_union -> None
+  match kind with Of_header struct_ -> Some struct_ | Of_clam _ -> None
 
 let struct_items tags ({ value_of; named; _ } as parts) ty values =
   let header =
@@ -1447,7 +1445,8 @@ let no_header_names =
   { structs = Symbol.Body_id.Map.empty; macros = String.Set.empty }
 
 let emit ?source_lines ?entry_point ~root ~header_names:{ structs; macros }
-    ({ file; imports; variables; functions; headers; adts = _ } as core) =
+    ({ file; imports; variables; functions; headers; adts = _; declared = _ } as
+     core) =
   let types = Aggregates.in_definition_order core in
   let tags = Tags.make ~header_structs:structs ~macros types in
   let file_names = File_names.of_functions functions in

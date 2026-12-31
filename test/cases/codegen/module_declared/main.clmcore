@@ -1,4 +1,4 @@
-type Point = struct { int; int; };
+type Point = struct;
 
 import int count;
 import int sum(Point*);

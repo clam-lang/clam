@@ -777,6 +777,7 @@ let show_alone src name =
     {
       file;
       adts;
+      declared = Symbol.Body_id.Map.empty;
       imports = [];
       headers = [];
       variables = [];

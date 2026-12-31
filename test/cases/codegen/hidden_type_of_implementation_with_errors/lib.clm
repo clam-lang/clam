@@ -1,0 +1,4 @@
+// An error of this file, which is there when it is compiled.
+type Total = Missing;
+
+Total* get() { return nullptr; }

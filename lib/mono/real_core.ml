@@ -3,7 +3,7 @@ open Core
 type names = {
   mapper : Core_map.mapper;
   global : Symbol.t -> Lookup.global;
-  adt : Symbol.Body_id.t -> adt option;
+  structs : Aggregates.definitions;
   definition : Symbol.t -> Symbol.t;
 }
 
@@ -35,7 +35,8 @@ let header { global; _ } import =
       header
   | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> None
 
-let make ({ mapper; adt; definition; global = _ } as names) (core : Core.t) =
+let make ({ mapper; structs; definition; global = _ } as names) (core : Core.t)
+    =
   let variable (v : variable) =
     { (Core_map.variable mapper v) with symbol = definition v.symbol }
   in
@@ -51,4 +52,7 @@ let make ({ mapper; adt; definition; global = _ } as names) (core : Core.t) =
       functions = List.map fn core.functions;
     }
   in
-  { real with adts = Used_adts.in_core ~find:adt real }
+  let ({ adts; declared } : Aggregates.needed) =
+    Aggregates.needed_in_core structs real
+  in
+  { real with adts; declared }

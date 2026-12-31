@@ -1,0 +1,7 @@
+module lib = #include "lib";
+
+// The C has to write what `lib::Total` is, and there is no `lib.clm`.
+int main() {
+    auto total = lib::get();
+    return total == total ? 0 : 1;
+}

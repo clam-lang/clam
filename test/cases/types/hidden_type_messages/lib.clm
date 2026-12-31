@@ -1,0 +1,10 @@
+type Total = int;
+type Count = int;
+
+Total kept = 1;
+
+Total* start() { return &kept; }
+
+Count* count() { return &kept; }
+
+int next(Total* t) { return ++*t; }

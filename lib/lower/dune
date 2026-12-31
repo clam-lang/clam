@@ -20,4 +20,5 @@
   core_build
   core_type
   mono
+  aggregates
   used_adts))

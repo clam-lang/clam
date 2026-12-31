@@ -1,5 +1,5 @@
 // main.clmcore
-type Cell = struct { int; };
+type Cell = struct;
 
 import Cell* a::cell();
 import bool a::holds(Cell*, int);

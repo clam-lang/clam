@@ -39,7 +39,10 @@ let abstract_type lookup application_id symbol =
       ~global:(Lookup.global lookup)
   in
   let ty = abstract symbol in
-  { ty; adts = Used_adts.in_types ~find:(Lookup.adt lookup) [ ty ] }
+  let ({ adts; declared = _ } : Aggregates.needed) =
+    Aggregates.needed_in_types (Lookup.structs lookup) [ ty ]
+  in
+  { ty; adts }
 
 let known_abstract_types lookup
     ({ application_id; abstract_types; _ } : Realized.application) =
@@ -61,13 +64,10 @@ let make lookup module_ (body : Core.t) =
   in
   let mapper = Lookup.mapper_of_application lookup application_id ~global in
   let adts = own_adts mapper body.adts in
-  let adt id =
-    match Body_id.Map.find_opt id adts with
-    | Some _ as adt -> adt
-    | None -> Lookup.adt lookup id
-  in
+  let own id = Body_id.Map.find_opt id adts in
+  let structs = Lookup.structs lookup ~own in
   {
-    code = Real_core.make { mapper; global; adt; definition } body;
+    code = Real_core.make { mapper; global; structs; definition } body;
     abstract_types =
       Lookup.abstract_types module_
       |> List.map (abstract_type lookup application_id);

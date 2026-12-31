@@ -156,6 +156,15 @@ let slots_of = function
         | Padding _ -> None)
   | Enum_union { payloads; _ } -> Iarray.to_list payloads
 
+let declaration_of ({ id; number; body; layout = _ } : adt) : declaration =
+  let adt_kind =
+    match body with
+    | Struct _ -> A_struct
+    | Union _ -> A_union
+    | Enum_union _ -> An_enum_union
+  in
+  { id; number; adt_kind }
+
 let rec is_assignable adts ({ ty; access } : slot) =
   match (access.constness, ty) with
   | Const, _ -> false

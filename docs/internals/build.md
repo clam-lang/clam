@@ -145,7 +145,7 @@ To compile `main.clm`, `clamc` reads `counter.clmi` from source. It needs nothin
 
 ### Without a `.clmi`, the `.clm` is the interface
 
-A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` has an abstract type, `type Total;`, or declares a module by its type, `module m : S;`, then `clamc` also runs again for what uses it, as only the `.clm` says what it is ([mono.md](mono.md)). `cc` runs if the C is another one: when `Total` goes from `int` to `long`, and not when a struct behind it gets a member. If it has none, whatever includes it is checked again, as in the sixth row.
+A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` has an abstract type, `type Total;`, or declares a module by its type, `module m : S;`, then `clamc` also runs again for what uses it, as only the `.clm` says what it is ([mono.md](mono.md)). `cc` runs if the C is another one: when `Total` goes from `int` to `long`, and not when a struct behind it gets a member. What `lib.clm` hides from `main` is not followed further than the type needs: if `Total` is a struct with a pointer to a type that `low.clm` hides, a change to `low.clm` does not run `clamc` for `main`. If the module has no `.clmi`, whatever includes it is checked again, as in the sixth row.
 
 ### C that comes out the same is not compiled again
 
@@ -300,10 +300,11 @@ A module with an error has no such file. Its step prints the warnings with the e
 
 It writes the same ninja file and asks for the target `modules.checked`, a name that stands for the C of every module. So `cc` never compiles anything, and a build after it has only the C left to compile.
 
-It finds what `clamc -fsyntax-only` finds, and two things more:
+It finds what `clamc -fsyntax-only` finds, and three things more:
 
 - what clang says about the C (`lib/c_warnings`)
 - a `main` that is missing or has the wrong type
+- a `.clm` that is missing for a type that its `.clmi` hides
 
 ### Two builds do not mix
 

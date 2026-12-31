@@ -1,5 +1,7 @@
 module user = #include "user";
 
+// `Cell` is too large, which is an error in `user.clm`. Here only its name is
+// needed, and nothing asks what is in it.
 int main() {
     user::a::Cell*? none = nullptr;
     return none == nullptr ? 0 : 1;

@@ -1,6 +1,6 @@
 module Body_id = Symbol.Body_id
 
-type kind = Struct | Union | Enum_union | Of_header of C_include.struct_
+type kind = Of_clam of Core.adt_kind | Of_header of C_include.struct_
 type tag = { kind : kind; name : string }
 
 type t = {
@@ -17,11 +17,6 @@ let empty =
     with_volatile = Body_id.Set.empty;
     hidden_macros = [];
   }
-
-let kind_of : Core.body -> kind = function
-  | Struct _ -> Struct
-  | Union _ -> Union
-  | Enum_union _ -> Enum_union
 
 let numbered name number =
   match (name, number) with
@@ -53,13 +48,16 @@ let tags_of ~header_structs aggregates =
         Some (id, { kind = Of_header struct_; name })
     | None ->
         let name = Body_id.name id |> Option.map C_name.replace_invalid_chars in
-        Some (id, { kind; name = numbered name number })
+        Some (id, { kind = Of_clam kind; name = numbered name number })
   in
   let tag_of : Aggregates.t -> (Body_id.t * tag) option = function
-    | Adt { id; body; number; layout = _ }
-    | Declared { id; body; number; layout = _ } ->
-        tag (kind_of body) id number
-    | Incomplete (Core.Adt id) -> tag Struct id 1
+    | Adt adt ->
+        let ({ id; number; adt_kind } : Core.declaration) =
+          Core_type.declaration_of adt
+        in
+        tag adt_kind id number
+    | Declared { id; number; adt_kind } -> tag adt_kind id number
+    | Incomplete (Core.Adt id) -> tag A_struct id 1
     | Incomplete _ | Array _ | Slice _ -> None
   in
   List.filter_map tag_of aggregates |> List.to_seq |> Body_id.Map.of_seq
@@ -102,7 +100,7 @@ let words_in text =
 let macros_among macros tags =
   let names { kind; _ } =
     match kind with
-    | Struct | Union | Enum_union -> []
+    | Of_clam _ -> []
     | Of_header { written; members } ->
         List.filter_map Fun.id members
         @ Option.fold written ~none:[] ~some:words_in

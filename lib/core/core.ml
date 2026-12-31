@@ -587,6 +587,12 @@ type variable = {
 }
 (** A variable that the module defines. *)
 
+type adt_kind = A_struct | A_union | An_enum_union
+
+type declaration = { id : Symbol.Body_id.t; number : int; adt_kind : adt_kind }
+(** A struct, a union or an enum union that has a name here and nothing more.
+    The [number] is that of its {!adt}. *)
+
 type adt = {
   id : Symbol.Body_id.t;
   number : int;
@@ -631,6 +637,11 @@ type import =
 type t = {
   file : Path.t;  (** the `.clm` of the module *)
   adts : adt Symbol.Body_id.Map.t;
+  declared : declaration Symbol.Body_id.Map.t;
+      (** what is hidden in another module and only pointers lead to here, as
+          after `lib::Total* t = lib::get();`. The text has it as
+          [type Total = struct;]. {!Mono} adds these, and none is in [adts] too.
+      *)
   imports : import list;
       (** every function and variable the module uses or defines, declared.
           Those of a C header are not here, as the header declares them. *)

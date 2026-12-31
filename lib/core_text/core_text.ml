@@ -571,13 +571,30 @@ let pp_adt_definition naming ppf { id; body; number = _; layout = _ } =
         (pp_members (pp_slot naming))
         payloads
 
+let pp_adt_declaration naming ppf ({ id; adt_kind; number = _ } : declaration) =
+  let text =
+    match adt_kind with
+    | A_struct -> "struct"
+    | A_union -> "union"
+    | An_enum_union -> "enum union"
+  in
+  Format.fprintf ppf "type %a = %s;" (pp_adt naming) id text
+
 (* Of the imports, only what the module does not define itself is written. *)
-let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
+let pp ppf
+    { adts; declared; imports; variables; functions; file = _; headers = _ } =
   let globals = global_names imports in
   let adts =
     Symbol.Body_id.Map.bindings adts |> List.map (fun (_, adt) -> adt)
   in
-  let types = List.map (fun ({ id; _ } : adt) -> adt_name id) adts in
+  let declared =
+    Symbol.Body_id.Map.bindings declared
+    |> List.map (fun (_, declaration) -> declaration)
+  in
+  let types =
+    List.map (fun ({ id; _ } : declaration) -> adt_name id) declared
+    @ List.map (fun ({ id; _ } : adt) -> adt_name id) adts
+  in
   let module_ =
     { types = repeated types; globals = repeated globals; locals = Names.empty }
   in
@@ -600,7 +617,8 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     | items -> [ (fun ppf -> Format.pp_print_list pp ppf items) ]
   in
   let groups =
-    lines (pp_adt_definition naming) adts
+    lines (pp_adt_declaration naming) declared
+    @ lines (pp_adt_definition naming) adts
     @ lines (pp_import naming) imports
     @ lines (pp_variable naming) variables
     @ List.map

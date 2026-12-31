@@ -26,12 +26,15 @@ module.exports = grammar(clam, {
     // `extern::f` is a C symbol, and `header::f` is from a C header.
     _path: ($, original) => choice(original, seq(alias('extern', $.identifier), '::', $.identifier)),
 
-    // The definition of a type can be of one from another module, or from C.
+    // The definition of a type can be of one from another module, or from C. One
+    // that is hidden there has no members here: `type Total = struct;`.
     type_def: ($, original) =>
       choice(
         original,
         seq('type', choice(alias($._qualified_path, $.path), $.ty_tag), '=', $.type, ';'),
+        seq('type', choice(field('name', $.identifier), alias($._qualified_path, $.path), $.ty_tag), '=', $._kind, ';'),
       ),
+    _kind: (_) => choice('struct', 'union', seq('enum', 'union')),
 
     // A function or a variable has its module before it when others have its name.
     fn_decl: ($, original) => choice(original, seq($.type, $._qualified_name, $.param_list, $.block)),

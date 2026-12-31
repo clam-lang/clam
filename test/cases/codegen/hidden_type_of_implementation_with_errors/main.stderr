@@ -1,0 +1,4 @@
+error: cannot find `Missing` in this scope
+    ┌─ lib.clm:2:14
+  2 │  type Total = Missing;
+    │               ^^^^^^^ not found in this scope

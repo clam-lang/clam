@@ -1,0 +1,18 @@
+// The elements of an array need a type that is complete, and only there.
+
+// An array of pointers is no problem, as a pointer has its size.
+type List = struct { int value; List*[3] next; };
+
+type Tree = struct { int value; Tree[] kids; };
+
+// The `Node` is complete before `Wrap` has an array of it.
+type Node = struct { int value; Wrap* wrap; };
+type Wrap = struct { Node[2]* inner; };
+
+type First = struct { int value; Pair* pair; };
+type Pair = struct { First[2] both; };
+
+int main() {
+    Tree tree = { 1, {} };
+    return tree.value - 1;
+}

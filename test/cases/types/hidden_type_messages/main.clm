@@ -1,0 +1,19 @@
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    auto t = lib::start();
+    auto c = lib::count();
+    lib::Total value = *t;
+    int n = *t;
+    int* raw = t;
+    t = c;
+    bool same = *t == *t;
+    bool pointers = t == c;
+    int member = t.n;
+    int(int*)* f = lib::next;
+    int(lib::Count*)* g = lib::next;
+    lib::Total[2] two = {};
+    stdio::printf(c"%d %s\n", t, t);
+    return lib::next(c);
+}

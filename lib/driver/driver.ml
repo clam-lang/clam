@@ -1080,29 +1080,59 @@ let implementation_behind st id =
       Some implementation
   | None, (Some _ | None) -> None
 
+(* What is made of a module: a file of C, for which each type and function has to
+   be known, or only the list of its errors. *)
+type goal = Code | Errors
+
 let realized_by_implementation st id =
   implementation_behind st id
   |> Option.and_then (fun ({ types; _ } : declared) ->
       if has_errors st then None else Some (Lower.realized types))
 
+(* A module is right or wrong by the interfaces alone, so with [Errors] a `.clm`
+   that is missing or has errors itself is no error here. If it is there, it can
+   show that two hidden types are defined as each other. *)
+let hidden_types st : goal -> Mono.hidden_types = function
+  | Code -> Needed
+  | Errors ->
+      let unavailable = ref Ids.empty in
+      let without_new_errors id =
+        let { read; implementations; _ } = st in
+        let found = realized_by_implementation st id in
+        if Option.is_none found then begin
+          st.read <- read;
+          st.implementations <- implementations;
+          unavailable := Ids.add id () !unavailable
+        end;
+        found
+      in
+      Known_if
+        (fun id ->
+          if Ids.mem id !unavailable || has_errors st then None
+          else without_new_errors id)
+
+(* The place of the type [symbol] among [places], those of a file. One that a
+   functor made is looked for in the body of the functor. *)
+let find_type_place symbol places =
+  let written =
+    match Symbol.unapply symbol with
+    | Some (_, written) -> written
+    | None -> symbol
+  in
+  Symbol.Map.find_opt written places
+  |> Option.map (fun (place : Type_places.t) -> (written, place))
+
 (* The error for a [circle] of types that are each defined as the next one, at the
    first of them that one file defines, or [None] if it defines none. Say the
    file has
 
-     type Two = same::Cell;     where the `Cell` of `same` is `two::Two`
-
-   A type that a functor made is looked for in the body of the functor. *)
+     type Two = same::Cell;     where the `Cell` of `same` is `two::Two` *)
 let circle_of_types_in_file ({ file; _ } as parsed) names circle =
   let places = Type_places.in_file (Ast.File.decls file) names in
   circle
   |> List.find_map (fun symbol ->
-      let written =
-        match Symbol.unapply symbol with
-        | Some (_, written) -> written
-        | None -> symbol
-      in
-      Symbol.Map.find_opt written places
-      |> Option.map (fun (place : Type_places.t) ->
+      find_type_place symbol places
+      |> Option.map (fun (written, (place : Type_places.t)) ->
           match place with
           | Written at -> Interface.defined_as_itself at
           | By_module at -> Interface.leads_back_to_itself written at))
@@ -1464,7 +1494,7 @@ type generated = {
 
 (* From a file to the Core that the C is made of, or [None] if there is an
    error. *)
-let generate st path =
+let generate st goal path =
   let checked = check_module st path in
   let ({ parsed; names; types; applications; _ } : resolved) =
     checked.module_
@@ -1497,7 +1527,7 @@ let generate st path =
         ignore (bodies_in application_id.functor_.module_id))
       applications;
     match
-      Mono.run (Lower.realized types)
+      Mono.run (Lower.realized types) ~hidden_types:(hidden_types st goal)
         ~implementation:(realized_by_implementation st)
         ~own:(Modules.id names) ~body_of ~applications:instance_ids core
     with
@@ -1548,7 +1578,7 @@ let generate st path =
 
 let check options path =
   start options ~compiled:path @@ fun st ->
-  generate st path |> Option.map ignore
+  generate st Errors path |> Option.map ignore
 
 (* What a `main` with these parameters takes: nothing, for `int main()`, or the
    command line, for `int main(char*[] args)`. [None] for any other. *)
@@ -1627,7 +1657,7 @@ let entry_point_of_role st checked = function
 
 let lower options path =
   start options ~compiled:path @@ fun st ->
-  generate st path
+  generate st Code path
   |> Option.map (fun { program; instances; checked = _ } : lowered ->
       { core = program; functors = instances; files = files_read st })
 
@@ -1693,7 +1723,7 @@ let warnings_in_functors st ({ path = own; _ } : parsed) { warnings; _ } =
 
 let compile options role path =
   start options ~compiled:path @@ fun st ->
-  generate st path
+  generate st Code path
   |> Option.and_then (fun { checked; program; instances } ->
       entry_point_of_role st checked role
       |> Option.map (fun entry_point ->

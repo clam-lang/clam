@@ -228,7 +228,10 @@ val resolve : options -> Path.t -> (unit outcome, failure) result
 val check : options -> Path.t -> (unit outcome, failure) result
 (** [check options path] reports the errors of the module in the [.clm] at
     [path]. That is all that [compile] reports, except for a `main` that is
-    missing or has the wrong type, and for what clang says about the C. *)
+    missing or has the wrong type, and for what clang says about the C. It also
+    says nothing about a `.clm` that is missing or has errors itself, if that is
+    only needed for a type that its `.clmi` hides. [compile] has to write that
+    type. *)
 
 type lowered = {
   core : Core.t;

@@ -197,7 +197,7 @@ int main() {
 }
 ```
 
-`Lower` gives the Core of `main` every struct that `main` sees, so also `Cache`. `Mono` goes through what `main` declares and does, and keeps `Point`, with the structs that are inside it (`Used_adts`).
+`Lower` gives the Core of `main` every struct that `main` sees, so also `Cache`. `Mono` goes through what `main` declares and does, and keeps `Point`, with the structs that are inside it (`Aggregates.needed_in_core`).
 
 If `Cache` stayed, then each change to it would change the C of `main`, and `cc` would compile `main` again for nothing ([build.md](build.md)).
 
@@ -330,9 +330,11 @@ import int next(int*);
 ```
 
 - That goes on through several files, if the `Total` of `lib.clm` is in turn an abstract type of another module.
+- It stops at a struct. With `type Total = struct { low::V* next; };` in `lib.clm`, `main` passes only pointers to a `Total` on, and C needs no more than the name. So the Core has a `type Total = struct;` (`Core.declared`), and nobody asks what `low.clm` hides behind `V`. Otherwise the first of 400 files that each hide such a struct would read all 400.
 - The C backend raises for an `Abstract`, so one that is left by mistake can't pass.
 - Only what `main` uses is looked up. A `type Handle = lib::Total*;` that nothing uses does not read `lib.clm` (`Lookup.follow_all_of`), and then `main` does not depend on it.
 - If there is no `lib.clm`, the error says that `lib.clm` can't be found, with a note that names `Total` (`Type_not_available`).
+- `clamc -fsyntax-only` makes no C, so there a type that can't be found stays an `Abstract` (`Known_if`), and `main` is right or wrong by the interfaces alone. If `lib.clm` is there it is read, as only that can show that two hidden types are defined as each other.
 - Two `extern` declarations of one C symbol can differ only now, when `Total` is known. `Mono` keeps both imports, and the driver reports them (`Externs.check_used`), with the types that `main` can see.
 
 The alternative was a C struct for each abstract type, one that is never defined. Then two C files have different types for `next`, and to call it by the wrong one is undefined behaviour (`DESIGN.md`, "The C has the type behind an abstract one").
@@ -958,7 +960,8 @@ int main() {
 ```
 
 - The Core of `a` is empty. `Instance.make` gives the struct beside it (`abstract_types`), so the error is at `many::many(bytes)`. The C has only what the code uses, so it does not change.
-- The Core of `main` has the struct, but `main.clm` has no application to report. `Mono` knows the other applications too, and what their abstract types are (`known_abstract_types`). So `clamc main.clm` shows the error of `user.clm` (`check_sizes_of_program`). It does not compile `user.clm`, so it does not find what else is wrong there.
+- `clamc main.clm` has no error, as `main` needs only the name of the hidden `Cell`. The error is in `user.clm`, and `clam build` compiles that too.
+- If the module type shows the type, as `CellOf<Cell = elem::Key[2000000000]>` does, the Core of `main` has it. But `main.clm` has no application to report. `Mono` knows the other applications too, and what their abstract types are (`known_abstract_types`). So `clamc main.clm` then shows the error of `user.clm` (`check_sizes_of_program`). It does not compile `user.clm`, so it does not find what else is wrong there.
 - A type can be too large with no application that makes it, but only if it is from a C header. A type that is written in Clam was checked when its file was read. C accepts a `struct most { char all[1152921504606846976]; };`, which has 2^60 bytes, and Clam's own struct for an array of that size is an error in C. That is an error about the whole file, "this module uses a type that is too large". A note names the struct and its header.
 
 ### The body can be behind an interface
