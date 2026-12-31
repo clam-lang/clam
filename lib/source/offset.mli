@@ -43,6 +43,6 @@ val length : from:t -> until:t -> int
     which is not counted. It is negative if [until] is before [from]. *)
 
 val pp : Format.formatter -> t -> unit
-(** Prints the offset as the number, as [4]. *)
+(** [pp ppf offset] prints [offset] as the number, as [4]. *)
 
 module Map : Map.S with type key = t
