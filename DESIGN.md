@@ -4056,9 +4056,41 @@ The alternatives were these:
 - **The body in the `.clm`**, which the compiler reads when another module needs it. The interface would hide it, but checking `main` would read `table.clm`, and `main` would be checked again when anything in `table.clm` changes. Only `mono` reads implementations now, for generic functions and functors.
 - **No compile-time calls across modules.** A library, the standard library too, could then offer no `constexpr` functions.
 
+#### What a `constexpr` body can do
+
+A `constexpr` body can do what C++20 allows, except allocate: locals, loops, `if` and `switch`, structs, arrays and slices, and pointers into what the evaluation itself made.
+
+```c
+constexpr int sum(int[] xs) {
+    int total = 0;
+    for (size_t i = 0; i < xs.len; i++) total += xs[i];
+    return total;
+}
+
+constexpr int triangle(int n) {
+    int[16] values = {};
+    for (int i = 0; i < n; i++) values[i] = i + 1;
+    return sum(values[..n]); // fine: a slice of a local array of the evaluation
+}
+
+int[triangle(3)] cells = {}; // fine: `int[6]`
+int[triangle(20)] more = {}; // error: evaluation of the length of an array failed, as `values[16]` is out of bounds
+
+int calls = 0;
+
+constexpr int next() {
+    return calls + 1;        // error: `constexpr` functions cannot refer to the variables of a module
+}
+```
+
+- A pointer or a slice can point into the locals of the evaluation, as `values[..n]` does. A constant that is the result cannot: what it points to does not exist after compilation. A module's variable initialized so is an error, `` a constant cannot point to memory of its evaluation ``.
+- A body can use the module's `constexpr` constants, but not its variables, whose values change while the program runs. This is Rust's rule for statics.
+- Nothing is allocated. `malloc` is not `constexpr`. C++20 allows memory that is allocated and freed within one evaluation, and that can be added once the standard library has an allocator.
+
+The alternative was values only, without pointers. The evaluator would be simpler, but a helper could not take a slice, as a slice is a pointer, and would have to take an array of a fixed size.
+
 Not decided yet:
 
-- What a `constexpr` body can do beyond calling `constexpr` functions: pointers, the variables of a module, and allocation.
 - A `constexpr` function in a module type other than that of a `.clmi`, such as that of a functor's parameter. A call of `elem::rows(4)` in the functor would give a constant that depends on the parameter (see "No constant depends on the parameter").
 
 ### Conditional compilation
