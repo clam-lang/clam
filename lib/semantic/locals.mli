@@ -1,4 +1,4 @@
-(** The types of what is declared inside functions, for {!Hover}. *)
+(** The types of what is declared inside functions, which a hover shows. *)
 
 val types : Typed.fn list -> Ty.t Symbol.Map.t
 (** [types functions] is the type of each parameter and each variable in

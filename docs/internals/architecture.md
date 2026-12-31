@@ -149,7 +149,8 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 | C headers that a module includes | [c_headers.md](c_headers.md) | [lib/c_headers](../../lib/c_headers/c_headers.mli) |
 | `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
 | Running other programs, such as ninja and `cc` | | [lib/process](../../lib/process/process.mli) |
-| The language server | [lsp.md](lsp.md) | `lib/lsp` |
+| What a name in a checked file stands for, and where it is written | [semantic.md](semantic.md) | [lib/semantic](../../lib/semantic/name.mli) |
+| The language server, a client of `lib/semantic` | [lsp.md](lsp.md) | `lib/lsp` |
 
 ## The whole plan
 
