@@ -376,6 +376,7 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` fu
 - A call of a `constexpr` function whose arguments are constant expressions is a constant expression. It is evaluated at compile time where a constant expression is required, and is an ordinary call elsewhere. A call of a function that is not `constexpr` is never a constant expression: ``cannot call non-`constexpr` function `f` in a constant expression``.
 - The body of a `constexpr` function can call only `constexpr` functions: ``cannot call non-`constexpr` function `f` in a `constexpr` function``.
 - In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
+- The body must not refer to a variable of a module, and must not allocate. It may use pointers and slices into the objects of the evaluation. The value of a constant expression must not point into those objects.
 - A call evaluated at compile time that reaches what a check stops at run time is an error.
 
 ## 4. Expressions
@@ -1207,7 +1208,6 @@ Generics:
 
 Constant expressions:
 
-- What the body of a `constexpr` function can do besides calling `constexpr` functions: pointers, the variables of a module, and allocation.
 - A `constexpr` function in a module type other than that of a `.clmi`.
 
 C interoperation:
