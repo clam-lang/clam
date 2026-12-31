@@ -1,0 +1,9 @@
+// `??/` was a backslash in C until C23. In Clam it never was.
+module stdio = #include "<stdio.h>";
+
+int main() {
+    const char[] text = "what??/";
+    stdio::printf(c"%zu %c\n", text.len, text[6]);
+    stdio::puts(c"what??/ ??= ??' ? ??");
+    return 0;
+}
