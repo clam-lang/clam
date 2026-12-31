@@ -246,33 +246,46 @@ let run input action options emitted reported role output path =
       fail (Format.asprintf "`%s` takes no file" (shared_option shared))
   | Module_file, None -> fail "there is no file to compile"
 
-type feature = Only of action | Verify
+type feature = Only of action | Verify | Constexpr_steps of int
 
 (* Of several stages the last counts. *)
 let action_of features =
   features
   |> List.fold ~init:Compile (fun action -> function
     | Only stage -> stage
-    | Verify -> action)
+    | Verify | Constexpr_steps _ -> action)
 
 let features =
   Flags.features
     [
-      ("syntax-only", Only Check);
-      ("parse-only", Only Parse);
-      ("resolve-only", Only Resolve);
-      (Flags.verify, Verify);
+      ("syntax-only", Plain (Only Check));
+      ("parse-only", Plain (Only Parse));
+      ("resolve-only", Plain (Only Resolve));
+      (Flags.verify, Plain Verify);
+      (Flags.constexpr_steps, With_number (fun steps -> Constexpr_steps steps));
     ]
     ~docv:"FEATURE"
     ~doc:
       ("`-fsyntax-only` only reports errors, and finds all of them. \
-        `-fparse-only` and `-fresolve-only` stop earlier. " ^ Flags.verify_doc)
+        `-fparse-only` and `-fresolve-only` stop earlier. " ^ Flags.verify_doc
+     ^ " " ^ Flags.constexpr_steps_doc)
 
 let action = Term.map action_of features
 
 let verify =
   features
-  |> Term.map (List.exists (function Verify -> true | Only _ -> false))
+  |> Term.map
+       (List.exists (function
+         | Verify -> true
+         | Only _ | Constexpr_steps _ -> false))
+
+(* Of several limits the last counts. *)
+let constexpr_steps =
+  features
+  |> Term.map
+       (List.fold ~init:Core_eval.default_steps (fun steps -> function
+         | Constexpr_steps given -> given
+         | Only _ | Verify -> steps))
 
 let input =
   Arg.(
@@ -308,13 +321,20 @@ let project_root =
            program have to be compiled with the same DIR.")
 
 let options =
-  let make project_root include_paths defines verify line_directives :
-      Driver.options =
-    { project_root; include_paths; defines; verify; line_directives }
+  let make project_root include_paths defines verify line_directives
+      constexpr_steps : Driver.options =
+    {
+      project_root;
+      include_paths;
+      defines;
+      verify;
+      line_directives;
+      constexpr_steps;
+    }
   in
   Term.(
     const make $ project_root $ Flags.include_paths $ Flags.defines $ verify
-    $ line_directives)
+    $ line_directives $ constexpr_steps)
 
 let emitted =
   Arg.(

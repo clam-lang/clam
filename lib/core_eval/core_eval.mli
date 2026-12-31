@@ -149,18 +149,23 @@ type 'stop failure =
   | Too_many_steps
   | Stopped of 'stop
 
+val default_steps : int
+(** [default_steps] is how many steps an evaluation can take if
+    `-fconstexpr-steps=N` does not say: 1048576, as in clang. *)
+
 val call :
   steps:int ->
-  find:(Symbol.t -> (function_, 'stop) result) ->
+  find:(Core.global -> (function_, 'stop) result) ->
   function_ ->
   value list ->
   (value, 'stop failure) result
 (** [call ~steps ~find f args] is the result of calling [f] with [args], one for
     each parameter. A function that returns `void` gives [Filled Zero].
 
-    [find] gives the functions that [f] calls, all of which are `constexpr`
-    functions of Clam modules. A call of one that it gives an [Error] for stops
-    the evaluation with that.
+    [find] gives the functions that [f] calls. A call of one that it gives an
+    [Error] for stops the evaluation with that. It is asked for every function
+    that is called, by its name or through a pointer, and only it knows whether
+    the function can run at compile time.
 
     [steps] is how many steps the evaluation can take, in all the calls: each
     statement that is run is a step, and so is each turn of a loop. It is

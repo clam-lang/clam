@@ -32,7 +32,16 @@ let check src =
   in
   let resolved = Resolve.run names file |> printed in
   let typed =
-    Check.run Target.host names ~resolved ~interface file |> printed
+    Check.run Target.host names ~resolved ~interface
+      ~calls:
+        (Run
+           {
+             steps = Core_eval.default_steps;
+             file = Path.of_string "/main.clm";
+             text = src;
+           })
+      file
+    |> printed
   in
   { interface; typed }
 

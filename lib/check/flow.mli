@@ -76,6 +76,11 @@ type point
 val create : unit -> t
 (** [create ()] is at a point that control can reach, where nothing is known. *)
 
+val aside : t -> (unit -> 'a) -> 'a
+(** [aside t f] is [f ()], which can check another function with [t] from its
+    start. [t] is then back where it was. It is for a `constexpr` function that
+    is checked where a `case` label calls it, in the middle of another one. *)
+
 val start : t -> unit
 (** [start t] moves to the start of another function: control can get there, and
     nothing is known. *)

@@ -33,7 +33,8 @@ let same_body a b =
 
 let can_agree (a : Interface.kind) (b : Interface.kind) =
   match (a, b) with
-  | Function a, Function b -> Ty.signatures_can_agree ~same_body a b
+  | Function a, Function b ->
+      Ty.signatures_can_agree ~same_body a.signature b.signature
   | Variable a, Variable b -> Ty.slots_can_agree ~same_body a b
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> false
 
@@ -51,7 +52,7 @@ let differ interface a b =
 
 let kind_texts a b =
   let slot : Interface.kind -> Ty.slot = function
-    | Function signature -> Ty.mutable_ (Function signature)
+    | Function { signature; _ } -> Ty.mutable_ (Function signature)
     | Variable slot | Expression { slot; _ } -> slot
     | Constant _ -> failwith "a constant is not declared `extern`"
   in

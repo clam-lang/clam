@@ -20,6 +20,7 @@ type t = {
   mutable names : Named.name list;
   flow : Flow.t;
   addressed : Symbol.Set.t;
+  call : Constant.call;
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -68,7 +69,7 @@ let declare_enumerator st (declared : Elaborate.declared) =
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
-let create target module_id ~resolved ~interface ~constant ~addressed =
+let create target module_id ~resolved ~interface ~constant ~call ~addressed =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
@@ -94,6 +95,7 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         names = [];
         flow = Flow.create ();
         addressed;
+        call = (fun callee args ~at -> call (Lazy.force st) callee args ~at);
       }
   in
   Lazy.force st

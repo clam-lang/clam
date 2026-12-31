@@ -118,10 +118,6 @@ error: case of an enum union in a `switch` on another type
     ┌─ enum_union_switch.clm:44:23
  44 │      switch (n) { case .circle(r): n = r; break; default: }
     │                        ^^^^^^^^^^ `int` is not an enum union
-error: attempt to use a non-constant value in a `case` label
-    ┌─ enum_union_switch.clm:45:23
- 45 │      switch (n) { case main(1): default: }
-    │                        ^^^^^^^ non-constant value
 error: mismatched types
     ┌─ enum_union_switch.clm:45:28
  45 │      switch (n) { case main(1): default: }

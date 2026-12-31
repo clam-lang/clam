@@ -131,6 +131,10 @@ type options = {
   verify : bool;
       (** whether to run {!Core_check} after `Lower` and after `Mono`, and raise
           if the types do not agree *)
+  constexpr_steps : int;
+      (** `-fconstexpr-steps=N`: how many steps a call of a `constexpr` function
+          can take where a constant is needed, which [Core_eval.default_steps]
+          is if it is not given *)
   line_directives : bool;
       (** `-g`: whether the C has `#line`, so that a debugger shows the module
       *)

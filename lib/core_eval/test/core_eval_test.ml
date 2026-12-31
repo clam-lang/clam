@@ -65,7 +65,11 @@ let run ?(steps = 10000) src name args =
   in
   let functions = List.map alone typed.functions in
   let by_symbol = Symbol.Map.of_list functions in
-  let find symbol = Ok (Symbol.Map.find symbol by_symbol) in
+  let find : Core.global -> _ = function
+    | Native symbol -> Ok (Symbol.Map.find symbol by_symbol)
+    | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
+        Error ()
+  in
   let f =
     snd (List.find (fun (s, _) -> String.equal (Symbol.name s) name) functions)
   in

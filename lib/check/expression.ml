@@ -127,7 +127,7 @@ let kind_of (st : State.t) symbol =
       Some (Local_or_global slot)
   | None, Some constant, _ | None, None, Some { kind = Constant constant; _ } ->
       Some (Constant_name constant)
-  | None, None, Some { kind = Function signature; _ } ->
+  | None, None, Some { kind = Function { signature; _ }; _ } ->
       Some (Function_name signature)
   | None, None, Some { kind = Expression { slot; gives }; _ } ->
       Some (Expression_name { slot; gives })

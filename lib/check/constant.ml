@@ -11,7 +11,30 @@ type undefined = Arithmetic.undefined =
   | Outside of Integer.range
   | Null_pointer
 
-type error = Not_constant | Undefined of undefined | Already_reported
+type call_failure =
+  | Not_constexpr of string
+  | Of_another_module
+  | Being_checked of Symbol.t
+  | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
+  | Too_many_steps of int
+  | Points_into_evaluation
+  | Unset_in_result
+  | Not_constant_result
+  | C_function_result
+  | Variable_argument
+  | Slice_argument
+
+type error =
+  | Not_constant
+  | Undefined of undefined
+  | Already_reported
+  | Call_failed of { call : Source.Span.t; failure : call_failure }
+
+type call =
+  Symbol.t ->
+  (Ty.t * Typed.constant) list ->
+  at:Typed.expr ->
+  (Typed.constant, error) result
 
 let ( let* ) = Result.bind
 let int_value ty value = Int_value { ty; value }
@@ -241,76 +264,76 @@ let rec laid_out values = function
       Union_value { member; value = laid_out values part }
   | Array_of (_, elements) -> Array_value (List.map (laid_out values) elements)
 
-let rec eval (e : expr) =
+let rec eval_with ~call (e : expr) =
   match e.kind with
   | Int value -> Ok (int_value (integer_type e) value)
   | Floating value -> Ok (floating_value (floating_type e) value)
   | Bool b -> Ok (Bool_value b)
   | Negate { operand; _ } ->
-      let* value = eval operand in
+      let* value = eval_with ~call operand in
       negate value
   | Bit_not operand ->
-      let* value = eval operand in
+      let* value = eval_with ~call operand in
       let ty = integer_type e in
       Ok (int_value ty (Integer.wrap ty (Z.lognot (int_of value))))
   | Convert { value; _ } ->
-      let* value = eval value in
+      let* value = eval_with ~call value in
       convert e.ty value
   | In_range { value; range; _ } ->
-      let* value = eval value in
+      let* value = eval_with ~call value in
       if Integer.is_in range (int_of value) then Ok value
       else Error (Undefined (Outside range))
   | Assert_present { pointer; _ } ->
-      let* pointer = eval pointer in
+      let* pointer = eval_with ~call pointer in
       if truth pointer then Ok pointer else Error (Undefined Null_pointer)
   | To_enum { value; enumerators; _ } ->
-      let* value = eval value in
+      let* value = eval_with ~call value in
       if is_enumerator enumerators value then
         Ok (int_value (integer_type e) (int_of value))
       else Error (Undefined No_enumerator)
   | Arith { op; lhs; rhs; _ } ->
-      let* a = eval lhs in
-      let* b = eval rhs in
+      let* a = eval_with ~call lhs in
+      let* b = eval_with ~call rhs in
       arith_on e.ty op a b
   | Compare { op; lhs; rhs } ->
-      let* a = eval lhs in
-      let* b = eval rhs in
+      let* a = eval_with ~call lhs in
+      let* b = eval_with ~call rhs in
       compare_constants op a b
   | Not e ->
-      let* value = eval e in
+      let* value = eval_with ~call e in
       Ok (Bool_value (not (truth value)))
   | Logical_and (a, b) ->
-      let* a = eval a in
-      if truth a then condition b else Ok (Bool_value false)
+      let* a = eval_with ~call a in
+      if truth a then condition ~call b else Ok (Bool_value false)
   | Logical_or (a, b) ->
-      let* a = eval a in
-      if truth a then Ok (Bool_value true) else condition b
+      let* a = eval_with ~call a in
+      if truth a then Ok (Bool_value true) else condition ~call b
   | Conditional { condition; then_; else_ } ->
-      let* value = eval condition in
-      eval (if truth value then then_ else else_)
+      let* value = eval_with ~call condition in
+      eval_with ~call (if truth value then then_ else else_)
   | Null -> Ok (Null_value e.ty)
   | Function symbol -> Ok (Function_address { symbol; ty = e.ty })
   | Text units -> Ok (text e.ty units)
   | Address_of place ->
-      let* address = address place in
+      let* address = address ~call place in
       Ok (Address address)
   | Coerce operand ->
-      let* value = eval operand in
+      let* value = eval_with ~call operand in
       Ok (coerce value ~from:operand.ty ~into:e.ty)
   | Members { values; layout } ->
-      let* values = eval_all values in
+      let* values = eval_all ~call values in
       Ok (laid_out (Array.of_list values) layout)
   | Case_of { case; payload = None } ->
       Ok (Case_value { union = union_of e; case; payload = None })
   | Case_of { case; payload = Some payload } ->
-      let* payload = eval payload in
+      let* payload = eval_with ~call payload in
       Ok (Case_value { union = union_of e; case; payload = Some payload })
   | Null_coalesce { value; default } ->
-      let* value = eval value in
-      if truth value then Ok value else eval default
+      let* value = eval_with ~call value in
+      if truth value then Ok value else eval_with ~call default
   | Zeroes -> Ok Zero_value
   | Slice_literal { values; elements } ->
-      let* values = eval_all values in
+      let* values = eval_all ~call values in
       let values = Array.of_list values in
       Ok
         (Slice_value
@@ -320,26 +343,30 @@ let rec eval (e : expr) =
              length = List.length elements;
            })
   | Part { base; low; high; _ } ->
-      part base low high ~element:(slice_element e.ty)
+      part ~call base low high ~element:(slice_element e.ty)
+  | Call { callee = { kind = Function callee; _ }; args } ->
+      let* values = eval_all ~call args in
+      let typed (arg : expr) value = (arg.ty, value) in
+      call callee (List.map2 typed args values) ~at:e
   | Load _ | Member_of _ | Element_of _ | Length_of _ | Pointer_of _ | Call _
   | Step _ ->
       Error Not_constant
   | Invalid -> Error Already_reported
 
-and eval_all es =
+and eval_all ~call es =
   let* values =
     es
     |> List.fold ~init:(Ok []) (fun values e ->
         let* values = values in
-        let* value = eval e in
+        let* value = eval_with ~call e in
         Ok (value :: values))
   in
   Ok (List.rev values)
 
-and address = function
+and address ~call = function
   | Variable variable -> Ok { variable; path = [] }
   | Deref pointer -> (
-      let* pointer = eval pointer in
+      let* pointer = eval_with ~call pointer in
       match pointer with
       | Address address -> Ok address
       | Int_value _ | Floating_value _ | Bool_value _ | Null_value _
@@ -347,39 +374,44 @@ and address = function
       | Case_value _ | Array_value _ | Zero_value | Slice_value _ ->
           Error Not_constant)
   | Member (place, member) ->
-      let* base = address place in
+      let* base = address ~call place in
       Ok (step_into base (To_member member))
   | Element { base = In_array { place; length }; index; _ } ->
-      let* base = address place in
-      let* index = position index ~at_most:(length - 1) in
+      let* base = address ~call place in
+      let* index = position ~call index ~at_most:(length - 1) in
       Ok (step_into base (To_element index))
   | Element { base = In_slice _ | At_pointer _; _ } -> Error Not_constant
 
 (* An index, or a bound of a slice. *)
-and position e ~at_most =
-  let* value = eval e in
+and position ~call e ~at_most =
+  let* value = eval_with ~call e in
   let value = int_of value in
   if Z.sign value < 0 || Z.gt value (Z.of_int at_most) then
     Error (Undefined Out_of_bounds)
   else Ok (Z.to_int value)
 
-and part base low high ~element =
+and part ~call base low high ~element =
   match base with
   | In_slice _ | At_pointer _ -> Error Not_constant
   | In_array { place; length } ->
       let bound e ~default ~at_most =
-        match e with None -> Ok default | Some e -> position e ~at_most
+        match e with None -> Ok default | Some e -> position ~call e ~at_most
       in
-      let* base = address place in
+      let* base = address ~call place in
       let* high = bound high ~default:length ~at_most:length in
       let* low = bound low ~default:0 ~at_most:high in
       let first = step_into base (To_element low) in
       let elements = Starting_at first in
       Ok (Slice_value { element; elements; length = high - low })
 
-and condition e =
-  let* value = eval e in
+and condition ~call e =
+  let* value = eval_with ~call e in
   Ok (Bool_value (truth value))
+
+let no_call _ _ ~at:_ = Error Not_constant
+let eval e = eval_with ~call:no_call e
+let required = eval_with
+let position e ~at_most = position ~call:no_call e ~at_most
 
 let is_null_constant (e : expr) =
   match (e.ty, eval e) with
@@ -390,4 +422,4 @@ let is_true condition =
   match eval condition with
   | Ok value -> truth value
   | Error Already_reported -> true
-  | Error (Not_constant | Undefined _) -> false
+  | Error (Not_constant | Undefined _ | Call_failed _) -> false

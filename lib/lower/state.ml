@@ -87,7 +87,7 @@ let global st symbol = global_of symbol (use_global st symbol)
 let pointer_to_function st symbol : Core.constant =
   let value = use_global st symbol in
   match value.kind with
-  | Function called ->
+  | Function { signature = called; _ } ->
       Function { global = global_of symbol value; signature = signature called }
   | Variable _ | Constant _ | Expression _ ->
       failwith "a pointer to what is not a function"

@@ -87,7 +87,7 @@ let union a b =
 let c_string = Value.c_string
 
 let slot_of : kind -> Ty.slot = function
-  | Function signature -> Ty.mutable_ (Function signature)
+  | Function { signature; _ } -> Ty.mutable_ (Function signature)
   | Variable slot | Expression { slot; _ } -> slot
   | Constant constant -> Ty.mutable_ (Value.constant_type constant)
 
@@ -96,6 +96,21 @@ let type_differs name span ~earlier ~later =
   Diagnostic.error span
     ~label:(Format.asprintf "previously declared as `%s`" earlier)
     (Format.asprintf "`%s` redeclared with a different type" name)
+
+let constexpr_differs name span ~later =
+  match later with
+  | Constexpr ->
+      Diagnostic.error span ~label:"the first declaration is not `constexpr`"
+        (Format.asprintf
+           "`constexpr` declaration of `%s` follows a non-`constexpr` \
+            declaration"
+           name)
+  | Not_constexpr ->
+      Diagnostic.error span ~label:"the first declaration is `constexpr`"
+        (Format.asprintf
+           "non-`constexpr` declaration of `%s` follows a `constexpr` \
+            declaration"
+           name)
 
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
@@ -763,7 +778,7 @@ and constant_of_instance types base instance ~used_at =
         (substitution types ~cyclic instance)
         (constant_value constant)
       |> Value.in_constant
-  | (Not_constant | Type_name | Reported) as named -> named
+  | (Not_constant | Function_name _ | Type_name | Reported) as named -> named
 
 (* An enumerator whose type is read now. If that type is being read, the
    enumerator is needed for it: in
@@ -834,7 +849,11 @@ and named_in_constant types names path : name_in_constant =
   match (Modules.lookup path names, span path) with
   | Ok (Some { kind = Constant; symbol; _ }), Some used_at ->
       constant_named types symbol ~used_at
-  | Ok (Some { kind = Function | Variable; _ }), _ -> Not_constant
+  | Ok (Some { kind = Function; symbol; _ }), _ -> (
+      match Symbol.Map.find_opt symbol !(types.values) with
+      | Some value -> Value.in_constant value
+      | None -> Not_constant)
+  | Ok (Some { kind = Variable; _ }), _ -> Not_constant
   | Ok (Some { kind = Type; _ }), _ -> Type_name
   | Ok (Some { kind = Constant; _ }), None | Ok None, _ | Error _, _ -> Reported
 
@@ -946,7 +965,7 @@ let define_waiting types =
 
 (* What [value] shares with C. *)
 let shared_with_c = function
-  | { linkage = C_symbol; kind = Function signature } ->
+  | { linkage = C_symbol; kind = Function { signature; _ } } ->
       Some (Ty.Function signature)
   | { linkage = C_symbol; kind = Variable { ty; _ } } -> Some ty
   | { linkage = Native | C_header _; _ }
@@ -1004,24 +1023,40 @@ let report_all st = Diagnostics.report_all st.diagnostics
      int f(int a, long b) { return a; }      int(int, _)  *)
 let reconcile earlier later =
   match (earlier, later) with
-  | Function a, Function b when List.compare_lengths a.params b.params = 0 ->
+  | ( Function ({ signature = a; _ } as earlier),
+      Function { signature = b; constexpr = _ } )
+    when List.compare_lengths a.params b.params = 0 ->
       let params = List.map2 Ty.reconcile a.params b.params in
-      Function { a with params; result = Ty.reconcile a.result b.result }
+      let signature =
+        { a with params; result = Ty.reconcile a.result b.result }
+      in
+      Function { earlier with signature }
   | Variable a, Variable b -> Variable (Ty.reconcile_slots a b)
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> earlier
 
 let agree a b =
   match (a, b) with
-  | Function a, Function b -> Ty.signatures_agree a b
+  | Function a, Function b -> Ty.signatures_agree a.signature b.signature
   | Variable a, Variable b -> Ty.slots_agree a b
   | (Function _ | Variable _ | Constant _ | Expression _), _ ->
       failwith "declarations of two kinds with one symbol"
+
+(* As in C++, every declaration of a function is `constexpr`, or none is. *)
+let constexpr_agrees st symbol span ~earlier ~later =
+  match (earlier, later) with
+  | ( Function { constexpr = Constexpr; _ },
+      Function { constexpr = Not_constexpr as later; _ } )
+  | ( Function { constexpr = Not_constexpr; _ },
+      Function { constexpr = Constexpr as later; _ } ) ->
+      report st (constexpr_differs (Symbol.name symbol) span ~later)
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> ()
 
 let add_symbol st symbol span value =
   let set value = st.values := Symbol.Map.add symbol value !(st.values) in
   match Symbol.Map.find_opt symbol !(st.values) with
   | None -> set value
-  | Some earlier when agree earlier.kind value.kind -> ()
+  | Some earlier when agree earlier.kind value.kind ->
+      constexpr_agrees st symbol span ~earlier:earlier.kind ~later:value.kind
   | Some earlier ->
       report st
         (type_differs (Symbol.name symbol) span ~earlier:earlier.kind
@@ -1103,8 +1138,12 @@ let function_ st decl =
     |> passed written
   in
   let params = List.map param (Fn_decl.params decl) in
+  let signature : Ty.signature = { params; result; is_variadic = false } in
+  let constexpr =
+    if Fn_decl.is_constexpr decl then Constexpr else Not_constexpr
+  in
   add st (Fn_decl.name decl) Function
-    { kind = Function { params; result; is_variadic = false }; linkage }
+    { kind = Function { signature; constexpr }; linkage }
 
 let module_variables st decl =
   let linkage = linkage st ~extern:(Var_decl.is_extern decl) in

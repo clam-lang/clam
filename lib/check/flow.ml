@@ -39,6 +39,14 @@ let create () = { here = nothing; waiting = Points.empty; next = 0 }
 let here t = t.here
 let go_on t facts = t.here <- facts
 let start t = go_on t nothing
+
+let aside t f =
+  let { here; waiting; next } = t in
+  Fun.protect f ~finally:(fun () ->
+      t.here <- here;
+      t.waiting <- waiting;
+      t.next <- next)
+
 let stop t = go_on t { t.here with reach = Unreachable }
 
 (* A branch that changes nothing leaves the set itself, however large it is. *)

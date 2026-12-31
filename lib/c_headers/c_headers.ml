@@ -567,7 +567,7 @@ let uses_type name text =
 
 let agree (a : Interface.kind) (b : Interface.kind) =
   match (a, b) with
-  | Function a, Function b -> Ty.signatures_agree a b
+  | Function a, Function b -> Ty.signatures_agree a.signature b.signature
   | Variable a, Variable b -> Ty.slots_agree a b
   | Constant _, Constant _ -> true
   | Expression a, Expression b ->
@@ -626,7 +626,7 @@ let function_ import cursor name =
   | None ->
       let params = List.map Clang.text (Clang.signature ty).params in
       let static = Own_copies.of_function import.own_copies cursor in
-      Function (signature import ty)
+      Function { signature = signature import ty; constexpr = Not_constexpr }
       |> from_header import cursor name ~params ~static
       |> known Function
 

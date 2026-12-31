@@ -47,15 +47,70 @@ type undefined = Arithmetic.undefined =
   | Outside of Integer.range
   | Null_pointer
 
+(** Why a call of a function, where a constant is needed, has no value. *)
+type call_failure =
+  | Not_constexpr of string
+      (** `f(1)`, where `f` is not `constexpr`, or is a function of C, by its
+          name *)
+  | Of_another_module
+      (** a `constexpr` function of an included module, which is not implemented
+          yet *)
+  | Being_checked of Symbol.t
+      (** a function whose body is being checked, and so needs its own value:
+          `case f(1):` in the body of `f` *)
+  | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
+      (** the evaluation stopped at the statement [at] in the body *)
+  | Too_many_steps of int  (** it needs more than that many steps *)
+  | Points_into_evaluation
+      (** the result points to a local of the evaluation, which does not exist
+          after it *)
+  | Unset_in_result  (** the result has a part that was never set *)
+  | Not_constant_result
+      (** the result is only known when the program runs, as the address of an
+          empty slice outside of a slice *)
+  | C_function_result
+      (** the result is a function of C, as `c::abs`, which is not implemented
+          yet *)
+  | Variable_argument
+      (** an argument points to a variable of the module, as `&x`, which is not
+          implemented yet *)
+  | Slice_argument
+      (** an argument is a slice that is not of a string literal, as [{ 1, 2 }],
+          which is not implemented yet *)
+
 type error =
   | Not_constant  (** It depends on what the program does. *)
   | Undefined of undefined
   | Already_reported
-      (** It has a [Typed.Invalid] in it, so there is nothing more to say. *)
+      (** It has a [Typed.Invalid] in it, or calls a function with an error, so
+          there is nothing more to say. *)
+  | Call_failed of { call : Source.Span.t; failure : call_failure }
+      (** the call at [call] has no value *)
+
+type call =
+  Symbol.t ->
+  (Ty.t * Typed.constant) list ->
+  at:Typed.expr ->
+  (Typed.constant, error) result
+(** A function that runs a call of a function where a constant is needed.
+    [call f args ~at] is the value of the call [at] of [f] with [args], each
+    with its type. *)
 
 val eval : Typed.expr -> (Typed.constant, error) result
 (** [eval e] is the value of [e]. A part that is not evaluated when the program
-    runs is not looked at, so `true || 1 / 0 > 0` is true. *)
+    runs is not looked at, so `true || 1 / 0 > 0` is true. A call has no value:
+    where no constant is needed, as in `bool big = f(1) > 0;` in a function, it
+    runs when the program runs. *)
+
+val required : call:call -> Typed.expr -> (Typed.constant, error) result
+(** [required ~call e] is the value of [e], which must be a constant, as the
+    initializer of a module's variable. It is [eval e], but a call of a function
+    by its name is given to [call]:
+
+    {v
+    constexpr int twice(int n) { return n * 2; }
+    int four = twice(1) + 2;     call twice [(int, 1)] ~at:(twice(1)), + 2
+    v} *)
 
 val undefined_with :
   Ty.t ->

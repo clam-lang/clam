@@ -18,6 +18,7 @@ let options : Driver.options =
     include_paths = [];
     defines = [];
     verify = false;
+    constexpr_steps = Core_eval.default_steps;
     line_directives = false;
   }
 

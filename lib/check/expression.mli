@@ -292,3 +292,7 @@ val note_member : State.t -> Token.t -> found option -> unit
 (** [note_member st name found] notes that [name], as the `x` of `copy.x` or the
     `number` of `case .number(n):`, stands for the member that [found] is, for
     the language server. It does nothing for [None]. *)
+
+val typed_member : int -> Ty.member -> Typed.member
+(** [typed_member index member] is [member] in the typed tree, where [index] is
+    its place among all the members of its struct, padding included. *)

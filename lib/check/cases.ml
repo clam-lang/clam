@@ -18,7 +18,7 @@ let case_value st ~(ty : Ty.t) e =
         reject st e (fun span -> Errors.not_an_integer span found.ty)
     | _ -> Expression.require st e ~expected:ty found
   in
-  match Constant.eval value with
+  match Constant.required ~call:st.call value with
   | Ok value -> Some (Typed.Value value)
   | Error error ->
       Errors.case_not_constant (expr_span e) error |> Option.iter (report st);

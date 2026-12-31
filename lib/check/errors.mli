@@ -1035,6 +1035,77 @@ val enumerator_not_constant :
     error: evaluation of an enumerator failed
     v} *)
 
+(** {2 Calls of `constexpr` functions}
+
+    Where a constant is needed, a call of a `constexpr` function runs at compile
+    time. Each [*_not_constant] function above reports what stops it, with the
+    same words for what the constant is for:
+
+    {v
+    constexpr int next(int n) { return n + 1; }
+    int big = next(2147483647);
+
+    error: evaluation of the initializer of a module-level variable failed
+      label at `n + 1`: this overflows
+      label at `next(2147483647)`: in this call
+    v}
+
+    A loop that never ends takes more steps than the limit, which the label
+    gives, with the help ``raise the limit with `-fconstexpr-steps=N` ``. A
+    result that points to a local of the call is ``a constant cannot point to
+    memory of its evaluation``. A function that is not `constexpr` cannot run at
+    all ({!not_constexpr_call}).
+
+    Not implemented yet are a call of a function of another module, an argument
+    that points to a variable of the module or is a slice that is not of a
+    string literal, and a result that is a function of C. *)
+
+val not_constexpr_call : Source.Span.t -> string -> Diagnostic.t
+(** [not_constexpr_call span name] is for a call of the function [name], which
+    is not `constexpr`, where a constant is needed:
+
+    {v
+    int one() { return 1; }
+    int start = one();
+
+    error: cannot call non-`constexpr` function `one` in a constant expression
+    v} *)
+
+val constexpr_call_not_implemented : Source.Span.t -> Diagnostic.t
+(** [constexpr_call_not_implemented span] is for a call of a `constexpr`
+    function in a type or in the initializer of a `constexpr` constant, which
+    needs the body while the interface is read:
+
+    {v
+    constexpr int twice(int n) { return n * 2; }
+    int[twice(2)] cells = {};
+
+    error: calling a `constexpr` function in a type or a `constexpr` constant is not implemented yet
+    v} *)
+
+val non_constexpr_in_constexpr : Source.Span.t -> string -> Diagnostic.t
+(** [non_constexpr_in_constexpr span name] is for a call of the function [name],
+    which is not `constexpr`, in the body of a `constexpr` function. It is
+    reported whether or not the function runs at compile time:
+
+    {v
+    int plain(int n) { return n; }
+    constexpr int next(int n) { return plain(n) + 1; }
+
+    error: cannot call non-`constexpr` function `plain` in a `constexpr` function
+    v} *)
+
+val variable_in_constexpr : Source.Span.t -> Diagnostic.t
+(** [variable_in_constexpr span] is for a variable of a module in the body of a
+    `constexpr` function, whose value changes while the program runs:
+
+    {v
+    int calls = 0;
+    constexpr int next() { return calls + 1; }
+
+    error: `constexpr` functions cannot refer to the variables of a module
+    v} *)
+
 (** {1 Enums and enum unions} *)
 
 val missing_cases : Source.Span.t -> Ty.t -> string list -> Diagnostic.t
@@ -1201,7 +1272,8 @@ val initializer_not_constant :
     initializer is not known:
 
     {v
-    int start = one();
+    int first = 1;
+    int start = first;
 
     error: attempt to use a non-constant value in the initializer of a module-level variable
     v} *)

@@ -99,7 +99,8 @@ let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
   | Variable held -> Import_variable (global, slot held)
-  | Function called -> Import_function (global, signature called)
+  | Function { signature = called; _ } ->
+      Import_function (global, signature called)
   | Constant _ | Expression _ -> failwith "a value that is linked against"
 
 (* What the C of the module has to declare before it is used. What a C header

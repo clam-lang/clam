@@ -85,6 +85,8 @@ type options = {
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
   defines : string list;  (** `-D`: macros defined before every C header *)
   verify : bool;  (** whether `clamc` gets `-fverify-intermediate-code` *)
+  constexpr_steps : int option;
+      (** the [N] of `-fconstexpr-steps=N` that `clamc` gets, if it was given *)
   library_paths : Path.t list;  (** `-L`: where libraries are looked for *)
   libraries : string list;  (** `-l`: what to link with, such as `m` *)
   c_flags : string list;

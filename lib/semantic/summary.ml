@@ -22,8 +22,11 @@ let constant name : Interface.constant -> string = function
 
 let value name ({ kind; _ } : Interface.value) =
   match kind with
-  | Function signature ->
-      Format.asprintf "%a %s(%a)" Ty.pp signature.result name pp_params
+  | Function { signature; constexpr } ->
+      let mark =
+        match constexpr with Constexpr -> "constexpr " | Not_constexpr -> ""
+      in
+      Format.asprintf "%s%a %s(%a)" mark Ty.pp signature.result name pp_params
         signature
   | Variable slot | Expression { slot; _ } ->
       Format.asprintf "%a %s" Ty.pp_slot slot name

@@ -1312,6 +1312,70 @@ int* member = &((B*)(&a)).y;
 
 A string and a function have the type of the pointer beside them.
 
+### A call of a `constexpr` function runs on its Core
+
+Where a constant is needed in a function's body or in a module's variable, a call of a `constexpr` function of the same module runs at compile time. These are the initializer of a module's variable and a `case` label: the constants that `Check` evaluates while it checks the bodies.
+
+```c
+constexpr int triangle(int n) {
+    int total = 0;
+    for (int i = 1; i <= n; i++) {
+        total += i;
+    }
+    return total;
+}
+
+int ten = triangle(4); // `int ten = 10;` in the C
+
+int main() {
+    switch (ten) {
+    case triangle(3): // `case 6:` in the C
+        return 1;
+    default:
+        return triangle(ten); // a call when the program runs
+    }
+}
+```
+
+`Constant.eval_with` evaluates `triangle(4)` as any expression, with a function `call` for the calls in it (`State.call`). For `triangle`, that function (`call_at_compile_time` in `check.ml`) does this:
+
+1. It checks the body of `triangle`, if that was not done yet (`check_constexpr`). A body is checked on demand, as the call can come before the function in the file. The body is checked as any other, and then for what a `constexpr` body must not do (`Constexpr_body`): call a function that is not `constexpr`, or name a variable of the module.
+2. It lowers that one function to Core (`Lower.function_alone`), with the structs that it names.
+3. It turns the arguments, `4` as a `Typed.constant`, into values of the evaluator (`Evaluated.argument`).
+4. `Core_eval.call` runs the Core, which gives an `int` of 10 (see [core_eval.md](core_eval.md)).
+5. `Evaluated.result` turns that into a `Typed.constant` by the type of the call, and `Check` puts it in the place of the call, as it does for any constant.
+
+Each function goes from `Being_checked` to `Checked`, and a call of one that is `Being_checked` is a cycle. That is how a body that needs its own value is found:
+
+```c
+constexpr int itself(int n) {
+    switch (n) {
+    case itself(0): // error: cycle detected when checking `itself`
+        return 1;
+    default:
+        return 2;
+    }
+}
+
+int one = itself(1);
+```
+
+A body with an error is reported once, where it is written, and a call of it is not reported again. A file that already has an error before `Check` runs no call at all (`calls` in `driver.ml`), as `Lower` takes only code that has none. The limit on steps comes from `-fconstexpr-steps=N`, through `Driver.options`.
+
+What stops an evaluation is reported at the statement in the body, with the call beside it:
+
+```
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:4:12
+  4 │      return n + 1; // overflows for `INT_MAX`
+    │             ^^^^^ this overflows
+    ·
+ 48 │  int overflow = next(2147483647);
+    │                 ---------------- in this call
+```
+
+A call in a type or in a `constexpr` constant is not implemented yet: those are evaluated while the interface is read, before the bodies are checked. So is a call of a function of another module, which would need its body from the interface (`DESIGN.md`, "A `constexpr` function of an interface is defined there"). `Check` runs the evaluator, and not `Constant.eval` over the typed tree, so that loops, pointers and locals are done once, on Core, where they are already plain.
+
 ### A check that is certain to fail is an error
 
 ```c
@@ -1680,4 +1744,5 @@ For `Check`:
 3. `lib/check/expression.mli`: conversions, places and conditions.
 4. `lib/check/flow.mli`: what is known at each point, with drawings.
 5. `lib/check/deferred.mli`, `cases.mli`, `constant.mli` and `failures.mli`, each with a program.
-6. `lib/check/errors.mli`: every message, with a program that gives it.
+6. `call_at_compile_time` in `lib/check/check.ml`: a call of a `constexpr` function where a constant is needed, with `check_constexpr` and `runnable` before it. Then `lib/check/constexpr_body.mli` for what a body must not do, and `lib/check/evaluated.mli` for the values that go into the evaluator and come out.
+7. `lib/check/errors.mli`: every message, with a program that gives it.

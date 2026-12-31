@@ -273,7 +273,8 @@ let match_value st wanted found : Mismatch.t option =
   | Some { linkage; _ }, Some { linkage = C_symbol; _ }
     when is_native linkage && st.strictness = Exactly ->
       Some Only_extern_in_module
-  | Some { kind = Function wanted; _ }, Some { kind = Function found; _ } ->
+  | ( Some { kind = Function { signature = wanted; _ }; _ },
+      Some { kind = Function { signature = found; _ }; _ } ) ->
       if
         Ty.signatures_agree_with ~same_body:(same_body st)
           (Ty.substitute_signature (of_wanted st) wanted)

@@ -8,4 +8,4 @@
  (foreign_stubs
   (language c)
   (names counted))
- (libraries stdx fs clang driver clam_lsp yojson unix))
+ (libraries stdx fs clang driver clam_lsp core_eval yojson unix))

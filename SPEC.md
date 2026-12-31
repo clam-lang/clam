@@ -375,7 +375,8 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` fu
 - `constexpr` may be a specifier of a function declaration.
 - A `constexpr` function that a `.clmi` declares is defined there, with its body, and the `.clm` inherits it as it inherits a type that the `.clmi` defines. A declaration without a body there is an error. This is the only function with a body in a `.clmi`.
 - A call of a `constexpr` function whose arguments are constant expressions is a constant expression. It is evaluated at compile time where a constant expression is required, and is an ordinary call elsewhere. A call of a function that is not `constexpr` is never a constant expression: ``cannot call non-`constexpr` function `f` in a constant expression``.
-- The body of a `constexpr` function can call only `constexpr` functions: ``cannot call non-`constexpr` function `f` in a `constexpr` function``.
+- The body of a `constexpr` function can call only `constexpr` functions: ``cannot call non-`constexpr` function `f` in a `constexpr` function``. A call through a pointer to a function is checked when an evaluation reaches it, and one of a function that is not `constexpr` is then an error at the constant: ``cannot call non-`constexpr` function `f` in a constant expression``.
+- Every declaration of a function is `constexpr`, or none is: ``` `constexpr` declaration of `f` follows a non-`constexpr` declaration``` and ``` non-`constexpr` declaration of `f` follows a `constexpr` declaration```.
 - In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
 - An evaluation that takes more steps than the limit, 1048576 unless `-fconstexpr-steps=N` says otherwise, is an error.
 - The body must not refer to a variable of a module, and must not allocate. It may use pointers and slices into the objects of the evaluation. The value of a constant expression must not point into those objects.

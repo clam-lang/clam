@@ -49,6 +49,8 @@ type t = {
   addressed : Symbol.Set.t;
       (** the variables whose address is taken, so that what they hold can
           change where no assignment to them is written *)
+  call : Constant.call;
+      (** runs a call of a `constexpr` function where a constant is needed *)
 }
 
 val create :
@@ -57,12 +59,16 @@ val create :
   resolved:Resolve.t ->
   interface:Interface.t ->
   constant:(t -> Interface.Elaborate.constant) ->
+  call:(t -> Constant.call) ->
   addressed:Symbol.Set.t ->
   t
-(** [create target module_id ~resolved ~interface ~constant ~addressed] is the
-    state before any function of [module_id] is checked. [constant st] evaluates
-    the length of an array and the value of an enumerator in a function, with
-    the names that [st] knows, as for [Interface.Elaborate.create]. *)
+(** [create target module_id ~resolved ~interface ~constant ~call ~addressed] is
+    the state before any function of [module_id] is checked. [constant st]
+    evaluates the length of an array and the value of an enumerator in a
+    function, with the names that [st] knows, as for
+    [Interface.Elaborate.create]. [call st] runs a call of a `constexpr`
+    function where a constant is needed, which can check that function with [st]
+    first. *)
 
 val is_in_functor : t -> bool
 (** [is_in_functor st] is whether the body of a functor is being checked, as
