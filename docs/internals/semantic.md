@@ -131,6 +131,8 @@ The offset 75 is just after `copy`, and gives that name: an editor has the curso
 
 `Name.spelled analysis "copy"` gives both `copy`, at 71..75 and 109..113, each with the symbol `copy#2`.
 
+`Name.all analysis` gives every name of the file, each token once, in the order of the text. A word that is no name is not one of them, though `Name.at` finds a referent there: `#include` and the `::` of a path.
+
 ## The kind of name decides where its referent is found
 
 `Name.at` answers from what the check found. Where it looks depends on the kind of name:
