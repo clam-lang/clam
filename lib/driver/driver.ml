@@ -2001,7 +2001,9 @@ let emit ?entry_point st core =
   let warnings =
     C_warnings.diagnostics
       (configuration_for st core.headers)
-      ~root ~header:C_backend.header source_map ~core text
+      ~root ~header:C_backend.header
+      ~without_text:(if st.options.verify then Raises else Is_shown)
+      source_map ~core text
   in
   { c = text; warnings }
 
