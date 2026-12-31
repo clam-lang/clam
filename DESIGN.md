@@ -3599,6 +3599,27 @@ c = #to_enum(Color, n);     // checked: some enumerator has the value
 - C code can still return a value that no enumerator has. A `switch` with no `default` checks that its value has a case.
 - An enum that comes from a C header is an integer type, for now, and so are its enumerators. Each has the type that the C compiler gives it: `enum m::color` is another name for `unsigned int` if no enumerator is negative and no type is written, as GCC and clang have it, though its enumerators are `int`. With any other type, `color - 1 > 0` would mean something else than in C. C headers use enums for sets of flags, `READ | WRITE`, whose value no enumerator has, and nothing in a header says which kind an enum is. This is not consistent with the enums written here, and may change.
 
+#### An enumerator can name one below it at module level
+
+At module level, the value of an enumerator can name an enumerator written below it in its own enum. Module-level names can be used before they are declared, and an enumerator is one of them. In a function the order of C holds.
+
+```c
+type Order = enum { FIRST = SECOND - 1, SECOND = 5 }; // fine: `FIRST` is 4
+
+type Loop = enum { A = B, B = A }; // error: cycle detected when evaluating `A`
+
+int local() {
+    type Inner = enum { ONE = TWO - 1, TWO = 2 }; // error: cannot find `TWO` in this scope
+    return (int)ONE;
+}
+```
+
+- `SECOND` has the type that it has inside the body, `int` here, as for a name above it.
+- A value that needs itself is an error, at the first enumerator of the cycle: "cycle detected when evaluating `A`".
+- In a block a name is in scope from its declaration on, as in C, so `TWO` is not found.
+- C rejects `FIRST = SECOND - 1`, as `SECOND` is not declared yet. So no valid C changes its meaning: the rule only accepts what C rejects.
+- Following C at module level was rejected. It would make enumerators the one module-level name that must be declared before it is used, a special case beside the rule for every other name, and a constant or a type can already name an enumerator below it.
+
 ### Enum unions
 
 Plain C unions are unchanged. An `enum union` is a tagged union: the body is an ordinary union body, and the compiler adds and maintains the tag. A case with no data has type `void`.

@@ -1,0 +1,6 @@
+type Outer = enum { FIRST = SECOND - 1, SECOND = 5 }; // fine: `FIRST` is 4
+
+int local() {
+    type Inner = enum { ONE = TWO - 1, TWO = 2 }; // error: `TWO` is not declared yet
+    return (int)ONE;
+}

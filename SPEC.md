@@ -212,6 +212,7 @@ Enumerations are C23's, with or without a fixed underlying type, but are written
 - There is no coercion between an enum and any other type. A cast converts an enum to an arithmetic type and `#to_enum` an integer to an enum (section 4).
 - An enum is not an operand of an arithmetic or bitwise operator, `++`, `--` or a compound assignment, nor an index. Two values of one enum are compared with any comparison operator, and an enum is a condition, as in C23.
 - The value of an enumerator is an integer constant expression. A `bool` is not an integer there.
+- At module level, the value of an enumerator can name an enumerator below it in the same body, as any module-level name can be used before it appears (section 3): `FIRST` in `enum { FIRST = SECOND - 1, SECOND = 5 }` is 4. In a block, as in C23, it cannot. A value that depends on itself is an error.
 - With no fixed type the underlying type is the first of `int`, `unsigned int`, `long` and `unsigned long` that has the value of every enumerator.
 
 ### Enum unions
