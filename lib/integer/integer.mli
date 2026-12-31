@@ -36,6 +36,12 @@ val int : t
 val size : t
 (** C's `size_t`, which is `unsigned long` on every target there is. *)
 
+type typed_value = { ty : t; value : Z.t }
+(** An integer and the type that it has: `5L` is 5 of `long`. It is what an
+    integer constant is known as across modules (`Interface.Integer_constant`),
+    and what a constant expression in a type evaluates to
+    (`Interface.Elaborate.evaluated`). *)
+
 val equal : t -> t -> bool
 
 val sign : t -> sign
