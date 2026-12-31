@@ -9,6 +9,8 @@
   c_headers
   driver
   semantic
+  editorconfig
+  formatter
   logs
   linol
   eio

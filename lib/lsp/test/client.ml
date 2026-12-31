@@ -224,6 +224,59 @@ let references ?saved ?(include_declaration = true) files places =
       ]
     "textDocument/references" files places
 
+(* A tab is shown as <TAB>, so that the expected output shows it. *)
+let show_edit json =
+  Format.printf "%s:@.%s"
+    (show_range (Get.member "range" json))
+    (Get.to_string (Get.member "newText" json)
+    |> String.split_on_char '\t' |> String.concat "<TAB>")
+
+(* Open files and print the reply to a request to format the file [name], with
+   the editor's options [tab_size] and [insert_spaces]. Those that are [saved]
+   are only on disk, as an `.editorconfig`, and those that are [unreadable]
+   cannot be read. *)
+let formatting ?(saved = []) ?(unreadable = []) ?(tab_size = 4)
+    ?(insert_spaces = true) files name =
+  in_directory @@ fun directory ->
+  List.iter (save directory) saved;
+  List.iter
+    (fun name -> Unix.chmod (Path.to_string (path_in directory name)) 0)
+    unreadable;
+  let format =
+    request 1 "textDocument/formatting"
+      [
+        ("textDocument", `Assoc [ ("uri", uri directory name) ]);
+        ( "options",
+          `Assoc
+            [
+              ("tabSize", `Int tab_size); ("insertSpaces", `Bool insert_spaces);
+            ] );
+      ]
+  in
+  let replies =
+    List.map (did_open directory) files @ [ format ] |> replies directory
+  in
+  let reply = List.find (fun reply -> Get.member "id" reply = `Int 1) replies in
+  match (Get.member "result" reply, Get.member "error" reply) with
+  | `List [], _ -> print_endline "no edits"
+  | `List edits, _ -> List.iter show_edit edits
+  | `Null, `Null -> print_endline "nothing"
+  | _, error ->
+      Format.printf "error %d: %s@."
+        (Get.to_int (Get.member "code" error))
+        (Get.to_string (Get.member "message" error)
+        |> String.replace_all ~sub:(Path.to_string directory ^ "/") ~by:"")
+
+(* Print what the server says it can do with [key], when it starts. *)
+let capability key =
+  in_directory @@ fun directory ->
+  let reply =
+    replies directory []
+    |> List.find (fun reply -> Get.member "id" reply = `Int 0)
+  in
+  Get.member "result" reply |> Get.member "capabilities" |> Get.member key
+  |> Json.to_string |> print_endline
+
 let watching_files =
   let supported = `Assoc [ ("dynamicRegistration", `Bool true) ] in
   `Assoc [ ("workspace", `Assoc [ ("didChangeWatchedFiles", supported) ]) ]

@@ -39,6 +39,10 @@ val analyse :
     logged and becomes the failure of this file, as {!Semantic.Workspace.check}
     says. *)
 
+val path_of_uri : Linol.Lsp.Types.DocumentUri.t -> Path.t
+(** [path_of_uri uri] is the path of the file at [uri], as the editor has it,
+    with its links. *)
+
 val canonical_path : Linol.Lsp.Types.DocumentUri.t -> Path.t
 (** [canonical_path uri] is the path of the file at [uri], without symbolic
     links if the file exists, as in {!files_read}. *)

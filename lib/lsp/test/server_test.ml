@@ -3509,3 +3509,119 @@ int main() {
     size() + again -> main.clm:19:13-19:17
     size() - 4 -> main.clm:19:13-19:17
     |}]
+
+let%expect_test "the server formats documents" =
+  capability "documentFormattingProvider";
+  [%expect {| true |}]
+
+let%expect_test "formatting replaces the whole text, saved or not" =
+  formatting [ ("main.clm", {|int main(){
+int x=1;
+return x;}|}) ] "main.clm";
+  [%expect
+    {|
+    1:1-3:11:
+    int main() {
+        int x = 1;
+        return x;
+    }
+    |}]
+
+let%expect_test "the end of the text is counted in UTF-16 code units" =
+  formatting [ ("main.clm", {|int  x;
+/* é😀 */ int  y;|}) ] "main.clm";
+  [%expect {|
+    1:1-2:18:
+    int x;
+    /* é😀 */ int y;
+    |}]
+
+let%expect_test "a formatted text gets no edits" =
+  formatting [ ("main.clm", "int main() { return 0; }\n") ] "main.clm";
+  [%expect {| no edits |}]
+
+let%expect_test "a file that is turned off gets no edits" =
+  formatting [ ("main.clm", {|// clam-fmt: off
+int  x;
+|}) ] "main.clm";
+  [%expect {| no edits |}]
+
+let%expect_test "a file that is not open gets nothing" =
+  formatting [] "main.clm";
+  [%expect {| nothing |}]
+
+let loop =
+  {|void f(int n) { for (int i = 0; i < n; i++) { print(c"%d of %d\n", i, n); } }|}
+
+let%expect_test "the editor can indent with tabs" =
+  formatting ~insert_spaces:false ~tab_size:8 [ ("main.clm", loop) ] "main.clm";
+  [%expect
+    {|
+    1:1-1:78:
+    void f(int n) {
+    <TAB>for (int i = 0; i < n; i++) {
+    <TAB><TAB>print(c"%d of %d\n", i, n);
+    <TAB>}
+    }
+    |}]
+
+let%expect_test "the .editorconfig wins over the editor" =
+  formatting ~tab_size:8
+    ~saved:
+      [ (".editorconfig", {|[*.clm]
+indent_size = 2
+max_line_length = 40
+|}) ]
+    [ ("main.clm", loop) ]
+    "main.clm";
+  [%expect
+    {|
+    1:1-1:78:
+    void f(int n) {
+      for (int i = 0; i < n; i++) {
+        print(c"%d of %d\n", i, n);
+      }
+    }
+    |}]
+
+let%expect_test "the editor fills in what the .editorconfig leaves out" =
+  formatting ~insert_spaces:false ~tab_size:8
+    ~saved:[ (".editorconfig", {|[*.clm]
+max_line_length = 40
+|}) ]
+    [ ("main.clm", loop) ]
+    "main.clm";
+  [%expect
+    {|
+    1:1-1:78:
+    void f(int n) {
+    <TAB>for (int i = 0; i < n; i++) {
+    <TAB><TAB>print(
+    <TAB><TAB><TAB>c"%d of %d\n",
+    <TAB><TAB><TAB>i,
+    <TAB><TAB><TAB>n
+    <TAB><TAB>);
+    <TAB>}
+    }
+    |}]
+
+let%expect_test "a syntax error gets no edits, as the diagnostics show it" =
+  formatting [ ("main.clm", "int  x = ;\n") ] "main.clm";
+  [%expect {| no edits |}]
+
+let%expect_test "a wrong comment for clam-fmt is an error" =
+  formatting [ ("main.clm", {|int  x;
+// clam-fmt: of
+|}) ] "main.clm";
+  [%expect {| error -32803: line 2: unknown `clam-fmt` comment |}]
+
+let%expect_test "an .editorconfig that cannot be read is an error" =
+  formatting
+    ~saved:[ (".editorconfig", {|[*]
+indent_size = 2
+|}) ]
+    ~unreadable:[ ".editorconfig" ]
+    [ ("main.clm", "int  x;\n") ]
+    "main.clm";
+  [%expect
+    {| error -32803: cannot read the .editorconfig of main.clm: .editorconfig: Permission denied |}]

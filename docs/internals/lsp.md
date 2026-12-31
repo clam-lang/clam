@@ -1,6 +1,6 @@
 # Language server
 
-`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, marks the other names in the file that stand for the same thing (highlight), and finds those in all the files of the workspace (references).
+`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, marks the other names in the file that stand for the same thing (highlight), finds those in all the files of the workspace (references), and formats a file.
 
 It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages, over Eio (`Eio_io`). The checks run on a domain of their own, so messages are read while one runs.
 
@@ -180,6 +180,47 @@ The protocol can mark a name as read or as written. Every name is marked as text
 
 The references are looked for in the open files and in the folders of the workspace ([semantic.md](semantic.md)). The editor gives the folders when it starts (`workspaceFolders`, or else `rootUri`), and asks with or without the declaration (`includeDeclaration`).
 
+## Formatting is `clam-fmt` with the editor's indentation
+
+A request to format a file formats the text that the editor has, saved or not, with `Formatter` ([formatter.md](formatter.md)). It needs no check, so it does not wait for one. It runs on the domain of the checks, as all that runs the compiler does. If the file changes meanwhile, the editor gets `ContentModified`, as for the other requests.
+
+The options are those of the `.editorconfig` files around the file, as for `clam-fmt`. The editor's `tabSize` and `insertSpaces` fill in what those leave out. The editor sends no width, so it is 80 columns unless `max_line_length` says otherwise. With `tabSize` 8, `insertSpaces` false, and this `.editorconfig`:
+
+```
+[*.clm]
+max_line_length = 40
+```
+
+this file
+
+```c
+void f(int n) { for (int i = 0; i < n; i++) { print(c"%d of %d\n", i, n); } }
+```
+
+is indented with tabs that count 8 columns, so the call does not fit in 40:
+
+```c
+void f(int n) {
+	for (int i = 0; i < n; i++) {
+		print(
+			c"%d of %d\n",
+			i,
+			n
+		);
+	}
+}
+```
+
+The answer is one edit that replaces the whole text. Its end is counted in the characters agreed on, as for any other place.
+
+| the formatter gives | the answer |
+| --- | --- |
+| a new text | one edit |
+| the same text, or `// clam-fmt: off` | no edits |
+| syntax errors | no edits: the diagnostics show them |
+| a wrong `// clam-fmt:` comment | an error with its message and its line, as nothing else shows it |
+| `Changed_program`, or an `.editorconfig` that cannot be read | an error that says so |
+
 ## Counting characters
 
 The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherwise UTF-16 code units, so the two differ after a character that is not ASCII. `Text_pos` converts between them.
@@ -195,4 +236,5 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
 3. `lib/lsp/document.mli`: an open file with what its check found and read, and the workspace of a request about it. `lib/lsp/dependencies.mli` is the graph of what each read.
 4. `lib/lsp/hover.mli`, `definition.mli`, `highlight.mli` and `references.mli` convert a request to a query of `lib/semantic` and its answer back. The queries are in [semantic.md](semantic.md).
-5. `analyse` in `lib/driver/driver.mli` does the check.
+5. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text.
+6. `analyse` in `lib/driver/driver.mli` does the check.
