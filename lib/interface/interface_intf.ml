@@ -44,7 +44,7 @@ module Types = struct
     diagnostics : Source.Diagnostic.t list;
   }
 
-  type evaluate_constant =
+  type eval_const =
     Modules.t ->
     value_of:(Symbol.t -> value option) ->
     declared:Ty.slot ->
@@ -65,8 +65,8 @@ module Types = struct
       constexpr int LIMIT = 64;
       v}
 
-      It is [Check.evaluate_constant], which has to be handed in, as `Check`
-      depends on this library. *)
+      It is [Check.eval_const], which has to be handed in, as `Check` depends on
+      this library. *)
 
   type names = {
     type_of : Ty.slot Symbol.Map.t;
@@ -317,12 +317,12 @@ module type S = sig
     interface:t option ->
     included:t ->
     constant:Elaborate.constant ->
-    evaluate_constant:evaluate_constant ->
+    eval_const:eval_const ->
     Ast.file ->
     file * Source.Diagnostic.t list
-  (** [read target module_ origin ~interface ~included ~constant
-       ~evaluate_constant file] is the types of what [file] declares and
-      includes, and what there is to report.
+  (** [read target module_ origin ~interface ~included ~constant ~eval_const
+       file] is the types of what [file] declares and includes, and what there
+      is to report.
 
       - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
@@ -332,8 +332,8 @@ module type S = sig
         more modules in it: the time does not depend much on how many there are,
         but for a [file] with an [interface], which goes through them all.
       - [constant] is as for [Elaborate.create].
-      - [evaluate_constant] gives the value of each `constexpr` constant that
-        [file] declares. A constant whose value needs itself is reported:
+      - [eval_const] gives the value of each `constexpr` constant that [file]
+        declares. A constant whose value needs itself is reported:
 
       {v
       constexpr int A = B + 1;

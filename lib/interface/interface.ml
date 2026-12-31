@@ -947,7 +947,7 @@ type evaluation = {
   constants : Constant_progress.t;
   values : value Symbol.Map.t ref;  (** of the whole file *)
   included : t;
-  evaluate_constant : evaluate_constant;
+  eval_const : eval_const;
   diagnostics : Diagnostics.t;
 }
 (** What evaluating the constants of a file needs. *)
@@ -966,7 +966,7 @@ let rec value_for_constant ev symbol =
   | Some (Waiting { scope; declared; initializer_; name }) ->
       Constant_progress.set ev.constants symbol (Being_evaluated { name });
       let { found; diagnostics } =
-        ev.evaluate_constant scope ~value_of:(value_for_constant ev) ~declared
+        ev.eval_const scope ~value_of:(value_for_constant ev) ~declared
           initializer_
       in
       Diagnostics.report_all ev.diagnostics diagnostics;
@@ -2334,8 +2334,7 @@ let application_here ~defined_as
    [included] can be what every module read so far declares, which can be thousands
    of modules. Only one that has seen the `.clmi` of this module can have something
    of it. So without an interface, [included] is taken as it is. *)
-let read target module_ origin ~interface ~included ~constant ~evaluate_constant
-    file =
+let read target module_ origin ~interface ~included ~constant ~eval_const file =
   let declared = Option.value interface ~default:empty in
   let diagnostics = Diagnostics.create () in
   let constants = Constant_progress.create () in
@@ -2497,8 +2496,7 @@ let read target module_ origin ~interface ~included ~constant ~evaluate_constant
         st)
       scopes
   in
-  evaluate_constants
-    { constants; values; included; evaluate_constant; diagnostics };
+  evaluate_constants { constants; values; included; eval_const; diagnostics };
   Elaborate.finish elaborate;
   let definition = settled types in
   let known () : Matching.known =
