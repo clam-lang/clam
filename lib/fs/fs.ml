@@ -37,6 +37,23 @@ let write path text =
 
 let remove path = Sys.remove (Path.to_string path)
 
+let symlink ~target path =
+  Unix.symlink (Path.to_string target) (Path.to_string path)
+
+(* [lstat], so that a link to a directory is removed as a link. *)
+let rec remove_all path =
+  let name = Path.to_string path in
+  match (Unix.lstat name).st_kind with
+  | S_DIR ->
+      Sys.readdir name
+      |> Array.iter (fun entry -> remove_all Path.(path / entry));
+      Sys.rmdir name
+  | S_REG | S_LNK | S_CHR | S_BLK | S_FIFO | S_SOCK -> Sys.remove name
+
+let with_temporary_directory ~prefix f =
+  let directory = canonicalize (Path.of_string (Filename.temp_dir prefix "")) in
+  Fun.protect ~finally:(fun () -> remove_all directory) (fun () -> f directory)
+
 let replace path text =
   let target = Path.to_string (canonicalize path) in
   Unix.access target [ W_OK ];

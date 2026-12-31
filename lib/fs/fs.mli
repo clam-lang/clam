@@ -56,6 +56,17 @@ val replace : Path.t -> string -> unit
 val remove : Path.t -> unit
 (** [remove path] deletes the file at [path], which cannot be a directory. *)
 
+val symlink : target:Path.t -> Path.t -> unit
+(** [symlink ~target path] makes a symbolic link at [path] that leads to
+    [target]. A relative [target] is taken from the directory of [path], as the
+    link is followed. *)
+
+val with_temporary_directory : prefix:string -> (Path.t -> 'a) -> 'a
+(** [with_temporary_directory ~prefix f] is [f directory], where [directory] is
+    a new and empty directory whose name starts with [prefix], by its canonical
+    path. Afterwards it is removed with all that is in it, also if [f] raises. A
+    symbolic link in it is removed, and not what it leads to. *)
+
 val make_directory : Path.t -> unit
 (** [make_directory path] makes the directory [path], and those above it that
     are missing. Nothing happens if it is there already. *)
