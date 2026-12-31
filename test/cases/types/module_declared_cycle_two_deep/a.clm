@@ -1,0 +1,9 @@
+module b = #include "b";
+
+module deep {
+    module mid {
+        module inner = b::t;
+    }
+}
+
+module s = deep;

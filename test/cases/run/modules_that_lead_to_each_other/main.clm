@@ -1,0 +1,6 @@
+module a = #include "a";
+module b = #include "b";
+
+int main() {
+    return a::s::f() + b::t::f() + a::o::inner::f() + b::back::f() - 28;
+}

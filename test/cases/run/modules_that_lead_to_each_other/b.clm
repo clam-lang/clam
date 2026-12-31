@@ -1,0 +1,10 @@
+module a = #include "a";
+
+module t = a::real;
+
+module own {
+    module inner = a::s;
+}
+
+module o = own;
+module back = a::o::inner;

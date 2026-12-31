@@ -1,0 +1,5 @@
+module sig = #include "sig";
+
+module t : sig::S;
+module o : sig::Outer;
+module back : sig::S;

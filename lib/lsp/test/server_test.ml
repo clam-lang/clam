@@ -1361,6 +1361,212 @@ module cell(elem : Has) {
     inner; -> main.clm:4:12-4:17
     |}]
 
+let%expect_test "a second name of a module in what functors make" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Any {
+    type Key;
+    int size();
+}
+
+module type Has {
+    module inner : Any;
+    type Tag;
+}
+
+module keys {
+    type Key = int;
+    int size() {
+        return 4;
+    }
+}
+
+module has {
+    module inner {
+        type Key = long;
+        int size() {
+            return 8;
+        }
+    }
+    type Tag = char;
+}
+
+module sealed(elem : Any) {
+    module copy : Any = elem;
+}
+
+module of_inner(elem : Has) {
+    module copy = elem::inner;
+    module whole = elem;
+}
+
+module wrap(elem : Any) {
+    module in {
+        module copy = elem;
+    }
+    type Key = elem::Key;
+    int size() {
+        return elem::size() + 1;
+    }
+}
+
+module two(left : Any, right : Any) {
+    module first = left;
+    module second = right;
+}
+
+module s = sealed(keys);
+module i = of_inner(has);
+module w = wrap(keys);
+module ww = wrap(w);
+module t = two(keys, has::inner);
+module tt = two(w, i::copy);
+
+int main() {
+    i::copy::Key a = 0;
+    i::whole::inner::Key b = 0;
+    i::whole::Tag c = 0;
+    w::in::copy::Key d = 0;
+    ww::in::copy::Key e = 0;
+    ww::Key f = 0;
+    t::first::Key m = 0;
+    t::second::Key n = 0;
+    tt::first::Key o = 0;
+    tt::second::Key p = 0;
+    return (int)(a + b + c + d + e + f + m + n + o + p) + s::copy::size() + tt::first::size() + tt::second::size();
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "module inner : Any";
+      place "main.clm" "copy : Any";
+      place "main.clm" "inner;";
+      place "main.clm" "whole = ";
+      place "main.clm" "right;";
+      place "main.clm" "copy::Key a";
+      place "main.clm" "Key a";
+      place "main.clm" "whole::inner";
+      place "main.clm" "inner::Key b";
+      place "main.clm" "Key b";
+      place "main.clm" "whole::Tag";
+      place "main.clm" "Tag c";
+      place "main.clm" "in::copy::Key d";
+      place "main.clm" "copy::Key d";
+      place "main.clm" "Key d";
+      place "main.clm" "copy::Key e";
+      place "main.clm" "Key e";
+      place "main.clm" "Key f";
+      place "main.clm" "first::Key m";
+      place "main.clm" "Key m";
+      place "main.clm" "second::Key n";
+      place "main.clm" "Key n";
+      place "main.clm" "first::Key o";
+      place "main.clm" "Key o";
+      place "main.clm" "second::Key p";
+      place "main.clm" "Key p";
+      place "main.clm" "copy::size";
+      place "main.clm" "size() + tt::first";
+      place "main.clm" "size() + tt::second";
+    ]
+  in
+  hover files places;
+  definition files places;
+  declaration files places;
+  [%expect
+    {|
+    module inner : Any -> module inner
+    copy : Any -> module copy
+    inner; -> module elem::inner
+    whole =  -> module whole
+    right; -> module right
+    copy::Key a -> module i::copy
+    Key a -> type Key = long;
+    whole::inner -> module i::whole
+    inner::Key b -> module i::whole::inner
+    Key b -> type Key = long;
+    whole::Tag -> module i::whole
+    Tag c -> type Tag = char;
+    in::copy::Key d -> module w::in
+    copy::Key d -> module w::in::copy
+    Key d -> type Key = int;
+    copy::Key e -> module ww::in::copy
+    Key e -> type Key = int;
+    Key f -> type Key = int;
+    first::Key m -> module t::first
+    Key m -> type Key = int;
+    second::Key n -> module t::second
+    Key n -> type Key = long;
+    first::Key o -> module tt::first
+    Key o -> type Key = int;
+    second::Key p -> module tt::second
+    Key p -> type Key = long;
+    copy::size -> module s::copy
+    size() + tt::first -> int size()
+    size() + tt::second -> int size()
+    module inner : Any -> main.clm:7:12-7:17
+    copy : Any -> main.clm:28:15-28:19
+    inner; -> main.clm:7:12-7:17
+    whole =  -> main.clm:32:17-32:21
+    right; -> main.clm:47:24-47:29
+    copy::Key a -> main.clm:19:12-19:17
+    Key a -> main.clm:20:14-20:17
+    whole::inner -> main.clm:18:8-18:11
+    inner::Key b -> main.clm:19:12-19:17
+    Key b -> main.clm:20:14-20:17
+    whole::Tag -> main.clm:18:8-18:11
+    Tag c -> main.clm:25:10-25:13
+    in::copy::Key d -> main.clm:38:12-38:14
+    copy::Key d -> main.clm:11:8-11:12
+    Key d -> main.clm:12:10-12:13
+    copy::Key e -> main.clm:54:8-54:9
+    Key e -> main.clm:41:10-41:13
+    Key f -> main.clm:41:10-41:13
+    first::Key m -> main.clm:11:8-11:12
+    Key m -> main.clm:12:10-12:13
+    second::Key n -> main.clm:19:12-19:17
+    Key n -> main.clm:20:14-20:17
+    first::Key o -> main.clm:54:8-54:9
+    Key o -> main.clm:41:10-41:13
+    second::Key p -> main.clm:19:12-19:17
+    Key p -> main.clm:20:14-20:17
+    copy::size -> main.clm:11:8-11:12
+    size() + tt::first -> main.clm:13:9-13:13
+    size() + tt::second -> main.clm:42:9-42:13
+    module inner : Any -> main.clm:7:12-7:17
+    copy : Any -> main.clm:29:12-29:16
+    inner; -> main.clm:7:12-7:17
+    whole =  -> main.clm:34:12-34:17
+    right; -> main.clm:47:24-47:29
+    copy::Key a -> main.clm:33:12-33:16
+    Key a -> main.clm:20:14-20:17
+    whole::inner -> main.clm:34:12-34:17
+    inner::Key b -> main.clm:7:12-7:17
+    Key b -> main.clm:20:14-20:17
+    whole::Tag -> main.clm:34:12-34:17
+    Tag c -> main.clm:25:10-25:13
+    in::copy::Key d -> main.clm:38:12-38:14
+    copy::Key d -> main.clm:39:16-39:20
+    Key d -> main.clm:12:10-12:13
+    copy::Key e -> main.clm:39:16-39:20
+    Key e -> main.clm:41:10-41:13
+    Key f -> main.clm:41:10-41:13
+    first::Key m -> main.clm:48:12-48:17
+    Key m -> main.clm:12:10-12:13
+    second::Key n -> main.clm:49:12-49:18
+    Key n -> main.clm:20:14-20:17
+    first::Key o -> main.clm:48:12-48:17
+    Key o -> main.clm:41:10-41:13
+    second::Key p -> main.clm:49:12-49:18
+    Key p -> main.clm:20:14-20:17
+    copy::size -> main.clm:29:12-29:16
+    size() + tt::first -> main.clm:3:9-3:13
+    size() + tt::second -> main.clm:42:9-42:13
+    |}]
+
 let%expect_test "what a module that is declared further down has" =
   let files =
     [

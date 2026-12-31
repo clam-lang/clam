@@ -1,0 +1,4 @@
+module b = #include "b";
+module fm = #include "fm";
+
+module s = fm::pass(b::t);

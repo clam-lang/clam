@@ -1,0 +1,5 @@
+module a = #include "a";
+module b = #include "b";
+module c = #include "c";
+
+int main() { return a::s::mid::inner::f() + b::t::f() + c::u::inner::f(); }

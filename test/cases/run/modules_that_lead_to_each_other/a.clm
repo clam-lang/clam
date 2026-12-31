@@ -1,0 +1,9 @@
+module b = #include "b";
+
+module s = b::t;
+
+module real {
+    int f() { return 7; }
+}
+
+module o = b::o;
