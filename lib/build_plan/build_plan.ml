@@ -4,6 +4,7 @@ type options = {
   verify : bool;
   library_paths : Path.t list;
   libraries : string list;
+  c_flags : string list;
 }
 
 type t = {
@@ -166,7 +167,7 @@ rule runtime
    - `-O0` is given as the `cc` of nix optimizes without it.
    - `-gno-column-info` is given as a column would be that of the C. `#line`
      only gives a line. *)
-let cc_rule { options = { include_paths; _ }; _ } =
+let cc_rule { options = { include_paths; c_flags; _ }; _ } =
   Format.asprintf
     {|rule cc
   command = cc -g -gno-column-info -O0 %s -c $in -o $out -MD -MF $out.d
@@ -174,15 +175,21 @@ let cc_rule { options = { include_paths; _ }; _ } =
   deps = gcc
   description = cc $in
 |}
-    (words (C_backend.compiler_flags @ path_flags "I" include_paths))
+    (words (C_backend.compiler_flags @ path_flags "I" include_paths @ c_flags))
 
-let link_rule { options = { library_paths; libraries; _ }; _ } =
+let link_rule { options = { library_paths; libraries; c_flags; _ }; _ } =
   Format.asprintf
     {|rule link
   command = cc -o $out $in %s
   description = link $out
 |}
-    (words (path_flags "L" library_paths @ flags "l" libraries))
+    (words (c_flags @ path_flags "L" library_paths @ flags "l" libraries))
+
+let c_flags_of_environment () =
+  Sys.getenv_opt "CFLAGS" |> Option.value ~default:""
+  |> String.split_on_char ' '
+  |> List.concat_map (String.split_on_char '\t')
+  |> List.filter (fun word -> not (String.equal word ""))
 
 let modules t = t.root :: t.others
 let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
