@@ -248,3 +248,22 @@ let functors ~symbols ~interface ~file ~text
   functors
   |> List.map (fun (functor_ : Typed.functor_) ->
       (functor_.functor_id, lazy (body functor_)))
+
+type alone = { fn : Core.fn; adts : Core.adt Body_id.Map.t }
+
+let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
+  let shared = State.create ~symbols ~interface ~structs ~file ~lines in
+  let fn = function_ (start shared fn.span) fn in
+  let adts = adts_without is_of_module_type structs in
+  let find id = Body_id.Map.find_opt id adts in
+  let core : Core.t =
+    {
+      file;
+      adts = Body_id.Map.empty;
+      imports = [];
+      headers = [];
+      variables = [];
+      functions = [ fn ];
+    }
+  in
+  { fn; adts = Used_adts.in_core ~find core }

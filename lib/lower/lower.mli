@@ -94,3 +94,35 @@ val functors :
     parameter is in it by its name there, as an [Abstract] `elem::Key` and a
     call of `elem::compare`. {!Mono.run} makes the code of an application from
     it. *)
+
+type alone = {
+  fn : Core.fn;
+  adts : Core.adt Symbol.Body_id.Map.t;
+      (** the structs, unions and enum unions that [fn] names, and those that
+          these have in them *)
+}
+(** A function lowered by itself, with what is needed to run it. *)
+
+val function_alone :
+  symbols:Symbol.Supply.t ->
+  interface:Interface.t ->
+  structs:Ty.structs ->
+  file:Path.t ->
+  lines:Source.Lines.t ->
+  Typed.fn ->
+  alone
+(** [function_alone ~symbols ~interface ~structs ~file ~lines fn] is the
+    function [fn] in Core, before the rest of its module is checked. `Check`
+    asks for it to run a `constexpr` function where a constant is needed:
+
+    {v
+    constexpr int twice(int n) { return n * 2; }
+    int four = twice(2);      twice is checked, lowered alone and run here
+    v}
+
+    [structs] has the struct, union and enum union of every type in [fn], and
+    [lines] are those of the text of [file]. The other arguments are as for
+    {!run}. A function makes no variable of its module, as a slice literal in it
+    has a local array, so the result has none.
+
+    [fn] must have no errors: this raises on [Typed.Invalid]. *)

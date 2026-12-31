@@ -750,3 +750,46 @@ int f() { return 0; }
       return 0;
     }
     |}]
+
+let show_alone src name =
+  let { Front_end.interface; typed } = Front_end.check src in
+  let file = Path.of_string "main.clm" in
+  let fn =
+    List.find
+      (fun (f : Typed.fn) -> Symbol.name f.symbol = name)
+      typed.functions
+  in
+  let { Lower.fn; adts } =
+    Lower.function_alone ~symbols:(Front_end.symbols typed) ~interface
+      ~structs:typed.structs ~file ~lines:(Source.Lines.of_text src) fn
+  in
+  Format.printf "%a" Core_text.pp
+    {
+      file;
+      adts;
+      imports = [];
+      headers = [];
+      variables = [];
+      functions = [ fn ];
+    }
+
+let%expect_test "a function lowered alone has the structs that it names" =
+  show_alone
+    {|
+    type Point = struct { int x; int y; };
+    type Line = struct { Point from; Point to; };
+    type Unused = struct { long z; };
+    int width(Line line) { return line.to.x - line.from.x; }
+    int other(Unused u) { return 0; }
+    |}
+    "width";
+  [%expect
+    {|
+    type Point = struct { int; int; };
+    type Line = struct { Point; Point; };
+
+    int width(Line line) {
+      int %1 = line.to.x - line.from.x;
+      return %1;
+    }
+    |}]
