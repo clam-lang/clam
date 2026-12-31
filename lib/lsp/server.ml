@@ -228,7 +228,7 @@ class server ~sw ~background =
 
     (* The open files that are out of date are checked again, in the order of
        [Check_order]. The sweep stops when a newer change overtakes it. *)
-    method check ~send ~revision =
+    method check ~(send : Linol.Lsp.Server_notification.t -> unit) ~revision =
       let to_check =
         Hashtbl.to_seq_keys out_of_date
         |> Seq.filter (Hashtbl.mem docs)
