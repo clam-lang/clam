@@ -1138,6 +1138,23 @@ let circle_of_types_in_file ({ file; _ } as parsed) names circle =
           | By_module at -> Interface.leads_back_to_itself written at))
   |> Option.map (fun error -> (parsed, error))
 
+(* What the file says about the types of the [circle] that it defines itself:
+
+     `b.clm` defines `B` as `a::A*?` *)
+let types_of_circle_in_file ({ file; text; _ } : parsed) names circle =
+  let places = Type_places.in_file (Ast.File.decls file) names in
+  List.filter_map
+    (fun symbol ->
+      match find_type_place symbol places with
+      | Some (written, Written at) ->
+          Some
+            (Source.Diagnostic.Note
+               (Format.asprintf "`%s.clm` defines `%s` as `%s`"
+                  (Module_id.name (Symbol.module_id written))
+                  (Symbol.name written) (Source.Span.text text at)))
+      | Some (_, By_module _) | None -> None)
+    circle
+
 (* The same for a [circle] of modules, as with
 
      module s = b::t;           where `b.clm` has `module t = a::s;` *)
@@ -1165,12 +1182,34 @@ let at_definition st ({ parsed; names; _ } : resolved) module_ids find =
       Module_id.Set.of_list module_ids
       |> Module_id.Set.to_list |> List.find_map in_other
 
+(* [error], which is in [file], with what the other files of the circle say. *)
+let with_types_of_circle st resolved circle (file : parsed)
+    (error : Source.Diagnostic.t) =
+  let modules = List.map Symbol.module_id circle |> Module_id.Set.of_list in
+  let files =
+    (resolved.parsed, resolved.names)
+    :: (Module_id.Set.to_list modules
+       |> List.filter_map (fun id ->
+           Ids.find_opt id st.implementations
+           |> Option.map (fun ({ parsed; names; _ } : declared) ->
+               (parsed, names))))
+  in
+  let notes =
+    List.concat_map
+      (fun ((({ path; _ } : parsed) as parsed), names) ->
+        if Path.equal path file.path then []
+        else types_of_circle_in_file parsed names circle)
+      files
+  in
+  { error with notes = error.notes @ notes }
+
 let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
     Mono.error -> unit =
   let { applications; _ } : Interface.realized = types.realized in
-  let defined_as_itself what name circle find =
+  let defined_as_itself ?(explain = fun _ error -> error) what name circle find
+      =
     match at_definition st resolved circle find with
-    | Some (file, error) -> add_diagnostics st file [ error ]
+    | Some (file, error) -> add_diagnostics st file [ explain file error ]
     | None ->
         add_diagnostics st parsed
           [
@@ -1208,8 +1247,10 @@ let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
         Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ]
         |> inside (Symbol.module_id symbol)
       in
-      defined_as_itself "type" name (List.map Symbol.module_id circle)
-        (fun parsed names -> circle_of_types_in_file parsed names circle)
+      defined_as_itself "type" name
+        ~explain:(with_types_of_circle st resolved circle)
+        (List.map Symbol.module_id circle) (fun parsed names ->
+          circle_of_types_in_file parsed names circle)
   | Applied_in_own_body { at; circle } ->
       add_diagnostics st parsed
         [

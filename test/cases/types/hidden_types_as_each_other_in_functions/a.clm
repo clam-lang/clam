@@ -1,0 +1,9 @@
+module b = #include "b";
+
+type A = int(b::B*)*?;
+
+A kept = nullptr;
+
+A* a_get() { return &kept; }
+
+int a_read(A* a) { return *a == nullptr ? 7 : 0; }

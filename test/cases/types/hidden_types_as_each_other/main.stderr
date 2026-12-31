@@ -1,0 +1,5 @@
+error: type is defined as itself
+    ┌─ a.clm:3:10
+  3 │  type A = b::B*?;
+    │           ^^^^^^ refers to the type being defined
+    = note: `b.clm` defines `B` as `a::A*?`

@@ -1091,6 +1091,7 @@ error: type is defined as itself
 - `Lookup` notes each type that it follows ([`Followed`](../../lib/mono/followed.mli)), so the error has the whole circle and not only the type where it closed. It does so for the modules that lead to each other too.
 - That matters if the circle closes at something without such a definition, as at `own` in `types/module_declared_cycle_through_own`. The error is then at another module of the circle.
 - `Mono` knows symbols and paths of modules, and not places. The driver looks for one in the syntax ([`Type_places`](../../lib/type_places/type_places.mli)).
+- The definitions of the circle in other files are notes, as in "`b.clm` defines `B` as `a::A*?`". A diagnostic can only show lines of one file.
 - A definition in the file that is compiled comes first. If it has none, the error is at a definition in one of the other `.clm` files that were read (`at_definition`). The user of a type does not have to look for the file that is wrong.
 
 ## Finding, deciding and replacing are three modules

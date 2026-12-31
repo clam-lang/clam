@@ -1,0 +1,4 @@
+type B;
+
+B* b_get();
+int b_read(B* b);
