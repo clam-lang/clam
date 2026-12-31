@@ -1,2 +1,4 @@
-error: module `main::s` is defined as itself
-    = in main.clm
+error: module `s` is defined as itself
+    ┌─ main.clm:2:12
+  2 │  module s = b::t;
+    │             ^^^^ leads back to the module being defined

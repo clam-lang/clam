@@ -1,0 +1,7 @@
+module b = #include "b";
+
+module outer {
+    module inner = b::t;
+}
+
+module s = outer;

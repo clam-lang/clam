@@ -57,6 +57,30 @@ let of_interface_functor places ({ defines; _ } : Modules.functor_) =
   in
   Option.fold defines ~none:[] ~some:of_definition
 
+let of_module_in_file decls file ~path =
+  let declared_by decl =
+    match
+      ( Option.map Token.name (Module_decl.name decl) |> Option.join,
+        Modules.written_definition decl file )
+    with
+    | Some name, Some { declared; implementation; at; asked_by = _ } ->
+        let is_at_path ({ path = inside; _ } : Modules.paired) =
+          List.equal String.equal (name :: inside) path
+        in
+        if Modules.pair_with declared implementation |> List.exists is_at_path
+        then Some at
+        else None
+    | (Some _ | None), _ -> None
+  in
+  List.find_map
+    (function
+      | Decl_module decl -> declared_by decl
+      | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _
+      | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_using _
+      | Decl_error _ ->
+          None)
+    decls
+
 let in_file decls file =
   let in_body ({ names; decls; owner = _ } : Modules.body) =
     List.concat_map

@@ -5,10 +5,11 @@ module Module_id = Symbol.Module_id
 module Ids = Module_id.Set
 module Instance_id = Symbol.Instance_id
 
+type named_module = { module_id : Module_id.t; path : string list }
+
 type error =
-  | Defined_as_itself of Module_id.t * string list
+  | Defined_as_itself of { module_ : named_module; through : named_module list }
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
-  | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Module_id.t
   | Applied_in_own_body of {
       at : Instance_id.t;
@@ -18,6 +19,21 @@ type error =
 exception Failed of error
 
 module Functors = Symbol.Application.Functor_map
+
+(* The module [instance_id], as the [argument] of a functor. *)
+module Declared_argument = struct
+  type t = {
+    instance_id : Instance_id.t;
+    argument : Symbol.Application.argument;
+  }
+
+  let compare a b = Instance_id.compare a.instance_id b.instance_id
+end
+
+module Types_followed = Followed.Make (Symbol)
+module Globals_followed = Followed.Make (Symbol)
+module Bodies_followed = Followed.Make (Body_id)
+module Arguments_followed = Followed.Make (Declared_argument)
 
 type made = { by : Instance_id.t; declared : Symbol.t }
 
@@ -240,8 +256,29 @@ let of_what_was_read t = { t with implementation = Fun.const None }
 let application t instance_id =
   Instance_id.Map.find_opt instance_id t.known.applications
 
-let defined_as_itself module_id owner =
-  Failed (Defined_as_itself (module_id, Symbol.Owner.path owner))
+(* [found] is what [Followed] says of a name in the module [module_of name]. That
+   one is defined as itself if the name was followed before. *)
+let or_defined_as_itself module_of name found =
+  match found with
+  | Ok followed -> followed
+  | Error through ->
+      raise
+        (Failed
+           (Defined_as_itself
+              { module_ = module_of name; through = List.map module_of through }))
+
+let named_argument ({ instance_id; argument } : Declared_argument.t) =
+  {
+    module_id = Instance_id.module_id instance_id;
+    path =
+      List.map
+        (Symbol.Application.segment_text ~file_name:Symbol.Named_file.name)
+        argument.inside;
+  }
+
+let add_argument argument seen =
+  Arguments_followed.add seen argument
+  |> or_defined_as_itself named_argument argument
 
 let rec argument_from t ~seen (written : Symbol.Application.argument) =
   match written.identity with
@@ -250,10 +287,11 @@ let rec argument_from t ~seen (written : Symbol.Application.argument) =
       let module_id = Instance_id.module_id instance in
       match Instance_id.Map.find_opt instance t.known.argument_of with
       | None -> written
-      | Some (Some _) when Instance_id.Set.mem instance seen ->
-          raise (Failed (Argument_defined_as_itself written))
       | Some (Some real) ->
-          argument_from t ~seen:(Instance_id.Set.add instance seen) real
+          let followed : Declared_argument.t =
+            { instance_id = instance; argument = written }
+          in
+          argument_from t ~seen:(add_argument followed seen) real
       | Some None when Ids.mem module_id t.asked ->
           failwith "a declared module that its implementation does not define"
       | Some None ->
@@ -261,7 +299,8 @@ let rec argument_from t ~seen (written : Symbol.Application.argument) =
           argument_from t ~seen written)
 
 let with_real_arguments_of t =
-  Symbol.Application.map_arguments (argument_from t ~seen:Instance_id.Set.empty)
+  Symbol.Application.map_arguments
+    (argument_from t ~seen:Arguments_followed.none)
 
 (* What the applications are made of here. The parameter of a definition in a
    `.clm` is known as that of the `.clmi`:
@@ -295,7 +334,7 @@ let language t : (ty, Realized.application) Nested_applications.language =
     substitute =
       (fun { abstract; body } ->
         Core_map.ty { abstract; body; global = Fun.id });
-    real_argument = argument_from t ~seen:Instance_id.Set.empty;
+    real_argument = argument_from t ~seen:Arguments_followed.none;
     other_names =
       {
         type_of = next_type t;
@@ -573,19 +612,29 @@ let name ({ instance_id; names; _ } as made) symbol =
 
      a::s   ---->   b::t   ---->   a::s *)
 let add_symbol symbol seen =
-  if Symbol.Set.mem symbol seen then
-    raise (defined_as_itself (Symbol.module_id symbol) (Symbol.owner symbol))
-  else Symbol.Set.add symbol seen
+  Globals_followed.add seen symbol
+  |> or_defined_as_itself
+       (fun symbol ->
+         {
+           module_id = Symbol.module_id symbol;
+           path = Symbol.Owner.path (Symbol.owner symbol);
+         })
+       symbol
 
 let add_type followed symbol =
-  match Followed.add followed symbol with
+  match Types_followed.add followed symbol with
   | Ok followed -> followed
   | Error through -> raise (Failed (Type_defined_as_itself { symbol; through }))
 
 let add_body id seen =
-  if Body_id.Set.mem id seen then
-    raise (defined_as_itself (Body_id.module_id id) (Body_id.owner id))
-  else Body_id.Set.add id seen
+  Bodies_followed.add seen id
+  |> or_defined_as_itself
+       (fun id ->
+         {
+           module_id = Body_id.module_id id;
+           path = Symbol.Owner.path (Body_id.owner id);
+         })
+       id
 
 let is_at_top t instance_id =
   Option.is_none (application_of_module t instance_id).applied_by
@@ -606,13 +655,13 @@ and real_global_from t ~seen : Realized.real_global -> global = function
   | Clam_symbol symbol -> global_from t ~seen symbol
   | C_global { global; header } -> { global; header }
 
-let global t = global_from t ~seen:Symbol.Set.empty
+let global t = global_from t ~seen:Globals_followed.none
 
 let global_in_module t made symbol =
   match in_made_module t made symbol with
   | Defined { by; symbol } ->
       { global = Native (name by symbol); header = None }
-  | Is global -> real_global_from t ~seen:Symbol.Set.empty global
+  | Is global -> real_global_from t ~seen:Globals_followed.none global
 
 let rec body_from t ~seen id =
   match Body_id.unapply id with
@@ -665,7 +714,7 @@ let rec mapper_from t ~seen : Core_map.mapper =
   in
   {
     abstract;
-    body = body_from t ~seen:Body_id.Set.empty;
+    body = body_from t ~seen:Bodies_followed.none;
     global = mapped_global (global t);
   }
 
@@ -687,15 +736,15 @@ and type_in_application t ~seen application_id symbol =
 and types_in_application t ~seen application_id : Core_map.mapper =
   {
     abstract = type_in_application t ~seen application_id;
-    body = body_in_application t ~seen:Body_id.Set.empty application_id;
+    body = body_in_application t ~seen:Bodies_followed.none application_id;
     global = Fun.id;
   }
 
-let mapper t = mapper_from t ~seen:Followed.none
+let mapper t = mapper_from t ~seen:Types_followed.none
 
 let mapper_of_application t application_id ~global =
   {
-    (types_in_application t ~seen:Followed.none application_id) with
+    (types_in_application t ~seen:Types_followed.none application_id) with
     global = mapped_global global;
   }
 
@@ -707,7 +756,7 @@ let adt t id =
   match Body_id.unapply id with
   | None -> members id (mapper t)
   | Some (application_id, written) ->
-      types_in_application t ~seen:Followed.none application_id
+      types_in_application t ~seen:Types_followed.none application_id
       |> members written
       |> Option.map (fun (adt : adt) -> { adt with id })
 

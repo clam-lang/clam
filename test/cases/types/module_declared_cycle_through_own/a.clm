@@ -1,0 +1,5 @@
+module b = #include "b";
+
+module own : sig::S = b::t;
+module other = own;
+module s = own;

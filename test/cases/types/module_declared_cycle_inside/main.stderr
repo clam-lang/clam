@@ -1,0 +1,4 @@
+error: module `s::inner` is defined as itself
+    ┌─ a.clm:7:12
+  7 │  module s = outer;
+    │             ^^^^^ leads back to the module being defined

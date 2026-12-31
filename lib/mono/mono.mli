@@ -110,18 +110,23 @@
 module Realized = Realized
 module Instance = Instance
 
+type named_module = Lookup.named_module = {
+  module_id : Symbol.Module_id.t;
+  path : string list;
+}
+(** A module with a module type, by its path in its file: `a::s`, or
+    `a::s::inner`. *)
+
 type error = Lookup.error =
-  | Defined_as_itself of Symbol.Module_id.t * string list
-      (** The module at this path in the file is made from itself, as `a::s` is
-          when it is `b::t` and `b::t` is `a::s`. *)
+  | Defined_as_itself of { module_ : named_module; through : named_module list }
+      (** [module_] is made from itself, as `a::s` is when it is `b::t` and
+          `b::t` is `a::s`. [through] has the modules that lead from it back to
+          it, in order: `b::t`. *)
   | Type_defined_as_itself of { symbol : Symbol.t; through : Symbol.t list }
       (** This type of a module is made from itself, as `a::s::Q` is when it is
           a `b::t::Q*` and `b::t::Q` is `a::s::Q`. [through] has the types that
           lead from it back to it, in order: `b::t::Q`. It can be that the
           module is made from itself too. *)
-  | Argument_defined_as_itself of Symbol.Application.argument
-      (** So is this module, which a functor is applied to. If it has any types,
-          functions or variables, it is one of the two above. *)
   | Not_available of Symbol.Module_id.t
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)

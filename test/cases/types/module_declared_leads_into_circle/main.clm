@@ -1,0 +1,3 @@
+module a = #include "a";
+
+module s = a::s;
