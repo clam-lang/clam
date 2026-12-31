@@ -1,0 +1,4 @@
+type Size = enum { SMALL = 1, LARGE = SMALL * N };
+constexpr int N = 4;
+
+int[(int)LARGE * 2] table = {}; // an `int[8]` in the C

@@ -171,7 +171,7 @@ let%expect_test "arrays and slices" =
      3] m = {}; int[a[0]] n = {};";
   [%expect
     {|
-    error 307..308: a name in the length of an array is not implemented yet
+    error 307..308: attempt to use a non-constant value in the length of an array
     a#0 = {1, 2, 3}
     b#1 = {{1, 2}, {}}
     c#2 = {}

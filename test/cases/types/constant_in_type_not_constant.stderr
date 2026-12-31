@@ -1,0 +1,48 @@
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constant_in_type_not_constant.clm:8:5
+  8 │  int[count] variable = {};
+    │      ^^^^^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constant_in_type_not_constant.clm:9:5
+  9 │  int[fixed] constant_variable = {}; // as in C, a `const` variable is no constant
+    │      ^^^^^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constant_in_type_not_constant.clm:10:5
+ 10 │  int[f] function = {};
+    │      ^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constant_in_type_not_constant.clm:11:5
+ 11 │  int[f()] call = {};
+    │      ^ non-constant value
+error: mismatched types
+    ┌─ constant_in_type_not_constant.clm:12:5
+ 12 │  int[RED] enumerator = {}; // an enum is not an integer
+    │      ^^^ expected an integer, found `Colour`
+error: a type name in the value of a constant is not implemented yet
+    ┌─ constant_in_type_not_constant.clm:13:6
+ 13 │  int[(Colour)1] cast = {};
+    │       ^^^^^^ 
+error: an enumerator of a struct or of the type of a variable, used before it is read, is not implemented yet
+    ┌─ constant_in_type_not_constant.clm:14:10
+ 14 │  int[(int)HELD] in_struct = {}; // the members of `Holder` are read at the end
+    │           ^^^^ 
+error: an enumerator of a struct or of the type of a variable, used before it is read, is not implemented yet
+    ┌─ constant_in_type_not_constant.clm:15:10
+ 15 │  int[(int)V1] before_variable = {};
+    │           ^^ 
+error: attempt to use a non-constant value in the width of a bit-field
+    ┌─ constant_in_type_not_constant.clm:17:35
+ 17 │  type Widths = struct { int bits : count; };
+    │                                    ^^^^^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constant_in_type_not_constant.clm:20:9
+ 20 │      int[n] parameter;
+    │          ^ non-constant value
+error: attempt to use a non-constant value in the index of a designator
+    ┌─ constant_in_type_not_constant.clm:21:28
+ 21 │      int[*] designated = { [n] = 1 };
+    │                             ^ non-constant value
+error: cannot find `L2` in this scope
+    ┌─ constant_in_type_not_constant.clm:22:30
+ 22 │      type Local = enum { L1 = L2, L2 }; // in a function, `L2` is not in scope yet
+    │                               ^^ not found in this scope

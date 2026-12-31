@@ -59,7 +59,8 @@
 
     The `width` in `size.width` and the `.circle` in `case .circle(r):` can be
     found only when the type of `size` is known, so `Check` looks them up. The
-    types that are written at the top level are looked up by `Interface`. *)
+    types that are written at the top level are looked up by `Interface`, and so
+    are the constants in them, through {!in_initializer}. *)
 
 type t
 (** What the names in the functions and initializers of a file stand for. *)
@@ -76,15 +77,11 @@ val in_functors : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
 (** [in_functors m file] is what {!run} gives, but only for the bodies of the
     functors in [file]. *)
 
-val in_expression : Symbol.t list -> Ast.expr -> t * Source.Diagnostic.t list
-(** [in_expression symbols e] looks up the names in [e], an expression that is
-    in no function, as the `ZERO + 1` of an enumerator. Only [symbols] can be
-    found, and the names of the prelude. *)
-
 val in_initializer : Modules.t -> Ast.expr -> t * Source.Diagnostic.t list
 (** [in_initializer m e] looks up the names in [e], an expression at the top
     level of the module [m], as the [LIMIT / 2] of
-    [constexpr int HALF = LIMIT / 2;]. It finds what {!run} would find there. *)
+    [constexpr int HALF = LIMIT / 2;], or the length of an array in a type
+    there. It finds what {!run} would find there. *)
 
 val definition : Token.t -> t -> Symbol.t option
 (** [definition token t] is the symbol of the variable, parameter, type or

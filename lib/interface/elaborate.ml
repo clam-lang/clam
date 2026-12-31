@@ -4,15 +4,20 @@ module Diagnostics = Source.Diagnostics
 module Body_id = Symbol.Body_id
 
 type use = Length | Index | Enumerator | Width
-type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
+
+type declared =
+  | Being_read of {
+      token : Token.t;
+      value : unit -> Integer.typed_value option;
+    }
+  | Read of { token : Token.t; enum : Ty.enum; value : Z.t }
 
 type evaluated = {
   found : Integer.typed_value option;
   diagnostics : Diagnostic.t list;
 }
 
-type constant =
-  use -> names:Integer.typed_value String.Map.t -> expr -> evaluated
+type constant = use -> expr -> evaluated
 
 type body_kind =
   | Struct_body
@@ -99,8 +104,8 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
 let owner t = t.owner
 let owned_by t owner = { t with owner }
 
-let inside t owner ~name ~tag ~declare =
-  { (owned_by t owner) with name; tag; declare }
+let inside t owner ~constant ~name ~tag ~declare =
+  { (owned_by t owner) with constant; name; tag; declare }
 
 let structs t = t.store.structs
 let enums t = t.store.enums
@@ -112,8 +117,8 @@ let report t = Diagnostics.report t.diagnostics
 let report_all t = Diagnostics.report_all t.diagnostics
 let report_at t = Diagnostics.report_at t.diagnostics
 
-let evaluate t use ~names e =
-  let { found; diagnostics } : evaluated = t.constant use ~names e in
+let evaluate t use e =
+  let { found; diagnostics } : evaluated = t.constant use e in
   report_all t diagnostics;
   found
 
@@ -139,6 +144,10 @@ let without_enum t node =
         "an `enum` body in the type of a parameter, a result, or an operand is"
 
 (* Diagnostics *)
+
+let cycle_in_constant name span =
+  Diagnostic.error span ~label:"its value needs itself"
+    (Format.asprintf "cycle detected when evaluating `%s`" name)
 
 let member_twice name span ~earlier =
   Diagnostic.redeclared ~what:"member" name span ~earlier
@@ -390,47 +399,98 @@ let constant_after ({ ty; value } : Integer.typed_value) : Integer.typed_value =
   let value = Z.succ value in
   { ty = Integer.for_next_enumerator ty value; value }
 
-let constant_of_enumerator t ~names ~next node =
-  match Enumerator.value node with
-  | None -> next
-  | Some e ->
-      evaluate t Enumerator ~names e
-      |> Option.fold ~none:next ~some:as_int_if_it_fits
+(* How far the value of one enumerator of the body being read is. *)
+type enumerator_progress =
+  | Not_reached
+  | Evaluating
+  | Valued of Integer.typed_value
 
 (* As in C, each has a value one more than the one before, unless it is given
-   one, which can have the names before it. In [enum { A, B = A + 5, C }]:
+   one. As any name at module level, an enumerator can be used above where it is
+   declared, so the values are found on demand, as types are. In
+   [enum { A, B = C + 5, C }]:
 
-     enumerator    names it can use    value    the next one is
-     A                                 0        1
-     B = A + 5     A                   5        6
-     C             A, B                6
+     asked for    needs    value    then
+     A                     0
+     B            C        C + 5    C is asked for while B is [Evaluating]
+     C            B        B + 1    B is [Evaluating]: a cycle
 
-   Until the body ends they have the integer types that C23 gives them, and not
-   yet the type of the enum. *)
-let enumerators t ~fixed node =
+   [enumerator_values t ~fixed nodes] is a function that gives the value of the
+   enumerator at an index of [nodes], and evaluates it if it is [Not_reached].
+   It is [None] for one that is [Evaluating], which it reports. Until the body
+   ends the values have the integer types that C23 gives them, and not yet the
+   type of the enum. *)
+let enumerator_values t ~fixed nodes =
   let in_fixed constant =
     match fixed with
     | Some ty -> { constant with Integer.ty }
     | None -> constant
   in
-  let add (found, names, next) node =
-    report_all t (Annotation.attributes (Enumerator.attributes node));
-    let known = constant_of_enumerator t ~names ~next node |> in_fixed in
-    let named (token : Token.t) =
-      Token.name token |> Option.map (fun name -> { token; name; known })
-    in
-    let next = constant_after known in
-    match Option.bind (Enumerator.name node) named with
-    | Some ({ name; _ } as enumerator) ->
-        (enumerator :: found, String.Map.add name known names, next)
-    | None -> (found, names, next)
+  let progress = Array.make (Array.length nodes) Not_reached in
+  let first = in_fixed { ty = Integer.int; value = Z.zero } in
+  let report_cycle k =
+    match Enumerator.name nodes.(k) with
+    | Some ({ span; _ } as token) ->
+        Token.name token
+        |> Option.iter (fun name -> report t (cycle_in_constant name span))
+    | None -> ()
   in
-  let first = in_fixed { Integer.ty = Integer.int; value = Z.zero } in
-  let found, _, _ =
-    Ty_enum.enumerators node
-    |> List.fold ~init:([], String.Map.empty, first) add
+  (* One whose value was reported goes on from what is known, so that a cycle
+     is not reported again through the one before it. *)
+  let after_known k =
+    match if k = 0 then Not_reached else progress.(k - 1) with
+    | Valued known -> constant_after known
+    | Not_reached | Evaluating -> first
   in
-  List.rev found
+  let rec value k =
+    match progress.(k) with
+    | Valued known -> Some known
+    | Evaluating ->
+        report_cycle k;
+        None
+    | Not_reached ->
+        progress.(k) <- Evaluating;
+        let known = in_fixed (evaluated k) in
+        progress.(k) <- Valued known;
+        Some known
+  and evaluated k =
+    match Enumerator.value nodes.(k) with
+    | None when k = 0 -> first
+    | None -> Option.fold ~none:first ~some:constant_after (value (k - 1))
+    | Some e -> (
+        match evaluate t Enumerator e with
+        | Some found -> as_int_if_it_fits found
+        | None -> after_known k)
+  in
+  value
+
+(* Each is handed to [declare] before any value is evaluated, so that a name of
+   the body can be found from the value of another. *)
+let enumerators t ~fixed node =
+  let nodes = Array.of_list (Ty_enum.enumerators node) in
+  let value = enumerator_values t ~fixed nodes in
+  let named k (token : Token.t) =
+    Token.name token |> Option.map (fun name -> (k, token, name))
+  in
+  let names =
+    nodes |> Array.to_list
+    |> List.mapi (fun k node -> Option.bind (Enumerator.name node) (named k))
+    |> List.filter_map Fun.id
+  in
+  Array.iter
+    (fun node ->
+      report_all t (Annotation.attributes (Enumerator.attributes node)))
+    nodes;
+  List.iter
+    (fun (k, token, _) ->
+      t.declare (Being_read { token; value = (fun () -> value k) }))
+    names;
+  Array.iteri (fun k _ -> ignore (value k)) nodes;
+  names
+  |> List.map (fun (k, token, name) ->
+      match value k with
+      | Some known -> { token; name; known }
+      | None -> failwith "an enumerator with no value after its body")
 
 let check_fits t underlying { token; name; known = { value; _ } } =
   if not (Integer.fits underlying value) then
@@ -450,7 +510,7 @@ let define_enum t (enum : Ty.enum) found =
   t.store.enums <- Body_id.Map.add enum.id (List.map named found) t.store.enums;
   found
   |> List.iter (fun { token; known; _ } ->
-      t.declare { token; enum; value = known.value })
+      t.declare (Read { token; enum; value = known.value }))
 
 (* As in C compilers, an enum with no fixed type and no negative value is laid
    out as unsigned, so that no bit is lost to a sign. For [enum { A, B, C, D }]
@@ -608,7 +668,7 @@ let array_of t ~at length (element : Ty.slot) =
     slot
 
 let written_array t e element =
-  match evaluate t Length ~names:String.Map.empty e with
+  match evaluate t Length e with
   | Some { value = length; _ } -> array_of t ~at:(expr_span e) length element
   | None -> Ty.mutable_ Error
 
@@ -722,7 +782,7 @@ let count t braced =
           "counting elements after a nested designator is";
         None
     | Some (Designate_index e) :: _ ->
-        evaluate t Index ~names:String.Map.empty e
+        evaluate t Index e
         |> Option.map (fun ({ value; _ } : Integer.typed_value) ->
             Z.max Z.zero value)
     | (Some (Designate_member _) | None) :: _ | [] ->
@@ -832,7 +892,7 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
   | None when Ty.is_error slot.ty -> None
   | None -> rejected (not_for_bits slot.ty)
   | Some laid_out_as ->
-      evaluate t Width ~names:String.Map.empty width
+      evaluate t Width width
       |> Option.and_then (fun ({ value; _ } : Integer.typed_value) ->
           of_width laid_out_as value)
 

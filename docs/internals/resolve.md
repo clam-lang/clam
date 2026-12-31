@@ -96,14 +96,24 @@ error: expected a type
 | `int x = e;` | before `e`, as in C23 |
 | `auto x = e;` | after `e`, as the type of `x` is inferred from it |
 | `type T = U;` | before `U`, so that `T` can have a pointer to itself |
-| an enumerator | in the scope of the declaration that its type is written in: after the name that a `type` gives, and before the variables of the declaration |
+| an enumerator | the end of its own declaration in the body, as in C23, and then in the scope of the declaration that its type is written in: after the name that a `type` gives, and before the variables of the declaration |
 
-The last row makes this work, where `Small` is declared by the type of the variable that it initializes:
+The last row makes this work, where `Small` is declared by the type of the variable that it initializes, and `Big` is used in the length of an array:
 
 ```c
 int f() {
-    enum { Small, Big } size = Small;
-    return size == Big ? 1 : 0;
+    enum { Small, Big = Small + 2 } size = Small; // `Small` in `Small + 2` is the one before it
+    int[(int)Big] counts = { 1, 2 };              // `Big` is 2
+    return size == Big ? counts[0] : counts[1];
+}
+```
+
+So the names in the length of an array, the width of a bit-field and the value of an enumerator are looked up here too, where they are written. `Check` asks for them when it evaluates the constant ([check.md](check.md), "A constant in a type is evaluated by `Check`"). An enumerator below in the same body is not in scope yet, which is C's rule and differs from the top level:
+
+```c
+int g() {
+    type Order = enum { First = Second, Second }; // error: cannot find `Second` in this scope
+    return 0;
 }
 ```
 
@@ -141,7 +151,7 @@ error: cannot use `x` from another case of the `switch`
 
 | Name | Found by | Why |
 |---|---|---|
-| the types in declarations at the top level | `Interface` | it reads those declarations |
+| the types in declarations at the top level, with the names in their lengths | `Interface` | it reads those declarations, and asks `Resolve.in_initializer` for the names in a constant |
 | `width` in `size.width`, and methods | `Check` | the type of `size` has to be known |
 | `.circle` in `case .circle(r):` | `Check` | it is a case of the type of the operand. The `r` is declared here, in the body of the clause |
 | `outer` in `break outer;` | `Check` | a label is not an ordinary name |

@@ -301,26 +301,95 @@ As in C, a copy of a `restrict` pointer is not `restrict`. `Ty.drop_outer_restri
 
 `Ty.enum` has the underlying type of the enum. The enumerators are in a map beside that of the structs.
 
-As in C, an enumerator is also a name in the scope that the enum is written in. `Elaborate` gives each to the `declare` of that scope. `Interface` and `Check` keep it as a constant (`Interface.Enumerator`), under the symbols that `Modules` and `Resolve` gave the names.
+As in C, an enumerator is also a name in the scope that the enum is written in. `Elaborate` gives each to the `declare` of that scope twice: as `Being_read` when the body begins to be read, with a way to evaluate its value, and as `Read` when the enum is known. `Interface` and `Check` keep it, under the symbols that `Modules` and `Resolve` gave the names: an integer until the body ends, and then a constant of the enum (`Interface.Enumerator`).
 
 ### A constant in a type is evaluated by `Check`
 
-The length of an array and the value of an enumerator are expressions, and evaluating those is the work of `Check.constant`. `Check` depends on `Interface`, so `Interface.read` is given that function as an argument.
-
-- It gives the value apart from what there is to report, as an expression with a warning still has a value.
-- The only names that such an expression can have in it are the enumerators before it in the same body. It is given these, with the types that C23 has for them until the body ends. A `constexpr` constant cannot be named there yet.
+The length of an array, the value of an enumerator, the width of a bit-field and an index in the initializer of a `T[*]` are expressions. Evaluating those is the work of `Check.constant`. `Check` depends on `Interface`, so `Interface.read` is given that function as an argument, and `Elaborate` calls it.
 
 ```c
-type Size = enum { Small = 1, Large = Small * 4 };
-int[Large] xs = {};
+module stdio = #include "<stdio.h>";
+
+type Buffer = char[N * 2]; // `N` is below
+constexpr int N = 4;
+type Size = enum { SMALL = 1, LARGE = SMALL * N };
+
+int[(int)LARGE] table = {};     // an `int[4]`
+char[stdio::BUFSIZ] line = {};  // a `char[8192]` on this machine
+```
+
+For `SMALL * N`, the steps are these:
+
+1. `Resolve.in_initializer` finds a symbol for each path in the scope where the type is written, as for any initializer there.
+2. `Interface` says what each path stands for (`Interface.names_in_constant`). `SMALL` is an enumerator of the body that is being read, an `int` of 1. `N` is a `constexpr` constant that has not been evaluated, so it is evaluated now, to an `int` of 4.
+3. The expression is checked as any other, in a module that has only those two constants, and `Constant.eval` gives 4.
+
+The value comes apart from what there is to report, as an expression with a warning still has a value. Only a constant has a value, so a name of a function or a variable is an error at the name, and a name of a type, as in a cast, is not implemented:
+
+```c
+type Size = enum { SMALL = 1, LARGE = SMALL * 4 };
+
+int count = 4;
+int[LARGE] table = {};
+int[count] counts = {};
 ```
 
 ```
-error: a name in the length of an array is not implemented yet
-    ┌─ main.clm:2:5
-  2 │  int[Large] xs = {};
-    │      ^^^^^ 
+error: mismatched types
+    ┌─ main.clm:4:5
+  4 │  int[LARGE] table = {};
+    │      ^^^^^ expected an integer, found `Size`
+error: attempt to use a non-constant value in the length of an array
+    ┌─ main.clm:5:5
+  5 │  int[count] counts = {};
+    │      ^^^^^ non-constant value
 ```
+
+`LARGE` is an error, and `(int)LARGE` is not, as an enumerator has the type of its enum once the body ends, and an enum is not an integer (`SPEC.md`, section 2). Inside the body it is an integer, as in C23.
+
+A constant in a type in a function goes the same way. Its names were found by `Resolve.run` with the others of the function, and `State` says what each is: a local enumerator, or something of the module. A parameter or a local variable is not a constant.
+
+### What a constant names is found on demand
+
+A type can be read before a declaration that it needs, as the order of declarations does not matter at the top level. So `Interface` finds the value of a name when a constant asks for it (`constant_named` in `interface.ml`):
+
+| The name is | It is found |
+|---|---|
+| a `constexpr` constant of the file | by evaluating it, if it is still `Waiting` ([below](#a-constexpr-constant-is-evaluated-when-the-interface-is-read)) |
+| an enumerator of a body that is being read | by evaluating its value in that body, if it has none yet |
+| an enumerator of a `type` of the file | by reading that type, which reads the body |
+| a constant of a module that has a module type, as `s::SIZE` for `s : Sized` | as the constant of the module type |
+| a constant of another module, or a macro of a C header | in what that module gave |
+
+The enumerators of one body are evaluated in order, but one that is asked for first is evaluated first. So one can name another below it, as anything at the top level can, and one that needs itself through the others is a cycle:
+
+```c
+type Order = enum { FIRST = SECOND - 1, SECOND = 5 }; // `FIRST` is 4
+type Cycle = enum { ONE = TWO, TWO };                  // `TWO` is `ONE + 1`
+```
+
+```
+error: cycle detected when evaluating `ONE`
+    ┌─ main.clm:2:21
+  2 │  type Cycle = enum { ONE = TWO, TWO };                  // `TWO` is `ONE + 1`
+    │                      ^^^ its value needs itself
+```
+
+A type that is read while it is being read is a cycle too. Here `Kind` needs `Lengths` for its underlying type, and `Lengths` needs `A`:
+
+```c
+type Kind = enum : Lengths { A = 1 };
+type Lengths = int[(int)A];
+```
+
+```
+error: cycle detected when evaluating `A`
+    ┌─ main.clm:2:25
+  2 │  type Lengths = int[(int)A];
+    │                          ^ needs the enum that declares it
+```
+
+The members of a struct are read only at the end ([above](#the-members-of-a-struct-wait-until-every-name-is-known)), and the type of a variable where the variable is declared. So an enumerator in a struct, or in the type of a variable, cannot be named in a type before then. That is not implemented: it would need one body to be read on demand, with a mark of its own for a cycle, which `sizeof` will need as well.
 
 ### A `constexpr` constant is evaluated when the interface is read
 
@@ -357,7 +426,7 @@ error: cycle detected when evaluating `A`
     │                ^ its value needs itself
 ```
 
-The evaluation is `Check.eval_const`, which `Interface.read` is given, as it is given `Check.constant`. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value.
+The evaluation is `Check.eval_const`, which `Interface.read` is given, as it is given `Check.constant`, and which works as that does. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value. The type of the declaration is read when its first constant is evaluated, as it could name a constant too.
 
 A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array, a pointer or an enum, and `constexpr auto` are not implemented. An enum waits because its constant would be an `Enumerator`, which `Matching` compares with its enum and not by its value.
 
@@ -1301,7 +1370,7 @@ int first(int n) {
 
 This becomes a `Slice_literal`. It is checked as an array with no limit, whose length is then the largest index and one. Here that is 3.
 
-The length of a `T[*]` is found in the same way, but earlier, when the type is read (`count` in `elaborate.ml`). So a designator there can have no names in it, as in the length of an array. Counting has no types of members, so a value with no designator after a nested one, such as `[0].x = 1`, is not counted. That is reported as not implemented.
+The length of a `T[*]` is found in the same way, but earlier, when the type is read (`count` in `elaborate.ml`). So a designator there is a constant in a type, and can name only constants, as the length of an array can. Counting has no types of members, so a value with no designator after a nested one, such as `[0].x = 1`, is not counted. That is reported as not implemented.
 
 ### Braces take their type from what is around them
 
@@ -1554,7 +1623,7 @@ For `Interface`:
 2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
 3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
-5. `lib/interface/constant_progress.mli` and `value_for_constant` in `interface.ml`: the `constexpr` constants, evaluated on demand by `Check.eval_const`.
+5. `constant_named` in `lib/interface/interface.ml`: what a name in a constant is, found on demand. Then `lib/interface/constant_progress.mli` for the `constexpr` constants, and `enumerators` in `elaborate.ml` for the values of one body.
 6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
 7. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
 

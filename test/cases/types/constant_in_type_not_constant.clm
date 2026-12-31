@@ -1,0 +1,23 @@
+type Colour = enum { RED, GREEN };
+type Holder = struct { enum { HELD = 2 } kind; };
+
+int count = 2;
+const int fixed = 2;
+int f() { return 1; }
+
+int[count] variable = {};
+int[fixed] constant_variable = {}; // as in C, a `const` variable is no constant
+int[f] function = {};
+int[f()] call = {};
+int[RED] enumerator = {}; // an enum is not an integer
+int[(Colour)1] cast = {};
+int[(int)HELD] in_struct = {}; // the members of `Holder` are read at the end
+int[(int)V1] before_variable = {};
+enum { V1 = 3 } v = V1;
+type Widths = struct { int bits : count; };
+
+void g(int n) {
+    int[n] parameter;
+    int[*] designated = { [n] = 1 };
+    type Local = enum { L1 = L2, L2 }; // in a function, `L2` is not in scope yet
+}

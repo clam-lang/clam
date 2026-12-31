@@ -46,34 +46,45 @@
     - {!Literal} and {!Text} read numbers and strings.
     - {!State} is what they share, and {!Errors} has all the messages. *)
 
-val constant : Target.t -> Interface.Elaborate.constant
-(** [constant target use ~names e] is the value of [e], a constant expression in
-    a type. [use] says what it is for: the length of an array, the value of an
+val constant : Target.t -> Interface.constant_in_type
+(** [constant target scope ~named use e] is the value of [e], a constant
+    expression in a type that is written at module level, where [scope] has the
+    names. [use] says what it is for: the length of an array, the value of an
     enumerator, the width of a bit-field or the index of a designator.
 
-    {v type Size = enum { Small = 1, Large = Small * 4 }; v}
+    {v
+    constexpr int N = 4;
+    type Size = enum { Small = 1, Large = Small * N };
+    v}
 
-    Here it is called twice: for `1` with no [names], and for `Small * 4` with
-    `Small` as an `int` of 1, which gives 4.
+    For `Small * N`, [named] gives `Small` as an `int` of 1, as its body is
+    being read, and `N` as an `int` of 4, which gives 4. [e] is checked in a
+    module that has only those values. It reads no other names, which is why the
+    types of a module's interface can be known before its bodies are resolved.
 
-    It reads no names but [names]. That is why the types of a module's interface
-    can be known before its bodies are resolved. Any other name in [e] is
-    reported as not implemented. *)
+    A name of a function or a variable is reported, as it has no value, and a
+    name of a type is not implemented:
+
+    {v
+    int length = 3;
+    int[length] xs;
+
+    error: attempt to use a non-constant value in the length of an array
+    v} *)
 
 val eval_const : Target.t -> Interface.eval_const
-(** [eval_const target scope ~value_of ~declared e] is the value of the
-    initializer [e] of a `constexpr` constant, as [Interface.eval_const] says.
-    [e] is checked as the initializer of a module's variable is, in a module
-    that has only the values of the names in it:
+(** [eval_const target scope ~named ~declared e] is the value of the initializer
+    [e] of a `constexpr` constant, as [Interface.eval_const] says. [e] is
+    checked as the initializer of a module's variable is, in a module that has
+    only the values of the names in it, as for {!constant}:
 
     {v
     module limits = #include "limits";      limits::LIMIT is 64
     constexpr int HALF = limits::LIMIT / 2;  HALF is an int of 32
     v}
 
-    A name that is not a value, such as a type in a cast, is reported as not
-    implemented, and so is a constant of another type than an integer type that
-    is not an enum, a floating type, `bool` and `nullptr_t`. *)
+    A constant of another type than an integer type that is not an enum, a
+    floating type, `bool` and `nullptr_t` is reported as not implemented. *)
 
 val run :
   Target.t ->

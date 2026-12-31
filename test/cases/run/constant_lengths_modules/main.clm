@@ -1,0 +1,40 @@
+module stdio = #include "<stdio.h>";
+module limits = #include "limits";
+
+type Grid = limits::Row[limits::ROWS];
+
+module type Sized {
+    constexpr int SIZE = 2;
+    type Pair = int[SIZE];
+}
+
+module sized {
+    constexpr int SIZE = 2;
+    type Pair = int[SIZE];
+}
+
+module checked : Sized = sized;
+
+module twice(s : Sized) {
+    type Four = int[s::SIZE * 2]; // the `SIZE` of `Sized`, which `sized` has too
+    constexpr int EIGHT = s::SIZE * 4;
+}
+
+module four = twice(sized);
+
+int main() {
+    Grid grid = {};
+    int[(int)limits::WRITE] modes = {};
+    checked::Pair pair = {};
+    four::Four quad = {};
+    int[checked::SIZE + four::EIGHT] ten = {};
+    limits::Row[] rows = grid;
+    int[] cells = grid[0];
+    int[] ms = modes;
+    int[] ps = pair;
+    int[] qs = quad;
+    int[] ts = ten;
+    stdio::printf(c"%zu %zu %zu\n", rows.len, cells.len, limits::counted());
+    stdio::printf(c"%zu %zu %zu %zu\n", ms.len, ps.len, qs.len, ts.len);
+    return 0;
+}

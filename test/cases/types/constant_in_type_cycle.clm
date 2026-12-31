@@ -1,0 +1,13 @@
+type Kind = enum : Lengths { A = 1 };
+type Lengths = int[(int)A]; // needs `Kind`, which needs `Lengths`
+
+type E = enum { E1 = (int)F1 };
+type F = enum { F1 = (int)E1 };
+
+constexpr int N = (int)G2;
+type G = enum { G1 = N, G2 };
+
+type H = enum { H1 = H2, H2 }; // `H2` is one more than `H1`
+type Order = enum { FIRST = SECOND, SECOND = THIRD, THIRD = FIRST }; // one error, at `FIRST`
+
+constexpr int[B] P = { 1 }, B = 1;

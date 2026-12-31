@@ -54,6 +54,30 @@ module Types = struct
 
   type value = { kind : kind; linkage : linkage }
 
+  (** What a name in a constant expression stands for, as far as a constant
+      needs to know. *)
+  type name_in_constant =
+    | Has_value of constant
+        (** `LIMIT` after `constexpr int LIMIT = 64;`, an enumerator, or a macro
+            of a C header *)
+    | Not_constant
+        (** a function or a variable, as `n` in `int[n]`, or a macro of a C
+            header that is not a constant *)
+    | Type_name  (** `Colour` in `(Colour)1` *)
+    | Reported  (** what is wrong with it has been reported *)
+
+  type names_in_constant = Ast.path -> name_in_constant
+  (** A function that says what each path in a constant expression stands for.
+      It finds a constant that is not evaluated yet, and evaluates it first, so
+      that a constant can name another below it:
+
+      {v
+      constexpr int HALF = LIMIT / 2;   asks for LIMIT, which is evaluated now
+      constexpr int LIMIT = 64;
+      v}
+
+      A constant that needs itself is reported, and is [Reported]. *)
+
   type evaluated_constant = {
     found : constant option;  (** [None] when what is wrong was reported *)
     diagnostics : Source.Diagnostic.t list;
@@ -61,27 +85,27 @@ module Types = struct
 
   type eval_const =
     Modules.t ->
-    value_of:(Symbol.t -> value option) ->
+    named:names_in_constant ->
     declared:Ty.slot ->
     Ast.expr ->
     evaluated_constant
   (** A function that evaluates the initializer of a `constexpr` constant.
-      [evaluate scope ~value_of ~declared e] is the value of [e], as the type
-      [declared], and what there is to report about it.
-
-      - [scope] has the names that [e] can have in it: those of the module or
-        the module type that declares the constant.
-      - [value_of symbol] is what a name in [e] stands for. For a constant that
-        is not evaluated yet, it evaluates it first, so that one constant can
-        name another below it:
-
-      {v
-      constexpr int HALF = LIMIT / 2;   asks for LIMIT, which is evaluated now
-      constexpr int LIMIT = 64;
-      v}
+      [eval_const scope ~named ~declared e] is the value of [e], as the type
+      [declared], and what there is to report about it. [scope] has the names
+      that [e] can have in it: those of the module or the module type that
+      declares the constant. [named] says what they are.
 
       It is [Check.eval_const], which has to be handed in, as `Check` depends on
       this library. *)
+
+  type constant_in_type =
+    Modules.t -> named:names_in_constant -> Elaborate.constant
+  (** A function that evaluates a constant expression in a type, as the length
+      of an array. [constant scope ~named] is the [Elaborate.constant] for the
+      types that are written where [scope] has the names, as [eval_const] is for
+      an initializer.
+
+      It is [Check.constant], which has to be handed in. *)
 
   type names = {
     type_of : Ty.slot Symbol.Map.t;
@@ -308,6 +332,19 @@ module type S = sig
       only declares. The function has a table that it makes once, so keep it for
       all the names of a file. *)
 
+  val in_constant : value -> name_in_constant
+  (** [in_constant value] is what a name of [value] is in a constant expression:
+      [Has_value] for a constant, and [Not_constant] for a function, a variable
+      or a macro that is not a constant. *)
+
+  val enumerator_being_read :
+    (unit -> Integer.typed_value option) -> name_in_constant
+  (** [enumerator_being_read value] is what an enumerator whose body is being
+      read is in a constant expression, where [value] is what
+      [Elaborate.Being_read] gives for it. Until the body ends it is an integer:
+      `A` in [enum { A = 1, B = A * 2 }]. It is [Reported] if the value needs
+      itself. *)
+
   val evaluating : Ty.slot -> gives -> Ty.signature
   (** [evaluating slot gives] is the type of the function that stands for an
       [Expression]. It has no parameters, and returns the value, or for a
@@ -331,7 +368,7 @@ module type S = sig
     Symbol.Body_id.origin ->
     interface:t option ->
     included:t ->
-    constant:Elaborate.constant ->
+    constant:constant_in_type ->
     eval_const:eval_const ->
     Ast.file ->
     file * Source.Diagnostic.t list
@@ -346,9 +383,19 @@ module type S = sig
       - [included] is what the modules that [file] includes gave. It can have
         more modules in it: the time does not depend much on how many there are,
         but for a [file] with an [interface], which goes through them all.
-      - [constant] is as for [Elaborate.create].
-      - [eval_const] gives the value of each `constexpr` constant that [file]
-        declares. A constant whose value needs itself is reported:
+      - [constant] evaluates the constants in types, and [eval_const] the value
+        of each `constexpr` constant that [file] declares. Both find what a name
+        stands for on demand: a constant is evaluated, and the type whose body
+        declares an enumerator is read, when one is needed. So the order of the
+        declarations does not matter:
+
+      {v
+      int[(int)LARGE] table = {};                 int[4]
+      type Size = enum { SMALL = 1, LARGE = SMALL * N };
+      constexpr int N = 4;
+      v}
+
+      A value that needs itself is reported:
 
       {v
       constexpr int A = B + 1;

@@ -39,3 +39,14 @@ let static { linkage; _ } =
   match linkage with
   | C_header { static; _ } -> static
   | Native | C_symbol -> None
+
+let in_constant { kind; _ } : name_in_constant =
+  match kind with
+  | Constant constant -> Has_value constant
+  | Function _ | Variable _ | Expression _ -> Not_constant
+
+let enumerator_being_read value : name_in_constant =
+  match value () with
+  | Some ({ ty; value } : Integer.typed_value) ->
+      Has_value (Integer_constant { ty; value })
+  | None -> Reported

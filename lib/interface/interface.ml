@@ -7,6 +7,8 @@ module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 
 let static = Value.static
+let in_constant = Value.in_constant
+let enumerator_being_read = Value.enumerator_being_read
 let real_value { realized; _ } = Real_values.create realized |> Real_values.real
 
 let no_names : names =
@@ -228,6 +230,21 @@ type types = {
       (** which names are reported to have another type than the module type
           gives them *)
   values : value Symbol.Map.t ref;  (** of the whole file *)
+  known_values : value Symbol.Map.t;
+      (** of the interface and of the modules that are included *)
+  constants : Constant_progress.t;  (** of the whole file *)
+  eval_const : eval_const;
+  constant_in_type : constant_in_type;
+  mutable being_read : (unit -> Integer.typed_value option) Symbol.Map.t;
+      (** the enumerators of the enums whose bodies are being read, or have been
+      *)
+  mutable enumerator_types : Symbol.t Symbol.Map.t;
+      (** the type that the file defines with the body of each enumerator in it
+      *)
+  mutable instance_constants : (Symbol.t * instance) Symbol.Map.t;
+      (** the constant of the module type that each constant of an instance is
+          made from: `SIZE` of `Sized` for `s::SIZE`, in a functor with `s :
+          Sized` *)
 }
 
 let report_mismatches (types : types) mismatches =
@@ -686,6 +703,203 @@ let declared_symbol module_ (token : Token.t option) =
       | Some (Known entity) -> Some (entity, name)
       | Some (Unknown | Not_implemented _) | None -> None)
 
+(* Constants *)
+
+let constant_value constant = { kind = Constant constant; linkage = Native }
+
+let cycle_through_enum symbol span =
+  Diagnostic.error span ~label:"needs the enum that declares it"
+    (Format.asprintf "cycle detected when evaluating `%s`" (Symbol.name symbol))
+
+let enumerator_not_read span =
+  Diagnostic.not_implemented span
+    "an enumerator of a struct or of the type of a variable, used before it is \
+     read, is"
+
+let being_read types symbol =
+  Symbol.Map.find_opt symbol types.being_read
+  |> Option.map Value.enumerator_being_read
+
+(* What a constant of the file or of the modules that it includes stands for,
+   where [used_at] names it. One that is not known yet is found on demand: a
+   `constexpr` constant is evaluated, and the type with the body of an enumerator
+   is read. Something that is not a constant is [Not_constant], as only a
+   constant can have its value. *)
+let rec constant_named types symbol ~used_at =
+  match Symbol.Map.find_opt symbol !(types.values) with
+  | Some value -> Value.in_constant value
+  | None -> (
+      match
+        ( being_read types symbol,
+          Constant_progress.find types.constants symbol,
+          Symbol.Map.find_opt symbol types.enumerator_types,
+          Symbol.Map.find_opt symbol types.instance_constants )
+      with
+      | Some named, _, _, _ -> named
+      | None, Some progress, _, _ ->
+          evaluated types symbol progress
+          |> Option.fold ~none:Reported ~some:(fun found -> Has_value found)
+      | None, None, Some enum_type, _ ->
+          enumerator_of_type types symbol enum_type ~used_at
+      | None, None, None, Some (base, instance) ->
+          constant_of_instance types base instance ~used_at
+      | None, None, None, None -> (
+          match Symbol.Map.find_opt symbol types.known_values with
+          | Some value -> Value.in_constant value
+          | None ->
+              Diagnostics.report types.diagnostics (enumerator_not_read used_at);
+              Reported))
+
+(* A constant of an instance is the one of its module type, with the bodies of
+   the instance: an enumerator is of the enum that the instance has. *)
+and constant_of_instance types base instance ~used_at =
+  match constant_named types base ~used_at with
+  | Has_value constant ->
+      let cyclic _ =
+        Diagnostics.report types.diagnostics (defined_as_itself used_at);
+        Ty.mutable_ Error
+      in
+      Value.substitute
+        (substitution types ~cyclic instance)
+        (constant_value constant)
+      |> Value.in_constant
+  | (Not_constant | Type_name | Reported) as named -> named
+
+(* An enumerator whose type is read now. If that type is being read, the
+   enumerator is needed for it: in
+
+     type Lengths = int[(int)A];
+     type Kind = enum : Lengths { A };
+
+   [Kind] needs [Lengths] for its underlying type, which needs [A]. *)
+and enumerator_of_type types symbol enum_type ~used_at =
+  let report diagnostic = Diagnostics.report types.diagnostics diagnostic in
+  match progress_of types enum_type with
+  | Some Being_defined ->
+      report (cycle_through_enum symbol used_at);
+      Reported
+  | Some (Waiting _ | Defined _) | None -> (
+      let cyclic _ =
+        report (cycle_through_enum symbol used_at);
+        Ty.mutable_ Error
+      in
+      ignore (type_of types ~cyclic enum_type);
+      match
+        (Symbol.Map.find_opt symbol !(types.values), being_read types symbol)
+      with
+      | Some value, _ -> Value.in_constant value
+      | None, Some named -> named
+      | None, None ->
+          report (enumerator_not_read used_at);
+          Reported)
+
+(* The value of a `constexpr` constant of the file. One that is [Waiting] is
+   evaluated now, and one that is [Being_evaluated] needs itself. See
+   {!Constant_progress}. *)
+and evaluated types symbol : Constant_progress.progress -> constant option =
+  function
+  | Evaluated found -> found
+  | Being_evaluated { name } ->
+      Diagnostics.report types.diagnostics
+        (Elaborate.cycle_in_constant (Symbol.name symbol) name);
+      None
+  | Waiting { scope; declaration; position; initializer_; name } ->
+      Constant_progress.set types.constants symbol (Being_evaluated { name });
+      let found =
+        match Constant_progress.declared_type declaration ~position with
+        | None ->
+            Diagnostics.report types.diagnostics
+              (Elaborate.cycle_in_constant (Symbol.name symbol) name);
+            None
+        | Some declared ->
+            let { found; diagnostics } =
+              types.eval_const scope
+                ~named:(named_in_constant types scope)
+                ~declared initializer_
+            in
+            Diagnostics.report_all types.diagnostics diagnostics;
+            found
+      in
+      Constant_progress.set types.constants symbol (Evaluated found);
+      Option.iter
+        (fun found ->
+          types.values :=
+            Symbol.Map.add symbol (constant_value found) !(types.values))
+        found;
+      found
+
+(* What [path] stands for in a constant expression that is written where
+   [names] are seen. [Modules] and [Resolve] report a path that names nothing. *)
+and named_in_constant types names path : name_in_constant =
+  match (Modules.lookup path names, span path) with
+  | Ok (Some { kind = Constant; symbol; _ }), Some used_at ->
+      constant_named types symbol ~used_at
+  | Ok (Some { kind = Function | Variable; _ }), _ -> Not_constant
+  | Ok (Some { kind = Type; _ }), _ -> Type_name
+  | Ok (Some { kind = Constant; _ }), None | Ok None, _ | Error _, _ -> Reported
+
+let constant_in types names =
+  types.constant_in_type names ~named:(named_in_constant types names)
+
+let evaluate_constants types =
+  Constant_progress.declared types.constants
+  |> List.iter (fun symbol ->
+      Constant_progress.find types.constants symbol
+      |> Option.iter (fun progress -> ignore (evaluated types symbol progress)));
+  Constant_progress.read_types types.constants
+
+(* Each `constexpr` constant waits until it is needed, or until the end, as its
+   initializer can name one below it. So does the type of its declaration.
+   [Modules] has reported one with no value, and one with `auto` and no type. *)
+let wait_for_constants types names elaborate decl =
+  let wait declaration position v =
+    let name = Variable.name v in
+    match (name, declared_symbol names name, Variable.initializer_ v) with
+    | ( Some { span; _ },
+        Some ({ symbol; kind = Constant; _ }, _),
+        Some initializer_ ) ->
+        Constant_progress.wait types.constants symbol
+          { scope = names; declaration; position; initializer_; name = span }
+    | _ -> ()
+  in
+  Var_decl.ty decl
+  |> Option.iter (fun written ->
+      let variables = Var_decl.variables decl in
+      let declaration =
+        Constant_progress.declaration types.constants (fun () ->
+            Elaborate.variables elaborate written variables |> List.map snd)
+      in
+      List.iteri (wait declaration) variables)
+
+(* The type with the body of each enumerator, which is read when the value of
+   the enumerator is needed. One that is declared twice has been reported, and
+   the first counts. *)
+let note_enumerators types names decl =
+  match (declared_symbol names (Type_def.name decl), Type_def.ty decl) with
+  | Some ({ symbol = enum_type; kind = Type; _ }, _), Some written ->
+      Type.enumerators written
+      |> List.iter (fun enumerator ->
+          match declared_symbol names (Enumerator.name enumerator) with
+          | Some ({ symbol; kind = Constant; _ }, _)
+            when not (Symbol.Map.mem symbol types.enumerator_types) ->
+              types.enumerator_types <-
+                Symbol.Map.add symbol enum_type types.enumerator_types
+          | Some _ | None -> ())
+  | Some _, _ | None, _ -> ()
+
+(* What the constants in the declarations of a scope need, before any is asked
+   for. *)
+let prepare_constants types names elaborate decls =
+  decls
+  |> List.iter (function
+    | Decl_var decl when Var_decl.is_constexpr decl ->
+        wait_for_constants types names elaborate decl
+    | Decl_type decl -> note_enumerators types names decl
+    | Decl_var _ | Decl_fn _ | Decl_using _ | Decl_static_assert _
+    | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
+    | Decl_error _ ->
+        ())
+
 let add_definition types within ~name symbol written =
   match written with
   | Some written -> (
@@ -777,7 +991,6 @@ type state = {
   mutable shared : Passed_to_c.t list;
       (** the types written in `extern` declarations *)
   mutable externs : (Symbol.t * Source.Span.t) list;
-  constants : Constant_progress.t;  (** of the whole file *)
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -893,25 +1106,6 @@ let function_ st decl =
   add st (Fn_decl.name decl) Function
     { kind = Function { params; result; is_variadic = false }; linkage }
 
-(* A constant is evaluated once all the names of the file are known, as its
-   initializer can name one below it. [Modules] has reported one with no value,
-   and one with `auto` and no type. *)
-let wait_for_constants st decl =
-  let wait (v, declared) =
-    let name = Variable.name v in
-    match (name, declared_symbol st.module_ name, Variable.initializer_ v) with
-    | ( Some { span; _ },
-        Some ({ symbol; kind = Constant; _ }, _),
-        Some initializer_ ) ->
-        Constant_progress.wait st.constants symbol
-          { scope = st.module_; declared; initializer_; name = span }
-    | _ -> ()
-  in
-  Var_decl.ty decl
-  |> Option.iter (fun written ->
-      Elaborate.variables st.elaborate written (Var_decl.variables decl)
-      |> List.iter wait)
-
 let module_variables st decl =
   let linkage = linkage st ~extern:(Var_decl.is_extern decl) in
   let variables = Var_decl.variables decl in
@@ -931,66 +1125,34 @@ let module_variables st decl =
 let variables st decl =
   report_all st (Annotation.attributes (Var_decl.attributes decl));
   report_all st (Annotation.alignas (Var_decl.alignas decl));
-  if Var_decl.is_constexpr decl then wait_for_constants st decl
-  else module_variables st decl
-
-let cycle_in_constant symbol span =
-  Diagnostic.error span ~label:"its value needs itself"
-    (Format.asprintf "cycle detected when evaluating `%s`" (Symbol.name symbol))
+  if not (Var_decl.is_constexpr decl) then module_variables st decl
 
 let value_of values ~(included : t) symbol =
   match Symbol.Map.find_opt symbol !values with
   | Some value -> Some value
   | None -> Symbol.Map.find_opt symbol included.values
 
-type evaluation = {
-  constants : Constant_progress.t;
-  values : value Symbol.Map.t ref;  (** of the whole file *)
-  included : t;
-  eval_const : eval_const;
-  diagnostics : Diagnostics.t;
-}
-(** What evaluating the constants of a file needs. *)
-
-(* What [symbol] stands for, in the initializer of a constant. A constant of the
-   file that is [Waiting] is evaluated now, and one that is [Being_evaluated]
-   needs itself. See {!Constant_progress}. *)
-let rec value_for_constant ev symbol =
-  let constant found = { kind = Constant found; linkage = Native } in
-  match Constant_progress.find ev.constants symbol with
-  | None -> value_of ev.values ~included:ev.included symbol
-  | Some (Evaluated found) -> Option.map constant found
-  | Some (Being_evaluated { name }) ->
-      Diagnostics.report ev.diagnostics (cycle_in_constant symbol name);
-      None
-  | Some (Waiting { scope; declared; initializer_; name }) ->
-      Constant_progress.set ev.constants symbol (Being_evaluated { name });
-      let { found; diagnostics } =
-        ev.eval_const scope ~value_of:(value_for_constant ev) ~declared
-          initializer_
-      in
-      Diagnostics.report_all ev.diagnostics diagnostics;
-      Constant_progress.set ev.constants symbol (Evaluated found);
-      Option.iter
-        (fun found ->
-          ev.values := Symbol.Map.add symbol (constant found) !(ev.values))
-        found;
-      Option.map constant found
-
-let evaluate_constants ev =
-  Constant_progress.declared ev.constants
-  |> List.iter (fun symbol -> ignore (value_for_constant ev symbol))
-
 (* One that is declared twice has been reported, and the first counts. *)
-let enumerator (types : types) names
-    ({ token; enum; value } : Elaborate.declared) =
-  match declared_symbol names (Some token) with
-  | Some ({ symbol; kind = Constant; _ }, _)
-    when not (Symbol.Map.mem symbol !(types.values)) ->
-      let kind = Constant (Enumerator { enum; value }) in
-      types.values :=
-        Symbol.Map.add symbol { kind; linkage = Native } !(types.values)
-  | _ -> ()
+let enumerator (types : types) names (declared : Elaborate.declared) =
+  let symbol token =
+    match declared_symbol names (Some token) with
+    | Some ({ symbol; kind = Constant; _ }, _) -> Some symbol
+    | Some _ | None -> None
+  in
+  match declared with
+  | Being_read { token; value } ->
+      symbol token
+      |> Option.iter (fun symbol ->
+          if not (Symbol.Map.mem symbol types.being_read) then
+            types.being_read <- Symbol.Map.add symbol value types.being_read)
+  | Read { token; enum; value } ->
+      symbol token
+      |> Option.iter (fun symbol ->
+          if not (Symbol.Map.mem symbol !(types.values)) then
+            types.values :=
+              Symbol.Map.add symbol
+                (constant_value (Enumerator { enum; value }))
+                !(types.values))
 
 (* [Modules] has reported the declarations it does not handle. *)
 let declaration st = function
@@ -1207,8 +1369,9 @@ let given_and_defined base bindings =
 
 (* For the types in a module type or a functor, which see [names]. *)
 let elaborate_inside types names elaborate owner =
-  Elaborate.inside elaborate owner ~name:(named types names)
-    ~tag:(tagged types names) ~declare:(enumerator types names)
+  Elaborate.inside elaborate owner ~constant:(constant_in types names)
+    ~name:(named types names) ~tag:(tagged types names)
+    ~declare:(enumerator types names)
 
 (* The instance of something that is declared inside the base of [instance], whose
    names can be in there. *)
@@ -1650,7 +1813,15 @@ let rec add_instance (types : types) { instance; bindings } =
               let is_same = Symbol.equal symbol instantiated in
               if not (is_same || is_instantiated types instantiated) then
                 set types instantiated (Waiting (definition ~path entity))
-          | Type, None | (Function | Variable | Constant), _ -> ()));
+          | Constant, Some instantiated
+            when not (Symbol.equal symbol instantiated) ->
+              types.instance_constants <-
+                Symbol.Map.add instantiated (symbol, instance)
+                  types.instance_constants
+          | Constant, Some _
+          | (Type | Constant), None
+          | (Function | Variable), _ ->
+              ()));
   module_types_of instance
   |> List.iter (fun instance -> add_instance types { instance; bindings = [] })
 
@@ -2302,6 +2473,8 @@ let application_here ~defined_as
 
      parts                     which declarations see which names
        |
+     prepare_constants         every `constexpr` constant waits, and the type of
+       |                       each enumerator is known
      define_as_real,           every `type` waits, and so does each type of a
      add_definitions,          module that the interface only declares
      add_instance
@@ -2312,6 +2485,8 @@ let application_here ~defined_as
        |                       structs are not read
      declaration               every function and variable has a type
        |
+     evaluate_constants        every `constexpr` constant has a value. One that
+       |                       a type needs has one already
      finish                    the members of the structs that were written
        |
      add_instance_values       the functions and variables of instances
@@ -2337,7 +2512,6 @@ let application_here ~defined_as
 let read target module_ origin ~interface ~included ~constant ~eval_const file =
   let declared = Option.value interface ~default:empty in
   let diagnostics = Diagnostics.create () in
-  let constants = Constant_progress.create () in
   let values = ref Symbol.Map.empty in
   let decls = File.decls file in
   let defined = defined_modules module_ decls in
@@ -2364,11 +2538,19 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
       progress = Symbol.Map.empty;
       mismatched = Given_names.empty;
       values;
+      known_values = known.values;
+      constants = Constant_progress.create ();
+      eval_const;
+      constant_in_type = constant;
+      being_read = Symbol.Map.empty;
+      enumerator_types = Symbol.Map.empty;
+      instance_constants = Symbol.Map.empty;
     }
   in
   let elaborate =
     Elaborate.create target (Modules.id module_) (Top_level origin) ~diagnostics
-      ~structs:known.structs ~enums:known.enums ~constant
+      ~structs:known.structs ~enums:known.enums
+      ~constant:(constant_in types module_)
       ~name:(named types module_) ~tag:(tagged types module_)
       ~declare:(enumerator types module_)
   in
@@ -2431,6 +2613,10 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
             ~real_application:(Defined_modules.application defined_as);
         made_in = elaborate;
       };
+  List.iter
+    (fun { names; elaborate; decls } ->
+      prepare_constants types names elaborate decls)
+    scopes;
   List.iter (define_as_real types) defined;
   List.iter (add_definitions types) scopes;
   List.iter (add_instance types) instantiated;
@@ -2489,14 +2675,13 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
             is_defined_later;
             shared = [];
             externs = [];
-            constants;
           }
         in
         List.iter (declaration st) decls;
         st)
       scopes
   in
-  evaluate_constants { constants; values; included; eval_const; diagnostics };
+  evaluate_constants types;
   Elaborate.finish elaborate;
   let definition = settled types in
   let known () : Matching.known =

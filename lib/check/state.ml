@@ -15,6 +15,7 @@ type t = {
   mutable locals : Ty.slot Symbols.t;
   mutable local_types : local_type Symbols.t;
   mutable constants : Interface.constant Symbols.t;
+  mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
   mutable members : Typed.named_member Typed.Offsets.t;
   flow : Flow.t;
@@ -53,11 +54,17 @@ let named st path =
       | Some Being_defined, _ -> reported Interface.defined_as_itself
       | None, None -> reported Interface.not_a_type)
 
-let declare_enumerator st ({ token; enum; value } : Elaborate.declared) =
-  Resolve.definition token st.resolved
-  |> Option.iter (fun symbol ->
-      let constant = Interface.Enumerator { enum; value } in
-      st.constants <- Symbols.add symbol constant st.constants)
+let declare_enumerator st (declared : Elaborate.declared) =
+  match declared with
+  | Being_read { token; value } ->
+      Resolve.definition token st.resolved
+      |> Option.iter (fun symbol ->
+          st.being_read <- Symbols.add symbol value st.being_read)
+  | Read { token; enum; value } ->
+      Resolve.definition token st.resolved
+      |> Option.iter (fun symbol ->
+          let constant = Interface.Enumerator { enum; value } in
+          st.constants <- Symbols.add symbol constant st.constants)
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
@@ -73,7 +80,8 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         diagnostics;
         elaborate =
           Elaborate.create target module_id In_function ~diagnostics
-            ~structs:interface.structs ~enums:interface.enums ~constant
+            ~structs:interface.structs ~enums:interface.enums
+            ~constant:(fun use e -> constant (Lazy.force st) use e)
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path)
             ~declare:(fun enumerator ->
@@ -81,6 +89,7 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         locals = Symbols.empty;
         local_types = Symbols.empty;
         constants = Symbols.empty;
+        being_read = Symbols.empty;
         next_label = 0;
         members = Typed.Offsets.empty;
         flow = Flow.create ();

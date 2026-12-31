@@ -1,0 +1,24 @@
+error: cycle detected when evaluating `A`
+    ┌─ constant_in_type_cycle.clm:2:25
+  2 │  type Lengths = int[(int)A]; // needs `Kind`, which needs `Lengths`
+    │                          ^ needs the enum that declares it
+error: cycle detected when evaluating `E1`
+    ┌─ constant_in_type_cycle.clm:4:17
+  4 │  type E = enum { E1 = (int)F1 };
+    │                  ^^ its value needs itself
+error: cycle detected when evaluating `G1`
+    ┌─ constant_in_type_cycle.clm:8:17
+  8 │  type G = enum { G1 = N, G2 };
+    │                  ^^ its value needs itself
+error: cycle detected when evaluating `H1`
+    ┌─ constant_in_type_cycle.clm:10:17
+ 10 │  type H = enum { H1 = H2, H2 }; // `H2` is one more than `H1`
+    │                  ^^ its value needs itself
+error: cycle detected when evaluating `FIRST`
+    ┌─ constant_in_type_cycle.clm:11:21
+ 11 │  type Order = enum { FIRST = SECOND, SECOND = THIRD, THIRD = FIRST }; // one error, at `FIRST`
+    │                      ^^^^^ its value needs itself
+error: cycle detected when evaluating `B`
+    ┌─ constant_in_type_cycle.clm:13:29
+ 13 │  constexpr int[B] P = { 1 }, B = 1;
+    │                              ^ its value needs itself

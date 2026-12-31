@@ -1,0 +1,6 @@
+int[ROWS] counts = {};
+
+size_t counted() {
+    int[] all = counts;
+    return all.len;
+}

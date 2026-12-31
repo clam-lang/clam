@@ -18,10 +18,10 @@ error: missing elements in initializer of `int(int)*[2]`
     ┌─ function_pointer_constants.clm:8:21
   8 │  int(int)*[2] both = { f };
     │                      ^^^^^ expected 2 values, found 1
-error: a name in the length of an array is not implemented yet
+error: attempt to use a non-constant value in the length of an array
     ┌─ function_pointer_constants.clm:9:5
   9 │  int[f] sized;
-    │      ^ 
+    │      ^ non-constant value
 error: module-level variable without an initializer
     ┌─ function_pointer_constants.clm:9:8
   9 │  int[f] sized;

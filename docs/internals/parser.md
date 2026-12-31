@@ -1065,7 +1065,7 @@ A view is the node itself, with its kind in its type. `'k Ast.node` is a `Cst.No
 
 The parser accepts what only a later phase can tell:
 
-- **A variable-length array.** `int[n] xs;` parses, as the length of an array is an expression, and whether it is constant is known once names are resolved (`variable_length_array.clm`). For now `Check` rejects a name there as not implemented yet.
+- **A variable-length array.** `int[n] xs;` parses, as the length of an array is an expression, and whether it is constant is known once names are resolved (`variable_length_array.clm`). `Check` accepts a name of a constant there, and reports any other.
 - **A flexible array member.** It has no spelling here. `char data[];` is C's declarator and is reported as not supported yet. `char[] data;` is a member that is a slice.
 
 ## Adding a construct
