@@ -1,0 +1,1 @@
+int main() { return LIMIT; } // `LIMIT` has no value, and is not reported again

@@ -242,15 +242,15 @@ and expr st scope e =
   | Expr_braced e -> braced st scope e
 
 and braced st scope e =
-  let designator d =
-    match Designator.designation d with
-    | Some (Designate_index e) -> expr st scope e
-    | Some (Designate_member _) | None -> ()
-  in
   Expr_braced.items e
   |> List.iter (fun item ->
-      List.iter designator (Init_item.designators item);
+      List.iter (designator st scope) (Init_item.designators item);
       Option.iter (expr st scope) (Init_item.value item))
+
+and designator st scope d =
+  match Designator.designation d with
+  | Some (Designate_index e) -> expr st scope e
+  | Some (Designate_member _) | None -> ()
 
 and macro st scope e m =
   match (Macro.conversion m, Expr_macro.arguments m) with
@@ -476,10 +476,44 @@ let function_ st decl =
     (fun body -> stmts st scope (Block.stmts body))
     (Fn_decl.body decl)
 
+(* A state that resolves as [st] does, but drops what it would report. *)
+let unreported st = { st with diagnostics = Diagnostics.create () }
+
+(* The initializer of a `T[*]`. The index of the first designator of each item
+   is what the length is counted from. *)
+let counted_initializer st = function
+  | Expr_braced braced ->
+      Expr_braced.items braced
+      |> List.iter (fun item ->
+          (match Init_item.designators item with
+          | first :: rest ->
+              designator (unreported st) outside_functions first;
+              List.iter (designator st outside_functions) rest
+          | [] -> ());
+          Option.iter (expr st outside_functions) (Init_item.value item))
+  | e -> expr st outside_functions e
+
+(* [Interface] resolves what it evaluates with [in_initializer], and reports
+   what is wrong in it: the initializer of a constant, and the indices that the
+   length of a `T[*]` is counted from.
+
+     constexpr int L = MISSING + 1;           `MISSING` is reported by Interface
+     int[*] xs = { [MISSING] = 1, 2 };        so is this one
+
+   It has to, as a `.clmi` does not come here. Here they are resolved again, for
+   the uses that the language server looks up, and [unreported] keeps them from
+   being reported twice. *)
 let module_variables st decl =
+  let initializer_ =
+    if Var_decl.is_constexpr decl then expr (unreported st) outside_functions
+    else
+      match Option.bind (Var_decl.ty decl) Type.structure with
+      | Some (Ty_array { length = Length_inferred; _ }) ->
+          counted_initializer st
+      | Some _ | None -> expr st outside_functions
+  in
   Var_decl.variables decl
-  |> List.iter (fun v ->
-      expr_opt st outside_functions (Variable.initializer_ v))
+  |> List.iter (fun v -> Option.iter initializer_ (Variable.initializer_ v))
 
 (* [Modules] has reported what it does not handle. *)
 let declaration st = function

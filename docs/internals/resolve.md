@@ -152,6 +152,7 @@ error: cannot use `x` from another case of the `switch`
 | Name | Found by | Why |
 |---|---|---|
 | the types in declarations at the top level, with the names in their lengths | `Interface` | it reads those declarations, and asks `Resolve.in_initializer` for the names in a constant |
+| what is wrong with a name in the initializer of a `constexpr` constant, or in an index that the length of a `T[*]` is counted from | `Interface` | it evaluates them with `Resolve.in_initializer`, also in a `.clmi`, which never comes here. `Resolve.run` still finds those names, for the language server, but does not report them again |
 | `width` in `size.width`, and methods | `Check` | the type of `size` has to be known |
 | `.circle` in `case .circle(r):` | `Check` | it is a case of the type of the operand. The `r` is declared here, in the body of the clause |
 | `outer` in `break outer;` | `Check` | a label is not an ordinary name |

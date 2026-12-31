@@ -442,6 +442,17 @@ module plain { constexpr int SIZE = 32; }
 module a : Buffer = plain; // error: `SIZE` does not have the value that the module type gives it
 ```
 
+### A name in a constant at module level is reported by `Interface`
+
+An unknown name in a `constexpr` initializer is reported when the constant is evaluated, by `Check.eval_const`, which resolves it with `Resolve.in_initializer`. That has to be so, as a `.clmi` never goes through `Resolve.run`. The same holds for an index that the length of a `T[*]` is counted from, which `Elaborate` evaluates through `Check.constant`. `Resolve.run` finds the names of both again in a `.clm`, for the language server, but drops what it would report there (`module_variables` in `resolve.ml`):
+
+```c
+constexpr int LIMIT = MISSING + 1;               // error: cannot find `MISSING` in this scope, once
+int[*] counted = { [UNKNOWN] = 1, [ALSO] = 2 };  // each name is reported once
+```
+
+So that each index is reported, `Elaborate` evaluates every one of them, also after one that has no value.
+
 ### Four types hold a value that is known when compiling
 
 Each holds what one phase needs, so they are not merged. Their docs say more.
