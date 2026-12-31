@@ -12,6 +12,27 @@ module Options = struct
   type t = { width : width; indentation : indentation }
 
   let default = { width = Columns 80; indentation = Spaces 4 }
+
+  let indentation_of (editorconfig : Editorconfig.t) ~fallback =
+    let fallback_columns = match fallback with Spaces n | Tabs n -> n in
+    let columns setting = Option.value setting ~default:fallback_columns in
+    match (editorconfig.indent_style, fallback) with
+    | Some Tab, _ -> Tabs (columns editorconfig.tab_width)
+    | Some Space, _ -> Spaces (columns editorconfig.indent_size)
+    | None, Spaces _ -> Spaces (columns editorconfig.indent_size)
+    | None, Tabs _ -> Tabs (columns editorconfig.tab_width)
+
+  let width_of (editorconfig : Editorconfig.t) ~fallback =
+    match editorconfig.max_line_length with
+    | Some (Columns n) -> Columns n
+    | Some Off -> Unbounded
+    | None -> fallback
+
+  let with_editorconfig editorconfig fallback =
+    {
+      width = width_of editorconfig ~fallback:fallback.width;
+      indentation = indentation_of editorconfig ~fallback:fallback.indentation;
+    }
 end
 
 let comments source (lexed : Lexer.result) =
