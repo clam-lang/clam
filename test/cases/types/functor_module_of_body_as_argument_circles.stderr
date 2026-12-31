@@ -1,0 +1,26 @@
+error: cannot find module `k` in this scope
+    ┌─ functor_module_of_body_as_argument_circles.clm:7:21
+  7 │      module k = make(k);
+    │                      ^ not found in this scope
+error: `b` is used before it is defined
+    ┌─ functor_module_of_body_as_argument_circles.clm:8:21
+  8 │      module a = make(b);
+    │                      ^ used before its definition
+  9 │      module b = make(a);
+    │             - `b` defined here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the definition of `b` above this
+error: cannot find module `in` in this scope
+    ┌─ functor_module_of_body_as_argument_circles.clm:11:25
+ 11 │          module c = make(in);
+    │                          ^^ not found in this scope
+error: functor `g` is applied in its own body
+    ┌─ functor_module_of_body_as_argument_circles.clm:19:19
+ 19 │      module rec_ = g(rec_);
+    │                    ^ this is the body of `g`
+    = note: each application is compiled separately, and these would never come to an end
+error: functor `g` is applied in its own body
+    ┌─ functor_module_of_body_as_argument_circles.clm:21:20
+ 21 │      module again = g(m);
+    │                     ^ this is the body of `g`
+    = note: each application is compiled separately, and these would never come to an end

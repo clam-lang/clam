@@ -1,0 +1,36 @@
+module type Any { type Key; }
+
+module wide(e : Any) {
+    type Key = struct { e::Key[100000] all; };
+}
+
+module holds(e : Any) {
+    type Key = struct { e::Key only; };
+}
+
+module four(e : Any) {
+    module a = wide(e);
+    module b = wide(a);
+    module c = wide(b);
+    module d = wide(c);
+}
+
+module two(e : Any) {
+    module a = holds(e);
+    module b = holds(a);
+}
+
+module ints {
+    type Key = int;
+}
+
+module empty {
+    type Key = struct {};
+}
+
+module big = four(ints);
+module none = two(empty);
+module fine = two(ints);
+
+extern void takes_none(none::b::Key key);
+extern void takes_fine(fine::b::Key key);

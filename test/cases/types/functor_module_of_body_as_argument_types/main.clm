@@ -1,0 +1,27 @@
+// Other arguments give other types. So does a module that is made outside of the
+// functor, which is another module than the one in the body.
+module sigs = #include "sigs";
+module coll = #include "coll";
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+module other {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+module a = coll::map(ints);
+module b = coll::map(other);
+module d = coll::reversed(ints);
+module k = coll::sorted(d);
+module l = coll::sorted(a::down);
+module two = coll::map(a::down);
+
+a::keys::Set f1(b::keys::Set set) { return set; }
+a::keys::Set f2(k::Set set) { return set; }
+a::keys::Set f3(l::Set set) { return set; }
+a::keys::Set f4(two::keys::Set set) { return set; }
+
+a::down::Key* f5(b::keys::Set* set) { return set; }

@@ -1,0 +1,8 @@
+module coll = #include "coll";
+
+module map(elem : sigs::Ord) {
+    type Key = elem::Key;
+    module down = coll::reversed(elem);
+    module keys = coll::sorted(down);
+}
+module made = coll;

@@ -11,6 +11,7 @@ type arguments =
   | Of_another_file of Interface_intf.Types.application
   | Of_this_file of {
       pairs : Modules.paired list;
+      argument_of : Symbol.Application.argument Symbol.Instance_id.Map.t;
       functors : Modules.defined_by_another list;
     }
 
@@ -41,6 +42,8 @@ type t = {
       *)
   parameters : Modules.paired list;
       (** those of the definitions with those of the `.clmi` *)
+  arguments_of_parameters :
+    Symbol.Application.argument Symbol.Instance_id.Map.t;
   names_of_parameters : Symbol.t Symbol.Map.t;  (** the types in them *)
   functors_of_parameters : Modules.defined_by_another list;
   applications : arguments Nested_applications.t Lazy.t;
@@ -65,6 +68,7 @@ let here ({ arguments; _ } as application : Modules.application) =
   Of_this_file
     {
       pairs = List.concat_map pairs_of_argument arguments;
+      argument_of = Modules.arguments_of_parameters arguments;
       functors = Modules.given_functors application;
     }
 
@@ -122,6 +126,9 @@ let create functors ~types ~applications ~real_argument ~real_application =
         functors
       |> List.to_seq |> Functor_map.of_seq;
     parameters;
+    arguments_of_parameters =
+      List.concat_map (fun { definition; _ } -> definition.arguments) functors
+      |> Modules.arguments_of_parameters;
     names_of_parameters =
       List.concat_map types_in parameters |> Symbol.Map.of_list;
     functors_of_parameters;
@@ -129,14 +136,6 @@ let create functors ~types ~applications ~real_argument ~real_application =
     real_argument;
     real_application;
   }
-
-let argument_in pairs instance =
-  pairs
-  |> List.find_map (fun ({ declared; other; _ } : Modules.paired) ->
-      match Modules.instance_id declared with
-      | Some id when Symbol.Instance_id.equal id instance ->
-          Some (Modules.as_argument other)
-      | Some _ | None -> None)
 
 let opaque symbol = Ty.mutable_ (Abstract symbol)
 
@@ -191,13 +190,13 @@ let language t ({ type_of; body_of_argument; _ } as in_file) :
                 Functor_map.find_opt functor_ functors
                 |> Option.map (given_in_another_file t));
           }
-      | Of_this_file { pairs; functors } ->
+      | Of_this_file { pairs; argument_of; functors } ->
           {
             type_of =
               (fun symbol ->
                 Modules.counterpart pairs symbol |> Option.map type_of);
             body_of = body_of_argument pairs;
-            argument_of = argument_in pairs;
+            argument_of = Fun.flip Symbol.Instance_id.Map.find_opt argument_of;
             functor_of = given_here t in_file functors;
           });
     opaque;
@@ -212,7 +211,8 @@ let language t ({ type_of; body_of_argument; _ } as in_file) :
             Symbol.Map.find_opt symbol t.names_of_parameters
             |> Option.map type_of);
         body_of = body_of_argument t.parameters;
-        argument_of = argument_in t.parameters;
+        argument_of =
+          Fun.flip Symbol.Instance_id.Map.find_opt t.arguments_of_parameters;
         functor_of = given_here t in_file t.functors_of_parameters;
       };
     no_argument = (fun ~what:_ -> ());

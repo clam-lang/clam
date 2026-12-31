@@ -18,6 +18,7 @@ module Applied_in_own_body = Applied_in_own_body
 module Functor_steps = Functor_steps
 
 let as_argument = Argument.of_module
+let arguments_of_parameters = Argument.of_parameters
 
 (** What the declarations are written in. *)
 type place = Interface | Implementation | Module_type
@@ -617,14 +618,6 @@ let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
   |> String.Set.exists (fun name ->
       Names.find_opt name modules |> Option.exists is_or_has)
 
-(* Whether the body of a functor makes [module_], and each application of the
-   functor another one. *)
-let is_made_in_functor module_ =
-  match module_.bodies with
-  | Instance { owner = Functor _; _ } | Module_body { owner = Functor _; _ } ->
-      true
-  | Instance _ | Module_body _ | Of_file | Written_in _ -> false
-
 (* The module that [path] names as an argument. *)
 let argument_module path st =
   match List.rev (Path.segments path) with
@@ -637,8 +630,6 @@ let argument_module path st =
       in
       match (found, span path) with
       | (Unknown | Not_implemented _), _ -> (Unknown, st)
-      | Known named, Some at when is_made_in_functor named ->
-          (Unknown, report (module_of_body_as_argument at) st)
       | Known named, _ -> (
           let module_ = Name_matching.follow st.definitions named in
           let is_by_mistake id =
@@ -707,7 +698,7 @@ let matched_arguments ~around takes paths st =
             (None, List.fold ~init:st (Fun.flip report) unmatched)
         | [] when has_unknown_module ~wanted:parameter given -> (None, st)
         | [] ->
-            let argument = { parameter; given; at } in
+            let argument = Argument.make ~parameter ~given ~at in
             let comparison =
               {
                 module_type = parameter;
@@ -731,7 +722,7 @@ let parameters_as_arguments ~(declared : applicable) ~(found : applicable) ~at =
   let argument declared found =
     match (declared, found) with
     | Module_of { result = given; _ }, Module_of { result = parameter; _ } ->
-        Some ({ parameter; given; at } : argument)
+        Some (Argument.make ~parameter ~given ~at)
     | Reported, _ | _, Reported -> None
   in
   let arguments = List.map2 argument declared.takes found.takes in
@@ -743,8 +734,7 @@ let parameters_as_arguments ~(declared : applicable) ~(found : applicable) ~at =
 let rec make_application ~at ~owner
     { functor_; makes = contents; takes = _; around } arguments st =
   let application : Symbol.Application.t =
-    let argument ({ given; _ } : argument) = Argument.of_module given in
-    { functor_; arguments = List.map argument arguments }
+    { functor_; arguments = List.map Argument.identity arguments }
   in
   let { id; next_index; _ } = st.module_ in
   let ({ result; applied_again; shown_functors; next_index } : Instance.applied)
@@ -762,7 +752,7 @@ let rec make_application ~at ~owner
 
 (* What each functor in a parameter is in the argument. *)
 and functors_given arguments st =
-  let given_in st ({ parameter; given; at } : argument) =
+  let given_in st ({ parameter; given; at; _ } : argument) =
     functors_defined_as parameter ~is_sealed:false ~implementation:given
       ~within:None ~path:[] ~at st
   in
@@ -1493,7 +1483,7 @@ let compare_parameter ?around ~asked_by ~name ~at ~declared ~taken
           around;
         }
       in
-      let argument = { parameter = taken; given = declared; at } in
+      let argument = Argument.make ~parameter:taken ~given:declared ~at in
       ( { arguments = arguments @ [ argument ]; has_mismatch },
         compare_again comparison st )
 
@@ -2264,8 +2254,8 @@ let without_undefined ?inherited body =
 (* What the body inherits from the interface names the parameters of that. So each
    `elem` of the interface is an argument, and `e` is what it becomes. *)
 let as_parameters_of_definition =
-  List.map (fun { parameter; given; at } ->
-      { parameter = given; given = parameter; at })
+  List.map (fun { parameter; given; at; _ } ->
+      Argument.make ~parameter:given ~given:parameter ~at)
 
 (* The modules that what has the owner is in, up to the file, the functor or the
    module type. *)

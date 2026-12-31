@@ -47,7 +47,12 @@ type file = {
   body : declaration list;
 }
 
-type expected = As_ocaml_says | Accepted | Error of string
+type expected =
+  | As_ocaml_says
+  | Accepted
+  | Error of string
+  | Accepted_unlike_ocaml
+  | Error_unlike_ocaml of string
 
 type program = {
   files : file list;
@@ -568,6 +573,18 @@ let run_clam programs =
   | Ok executable -> printed (At executable) []
   | Error said -> (String.Map.empty, [ said ])
 
+let without_conversions { name; program } =
+  let main =
+    List.filter
+      (function
+        | Converts _ -> false
+        | Module_type _ | Module _ | Module_with_type _ | Functor _ | Written _
+        | Type _ | Go _ | Function _ | Using _ ->
+            true)
+      program.main
+  in
+  { name = name ^ "_without"; program = { program with main } }
+
 let compare_with_ocaml ~count make =
   let programs =
     List.init count (fun seed ->
@@ -595,7 +612,14 @@ let compare_with_ocaml ~count make =
             | _, (Rejected _ | Raised _) -> None)
           checked
       in
-      let by_ocaml, ocaml_said = run_ocaml programs in
+      let by_ocaml, ocaml_said =
+        List.filter
+          (fun { program = { expected; _ }; _ } ->
+            expected = Accepted_unlike_ocaml)
+          programs
+        |> List.map without_conversions
+        |> List.append programs |> run_ocaml
+      in
       let by_clam, clam_said = run_clam accepted in
       let judge (accepted, rejected) (({ name; _ } as program), verdict) =
         let differs clam =
@@ -605,20 +629,30 @@ let compare_with_ocaml ~count make =
         let is_mistake =
           match program.program.expected with
           | Error _ -> true
-          | As_ocaml_says | Accepted -> false
+          | As_ocaml_says | Accepted | Accepted_unlike_ocaml
+          | Error_unlike_ocaml _ ->
+              false
         in
         let is_as_expected messages =
           match program.program.expected with
           | As_ocaml_says -> true
-          | Accepted -> false
-          | Error start -> (
+          | Accepted | Accepted_unlike_ocaml -> false
+          | Error start | Error_unlike_ocaml start -> (
               match messages with
               | [ message ] -> String.starts_with ~prefix:start message
               | [] | _ :: _ :: _ -> false)
         in
-        match
-          ((verdict : Checked.verdict), String.Map.find_opt name by_ocaml)
-        with
+        let by_ocaml =
+          let said name = String.Map.find_opt name by_ocaml in
+          match (program.program.expected, said name) with
+          | (As_ocaml_says | Accepted | Error _), said -> said
+          | Accepted_unlike_ocaml, None -> said (name ^ "_without")
+          | Error_unlike_ocaml _, Some _ -> None
+          (* It is as OCaml says after all, so the test is wrong. *)
+          | Accepted_unlike_ocaml, Some _ -> None
+          | Error_unlike_ocaml _, None -> Some []
+        in
+        match ((verdict : Checked.verdict), by_ocaml) with
         | Accepted, Some _ when is_mistake -> differs "accepts it"
         | Accepted, Some expected -> (
             match String.Map.find_opt name by_clam with

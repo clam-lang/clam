@@ -66,6 +66,8 @@ type arguments =
   | Of_this_file of {
       pairs : Modules.paired list;
           (** each parameter with its argument, whose types are not known yet *)
+      argument_of : Symbol.Application.argument Symbol.Instance_id.Map.t;
+          (** which argument each parameter has, and each module in one *)
       functors : Modules.defined_by_another list;
           (** what each functor in the parameters is in the arguments *)
     }

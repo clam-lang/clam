@@ -1,0 +1,56 @@
+// functor_module_of_body_as_argument.clmcore
+type Set = struct { int; };
+
+import bool a::keys::is_first(Set*, int*);
+import bool b::keys::is_first(Set*, int*);
+
+bool both(Set* set, int* key) {
+  bool %2 = a::keys::is_first(set, key);
+  bool %4;
+  if (%2) {
+    bool %3 = b::keys::is_first(set, key);
+    %4 = %3;
+  } else {
+    %4 = false;
+  }
+  return %4;
+}
+
+int ints::compare(int* a, int* b) {
+  int %7 = *a - *b;
+  return %7;
+}
+
+// functor_module_of_body_as_argument.functors.clmcore
+type Set = struct { int; };
+
+import int ints::compare(int*, int*);
+
+int a::down::count = 0;
+int b::down::count = 0;
+
+int a::down::compare(int* a, int* b) {
+  a::down::count = a::down::count + 1;
+  int %2 = ints::compare(b, a);
+  return %2;
+}
+
+bool a::keys::is_first(Set* set, int* key) {
+  int* %2 = &set->smallest;
+  int %3 = a::down::compare(key, %2);
+  bool %4 = %3 < 0;
+  return %4;
+}
+
+int b::down::compare(int* a, int* b) {
+  b::down::count = b::down::count + 1;
+  int %2 = ints::compare(b, a);
+  return %2;
+}
+
+bool b::keys::is_first(Set* set, int* key) {
+  int* %2 = &set->smallest;
+  int %3 = b::down::compare(key, %2);
+  bool %4 = %3 < 0;
+  return %4;
+}

@@ -1,4 +1,4 @@
-// The body of `inner` cannot use a module of either body as an argument.
+// The body of `inner` can give a module of either body, unless its type is hidden.
 module type Ord {
     type Key;
     int num(Key a);

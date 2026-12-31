@@ -97,12 +97,24 @@ and written_in = File_top | Body_of of functor_ | Application of t
                                                    application
     module map(elem : Ord) {
         module keys = sorted(elem);                Parameter, also for a module
-    }                                              in `elem`
-    v} *)
+                                                   in `elem`
+        module falling = reversed(elem);
+        module least = sorted(falling);            Module, in Body_of map
+    }
+    module a = map(int_ord);
+    module b = map(int_ord);
+    module c = sorted(a::falling);                 Module, at the top
+    v}
+
+    `a::least` is `sorted(map(int_ord)::falling)`, and so is `b::least`: the
+    argument there is [Module] with the `falling` of the body and the
+    [Application] `map(int_ord)`. So the two have the same types. Named from
+    outside, `a::falling` and `b::falling` are two modules as any others, and
+    the argument of `c` is only the first. *)
 and identity =
   | File of Module_id.t
   | C_headers of Header_id.t list
-  | Module of Instance_id.t
+  | Module of { instance : Instance_id.t; written_in : written_in }
   | Parameter of Instance_id.t
 
 and t = { functor_ : functor_; arguments : argument list }
@@ -110,8 +122,9 @@ and t = { functor_ : functor_; arguments : argument list }
 and argument = {
   identity : identity;
   inside : segment list;
-      (** where it is in its file, for messages. For `sealed` of `main.clm` it
-          is [[ Name "sealed" ]], and for a file it is [[]]. *)
+      (** Where it is in its file, for messages. For `sealed` of `main.clm` it
+          is [[ Name "sealed" ]], and for a file it is [[]]. For a module that
+          the body of a functor makes, it is where it is in the body. *)
 }
 
 (** A part of a path to what is in a file. *)
@@ -191,14 +204,20 @@ module Map : Map.S with type key = t
 
 val is_in_functor : t -> bool
 (** [is_in_functor t] is whether an argument of [t] is a parameter of a functor,
-    as in the `sorted(elem)` above. Its types are only in the body of that
-    functor: an application of `map` has those of another one, as
-    `sorted(int_ord)`. It is also so for the `inner(int_ord)` in the body of the
-    functor that declares `inner`. *)
+    or a module of its body, as in the `sorted(elem)` and `sorted(falling)`
+    above. Its types are only in the body of that functor: an application of
+    `map` has those of another one, as `sorted(int_ord)`. It is also so for the
+    `inner(int_ord)` in the body of the functor that declares `inner`. *)
 
 val map_arguments : (argument -> argument) -> t -> t
 (** [map_arguments f t] is the functor of [t], applied to [f argument] for each
-    argument of [t]. In `outer(elem)::inner(int_ord)` that is for `elem` too. *)
+    argument of [t]. In `outer(elem)::inner(int_ord)` that is for `elem` too,
+    and in `sorted(map(int_ord)::falling)` it is for `int_ord`, and not for
+    `falling`. *)
+
+val map_argument : (argument -> argument) -> argument -> argument
+(** [map_argument f argument] is what {!map_arguments} makes of one [argument]:
+    [f argument], or `map(f(int_ord))::falling` for `map(int_ord)::falling`. *)
 
 val of_functor : functor_ -> t -> t option
 (** [of_functor functor_ t] is [t], or the application around it, that applies
@@ -207,8 +226,9 @@ val of_functor : functor_ -> t -> t option
 
 val inside : t -> outer:t -> argument:(argument -> argument) -> t
 (** [inside t ~outer ~argument] is what [t], which the body of a functor names,
-    is in [outer], an application of that functor. [argument] says what each
-    argument is there.
+    is in [outer], an application of that functor. [argument] says what a
+    parameter, a file or C headers are there, as an argument. A module of the
+    body is that of [outer].
 
     {v
     module outer(elem : Ord) {
@@ -219,6 +239,12 @@ val inside : t -> outer:t -> argument:(argument -> argument) -> t
 
     a::own                                 outer(int_ord)::inner(int_ord)
     v} *)
+
+val argument_inside :
+  argument -> outer:t -> argument:(argument -> argument) -> argument
+(** [argument_inside given ~outer ~argument] is what the argument [given], of an
+    application in the body of a functor, is in [outer]: `map(int_ord)::falling`
+    for `falling`, and [argument given] for a parameter. *)
 
 val functor_inside :
   functor_ -> outer:t -> argument:(argument -> argument) -> functor_

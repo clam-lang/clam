@@ -90,6 +90,13 @@ type expected =
       (** Clam gives one error, whose message starts with this, and OCaml
           rejects the program. A name that the program has at the top is another
           one in the message: see {!compare_with_ocaml}. *)
+  | Accepted_unlike_ocaml
+      (** Clam has one type where OCaml has two, so OCaml rejects the program.
+          What it prints is compared with what OCaml prints without its
+          {!Converts}. *)
+  | Error_unlike_ocaml of string
+      (** Clam gives one error, as for [Error], and OCaml accepts the program.
+      *)
 
 type program = {
   files : file list;

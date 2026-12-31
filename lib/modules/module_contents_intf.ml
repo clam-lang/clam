@@ -3,6 +3,13 @@
     into. *)
 
 module Types = struct
+  (** By the path of a module from one that it is in. *)
+  module Paths = Map.Make (struct
+    type t = string list
+
+    let compare = List.compare String.compare
+  end)
+
   (** What a name is. A [Constant] is an enumerator, or a macro of a C header
       with a value. *)
   type entity_kind = Function | Variable | Type | Constant
@@ -203,7 +210,7 @@ module Representation = struct
   }
 
   and applied_as = {
-    arguments : t list;
+    arguments : argument list;
     functor_in : Symbol.Instance_id.t option;
         (** the module that the functor is in: `a`, for `module p =
             a::inner(int_ord);` *)
@@ -266,6 +273,22 @@ module Representation = struct
   and becomes = {
     instances : t Symbol.Instance_id.Map.t;
     functors : applicable Functor_map.t;
+    given_arguments : Symbol.Application.argument Symbol.Instance_id.Map.t;
+        (** which argument each parameter has, and each module in one *)
+    names : entity entry Symbol.Map.t;
+        (** What each name in these modules has become. Another module can have
+            the name too. With `module inside = o;` in the body of `keep`, the
+            names of [k::inside] are those of [down] in
+
+            {v
+            module map(elem : Ord) {
+                module down = reversed(elem);
+                module k = keep(down);
+            }
+            module a = map(int_ord);
+            v}
+
+            and so those of `a::k::inside` have to be those of `a::down`. *)
   }
   (** What each module has become, by its instance, and each functor. *)
 
@@ -328,7 +351,12 @@ module Representation = struct
     at : Source.Span.t;
   }
 
-  and argument = { parameter : t; given : t; at : Source.Span.t }
+  and argument = {
+    parameter : t;
+    given : t;
+    identities : Symbol.Application.argument Paths.t;
+    at : Source.Span.t;
+  }
 
   and paired_functor = {
     path : string list;
@@ -530,6 +558,20 @@ module type Reading = sig
   type argument = {
     parameter : t;  (** the `elem` that the body of the functor uses *)
     given : t;  (** `int_ord` *)
+    identities : Symbol.Application.argument Paths.t;
+        (** Which argument [given] is, at the path [[]], and each module in it
+            that the parameter has. In
+
+            {v
+            module map(elem : Ord) {
+                module down = reversed(elem);
+                module keys = sorted(down);
+            }
+            module a = map(int_ord);
+            v}
+
+            `a::keys` is made from `a::down`. But the types in it are those of
+            `sorted(map(int_ord)::down)`, which [given] alone does not say. *)
     at : Source.Span.t;  (** where `int_ord` is written *)
   }
   (** An argument in `cell(int_ord)`. *)

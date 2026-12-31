@@ -1,5 +1,5 @@
-// `a` and `b` are both `map(int_ord)`. Whether `a::down` and `b::down` are one
-// argument is not decided, so no module that the body makes can be one.
+// What a body makes from its parameters, by its own name, another one or a path.
+// `sealed` hides its `Key`, so `cell` cannot hold one.
 module type Ord { type Key; }
 
 module type Holds { module order : Ord; }

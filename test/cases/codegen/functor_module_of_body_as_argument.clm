@@ -1,0 +1,43 @@
+// `a` and `b` have one `Set`, and a `count` of `down` each.
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int count = 0;
+
+    int compare(Key* a, Key* b) {
+        count += 1;
+        return elem::compare(b, a);
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key smallest; };
+
+    bool is_first(Set* set, elem::Key* key) {
+        return elem::compare(key, &set.smallest) < 0;
+    }
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module a = map(ints);
+module b = map(ints);
+
+bool both(a::keys::Set* set, int* key) {
+    return a::keys::is_first(set, key) && b::keys::is_first(set, key);
+}

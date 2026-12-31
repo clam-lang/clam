@@ -24,7 +24,7 @@ type 'a step = {
 }
 
 let bindings_of =
-  List.map (fun ({ parameter; given; at = _ } : Modules.argument) ->
+  List.map (fun ({ parameter; given; _ } : Modules.argument) ->
       { parameter; given })
 
 let bindings_around around =

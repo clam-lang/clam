@@ -1,0 +1,12 @@
+error: type is too large
+    ┌─ functor_module_of_body_as_argument_too_large.clm:31:14
+ 31 │  module big = four(ints);
+    │               ^^^^^^^^^^ makes `functor_module_of_body_as_argument_too_large::wide(functor_module_of_body_as_argument_too_large::four(functor_module_of_body_as_argument_too_large::ints)::b)::Key[100000]`, which has too many elements
+    = note: an element has 4000000000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: C cannot take or return a value of size 0
+    ┌─ functor_module_of_body_as_argument_too_large.clm:35:24
+ 35 │  extern void takes_none(none::b::Key key);
+    │                         ^^^^^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Key*`

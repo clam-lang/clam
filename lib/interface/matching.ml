@@ -412,7 +412,7 @@ let inside path =
 (* An argument of the definition of a functor is named by the parameter, as
    `e::Key`. *)
 let compared_argument ~(compared_with : Mismatch.compared_with) ~path
-    ({ parameter; given; at = _ } : Modules.argument) =
+    ({ parameter; given; _ } : Modules.argument) =
   let pairs = Modules.pair_with parameter given in
   match compared_with with
   | Parameter_declared_in _ ->

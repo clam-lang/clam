@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+
+module map(elem : sigs::Ord) : sigs::MapOf<Key = elem::Key>;
+module made : sigs::Collections;

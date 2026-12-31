@@ -114,6 +114,12 @@ module type S = sig
   (** [as_argument m] is the module [m] as the argument of a functor, which
       `Interface` has to know where a `.clm` defines a module of its `.clmi`. *)
 
+  val arguments_of_parameters :
+    argument list -> Symbol.Application.argument Symbol.Instance_id.Map.t
+  (** [arguments_of_parameters arguments] is which argument each parameter has,
+      and each module in one, by the instance of the parameter: `int_ord` for
+      the `elem` of `cell(int_ord)`. *)
+
   type included_module = {
     name : string;
     at : Source.Span.t;  (** the `#include "name"` *)
