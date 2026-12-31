@@ -3973,8 +3973,57 @@ int main() {
 
 ## Compile time
 
-- Constant evaluation is C23 `constexpr`.
+- Constant evaluation is C23 `constexpr`, with `constexpr` functions added as in C++.
 - The target and build flags are exposed as constants in a built-in `target` module, resolved before anything else.
+
+### `constexpr` functions
+
+A function marked `constexpr` can be called where a constant is needed, when its arguments are constants. The call is then run at compile time. It is still an ordinary function, and can be called at run time with any arguments.
+
+```c
+constexpr size_t rows(size_t n) {
+    size_t total = 0;
+    for (size_t i = 0; i < n; i++) total += i + 1;
+    return total;
+}
+
+size_t columns(size_t n) { return n + 1; }
+
+int[rows(3)] cells = {};    // fine: `rows(3)` runs at compile time, and this is an `int[6]`
+int[columns(3)] other = {}; // error: cannot call non-`constexpr` function `columns` in a constant expression
+
+size_t count(size_t k) {
+    return rows(k);         // fine: an ordinary call, at run time
+}
+```
+
+- Only a function marked `constexpr` runs at compile time. The mark is part of its declaration, so a `.clmi` shows it, and a user of the module knows that the function can be used in a constant.
+- Its body is checked against the mark where it is written, once. It can call only `constexpr` functions: `printf` in it is an error there, ``cannot call non-`constexpr` function `printf` in a `constexpr` function``, and not at some call that reaches it. So a change to the body of a function that is not `constexpr` never breaks a constant elsewhere.
+- A call is run at compile time where a constant expression is needed, as in C++: an array length, a `case` label, a `static_assert`, the initializer of a `constexpr` variable or of a module's variable. Elsewhere it is an ordinary call.
+- A call that a check would stop at run time, such as an overflow or an index out of bounds, is an error where it is run at compile time: `evaluation of the length of an array failed`. This is the rule that already holds for `x / 0`.
+- C23 rejects `constexpr` on a function, so no C program changes its meaning.
+
+A parameter is never a constant in the body, also while the call runs at compile time. The function is compiled once, and must work for a run-time argument too:
+
+```c
+constexpr size_t rows(size_t n) {
+    int[n] scratch = {};    // error: attempt to use a non-constant value in the length of an array
+    return scratch.len;
+}
+```
+
+This is C++'s rule. It keeps every function checked once, for every argument, and the types in its body are written out.
+
+The alternatives were these:
+
+- **Any function, with no mark**, as in D and Zig. The compiler would try every call where a constant is needed. Nothing would say which functions can be used so, a library that changes a body could break its users, and every body would be a candidate to be needed by other modules.
+- **Parameters that are constant at every call**, as Zig's `comptime` parameters and C++'s template parameters. The body could then use `int[n]`, with a copy of the function for each value. Checking that body once for every `n` means comparing expressions, as dependent types do. Checking each copy means errors at each use, in a body that was already accepted. These are the two ways that "No constant depends on the parameter" rejects for functors. Such parameters can be added later without changing what `constexpr` functions mean.
+- **Types as values computed at compile time**, as in Zig. This would replace type parameters and much of what functors do, and the signature of a functor would no longer be a bound that is checked once.
+
+Not decided yet:
+
+- What a `constexpr` body can do beyond calling `constexpr` functions: pointers, the variables of a module, and allocation.
+- Where the body of a `constexpr` function of another module comes from. Only `mono` looks at the implementation of another module (see "Type parameters"), and a constant in an interface could depend on such a call.
 
 ### Conditional compilation
 
@@ -4039,7 +4088,7 @@ Only built-in macros exist in the first version.
 ## Deferred
 
 - `using` in a block.
-- Compile-time function evaluation beyond `constexpr`.
+- Compile-time evaluation beyond `constexpr` functions: parameters that are constant at every call, and types computed at compile time (see "`constexpr` functions").
 - Compile-time reflection over types.
 - Implicit module arguments, where the compiler finds the module for a functor or function by its module type (`xs.sort()` finding the ordering for `int`). Until then, functors are applied explicitly.
 - User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
