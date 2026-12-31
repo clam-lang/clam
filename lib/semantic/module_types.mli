@@ -9,7 +9,7 @@
     module one : Counter { ... }
     v}
 
-    For the cursor on the `Counter` of `one`, that is line 1. *)
+    For the `Counter` of `one`, that is line 1. *)
 
 type t = {
   file : Driver.file;

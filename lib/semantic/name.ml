@@ -1,13 +1,6 @@
 open Ast
 
-type subject =
-  | Symbol of Symbol.t
-  | Module of { name : string; module_ : Modules.t }
-  | Functor of Symbol.Application.functor_
-  | Module_type of { name : string; declares : Modules.t }
-  | Member of Members.declared
-
-type t = { span : Source.Span.t; subject : subject }
+type t = { span : Source.Span.t; referent : Referent.t }
 
 let known : _ Modules.entry option -> _ = function
   | Some (Known known) -> Some known
@@ -17,7 +10,7 @@ let find_module (token : Token.t) names =
   Token.name token
   |> Option.and_then (fun name ->
       match Modules.find_module name names |> known with
-      | Some (Modules.Plain module_) -> Some (Module { name; module_ })
+      | Some (Modules.Plain module_) -> Some (Referent.Module { name; module_ })
       | Some (Functor _) | None -> None)
 
 let is_in node (token : Token.t) =
@@ -137,10 +130,10 @@ let member (analysis : Driver.analysis) once (at : Cst.Node.token) =
       Token.name at.token )
   with
   | Some { body_id; member = { index; _ } }, Some name ->
-      Some (Member { body_id; index; name })
+      Some (Referent.Member { body_id; index; name })
   | Some _, None | None, _ ->
       Members.declared_by analysis once.bodies at
-      |> Option.map (fun declared -> Member declared)
+      |> Option.map (fun declared -> Referent.Member declared)
 
 (* The types in declarations at the top level are not in what [Resolve] gives. *)
 let type_at_top names specifier =
@@ -194,7 +187,7 @@ let module_type_at names (path : Cst.Node.t) =
     match (List.rev (Path.segments path), declares) with
     | last :: _, Some declares ->
         Token.name last
-        |> Option.map (fun name -> Module_type { name; declares })
+        |> Option.map (fun name -> Referent.Module_type { name; declares })
     | [], _ | _, None -> None
   in
   match Cst.Node.parent path |> Option.and_then Ast.module_type with
@@ -202,11 +195,12 @@ let module_type_at names (path : Cst.Node.t) =
   | Some (Mt_with node) -> Mt_with.path node |> Option.and_then of_path
   | Some (Mt_body _ | Mt_error _) | None -> None
 
-let subject_of_module (token : Token.t) : Modules.module_ -> subject option =
-  function
+let referent_of_module (token : Token.t) : Modules.module_ -> Referent.t option
+    = function
   | Plain module_ ->
-      Token.name token |> Option.map (fun name -> Module { name; module_ })
-  | Functor { functor_; _ } -> Some (Functor functor_)
+      Token.name token
+      |> Option.map (fun name -> Referent.Module { name; module_ })
+  | Functor { functor_; _ } -> Some (Referent.Functor functor_)
 
 (* Every name in a path but the last is a module, and in a module expression the
    last is one too. *)
@@ -222,13 +216,13 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   in
   match Modules.modules_along path names |> List.find_opt is_at_cursor with
   | Some (_, module_) when (not is_last) || is_of_module at.owner ->
-      subject_of_module at.token module_
+      referent_of_module at.token module_
   | Some _ | None -> (
       match module_type_at names at.owner with
       | Some _ as module_type when is_last -> module_type
       | Some _ | None ->
           whole_path analysis names at.owner
-          |> Option.map (fun symbol -> Symbol symbol))
+          |> Option.map (fun symbol -> Referent.Symbol symbol))
 
 (* The name in `module type Ord { ... }`, and the `Key` of `Ord<Key = int>`. *)
 let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
@@ -243,7 +237,8 @@ let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
         |> Option.and_then (fun name ->
             Modules.find_module_type name names
             |> known
-            |> Option.map (fun declares -> Module_type { name; declares }))
+            |> Option.map (fun declares ->
+                Referent.Module_type { name; declares }))
     | Some _ | None -> None
   in
   let given node =
@@ -256,7 +251,8 @@ let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
       |> Option.and_then (fun declares ->
           Token.name at.token
           |> Option.and_then (fun name -> Modules.find name declares |> known))
-      |> Option.map (fun ({ symbol; _ } : Modules.entity) -> Symbol symbol)
+      |> Option.map (fun ({ symbol; _ } : Modules.entity) ->
+          Referent.Symbol symbol)
     else None
   in
   let ancestors = Cst.Node.token_ancestors at in
@@ -288,12 +284,12 @@ let in_module_declaration (analysis : Driver.analysis) at =
   | None ->
       None
 
-let subject analysis once (at : Cst.Node.token) =
+let referent analysis once (at : Cst.Node.token) =
   let ways =
     [
       (fun () ->
         declared analysis once at.token
-        |> Option.map (fun symbol -> Symbol symbol));
+        |> Option.map (fun symbol -> Referent.Symbol symbol));
       (fun () -> member analysis once at);
       (fun () -> Ast.path at.owner |> Option.and_then (in_path analysis at));
       (fun () -> in_module_type analysis at);
@@ -306,7 +302,7 @@ let subject analysis once (at : Cst.Node.token) =
 let covering (analysis : Driver.analysis) once offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
-      subject analysis once at |> Option.map (fun subject -> (at, subject)))
+      referent analysis once at |> Option.map (fun referent -> (at, referent)))
 
 let token_at analysis once offset =
   match covering analysis once offset with
@@ -318,31 +314,19 @@ let token_at analysis once offset =
 
 let at analysis offset =
   token_at analysis (found_once analysis) offset
-  |> Option.map (fun ((at : Cst.Node.token), subject) ->
-      { span = at.token.span; subject })
-
-let same_subject a b =
-  match (a, b) with
-  | Symbol a, Symbol b -> Symbol.equal a b
-  | Module a, Module b ->
-      Modules.same_module (Known (Plain a.module_)) (Known (Plain b.module_))
-  | Functor a, Functor b -> Symbol.Application.equal_functors a b
-  | Module_type a, Module_type b ->
-      Modules.equal_module_types a.declares b.declares
-  | Member a, Member b ->
-      Ty.Body_id.equal a.body_id b.body_id && a.index = b.index
-  | (Symbol _ | Module _ | Functor _ | Module_type _ | Member _), _ -> false
+  |> Option.map (fun ((at : Cst.Node.token), referent) ->
+      { span = at.token.span; referent })
 
 let word_at analysis offset =
   token_at analysis (found_once analysis) offset
   |> Option.and_then (fun ((at : Cst.Node.token), _) -> Token.name at.token)
 
-let named (analysis : Driver.analysis) name =
+let spelled (analysis : Driver.analysis) word =
   let once = found_once analysis in
   let stands_for (other : Cst.Node.token) =
-    if Option.equal String.equal (Token.name other.token) (Some name) then
-      subject analysis once other
-      |> Option.map (fun subject -> { span = other.token.span; subject })
+    if Option.equal String.equal (Token.name other.token) (Some word) then
+      referent analysis once other
+      |> Option.map (fun referent -> { span = other.token.span; referent })
     else None
   in
   Cst.Node.tokens (Ast.syntax analysis.root.tree) |> List.filter_map stands_for

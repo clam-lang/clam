@@ -451,7 +451,7 @@ let location (doc : Document.t) { path; text; span; written_in = _ } =
   Types.Location.create ~uri:(Document.uri_of doc path)
     ~range:(Text_pos.range positions span)
 
-let of_subject goal context analysis : Semantic.Cursor.subject -> target list =
+let of_referent goal context analysis : Semantic.Referent.t -> target list =
   function
   | Symbol symbol ->
       of_symbol goal context
@@ -471,8 +471,8 @@ let of_subject goal context analysis : Semantic.Cursor.subject -> target list =
 let at goal (doc : Document.t) position =
   Result.to_option doc.analysis
   |> Option.and_then (fun analysis ->
-      Semantic.Cursor.at analysis (Text_pos.offset doc.positions position)
-      |> Option.map (fun ({ subject; _ } : Semantic.Cursor.t) ->
-          of_subject goal (context doc) analysis subject))
+      Semantic.Name.at analysis (Text_pos.offset doc.positions position)
+      |> Option.map (fun ({ referent; _ } : Semantic.Name.t) ->
+          of_referent goal (context doc) analysis referent))
   |> Option.value ~default:[]
   |> List.map (location doc)

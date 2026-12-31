@@ -97,7 +97,7 @@ let member_named (analysis : Driver.analysis)
         Format.asprintf "%a %s" Ty.pp_slot slot name)
   else None
 
-let subject analysis : Semantic.Cursor.subject -> string option = function
+let text_of_referent analysis : Semantic.Referent.t -> string option = function
   | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->
@@ -133,6 +133,7 @@ let hover (doc : Document.t) span text =
 let at (doc : Document.t) position =
   Result.to_option doc.analysis
   |> Option.and_then (fun analysis ->
-      Semantic.Cursor.at analysis (Text_pos.offset doc.positions position)
-      |> Option.and_then (fun (found : Semantic.Cursor.t) ->
-          subject analysis found.subject |> Option.map (hover doc found.span)))
+      Semantic.Name.at analysis (Text_pos.offset doc.positions position)
+      |> Option.and_then (fun (found : Semantic.Name.t) ->
+          text_of_referent analysis found.referent
+          |> Option.map (hover doc found.span)))

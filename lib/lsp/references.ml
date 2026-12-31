@@ -50,13 +50,13 @@ let in_document ~include_declaration ~wanted word (doc : Document.t) =
   match doc.analysis with
   | Ok analysis ->
       let context = Identity.context doc in
-      Semantic.Cursor.named analysis word
-      |> List.filter (fun (named : Semantic.Cursor.t) ->
+      Semantic.Name.spelled analysis word
+      |> List.filter (fun (named : Semantic.Name.t) ->
           Identity.same wanted
-            (Identity.of_subject context analysis named.subject)
+            (Identity.of_referent context analysis named.referent)
           && (include_declaration
              || not (Identity.is_declaration context analysis named)))
-      |> List.map (fun ({ span; _ } : Semantic.Cursor.t) ->
+      |> List.map (fun ({ span; _ } : Semantic.Name.t) ->
           Types.Location.create ~uri:doc.uri
             ~range:(Text_pos.range doc.positions span))
   | Error _ -> []
@@ -66,12 +66,11 @@ let at ~folders ~include_declaration (doc : Document.t) position =
   | Ok analysis -> (
       let offset = Text_pos.offset doc.positions position in
       match
-        ( Semantic.Cursor.at analysis offset,
-          Semantic.Cursor.word_at analysis offset )
+        (Semantic.Name.at analysis offset, Semantic.Name.word_at analysis offset)
       with
       | Some cursor, Some word ->
           let wanted =
-            Identity.of_subject (Identity.context doc) analysis cursor.subject
+            Identity.of_referent (Identity.context doc) analysis cursor.referent
           in
           let own_path = Document.canonical_path doc.uri in
           let other (path, (file : Document.open_file)) =

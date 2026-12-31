@@ -5,18 +5,17 @@ let at (doc : Document.t) position =
   | Ok analysis -> (
       let offset = Text_pos.offset doc.positions position in
       match
-        ( Semantic.Cursor.at analysis offset,
-          Semantic.Cursor.word_at analysis offset )
+        (Semantic.Name.at analysis offset, Semantic.Name.word_at analysis offset)
       with
       | Some cursor, Some word ->
           let context = Identity.context doc in
-          let identity (named : Semantic.Cursor.t) =
-            Identity.of_subject context analysis named.subject
+          let identity (named : Semantic.Name.t) =
+            Identity.of_referent context analysis named.referent
           in
           let wanted = identity cursor in
-          Semantic.Cursor.named analysis word
+          Semantic.Name.spelled analysis word
           |> List.filter (fun named -> Identity.same wanted (identity named))
-          |> List.map (fun ({ span; _ } : Semantic.Cursor.t) ->
+          |> List.map (fun ({ span; _ } : Semantic.Name.t) ->
               Types.DocumentHighlight.create
                 ~range:(Text_pos.range doc.positions span)
                 ())

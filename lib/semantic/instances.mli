@@ -1,8 +1,7 @@
 (** Finds the modules that a file makes: those that are written in it with a
     body, those that are given a module type, the parameters of functors, and
     what functors make. Their names and types have symbols of their own, which
-    no declaration has, so the language server goes back from them to what is
-    written:
+    no declaration has, so a search goes back from them to what is written:
 
     {v
     module type Ord {
@@ -12,8 +11,7 @@
     int f(s::Key* k) { return 0; }
     v}
 
-    For the cursor on `s::Key`, `s` is declared on line 4, and its `Key` on line
-    2. *)
+    For `s::Key`, `s` is declared on line 4, and its `Key` on line 2. *)
 
 type origin =
   | From of Modules.t
