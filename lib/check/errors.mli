@@ -949,6 +949,20 @@ val always_fails : Source.Span.t -> Constant.undefined -> Diagnostic.t
 
     See {!Failures} for how these are found. *)
 
+val address_of_constexpr : Source.Span.t -> Diagnostic.t
+(** [address_of_constexpr span] is for `&` on a `constexpr` constant. C23 gives
+    it an address, as it is an object, but Clam has only its value:
+
+    {v
+    constexpr int LIMIT = 64;
+
+    &LIMIT;
+
+    error: taking the address of a `constexpr` constant is not implemented yet
+    v}
+
+    `&` on an enumerator or a macro of a C header gets {!no_address}. *)
+
 val address_of_bits : Source.Span.t -> Diagnostic.t
 (** [address_of_bits span] is for a pointer to a bit-field:
 

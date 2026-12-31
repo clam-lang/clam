@@ -159,6 +159,33 @@ let named (st : State.t) e =
   |> Option.and_then (fun symbol ->
       kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
 
+(* What `&` on [e] reports when [e] has no place. A constant that Clam declares,
+   other than an enumerator, is `constexpr`: C23 gives it an address, as it is
+   an object. A macro of a C header has no address, as in C. *)
+let no_address_of (st : State.t) e =
+  match
+    Uses.named st.resolved e
+    |> Option.and_then (fun symbol ->
+        Symbols.find_opt symbol st.interface.values)
+  with
+  | Some
+      {
+        kind =
+          Constant
+            ( Integer_constant _ | Floating_constant _ | Bool_constant _
+            | C_string _ | Null );
+        linkage = Native;
+      } ->
+      Errors.address_of_constexpr
+  | Some { kind = Constant _; linkage = C_symbol | C_header _ }
+  | Some
+      {
+        kind = Constant (Enumerator _) | Function _ | Variable _ | Expression _;
+        _;
+      }
+  | None ->
+      Errors.no_address
+
 (* Members *)
 
 (* The values that a bit-field has, if they are not all of its type's: 0 to 7 for
@@ -1215,7 +1242,7 @@ and address_of st operand ~span =
       match locate st e with
       | Function_at pointer -> pointer
       | located -> (
-          match place_of st e located ~otherwise:Errors.no_address with
+          match place_of st e located ~otherwise:(no_address_of st e) with
           | Some (Member (_, { is_bit_field = true; _ }), _) ->
               reject st e Errors.address_of_bits
           | Some (place, { ty; _ }) when is_unaligned place ty ->
