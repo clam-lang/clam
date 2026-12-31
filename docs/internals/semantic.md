@@ -2,7 +2,7 @@
 
 `lib/semantic` answers questions about the files of a program: which name is at an offset, what it stands for, where that is declared and defined, what it is as a line of Clam, and which other names are the same thing. It speaks in the terms of the compiler: paths, offsets and spans in bytes (`Source.Offset.t`, `Source.Span.t`), symbols, modules and members. It knows nothing of an editor, of lines and columns, or of the Language Server Protocol, and its `dune` file has none of `linol`, `eio` or `lsp`.
 
-The language server ([lsp.md](lsp.md)) is one client of it. It turns the line and character that an editor sends into an offset, asks `Semantic`, and turns the places that come back into locations of the protocol. An indexer that lists every name with what it stands for would be another.
+The language server ([lsp.md](lsp.md)) is one client of it. It turns the line and character that an editor sends into an offset, asks `Semantic`, and turns the places that come back into locations of the protocol. An indexer that writes every name of a file with what it stands for, as [SCIP](https://github.com/sourcegraph/scip) does, would be another: `Occurrences.in_file` gives it what it needs.
 
 ```
 editor          lib/lsp                       lib/semantic
@@ -28,6 +28,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | `References.in_workspace workspace ~include_declaration path offset` | those names in every file of the workspace, by file |
 | `Identity.of_referent workspace analysis referent` | what a referent is, in a form that `Identity.same` compares, also with a name of another file |
 | `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
+| `Occurrences.in_file workspace path` | every name in the file, with what it stands for, its role and its moniker |
 
 With the three files of the next section open (`shape_interface`, `shape` and `main` are their texts), this goes to the definition of `sum` in `shape::sum`, at the offset 100 of `main.clm`:
 
@@ -431,7 +432,79 @@ A file can only use `sum` if its text has `sum` in it, so the others are not che
 
 ### Without the declaration, the places that declare and define are left out
 
-A client can ask for the references without the declaration (`~include_declaration:false`). Then a name that `Definition` gives as the declaration or the definition of what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above.
+A client can ask for the references without the declaration (`~include_declaration:false`). Then a name that `Definition` gives as the declaration or the definition of what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above. `Identity.role` says which a name is.
+
+## Every name of a file
+
+`Occurrences.in_file` lists each name of a file, in the order of the text, with what it stands for, what it does with that (its role), and a moniker: a key that is the same for every name of one thing. An indexer writes one occurrence of SCIP for each, with the moniker as its symbol and the role as its role, and the summary of each thing that the file defines as its documentation (`Summary.of_referent`).
+
+For the `main.clm` of "One name through `Name.at`", in a folder of the workspace with `shape.clmi` and `shape.clm`, it gives:
+
+```
+7..12 shape    uses     shape.clm:0
+38..42 area     defines  main.clm:38
+43..48 shape    uses     shape.clm:0
+50..55 Point    uses     shape.clmi:5
+57..58 p        defines  local 0
+71..75 copy     defines  local 1
+79..80 p        uses     local 0
+93..98 shape    uses     shape.clm:0
+100..103 sum      uses     shape.clm:4
+104..105 p        uses     local 0
+109..113 copy     uses     local 1
+114..115 x        uses     shape.clmi:26
+```
+
+The first `shape` uses the module that `shape.clm` defines, as its declaration here only gives it a name. `lib/semantic/test/occurrences_test.ml` prints this, and a longer file with a functor.
+
+### The names come from one walk over the tokens
+
+`Name.all` looks at each token of the file once, as `Name.spelled` does for one word, and keeps those that are spelled as a name and stand for something. `Name.at` on a token for each offset would find the same names, but would look for the token from the root of the tree each time.
+
+Each name then costs a search for its definition, for the moniker, and one for its definition and its declaration, for the role. Each search is a few lookups (see "Each step of a search is a lookup").
+
+### A role is where the searches of `Definition` end
+
+| role | the name is | example |
+|---|---|---|
+| `Defines` | where `Definition` finds the definition | `sum` in `int sum(Point* p) { ... }` of `shape.clm`, a local where it is declared, `compare` in the braces of `Ord` |
+| `Declares` | where it finds the declaration, and not the definition | `sum` in `int sum(Point* p);` of `shape.clmi` |
+| `Uses` | anywhere else | `sum` in `shape::sum(p)` |
+
+These are the three roles of git-nit's reader of SCIP (`Definition`, `Declaration` and `Reference`), where a declaration is a forward definition.
+
+### A moniker is where the thing is defined
+
+What other files can name has the moniker `Global`: the places that `Identity` has for it, each the path of the file from the folder of the workspace that holds it (`Workspace.path_in_folder`), and the offset of the name there. `shape.clm:4` is `sum`.
+
+- It is unique, as one name does not define two things.
+- It is the same for both instances of a functor, as `Identity` counts them as one thing: `a::checks` and `b::checks` are both `main.clm:223` in the test.
+- It is the same in each run on the same text, and it changes when the text before the name does. An index is of one state of the files, so that is enough.
+- It needs no form of its own for each kind of thing: a member, an enumerator and a module are all a place.
+
+A path of modules, as `shape::sum`, would last through more edits, and read better. But a local, a member of a struct with no name, and what a functor makes would each need a form of their own, and an alias gives one thing two paths. git-nit's indexers name a symbol by its place too.
+
+A C name is at a place in its header, which no folder of the workspace holds, so its path is the one on that machine.
+
+### What only one file can name is numbered in that file
+
+A local of a function, and what only a module type defines (`Identity.Declared_only`), are `Local` monikers, numbered from 0 in the order in which the file first names each (`Local_numbers`). Two files can each have a `local 0`, as two documents of SCIP can.
+
+```c
+module type Any { type Key; }
+
+module type Has { module inner : Any; }
+
+module pair(m : Has, n : Has) {
+    type First = m::inner::Key; // `inner` is local 2, `Key` local 3
+    type Second = n::inner::Key; // local 4 and local 5: another module
+    type Again = m::inner::Key; // local 2 and local 3 again
+}
+```
+
+A local is known by its symbol only in its own file. What only a module type defines has no place of its own (see "What only a module type defines is compared by what it is"), and `elem::compare` and `item::compare` would be one if they were known by the place in `Ord`.
+
+So the numbers are found by what the names stand for, as `Referent.same` compares them. A symbol, a functor and a member are found in a map. A module and a module type are compared with the others of their name in the file, as `Modules.same_module` compares some by the value itself, which has no order. There are as many as there are modules with one module type whose module of that name the file names.
 
 ## What is missing
 
@@ -448,8 +521,9 @@ A client can ask for the references without the declaration (`~include_declarati
 2. `lib/semantic/name.mli`: `at`, `word_at` and `spelled`, and the walk from an offset to a referent. In `name.ml`, `referent` tries each kind of name in turn.
 3. `lib/semantic/referent.mli`: what a name can stand for, and `same`.
 4. `lib/semantic/definition.mli`: the search for a declaration or a definition. `check_index.mli` has what it looks up.
-5. `lib/semantic/identity.mli` compares two referents by their definitions, and `references.mli` uses it to find the names that are the same thing.
-6. `lib/semantic/summary.mli`: what a name stands for, as Clam.
-7. `lib/semantic/members.mli` goes between the name of a member and its body.
-8. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
-9. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets, and `queries_test.ml` the queries through a workspace.
+5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name. `references.mli` uses it to find the names that are the same thing.
+6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals.
+7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
+8. `lib/semantic/members.mli` goes between the name of a member and its body.
+9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
+10. `lib/semantic/test/name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files.

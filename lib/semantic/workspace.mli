@@ -70,6 +70,12 @@ val module_files : t -> open_file list
     The folders are read the first time that this is asked for, and a change on
     disk after that is not seen in [t]. *)
 
+val path_in_folder : t -> Path.t -> Path.t
+(** [path_in_folder t path] is [path] as it is written from the first folder of
+    [t] that holds it, as [shape.clm] for [/src/shape.clm] in the folder [/src].
+    Both are canonical ({!canonical}) first. It is the canonical path if no
+    folder holds it. *)
+
 (** {1 For the queries of [Semantic]}
 
     A client does not need these: they are how the queries read the workspace,

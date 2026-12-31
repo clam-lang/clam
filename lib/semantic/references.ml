@@ -54,7 +54,10 @@ let in_workspace workspace ~include_declaration path offset =
       | Some wanted ->
           let keep (analysis : Driver.analysis) named =
             include_declaration
-            || not (Identity.is_declaration workspace analysis named)
+            ||
+            match Identity.role workspace analysis named with
+            | Defines | Declares -> false
+            | Uses -> true
           in
           let in_analysis path (analysis : Driver.analysis) =
             {
