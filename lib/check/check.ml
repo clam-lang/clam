@@ -234,16 +234,18 @@ let types_in scope e =
 
    A struct, an array or a pointer needs an object in the C, which is not
    implemented. An enum is not yet either: its [Enumerator] would be taken for
-   one of the enum, which [Matching] compares with the enum and not alone. *)
-let constant_of_value (ty : Ty.t) (value : Typed.constant) :
-    Interface.constant option =
-  match (ty, value) with
-  | Integer ty, Int_value { value; _ } -> Some (Integer_constant { ty; value })
-  | Floating ty, Floating_value { value; _ } ->
-      Some (Floating_constant { ty; value })
-  | Bool, Bool_value value -> Some (Bool_constant value)
-  | Nullptr, Null_value _ -> Some Null
-  | _ -> failwith "a constant of another type than its own"
+   one of the enum, which [Matching] compares with the enum and not alone.
+   [has_constant_type] has kept to the types above, and the initializer has been
+   converted to the declared type, so the value is one of those types, and an
+   [Int_value] has the declared type as its own. *)
+let constant_of_value : Typed.constant -> Interface.constant = function
+  | Int_value { ty; value } -> Integer_constant { ty; value }
+  | Floating_value { ty; value } -> Floating_constant { ty; value }
+  | Bool_value value -> Bool_constant value
+  | Null_value _ -> Null
+  | Function_address _ | Address _ | Text_value _ | Array_value _ | Zero_value
+  | Slice_value _ | Struct_value _ | Union_value _ | Case_value _ ->
+      failwith "a constant of a type that a constant cannot have"
 
 let has_constant_type : Ty.t -> bool = function
   | Integer _ | Floating _ | Bool | Nullptr -> true
@@ -297,7 +299,7 @@ and constant_value st ~(declared : Ty.slot) e =
   else
     let typed = Expression.expr st ~expected:declared.ty e in
     match Constant.eval typed with
-    | Ok value -> constant_of_value declared.ty value
+    | Ok value -> Some (constant_of_value value)
     | Error error ->
         Errors.constant_not_constant (expr_span e) error
         |> Option.iter (report st);
