@@ -1,5 +1,8 @@
 open Interface_intf.Types
 
+let substitute_enum (substitution : Ty.substitution) (enum : Ty.enum) =
+  { enum with id = substitution.body enum.id }
+
 let substitute (substitution : Ty.substitution) value =
   let kind =
     match value.kind with
@@ -9,8 +12,11 @@ let substitute (substitution : Ty.substitution) value =
     | Expression { slot; gives } ->
         Expression { slot = Ty.substitute substitution slot; gives }
     | Constant (Enumerator { enum; value }) ->
-        let enum = { enum with id = substitution.body enum.id } in
-        Constant (Enumerator { enum; value })
+        Constant
+          (Enumerator { enum = substitute_enum substitution enum; value })
+    | Constant (Enum_constant { enum; value }) ->
+        Constant
+          (Enum_constant { enum = substitute_enum substitution enum; value })
     | Constant
         ( Integer_constant _ | Floating_constant _ | Bool_constant _
         | C_string _ | Null ) as constant ->
@@ -25,7 +31,7 @@ let constant_type : constant -> Ty.t = function
   | Integer_constant { ty; _ } -> Integer ty
   | Floating_constant { ty; _ } -> Floating ty
   | Bool_constant _ -> Bool
-  | Enumerator { enum; _ } -> Enum enum
+  | Enumerator { enum; _ } | Enum_constant { enum; _ } -> Enum enum
   | C_string { element; _ } -> c_string element
   | Null -> Nullptr
 

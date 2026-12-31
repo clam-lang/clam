@@ -1,0 +1,16 @@
+error: `DEFAULT` does not have the value that the module type gives it
+    ┌─ constexpr_enum_module_type.clm:22:32
+ 22 │  module other_value : Palette = green; // an error: compared by the value
+    │                                 ^^^^^ expected `RED`, found `GREEN`
+error: `DEFAULT` does not have the type that the module type gives it
+    ┌─ constexpr_enum_module_type.clm:23:31
+ 23 │  module other_enum : Palette = dark; // an error: `Shade` is not `Colour`
+    │                                ^^^^ expected `Colour`, found `Shade`
+error: `DEFAULT` does not have the type that the module type gives it
+    ┌─ constexpr_enum_module_type.clm:24:28
+ 24 │  module integer : Palette = zero; // an error: `int` is not `Colour`
+    │                             ^^^^ expected `Colour`, found `int`
+error: `SIDE` does not have the value that the module type gives it
+    ┌─ constexpr_enum_module_type.clm:37:30
+ 37 │  module wrong_side : Choice = right; // an error: the enum is the module type's own
+    │                               ^^^^^ expected `LEFT`, found `RIGHT`

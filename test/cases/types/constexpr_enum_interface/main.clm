@@ -1,0 +1,12 @@
+module colours = #include "colours";
+
+module red {
+    constexpr colours::Colour DEFAULT = colours::RED;
+}
+
+module green {
+    constexpr colours::Colour DEFAULT = colours::GREEN;
+}
+
+module wrong : colours::Palette = red; // an error: `RED` is not `GREEN`
+module fine : colours::Palette = green;

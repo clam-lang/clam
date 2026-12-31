@@ -1,0 +1,37 @@
+type Colour = enum { RED, GREEN };
+type Shade = enum { DARK, LIGHT };
+
+module type Palette { constexpr Colour DEFAULT = RED; }
+
+module green {
+    constexpr Colour DEFAULT = GREEN;
+}
+
+module dark {
+    constexpr Shade DEFAULT = DARK;
+}
+
+module zero {
+    constexpr int DEFAULT = 0;
+}
+
+module red {
+    constexpr Colour DEFAULT = RED;
+}
+
+module other_value : Palette = green; // an error: compared by the value
+module other_enum : Palette = dark; // an error: `Shade` is not `Colour`
+module integer : Palette = zero; // an error: `int` is not `Colour`
+module fine : Palette = red;
+
+module type Choice {
+    type Side = enum { LEFT, RIGHT };
+    constexpr Side SIDE = LEFT;
+}
+
+module right {
+    type Side = enum { LEFT, RIGHT };
+    constexpr Side SIDE = RIGHT;
+}
+
+module wrong_side : Choice = right; // an error: the enum is the module type's own

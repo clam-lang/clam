@@ -1,0 +1,8 @@
+type Colour = enum { RED, GREEN };
+
+constexpr Colour LAST = GREEN;
+
+int main() {
+    Colour c = LAST; // `LAST` becomes the value of `GREEN`
+    return (int)c - 1;
+}

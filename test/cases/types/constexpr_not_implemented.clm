@@ -2,7 +2,6 @@ type Point = struct { int x; int y; };
 type Colour = enum { RED, GREEN };
 
 constexpr Point ORIGIN = { 0, 0 };
-constexpr Colour FIRST = RED;
 constexpr int* NOWHERE = nullptr;
 constexpr int[2] PAIR = { 1, 2 };
 constexpr int CAST = (int)(Colour)1;

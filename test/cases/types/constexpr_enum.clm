@@ -1,0 +1,16 @@
+type Colour = enum { RED, GREEN };
+type Shade = enum { DARK, LIGHT };
+
+constexpr Colour FIRST = RED;
+constexpr Colour ONE = 1; // an error: `int` is not `Colour`, as in a function
+constexpr Colour MIXED = DARK; // an error: another enum
+constexpr int NUMBER = RED; // an error: `Colour` is not `int`
+constexpr Colour SUM = RED + 1; // an error: no arithmetic on an enum
+constexpr Colour LOOP = AGAIN; // an error: a cycle
+constexpr Colour AGAIN = LOOP;
+
+int[FIRST] counts = {}; // an error: a length is an integer, and `FIRST` is not
+
+Colour* first() {
+    return &FIRST; // not implemented yet, as for a `constexpr int`
+}

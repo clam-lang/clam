@@ -1,0 +1,31 @@
+error: mismatched types
+    ┌─ constexpr_enum.clm:5:24
+  5 │  constexpr Colour ONE = 1; // an error: `int` is not `Colour`, as in a function
+    │                         ^ expected `Colour`, found `int`
+    = help: use `#to_enum(Colour, ...)`, which checks that an enumerator has the value
+error: mismatched types
+    ┌─ constexpr_enum.clm:6:26
+  6 │  constexpr Colour MIXED = DARK; // an error: another enum
+    │                           ^^^^ expected `Colour`, found `Shade`
+error: mismatched types
+    ┌─ constexpr_enum.clm:7:24
+  7 │  constexpr int NUMBER = RED; // an error: `Colour` is not `int`
+    │                         ^^^ expected `int`, found `Colour`
+    = help: write the conversion: `(int)(...)`
+error: cannot do arithmetic on `Colour`
+    ┌─ constexpr_enum.clm:8:24
+  8 │  constexpr Colour SUM = RED + 1; // an error: no arithmetic on an enum
+    │                         ^^^ expected a number
+    = help: convert it to an integer first: `(int)(...)`
+error: cycle detected when evaluating `LOOP`
+    ┌─ constexpr_enum.clm:9:18
+  9 │  constexpr Colour LOOP = AGAIN; // an error: a cycle
+    │                   ^^^^ its value needs itself
+error: mismatched types
+    ┌─ constexpr_enum.clm:12:5
+ 12 │  int[FIRST] counts = {}; // an error: a length is an integer, and `FIRST` is not
+    │      ^^^^^ expected an integer, found `Colour`
+error: taking the address of a `constexpr` constant is not implemented yet
+    ┌─ constexpr_enum.clm:15:13
+ 15 │      return &FIRST; // not implemented yet, as for a `constexpr int`
+    │              ^^^^^ 

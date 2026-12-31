@@ -1,0 +1,15 @@
+module stdio = #include "<stdio.h>";
+module colours = #include "colours";
+
+module chosen : colours::Palette {}
+
+int main() {
+    colours::Colour c = colours::FIRST;
+    stdio::printf(
+        c"%d %d %d\n",
+        (int)c,
+        (int)colours::first(),
+        (int)chosen::DEFAULT
+    );
+    return 0;
+}
