@@ -1,0 +1,20 @@
+error: cannot find `MISSING` in this scope
+    ┌─ constant_unknown_name.clm:1:23
+  1 │  constexpr int LIMIT = MISSING + 1; // error: cannot find `MISSING`, reported once
+    │                        ^^^^^^^ not found in this scope
+error: `sizeof` is not implemented yet
+    ┌─ constant_unknown_name.clm:2:22
+  2 │  constexpr int SIZE = sizeof(int); // error: `sizeof` is not implemented, reported once
+    │                       ^^^^^^^^^^^ 
+error: cannot find `UNKNOWN` in this scope
+    ┌─ constant_unknown_name.clm:4:21
+  4 │  int[*] counted = { [UNKNOWN] = 1, [ALSO] = 2 }; // each name reported once
+    │                      ^^^^^^^ not found in this scope
+error: cannot find `ALSO` in this scope
+    ┌─ constant_unknown_name.clm:4:36
+  4 │  int[*] counted = { [UNKNOWN] = 1, [ALSO] = 2 }; // each name reported once
+    │                                     ^^^^ not found in this scope
+error: cannot find `GONE` in this scope
+    ┌─ constant_unknown_name.clm:7:27
+  7 │      constexpr int INNER = GONE; // reported once in a nested module too
+    │                            ^^^^ not found in this scope

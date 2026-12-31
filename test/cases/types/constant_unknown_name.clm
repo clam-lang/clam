@@ -1,0 +1,8 @@
+constexpr int LIMIT = MISSING + 1; // error: cannot find `MISSING`, reported once
+constexpr int SIZE = sizeof(int); // error: `sizeof` is not implemented, reported once
+
+int[*] counted = { [UNKNOWN] = 1, [ALSO] = 2 }; // each name reported once
+
+module inner {
+    constexpr int INNER = GONE; // reported once in a nested module too
+}

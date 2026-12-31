@@ -762,6 +762,10 @@ let operand t node =
 let value t node = any t node ~name:None |> complete t node
 let value_named t path = t.name t path |> complete t path
 
+(* Where a value with no designator goes in [count]: after the index before it,
+   or not known after a nested designator or an index that has no value. *)
+type next_index = At of Z.t | After_nested | Unknown
+
 (* The length that an initializer gives an array: one more than the largest
    index that is given a value, as in C. For [{ [2] = 7, [0] = 5, 6 }]:
 
@@ -773,36 +777,47 @@ let value_named t path = t.name t path |> complete t path
 
    The checker reports a negative index and a designator of a member. After
    [[0].x] a value can be for the next member of the element, which has no types
-   here, so [next] is [None]. *)
+   here, so the next index is [After_nested]. Each index is evaluated, also
+   after one that has no value, as [Resolve] leaves what is wrong in them to
+   this. *)
 let count t braced =
   let index_of item ~next =
-    match Init_item.designators item |> List.map Designator.designation with
-    | [] when Option.is_none next ->
+    match
+      (Init_item.designators item |> List.map Designator.designation, next)
+    with
+    | [], At index -> Some index
+    | [], After_nested ->
         report_not_implemented t item
           "counting elements after a nested designator is";
         None
-    | Some (Designate_index e) :: _ ->
+    | [], Unknown -> None
+    | Some (Designate_index e) :: _, _ ->
         evaluate t Index e
         |> Option.map (fun ({ value; _ } : Integer.typed_value) ->
             Z.max Z.zero value)
-    | (Some (Designate_member _) | None) :: _ | [] ->
-        Some (Option.value next ~default:Z.zero)
+    | (Some (Designate_member _) | None) :: _, (After_nested | Unknown) ->
+        Some Z.zero
+    | (Some (Designate_member _) | None) :: _, At index -> Some index
   in
-  let add counted item =
-    Option.bind counted (fun (length, next) ->
-        index_of item ~next
-        |> Option.map (fun index ->
-            let after = Z.succ index in
-            let next =
-              match Init_item.designators item with
-              | [] | [ _ ] -> Some after
-              | _ :: _ :: _ -> None
-            in
-            (Z.max length after, next)))
+  let add (length, next) item =
+    let index = index_of item ~next in
+    let next =
+      match (index, Init_item.designators item) with
+      | Some index, ([] | [ _ ]) -> At (Z.succ index)
+      | Some _, _ :: _ :: _ -> After_nested
+      | None, _ -> Unknown
+    in
+    let length =
+      match (length, index) with
+      | Some length, Some index -> Some (Z.max length (Z.succ index))
+      | Some _, None | None, _ -> None
+    in
+    (length, next)
   in
-  Expr_braced.items braced
-  |> List.fold ~init:(Some (Z.zero, Some Z.zero)) add
-  |> Option.map (fun (length, _) -> length)
+  let length, _ =
+    Expr_braced.items braced |> List.fold ~init:(Some Z.zero, At Z.zero) add
+  in
+  length
 
 let counted_array t suffix initializer_ element =
   match initializer_ with

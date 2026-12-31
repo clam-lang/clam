@@ -60,7 +60,17 @@
     The `width` in `size.width` and the `.circle` in `case .circle(r):` can be
     found only when the type of `size` is known, so `Check` looks them up. The
     types that are written at the top level are looked up by `Interface`, and so
-    are the constants in them, through {!in_initializer}. *)
+    are the constants in them, through {!in_initializer}.
+
+    `Interface` also reports what is wrong in the other expressions that it
+    evaluates: the initializer of a `constexpr` constant, and an index that the
+    length of a `T[*]` is counted from. {!run} finds their names too, but does
+    not report them again:
+
+    {v
+    constexpr int LIMIT = MISSING + 1;      reported by Interface only
+    int[*] xs = { [MISSING] = 1, 2 };       so is this
+    v} *)
 
 type t
 (** What the names in the functions and initializers of a file stand for. *)
@@ -70,8 +80,9 @@ val empty : t
 
 val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
 (** [run m file] looks up the names in the bodies and the initializers of
-    [file], the `.clm` of the module [m], and gives what there is to report. [m]
-    is as {!Modules.of_implementation} gives it for the same [file]. *)
+    [file], the `.clm` of the module [m], and gives what there is to report, but
+    for what `Interface` reports. [m] is as {!Modules.of_implementation} gives
+    it for the same [file]. *)
 
 val in_functors : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
 (** [in_functors m file] is what {!run} gives, but only for the bodies of the

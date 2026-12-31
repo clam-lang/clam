@@ -1,0 +1,4 @@
+error: cannot find `MISSING` in this scope
+    ┌─ main.clmi:1:23
+  1 │  constexpr int LIMIT = MISSING + 1; // error: cannot find `MISSING`
+    │                        ^^^^^^^ not found in this scope
