@@ -104,21 +104,21 @@ let variables st module_ decl =
   if Var_decl.is_extern decl then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
-let not_a_constant (use : Interface.Elaborate.use) =
-  match use with
+let not_a_constant (purpose : Interface.Elaborate.constant_purpose) =
+  match purpose with
   | Length -> Errors.length_not_constant
   | Index -> Errors.index_not_constant
   | Enumerator -> Errors.enumerator_not_constant
   | Width -> Errors.width_not_constant
 
-let integer_constant st use e : Integer.typed_value option =
+let integer_constant st purpose e : Integer.typed_value option =
   let value = Expression.infer st e in
   match (value.ty, Constant.eval value) with
   | Integer ty, Ok constant -> Some { ty; value = Constant.int_of constant }
   | Bool, Ok constant ->
       Some { ty = Integer.int; value = Constant.int_of constant }
   | (Integer _ | Bool), Error error ->
-      not_a_constant use (expr_span e) error |> Option.iter (report st);
+      not_a_constant purpose (expr_span e) error |> Option.iter (report st);
       None
   | Error, _ -> None
   | ty, _ ->
@@ -252,7 +252,7 @@ let rec checked_alone :
 
 (* A constant in a type in a function, as `int[N]`. Its names were resolved
    with the function's. *)
-and constant_in_function target (outer : State.t) use e :
+and constant_in_function target (outer : State.t) purpose e :
     Interface.Elaborate.evaluated =
   let named path =
     Resolve.use path outer.resolved
@@ -262,9 +262,9 @@ and constant_in_function target (outer : State.t) use e :
     checked_alone target
       (Symbol.Module_id.built_in "<constant>")
       ~resolved:outer.resolved ~named
-      ~not_constant:(fun span -> not_a_constant use span Not_constant)
+      ~not_constant:(fun span -> not_a_constant purpose span Not_constant)
       e
-      (fun st -> integer_constant st use e)
+      (fun st -> integer_constant st purpose e)
   in
   { found; diagnostics }
 
@@ -277,12 +277,12 @@ let at_module_level target scope ~named ~not_constant e check =
   in
   (found, resolve_diagnostics @ diagnostics)
 
-let constant target scope ~named use e : Interface.Elaborate.evaluated =
+let constant target scope ~named purpose e : Interface.Elaborate.evaluated =
   let found, diagnostics =
     at_module_level target scope ~named
-      ~not_constant:(fun span -> not_a_constant use span Not_constant)
+      ~not_constant:(fun span -> not_a_constant purpose span Not_constant)
       e
-      (fun st -> integer_constant st use e)
+      (fun st -> integer_constant st purpose e)
   in
   { found; diagnostics }
 

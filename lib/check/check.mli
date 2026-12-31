@@ -47,10 +47,10 @@
     - {!State} is what they share, and {!Errors} has all the messages. *)
 
 val constant : Target.t -> Interface.constant_in_type
-(** [constant target scope ~named use e] is the value of [e], a constant
+(** [constant target scope ~named purpose e] is the value of [e], a constant
     expression in a type that is written at module level, where [scope] has the
-    names. [use] says what it is for: the length of an array, the value of an
-    enumerator, the width of a bit-field or the index of a designator.
+    names. [purpose] says what it is for: the length of an array, the value of
+    an enumerator, the width of a bit-field or the index of a designator.
 
     {v
     constexpr int N = 4;

@@ -3,7 +3,7 @@ module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 module Body_id = Symbol.Body_id
 
-type use = Length | Index | Enumerator | Width
+type constant_purpose = Length | Index | Enumerator | Width
 
 type declared =
   | Being_read of {
@@ -17,7 +17,7 @@ type evaluated = {
   diagnostics : Diagnostic.t list;
 }
 
-type constant = use -> expr -> evaluated
+type constant = constant_purpose -> expr -> evaluated
 
 type body_kind =
   | Struct_body
@@ -117,8 +117,8 @@ let report t = Diagnostics.report t.diagnostics
 let report_all t = Diagnostics.report_all t.diagnostics
 let report_at t = Diagnostics.report_at t.diagnostics
 
-let evaluate t use e =
-  let { found; diagnostics } : evaluated = t.constant use e in
+let evaluate t purpose e =
+  let { found; diagnostics } : evaluated = t.constant purpose e in
   report_all t diagnostics;
   found
 
