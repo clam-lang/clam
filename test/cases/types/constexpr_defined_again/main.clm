@@ -1,0 +1,3 @@
+constexpr int LIMIT = 64;
+
+int main() { return LIMIT; }

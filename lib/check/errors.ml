@@ -721,6 +721,7 @@ let must_be_constant what span (error : Constant.error) =
 let initializer_not_constant =
   must_be_constant "the initializer of a module-level variable"
 
+let constant_not_constant = must_be_constant "a constant"
 let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "a `case` label"
 let enumerator_not_constant = must_be_constant "an enumerator"

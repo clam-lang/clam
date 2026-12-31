@@ -967,6 +967,7 @@ and locate_name st e =
       constant (Int value) (Integer ty)
   | Some (_, Constant_name (Floating_constant { ty; value })) ->
       constant (Floating value) (Floating ty)
+  | Some (_, Constant_name (Bool_constant value)) -> constant (Bool value) Bool
   | Some (_, Constant_name (Enumerator { enum; value })) ->
       constant (Int value) (Enum enum)
   | Some (_, Constant_name (C_string { element; units })) ->

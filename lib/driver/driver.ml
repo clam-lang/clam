@@ -389,7 +389,9 @@ and read_interface st ~including id path =
   let ( { Interface.own = types; included; externs; applications },
         type_diagnostics ) =
     Interface.read target names (origin_of path) ~interface:None
-      ~included:known_by_others ~constant:(Check.constant target) parsed.file
+      ~included:known_by_others ~constant:(Check.constant target)
+      ~evaluate_constant:(Check.evaluate_constant target)
+      parsed.file
   in
   let includes = includes_of st parsed in
   let sources = extern_sources st ~interface:None ~own:externs includes in
@@ -456,7 +458,9 @@ let read_implementation st id path ~(interface : interface option) : declared =
   in
   let { Interface.own; included; applications; externs }, type_diagnostics =
     Interface.read target names Implementation ~interface:own_interface
-      ~included:known_by_others ~constant:(Check.constant target) parsed.file
+      ~included:known_by_others ~constant:(Check.constant target)
+      ~evaluate_constant:(Check.evaluate_constant target)
+      parsed.file
   in
   record_applications st path applications;
   let types = Interface.union own included in

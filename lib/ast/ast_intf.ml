@@ -623,6 +623,11 @@ module type DECL_VIEWS = sig
     (** [is_extern decl] is whether `extern` is one of the
         {!storage_specifiers}. *)
 
+    val is_constexpr : var_decl -> bool
+    (** [is_constexpr decl] is whether `constexpr` is one of the
+        {!storage_specifiers}, which makes [decl] declare constants, as in
+        `constexpr int LIMIT = 64;`. *)
+
     val alignas : var_decl -> alignas list
 
     val qualifiers : var_decl -> Token.t list

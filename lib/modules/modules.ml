@@ -244,12 +244,16 @@ let enumerators ty st =
   |> List.fold ~init:st (fun st enumerator ->
       declare_token (Enumerator.name enumerator) ~kind:Constant ~role:Defines st)
 
-let specifiers tokens st =
+(* What a declaration can be marked `constexpr` for: a variable, which is then a
+   constant, and not yet a function. *)
+type constexpr = Makes_a_constant | Not_implemented_yet
+
+let specifiers tokens ~constexpr st =
   tokens
   |> List.fold ~init:st (fun st (token : Token.t) ->
-      match token.kind with
-      | Extern -> st
-      | kind ->
+      match (token.kind, constexpr) with
+      | Extern, _ | Constexpr, Makes_a_constant -> st
+      | kind, (Makes_a_constant | Not_implemented_yet) ->
           not_implemented token.span
             (Format.asprintf "`%a` at module level is" Token.pp_kind kind)
             st)
@@ -268,11 +272,6 @@ let misplaced_body decl ~extern st =
   | Some span, false, Interface -> report (body_in_interface span) st
   | Some span, false, Module_type -> report (body_in_module_type span) st
   | Some _, false, Implementation | None, _, _ -> st
-
-let is_constexpr decl =
-  List.exists
-    (fun (token : Token.t) -> token.kind = Constexpr)
-    (Var_decl.storage_specifiers decl)
 
 let misplaced_initializer variable ~extern st =
   match
@@ -311,7 +310,9 @@ let function_ decl st =
       let extern = Fn_decl.is_extern decl in
       let role = function_role decl st.place ~extern in
       st
-      |> specifiers (Fn_decl.storage_specifiers decl)
+      |> specifiers
+           (Fn_decl.storage_specifiers decl)
+           ~constexpr:Not_implemented_yet
       |> misplaced_body decl ~extern
       |> extern_in_functor decl ~extern
       |> declare_token name ~kind:Function ~role
@@ -322,21 +323,45 @@ let variable_role st ~extern =
   | false, (Interface | Module_type) -> Declares
   | false, Implementation -> Defines
 
+(* A constant has its value where it is declared, also in an interface and in a
+   module type, so it is defined there and the module inherits it. *)
+let constant variable st =
+  let st =
+    match (Variable.initializer_ variable, span variable) with
+    | None, Some span -> report (constant_without_value span) st
+    | Some _, _ | None, None -> st
+  in
+  declare_token (Variable.name variable) ~kind:Constant ~role:Defines st
+
+let variable variable ~extern ~role st =
+  st
+  |> misplaced_initializer variable ~extern
+  |> declare_token (Variable.name variable) ~kind:Variable ~role
+
+let extern_constant decl st =
+  match
+    List.find_opt
+      (fun (token : Token.t) -> token.kind = Extern)
+      (Var_decl.storage_specifiers decl)
+  with
+  | Some token -> report (extern_constant token.span) st
+  | None -> st
+
 let variables decl st =
   let extern = Var_decl.is_extern decl in
-  let role = variable_role st ~extern in
   let st =
     st
-    |> specifiers (Var_decl.storage_specifiers decl)
-    |> extern_in_functor decl ~extern
+    |> specifiers (Var_decl.storage_specifiers decl) ~constexpr:Makes_a_constant
     |> enumerators (Var_decl.ty decl)
   in
-  Var_decl.variables decl
-  |> List.fold ~init:st (fun st variable ->
-      st
-      |> (if is_constexpr decl then Fun.id
-          else misplaced_initializer variable ~extern)
-      |> declare_token (Variable.name variable) ~kind:Variable ~role)
+  if Var_decl.is_constexpr decl then
+    Var_decl.variables decl
+    |> List.fold ~init:(extern_constant decl st) (fun st v -> constant v st)
+  else
+    let role = variable_role st ~extern in
+    Var_decl.variables decl
+    |> List.fold ~init:(extern_in_functor decl ~extern st) (fun st v ->
+        variable v ~extern ~role st)
 
 let abstract_type decl name st =
   match (st.place, span decl) with

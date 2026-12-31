@@ -27,7 +27,3 @@ error: `static_assert` is not implemented yet
     ┌─ not_implemented_modules.clm:14:1
  14 │  static_assert(1);
     │  ^^^^^^^^^^^^^^^^^ 
-error: `constexpr` at module level is not implemented yet
-    ┌─ not_implemented_modules.clm:15:1
- 15 │  constexpr int limit = 3;
-    │  ^^^^^^^^^ 

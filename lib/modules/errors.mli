@@ -133,6 +133,26 @@ val extern_with_initializer : Source.Span.t -> Diagnostic.t
     error: `extern` variable with an initializer
     v} *)
 
+val constant_without_value : Source.Span.t -> Diagnostic.t
+(** [constant_without_value span] is for a `constexpr` constant at [span] that
+    is declared without its value, also in an interface or a module type.
+
+    {v
+    module type Config { constexpr int SIZE; }
+
+    error: a constant needs a value
+    v} *)
+
+val extern_constant : Source.Span.t -> Diagnostic.t
+(** [extern_constant span] is for the `extern` at [span] of a `constexpr`
+    constant, which C23 does not allow either.
+
+    {v
+    extern constexpr int N = 4;
+
+    error: `extern` constant
+    v} *)
+
 (** {1 The interface and its file} *)
 
 (** What has the names that a body has to define: for a file the `.clmi`, and

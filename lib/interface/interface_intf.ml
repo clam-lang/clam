@@ -8,13 +8,14 @@ module Types = struct
     | C_header of C_include.entity
         (** what a C header declares, or a macro in it *)
 
-  (** A name with a value that is known when the program is compiled. All but
-      [Enumerator] are only from macros of C headers. *)
+  (** A name with a value that is known when the program is compiled: an
+      enumerator, a `constexpr` constant, or a macro of a C header. *)
   type constant =
     | Integer_constant of { ty : Integer.t; value : Z.t }
-        (** `#define LIMIT 3` *)
+        (** `#define LIMIT 3`, or `constexpr int LIMIT = 3;` *)
     | Floating_constant of { ty : Floating.t; value : Floating.value }
-        (** `#define SCALE 2.5` *)
+        (** `#define SCALE 2.5`, or `constexpr double SCALE = 2.5;` *)
+    | Bool_constant of bool  (** `constexpr bool VERBOSE = true;` *)
     | Enumerator of { enum : Ty.enum; value : Z.t }
         (** `B` in [type E = enum { A, B };], with the value 1 *)
     | C_string of { element : Integer.t; units : int list }
@@ -37,6 +38,35 @@ module Types = struct
             function that returns the value or a pointer to the place. *)
 
   type value = { kind : kind; linkage : linkage }
+
+  type evaluated_constant = {
+    found : constant option;  (** [None] when what is wrong was reported *)
+    diagnostics : Source.Diagnostic.t list;
+  }
+
+  type evaluate_constant =
+    Modules.t ->
+    value_of:(Symbol.t -> value option) ->
+    declared:Ty.slot ->
+    Ast.expr ->
+    evaluated_constant
+  (** A function that evaluates the initializer of a `constexpr` constant.
+      [evaluate scope ~value_of ~declared e] is the value of [e], as the type
+      [declared], and what there is to report about it.
+
+      - [scope] has the names that [e] can have in it: those of the module or
+        the module type that declares the constant.
+      - [value_of symbol] is what a name in [e] stands for. For a constant that
+        is not evaluated yet, it evaluates it first, so that one constant can
+        name another below it:
+
+      {v
+      constexpr int HALF = LIMIT / 2;   asks for LIMIT, which is evaluated now
+      constexpr int LIMIT = 64;
+      v}
+
+      It is [Check.evaluate_constant], which has to be handed in, as `Check`
+      depends on this library. *)
 
   type names = {
     type_of : Ty.slot Symbol.Map.t;
@@ -287,10 +317,12 @@ module type S = sig
     interface:t option ->
     included:t ->
     constant:Elaborate.constant ->
+    evaluate_constant:evaluate_constant ->
     Ast.file ->
     file * Source.Diagnostic.t list
-  (** [read target module_ origin ~interface ~included ~constant file] is the
-      types of what [file] declares and includes, and what there is to report.
+  (** [read target module_ origin ~interface ~included ~constant
+       ~evaluate_constant file] is the types of what [file] declares and
+      includes, and what there is to report.
 
       - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
@@ -300,6 +332,15 @@ module type S = sig
         more modules in it: the time does not depend much on how many there are,
         but for a [file] with an [interface], which goes through them all.
       - [constant] is as for [Elaborate.create].
+      - [evaluate_constant] gives the value of each `constexpr` constant that
+        [file] declares. A constant whose value needs itself is reported:
+
+      {v
+      constexpr int A = B + 1;
+      constexpr int B = A;
+
+      error: cycle detected when evaluating `A`
+      v}
 
       What is in [interface] is a part of the result, with the types that it
       leaves abstract defined:

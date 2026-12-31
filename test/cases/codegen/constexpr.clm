@@ -1,0 +1,4 @@
+constexpr int HALF = LIMIT / 2;
+constexpr int LIMIT = 64;
+
+int main() { return HALF - 32; }

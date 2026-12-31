@@ -18,6 +18,10 @@ type t =
   | Function_for_abstract of { abstract : Symbol.t; signature : Ty.signature }
   | Body of body
   | Not_extern
+  | Constant_value of {
+      wanted : Interface_intf.Types.constant;
+      found : Interface_intf.Types.constant;
+    }
   | Only_a_value
   | Only_extern_in_module
 
@@ -135,6 +139,26 @@ let type_differs { gives; right; _ } ~name ~at (wanted, found) =
     ~label:(Format.asprintf "expected `%s`, found `%s`" expected found)
     (Format.asprintf "`%s` does not have the type that %s" name gives)
 
+(* Only a constant that a module type can have is compared by its value. An
+   enumerator is compared with its enum. *)
+let constant_text : Interface_intf.Types.constant -> string = function
+  | Integer_constant { value; _ } -> Z.to_string value
+  | Floating_constant { value; _ } ->
+      Format.asprintf "%a" Floating.pp_value value
+  | Bool_constant value -> Bool.to_string value
+  | Null -> "nullptr"
+  | Enumerator _ | C_string _ -> failwith "a constant compared by its value"
+
+let value_differs { gives; right; _ } ~name ~at ~wanted ~found =
+  let expected, found =
+    match right with
+    | Wanted -> (constant_text wanted, constant_text found)
+    | Found -> (constant_text found, constant_text wanted)
+  in
+  Diagnostic.error at
+    ~label:(Format.asprintf "expected `%s`, found `%s`" expected found)
+    (Format.asprintf "`%s` does not have the value that %s" name gives)
+
 let body_differs sides ~name ~counterparts ~at body =
   Diagnostic.error at ~label:"has another definition"
     ~notes:[ Note (body_text sides ~counterparts body) ]
@@ -188,5 +212,7 @@ let diagnostic ~name ~compared_with ~counterparts ~at mismatch =
       function_for_abstract sides ~name ~at abstract signature
   | Body body -> body_differs sides ~name ~counterparts ~at body
   | Not_extern -> not_extern sides ~name ~at
+  | Constant_value { wanted; found } ->
+      value_differs sides ~name ~at ~wanted ~found
   | Only_a_value -> only_a_value sides ~name ~at
   | Only_extern_in_module -> only_extern_in_module sides ~name ~at

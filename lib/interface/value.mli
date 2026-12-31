@@ -7,6 +7,14 @@ val substitute :
 
     {v int(Key a, Key b)   ->   int(int a, int b) v} *)
 
+val c_string : Integer.t -> Ty.t
+(** [c_string element] is the type of [c"..."], `const char*`, where [element]
+    is the type of `char` on the target. *)
+
+val constant_type : Interface_intf.Types.constant -> Ty.t
+(** [constant_type constant] is the type of a use of [constant]: `int` after
+    `constexpr int LIMIT = 64;`. *)
+
 val ty : Interface_intf.Types.value -> Ty.t option
 (** [ty value] is the type of a function or a variable, or of a macro of a C
     header that is not a constant. It is [None] for a constant. *)

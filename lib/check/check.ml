@@ -217,6 +217,93 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
       let found = integer_constant st use e in
       { found; diagnostics = diagnostics @ (finish st).diagnostics }
 
+(* The types that [e] names, as the `Colour` of `(Colour)1`. *)
+let types_in scope e =
+  find_all Ast.path (expr_syntax e)
+  |> List.filter_map (fun path ->
+      match Modules.lookup path scope with
+      | Ok (Some { kind = Type; _ }) -> span path
+      | Ok (Some { kind = Function | Variable | Constant; _ })
+      | Ok None
+      | Error _ ->
+          None)
+
+(* What a constant can be of, and what it is then:
+
+     constexpr int LIMIT = 64;            Integer_constant
+     constexpr bool VERBOSE = true;       Bool_constant
+
+   A struct, an array or a pointer needs an object in the C, which is not
+   implemented. An enum is not yet either: its [Enumerator] would be taken for
+   one of the enum, which [Matching] compares with the enum and not alone. *)
+let constant_of_value (ty : Ty.t) (value : Typed.constant) :
+    Interface.constant option =
+  match (ty, value) with
+  | Integer ty, Int_value { value; _ } -> Some (Integer_constant { ty; value })
+  | Floating ty, Floating_value { value; _ } ->
+      Some (Floating_constant { ty; value })
+  | Bool, Bool_value value -> Some (Bool_constant value)
+  | Nullptr, Null_value _ -> Some Null
+  | _ -> failwith "a constant of another type than its own"
+
+let has_constant_type : Ty.t -> bool = function
+  | Integer _ | Floating _ | Bool | Nullptr -> true
+  | Error | Enum _ | Void | Pointer _ | Optional _ | Function _ | Struct _
+  | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
+      false
+
+let constant_type_not_implemented span ty =
+  Diagnostic.not_implemented span
+    (Format.asprintf "a `constexpr` constant of type `%a` is" Ty.pp ty)
+
+let type_in_constant span =
+  Diagnostic.not_implemented span "a type name in the value of a constant is"
+
+(* The initializer is checked in a module that has only the values that it names,
+   as [constants] does for a type. [value_of] evaluates a constant that it names
+   first. One that has no value has been reported. *)
+let rec evaluate_constant target scope ~value_of ~declared e :
+    Interface.evaluated_constant =
+  let resolved, resolve_diagnostics = Resolve.in_initializer scope e in
+  match types_in scope e with
+  | _ :: _ as types ->
+      {
+        found = None;
+        diagnostics = resolve_diagnostics @ List.map type_in_constant types;
+      }
+  | [] ->
+      let values =
+        find_all Ast.path (expr_syntax e)
+        |> List.filter_map (fun path ->
+            Resolve.use path resolved
+            |> Option.and_then (fun symbol ->
+                value_of symbol |> Option.map (fun value -> (symbol, value))))
+        |> Symbols.of_list
+      in
+      let interface = { Interface.empty with values } in
+      let st =
+        create target (Modules.id scope) ~resolved ~interface
+          ~constant:(constant target) ~addressed:Symbol.Set.empty
+      in
+      let found = constant_value st ~declared e in
+      { found; diagnostics = resolve_diagnostics @ (finish st).diagnostics }
+
+(* A type that a constant cannot have is reported before the initializer is
+   checked, which could need the members of a struct. *)
+and constant_value st ~(declared : Ty.slot) e =
+  if Ty.is_error declared.ty then None
+  else if not (has_constant_type declared.ty) then (
+    report st (constant_type_not_implemented (expr_span e) declared.ty);
+    None)
+  else
+    let typed = Expression.expr st ~expected:declared.ty e in
+    match Constant.eval typed with
+    | Ok value -> constant_of_value declared.ty value
+    | Error error ->
+        Errors.constant_not_constant (expr_span e) error
+        |> Option.iter (report st);
+        None
+
 (* The variables and the functions that [body] declares. *)
 let definitions_in st ({ names; owner; decls } : Modules.body) =
   owned_by st owner @@ fun () ->

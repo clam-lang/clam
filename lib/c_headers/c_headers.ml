@@ -664,6 +664,7 @@ let constant_key name : Interface.constant -> Key.t = function
       Constant { name; ty = "string"; value }
   | Null -> Constant { name; ty = "nullptr"; value = "" }
   | Enumerator _ -> failwith "an enumerator of C's with a type of its own"
+  | Bool_constant _ -> failwith "a macro of C's that is a `bool`"
 
 let constant import cursor name constant =
   let symbol = symbol import (constant_key name constant) name in

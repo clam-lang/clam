@@ -11,11 +11,23 @@ let substitute (substitution : Ty.substitution) value =
     | Constant (Enumerator { enum; value }) ->
         let enum = { enum with id = substitution.body enum.id } in
         Constant (Enumerator { enum; value })
-    | Constant (Integer_constant _ | Floating_constant _ | C_string _ | Null) as
-      constant ->
+    | Constant
+        ( Integer_constant _ | Floating_constant _ | Bool_constant _
+        | C_string _ | Null ) as constant ->
         constant
   in
   { value with kind }
+
+let c_string element : Ty.t =
+  Ty.mutable_ (Integer element) |> Ty.inside Ty.read_only |> Ty.pointer_to
+
+let constant_type : constant -> Ty.t = function
+  | Integer_constant { ty; _ } -> Integer ty
+  | Floating_constant { ty; _ } -> Floating ty
+  | Bool_constant _ -> Bool
+  | Enumerator { enum; _ } -> Enum enum
+  | C_string { element; _ } -> c_string element
+  | Null -> Nullptr
 
 let ty { kind; _ } : Ty.t option =
   match kind with

@@ -1,0 +1,4 @@
+error: `LIMIT` is already defined by the module's interface
+    ┌─ main.clm:1:15
+  1 │  constexpr int LIMIT = 64;
+    │                ^^^^^ defined again here

@@ -1,0 +1,7 @@
+constexpr int MISSING;
+
+module type Config { constexpr int SIZE; }
+
+extern constexpr int EXTERN = 1;
+
+int main() { return 0; }
