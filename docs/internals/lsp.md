@@ -181,6 +181,8 @@ module outer {
 }
 ```
 
+The bodies that the cursor is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long.
+
 `Declarations` exists because a `Modules.t` has no positions. It goes through the syntax of a file and finds where the name of each symbol is.
 
 `Instances` knows where each module gets its name, if that is not a file. `outer::elem` is one that is written in braces, so it goes to the name before them.
