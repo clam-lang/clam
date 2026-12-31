@@ -266,29 +266,25 @@ int twice(int (*f)(char *to));               // twice is an int(int(char*?)*?)
 
 An array parameter written `int a[restrict]` loses its `restrict`: libclang shows a parameter as it is written, and for an array that is a type without qualifiers, where the `restrict` is in the brackets, which it does not show. glibc writes `posix_spawn`'s `argv` so.
 
-### A struct has a body only if we know its layout
+### The layout of a struct is what clang says
 
-The C uses the struct of the header, but the compiler computes sizes too, as a type that is too large is an error. So a struct or a union gets a body only if
+The C uses the struct of the header, so nothing has to compute where its members are. The compiler needs three facts about it, and asks clang for them (`layout_of`, which gives a `C_include.layout`):
 
-- each of its members can be used,
-- C has a way to write its type, and
-- each member is where C puts it with some `#pragma pack`, or with none.
+```c
+struct __attribute__((packed, aligned(4))) both { char c; int i; };
+```
+
+| Fact | For `both` | What it is for |
+|---|---|---|
+| the size | 8 | A type that is too large is an error. |
+| the alignment | 4 | The same, for a struct that has a `both` in it. |
+| the offsets, in bits | 0 and 8 | `&b.i` is an error, as an `int*` may not point to an odd address. |
+
+The program is checked with these numbers, so the C compiler has to agree. The C says so with a `static_assert(sizeof(struct both) == 8 && alignof(struct both) == 4);` for each struct that it looks into.
+
+A struct or a union gets a body only if each of its members can be used and C has a way to write its type. If not, it can still be pointed to. Where a size is needed, `Elaborate.incomplete` gives the error.
 
 A struct with no name is written as `typeof_unqual` of an expression that leads to it (`lib/c_headers/written_types.mli`): `corner` in `struct shape { struct { int x; } corner; };` has the type `typeof_unqual((*(struct shape*)0).corner)`. For an anonymous member there is no such expression. What is in one gets its value by an assignment, so a struct with a `const` in an anonymous member has no body.
-
-`has_layout` works out where each member goes, bit-fields too, and compares that with what clang says. In bits:
-
-```
-struct { char c; int n; }
-
-no packing     | c |  padding   |       n       |       size 64
-               0   8            32              64
-
-pack(1)        | c |       n       |                    size 40
-               0   8               40
-```
-
-Any other attribute that moves a member leaves the type with no body. It can still be pointed to. Where a size is needed, `Elaborate.incomplete` gives the error.
 
 A struct is a `Ty.Struct` and a union a `Ty.Union`. An anonymous member is a `Ty.member` with no name.
 

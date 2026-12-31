@@ -6,7 +6,6 @@ type body =
   | Underlying of { wanted : Integer.t; found : Integer.t }
   | Tags
   | Kinds
-  | Packing
   | Not_in_header
   | Member_names of { wanted : Ty.member list; found : Ty.member list }
   | Member_type of { member : Ty.member; found : Ty.slot }
@@ -120,7 +119,6 @@ let body_text { wanted_in; found_in; right = _; gives = _ } ~counterparts body =
         wanted wanted_in Integer.pp found found_in
   | Tags -> "the tags have different types"
   | Kinds -> "one is a `struct` and the other is not"
-  | Packing -> "the members are not packed in the same way"
   | Not_in_header -> "its header does not say what is in it"
   | Member_names { wanted; found } ->
       Format.asprintf "%s has %s, and %s has %s" wanted_in (members_text wanted)

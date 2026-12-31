@@ -1158,8 +1158,8 @@ let set_body t id body =
 
 let define t { id; kind; _ } members =
   match kind with
-  | Struct_body -> set_body t id (Members { members; packing = None })
-  | Union_body -> set_body t id (Alternatives { members; packing = None })
+  | Struct_body -> set_body t id (Members { members; layout = None })
+  | Union_body -> set_body t id (Alternatives { members; layout = None })
   | Enum_union_body { tag } -> set_body t id (Cases { tag; cases = members })
 
 (* The tag of a case is its place among them, so an [enum union : unsigned char]

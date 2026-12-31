@@ -173,8 +173,8 @@ let body mapper = function
   | Enum_union { tag; payloads } ->
       Enum_union { tag; payloads = Iarray.map (slot mapper) payloads }
 
-let adt mapper { id; number; body = held; packing } =
-  { id; number; body = body mapper held; packing }
+let adt mapper { id; number; body = held; layout } =
+  { id; number; body = body mapper held; layout }
 
 let import mapper = function
   | Import_function (g, its) ->

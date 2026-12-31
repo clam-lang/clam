@@ -183,9 +183,10 @@ type member = {
 
 type members = {
   members : member iarray;
-  packing : int option;
-      (** the most bytes that a member is aligned to, as C's `#pragma pack` has
-          it. Only a type from a C header has one. *)
+  layout : C_include.layout option;
+      (** what C says about a type from a C header, which can have a `#pragma
+          pack` or attributes. One of Clam has none, and {!Layout} works it out.
+      *)
 }
 
 type body =
@@ -210,7 +211,7 @@ val members_of : body -> member iarray
 
 val with_members : member iarray -> body -> body
 (** [with_members members body] is [body] with [members] in the place of
-    [members_of body]. The packing or the tag stays. *)
+    [members_of body]. The layout or the tag stays. *)
 
 val all_members : structs -> Body_id.t -> member iarray
 (** [all_members structs id] is the members or the cases of [id], with the

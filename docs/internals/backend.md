@@ -298,7 +298,7 @@ C has to know the size of a part before it can lay out the whole. So `Point` is 
 
 ### C decides the size and the alignment
 
-Core has neither. All that it has to say about layout is `Align_of`, which becomes an `alignof`. The `packing` of a struct from a C header is there for [Core_layout](../../lib/core_layout/core_layout.mli), which looks for a type that is too large.
+Core has neither. All that it has to say about layout is `Align_of`, which becomes an `alignof`. The `layout` of a struct from a C header is there for [Core_layout](../../lib/core_layout/core_layout.mli), which looks for a type that is too large, and for a `static_assert` that the C compiler has the same.
 
 ## A checked operation is a function in `clam.h`
 
@@ -865,6 +865,7 @@ They are `C_backend.compiler_flags`:
 | `-fno-strict-aliasing` | the language has no such rule |
 | `-ffp-contract=off` | two floating steps are not made into one |
 | `-Werror` and strict warnings | a warning in the C is a bug in the backend |
+| `-Wno-psabi` | GCC notes what its version 4.6 passed in another way, for a right program |
 | `-Wno-format` and others | these are about the program, and `C_warnings` has shown the ones that matter |
 
 # Where to look

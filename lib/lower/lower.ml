@@ -38,7 +38,8 @@ let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
 
 module Body_id = Symbol.Body_id
 
-(* The members of a struct, a union or an enum union, and its packing:
+(* The members of a struct, a union or an enum union, and its layout if it is of a
+   C header:
 
    {v
      type Flags = struct {
@@ -47,7 +48,7 @@ module Body_id = Symbol.Body_id
          int count;                Whole
      };
    v} *)
-let adt_body (body : Ty.body) : Core.body * int option =
+let adt_body (body : Ty.body) : Core.body * C_include.layout option =
   let member_decl ({ name; slot = held; bits; is_unaligned = _ } : Ty.member) :
       Core.member_decl =
     match (bits, name) with
@@ -57,23 +58,23 @@ let adt_body (body : Ty.body) : Core.body * int option =
     | Some { width; laid_out_as }, None ->
         Padding { ty = ty laid_out_as; width }
   in
-  let (body, packing) : Core.body * int option =
+  let (body, layout) : Core.body * C_include.layout option =
     match body with
-    | Members { members; packing } ->
-        (Struct (Iarray.map member_decl members), packing)
-    | Alternatives { members; packing } ->
-        (Union (Iarray.map member_decl members), packing)
+    | Members { members; layout } ->
+        (Struct (Iarray.map member_decl members), layout)
+    | Alternatives { members; layout } ->
+        (Union (Iarray.map member_decl members), layout)
     | Cases { tag; cases } ->
         let payloads =
           Iarray.map (fun (case : Ty.member) -> slot case.slot) cases
         in
         (Enum_union { tag; payloads }, None)
   in
-  (body, packing)
+  (body, layout)
 
 let adt ~number id body : Core.adt =
-  let body, packing = adt_body body in
-  { id; number; body; packing }
+  let body, layout = adt_body body in
+  { id; number; body; layout }
 
 (* No value has a type of a module type itself, only of a module of it. *)
 let is_of_module_type id =
@@ -268,7 +269,7 @@ let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
     else
       Body_id.Map.find_opt id structs
       |> Option.map (fun held ->
-          let body, _packing = adt_body held in
+          let body, _layout = adt_body held in
           body)
   in
   let core : Core.t =

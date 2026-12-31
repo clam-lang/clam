@@ -1,0 +1,24 @@
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+// Clam has its own struct around those of the header.
+type Mine = struct { char c; struct own::vector[2] vectors; };
+
+int main() {
+    struct own::shifted s = { 1, { 2 } };
+    struct own::aligned a = { 1, .i = 3 };
+    struct own::aligned_bits bits = { 1, 2 };
+    struct own::both both = { 4, 5 };
+    both.i += s.i + (int)a.i + bits.b;
+
+    struct own::vector v = { 1.5, 2.5 };
+    Mine mine = { 1, { v, own::scaled(v, 2.0) } };
+    struct own::big big = { 1, mine.vectors[1] };
+    stdio::printf(c"%d %g %g\n", both.i, mine.vectors[1].x, big.v.y);
+    stdio::printf(
+        c"%d %d\n",
+        own::is_aligned(&mine.vectors[1]),
+        own::is_aligned(&big.v)
+    );
+    return 0;
+}

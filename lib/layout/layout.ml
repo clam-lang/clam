@@ -52,14 +52,8 @@ let enum_union ~tag payloads =
 let array ~length element =
   { element with size = Z.mul element.size (Z.of_int length) }
 
-(* [packing] is the largest alignment that a member can have, as C's
-   `#pragma pack` gives it. It is [None] where nothing is packed. With 1, no
-   member has padding before it. *)
-let packed packing layout =
-  let alignment =
-    Option.fold ~none:layout.alignment ~some:(Int.min layout.alignment) packing
-  in
-  { layout with alignment }
+let of_header ({ size; alignment; offsets = _ } : C_include.layout) =
+  { size = Z.of_int size; alignment }
 
 (* [known] has the layout of each struct that was asked for, so that one which
    many others have in them is worked out once. *)
@@ -85,16 +79,19 @@ let of_type structs =
         known := Body_id.Map.add id layout !known;
         layout
   and of_body : Ty.body -> t = function
-    | Members { members; packing } ->
-        Iarray.map (member packing) members |> Iarray.to_list |> in_order
-    | Alternatives { members; packing } ->
-        Iarray.map (member packing) members |> Iarray.to_list |> in_one_place
+    | Members { layout = Some layout; _ }
+    | Alternatives { layout = Some layout; _ } ->
+        of_header layout
+    | Members { members; layout = None } ->
+        Iarray.map member members |> Iarray.to_list |> in_order
+    | Alternatives { members; layout = None } ->
+        Iarray.map member members |> Iarray.to_list |> in_one_place
     | Cases { tag; cases } ->
-        Iarray.map (member None) cases |> Iarray.to_list |> enum_union ~tag
-  and member packing ({ slot; bits; _ } : Ty.member) =
+        Iarray.map member cases |> Iarray.to_list |> enum_union ~tag
+  and member ({ slot; bits; _ } : Ty.member) =
     let ty =
       Option.fold ~none:slot.ty ~some:(fun (b : Ty.bits) -> b.laid_out_as) bits
     in
-    of_type ty |> packed packing
+    of_type ty
   in
   of_type

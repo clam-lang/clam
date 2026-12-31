@@ -146,6 +146,9 @@ type 'probes import = {
   mutable conflicts : string list;  (** the last one first *)
   own_copies : Own_copies.t;
   written_types : Written_types.t;
+  alignments : int String.Map.t;
+      (** of the structs that a typedef names, by that name. It can align more
+          than the struct does. *)
 }
 
 let conflict import name =
@@ -160,8 +163,6 @@ let conflict import name =
    make(void)` cannot be used if we don't know what is in `struct s`, but
    `struct s*` can, and so can a pointer to a function that takes one. *)
 type position = Value | Pointee | Result
-
-let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
 
 let rec first_name member =
   match Clang.name member with
@@ -184,69 +185,20 @@ let offset_in whole member =
         - Clang.member_bit_offset (Clang.type_ member) name)
   else Some (Clang.field_bit_offset member)
 
-let alignment_in ~packing ty =
-  let own = Clang.alignment ty in
-  Option.fold ~none:own ~some:(Int.min own) packing
+(* Whether C has arrays of what has this size and alignment. A typedef can align a
+   struct without making it longer, as glibc does with `__pthread_unwind_buf_t`:
+   216 bytes that start at a multiple of 16. The second one in an array could not
+   start there. *)
+let can_be_in_array ~size ~alignment = size mod alignment = 0
 
-(* Whether each member is where our own rules put it, with this `#pragma pack`.
-
-   We write a struct of our own with the same members into the C, so the two
-   must have one layout. This works out where each member goes, one after the
-   other, and compares that with where clang says it is. In bits:
-
-     struct { char c; int n; }
-
-     no packing     | c |  padding   |       n       |       size 64
-                    0   8            32              64
-
-     pack(1)        | c |       n       |                    size 40
-                    0   8               40
-
-   With an attribute that aligns `n` to 16 bytes it is at 128, which no packing
-   gives. We cannot write such a struct, so it is only usable behind a pointer.
-
-   [place] adds one member. [stop] is where the members so far end, [alignment]
-   is the largest of theirs, and [agrees] is whether clang has agreed so far. A
-   member of a union starts at 0. *)
-let has_layout cursor members ~packing =
+(* How C lays out the struct or the union at [cursor], or [None] if it has an
+   anonymous member with nothing in it that has a name. *)
+let layout_of cursor members : C_include.layout option =
   let whole = Clang.type_ cursor in
-  let is_union = Clang.kind cursor = Union in
-  let alignment_of ty = 8 * alignment_in ~packing ty in
-  (* In bits, as [stop] is. *)
-  let place (stop, alignment, agrees) member =
-    let ty = Clang.type_ member in
-    let own = alignment_of ty in
-    let size = 8 * Clang.size ty in
-    let aligned = round_up stop ~multiple:own in
-    let crosses width = stop / size <> (stop + width - 1) / size in
-    let start, width =
-      match (Clang.bit_width member, packing) with
-      | None, _ when is_union -> (0, size)
-      | Some width, _ when is_union -> (0, width)
-      | None, _ -> (aligned, size)
-      | Some 0, _ -> (aligned, 0)
-      (* One that would cross into another unit of its type starts there, but
-         not when it is packed. *)
-      | Some width, None when crosses width -> (aligned, width)
-      | Some width, _ -> (stop, width)
-    in
-    let is_padding =
-      Option.is_some (Clang.bit_width member)
-      && String.equal (Clang.name member) ""
-    in
-    ( Int.max stop (start + width),
-      (if is_padding then alignment else Int.max alignment own),
-      agrees && offset_in whole member = Some start )
-  in
-  let stop, alignment, agrees = List.fold ~init:(0, 8, true) place members in
-  agrees
-  && 8 * Clang.alignment whole = alignment
-  && 8 * Clang.size whole = round_up stop ~multiple:alignment
-
-(* The packing that puts each member where C does, if one does. *)
-let packing_of cursor members =
-  [ None; Some 1; Some 2; Some 4; Some 8 ]
-  |> List.find_opt (fun packing -> has_layout cursor members ~packing)
+  let offsets = List.filter_map (offset_in whole) members in
+  if List.compare_lengths offsets members = 0 then
+    Some { size = Clang.size whole; alignment = Clang.alignment whole; offsets }
+  else None
 
 (* An enum of C's is the integer that the C compiler has it be: unsigned if it
    has no negative enumerator and no type is written. *)
@@ -263,7 +215,30 @@ let integer_of_enum cursor =
 let integer_of_enumerator child ~enum_type =
   match Clang.shape (Clang.type_ child) with Integer ty -> ty | _ -> enum_type
 
-type 'unit members = { members : 'unit Clang.cursor list; packing : int option }
+type 'unit members = {
+  members : 'unit Clang.cursor list;
+  layout : C_include.layout;
+}
+
+let alignments_of_typedefs declarations =
+  let alignment declaration =
+    let ty = Clang.type_ declaration in
+    match (Clang.kind declaration, Clang.shape ty) with
+    | Typedef, Record _ ->
+        Some (Clang.name declaration, Clang.alignment_with_typedefs ty)
+    | _, _ -> None
+  in
+  List.filter_map alignment declarations |> String.Map.of_list
+
+(* C names a struct with no tag by its typedef, so it has the alignment of that.
+   It is [None] if C has no arrays of it, as we could not write one. *)
+let aligned_by_typedef { alignments; _ } name ({ layout; _ } as members) =
+  let find name = String.Map.find_opt name alignments in
+  match Option.and_then find name with
+  | None -> Some members
+  | Some alignment when can_be_in_array ~size:layout.size ~alignment ->
+      Some { members with layout = { layout with alignment } }
+  | Some _ -> None
 
 let is_record cursor =
   match Clang.kind cursor with Struct | Union -> true | _ -> false
@@ -282,7 +257,12 @@ let rec unsupported names position ty =
       let cursor = Clang.definition cursor |> Option.value ~default:cursor in
       if Option.is_some (Written_types.find names cursor) then None else this
   | Record cursor, (Value | Result) ->
-      if Option.is_some (complete names cursor) then None else this
+      let alignment = Clang.alignment_with_typedefs ty in
+      if
+        Option.is_some (complete names cursor)
+        && can_be_in_array ~size:(Clang.size ty) ~alignment
+      then None
+      else this
   | Array { length; element }, _ ->
       if length > 0 then unsupported names Value element else this
   | Function_type, Pointee ->
@@ -324,7 +304,7 @@ and has_const_inside cursor =
       | Array _ | Unsized_array _ | Function_type | Invalid | Unknown_shape ->
           false)
 
-(* The members of a struct or a union and its packing, if it can be used in
+(* The members of a struct or a union and its layout, if it can be used in
    full. *)
 and complete names cursor =
   match Clang.definition cursor with
@@ -341,8 +321,8 @@ and complete names cursor =
       in
       match Declaration.members_of cursor with
       | _ :: _ as members when List.for_all is_plain members ->
-          packing_of cursor members
-          |> Option.map (fun packing -> { members; packing })
+          layout_of cursor members
+          |> Option.map (fun layout -> { members; layout })
       | _ -> None)
   | Some _ | None -> None
 
@@ -456,7 +436,7 @@ let same_member_list (a : Ty.member iarray) (b : Ty.member iarray) =
     a b
 
 let same_members (a : Ty.members) (b : Ty.members) =
-  Option.equal Int.equal a.packing b.packing
+  Option.equal C_include.equal_layout a.layout b.layout
   && same_member_list a.members b.members
 
 let same_body (a : Ty.body) (b : Ty.body) =
@@ -549,7 +529,10 @@ and record import cursor : Ty.t =
   let id = Body_id.of_c ?header (record_key import definition) ~name in
   record_in_c import id definition;
   (if not (Body_id.Set.mem id import.structs) then
-     match complete import.written_types cursor with
+     match
+       complete import.written_types cursor
+       |> Option.and_then (aligned_by_typedef import name)
+     with
      | Some members ->
          import.structs <- Body_id.Set.add id import.structs;
          record_header import id definition;
@@ -559,8 +542,8 @@ and record import cursor : Ty.t =
 
 (* Adds the body of a struct. Its [id] is known before its members are read, as
    they can point to it: `struct node { struct node* next; };`. *)
-and define import id kind { members; packing } =
-  let member cursor : Ty.member =
+and define import id kind { members; layout } =
+  let member cursor offset : Ty.member =
     let ty = Clang.type_ cursor in
     let slot = slot import ty in
     {
@@ -573,14 +556,17 @@ and define import id kind { members; packing } =
       bits =
         Clang.bit_width cursor
         |> Option.map (fun width : Ty.bits -> { width; laid_out_as = slot.ty });
-      is_unaligned = alignment_in ~packing ty < Clang.alignment ty;
+      is_unaligned =
+        (let alignment = Clang.alignment ty in
+         layout.alignment < alignment || offset mod (8 * alignment) <> 0);
     }
   in
-  let members = Iarray.of_list (List.map member members) in
+  let members = Iarray.of_list (List.map2 member members layout.offsets) in
+  let layout = Some layout in
   let body : Ty.body =
     match kind with
-    | Clang.Union -> Alternatives { members; packing }
-    | _ -> Members { members; packing }
+    | Clang.Union -> Alternatives { members; layout }
+    | _ -> Members { members; layout }
   in
   match Structs.find_opt id import.shared.readings.interface.structs with
   | Some earlier when not (same_body earlier body) ->
@@ -1299,6 +1285,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       conflicts = [];
       own_copies = Own_copies.create declarations;
       written_types = Written_types.create ();
+      alignments = alignments_of_typedefs declarations;
     }
   in
   let entries = declare import declarations macros.readable in

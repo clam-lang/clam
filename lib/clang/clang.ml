@@ -364,6 +364,7 @@ let is_non_null ty = F.nullability ty = T.non_null
 let size ty = Signed.LLong.to_int (F.size ty)
 let member_bit_offset ty name = Signed.LLong.to_int (F.member_offset ty name)
 let alignment ty = Signed.LLong.to_int (F.alignment (F.canonical ty))
+let alignment_with_typedefs ty = Signed.LLong.to_int (F.alignment ty)
 
 type 'unit signature = {
   result : 'unit ty;
