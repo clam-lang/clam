@@ -173,17 +173,6 @@ int use_global() {
     };
   ]
 
-let rec shuffled random = function
-  | [] -> []
-  | items ->
-      let chosen = below random (List.length items) in
-      let before, rest =
-        List.partition_map
-          (fun (i, item) -> if i = chosen then Left item else Right item)
-          (List.mapi (fun i item -> (i, item)) items)
-      in
-      before @ shuffled random rest
-
 let include_ name = Format.asprintf {|module %s = #include "%s";|} name name
 
 (* Its `failed` gives how many of the functions do not give 1. *)

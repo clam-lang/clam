@@ -1,0 +1,6 @@
+error: C cannot take or return an array by value
+    ┌─ member_first_in_braces_passed_to_c.clm:4:21
+  4 │      extern void add(Node* node);
+    │                      ^^^^^ leads to the member `call` of `Node`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
