@@ -308,7 +308,7 @@ As in C, an enumerator is also a name in the scope that the enum is written in. 
 The length of an array and the value of an enumerator are expressions, and evaluating those is the work of `Check.constant`. `Check` depends on `Interface`, so `Interface.read` is given that function as an argument.
 
 - It gives the value apart from what there is to report, as an expression with a warning still has a value.
-- Until there is `constexpr`, the only names that such an expression can have in it are the enumerators before it in the same body. It is given these, with the types that C23 has for them until the body ends.
+- The only names that such an expression can have in it are the enumerators before it in the same body. It is given these, with the types that C23 has for them until the body ends. A `constexpr` constant cannot be named there yet.
 
 ```c
 type Size = enum { Small = 1, Large = Small * 4 };
@@ -320,6 +320,55 @@ error: a name in the length of an array is not implemented yet
     ┌─ main.clm:2:5
   2 │  int[Large] xs = {};
     │      ^^^^^ 
+```
+
+### A `constexpr` constant is evaluated when the interface is read
+
+Other modules use the value of a constant, so it is a part of the interface, as an `Interface.constant`. `Check` puts the value in place of each use, so a constant never reaches `Lower` or the C:
+
+```c
+constexpr int HALF = LIMIT / 2; // needs `LIMIT`, which is below it
+constexpr int LIMIT = 64;
+
+int main() { return HALF - 32; } // the C has `32 - 32`
+```
+
+`Interface.read` evaluates the constants after every declaration of the file has been read, and on demand, as it defines its types. Each goes from `Waiting` to `Being_evaluated` to `Evaluated` (`Constant_progress`):
+
+```
+HALF     Waiting -> Being_evaluated ...................... -> Evaluated 32
+                         |                                  ^
+                         | `LIMIT` is asked for             |
+                         v                                  |
+LIMIT    Waiting -> Being_evaluated -> Evaluated 64 --------+
+```
+
+A constant that is asked for while it is `Being_evaluated` needs itself:
+
+```c
+constexpr int A = B + 1;
+constexpr int B = A;
+```
+
+```
+error: cycle detected when evaluating `A`
+    ┌─ main.clm:1:15
+  1 │  constexpr int A = B + 1;
+    │                ^ its value needs itself
+```
+
+The evaluation is `Check.evaluate_constant`, which `Interface.read` is given, as it is given `Check.constant`. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value.
+
+A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array, a pointer or an enum, and `constexpr auto` are not implemented. An enum waits because its constant would be an `Enumerator`, which `Matching` compares with its enum and not by its value.
+
+A module is compared with its module type by the type of each constant, and then by its value:
+
+```c
+module type Buffer { constexpr int SIZE = 16; }
+
+module plain { constexpr int SIZE = 32; }
+
+module a : Buffer = plain; // error: `SIZE` does not have the value that the module type gives it
 ```
 
 ### A type must be smaller than 2^60 bytes
@@ -1490,8 +1539,9 @@ For `Interface`:
 2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
 3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
-5. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
-6. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
+5. `lib/interface/constant_progress.mli` and `value_for_constant` in `interface.ml`: the `constexpr` constants, evaluated on demand by `Check.evaluate_constant`.
+6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
+7. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
 
 For `Check`:
 

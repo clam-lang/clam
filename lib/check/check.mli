@@ -60,6 +60,21 @@ val constant : Target.t -> Interface.Elaborate.constant
     can be known before its bodies are resolved. Any other name in [e] is
     reported as not implemented. *)
 
+val evaluate_constant : Target.t -> Interface.evaluate_constant
+(** [evaluate_constant target scope ~value_of ~declared e] is the value of the
+    initializer [e] of a `constexpr` constant, as [Interface.evaluate_constant]
+    says. [e] is checked as the initializer of a module's variable is, in a
+    module that has only the values of the names in it:
+
+    {v
+    module limits = #include "limits";      limits::LIMIT is 64
+    constexpr int HALF = limits::LIMIT / 2;  HALF is an int of 32
+    v}
+
+    A name that is not a value, such as a type in a cast, is reported as not
+    implemented, and so is a constant of another type than an integer type that
+    is not an enum, a floating type, `bool` and `nullptr_t`. *)
+
 val run :
   Target.t ->
   Modules.t ->

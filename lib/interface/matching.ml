@@ -237,7 +237,31 @@ let match_type st (wanted : Symbol.t) found : Mismatch.t option =
       if same_slot st slot found then None
       else Some (Type { wanted = slot; found })
 
-(* The enumerators of an enum are compared with it. *)
+(* A constant is compared by its type, and then by its value. The enumerators of
+   an enum are compared with it. *)
+let match_constant st (wanted : constant) (found : constant) : Mismatch.t option
+    =
+  let wanted_slot = Ty.mutable_ (Value.constant_type wanted)
+  and found_slot = Ty.mutable_ (Value.constant_type found) in
+  let same_value =
+    match (wanted, found) with
+    | Integer_constant a, Integer_constant b -> Z.equal a.value b.value
+    | Floating_constant a, Floating_constant b -> a.value = b.value
+    | Bool_constant a, Bool_constant b -> Bool.equal a b
+    | ( ( Integer_constant _ | Floating_constant _ | Bool_constant _ | Null
+        | C_string _ | Enumerator _ ),
+        _ ) ->
+        true
+  in
+  match wanted with
+  | Enumerator _ -> None
+  | Integer_constant _ | Floating_constant _ | Bool_constant _ | Null
+  | C_string _ ->
+      if not (same_slot st wanted_slot found_slot) then
+        Some (Type { wanted = wanted_slot; found = found_slot })
+      else if not same_value then Some (Constant_value { wanted; found })
+      else None
+
 let match_value st wanted found : Mismatch.t option =
   let is_native = function Native -> true | C_symbol | C_header _ -> false in
   match (st.known.wanted.value wanted, st.known.found.value found) with
@@ -268,6 +292,8 @@ let match_value st wanted found : Mismatch.t option =
   | ( Some { kind = Function _; _ },
       Some { kind = Variable _ | Constant _ | Expression _; _ } ) ->
       failwith "a value of another kind than `Modules` found"
+  | Some { kind = Constant wanted; _ }, Some { kind = Constant found; _ } ->
+      match_constant st wanted found
   | Some { kind = Constant _ | Expression _; _ }, _ | None, _ | _, None -> None
 
 let written_name path symbol = String.concat "::" (path @ [ Symbol.name symbol ])

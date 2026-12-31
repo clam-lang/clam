@@ -15,6 +15,7 @@ let constant name : Interface.constant -> string = function
       Format.asprintf "%a %s = %a" Ty.pp (Enum enum) name Z.pp_print value
   | Floating_constant { ty; _ } ->
       Format.asprintf "%a %s" Ty.pp (Floating ty) name
+  | Bool_constant value -> Format.asprintf "bool %s = %b" name value
   | C_string { element; _ } ->
       Format.asprintf "%a %s" Ty.pp (Interface.c_string element) name
   | Null -> Format.asprintf "%s = nullptr" name

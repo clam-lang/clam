@@ -81,6 +81,11 @@ val in_expression : Symbol.t list -> Ast.expr -> t * Source.Diagnostic.t list
     in no function, as the `ZERO + 1` of an enumerator. Only [symbols] can be
     found, and the names of the prelude. *)
 
+val in_initializer : Modules.t -> Ast.expr -> t * Source.Diagnostic.t list
+(** [in_initializer m e] looks up the names in [e], an expression at the top
+    level of the module [m], as the [LIMIT / 2] of
+    [constexpr int HALF = LIMIT / 2;]. It finds what {!run} would find there. *)
+
 val definition : Token.t -> t -> Symbol.t option
 (** [definition token t] is the symbol of the variable, parameter, type or
     enumerator that is declared in a function with [token] as its name. It is

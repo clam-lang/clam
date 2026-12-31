@@ -136,7 +136,23 @@ Each name is `Complete` or `Needs_definition`. What still needs a definition at 
 | `int count;` | needs a definition | complete, but `Check` rejects it without an initializer |
 | `type Canvas;`, an abstract type | needs a definition | an error |
 | `type Id = int;` | complete | complete |
+| `constexpr int LIMIT = 64;` | complete | complete |
 | `extern int putchar(int c);` | complete, as C has it | complete |
+
+A `constexpr` constant has its value where it is declared, so it is a `Constant` that is defined there, as an enumerator is. A `.clm` inherits one of its `.clmi`, and a module one of its module type. Writing it again is the error that a type gets:
+
+```c
+// main.clmi
+constexpr int LIMIT = 64;
+```
+```c
+// main.clm
+constexpr int LIMIT = 64; // error: `LIMIT` is already defined by the module's interface
+
+int main() { return LIMIT; }
+```
+
+Without a value it is `a constant needs a value`, also in a module type: no module could give it one there (`DESIGN.md`, "No constant depends on the parameter").
 
 With `int blank(int n);` in `main.clmi`, and no `blank` in `main.clm`:
 

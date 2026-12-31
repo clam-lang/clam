@@ -1,0 +1,16 @@
+error: a constant needs a value
+    ┌─ constexpr_without_value.clm:1:15
+  1 │  constexpr int MISSING;
+    │                ^^^^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`
+error: a constant needs a value
+    ┌─ constexpr_without_value.clm:3:36
+  3 │  module type Config { constexpr int SIZE; }
+    │                                     ^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`
+error: `extern` constant
+    ┌─ constexpr_without_value.clm:5:1
+  5 │  extern constexpr int EXTERN = 1;
+    │  ^^^^^^ cannot be `extern`
+    = note: a `constexpr` constant has its value where it is declared
+    = help: remove `extern`

@@ -59,6 +59,9 @@ end
 
 let is_extern n = Option.is_some (child_token (fun k -> k = Token.Extern) n)
 
+let is_constexpr n =
+  Option.is_some (child_token (fun k -> k = Token.Constexpr) n)
+
 module Variable = struct
   let name = ident
   let initializer_ n = n |> after Token.Eq |> first expr
@@ -68,6 +71,7 @@ module Var_decl = struct
   let attributes = attributes
   let storage_specifiers n = child_tokens is_storage_specifier n
   let is_extern = is_extern
+  let is_constexpr = is_constexpr
   let alignas = children Cst.Alignas
   let qualifiers n = child_tokens is_qualifier n
   let ty n = child Cst.Type n

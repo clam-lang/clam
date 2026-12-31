@@ -82,17 +82,12 @@ let union a b =
 
 (* Diagnostics *)
 
-let c_string element : Ty.t =
-  Ty.mutable_ (Integer element) |> Ty.inside Ty.read_only |> Ty.pointer_to
+let c_string = Value.c_string
 
 let slot_of : kind -> Ty.slot = function
   | Function signature -> Ty.mutable_ (Function signature)
   | Variable slot | Expression { slot; _ } -> slot
-  | Constant (Integer_constant { ty; _ }) -> Ty.mutable_ (Integer ty)
-  | Constant (Floating_constant { ty; _ }) -> Ty.mutable_ (Floating ty)
-  | Constant (Enumerator { enum; _ }) -> Ty.mutable_ (Enum enum)
-  | Constant (C_string { element; _ }) -> Ty.mutable_ (c_string element)
-  | Constant Null -> Ty.mutable_ Nullptr
+  | Constant constant -> Ty.mutable_ (Value.constant_type constant)
 
 let type_differs name span ~earlier ~later =
   let earlier, _ = Ty.distinguishing_texts (slot_of earlier) (slot_of later) in
@@ -782,6 +777,7 @@ type state = {
   mutable shared : Passed_to_c.t list;
       (** the types written in `extern` declarations *)
   mutable externs : (Symbol.t * Source.Span.t) list;
+  constants : Constant_progress.t;  (** of the whole file *)
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -897,9 +893,26 @@ let function_ st decl =
   add st (Fn_decl.name decl) Function
     { kind = Function { params; result; is_variadic = false }; linkage }
 
-let variables st decl =
-  report_all st (Annotation.attributes (Var_decl.attributes decl));
-  report_all st (Annotation.alignas (Var_decl.alignas decl));
+(* A constant is evaluated once all the names of the file are known, as its
+   initializer can name one below it. [Modules] has reported one with no value,
+   and one with `auto` and no type. *)
+let wait_for_constants st decl =
+  let wait (v, declared) =
+    let name = Variable.name v in
+    match (name, declared_symbol st.module_ name, Variable.initializer_ v) with
+    | ( Some { span; _ },
+        Some ({ symbol; kind = Constant; _ }, _),
+        Some initializer_ ) ->
+        Constant_progress.wait st.constants symbol
+          { scope = st.module_; declared; initializer_; name = span }
+    | _ -> ()
+  in
+  Var_decl.ty decl
+  |> Option.iter (fun written ->
+      Elaborate.variables st.elaborate written (Var_decl.variables decl)
+      |> List.iter wait)
+
+let module_variables st decl =
   let linkage = linkage st ~extern:(Var_decl.is_extern decl) in
   let variables = Var_decl.variables decl in
   let typed =
@@ -914,6 +927,59 @@ let variables st decl =
   match List.map variable typed with
   | ty :: _ -> share st linkage (Var_decl.ty decl) ty Variable
   | [] -> ()
+
+let variables st decl =
+  report_all st (Annotation.attributes (Var_decl.attributes decl));
+  report_all st (Annotation.alignas (Var_decl.alignas decl));
+  if Var_decl.is_constexpr decl then wait_for_constants st decl
+  else module_variables st decl
+
+let cycle_in_constant symbol span =
+  Diagnostic.error span ~label:"its value needs itself"
+    (Format.asprintf "cycle detected when evaluating `%s`" (Symbol.name symbol))
+
+let value_of values ~(included : t) symbol =
+  match Symbol.Map.find_opt symbol !values with
+  | Some value -> Some value
+  | None -> Symbol.Map.find_opt symbol included.values
+
+type evaluation = {
+  constants : Constant_progress.t;
+  values : value Symbol.Map.t ref;  (** of the whole file *)
+  included : t;
+  evaluate_constant : evaluate_constant;
+  diagnostics : Diagnostics.t;
+}
+(** What evaluating the constants of a file needs. *)
+
+(* What [symbol] stands for, in the initializer of a constant. A constant of the
+   file that is [Waiting] is evaluated now, and one that is [Being_evaluated]
+   needs itself. See {!Constant_progress}. *)
+let rec value_for_constant ev symbol =
+  let constant found = { kind = Constant found; linkage = Native } in
+  match Constant_progress.find ev.constants symbol with
+  | None -> value_of ev.values ~included:ev.included symbol
+  | Some (Evaluated found) -> Option.map constant found
+  | Some (Being_evaluated { name }) ->
+      Diagnostics.report ev.diagnostics (cycle_in_constant symbol name);
+      None
+  | Some (Waiting { scope; declared; initializer_; name }) ->
+      Constant_progress.set ev.constants symbol (Being_evaluated { name });
+      let { found; diagnostics } =
+        ev.evaluate_constant scope ~value_of:(value_for_constant ev) ~declared
+          initializer_
+      in
+      Diagnostics.report_all ev.diagnostics diagnostics;
+      Constant_progress.set ev.constants symbol (Evaluated found);
+      Option.iter
+        (fun found ->
+          ev.values := Symbol.Map.add symbol (constant found) !(ev.values))
+        found;
+      Option.map constant found
+
+let evaluate_constants ev =
+  Constant_progress.declared ev.constants
+  |> List.iter (fun symbol -> ignore (value_for_constant ev symbol))
 
 (* One that is declared twice has been reported, and the first counts. *)
 let enumerator (types : types) names
@@ -1587,11 +1653,6 @@ let rec add_instance (types : types) { instance; bindings } =
           | Type, None | (Function | Variable | Constant), _ -> ()));
   module_types_of instance
   |> List.iter (fun instance -> add_instance types { instance; bindings = [] })
-
-let value_of values ~(included : t) symbol =
-  match Symbol.Map.find_opt symbol !values with
-  | Some value -> Some value
-  | None -> Symbol.Map.find_opt symbol included.values
 
 (* Gives each function, variable and enumerator of an instance the type of the
    one in the module type that it is made from, with the types of the instance
@@ -2273,9 +2334,11 @@ let application_here ~defined_as
    [included] can be what every module read so far declares, which can be thousands
    of modules. Only one that has seen the `.clmi` of this module can have something
    of it. So without an interface, [included] is taken as it is. *)
-let read target module_ origin ~interface ~included ~constant file =
+let read target module_ origin ~interface ~included ~constant ~evaluate_constant
+    file =
   let declared = Option.value interface ~default:empty in
   let diagnostics = Diagnostics.create () in
+  let constants = Constant_progress.create () in
   let values = ref Symbol.Map.empty in
   let decls = File.decls file in
   let defined = defined_modules module_ decls in
@@ -2427,12 +2490,15 @@ let read target module_ origin ~interface ~included ~constant file =
             is_defined_later;
             shared = [];
             externs = [];
+            constants;
           }
         in
         List.iter (declaration st) decls;
         st)
       scopes
   in
+  evaluate_constants
+    { constants; values; included; evaluate_constant; diagnostics };
   Elaborate.finish elaborate;
   let definition = settled types in
   let known () : Matching.known =

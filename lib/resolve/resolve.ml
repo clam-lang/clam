@@ -442,6 +442,13 @@ let in_expression symbols e =
   expr st { outside_functions with locals } e;
   (!(st.resolved), Diagnostics.to_list st.diagnostics)
 
+let in_initializer module_ e =
+  let st =
+    { module_; resolved = ref empty; diagnostics = Diagnostics.create () }
+  in
+  expr st outside_functions e;
+  (!(st.resolved), Diagnostics.to_list st.diagnostics)
+
 (* Declarations *)
 
 let param st scope p = bind st scope (Param.name p)

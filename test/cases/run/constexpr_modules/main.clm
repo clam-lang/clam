@@ -1,0 +1,32 @@
+module stdio = #include "<stdio.h>";
+module limits = #include "limits";
+
+constexpr int HALF = limits::LIMIT / QUARTERS * 2;
+constexpr int QUARTERS = 4;
+constexpr double SCALE = 2.5;
+constexpr unsigned long BIG = 1ul << 40;
+
+module type Buffer {
+    constexpr int SIZE = 16;
+    int size();
+}
+
+module sized : Buffer {
+    int size() { return SIZE; }
+}
+
+module buffers(cfg : Buffer) {
+    int twice() { return cfg::SIZE + cfg::size(); }
+}
+
+module doubled = buffers(sized);
+
+int main() {
+    stdio::printf(c"%d %d\n", HALF, limits::twice());
+    stdio::printf(c"%g %lu\n", SCALE * 2, BIG);
+    stdio::printf(c"%d %d %d\n", sized::size(), sized::SIZE, doubled::twice());
+    if (limits::VERBOSE) {
+        stdio::puts(c"verbose");
+    }
+    return 0;
+}

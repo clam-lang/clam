@@ -1,0 +1,29 @@
+module type Buffer { constexpr int SIZE = 16; }
+
+module plain {
+    constexpr int SIZE = 32;
+}
+
+module same {
+    constexpr int SIZE = 16;
+}
+
+module longer {
+    constexpr long SIZE = 16;
+}
+
+module variable {
+    int SIZE = 16;
+}
+
+module other_value : Buffer = plain;
+module other_type : Buffer = longer;
+module not_a_constant : Buffer = variable;
+module fine : Buffer = same;
+module inherited : Buffer {}
+
+module again : Buffer {
+    constexpr int SIZE = 16;
+}
+
+int main() { return fine::SIZE - inherited::SIZE; }

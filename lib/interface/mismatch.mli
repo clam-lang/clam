@@ -50,6 +50,12 @@ type t =
           int(int);` *)
   | Body of body
   | Not_extern  (** `extern int f(int x);`, where `f` is written in Clam *)
+  | Constant_value of {
+      wanted : Interface_intf.Types.constant;
+      found : Interface_intf.Types.constant;
+    }
+      (** `constexpr int SIZE = 32;`, where the module type has `constexpr int
+          SIZE = 16;` *)
   | Only_a_value
       (** `int NEXT;`, where a C header has `#define NEXT (count + 1)`. A macro
           such as `errno`, which can be assigned to, is a variable. *)

@@ -1,0 +1,12 @@
+int start = 1;
+
+int one() { return 1; }
+
+constexpr int VARIABLE = start;
+constexpr int CALL = one();
+constexpr int OVERFLOW = 2147483647 + 1;
+constexpr int DIVIDED = 1 / 0;
+constexpr int AFTER = OVERFLOW + 1;
+constexpr unsigned char BIG = 256;
+
+int main() { return 0; }

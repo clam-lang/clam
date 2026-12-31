@@ -1,0 +1,16 @@
+error: `SIZE` does not have the value that the module type gives it
+    ┌─ constexpr_module_type.clm:19:31
+ 19 │  module other_value : Buffer = plain;
+    │                                ^^^^^ expected `16`, found `32`
+error: `SIZE` does not have the type that the module type gives it
+    ┌─ constexpr_module_type.clm:20:30
+ 20 │  module other_type : Buffer = longer;
+    │                               ^^^^^^ expected `int`, found `long`
+error: `SIZE` is a constant in the module type
+    ┌─ constexpr_module_type.clm:21:34
+ 21 │  module not_a_constant : Buffer = variable;
+    │                                   ^^^^^^^^ `SIZE` is a variable here
+error: `SIZE` is already defined by the module type of the module
+    ┌─ constexpr_module_type.clm:26:19
+ 26 │      constexpr int SIZE = 16;
+    │                    ^^^^ defined again here

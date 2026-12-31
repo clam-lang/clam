@@ -1,0 +1,8 @@
+error: cycle detected when evaluating `A`
+    ┌─ constexpr_cycle.clm:1:15
+  1 │  constexpr int A = B + 1;
+    │                ^ its value needs itself
+error: cycle detected when evaluating `ITSELF`
+    ┌─ constexpr_cycle.clm:3:15
+  3 │  constexpr int ITSELF = ITSELF;
+    │                ^^^^^^ its value needs itself

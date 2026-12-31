@@ -979,6 +979,18 @@ val address_of_unaligned : Source.Span.t -> Diagnostic.t
 
     A slice of an array in such a struct gets the same error. *)
 
+val constant_not_constant :
+  Source.Span.t -> Constant.error -> Diagnostic.t option
+(** [constant_not_constant span error] is for the initializer of a `constexpr`
+    constant that has no value:
+
+    {v
+    int start = 1;
+    constexpr int LIMIT = start;
+
+    error: attempt to use a non-constant value in a constant
+    v} *)
+
 val length_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 (** [length_not_constant span error] is for the length of an array that has no
     value:

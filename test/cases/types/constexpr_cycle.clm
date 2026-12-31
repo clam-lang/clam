@@ -1,0 +1,5 @@
+constexpr int A = B + 1;
+constexpr int B = A;
+constexpr int ITSELF = ITSELF;
+
+int main() { return A + ITSELF; }

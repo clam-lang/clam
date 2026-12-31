@@ -1,0 +1,21 @@
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_not_constant.clm:5:26
+  5 │  constexpr int VARIABLE = start;
+    │                           ^^^^^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_not_constant.clm:6:22
+  6 │  constexpr int CALL = one();
+    │                       ^^^^^ non-constant value
+error: evaluation of a constant failed
+    ┌─ constexpr_not_constant.clm:7:26
+  7 │  constexpr int OVERFLOW = 2147483647 + 1;
+    │                           ^^^^^^^^^^^^^^ this overflows
+error: evaluation of a constant failed
+    ┌─ constexpr_not_constant.clm:8:25
+  8 │  constexpr int DIVIDED = 1 / 0;
+    │                          ^^^^^ this divides by zero
+error: constant does not fit in `unsigned char`
+    ┌─ constexpr_not_constant.clm:10:31
+ 10 │  constexpr unsigned char BIG = 256;
+    │                                ^^^ would become `0`
+    = help: use `(unsigned char)(...)` to convert it anyway

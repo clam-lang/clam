@@ -1,4 +1,0 @@
-error: `constexpr` at module level is not implemented yet
-    ┌─ module_type_constant.clm:1:22
-  1 │  module type Config { constexpr int LIMIT = 64; }
-    │                       ^^^^^^^^^ 

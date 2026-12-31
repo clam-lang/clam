@@ -166,6 +166,20 @@ let extern_with ~what name_of span =
 let extern_with_body = extern_with ~what:"a body" "function"
 let extern_with_initializer = extern_with ~what:"an initializer" "variable"
 
+let constant_without_value span =
+  Diagnostic.error span ~label:"missing a value"
+    ~notes:[ Help "give it its value here, as in `constexpr int N = 4;`" ]
+    "a constant needs a value"
+
+let extern_constant span =
+  Diagnostic.error span ~label:"cannot be `extern`"
+    ~notes:
+      [
+        Note "a `constexpr` constant has its value where it is declared";
+        Help "remove `extern`";
+      ]
+    "`extern` constant"
+
 let extern_in_functor span =
   Diagnostic.error span ~label:"declared in the body of a functor"
     ~notes:
