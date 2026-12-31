@@ -51,50 +51,56 @@ let names_in_head decl token
      module counter {
          module elem = #include "long_ord";
          type Key = elem::Key;            `elem` is the one of `counter`
-     } *)
-let names_at (analysis : Driver.analysis) (token : Token.t) =
-  let { names = file; tree; _ } : Driver.file = analysis.root in
-  let rec seen_among decls around =
-    let in_declaration = function
-      | Decl_module decl when is_in decl token ->
-          let seen = Option.value ~default:around (seen_in decl around) in
-          Some
-            (Module_decl.ascription decl
-            |> Option.and_then Module_ascription.module_type
-            |> seen_in_module_type seen)
-      | Decl_module_type decl when is_in decl token ->
-          Some (seen_in_module_type around (Module_type_decl.module_type decl))
-      | Decl_module _ | Decl_module_type _ | Decl_type _ | Decl_var _
-      | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-      | Decl_using _ | Decl_error _ ->
-          None
-    in
-    List.find_map in_declaration decls |> Option.value ~default:around
-  and seen_in_module_type around = function
+     }
+
+   The declarations that the token is in are found from the token up, and not by
+   searching each list of declarations, so that this does not cost more in a
+   file with more of them. *)
+let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
+  let file = analysis.root.names in
+  let token = at.token in
+  let rec seen_among enclosing around =
+    match enclosing with
+    | Decl_module decl :: inner ->
+        let seen = Option.value ~default:around (seen_in decl inner around) in
+        Module_decl.ascription decl
+        |> Option.and_then Module_ascription.module_type
+        |> seen_in_module_type inner seen
+    | Decl_module_type decl :: inner ->
+        seen_in_module_type inner around (Module_type_decl.module_type decl)
+    | ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
+      | Decl_macro _ | Decl_attr _ | Decl_using _ | Decl_error _ )
+      :: _
+    | [] ->
+        around
+  and seen_in_module_type inner around = function
     | Some (Mt_body body) when is_in body token ->
         Modules.written_body body file
         |> Option.fold ~none:around ~some:(fun declared ->
-            seen_among (Mt_body.decls body) (Modules.within ~around declared))
+            seen_among inner (Modules.within ~around declared))
     | Some (Mt_body _ | Mt_with _ | Mt_path _ | Mt_error _) | None -> around
-  and seen_in decl around =
+  and seen_in decl inner around =
     match Module_decl.form decl with
     | Some (Module_with_body body) when is_in body token ->
         Modules.written_module decl ~seen:around file
         |> Option.map (fun ({ body; _ } : Modules.module_with_body) ->
-            seen_in_body body)
+            seen_in_body inner body)
     | Some (Functor_with_body { body; _ }) when is_in body token ->
         Modules.written_functor decl ~seen:around file
         |> Option.and_then (fun (functor_ : Modules.functor_) -> functor_.body)
-        |> Option.map seen_in_body
+        |> Option.map (seen_in_body inner)
     | Some (Functor_with_body _ | Functor_declared _) ->
         Modules.written_functor decl ~seen:around file
         |> Option.and_then (names_in_head decl token)
     | Some (Module_with_body _ | Module_bound _ | Module_declared) | None ->
         None
-  and seen_in_body ({ names; decls; owner = _ } : Modules.body) =
-    seen_among decls names
+  and seen_in_body inner ({ names; decls = _; owner = _ } : Modules.body) =
+    seen_among inner names
   in
-  seen_among (File.decls tree) file
+  let outermost_first =
+    List.rev (List.filter_map Ast.decl (Cst.Node.token_ancestors at))
+  in
+  seen_among outermost_first file
 
 let declared_at_top (analysis : Driver.analysis) (token : Token.t) =
   Declarations.in_file analysis.root
@@ -179,7 +185,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   let is_at_cursor ((name : Token.t), _) =
     Source.Span.equal name.span at.token.span
   in
-  let names = names_at analysis at.token in
+  let names = names_at analysis at in
   let is_last =
     match List.rev (Path.segments path) with
     | last :: _ -> Source.Span.equal last.span at.token.span
@@ -197,7 +203,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
 
 (* The name in `module type Ord { ... }`, and the `Key` of `Ord<Key = int>`. *)
 let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
-  let names = names_at analysis at.token in
+  let names = names_at analysis at in
   let is_at_cursor (name : Token.t) =
     Source.Span.equal name.span at.token.span
   in
@@ -245,8 +251,7 @@ let in_module_declaration (analysis : Driver.analysis) at =
   | Some (Decl_module decl)
     when not (is_in_body decl at.token || is_in_ascription decl at.token) ->
       Module_decl.name decl
-      |> Option.and_then (fun name ->
-          find_module name (names_at analysis at.token))
+      |> Option.and_then (fun name -> find_module name (names_at analysis at))
   | Some
       ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
       | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
