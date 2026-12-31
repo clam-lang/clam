@@ -14,6 +14,7 @@ static const char* clam_file = "main.clm";
 
 struct clam_main_5inner_A_Pair;
 struct clam_main_5inner_A_Pair { int clam_0; int clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_main_5inner_A_Pair, 8, 4);
 extern int clam_main_1a_count;
 extern int clam_int_ord_num(int);
 extern int clam_main_1p_add(struct clam_main_5inner_A_Pair*);

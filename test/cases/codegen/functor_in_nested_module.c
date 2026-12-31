@@ -7,6 +7,7 @@ static const char* clam_file = "functor_in_nested_module.clm";
 
 struct clam_functor_in_nested_module_1m_4cell_A_Cell;
 struct clam_functor_in_nested_module_1m_4cell_A_Cell { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_functor_in_nested_module_1m_4cell_A_Cell, 4, 4);
 extern int clam_functor_in_nested_module_1m_one();
 extern struct clam_functor_in_nested_module_1m_4cell_A_Cell clam_functor_in_nested_module_1m_1a_make(int);
 
@@ -27,6 +28,7 @@ static const char* clam_file = "functor_in_nested_module.clm";
 
 struct clam_functor_in_nested_module_1m_4cell_A_Cell;
 struct clam_functor_in_nested_module_1m_4cell_A_Cell { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_functor_in_nested_module_1m_4cell_A_Cell, 4, 4);
 extern int clam_functor_in_nested_module_1m_1a_made;
 extern struct clam_functor_in_nested_module_1m_4cell_A_Cell clam_functor_in_nested_module_1m_1a_make(int);
 int clam_functor_in_nested_module_1m_1a_made = 0;

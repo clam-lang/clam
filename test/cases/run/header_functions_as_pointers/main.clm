@@ -1,0 +1,44 @@
+module f = #include "f.h";
+
+int main() {
+    // the address of each function of the header that Clam can name
+    auto f0 = f::stop_old;
+    auto f1 = f::stop_new;
+    auto f2 = f::stop_c11;
+    auto f3 = f::pure_one;
+    auto f4 = f::counted;
+    auto f5 = f::shown;
+    auto f6 = f::made;
+    auto f7 = f::maybe;
+    auto f8 = f::seen;
+    auto f9 = f::always;
+    auto f10 = f::gnu;
+    auto f11 = f::plain_inline;
+    auto f12 = f::c99_inline;
+    auto f13 = f::plain_static;
+    auto f14 = f::cold;
+    auto f16 = f::no_prototype;
+    auto f17 = f::with_void;
+    auto f18 = f::const_result;
+    auto f19 = f::volatile_result;
+    auto f20 = f::const_pointer_result;
+    auto f21 = f::with_const;
+    auto f22 = f::with_array;
+    auto f23 = f::with_function;
+    auto f24 = f::with_register;
+    auto f25 = f::with_enum;
+    auto f26 = f::with_enum_pointer;
+    auto f29 = f::ld;
+    auto f32 = f::bool_result;
+    auto f33 = f::callback_result;
+    auto f34 = f::returns_function;
+    auto f35 = f::returns_array;
+    auto f37 = f::pair_result;
+    auto f38 = f::variadic;
+    auto f39 = f::long_name;
+    auto f40 = f::renamed;
+    auto f41 = f::both;
+    auto f42 = f::alias;
+    auto f43 = f::alias_target;
+    return 0;
+}

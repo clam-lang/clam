@@ -11,6 +11,10 @@ static const char* clam_file = "main.clm";
 #endif
 # 13 "" 2
 
+# 1 "clam-headers" 1 3
+CLAM_CHECK_TYPE((NEXT), unsigned int);
+CLAM_CHECK_TYPE(&(CALLS), int*);
+# 18 "" 2
 extern unsigned int clam_main_f();
 
 #line 3 "main.clm"

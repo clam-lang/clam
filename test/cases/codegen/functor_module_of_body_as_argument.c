@@ -42,6 +42,7 @@ static const char* clam_file = "functor_module_of_body_as_argument.clm";
 
 struct clam_functor_module_of_body_as_argument_6sorted_A_Set;
 struct clam_functor_module_of_body_as_argument_6sorted_A_Set { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_functor_module_of_body_as_argument_6sorted_A_Set, 4, 4);
 extern int clam_functor_module_of_body_as_argument_4ints_compare(int*, int*);
 extern int clam_functor_module_of_body_as_argument_1a_4down_count;
 extern int clam_functor_module_of_body_as_argument_1a_4down_compare(int*, int*);

@@ -6,6 +6,7 @@ static const char* clam_file = "strings.clm";
 
 struct clam_slice_const_char;
 struct clam_slice_const_char { const char* clam_0; unsigned long clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_slice_const_char, 16, 8);
 extern const char* clam_strings_c_string();
 extern struct clam_slice_const_char clam_strings_slice();
 extern char clam_strings_first(struct clam_slice_const_char);

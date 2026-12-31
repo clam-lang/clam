@@ -215,6 +215,12 @@ let%expect_test "arrays and slices" =
     struct clam_array2_array1_int { int clam_0[2][1]; };
     struct clam_slice_struct_main_fad58de7_P { struct clam_main_fad58de7_P* clam_0; unsigned long clam_1; };
     struct clam_main_fad58de7_P { struct clam_array2_int clam_0; struct clam_slice_struct_main_fad58de7_P clam_1; };
+    CLAM_CHECK_SAME_LAYOUT(struct clam_array1_int, int [1]);
+    CLAM_CHECK_SAME_LAYOUT(struct clam_array2_int, int [2]);
+    CLAM_CHECK_LAYOUT(struct clam_slice_int, 16, 8);
+    CLAM_CHECK_SAME_LAYOUT(struct clam_array2_array1_int, int [2][1]);
+    CLAM_CHECK_LAYOUT(struct clam_slice_struct_main_fad58de7_P, 16, 8);
+    CLAM_CHECK_LAYOUT(struct clam_main_fad58de7_P, 24, 8);
     extern struct clam_array1_int clam_main_fad58de7_0;
     extern struct clam_array2_int clam_main_fad58de7_a;
     extern struct clam_slice_int clam_main_fad58de7_b;
@@ -262,6 +268,8 @@ let%expect_test "string literals" =
     struct clam_slice_const_ushort;
     struct clam_slice_const_char { const char* clam_0; unsigned long clam_1; };
     struct clam_slice_const_ushort { const unsigned short* clam_0; unsigned long clam_1; };
+    CLAM_CHECK_LAYOUT(struct clam_slice_const_char, 16, 8);
+    CLAM_CHECK_LAYOUT(struct clam_slice_const_ushort, 16, 8);
     extern struct clam_slice_const_char clam_main_fad58de7_a;
     extern struct clam_slice_const_ushort clam_main_fad58de7_b;
     extern const char* clam_main_fad58de7_c;

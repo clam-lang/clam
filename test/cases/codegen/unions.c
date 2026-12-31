@@ -6,6 +6,7 @@ static const char* clam_file = "unions.clm";
 
 union clam_unions_Number;
 union clam_unions_Number { int clam_0; float clam_1; };
+CLAM_CHECK_LAYOUT(union clam_unions_Number, 4, 4);
 extern int clam_unions_as_int(float);
 
 int clam_unions_as_int(float clam_0_f)

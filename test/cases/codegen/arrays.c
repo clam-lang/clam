@@ -8,6 +8,8 @@ struct clam_array3_int;
 struct clam_array2_array3_int;
 struct clam_array3_int { int clam_0[3]; };
 struct clam_array2_array3_int { int clam_0[2][3]; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array3_int, int [3]);
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_array3_int, int [2][3]);
 extern struct clam_array3_int clam_arrays_made(int);
 extern int clam_arrays_element(struct clam_array3_int, unsigned long);
 extern int clam_arrays_fixed(struct clam_array3_int);

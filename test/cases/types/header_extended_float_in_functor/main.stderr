@@ -1,0 +1,6 @@
+error: cannot use `half` as a function pointer
+    ┌─ main.clm:7:23
+  7 │          float(float)* f = h::half;
+    │                        ^^^^^^^^^^^ `half` is declared with the C type `_Float32`
+    = note: `_Float32` is a type of its own in GCC, and a name for another one in clang
+    = help: call `half` in a function of your own, and use that one

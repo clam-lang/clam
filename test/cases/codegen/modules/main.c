@@ -6,6 +6,7 @@ static const char* clam_file = "main.clm";
 
 struct clam_counter_Pair;
 struct clam_counter_Pair { int clam_0; int clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_counter_Pair, 8, 4);
 extern int clam_counter_start;
 extern int clam_counter_next(int);
 extern int clam_main_twice(struct clam_counter_Pair);

@@ -16,6 +16,10 @@ val pp_commas :
 
 val pp_ty : Format.formatter -> C_ast.ty -> unit
 
+val pp_params : Format.formatter -> C_ast.ty list * bool -> unit
+(** [pp_params ppf (params, is_variadic)] writes the parameters of a function in
+    their parentheses: `(int, ...)`. *)
+
 val pp_declaration : Format.formatter -> C_ast.ty * string -> unit
 (** [pp_declaration ppf (ty, name)] declares [name] as a [ty], without a `;`.
     The name of a pointer to a function is in the middle of its type: `int (

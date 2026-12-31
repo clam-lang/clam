@@ -8,6 +8,8 @@ struct clam_slice_int;
 struct clam_array1_int;
 struct clam_slice_int { int* clam_0; unsigned long clam_1; };
 struct clam_array1_int { int clam_0[1]; };
+CLAM_CHECK_LAYOUT(struct clam_slice_int, 16, 8);
+CLAM_CHECK_SAME_LAYOUT(struct clam_array1_int, int [1]);
 extern int clam_slice_literal_in_step_sum();
 
 int clam_slice_literal_in_step_sum()

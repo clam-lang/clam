@@ -1,0 +1,8 @@
+module c = #include "floats.h";
+
+int main() {
+    float half = c::half(3.0f);
+    // The call above is right, but this has no type that every C compiler takes.
+    float(float)* f = c::half;
+    return half == f(3.0f) ? 0 : 1;
+}

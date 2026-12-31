@@ -6,6 +6,7 @@ static const char* clam_file = "evaluation_order.clm";
 
 struct clam_array4_int;
 struct clam_array4_int { int clam_0[4]; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array4_int, int [4]);
 extern int clam_evaluation_order_next(int);
 extern int clam_evaluation_order_calls(int);
 extern int clam_evaluation_order_changed(int);

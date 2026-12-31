@@ -11,6 +11,8 @@ struct clam_outer_4deep_C_Three;
 struct clam_outer_5inner_D_Both;
 struct clam_outer_4deep_C_Three { struct clam_coll_6sorted_B_Set* clam_0; struct clam_coll_6sorted_B_Set* clam_1; struct clam_outer_5inner_D_Both* clam_2; };
 struct clam_outer_5inner_D_Both { struct clam_coll_6sorted_B_Set* clam_0; struct clam_coll_6sorted_A_Set* clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_outer_4deep_C_Three, 24, 8);
+CLAM_CHECK_LAYOUT(struct clam_outer_5inner_D_Both, 16, 8);
 extern int clam_main_look(struct clam_outer_4deep_C_Three, struct clam_coll_6sorted_B_Set*);
 
 int clam_main_look(struct clam_outer_4deep_C_Three clam_0_three, struct clam_coll_6sorted_B_Set* clam_1_set)

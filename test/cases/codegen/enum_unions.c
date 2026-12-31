@@ -8,6 +8,8 @@ struct clam_enum_unions_1;
 struct clam_enum_unions_Shape;
 struct clam_enum_unions_1 { int clam_0; int clam_1; };
 struct clam_enum_unions_Shape { int clam_tag; union { int clam_0; struct clam_enum_unions_1 clam_1; struct clam_void clam_2; }; };
+CLAM_CHECK_LAYOUT(struct clam_enum_unions_1, 8, 4);
+CLAM_CHECK_LAYOUT(struct clam_enum_unions_Shape, 12, 4);
 extern int clam_enum_unions_area(struct clam_enum_unions_Shape);
 extern void clam_enum_unions_grow(struct clam_enum_unions_Shape*);
 

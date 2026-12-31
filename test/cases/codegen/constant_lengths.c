@@ -5,5 +5,6 @@
 
 struct clam_array8_int;
 struct clam_array8_int { int clam_0[8]; };
+CLAM_CHECK_SAME_LAYOUT(struct clam_array8_int, int [8]);
 extern struct clam_array8_int clam_constant_lengths_table;
 struct clam_array8_int clam_constant_lengths_table = {};

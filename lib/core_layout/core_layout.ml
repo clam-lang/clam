@@ -39,6 +39,46 @@ let of_adt { body; layout; _ } members =
   | None, Union _ -> Layout.in_one_place members
   | None, Enum_union { tag; _ } -> Layout.enum_union ~tag members
 
+type size = Exactly of Layout.t | At_most of Layout.t
+
+(* C puts bit-fields together, and [of_member] gives each a unit of its own. *)
+let is_exact found ({ body; layout; _ } : adt) =
+  let rec of_type : ty -> bool = function
+    | Array { element; _ } -> of_type element
+    | Adt id -> (
+        match Body_id.Map.find id found with
+        | Exactly _ -> true
+        | At_most _ -> false)
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+    | Slice _ | Abstract _ ->
+        true
+  in
+  let of_member = function
+    | Whole { ty; _ } -> of_type ty
+    | Bits _ | Padding _ -> false
+  in
+  Option.is_some layout
+  ||
+  match body with
+  | Struct members | Union members -> Iarray.for_all of_member members
+  | Enum_union { payloads; _ } ->
+      Iarray.for_all (fun ({ ty; _ } : slot) -> of_type ty) payloads
+
+let sizes aggregates =
+  let add (known, found) : Aggregates.t -> _ = function
+    | Declared _ | Incomplete _ | Slice _ | Array _ -> (known, found)
+    | Adt ({ id; _ } as adt) ->
+        let layout = of_adt adt (members known adt) in
+        let size =
+          if is_exact found adt then Exactly layout else At_most layout
+        in
+        (Body_id.Map.add id layout known, Body_id.Map.add id size found)
+  in
+  let _, found =
+    List.fold ~init:(Body_id.Map.empty, Body_id.Map.empty) add aggregates
+  in
+  found
+
 let larger (a : Layout.t) (b : Layout.t) = if Z.geq a.size b.size then a else b
 
 let if_too_large ty ~whole ~largest reason =

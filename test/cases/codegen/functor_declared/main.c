@@ -37,6 +37,7 @@ static const char* clam_file = "coll.clm";
 
 struct clam_coll_4cell_A_Cell;
 struct clam_coll_4cell_A_Cell { int clam_0; };
+CLAM_CHECK_LAYOUT(struct clam_coll_4cell_A_Cell, 4, 4);
 extern int clam_coll_asked;
 extern int clam_ints_compare(int, int);
 extern struct clam_coll_4cell_A_Cell clam_main_1a_only;

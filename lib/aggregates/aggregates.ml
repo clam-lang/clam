@@ -8,18 +8,22 @@ type t =
   | Array of { element : ty; length : int }
   | Slice of slot
 
-type used = Type of t | Global of global
+type used = Type of t | Global of global | Called of global
 
 (* A type in a module's code is [Sized] if C has to know its size there, and
    [Named] if only a pointer to it can be made of it. That of any other part of a
    value is one of these or is inside one. *)
-type use = Sized of ty | Named of ty | Of_global of global
+type use =
+  | Sized of ty
+  | Named of ty
+  | Of_global of import
+  | Of_called of import  (** a function that is called by its name *)
 
 let of_constant : constant -> use list = function
   | Null ty -> [ Named ty ]
   | Zero ty | Align_of ty -> [ Sized ty ]
-  | Function { global; signature = { params; result; _ } } ->
-      Of_global global
+  | Function { global; signature = { params; result; _ } as signature } ->
+      Of_global (Import_function (global, signature))
       :: List.map (fun ty -> Named ty) (result :: Iarray.to_list params)
   | Bool_value _ | Integer_value _ | Floating_value _ | Text _ -> []
 
@@ -43,7 +47,8 @@ let of_address ({ root; projections } : place) =
   let steps = of_steps (Core_type.of_root root) projections in
   match root with
   | Local _ -> steps
-  | Global { global; _ } -> Of_global global :: steps
+  | Global { global; slot } ->
+      Of_global (Import_variable (global, slot)) :: steps
 
 (* Of a place that is read or written. *)
 let of_place place = Sized (Core_type.of_place place).ty :: of_address place
@@ -59,7 +64,7 @@ let of_aggregate (of_part : _ -> use list) : _ aggregate -> use list = function
 let rec of_static : static -> use list = function
   | Constant constant -> of_constant constant
   | Address_of { root = Variable { global; slot }; projections } ->
-      Of_global global :: of_steps slot projections
+      Of_global (Import_variable (global, slot)) :: of_steps slot projections
   | Address_of { root = Variable_at pointer; projections } ->
       of_static pointer
       @ of_steps (Core_type.pointee (Core_type.of_static pointer)) projections
@@ -97,12 +102,19 @@ let rec of_stmt ({ kind; _ } : stmt) =
   | Assign (place, e) -> of_place place @ of_rvalue e
   | Write_volatile (place, e) -> of_place place @ of_operand e
   | Call { result; callee; args } ->
+      let of_callee =
+        match callee with
+        | Constant (Function { global; signature }) ->
+            [ Of_called (Import_function (global, signature)) ]
+        | Constant _ | Load _ -> of_operand callee
+      in
       let { params; result = given; is_variadic = _ } =
         Core_type.signature (Core_type.of_operand callee)
       in
       List.map (fun ty -> Sized ty) (given :: Iarray.to_list params)
       @ of_option (fun local -> [ of_local local ]) result
-      @ List.concat_map of_operand (callee :: args)
+      @ of_callee
+      @ List.concat_map of_operand args
   | If { condition; then_; else_ } ->
       of_operand condition @ of_stmts then_ @ of_stmts else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> of_stmts body
@@ -259,7 +271,7 @@ let walk uses { find; declaration; is_whole_behind_pointers } ~behind_pointers =
   let add progress = function
     | Sized ty -> define progress ty
     | Named ty -> name progress ty
-    | Of_global _ -> progress
+    | Of_global _ | Of_called _ -> progress
   in
   (* What is behind the pointers of these can lead to more. *)
   let rec define_named ({ named_last; _ } as progress) =
@@ -344,12 +356,34 @@ let used_in_core core =
 
 let needed_in_types definitions types = needed (also_uses types) definitions
 
+module Imports = Set.Make (struct
+  type t = import
+
+  let compare = Stdlib.compare
+end)
+
+let used_of_headers core =
+  let of_header = function
+    | Sized _ | Named _ -> None
+    | (Of_global import | Of_called import) as use -> (
+        match (Core_type.imported import, use) with
+        | (Header_variable _ | Header_macro _), _ -> Some import
+        | Header_function _, Of_global _ -> Some import
+        | (Header_function _ | Native _ | C_symbol _), _ -> None)
+  in
+  match core.headers with
+  | [] -> []
+  | _ :: _ ->
+      uses core |> List.filter_map of_header |> Imports.of_list
+      |> Imports.elements
+
 let first_use is_wanted core =
   let definitions = definitions_in core in
   let is_used uses =
     List.exists
       (function
-        | Of_global global -> is_wanted (Global global)
+        | Of_global import -> is_wanted (Global (Core_type.imported import))
+        | Of_called import -> is_wanted (Called (Core_type.imported import))
         | Sized _ | Named _ -> false)
       uses
     || walk uses definitions ~behind_pointers:Named_only

@@ -936,22 +936,24 @@ let rec with_types params args =
   | [], args -> List.map (fun arg -> (None, arg)) args
   | _ :: _, [] -> failwith "a call with too few arguments"
 
-(* An argument for a function from a header. A pointer is passed as a `void*`,
-   which C converts to any other: a parameter can have a type of its own, as an
-   `enum color*` where we have an `unsigned int*`. *)
-let header_argument tags (param, e) =
-  let e = operand tags e in
-  match param with
-  | Some (Pointer { access; _ }) -> cast (Pointer (qualified access Void)) e
-  | None
-  | Some
-      ( Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
-      | Abstract _ | Array _ | Slice _ ) ->
-      e
-
 let argument tags (param, e) =
   let e = operand tags e in
   Option.fold param ~none:e ~some:(fun ty -> as_written tags ty e)
+
+(* `modff32(2.75f, (typeof(_Float32)* )&whole)`, as a `float*` is no `_Float32*`
+   for GCC. *)
+let cast_for_header tags callee args =
+  let rec cast_each types (args : C_ast.expr list) =
+    match (types, args) with
+    | Some ty :: types, arg :: args ->
+        cast (Header_type ty) arg :: cast_each types args
+    | None :: types, arg :: args -> arg :: cast_each types args
+    | [], args -> args
+    | _ :: _, [] -> []
+  in
+  match callee with
+  | Header_function name -> cast_each (Tags.arguments_as name tags) args
+  | Native _ | C_symbol _ | Header_variable _ | Header_macro _ -> args
 
 (* A call. What is called decides how:
 
@@ -963,23 +965,15 @@ let argument tags (param, e) =
    v} *)
 let called tags callee args : C_ast.expr =
   match callee with
-  | Constant
-      (Function
-         {
-           global = Header_function _ as f;
-           signature = { params; _ } as signature;
-         }) ->
-      Call
-        ( function_ f signature,
-          List.map (header_argument tags)
-            (with_types (Iarray.to_list params) args) )
   | Constant (Function { global = Header_macro _ as macro; signature }) ->
       function_ macro signature
   | Constant (Function { global = f; signature = { params; _ } as signature })
     ->
       Call
         ( function_ f signature,
-          List.map (argument tags) (with_types (Iarray.to_list params) args) )
+          with_types (Iarray.to_list params) args
+          |> List.map (argument tags)
+          |> cast_for_header tags f )
   | Constant _ | Load _ ->
       let ({ params; _ } : signature) =
         Core_type.signature (Core_type.of_operand callee)
@@ -987,13 +981,6 @@ let called tags callee args : C_ast.expr =
       Call
         ( operand tags callee,
           List.map (argument tags) (with_types (Iarray.to_list params) args) )
-
-let convert_header_result tags ty e =
-  match ty with
-  | Pointer _ -> cast (c_ty tags ty) e
-  | Void | Integer _ | Floating _ | Bool | Function_pointer _ | Adt _
-  | Abstract _ | Array _ | Slice _ ->
-      e
 
 let fail context failure ~at =
   let text : C_ast.expr = Text (Bytes (failure_text failure)) in
@@ -1039,23 +1026,23 @@ let write_switch tags w value cases default =
   Writer.line w "}"
 
 (* Takes away the macros that a struct of a header has a name in common with, until
-   a [write_macro_line] needs them. *)
+   a [write_macro_lines] needs them. *)
 let hide_macros tags w =
   Tags.hidden_macros tags
   |> List.iter (fun name ->
       Writer.line w "#pragma push_macro(\"%s\")" name;
       Writer.line w "#undef %s" name)
 
-(* A line with the text of a macro in it, which is not ours: `(id(3) + 1u)` has a
+(* Lines with the text of a macro in them, which is not ours: `(id(3) + 1u)` has a
    conversion that we would not write. *)
+let write_macro_lines tags w lines =
+  Tags.hidden_macros tags
+  |> List.iter (Writer.line w "#pragma pop_macro(\"%s\")");
+  Writer.header_lines w lines;
+  hide_macros tags w
+
 let write_macro_line tags w format =
-  let write line =
-    Tags.hidden_macros tags
-    |> List.iter (Writer.line w "#pragma pop_macro(\"%s\")");
-    Writer.header_lines w [ line ];
-    hide_macros tags w
-  in
-  Format.kasprintf write format
+  Format.kasprintf (fun line -> write_macro_lines tags w [ line ]) format
 
 let write_call tags w (result : local option) callee args =
   let value = called tags callee args in
@@ -1067,17 +1054,9 @@ let write_call tags w (result : local option) callee args =
   in
   match (result, callee) with
   | None, _ -> write_line "%a;" C_print.pp_expr value
-  | Some ({ slot = { ty; _ }; _ } as local), callee ->
-      let value =
-        match callee with
-        | Constant (Function { global = Header_function _ | Header_macro _; _ })
-          ->
-            convert_header_result tags ty value
-        | (Constant _ | Load _) when is_restrict_behind_pointer ty ->
-            cast (c_ty tags ty) value
-        | Constant _ | Load _ -> value
-      in
-      write_line "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
+  | Some ({ slot = { ty; _ }; _ } as local), _ ->
+      write_line "%a = %a;" (pp_declaration tags) local C_print.pp_expr
+        (as_ours tags ty value)
 
 (* One element after another, as the bytes of what is `volatile` can't be
    copied. *)
@@ -1343,28 +1322,118 @@ let pp_members tags ppf : Aggregates.t -> unit = function
   | Slice element ->
       Iarray.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
 
-(* The program was checked with the layout that clang has for the struct. *)
-let write_layout_check tags w ty ({ size; alignment; _ } : C_include.layout) =
-  Writer.line w "static_assert(sizeof(%a) == %d && alignof(%a) == %d);"
-    (pp_ty tags) ty size (pp_ty tags) ty alignment
-
-(* The integer type that we write for an enum of a header is what clang has, and
-   `cc` can be another compiler. *)
-let write_enum_check w ({ written; integer } : C_include.enum) =
-  Writer.line w
-    "static_assert(_Generic((%s){0}, %a: true, default: false), \"this C \
-     compiler has another type for the enum than the one that Clam read the \
-     header with\");"
-    written Integer.pp integer
-
 let write_type_definition tags w (aggregate : Aggregates.t) =
   match (header_struct_of tags aggregate, aggregate) with
-  | Some { written = Some _; _ }, Adt { id; layout = Some layout; _ } ->
-      write_layout_check tags w (Adt id) layout
   | Some _, _ | None, (Declared _ | Incomplete _) -> ()
   | None, (Adt _ | Array _ | Slice _) ->
       Writer.line w "%a {%a };" (pp_ty tags) (type_of aggregate)
         (pp_members tags) aggregate
+
+(* Assertions
+
+   The compiler works with types and sizes that the C compiler decides, and `cc`
+   can be another one than the clang that reads the headers. So the C asserts all
+   that is taken for granted about it. What is the same in every module, as the
+   size of a `long`, is in [pp_target]. *)
+
+(* That [e], an expression, has the type [ty]. *)
+let type_assertion e ty =
+  Format.asprintf "CLAM_CHECK_TYPE(%s, %a);" e C_print.pp_ty ty
+
+let layout_assertion pp_type ty (size : Core_layout.size) =
+  let macro, ({ size; alignment } : Layout.t) =
+    match size with
+    | Exactly layout -> ("CLAM_CHECK_LAYOUT", layout)
+    | At_most layout -> ("CLAM_CHECK_LAYOUT_AT_MOST", layout)
+  in
+  Format.asprintf "%s(%a, %a, %d);" macro pp_type ty Z.pp_print size alignment
+
+let enum_assertion ({ written; integer } : C_include.enum) =
+  type_assertion (Format.asprintf "(%s){0}" written) (Integer integer)
+
+(* A whole array is copied between C's own and the struct that we have for one. *)
+let array_assertion tags ~element ~length =
+  let array = Array { element; length } in
+  Format.asprintf "CLAM_CHECK_SAME_LAYOUT(%a, %a);" (pp_ty tags) array
+    C_print.pp_ty
+    (c_place Left_out tags array)
+
+(* A bit-field has no address, and an anonymous member no name. *)
+let member_assertions tags written (name, (member, offset)) =
+  match (name, member) with
+  | Some name, Whole slot ->
+      [
+        Format.asprintf "CLAM_CHECK_OFFSET(%s, %s, %d);" written name
+          (offset / 8);
+        type_assertion
+          (Format.asprintf "&(*(%s*)0).%s" written name)
+          (c_type As_written tags (Core_type.pointer_to slot));
+      ]
+  | None, Whole _ | (Some _ | None), (Bits _ | Padding _) -> []
+
+let is_padding = function Padding _ -> true | Whole _ | Bits _ -> false
+
+let struct_assertions tags sizes ({ id; body; layout; _ } : adt) =
+  let size = Symbol.Body_id.Map.find id sizes in
+  match (header_struct tags id, layout, body) with
+  | None, _, _ -> [ layout_assertion (pp_ty tags) (Adt id) size ]
+  | Some { written = None; _ }, _, _ -> []
+  | ( Some { written = Some written; members },
+      Some { offsets; _ },
+      (Struct slots | Union slots) ) ->
+      layout_assertion Format.pp_print_string written size
+      :: (List.combine (Iarray.to_list slots) offsets
+         |> List.filter (fun (member, _) -> not (is_padding member))
+         |> List.combine members
+         |> List.concat_map (member_assertions tags written))
+  | Some { written = Some _; _ }, _, _ ->
+      failwith "a struct of a header with no layout"
+
+let type_assertions tags sizes : Aggregates.t -> string list = function
+  | Declared _ | Incomplete _ -> []
+  | Adt adt -> struct_assertions tags sizes adt
+  | Array { element; length } -> [ array_assertion tags ~element ~length ]
+  | Slice element ->
+      [
+        layout_assertion (pp_ty tags)
+          (Core_type.slice_of element)
+          (Exactly Layout.slice);
+      ]
+
+(* The type of a function, a variable or a macro of a header. *)
+let use_assertion tags import =
+  let name = Format.asprintf "%a" pp_global import in
+  match import with
+  | Import_function (Header_macro _, { result; _ }) ->
+      type_assertion name (c_result tags result)
+  | Import_function (_, { params; result; is_variadic }) ->
+      Format.asprintf "CLAM_CHECK_FUNCTION(%s, %a, %a);" name C_print.pp_ty
+        (c_result tags result) C_print.pp_params
+        (Iarray.to_list params |> List.map (c_type As_written tags), is_variadic)
+  | Import_variable (_, slot) ->
+      c_type As_written tags (Core_type.pointer_to slot)
+      |> type_assertion ("&" ^ name)
+
+(* C can warn of any use of a name, as of a deprecated one. The use in the program
+   gets the warning, so the assertion is a line of the header. *)
+let write_assertions tags w core types enums =
+  let sizes = Core_layout.sizes types in
+  List.concat_map (type_assertions tags sizes) types
+  @ List.map enum_assertion enums
+  |> List.iter (Writer.line w "%s");
+  let functions, others =
+    Aggregates.used_of_headers core
+    |> List.partition (fun import ->
+        match Core_type.imported import with
+        | Header_function _ -> true
+        | Header_variable _ | Header_macro _ | Native _ | C_symbol _ -> false)
+  in
+  let write_lines write = function
+    | [] -> ()
+    | imports -> write (List.map (use_assertion tags) imports)
+  in
+  write_lines (Writer.header_lines w) functions;
+  write_lines (write_macro_lines tags w) others
 
 let write_given_param tags w ({ slot = { ty; _ }; _ } as local : local) =
   if is_restrict_behind_pointer ty then
@@ -1462,34 +1531,66 @@ let emit ?source_lines ?entry_point ~root
     List.concat_map (fun { C_include.enums; _ } -> enums) headers
     |> List.sort_uniq Stdlib.compare
   in
-  let tags = Tags.make ~struct_of_header ~enums ~macros types in
+  let tags = Tags.make ~struct_of_header ~enums ~headers ~macros types in
   let file_names = File_names.of_functions functions in
   let w = Writer.create source_lines in
   write_start w file file_names;
   C_include.include_all ~root (C_include.imports headers) |> write_includes w;
   hide_macros tags w;
   Writer.line w "";
-  List.iter (write_enum_check w) enums;
   List.iter (write_type_declaration tags w) types;
   List.iter (write_type_definition tags w) types;
+  write_assertions tags w core types enums;
   List.iter (write_import tags w) imports;
   List.iter (write_variable tags w) variables;
   List.iter (write_function tags file_names w) functions;
   Option.iter (write_entry_point w functions) entry_point;
   { text = Writer.text w; source_map = Writer.source_map w }
 
+(* What [Layout] takes for the size and the alignment of each type that has no
+   others in it. *)
+let scalars ~long_double : (C_ast.ty * Layout.t) list =
+  let integer rank : C_ast.ty * Layout.t =
+    let ty : Integer.t = Ranked (rank, Signed) in
+    (Integer ty, Layout.of_integer ty)
+  in
+  let floating ty : C_ast.ty * Layout.t =
+    (Floating ty, Layout.of_floating ty)
+  in
+  List.map integer [ Char; Short; Int; Long; Long_long ]
+  @ [
+      floating Float;
+      floating Double;
+      floating (Long_double long_double);
+      (Bool, Layout.bool);
+      (Struct "clam_void", Layout.nothing);
+      (Pointer Void, Layout.pointer);
+      (Typedef "clam_function", Layout.pointer);
+    ]
+
+(* The casts that we add ourselves go between types that are the same in memory:
+   a pointer with `restrict` and one without ([as_ours]), and a string of C's and
+   the integers of its characters ([text]). *)
+let assertions_for_casts =
+  {|CLAM_CHECK_SAME_LAYOUT(void* restrict, void*);
+CLAM_CHECK_SAME_LAYOUT(typeof(*u""), unsigned short);
+CLAM_CHECK_SAME_LAYOUT(typeof(*U""), unsigned int);
+|}
+
 (* Stops the C compiler if its types are not those the program was checked
    with. *)
 let pp_target ppf ({ char; int64; wchar; long_double } : Target.t) =
   let pp_same ppf (macro, ty) =
-    Format.fprintf ppf
-      "static_assert(_Generic((%s)0, %a: true, default: false));@\n" macro
-      Integer.pp ty
+    Format.fprintf ppf "CLAM_CHECK_TYPE((%s)0, %a);@\n" macro Integer.pp ty
   in
-  Format.fprintf ppf
-    {|static_assert(sizeof(int) == 4 && sizeof(long) == 8);
-static_assert((char)-1 %s 0);
-|}
+  let pp_scalar ppf (ty, layout) =
+    layout_assertion C_print.pp_ty ty (Exactly layout)
+    |> Format.fprintf ppf "%s@\n"
+  in
+  Format.fprintf ppf "#include \"clam.h\"@\n";
+  List.iter (pp_scalar ppf) (scalars ~long_double);
+  Format.pp_print_string ppf assertions_for_casts;
+  Format.fprintf ppf "static_assert((char)-1 %s 0);@\n"
     (match char with Signed -> "<" | Unsigned -> ">");
   Format.fprintf ppf "static_assert(__LDBL_MANT_DIG__ == %d);@\n"
     (Floating.precision (Long_double long_double));

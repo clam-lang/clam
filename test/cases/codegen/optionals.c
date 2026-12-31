@@ -6,6 +6,7 @@ static const char* clam_file = "optionals.clm";
 
 struct clam_optionals_Node;
 struct clam_optionals_Node { int clam_0; struct clam_optionals_Node* clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_optionals_Node, 16, 8);
 extern int clam_optionals_asserted(struct clam_optionals_Node*);
 extern struct clam_optionals_Node* clam_optionals_defaulted(struct clam_optionals_Node*, struct clam_optionals_Node*);
 extern int clam_optionals_narrowed(struct clam_optionals_Node*);

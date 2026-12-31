@@ -23,6 +23,49 @@ typedef void (*clam_function)(void);
 #define CLAM_PREFIX(x) CLAM_TEXT(x)
 #define CLAM_SYMBOL(name) __asm__(CLAM_PREFIX(__USER_LABEL_PREFIX__) name)
 
+/* What Clam takes for granted about the C compiler, which can be another one than
+   the clang that it read the headers with. A comma in a type is always in
+   parentheses, as in `int (*)(int, int)`, so a type is one argument. */
+#define CLAM_CHECK_LAYOUT(T, size, alignment) \
+    static_assert(sizeof(T) == size && alignof(T) == alignment, \
+        "`" #T "` does not have the size " #size " and the alignment " #alignment)
+#define CLAM_CHECK_LAYOUT_AT_MOST(T, size, alignment) \
+    static_assert(sizeof(T) <= size && alignof(T) <= alignment, \
+        "`" #T "` is larger than the size " #size " and the alignment " #alignment)
+#define CLAM_CHECK_SAME_LAYOUT(A, B) \
+    static_assert(sizeof(A) == sizeof(B) && alignof(A) == alignof(B), \
+        "`" #A "` and `" #B "` do not have one size and alignment")
+#define CLAM_CHECK_OFFSET(T, member, offset) \
+    static_assert(__builtin_offsetof(T, member) == offset, \
+        "`" #member "` is not at the offset " #offset " in `" #T "`")
+#define CLAM_CHECK_TYPE(expression, T) \
+    static_assert(_Generic(expression, T: true, default: false), \
+        "`" #expression "` does not have the type `" #T "`")
+
+/* The `const` in `const int f(void)` is no part of the type of `f`, but clang takes
+   it for one. GCC has a type of its own for a function that returns in its own
+   way, as glibc declares `swapcontext`. It is called as any other. */
+#define CLAM_CHECK_FUNCTION(function, result, parameters) \
+    static_assert(CLAM_IS_FUNCTION(&function, typeof(result), parameters), \
+        "`" #function "` does not have the type `" #result #parameters "`")
+#if defined(__clang__)
+#define CLAM_IS_FUNCTION(pointer, T, parameters) \
+    _Generic(pointer, T (*) parameters: true, \
+        default: _Generic(pointer, const T (*) parameters: true, \
+        default: _Generic(pointer, volatile T (*) parameters: true, \
+        default: _Generic(pointer, const volatile T (*) parameters: true, \
+        default: false))))
+#elif __has_attribute(indirect_return)
+#define CLAM_IS_FUNCTION(pointer, T, parameters) \
+    _Generic(pointer, T (*) parameters: true, \
+        default: _Generic(pointer, \
+        T (__attribute__((indirect_return)) *) parameters: true, \
+        default: false))
+#else
+#define CLAM_IS_FUNCTION(pointer, T, parameters) \
+    _Generic(pointer, T (*) parameters: true, default: false)
+#endif
+
 /* A debugger steps over one, as over an operator. GCC has no such attribute. */
 #if defined(__clang__)
 #define CLAM_HELPER __attribute__((nodebug)) static inline

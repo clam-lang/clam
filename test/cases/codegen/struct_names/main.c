@@ -18,6 +18,13 @@ struct clam_main_2_Pair { struct clam_shape_Pair clam_0; };
 struct clam_array2_int { int clam_0[2]; };
 struct clam_main_3_Pair { struct clam_array2_int clam_0; };
 struct clam_array2_struct_main_3_Pair { struct clam_main_3_Pair clam_0[2]; };
+CLAM_CHECK_LAYOUT(struct clam_main_Pair, 1, 1);
+CLAM_CHECK_LAYOUT(struct clam_shape_1, 4, 4);
+CLAM_CHECK_LAYOUT(struct clam_shape_Pair, 8, 4);
+CLAM_CHECK_LAYOUT(struct clam_main_2_Pair, 8, 4);
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_int, int [2]);
+CLAM_CHECK_LAYOUT(struct clam_main_3_Pair, 8, 4);
+CLAM_CHECK_SAME_LAYOUT(struct clam_array2_struct_main_3_Pair, struct clam_main_3_Pair [2]);
 extern int clam_main_f();
 extern struct clam_shape_Pair clam_shape_pair();
 

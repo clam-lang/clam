@@ -356,6 +356,14 @@ let rec shape ty =
         if getf canonical T.ty_kind = kind then Unknown_shape
         else shape canonical
 
+let rec typedef ty =
+  let kind = getf ty T.ty_kind in
+  let is other = kind = other in
+  if is T.typedef_ then Some (F.declaration ty)
+  else if is T.elaborated then typedef (F.named ty)
+  else if is T.attributed then typedef (F.modified ty)
+  else None
+
 let text ty = taken (F.type_text ty)
 let is_const ty = is_set (F.is_const (F.canonical ty))
 let is_volatile ty = is_set (F.is_volatile (F.canonical ty))

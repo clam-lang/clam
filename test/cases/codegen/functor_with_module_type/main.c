@@ -8,6 +8,7 @@ static const char* clam_file = "main.clm";
 struct clam_coll_4cell_A_Cell;
 struct clam_coll_4cell_A_Pair;
 struct clam_coll_4cell_A_Pair { int* clam_0; struct clam_coll_4cell_A_Cell* clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_coll_4cell_A_Pair, 16, 8);
 extern bool clam_main_main_holds(struct clam_coll_4cell_A_Cell*, int*);
 extern bool clam_main_1a_holds(struct clam_coll_4cell_A_Pair*);
 
@@ -31,6 +32,8 @@ struct clam_coll_4cell_A_Cell;
 struct clam_coll_4cell_A_Pair;
 struct clam_coll_4cell_A_Cell { int clam_0; };
 struct clam_coll_4cell_A_Pair { int* clam_0; struct clam_coll_4cell_A_Cell* clam_1; };
+CLAM_CHECK_LAYOUT(struct clam_coll_4cell_A_Cell, 4, 4);
+CLAM_CHECK_LAYOUT(struct clam_coll_4cell_A_Pair, 16, 8);
 extern int clam_int_ord_compare(int, int);
 extern int clam_main_1a_checks;
 extern bool clam_main_1a_same(int, int);
