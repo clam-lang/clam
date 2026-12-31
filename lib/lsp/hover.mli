@@ -10,6 +10,9 @@
                                  int y;
                              };
     a module `shape`         module shape
+    the `inner` of           module inner
+      `module inner : Any;`
+      in a module type
     `EXIT_FAILURE` of        int EXIT_FAILURE = 1
       `<stdlib.h>`
     v} *)

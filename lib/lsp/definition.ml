@@ -297,7 +297,7 @@ let at goal (doc : Document.t) position =
                 (search_from analysis ~followed:Symbol.Set.empty)
                 symbol
               |> Option.to_list
-          | Module module_ ->
+          | Module { module_; name = _ } ->
               of_module goal doc
                 (search_from analysis ~followed:Symbol.Instance_id.Set.empty)
                 module_

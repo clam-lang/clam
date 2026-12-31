@@ -77,9 +77,19 @@ let symbol (analysis : Driver.analysis) symbol =
       |> Symbol.Map.find_opt symbol
       |> Option.map (fun ty -> Format.asprintf "%a %s" Ty.pp ty name)
 
+(* A module is shown by its own name, so an alias shows what it stands for. One that
+   a module type declares has none, as each module of that type has its own:
+
+     module type Has { module inner : Any; }          module inner       *)
+let module_named name module_ =
+  match Modules.owner module_ with
+  | Module_type -> Format.asprintf "module %s" name
+  | In_file _ | Module _ | Parameter _ | Functor _ | Application _ ->
+      Format.asprintf "module %a" Modules.pp_name module_
+
 let subject analysis : Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
-  | Module m -> Some (Format.asprintf "module %a" Modules.pp_name m)
+  | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->
       Module_types.written_as analysis.files
         (Instances.in_files analysis.files)
