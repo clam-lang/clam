@@ -8,7 +8,6 @@ error: a functor that uses a `static` variable of a C header is not supported
     ┌─ main.clm:26:28
  26 │          int get() { return h::header_count; }
     │                             ^^^^^^^^^^^^^^^ `header_count`, of which each C file has its own
-    = note: the language has not decided this yet
     = note: the code of a functor is in another C file than the module that applies it
     = help: declare `header_count` as `extern` in the header, and define it in one C file
 error: `extern` declaration in a functor

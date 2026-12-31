@@ -247,12 +247,12 @@ module type S = sig
   (** [c_string element] is the type of [c"..."], `const char*`, where [element]
       is the type of `char` on the target. *)
 
-  val static_state : value -> string option
-  (** [static_state value] is the `static` variable of a C header that a use of
-      [value] reads or changes, if there is one that can change. After
-      [static int counter;] it is `counter` for the variable, and for a macro
-      `NEXT` that is `(counter + 1)`. Each C file has its own, which is why a
-      functor cannot use one ({!Static_of_header}). *)
+  val static : value -> C_include.static option
+  (** [static value] is what a use of [value] leads to that each C file has its
+      own of, so that a functor cannot use it ({!Static_of_header}): a `static`
+      variable of a C header that can change, or a `static` function that is not
+      `inline`. After [static int counter;] it is `counter` for the variable,
+      and for a macro `NEXT` that is `(counter + 1)`. *)
 
   val real_value : t -> Symbol.t -> Symbol.t
   (** [real_value t] is a function that says what a function or a variable

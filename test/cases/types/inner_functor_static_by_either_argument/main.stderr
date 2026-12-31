@@ -2,13 +2,11 @@ error: a functor that uses a `static` variable of a C header is not supported
     ┌─ main.clm:8:23
   8 │  module s = lib::steps(h);
     │                        ^ gives the functor `counter`, of which each C file has its own
-    = note: the language has not decided this yet
     = note: the code of a functor is in another C file than the module that applies it
     = help: declare `counter` as `extern` in the header, and define it in one C file
 error: a functor that uses a `static` variable of a C header is not supported
     ┌─ main.clm:10:22
  10 │  module y = ok::again(h);
     │                       ^ gives the functor `counter`, of which each C file has its own
-    = note: the language has not decided this yet
     = note: the code of a functor is in another C file than the module that applies it
     = help: declare `counter` as `extern` in the header, and define it in one C file

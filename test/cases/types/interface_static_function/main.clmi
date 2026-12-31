@@ -1,0 +1,7 @@
+module type Ids { int next(); }
+
+module type Any { type Key; }
+
+module ids : Ids;
+module ids_of(elem : Any) : Ids;
+module wrapped : Ids;

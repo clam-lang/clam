@@ -49,16 +49,21 @@ val include_all : root:Path.t -> t list -> string
 
 val equal : t -> t -> bool
 
+(** Something that a header declares `static`, by its name. Each C file that
+    includes the header has its own. *)
+type static = Static_variable of string | Static_function of string
+
 type entity = {
   headers : t;  (** what has to be included for it *)
   name : string;  (** of a function, a variable or a macro *)
   params : string list;
       (** the types of a function's parameters, as C writes them, and empty for
           anything else *)
-  static_state : string option;
-      (** the `static` variable of the header that using this reads or changes,
-          if that can change. Each C file has its own. See
-          `lib/c_headers/static_state.mli`. *)
+  static : static option;
+      (** what the use of this one from two C files would mix up, if there is
+          such a thing: a variable that can change, or a function that is not
+          `inline`. It is not always this one itself, as a macro can use it. See
+          `lib/c_headers/own_copies.mli`. *)
 }
 (** Something of a header that the C of a module names. *)
 

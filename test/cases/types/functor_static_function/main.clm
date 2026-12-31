@@ -1,0 +1,53 @@
+module h = #include "ids.h";
+
+module type Any { type Key; }
+
+module type Ids { int next(); }
+
+module type Fine {
+    int twice(int n);
+    int declared_inline();
+}
+
+module own : Ids = h;
+
+module ids(elem : Any) {
+    int called() { return h::next(); }
+
+    int by_address() {
+        auto address = &h::next;
+        return address();
+    }
+
+    int by_name() {
+        int()* pointer = h::next;
+        return pointer();
+    }
+
+    int by_macro() { return h::NEXT; }
+
+    bool by_pointer() { return h::step == nullptr; }
+
+    int by_module() { return own::next(); }
+
+    int with_prototype() { return h::with_prototype(); }
+}
+
+module inline_ones(elem : Any) {
+    int sum() {
+        return h::twice(4) + h::declared_inline() + h::defined_plainly();
+    }
+}
+
+module of_ids(given : Ids) {}
+
+module of_fine(given : Fine) {}
+
+module ints {
+    type Key = int;
+}
+
+module a = inline_ones(ints);
+module b = of_ids(h);
+module c = of_ids(own);
+module d = of_fine(h);

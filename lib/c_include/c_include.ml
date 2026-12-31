@@ -23,11 +23,13 @@ let define_line define =
 let include_lines { names; defines; directory = _ } =
   List.map define_line defines @ List.map include_line names |> String.concat ""
 
+type static = Static_variable of string | Static_function of string
+
 type entity = {
   headers : t;
   name : string;
   params : string list;
-  static_state : string option;
+  static : static option;
 }
 
 type place = { file : Path.t; offset : int }

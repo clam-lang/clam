@@ -229,13 +229,15 @@ let bit_width cursor =
 
 type linkage = External | Internal
 
+let is_static cursor = F.storage cursor = T.storage_static
+let is_inline cursor = is_set (F.is_inline cursor)
+
 let linkage cursor =
-  let storage = F.storage cursor in
-  if storage = T.storage_static then Internal
+  if is_static cursor then Internal
   else if
     kind cursor = Function
-    && is_set (F.is_inline cursor)
-    && storage <> T.storage_extern
+    && is_inline cursor
+    && F.storage cursor <> T.storage_extern
   then Internal
   else External
 

@@ -251,6 +251,13 @@ type linkage =
 val linkage : 'unit cursor -> linkage
 (** [linkage cursor] is that of a function or a variable. *)
 
+val is_static : 'unit cursor -> bool
+(** [is_static cursor] is whether [cursor], a function or a variable, is
+    declared `static`. *)
+
+val is_inline : 'unit cursor -> bool
+(** [is_inline function_] is whether [function_] is declared `inline`. *)
+
 val is_thread_local : 'unit cursor -> bool
 (** [is_thread_local variable] is whether each thread has its own, as with
     `_Thread_local int n;`. *)

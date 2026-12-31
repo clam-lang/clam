@@ -1,0 +1,54 @@
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:15:27
+ 15 │      int called() { return h::next(); }
+    │                            ^^^^^^^ `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:18:25
+ 18 │          auto address = &h::next;
+    │                          ^^^^^^^ `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:23:26
+ 23 │          int()* pointer = h::next;
+    │                           ^^^^^^^ `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:27:29
+ 27 │      int by_macro() { return h::NEXT; }
+    │                              ^^^^^^^ `NEXT`, which uses `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:29:32
+ 29 │      bool by_pointer() { return h::step == nullptr; }
+    │                                 ^^^^^^^ `step`, which uses `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:31:30
+ 31 │      int by_module() { return own::next(); }
+    │                               ^^^^^^^^^ `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:33:35
+ 33 │      int with_prototype() { return h::with_prototype(); }
+    │                                    ^^^^^^^^^^^^^^^^^ `with_prototype`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `with_prototype` in a function outside of the functor, and use that function here
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:51:19
+ 51 │  module b = of_ids(h);
+    │                    ^ gives the functor `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: use a module in braces, with a function that calls `next`, in place of the header
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:52:19
+ 52 │  module c = of_ids(own);
+    │                    ^^^ gives the functor `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: use a module in braces, with a function that calls `next`, in place of the header

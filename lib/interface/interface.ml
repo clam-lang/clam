@@ -6,7 +6,7 @@ module Static_of_header = Static_of_header
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 
-let static_state = Value.static_state
+let static = Value.static
 let real_value { realized; _ } = Real_values.create realized |> Real_values.real
 
 let no_names : names =
@@ -1836,10 +1836,10 @@ let check_functor (types : types) all_known ~incomplete
     know_inside definition.declared (Matching.known_with names known) all_known
   )
 
-(* Each variable that the module type of one of [pairs] names, if the module has a
-   `static` variable of a C header for it, with the name of that. [real_values]
-   says what the variable of a module like `module s : Counts = h;` is. *)
-let static_variables types (known : Matching.known) real_values pairs =
+(* Each function and variable that the module type of one of [pairs] names, if the
+   module has something for it that each C file has its own of. [real_values] says
+   what the variable of a module like `module s : Counts = h;` is. *)
+let statics_of_headers types (known : Matching.known) real_values pairs =
   let is_mismatched declared given =
     Given_names.mem { declared; given } types.mismatched
   in
@@ -1847,24 +1847,24 @@ let static_variables types (known : Matching.known) real_values pairs =
     Modules.entities declared
     |> List.filter_map (fun ({ kind; symbol; _ } : Modules.entity) ->
         match kind with
-        | Variable ->
+        | Function | Variable ->
             Modules.symbol_in other symbol
             |> Option.and_then (fun given ->
                 if is_mismatched symbol given then None
                 else known.found.value (Real_values.real real_values given))
-            |> Option.and_then Value.static_state
+            |> Option.and_then Value.static
             |> Option.map (fun static : Static_of_header.t ->
                 { path; name = Symbol.name symbol; static })
-        | Type | Function | Constant -> None)
+        | Type | Constant -> None)
   in
   List.concat_map in_pair pairs
 
-(* Reports what a functor would have another copy of than this module: a variable
+(* Reports what a functor would have another copy of than this module: something
    of an argument, or of what a functor in the argument makes. *)
 let check_static_arguments (types : types) known real_values
     ({ arguments; _ } as application : Modules.application) =
   let check at pairs =
-    static_variables types known real_values pairs
+    statics_of_headers types known real_values pairs
     |> List.iter (fun variable ->
         Static_of_header.in_argument variable at
         |> Diagnostics.report types.diagnostics)
@@ -1894,10 +1894,10 @@ let is_of_interface { functor_ = { functor_id; _ }; within; is_sealed; _ } =
 let check_static_definitions (types : types) known real_values decls ~defined
     ~defined_functors =
   let check in_definition at pairs =
-    static_variables types known real_values pairs
-    |> List.iter (fun ({ path; _ } as variable : Static_of_header.t) ->
+    statics_of_headers types known real_values pairs
+    |> List.iter (fun ({ path; _ } as static : Static_of_header.t) ->
         let { Type_places.at; path } = Type_places.in_braces decls ~at ~path in
-        in_definition { variable with path } at
+        in_definition { static with path } at
         |> Diagnostics.report types.diagnostics)
   in
   List.iter

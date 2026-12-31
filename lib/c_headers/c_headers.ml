@@ -111,7 +111,7 @@ type 'probes import = {
       (** the functions of the second reading with no error in them *)
   mutable structs : Body_id.Set.t;  (** the ones this import has given *)
   mutable conflicts : string list;  (** the last one first *)
-  static_state : Static_state.t;
+  own_copies : Own_copies.t;
 }
 
 let index import key =
@@ -562,7 +562,7 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let from_header import cursor name ~params ~static_state kind =
+let from_header import cursor name ~params ~static kind =
   let key : Key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
@@ -570,7 +570,7 @@ let from_header import cursor name ~params ~static_state kind =
   in
   let symbol = symbol import key name in
   add_value import symbol kind
-    (C_header { headers = import.headers; name; params; static_state });
+    (C_header { headers = import.headers; name; params; static });
   record_place import symbol cursor;
   symbol
 
@@ -580,8 +580,9 @@ let function_ import cursor name =
   | Some text -> uses_type name text
   | None ->
       let params = List.map Clang.text (Clang.signature ty).params in
+      let static = Own_copies.of_function import.own_copies cursor in
       Function (signature import ty)
-      |> from_header import cursor name ~params ~static_state:None
+      |> from_header import cursor name ~params ~static
       |> known Function
 
 (* A `_Thread_local` variable is an expression that is evaluated at each use, as
@@ -596,9 +597,8 @@ let variable import cursor name =
         if Clang.is_thread_local cursor then Expression { slot; gives = Place }
         else Variable slot
       in
-      let static_state = Static_state.of_variable import.static_state cursor in
-      from_header import cursor name ~params:[] ~static_state kind
-      |> known Variable
+      let static = Own_copies.of_variable import.own_copies cursor in
+      from_header import cursor name ~params:[] ~static kind |> known Variable
 
 let type_entry import cursor name ty : entry =
   match unsupported Pointee ty with
@@ -928,11 +928,10 @@ let macro_expression import i cursor name probe =
         let symbol =
           symbol import (Evaluated { name; headers = import.headers }) name
         in
-        let static_state = Static_state.of_macro import.static_state probe in
+        let static = Own_copies.of_macro import.own_copies probe in
         Expression { slot = slot import ty; gives }
         |> Fun.flip (add_value import symbol)
-             (C_header
-                { headers = import.headers; name; params = []; static_state });
+             (C_header { headers = import.headers; name; params = []; static });
         record_place import symbol cursor;
         known Variable symbol
   in
@@ -1050,7 +1049,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       valid;
       structs = Body_id.Set.empty;
       conflicts = [];
-      static_state = Static_state.create ();
+      own_copies = Own_copies.create declarations;
     }
   in
   let entries = declare import declarations macros.readable in

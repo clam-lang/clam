@@ -1,6 +1,36 @@
-type t = { mutable known : string option String.Map.t }
+type t = {
+  mutable known : C_include.static option String.Map.t;
+  static_functions : String.Set.t;
+  inline_functions : String.Set.t;
+}
 
-let create () = { known = String.Map.empty }
+(* C says of a function that it is `static` if its first declaration is, and that
+   it is `inline` if any is:
+
+     static int twice(int n);
+     inline int twice(int n) { return 2 * n; }          both *)
+let create declarations =
+  let functions =
+    List.filter
+      (fun declaration -> Clang.kind declaration = Function)
+      declarations
+  in
+  let names_of functions =
+    List.map Clang.name functions |> String.Set.of_list
+  in
+  {
+    known = String.Map.empty;
+    static_functions = List.filter Clang.is_static functions |> names_of;
+    inline_functions = List.filter Clang.is_inline functions |> names_of;
+  }
+
+let of_function { static_functions; inline_functions; _ } function_ =
+  let name = Clang.name function_ in
+  if
+    String.Set.mem name static_functions
+    && not (String.Set.mem name inline_functions)
+  then Some (C_include.Static_function name)
+  else None
 
 (* Whether any part of a variable of this type can be assigned to. What a
    pointer in it points to is no part of it. *)
@@ -40,7 +70,8 @@ let rec of_variable t variable =
       t.known <- String.Map.add name None t.known;
       let found =
         if not (Declaration.is_internal variable) then None
-        else if can_change (Clang.type_ variable) then Some name
+        else if can_change (Clang.type_ variable) then
+          Some (C_include.Static_variable name)
         else of_initializer t ~name variable
       in
       t.known <- String.Map.add name found t.known;
@@ -54,14 +85,18 @@ and of_initializer t ~name variable =
     let is_changeable_literal part =
       Clang.kind part = Compound_literal && can_change (Clang.type_ part)
     in
-    if List.exists is_changeable_literal parts then Some name
+    if List.exists is_changeable_literal parts then
+      Some (C_include.Static_variable name)
     else of_references t parts
 
 and of_references t parts =
   parts
   |> List.filter (fun part -> Clang.kind part = Clang.Reference)
   |> List.map Clang.referenced
-  |> List.filter (fun declaration -> Clang.kind declaration = Clang.Variable)
-  |> List.find_map (of_variable t)
+  |> List.find_map (fun declaration ->
+      match Clang.kind declaration with
+      | Variable -> of_variable t declaration
+      | Function -> of_function t declaration
+      | _ -> None)
 
 let of_macro t probe = of_references t (evaluated probe)

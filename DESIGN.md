@@ -785,9 +785,7 @@ The same error is given for `take` and `shared`.
 - A module type can still declare a function `extern`, in the body or for a parameter, also one that takes a type of a parameter by value: `module type Sink { type Key; extern void put(Key key); }` and `module drain(sink : Sink) { void one(sink::Key key) { sink::put(key); } }`. The C function is that of the module that is given for `sink`. That module declares it `extern` itself, with the type that `Key` really is, and an array is rejected there.
 - Not taken: allowing those whose type does not depend on a parameter. The rule would then need a reason for each declaration, and such a declaration loses nothing by being outside.
 
-#### A `static` variable of a C header cannot be used, for now
-
-Not decided yet, so it is an error.
+#### A functor cannot use a `static` variable or function of a C header
 
 ```c
 // counter.h
@@ -824,7 +822,6 @@ error: a functor that uses a `static` variable of a C header is not supported
     ┌─ main.clm:16:17
  16 │  module a = bump(h);
     │                  ^ gives the functor `counter`, of which each C file has its own
-    = note: the language has not decided this yet
     = note: the code of a functor is in another C file than the module that applies it
     = help: declare `counter` as `extern` in the header, and define it in one C file
 ```
@@ -833,11 +830,139 @@ error: a functor that uses a `static` variable of a C header is not supported
 - **Also in the body.** `h::counter` in the body of `bump` itself is the same error, there. So is a macro that uses the variable, such as `#define NEXT (counter + 1)`, and a `static` pointer that starts as `&counter`.
 - **What the argument has is enough.** `bump(h)` is an error whatever the body does with `by::counter`. So is `bump(own)` after `module own : Counts = h;`, and an argument with a functor that makes a module with the variable. If `lib.clmi` has `module s : Counts;`, then `bump(lib::s)` is right: `lib.clm` cannot define `s` with such a variable ("A module of the interface has no `static` variable of a C header").
 - **Fine:** a `static` variable that is `const` all through. Its value is the same in each copy. Its address is not: `&h::limit` in a functor is another pointer than in `main`, as it is in two C files that include the header.
-- **Fine too:** `static` and `inline` functions, an `extern` variable, `sizeof(counter)` in a macro or an initializer of the header, as C does not read `counter` for it, and `h` as an argument whose module type does not name `counter`.
+- **Fine too:** `inline` and `static inline` functions, an `extern` variable, `sizeof(counter)` in a macro or an initializer of the header, as C does not read `counter` for it, and `h` as an argument whose module type does not name `counter`.
 - **Alternative: share the variable.** `main` would pass the address of its `counter` to the code of the functor. Then `up` changes what `main` reads. It costs a pointer that has to be there before anything runs, and it does not help a `static` function that uses `counter`, which still has the copy of its own file.
 - **Alternative: a copy for each file, as in C.** Nothing has to be done but to say so. But an application is written in `main.clm`, and the second C file is a choice of the compiler, which a program should not be able to see.
 
-A `static` function that changes `counter`, or that has a `static` variable inside, has the same fault. That is not reported.
+A `static` function that is not `inline` is an error in the same way, as it can keep state of its own:
+
+```c
+// ids.h
+static int next(void) {
+    static int n;
+    return ++n;
+}
+```
+```c
+// main.clm
+module c = #include "<stdio.h>";
+module h = #include "ids.h";
+
+module type Any {
+    type Key;
+}
+
+module ids(elem : Any) {
+    int fresh() {
+        return h::next();
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = ids(ints);
+
+int main() {
+    auto first = h::next();
+    auto second = a::fresh();
+    auto third = h::next();
+    c::printf(c"%d %d %d\n", first, second, third);
+    return 0;
+}
+```
+
+```
+error: a functor that uses a `static` function of a C header is not supported
+    ┌─ main.clm:11:16
+ 11 │          return h::next();
+    │                 ^^^^^^^ `next`, of which each C file has its own
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: call `next` in a function outside of the functor, and use that function here
+```
+
+Without the error this prints `1 1 2`. With the help it is right, and prints `1 2 3`:
+
+```c
+// main.clm, with the same ids.h
+module c = #include "<stdio.h>";
+module h = #include "ids.h";
+
+module type Any {
+    type Key;
+}
+
+int next_id() {
+    return h::next();
+}
+
+module ids(elem : Any) {
+    int fresh() {
+        return next_id();
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = ids(ints);
+
+int main() {
+    auto first = h::next();
+    auto second = a::fresh();
+    auto third = h::next();
+    c::printf(c"%d %d %d\n", first, second, third);
+    return 0;
+}
+```
+
+- **Only the declaration counts.** No one looks inside a function, so a change in the body of a C function never makes a Clam program wrong. A function is what C says of all its declarations together: `static int f(void); inline int f(void) { return 1; }` is `static` and `inline`.
+- **In every way that a functor can reach it.** It is the same error in a macro, for `&h::next`, and for an argument whose module type names `next`. A module of a `.clmi` cannot have such a function from a header either ("A module of the interface has no `static` variable of a C header"). There the way out is a module in braces with a function that calls it.
+- **Why: C++ modules.** There, an inline function or a template that other files use must not name a `static` function, whatever that one does, and an ordinary function can ([\[basic.link\]](https://eel.is/c++draft/basic.link), paragraphs 14 to 18, "exposure"). A `static` variable is the same, except for a constant whose value is used.
+- **`static inline` is where Clam differs.** C++ rejects that too. But C headers are full of it, as [P2003](https://wg21.link/p2003r0) says of header units, and such a function is almost always a helper with no state.
+- **What it costs.** `static int twice(int n) { return 2 * n; }` in a header is rejected in a functor, though it does no harm. And a `static inline` function that uses a `static` variable is missed, as below.
+- **Not taken: looking in the body.** It would find both. But it cannot be complete, as the function can call one whose body is in a C file, and then the body of a C function decides whether a Clam program is right.
+- **Not taken: allowing every function.** `ids` with `h::next()` in its body would then print `1 1 2`, with nothing in the program that says why.
+
+This is what is missed. The functor does not name `counter`, only a `static inline` function that uses it:
+
+```c
+// counter.h
+static int counter = 5;
+static inline int bump(void) { return ++counter; }
+```
+```c
+// main.clm
+module c = #include "<stdio.h>";
+module h = #include "counter.h";
+
+module type Any {
+    type Key;
+}
+
+module counts(elem : Any) {
+    int up() {
+        return h::bump();
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = counts(ints);
+
+int main() {
+    auto first = a::up();
+    auto second = h::bump();
+    c::printf(c"%d %d %d\n", first, second, h::counter);
+    return 0;
+}
+```
+
+It compiles and prints `6 6 6`, as the code of `a` and `main` each count in a `counter` of their own. With one `counter` it would be `6 7 7`. A `static` variable in the function itself, `static inline int next(void) { static int n; return ++n; }`, is missed in the same way.
 
 #### What the argument gives for it has nothing `const` by value
 
@@ -1645,16 +1770,17 @@ int main() {
 
 ```
 error: a module of the interface with a `static` variable of a C header is not supported
-    ┌─ lib.clm:3:12
-  3 │  module s = h;
+    ┌─ lib.clm:4:12
+  4 │  module s = h;
     │             ^ has `counter`, of which each C file has its own
-    = note: each file that includes this one would read and change a copy of its own
+    = note: each file that includes this one would use a copy of its own
     = help: declare `counter` as `extern` in the header, and define it in one C file
 ```
 
 - **What goes wrong.** In C, each file that includes `counter.h` has its own `counter`. `add` changes the one of `lib.clm`, and `main` reads its own, so without the error this prints 5 and not 6. `lib.clmi` promises one variable, and does not say that a header is behind it.
+- **A `static` function that is not `inline` is the same.** If `Counts` names one of the header, `main` would call its own copy, with its own state ("A functor cannot use a `static` variable or function of a C header"). The help there is a module in braces with a function that calls it.
 - **However the header gets there.** It is the same error for `module own : Counts = h; module s = own;`, for an `inner` in `module s { module inner = h; }`, for what a functor makes, and for a functor that the `.clmi` declares, if what it makes has such a variable.
-- **Fine:** a variable that is `const` all through, as each copy has the same value; an `extern` variable, of which there is one; functions; and a header whose `static` variable the module type does not name. In `lib.clm` itself, `module own : Counts = h;` is fine too, if the interface does not have `own`.
+- **Fine:** a variable that is `const` all through, as each copy has the same value; an `extern` variable, of which there is one; other functions, `static inline` ones too; and a header whose `static` variable the module type does not name. In `lib.clm` itself, `module own : Counts = h;` is fine too, if the interface does not have `own`.
 - **Alternative: share the variable by its address.** `lib` would give other files a pointer to its `counter`, and `lib::s::counter` would go through that. Then a variable of a module is sometimes one more step away, which depends on what is in the `.clm`, and the type `Counts` cannot say so. A header with an `extern` variable does the same in the open.
 
 #### C functions and `extern`
