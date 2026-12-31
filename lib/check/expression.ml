@@ -137,14 +137,15 @@ let kind_of (st : State.t) symbol =
       Some Type_name
   | None, None, None -> None
 
+(* [symbol] can be of a module like `own` after `module own : Counts = h;`. *)
 let report_static_in_functor (st : State.t) e symbol =
   if State.is_in_functor st then
-    Symbols.find_opt symbol st.interface.values
+    Symbols.find_opt (st.real_value symbol) st.interface.values
     |> Option.and_then Interface.static_state
     |> Option.iter (fun static ->
         report_expr st e
-          (Interface.Static_in_functor.in_body ~static
-             ~name:(Symbol.name symbol)))
+          (Interface.Static_of_header.in_body
+             { path = []; name = Symbol.name symbol; static }))
 
 let without_parens = Uses.without_parens
 

@@ -1,0 +1,114 @@
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:7:19
+  7 │  module by_alias = again;
+    │                    ^^^^^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:10:20
+ 10 │  module by_sealed = own;
+    │                     ^^^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:12:22
+ 12 │  module sealed_here : Counts = h;
+    │                       ^^^^^^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:14:21
+ 14 │  module by_pointer = h;
+    │                      ^ has `at`, which uses `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: `counter` does not have the type that the module type gives it
+    ┌─ main.clm:17:19
+ 17 │  module by_const = h;
+    │                    ^ expected `const int`, found `int`
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:20:20
+ 20 │      module inner = h;
+    │                     ^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:24:29
+ 24 │      module inner : Counts = h;
+    │                              ^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:31:20
+ 31 │  module by_module = outer;
+    │                     ^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:33:20
+ 33 │  module from_file = plain;
+    │                     ^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:34:30
+ 34 │  module from_sealed_in_file = sealed;
+    │                               ^^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:44:15
+ 44 │  module made = holds(ints);
+    │                ^^^^^^^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:51:21
+ 51 │  module made_twice = holds_what_holds_makes(ints);
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:57:29
+ 57 │  module made_from_argument = of_argument(own);
+    │                              ^^^^^^^^^^^^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:57:41
+ 57 │  module made_from_argument = of_argument(own);
+    │                                          ^^^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:70:27
+ 70 │  module made_by_argument = uses(collection);
+    │                            ^^^^^^^^^^^^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:70:32
+ 70 │  module made_by_argument = uses(collection);
+    │                                 ^^^^^^^^^^ gives the functor `inner::counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:73:20
+ 73 │      module inner = h;
+    │                     ^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:76:22
+ 76 │  module holding_too = holds;
+    │                       ^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor of the interface with a `static` variable of a C header is not supported
+    ┌─ main.clm:78:16
+ 78 │  module maker = collection;
+    │                 ^^^^^^^^^^ has `inner::counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file

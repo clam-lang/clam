@@ -1,0 +1,6 @@
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ lib.clm:3:12
+  3 │  module s = h;
+    │             ^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file

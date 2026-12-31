@@ -49,13 +49,20 @@ val known_with : Interface_intf.Types.names -> known -> known
     [names] is what it stands for there: the first result of {!run}, for what is
     inside the module that this compared. *)
 
+type mismatch = {
+  declared : Symbol.t;  (** the name in the module type: `m::first` *)
+  given : Symbol.t;  (** what the module has for it: `ints::first` *)
+  diagnostic : Source.Diagnostic.t;
+}
+(** A name whose type is not the one that is asked for. *)
+
 val run :
   known ->
   at:Source.Span.t ->
   compared_with:Mismatch.compared_with ->
   result:Modules.t ->
   implementation:Modules.t ->
-  Interface_intf.Types.names * Source.Diagnostic.t list
+  Interface_intf.Types.names * mismatch list
 (** [run known ~at ~compared_with ~result ~implementation] compares [result],
     the `m` above, with [implementation], which is `ints`. It gives what each
     type, function, variable, struct and enum of [result] stands for, and an
@@ -70,7 +77,7 @@ val arguments :
   path:string list ->
   known ->
   Modules.argument list ->
-  Interface_intf.Types.names * Source.Diagnostic.t list
+  Interface_intf.Types.names * mismatch list
 (** [arguments ~compared_with ~path known arguments] compares each argument of a
     functor with the module type of its parameter, which is an [Implementation].
     It gives what each name of the parameters is in the arguments, and the
@@ -99,7 +106,7 @@ val given_types :
   known ->
   at:Source.Span.t ->
   Modules.paired list ->
-  Symbol.Body_id.t Symbol.Body_id.Map.t * Source.Diagnostic.t list
+  Symbol.Body_id.t Symbol.Body_id.Map.t * mismatch list
 (** [given_types known ~at pairs] compares a module type with an instance of it,
     for the types that it defines and that are given all the same:
 
@@ -118,7 +125,7 @@ val functor_definition :
   known ->
   parameters:Interface_intf.Types.names ->
   Modules.functor_definition ->
-  Interface_intf.Types.names * Source.Diagnostic.t list
+  Interface_intf.Types.names * mismatch list
 (** [functor_definition ~compared_with ~path known ~parameters definition]
     compares what the definition of a functor shows with what the `.clmi`, or
     the module type of the module that has it, declares that the functor makes.

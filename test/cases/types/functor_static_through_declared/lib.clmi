@@ -1,6 +1,0 @@
-module type Counter { int counter; }
-
-module type Nested { module s : Counter; }
-
-module s : Counter;
-module nested : Nested;

@@ -923,7 +923,7 @@ If `coll.clmi` declares `cell` and `coll.clm` has the body, then nothing in the 
 - `main.clm` is checked before that, against `coll.clmi` alone. A change of the body can't give `main.clm` an error, and does not change `main.c`. The exception is a change to the members of a hidden struct, as the C of `main` has its layout.
 - The driver needs `coll.clm` for the body itself too (`implementation_with_functors`). It is read once for both.
 - If there is no `coll.clm`, an application is an error, and only including `coll` is not.
-- What is wrong with the code of an application only for these arguments is found after `Mono`, as for any functor: a type that is too large, or a `static` variable of a C header. It is reported at the application, in `main.clm`. `Interface` reports what `coll.clmi` says already, as with `module many(elem : Any) : CellOf<Cell = elem::Key[2000000000]>;`.
+- What is wrong with the code of an application only for these arguments is found after `Mono`, as for any functor, such as a type that is too large. It is reported at the application, in `main.clm`. `Interface` reports what `coll.clmi` says already, as with `module many(elem : Any) : CellOf<Cell = elem::Key[2000000000]>;`.
 
 ### An application can pass a value of size 0 to `...`
 

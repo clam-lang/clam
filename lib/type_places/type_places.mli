@@ -44,3 +44,24 @@ val of_module_in_file :
     With `module s = b::u;` it is `b::u` for both, as the `inner` of `b::u` is
     in another file. It is [None] if the `.clmi` declares no module of that
     name, or the file does not define it. *)
+
+type inside_braces = {
+  at : Source.Span.t;
+  path : string list;  (** the rest of the path, from what is at [at] *)
+}
+
+val in_braces :
+  Ast.decl list -> at:Source.Span.t -> path:string list -> inside_braces
+(** [in_braces decls ~at ~path] is where the file with [decls] defines the
+    module [path] of the module or the functor whose name is at [at], if that is
+    written in braces:
+
+    {v
+    module outer {
+        module inner = h;       ["inner"], from `outer`:    `h`, and []
+    }
+    v}
+
+    It goes only as far as these braces do. With `module inner = b::u;` and
+    [["inner"; "t"]], it is `b::u` and [["t"]]. It is [at] and [path] themselves
+    if there are no braces, as for the `b::u` of `module s = b::u;`. *)

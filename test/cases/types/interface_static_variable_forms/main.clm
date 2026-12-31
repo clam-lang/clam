@@ -1,0 +1,78 @@
+module h = #include "counter.h";
+module plain = #include "plain";
+module sealed = #include "sealed";
+
+module alias = h;
+module again = alias;
+module by_alias = again;
+
+module own : Counts = h;
+module by_sealed = own;
+
+module sealed_here : Counts = h;
+
+module by_pointer = h;
+
+// Only the type is wrong here.
+module by_const = h;
+
+module in_braces {
+    module inner = h;
+}
+
+module sealed_in_braces {
+    module inner : Counts = h;
+}
+
+module outer {
+    module inner = own;
+}
+
+module by_module = outer;
+
+module from_file = plain;
+module from_sealed_in_file = sealed;
+
+module ints {
+    type Key = int;
+}
+
+module holds(elem : Any) {
+    module inner : Counts = h;
+}
+
+module made = holds(ints);
+
+module holds_what_holds_makes(elem : Any) {
+    module held = holds(elem);
+    module inner = held::inner;
+}
+
+module made_twice = holds_what_holds_makes(ints);
+
+module of_argument(counts : Counts) {
+    module inner = counts;
+}
+
+module made_from_argument = of_argument(own);
+
+module uses(makes : Makes) {
+    module held = makes::make(ints);
+    module inner = held::inner;
+}
+
+module collection {
+    module make(elem : Any) {
+        module inner = h;
+    }
+}
+
+module made_by_argument = uses(collection);
+
+module holding(elem : Any) {
+    module inner = h;
+}
+
+module holding_too = holds;
+
+module maker = collection;

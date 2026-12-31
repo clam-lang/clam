@@ -831,7 +831,7 @@ error: a functor that uses a `static` variable of a C header is not supported
 
 - **What goes wrong.** In C, each file that includes `counter.h` has its own `counter`. The code of `a` is in another C file than that of `main`, so without the error this prints `6 5`: `a::up` adds to one `counter` and `main` reads another. Nothing in the program says that there are two.
 - **Also in the body.** `h::counter` in the body of `bump` itself is the same error, there. So is a macro that uses the variable, such as `#define NEXT (counter + 1)`, and a `static` pointer that starts as `&counter`.
-- **Only what is known of the argument counts.** `bump(h)` is an error whatever the body does with `by::counter`, as the interfaces show that `h` is a header. If `lib.clmi` has `module s : Counts;`, only `lib.clm` says what `s` is, and no check of types looks there. The code of `bump(lib::s)` is what shows it, so that is an error only if the body uses `by::counter`.
+- **What the argument has is enough.** `bump(h)` is an error whatever the body does with `by::counter`. So is `bump(own)` after `module own : Counts = h;`, and an argument with a functor that makes a module with the variable. If `lib.clmi` has `module s : Counts;`, then `bump(lib::s)` is right: `lib.clm` cannot define `s` with such a variable ("A module of the interface has no `static` variable of a C header").
 - **Fine:** a `static` variable that is `const` all through. Its value is the same in each copy. Its address is not: `&h::limit` in a functor is another pointer than in `main`, as it is in two C files that include the header.
 - **Fine too:** `static` and `inline` functions, an `extern` variable, `sizeof(counter)` in a macro or an initializer of the header, as C does not read `counter` for it, and `h` as an argument whose module type does not name `counter`.
 - **Alternative: share the variable.** `main` would pass the address of its `counter` to the code of the functor. Then `up` changes what `main` reads. It costs a pointer that has to be there before anything runs, and it does not help a `static` function that uses `counter`, which still has the copy of its own file.
@@ -1604,6 +1604,58 @@ int main() {
 Users of `lib` write `lib::log::line(c"started")` and do not learn that it is `file_log`, so `lib` can change to another one. Writing `module log = #include "file_log";` in the `.clmi` instead would tell them, and give them everything in it.
 
 The compiler looks up which module it is in `lib.clm`, only to generate code. So `lib::log::line` is a direct call of the function in `file_log`, and users are still checked against `lib.clmi` alone.
+
+#### A module of the interface has no `static` variable of a C header
+
+```c
+// counter.h
+static int counter = 5;
+```
+```c
+// lib.clmi
+module type Counts {
+    int counter;
+}
+
+module s : Counts;
+
+void add();
+```
+```c
+// lib.clm
+module h = #include "counter.h";
+
+module s = h;
+
+void add() {
+    h::counter += 1;
+}
+```
+```c
+// main.clm
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+int main() {
+    lib::add();
+    c::printf(c"%d\n", lib::s::counter);
+    return 0;
+}
+```
+
+```
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ lib.clm:3:12
+  3 │  module s = h;
+    │             ^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+```
+
+- **What goes wrong.** In C, each file that includes `counter.h` has its own `counter`. `add` changes the one of `lib.clm`, and `main` reads its own, so without the error this prints 5 and not 6. `lib.clmi` promises one variable, and does not say that a header is behind it.
+- **However the header gets there.** It is the same error for `module own : Counts = h; module s = own;`, for an `inner` in `module s { module inner = h; }`, for what a functor makes, and for a functor that the `.clmi` declares, if what it makes has such a variable.
+- **Fine:** a variable that is `const` all through, as each copy has the same value; an `extern` variable, of which there is one; functions; and a header whose `static` variable the module type does not name. In `lib.clm` itself, `module own : Counts = h;` is fine too, if the interface does not have `own`.
+- **Alternative: share the variable by its address.** `lib` would give other files a pointer to its `counter`, and `lib::s::counter` would go through that. Then a variable of a module is sometimes one more step away, which depends on what is in the `.clm`, and the type `Counts` cannot say so. A header with an `extern` variable does the same in the open.
 
 #### C functions and `extern`
 
