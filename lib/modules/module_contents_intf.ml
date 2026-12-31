@@ -923,6 +923,21 @@ module type Reading = sig
       is included. One that is given a module type is another one than the
       module that it is made from. *)
 
+  (** Maps whose keys are modules, so that what is known of one can be found
+      again without comparing it with each of the others. Two keys are one where
+      {!same_module} says so, by any alias. They are also one where
+      {!same_module} compares the value itself and finds two: two values of one
+      instance, as a module and itself with what it hides, and two modules of
+      the same C headers. *)
+  module Module_map : sig
+    type key := t
+    type 'a t
+
+    val empty : 'a t
+    val add : key -> 'a -> 'a t -> 'a t
+    val find_opt : key -> 'a t -> 'a option
+  end
+
   (** {1:module_types Module types}
 
       {v

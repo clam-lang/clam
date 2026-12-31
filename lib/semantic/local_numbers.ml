@@ -12,9 +12,8 @@ type t = {
   symbols : int Symbol.Map.t;
   functors : int Symbol.Application.Functor_map.t;
   members : int Member_map.t;
-  by_name : (Referent.t * int) list String.Map.t;
-      (** the modules and the module types, by the name that the program has for
-          each *)
+  modules : int Modules.Module_map.t;
+  module_types : int Modules.Module_type_map.t;
 }
 
 let empty =
@@ -23,7 +22,8 @@ let empty =
     symbols = Symbol.Map.empty;
     functors = Symbol.Application.Functor_map.empty;
     members = Member_map.empty;
-    by_name = String.Map.empty;
+    modules = Modules.Module_map.empty;
+    module_types = Modules.Module_type_map.empty;
   }
 
 (* The number that was [found], or else the next one, which [add] records. *)
@@ -52,18 +52,15 @@ let number t (referent : Referent.t) =
         (Member_map.find_opt (body_id, index) t.members)
         ~add:(fun number t ->
           { t with members = Member_map.add (body_id, index) number t.members })
-  | Module { name; _ } | Module_type { name; _ } ->
-      let numbered =
-        String.Map.find_opt name t.by_name |> Option.value ~default:[]
-      in
-      found_or_next t
-        (List.find_map
-           (fun (other, number) ->
-             if Referent.same referent other then Some number else None)
-           numbered)
+  | Module { module_; _ } ->
+      found_or_next t (Modules.Module_map.find_opt module_ t.modules)
+        ~add:(fun number t ->
+          { t with modules = Modules.Module_map.add module_ number t.modules })
+  | Module_type { declares; _ } ->
+      found_or_next t (Modules.Module_type_map.find_opt declares t.module_types)
         ~add:(fun number t ->
           {
             t with
-            by_name =
-              String.Map.add name ((referent, number) :: numbered) t.by_name;
+            module_types =
+              Modules.Module_type_map.add declares number t.module_types;
           })
