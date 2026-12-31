@@ -23,7 +23,7 @@ let ty { kind; _ } : Ty.t option =
   | Variable { ty; _ } | Expression { slot = { ty; _ }; _ } -> Some ty
   | Constant _ -> None
 
-let static_state { linkage; _ } =
+let static { linkage; _ } =
   match linkage with
-  | C_header { static_state; _ } -> static_state
+  | C_header { static; _ } -> static
   | Native | C_symbol -> None

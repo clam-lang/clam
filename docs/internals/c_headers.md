@@ -476,7 +476,7 @@ Types are compared by their structure (`type_parts`) and not by their text, as t
 
 What a header defines as `static` is a symbol for each list of headers, as its meaning can differ from one list to the next.
 
-### A `static` variable has a copy in each C file
+### A `static` variable or function has a copy in each C file
 
 ```c
 // counter.h
@@ -485,25 +485,29 @@ static int* const at = &counter;
 static const int limit = 9;
 static const int size = sizeof(counter);
 #define NEXT (counter + 1)
+static int next(void) { static int n; return ++n; }
+static inline int one(void) { return 1; }
 ```
 
-The code of functors is in a second C file, and both files include `counter.h`. So `counter` there is another variable than in the first. That is not decided for the language, and is an error ([DESIGN.md](../../DESIGN.md), "A `static` variable of a C header cannot be used, for now").
+The code of functors is in a second C file, and both files include `counter.h`. So `counter` there is another variable than in the first, and `next` counts for itself. That is an error ([DESIGN.md](../../DESIGN.md), "A functor cannot use a `static` variable or function of a C header").
 
-`Static_state` finds what a use of each name leads to, from the tree of the header:
+`Own_copies` finds what a use of each name leads to, from the tree of the header:
 
-| name | `static_state` | why |
+| name | `static` | why |
 |---|---|---|
 | `counter` | `counter` | it can be assigned to |
 | `at` | `counter` | its initializer has the address of `counter` |
 | `limit` | none | the value of each copy is 9 |
 | `size` | none | the operand of `sizeof` is not evaluated |
 | `NEXT` | `counter` | the value probe of the macro names it |
+| `next` | `next` | it is `static` and not `inline` |
+| `one` | none | it is `inline` |
 
 It is a part of the `C_include.entity`, so it goes with the name through every phase. Three places look at it, with the errors of `static_of_header.mli`:
 
-1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also in what a functor of the argument makes. It is an error also if the body does not use the variable.
+1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also in what a functor of the argument makes. It is an error also if the body does not use it.
 2. `Check`: a name in the body of a functor. If `coll.clmi` declares the functor and `coll.clm` has its body, this is reported in `coll.clm`, once, also when the body is read for an application in another file.
-3. `Interface.check_static_definitions`: a module or a functor that the `.clmi` declares, where the `.clm` defines it. `main.c` would have a copy of the variable, and `lib.c` another.
+3. `Interface.check_static_definitions`: a module or a functor that the `.clmi` declares, where the `.clm` defines it. `main.c` would have a copy of it, and `lib.c` another.
 
 The name can be one of a module with a module type, and then its `value` says nothing of a header:
 
@@ -523,7 +527,7 @@ A name of a parameter is not followed to the argument, as the first place report
 
 The copies of `limit` have one value and two addresses, so `&h::limit` in a functor is not `&h::limit` in the module. C has that between two files too, and it is accepted.
 
-A function is not looked into. One that has such a variable inside, or uses one of the header, has the same fault, and what to do about it is not decided.
+A function goes by its declarations alone, and is not looked into. They are put together by name (`Own_copies.create`): the first says whether it is `static`, and any of them can say `inline`.
 
 ## For the language server
 

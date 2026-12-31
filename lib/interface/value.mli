@@ -11,7 +11,6 @@ val ty : Interface_intf.Types.value -> Ty.t option
 (** [ty value] is the type of a function or a variable, or of a macro of a C
     header that is not a constant. It is [None] for a constant. *)
 
-val static_state : Interface_intf.Types.value -> string option
-(** [static_state value] is the `static` variable that a use of [value] reads or
-    changes, if [value] is from a C header and there is one that can change: its
-    [C_include.static_state]. *)
+val static : Interface_intf.Types.value -> C_include.static option
+(** [static value] is what a use of [value] leads to that each C file has its
+    own of, if [value] is from a C header and leads to such a thing. *)

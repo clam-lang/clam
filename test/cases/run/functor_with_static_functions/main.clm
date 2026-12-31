@@ -1,0 +1,36 @@
+module c = #include "<stdio.h>";
+module h = #include "ids.h";
+
+module type Any { type Key; }
+
+module type Ids { int next(); }
+
+int next_id() { return h::next(); }
+
+module own {
+    int next() { return h::next(); }
+}
+
+module ids(elem : Any, given : Ids) {
+    int fresh() { return next_id(); }
+
+    int given_one() { return given::next(); }
+
+    int doubled() { return h::twice(next_id()); }
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = ids(ints, own);
+
+int main() {
+    auto first = next_id();
+    auto second = h::next();
+    auto third = a::fresh();
+    auto fourth = a::given_one();
+    auto fifth = a::doubled();
+    c::printf(c"%d %d %d %d %d\n", first, second, third, fourth, fifth);
+    return 0;
+}

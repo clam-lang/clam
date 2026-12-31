@@ -1,0 +1,11 @@
+module h = #include "ids.h";
+
+module ids = h;
+
+module ids_of(elem : Any) : Ids {
+    int next() { return h::next(); }
+}
+
+module wrapped {
+    int next() { return h::next(); }
+}

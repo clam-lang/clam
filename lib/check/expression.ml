@@ -141,7 +141,7 @@ let kind_of (st : State.t) symbol =
 let report_static_in_functor (st : State.t) e symbol =
   if State.is_in_functor st then
     Symbols.find_opt (st.real_value symbol) st.interface.values
-    |> Option.and_then Interface.static_state
+    |> Option.and_then Interface.static
     |> Option.iter (fun static ->
         report_expr st e
           (Interface.Static_of_header.in_body

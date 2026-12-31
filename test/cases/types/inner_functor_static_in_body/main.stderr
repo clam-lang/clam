@@ -2,6 +2,5 @@ error: a functor that uses a `static` variable of a C header is not supported
     ┌─ main.clm:7:26
   7 │          int f() { return h::counter; }
     │                           ^^^^^^^^^^ `counter`, of which each C file has its own
-    = note: the language has not decided this yet
     = note: the code of a functor is in another C file than the module that applies it
     = help: declare `counter` as `extern` in the header, and define it in one C file
