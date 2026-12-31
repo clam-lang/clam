@@ -3514,7 +3514,7 @@ let%expect_test "the server formats documents" =
   capability "documentFormattingProvider";
   [%expect {| true |}]
 
-let%expect_test "formatting replaces the whole text, saved or not" =
+let%expect_test "formatting replaces the lines that change, saved or not" =
   formatting [ ("main.clm", {|int main(){
 int x=1;
 return x;}|}) ] "main.clm";
@@ -3525,6 +3525,55 @@ return x;}|}) ] "main.clm";
         int x = 1;
         return x;
     }
+    |}]
+
+let%expect_test "two lines apart that change are two edits" =
+  formatting [ ("main.clm", {|int  x;
+int y;
+int  z;
+|}) ] "main.clm";
+  [%expect {|
+    1:1-2:1:
+    int x;
+    3:1-4:1:
+    int z;
+    |}]
+
+let%expect_test
+    "indenting the whole file again keeps the lines with no indentation" =
+  formatting
+    ~saved:[ (".editorconfig", {|[*.clm]
+indent_size = 2
+|}) ]
+    [
+      ( "main.clm",
+        {|int main() {
+    int x = 1;
+    if (x) {
+        x = 2;
+    }
+    return x;
+}
+
+int two() {
+    int y = 2;
+    return y;
+}
+|}
+      );
+    ]
+    "main.clm";
+  [%expect
+    {|
+    2:1-7:1:
+      int x = 1;
+      if (x) {
+        x = 2;
+      }
+      return x;
+    10:1-12:1:
+      int y = 2;
+      return y;
     |}]
 
 let%expect_test "the end of the text is counted in UTF-16 code units" =

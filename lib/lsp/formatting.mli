@@ -22,8 +22,11 @@ val edits :
   (Linol.Lsp.Types.TextEdit.t list, string) result
 (** [edits encoding editor path text] is what turns [text], the file at [path]
     as the editor has it, into the formatted text, with the options that the
-    editor sends in [editor]. It is one edit that replaces the whole text, with
-    its end counted in the characters of [encoding].
+    editor sends in [editor]. It is an edit for each run of lines that changes,
+    from {!Line_diff.hunks}, so that the editor keeps its cursor, folds and
+    marks in the other lines. The edits are places in [text], counted in the
+    characters of [encoding]. If more than 1000 lines are removed and added, all
+    from the first line that changes to the last one is one edit.
 
     It is no edit for a text that is formatted already, or that is turned off
     with `// clam-fmt: off`. It is none for a text with a syntax error either,
