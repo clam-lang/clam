@@ -9,12 +9,14 @@
     ------------------------------------  ----------------------------------
     initialize                       -->
                                      <--  what the server can do
-    didOpen main.clm, with its text  -->  checks main.clm
-                                     <--  its diagnostics
-    didChange main.clm, a new text   -->  checks each open file again
-                                     <--  the diagnostics of each
-    hover, at a line and a column    -->  Hover.at
-                                     <--  int sum(...)
+    didOpen main.clm, with its text  -->  the files are stale
+    didChange main.clm, a new text   -->  still stale: one check is enough
+                                          checks each open file, main.clm
+                                     <--  first, on a domain of its own
+                                          (Background), and sends the
+                                          diagnostics of each
+    hover, at a line and a column    -->  waits for that check, then
+                                     <--  Hover.at: int sum(...)
     definition, at a place           -->  Definition.at
                                      <--  shape.clm, line 1
     exit                             -->
@@ -22,7 +24,12 @@
 
     A change in one open file can break any other that includes it, so all of
     them are checked. The same happens when a [.clm], a [.clmi] or a [.h]
-    changes on disk, if the editor can say so. *)
+    changes on disk, if the editor can say so.
+
+    Messages are read while a check runs. Changes that come meanwhile are
+    checked together after it, and a request waits until the changes before it
+    are checked. A request about a file that has changed since it was sent gets
+    the error [ContentModified], and the editor asks again. *)
 
 val run : input:Unix.file_descr -> output:Unix.file_descr -> unit
 (** [run ~input ~output] serves one editor, which writes to [input] and reads

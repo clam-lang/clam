@@ -122,13 +122,21 @@ let show_diagnostic json =
     (Get.to_string (Get.member "message" json)
     |> String.split_on_char '\n' |> String.concat " | ")
 
-let show_published reply =
-  match Get.member "method" reply with
-  | `String "textDocument/publishDiagnostics" ->
-      let params = Get.member "params" reply in
-      Format.printf "%s:@." (base (Get.member "uri" params));
-      List.iter show_diagnostic (Get.to_list (Get.member "diagnostics" params))
-  | _ -> ()
+(* The diagnostics that the server published last for each file, by the name
+   of the file. How many it publishes before those, and in which order, depends
+   on how fast it checks. *)
+let show_latest_published replies =
+  let add latest reply =
+    match Get.member "method" reply with
+    | `String "textDocument/publishDiagnostics" ->
+        let params = Get.member "params" reply in
+        String.Map.add (base (Get.member "uri" params)) params latest
+    | _ -> latest
+  in
+  List.fold_left add String.Map.empty replies
+  |> String.Map.iter (fun name params ->
+      Format.printf "%s:@." name;
+      List.iter show_diagnostic (Get.to_list (Get.member "diagnostics" params)))
 
 (* With the path that the URI has after the directory's. *)
 let show_location directory json =
@@ -152,7 +160,7 @@ let show_result directory = function
 let diagnostics ?(changes = []) files =
   in_directory @@ fun directory ->
   List.map (did_open directory) files @ List.map (did_change directory) changes
-  |> replies directory |> List.iter show_published
+  |> replies directory |> show_latest_published
 
 let save directory (name, text) =
   let path = Filename.concat directory name in
@@ -240,7 +248,8 @@ let session ?(capabilities = `Assoc []) f =
     send (request !requests method_ params);
     until_reply !requests
   in
-  (* Messages are handled in order, so the reply comes after the rest. *)
+  (* A request is answered once the server has checked the changes before it,
+     so the reply comes after their diagnostics. *)
   let received () =
     request_and_wait "textDocument/hover"
       [
@@ -268,7 +277,7 @@ let show_watched reply =
             (Json.to_string (Get.member "registerOptions" registration)))
   | _ -> ()
 
-let show_received { received; _ } = received () |> List.iter show_published
+let show_received { received; _ } = received () |> show_latest_published
 let open_file { directory; send; _ } file = send (did_open directory file)
 let save_file { directory; _ } file = save directory file
 

@@ -33,11 +33,7 @@ let files =
 
 let%expect_test "no diagnostics, with files that are only open" =
   diagnostics files;
-  [%expect
-    {|
-    shape.clmi:
-    shape.clm:
-    shape.clmi:
+  [%expect {|
     main.clm:
     shape.clm:
     shape.clmi:
@@ -61,12 +57,6 @@ let%expect_test "a change to an interface checks what includes it again" =
     ~changes:[ ("shape.clmi", "type Point = struct { int x; };") ];
   [%expect
     {|
-    shape.clmi:
-    shape.clm:
-    shape.clmi:
-    main.clm:
-    shape.clm:
-    shape.clmi:
     main.clm:
       15:19-15:22 cannot find `sum` in module `shape` | not found in `shape`
     shape.clm:
@@ -2936,7 +2926,6 @@ let%expect_test "an open file that changes on disk" =
     ("main.clm", "module m = #include \"m\";\nint f() { return m::one(); }\n");
   show_received session;
   [%expect {|
-    m.clmi:
     m.clmi:
     main.clm:
     |}];
