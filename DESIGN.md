@@ -4020,10 +4020,46 @@ The alternatives were these:
 - **Parameters that are constant at every call**, as Zig's `comptime` parameters and C++'s template parameters. The body could then use `int[n]`, with a copy of the function for each value. Checking that body once for every `n` means comparing expressions, as dependent types do. Checking each copy means errors at each use, in a body that was already accepted. These are the two ways that "No constant depends on the parameter" rejects for functors. Such parameters can be added later without changing what `constexpr` functions mean.
 - **Types as values computed at compile time**, as in Zig. This would replace type parameters and much of what functors do, and the signature of a functor would no longer be a bound that is checked once.
 
+#### A `constexpr` function of an interface is defined there
+
+A `.clmi` has no code, with this one exception: a `constexpr` function that it declares, it defines. The `.clm` inherits it, as it inherits a type that the `.clmi` defines, and does not write it again.
+
+```c
+// table.clmi
+constexpr size_t rows(size_t n) { return n * 2; }
+size_t columns(size_t n);
+```
+```c
+// table.clm
+size_t columns(size_t n) { return rows(n) + 1; } // `rows` is from `table.clmi`
+```
+```c
+// main.clm
+module table = #include "table";
+
+int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi`
+
+int main() { return (int)table::columns(1) - 3; }
+```
+
+- `constexpr size_t rows(size_t n);` in a `.clmi`, with no body, is an error: `` `constexpr` function declared without a body in an interface ``, with the help ``define it here, as other modules run it at compile time``.
+- Writing `rows` again in `table.clm` is an error: `` `rows` is already defined by the module's interface ``.
+- The body can call only what the interface can name, as anything in an interface: its own `constexpr` functions and those of the interfaces that it includes. So the functions that a constant runs at compile time are all in interfaces.
+- A module with no `.clmi` needs nothing, as the whole file is its interface.
+
+This keeps the rule that every phase before `mono` sees only the interfaces of other modules. A change to the body changes the interface, so the modules that include it are checked again, which they have to be, as their constants may change.
+
+C++ does the same. A `constexpr` function is `inline`, and so has to be defined in each file that uses it ([dcl.constexpr], [basic.def.odr]), and a call of one that is not defined yet is not a constant expression ([expr.const]). In practice it is in the header, and with C++20 modules in the interface of the module.
+
+The alternatives were these:
+
+- **The body in the `.clm`**, which the compiler reads when another module needs it. The interface would hide it, but checking `main` would read `table.clm`, and `main` would be checked again when anything in `table.clm` changes. Only `mono` reads implementations now, for generic functions and functors.
+- **No compile-time calls across modules.** A library, the standard library too, could then offer no `constexpr` functions.
+
 Not decided yet:
 
 - What a `constexpr` body can do beyond calling `constexpr` functions: pointers, the variables of a module, and allocation.
-- Where the body of a `constexpr` function of another module comes from. Only `mono` looks at the implementation of another module (see "Type parameters"), and a constant in an interface could depend on such a call.
+- A `constexpr` function in a module type other than that of a `.clmi`, such as that of a functor's parameter. A call of `elem::rows(4)` in the functor would give a constant that depends on the parameter (see "No constant depends on the parameter").
 
 ### Conditional compilation
 
