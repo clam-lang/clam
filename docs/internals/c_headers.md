@@ -499,15 +499,27 @@ The code of functors is in a second C file, and both files include `counter.h`. 
 | `size` | none | the operand of `sizeof` is not evaluated |
 | `NEXT` | `counter` | the value probe of the macro names it |
 
-It is a part of the `C_include.entity`, so it goes with the name through every phase. Three places look at it (`static_in_functor.mli`):
+It is a part of the `C_include.entity`, so it goes with the name through every phase. Three places look at it, with the errors of `static_of_header.mli`:
 
-1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also through `module s : Counts = h;`.
-2. `Check`: a name in the body of a functor.
-3. `check_static_state_of_made` in the driver: what the code of an application uses once `Mono` is done. If `lib.clmi` has `module s : Counts;`, only `Mono` finds out that `lib::s::counter` is one of a header. A functor that uses the variable is reported once, at its first application.
+1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also in what a functor of the argument makes. It is an error also if the body does not use the variable.
+2. `Check`: a name in the body of a functor. If `coll.clmi` declares the functor and `coll.clm` has its body, this is reported in `coll.clm`, once, also when the body is read for an application in another file.
+3. `Interface.check_static_definitions`: a module or a functor that the `.clmi` declares, where the `.clm` defines it. `main.c` would have a copy of the variable, and `lib.c` another.
 
-If `coll.clmi` declares the functor and `coll.clm` has its body, the first needs only `coll.clmi`. The second is reported in `coll.clm`, once, also when the body is read for an application in another file.
+The name can be one of a module with a module type, and then its `value` says nothing of a header:
 
-The first is an error also if the body does not use the variable, and the third is not. To make them the same, `Mono` would have to read `lib.clm` for each variable of an argument, also for those that no code needs.
+```c
+module own : Counts = h;
+
+module holding(elem : Any) {
+    module inner : Counts = h;
+}
+
+module a = holding(ints);
+```
+
+`Real_values` goes from `a::inner::counter` to the `inner::counter` of `holding`, and from there to `h::counter`. It has what the interfaces show, and no more. That is enough: if `lib.clmi` has `module s : Counts;`, the third place has looked at what `lib.clm` makes of it. So `Mono`, which sees the whole program, has nothing left to find.
+
+A name of a parameter is not followed to the argument, as the first place reports that.
 
 The copies of `limit` have one value and two addresses, so `&h::limit` in a functor is not `&h::limit` in the module. C has that between two files too, and it is accepted.
 

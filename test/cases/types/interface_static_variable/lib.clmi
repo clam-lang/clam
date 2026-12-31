@@ -1,0 +1,5 @@
+module type Counts { int counter; }
+
+module s : Counts;
+
+void add();

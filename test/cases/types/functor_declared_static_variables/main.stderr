@@ -1,14 +1,6 @@
-error: a functor that uses a `static` variable of a C header is not supported
-    ┌─ main.clm:6:13
-  6 │  module a1 = coll::bump(lib::s);
-    │              ^^^^^^^^^^^^^^^^^^ the code of `bump` uses `counter`, of which each C file has its own
-    = note: the language has not decided this yet
-    = note: the code of a functor is in another C file than the module that applies it
-    = help: declare `counter` as `extern` in the header, and define it in one C file
-error: a functor that uses a `static` variable of a C header is not supported
-    ┌─ main.clm:7:13
-  7 │  module a2 = coll::through_lib(key);
-    │              ^^^^^^^^^^^^^^^^^^^^^^ the code of `through_lib` uses `counter`, of which each C file has its own
-    = note: the language has not decided this yet
-    = note: the code of a functor is in another C file than the module that applies it
+error: a module of the interface with a `static` variable of a C header is not supported
+    ┌─ lib.clm:3:12
+  3 │  module s = h;
+    │             ^ has `counter`, of which each C file has its own
+    = note: each file that includes this one would read and change a copy of its own
     = help: declare `counter` as `extern` in the header, and define it in one C file

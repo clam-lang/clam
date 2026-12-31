@@ -134,6 +134,58 @@ let of_module_in_file decls file ~path =
           |> Option.map (fun ({ at; _ } : Modules.defined_module) ->
               innermost decl ~seen:file ~at inside))
 
+(* The declaration of the module or the functor whose name is at [name_at], with
+   what is in its braces. *)
+let rec find_braces name_at decls =
+  let in_decl decl =
+    match Module_decl.form decl with
+    | Some (Module_with_body body | Functor_with_body { body; _ }) ->
+        let decls = Module_body.decls body in
+        let is_there =
+          Module_decl.name decl
+          |> Option.exists (fun (name : Token.t) -> name.span = name_at)
+        in
+        if is_there then Some decls else find_braces name_at decls
+    | Some (Module_bound _ | Module_declared | Functor_declared _) | None ->
+        None
+  in
+  List.find_map
+    (function
+      | Decl_module decl -> in_decl decl
+      | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _
+      | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_using _
+      | Decl_error _ ->
+          None)
+    decls
+
+type inside_braces = { at : Source.Span.t; path : string list }
+
+let rec innermost_from decls = function
+  | { path = []; _ } as here -> here
+  | { path = name :: path; _ } as here -> (
+      match find_module_decl name decls with
+      | None -> here
+      | Some decl -> (
+          match Module_decl.form decl with
+          | Some (Module_bound expr) ->
+              module_expr_span expr
+              |> Option.fold ~none:here ~some:(fun at -> { at; path })
+          | Some (Module_with_body body) ->
+              let at =
+                Module_decl.name decl
+                |> Option.fold ~none:here.at ~some:(fun (name : Token.t) ->
+                    name.span)
+              in
+              innermost_from (Module_body.decls body) { at; path }
+          | Some (Module_declared | Functor_with_body _ | Functor_declared _)
+          | None ->
+              here))
+
+let in_braces decls ~at ~path =
+  let here = { at; path } in
+  find_braces at decls
+  |> Option.fold ~none:here ~some:(fun decls -> innermost_from decls here)
+
 let in_file decls file =
   let in_body ({ names; decls; owner = _ } : Modules.body) =
     List.concat_map

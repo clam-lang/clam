@@ -9,6 +9,7 @@ type t = {
   target : Target.t;
   resolved : Resolve.t;
   interface : Interface.t;
+  real_value : Symbol.t -> Symbol.t;
   diagnostics : Diagnostics.t;
   mutable elaborate : Elaborate.t;
   mutable locals : Ty.slot Symbols.t;
@@ -67,6 +68,7 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         target;
         resolved;
         interface;
+        real_value = Interface.real_value interface;
         diagnostics;
         elaborate =
           Elaborate.create target module_id In_function ~diagnostics

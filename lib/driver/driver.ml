@@ -717,40 +717,6 @@ let with_functors_between ({ application_id; applied_by; _ } : Mono.made)
   in
   { diagnostic with notes = diagnostic.notes @ steps }
 
-module Static_uses = Set.Make (struct
-  type t = Symbol.Application.functor_ * C_include.entity
-
-  let compare (functor_a, a) (functor_b, b) =
-    match Symbol.Application.compare_functors functor_a functor_b with
-    | 0 -> Stdlib.compare a b
-    | order -> order
-end)
-
-(* A `static` variable of a header that the code of an application uses. Where it
-   is an argument or in the body itself, it was reported before. What is left is
-   one that is reached through a module like `lib::s`, for a `module s : Counts;`
-   in `lib.clmi`: only `Mono` knows that it is made from a header.
-
-   One that a functor uses is one mistake, however often it is applied. *)
-let check_static_state_of_made st parsed made =
-  let check seen { at; made = { application_id; instance; _ } as made; _ } =
-    let functor_id = application_id.functor_ in
-    let report seen ({ name; static_state; _ } as entity : C_include.entity) =
-      match static_state with
-      | Some static when not (Static_uses.mem (functor_id, entity) seen) ->
-          add_diagnostics st parsed
-            [
-              Interface.Static_in_functor.in_code_of ~functor_:functor_id.name
-                ~name ~static at
-              |> with_functors_between made;
-            ];
-          Static_uses.add (functor_id, entity) seen
-      | Some _ | None -> seen
-    in
-    List.fold ~init:seen report instance.code.headers
-  in
-  List.fold ~init:Static_uses.empty check made |> ignore
-
 let check_core subject core =
   match Core_check.run subject core with
   | Ok () -> ()
@@ -1182,7 +1148,6 @@ let generate st path =
         in
         headers_by_application applications made
         |> check_headers_of_instances st parsed;
-        check_static_state_of_made st parsed made;
         check_sizes_of_made st made;
         check_variadic_arguments_of_made st made;
         if not (has_errors st) then

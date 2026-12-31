@@ -1,0 +1,17 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+module ints {
+    type Key = int;
+}
+
+module held = lib::holding(ints);
+
+int main() {
+    auto before = lib::s::optind;
+    auto counter = lib::add();
+    c::printf(c"%d\n", counter);
+    c::printf(c"%d\n", held::inner::optind - before);
+    c::printf(c"%d %d\n", lib::s::limit, lib::s::twice(4));
+    return 0;
+}

@@ -1,0 +1,31 @@
+module h = #include "counter.h";
+
+module type Any { type Key; }
+
+module type Counts { int counter; }
+
+module type Makes { module make(elem : Any) : { module inner : Counts; }; }
+
+module ints {
+    type Key = int;
+}
+
+module collection {
+    module make(elem : Any) {
+        module inner = h;
+    }
+}
+
+module uses(makes : Makes) {
+    module made = makes::make(ints);
+
+    int up() {
+        made::inner::counter += 1;
+        return made::inner::counter;
+    }
+}
+
+module unused(makes : Makes) {}
+
+module a = uses(collection);
+module b = unused(collection);

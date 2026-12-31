@@ -234,7 +234,7 @@ module type S = sig
 
   module Elaborate = Elaborate
   module Annotation = Annotation
-  module Static_in_functor = Static_in_functor
+  module Static_of_header = Static_of_header
 
   val empty : t
   (** Has nothing in it. *)
@@ -252,7 +252,16 @@ module type S = sig
       [value] reads or changes, if there is one that can change. After
       [static int counter;] it is `counter` for the variable, and for a macro
       `NEXT` that is `(counter + 1)`. Each C file has its own, which is why a
-      functor cannot use one ({!Static_in_functor}). *)
+      functor cannot use one ({!Static_of_header}). *)
+
+  val real_value : t -> Symbol.t -> Symbol.t
+  (** [real_value t] is a function that says what a function or a variable
+      stands for, as far as the files show that [t] is from. After `module own :
+      Counts = h;` it gives `h::counter` for `own::counter`, and so it does for
+      the `counter` of a module that a functor makes from `h`. A name of a
+      parameter stands for itself, and so does one of a module that a `.clmi`
+      only declares. The function has a table that it makes once, so keep it for
+      all the names of a file. *)
 
   val evaluating : Ty.slot -> gives -> Ty.signature
   (** [evaluating slot gives] is the type of the function that stands for an

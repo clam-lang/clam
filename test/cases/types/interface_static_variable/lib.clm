@@ -1,0 +1,5 @@
+module h = #include "counter.h";
+
+module s = h;
+
+void add() { h::counter += 1; }

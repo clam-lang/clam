@@ -1,0 +1,16 @@
+// `optind` is `extern`, so there is one of it. `limit` has one value.
+module type Shown {
+    int optind;
+    const int limit;
+    int twice(int n);
+}
+
+module s : Shown;
+
+module type Any { type Key; }
+
+module type Holds { module inner : Shown; }
+
+module holding(elem : Any) : Holds;
+
+int add();

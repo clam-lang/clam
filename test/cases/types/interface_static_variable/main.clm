@@ -1,0 +1,8 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+int main() {
+    lib::add();
+    c::printf(c"%d\n", lib::s::counter);
+    return 0;
+}

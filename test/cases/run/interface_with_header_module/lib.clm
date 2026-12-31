@@ -1,0 +1,18 @@
+module h = #include "counter.h";
+
+module s = h;
+
+module type Counts { int counter; }
+
+// No other file sees this one.
+module own : Counts = h;
+
+module holding(elem : Any) {
+    module inner = h;
+}
+
+int add() {
+    own::counter += 1;
+    h::optind += 1;
+    return h::counter;
+}

@@ -1,0 +1,9 @@
+module h = #include "state.h";
+module nested_in = #include "nested_in";
+
+module type Counter { int counter; }
+
+module type Nested { module s : Counter; }
+
+module s : Counter = h;
+module nested : Nested = nested_in;

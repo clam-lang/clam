@@ -17,8 +17,7 @@ module bump_nested(by : lib::Nested) {
     int up() { return by::s::counter; }
 }
 
-// Only `lib.clm` says that the argument is a header, and the code does not need
-// it.
+// It is an error also if the code does not need the variable.
 module unused(by : lib::Counter) {
     int up() { return 1; }
 }
@@ -40,7 +39,7 @@ module a3 = unused(lib::s);
 module b1 = body(key);
 module c1 = own_body(key);
 
-// The same functors with the same variable, which is reported once.
+// What is wrong in a body is reported there, once.
 module a4 = bump(lib::s);
 module a5 = bump_nested(lib);
 module b2 = body(key);

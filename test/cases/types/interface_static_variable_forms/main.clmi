@@ -1,0 +1,29 @@
+module type Counts { int counter; }
+
+module type Constant { const int counter; }
+
+module type Points { int*? const at; }
+
+module type Outer { module inner : Counts; }
+
+module type Any { type Key; }
+
+module type Makes { module make(elem : Any) : Outer; }
+
+module by_alias : Counts;
+module by_sealed : Counts;
+module sealed_here : Counts;
+module by_pointer : Points;
+module by_const : Constant;
+module in_braces : Outer;
+module sealed_in_braces : Outer;
+module by_module : Outer;
+module from_file : Outer;
+module from_sealed_in_file : Outer;
+module made : Outer;
+module made_twice : Outer;
+module made_from_argument : Outer;
+module made_by_argument : Outer;
+module holding(elem : Any) : Outer;
+module holding_too(elem : Any) : Outer;
+module maker : Makes;

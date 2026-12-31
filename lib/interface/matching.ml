@@ -37,6 +37,12 @@ let known_with (names : Interface_intf.Types.names) known =
     body = (fun id -> known.body id |> real.body);
   }
 
+type mismatch = {
+  declared : Symbol.t;
+  given : Symbol.t;
+  diagnostic : Source.Diagnostic.t;
+}
+
 (** Whether one has to have everything that the other has, or be the same. *)
 type strictness = At_least | Exactly
 
@@ -301,8 +307,14 @@ let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
   let mismatches match_ =
     List.filter_map (fun { name; wanted; found; _ } ->
         match_ st wanted found
-        |> Option.map
-             (Mismatch.diagnostic ~name ~compared_with ~counterparts ~at))
+        |> Option.map (fun mismatch ->
+            {
+              declared = wanted;
+              given = found;
+              diagnostic =
+                Mismatch.diagnostic ~name ~compared_with ~counterparts ~at
+                  mismatch;
+            }))
   in
   (types, values, mismatches match_type types @ mismatches match_value values)
 
@@ -330,8 +342,8 @@ let rec match_module_types st ~at ~compared_with =
       let st =
         { st with strictness = Exactly; compared; pairs = compared @ st.pairs }
       in
-      let _, _, diagnostics = match_pairs st ~at ~compared_with in
-      diagnostics @ match_module_types st ~at ~compared_with)
+      let _, _, mismatches = match_pairs st ~at ~compared_with in
+      mismatches @ match_module_types st ~at ~compared_with)
 
 (* What each name of the result that was compared stands for. An enumerator is only
    its value, and stands for nothing. *)
@@ -361,16 +373,16 @@ let start known pairs =
 
 let run known ~at ~compared_with ~result ~implementation =
   let st = start known (Modules.pair_with result implementation) in
-  let types, values, diagnostics = match_pairs st ~at ~compared_with in
+  let types, values, mismatches = match_pairs st ~at ~compared_with in
   ( real_names known types values st.bodies,
-    diagnostics @ match_module_types st ~at ~compared_with )
+    mismatches @ match_module_types st ~at ~compared_with )
 
 type argued = {
   before : Modules.paired list;
   bodies_before : Body_id.t Body_id.Map.t;
   types_before : compared list;
   values_before : compared list;
-  found_wrong : Source.Diagnostic.t list;
+  found_wrong : mismatch list;
 }
 
 (* The types that a module type asks for, with the arguments that are known in
@@ -421,14 +433,14 @@ let arguments ~compared_with ~path known arguments =
         bodies = bodies_before;
       }
     in
-    let types, values, diagnostics = match_pairs st ~at ~compared_with in
+    let types, values, mismatches = match_pairs st ~at ~compared_with in
     {
       before = pairs;
       bodies_before = st.bodies;
       types_before = types @ types_before;
       values_before = values @ values_before;
       found_wrong =
-        found_wrong @ diagnostics @ match_module_types st ~at ~compared_with;
+        found_wrong @ mismatches @ match_module_types st ~at ~compared_with;
     }
   in
   let { types_before; values_before; bodies_before; found_wrong; before = _ } =
@@ -447,8 +459,8 @@ let arguments ~compared_with ~path known arguments =
 
 let given_types known ~at pairs =
   let st = start known pairs in
-  let _, _, diagnostics = match_pairs st ~at ~compared_with:Given_type in
-  (st.bodies, diagnostics)
+  let _, _, mismatches = match_pairs st ~at ~compared_with:Given_type in
+  (st.bodies, mismatches)
 
 (* What is found, with each type of a parameter of the definition as the one that
    the interface has for it. *)
@@ -485,7 +497,7 @@ let functor_definition ~compared_with ~path known ~parameters
       (with_parameters_of_interface parameters known)
       (Modules.pair_with declared shown |> inside path)
   in
-  let types, values, diagnostics = match_pairs st ~at ~compared_with in
+  let types, values, mismatches = match_pairs st ~at ~compared_with in
   let of_definition =
     Body_id.Map.fold
       (fun own of_interface -> Body_id.Map.add of_interface own)
@@ -498,4 +510,4 @@ let functor_definition ~compared_with ~path known ~parameters
       st.bodies
   in
   ( real_names known types values bodies,
-    diagnostics @ match_module_types st ~at ~compared_with )
+    mismatches @ match_module_types st ~at ~compared_with )

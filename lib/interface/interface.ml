@@ -2,11 +2,12 @@ include Interface_intf.Types
 open Ast
 module Elaborate = Elaborate
 module Annotation = Annotation
-module Static_in_functor = Static_in_functor
+module Static_of_header = Static_of_header
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 
 let static_state = Value.static_state
+let real_value { realized; _ } = Real_values.create realized |> Real_values.real
 
 let no_names : names =
   {
@@ -202,6 +203,18 @@ type definition =
     itself is found. *)
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
 
+(* A name that a module type declares, with what a module has for it. *)
+type given_name = { declared : Symbol.t; given : Symbol.t }
+
+module Given_names = Set.Make (struct
+  type t = given_name
+
+  let compare a b =
+    match Symbol.compare a.declared b.declared with
+    | 0 -> Symbol.compare a.given b.given
+    | order -> order
+end)
+
 type functors = { made : Defined_functors.t; made_in : Elaborate.t }
 
 type types = {
@@ -216,8 +229,18 @@ type types = {
   mutable progress : progress Symbol.Map.t;
       (** of the types that the file defines, and of those of [given] that
           something has asked for *)
+  mutable mismatched : Given_names.t;
+      (** which names are reported to have another type than the module type
+          gives them *)
   values : value Symbol.Map.t ref;  (** of the whole file *)
 }
+
+let report_mismatches (types : types) mismatches =
+  List.iter
+    (fun ({ declared; given; diagnostic } : Matching.mismatch) ->
+      Diagnostics.report types.diagnostics diagnostic;
+      types.mismatched <- Given_names.add { declared; given } types.mismatched)
+    mismatches
 
 let set types symbol progress =
   types.progress <- Symbol.Map.add symbol progress types.progress
@@ -1626,11 +1649,11 @@ let match_given (types : types) known { instance; _ } =
   match instance.given with
   | [] -> instance
   | _ :: _ ->
-      let same_bodies, diagnostics =
+      let same_bodies, mismatches =
         Matching.given_types known ~at:instance.used_at
           (Paired_names.pairs instance.names)
       in
-      Diagnostics.report_all types.diagnostics diagnostics;
+      report_mismatches types mismatches;
       { instance with same_bodies }
 
 let substitute_names (substitution : Ty.substitution) (names : names) : names =
@@ -1716,10 +1739,10 @@ let match_all (types : types) known matched =
        (fun (names, ({ known; _ } as all_known))
             { result; implementation; at; compared_with }
           ->
-         let found, diagnostics =
+         let found, mismatches =
            Matching.run known ~at ~compared_with ~result ~implementation
          in
-         Diagnostics.report_all types.diagnostics diagnostics;
+         report_mismatches types mismatches;
          ( union_names found names,
            know_inside result (Matching.known_with found known) all_known ))
 
@@ -1750,11 +1773,12 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
     |> Symbol.Map.bindings
     |> List.filter_map (fun (_, diagnostic) -> diagnostic)
   in
-  let names, diagnostics =
+  let names, mismatches =
     Matching.arguments ~compared_with ~path known arguments
   in
+  report_mismatches types mismatches;
   Diagnostics.report_all types.diagnostics
-    (diagnostics @ List.concat_map given_types arguments);
+    (List.concat_map given_types arguments);
   names
 
 (* That the definition of a functor is right for what the interface says of it:
@@ -1787,7 +1811,7 @@ let check_functor (types : types) all_known ~incomplete
     | None, Interface -> Definition
     | Some _, _ | None, Module_type -> Implementation
   in
-  let names, diagnostics =
+  let names, mismatches =
     Matching.functor_definition ~compared_with ~path known ~parameters
       definition
   in
@@ -1805,41 +1829,88 @@ let check_functor (types : types) all_known ~incomplete
         Inherited_parts.check known_parts ~inherited definition)
       inherited
   in
-  Diagnostics.report_all types.diagnostics (diagnostics @ not_inherited);
+  report_mismatches types mismatches;
+  Diagnostics.report_all types.diagnostics not_inherited;
   let names = union_names names parameters in
   ( names,
     know_inside definition.declared (Matching.known_with names known) all_known
   )
 
-(* Reports what the functor would have another copy of than this module, for each
-   variable of an argument that the module type names. [values] are those of the
-   arguments, and [symbol_of] says what the variable of a module like
-   `module s : Counts = h;` is. *)
-let check_static_arguments (types : types) (known : Matching.known) ~symbol_of
-    ({ arguments; _ } : Modules.application) =
-  let rec real ~seen symbol =
-    match Symbol.Map.find_opt symbol symbol_of with
-    | Some next when not (Symbol.Set.mem next seen) ->
-        real ~seen:(Symbol.Set.add next seen) next
-    | Some _ | None -> symbol
+(* Each variable that the module type of one of [pairs] names, if the module has a
+   `static` variable of a C header for it, with the name of that. [real_values]
+   says what the variable of a module like `module s : Counts = h;` is. *)
+let static_variables types (known : Matching.known) real_values pairs =
+  let is_mismatched declared given =
+    Given_names.mem { declared; given } types.mismatched
   in
-  let check at other ({ kind; symbol; _ } : Modules.entity) =
-    match kind with
-    | Variable ->
-        Modules.symbol_in other symbol
-        |> Option.and_then (fun given ->
-            known.found.value (real ~seen:Symbol.Set.empty given))
-        |> Option.and_then Value.static_state
-        |> Option.iter (fun static ->
-            Static_in_functor.in_argument at ~static ~name:(Symbol.name symbol)
-            |> Diagnostics.report types.diagnostics)
-    | Type | Function | Constant -> ()
+  let in_pair ({ path; declared; other } : Modules.paired) =
+    Modules.entities declared
+    |> List.filter_map (fun ({ kind; symbol; _ } : Modules.entity) ->
+        match kind with
+        | Variable ->
+            Modules.symbol_in other symbol
+            |> Option.and_then (fun given ->
+                if is_mismatched symbol given then None
+                else known.found.value (Real_values.real real_values given))
+            |> Option.and_then Value.static_state
+            |> Option.map (fun static : Static_of_header.t ->
+                { path; name = Symbol.name symbol; static })
+        | Type | Function | Constant -> None)
   in
-  arguments
-  |> List.iter (fun ({ at; _ } as argument : Modules.argument) ->
-      paired_argument argument
-      |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
-          Modules.entities declared |> List.iter (check at other)))
+  List.concat_map in_pair pairs
+
+(* Reports what a functor would have another copy of than this module: a variable
+   of an argument, or of what a functor in the argument makes. *)
+let check_static_arguments (types : types) known real_values
+    ({ arguments; _ } as application : Modules.application) =
+  let check at pairs =
+    static_variables types known real_values pairs
+    |> List.iter (fun variable ->
+        Static_of_header.in_argument variable at
+        |> Diagnostics.report types.diagnostics)
+  in
+  List.iter
+    (fun ({ at; _ } as argument : Modules.argument) ->
+      paired_argument argument |> check at)
+    arguments;
+  Modules.given_functors application
+  |> List.iter
+       (fun
+         ({ definition = { declared; shown; at; _ }; _ } :
+           Modules.defined_by_another)
+       -> Modules.pair_with declared shown |> check at)
+
+(* Whether the interface declares the functor, itself or in a module. The other
+   functors with a declaration are in a module that has a module type in this file.
+   One with a body there is not [within] any module. *)
+let is_of_interface { functor_ = { functor_id; _ }; within; is_sealed; _ } =
+  match (declared_in functor_id, within) with
+  | Interface, _ -> true
+  | Module_type, Some _ -> not is_sealed
+  | Module_type, None -> false
+
+(* Reports what the users of the interface would have another copy of than this
+   file, in the modules that it declares and in what its functors make. *)
+let check_static_definitions (types : types) known real_values decls ~defined
+    ~defined_functors =
+  let check in_definition at pairs =
+    static_variables types known real_values pairs
+    |> List.iter (fun ({ path; _ } as variable : Static_of_header.t) ->
+        let { Type_places.at; path } = Type_places.in_braces decls ~at ~path in
+        in_definition { variable with path } at
+        |> Diagnostics.report types.diagnostics)
+  in
+  List.iter
+    (fun { result; implementation; at; _ } ->
+      Modules.pair_with result implementation
+      |> check Static_of_header.in_module at)
+    defined;
+  List.iter
+    (fun ({ functor_ = { definition = { declared; shown; at; _ }; _ }; _ } as
+          defined) ->
+      if is_of_interface defined then
+        Modules.pair_with declared shown |> check Static_of_header.in_functor at)
+    defined_functors
 
 (* Each function and variable that the functor shows, with the one that the
    application makes for it. *)
@@ -1926,7 +1997,7 @@ let compared_with_parameters :
    `impl::keep` is compared for the `Id` of `impl`. But what `impl::keep(elem)`
    has stays in terms of the `Id` of `c`, as it is the same in every `use(m)`
    where `m::keep` is `impl::keep`. *)
-let rec applied types known ?in_parameters ~incomplete ~symbol_of
+let rec applied types known ?in_parameters ~incomplete
     {
       application =
         { application_id; result; pairs; shown; at; arguments = given; _ } as
@@ -1939,7 +2010,6 @@ let rec applied types known ?in_parameters ~incomplete ~symbol_of
   let known =
     with_types_around types (known_within within known) elaborate application
   in
-  check_static_arguments types known ~symbol_of application;
   let compared_with = compared_with_parameters applied_by in
   let names =
     check_arguments types known ~incomplete ~compared_with ~path given
@@ -1956,7 +2026,7 @@ let rec applied types known ?in_parameters ~incomplete ~symbol_of
     Modules.given_functors application
     |> functors_given types
          (Matching.known_with names known)
-         ~in_parameters ~incomplete ~symbol_of ~elaborate
+         ~in_parameters ~incomplete ~elaborate
   in
   match Modules.instance_id result with
   | None -> failwith "an application that makes no instance"
@@ -1978,8 +2048,7 @@ let rec applied types known ?in_parameters ~incomplete ~symbol_of
         functors;
       }
 
-and functors_given types known ~in_parameters ~incomplete ~symbol_of ~elaborate
-    functors =
+and functors_given types known ~in_parameters ~incomplete ~elaborate functors =
   let only known = { known; inside = Symbol.Instance_id.Map.empty } in
   let given, _, _ =
     List.fold
@@ -1988,8 +2057,8 @@ and functors_given types known ~in_parameters ~incomplete ~symbol_of ~elaborate
       (fun (given, known, in_parameters)
            ({ functor_id; _ } as definition : Modules.defined_by_another) ->
         let functor_, known, in_parameters =
-          given_functor types known ~in_parameters ~incomplete ~symbol_of
-            ~elaborate definition
+          given_functor types known ~in_parameters ~incomplete ~elaborate
+            definition
         in
         ( Symbol.Application.Functor_map.add functor_id functor_ given,
           known,
@@ -2000,8 +2069,7 @@ and functors_given types known ~in_parameters ~incomplete ~symbol_of ~elaborate
 
 (* It also gives [known] and [in_parameters] with what a functor can use that is in
    what this one makes. *)
-and given_functor types all_known ~in_parameters ~incomplete ~symbol_of
-    ~elaborate
+and given_functor types all_known ~in_parameters ~incomplete ~elaborate
     ({ functor_id; path; definition; application; within; is_sealed = _ } :
       Modules.defined_by_another) =
   let known = known_within within all_known
@@ -2011,7 +2079,7 @@ and given_functor types all_known ~in_parameters ~incomplete ~symbol_of
       ~parameters:no_names definition
   in
   let found, wrong = compare_made known in
-  Diagnostics.report_all types.diagnostics wrong;
+  report_mismatches types wrong;
   let makes, _ = compare_made known_in_parameters in
   let know names known =
     know_inside definition.declared (Matching.known_with names known)
@@ -2019,7 +2087,7 @@ and given_functor types all_known ~in_parameters ~incomplete ~symbol_of
   let application =
     applied types
       { known; inside = Symbol.Instance_id.Map.empty }
-      ~in_parameters:known_in_parameters ~incomplete ~symbol_of
+      ~in_parameters:known_in_parameters ~incomplete
       {
         application;
         applied_by = Some (Definition_of functor_id);
@@ -2237,6 +2305,7 @@ let read target module_ origin ~interface ~included ~constant file =
       diagnostics;
       given = known.types;
       progress = Symbol.Map.empty;
+      mismatched = Given_names.empty;
       values;
     }
   in
@@ -2420,17 +2489,13 @@ let read target module_ origin ~interface ~included ~constant file =
   in
   let applied, functors =
     let incomplete = Elaborate.incomplete elaborate in
-    let { symbol_of; _ } =
-      union_names names declared.realized.names
-      |> union_names included.realized.names
-    in
-    ( List.map (applied types known ~incomplete ~symbol_of) applications,
+    ( List.map (applied types known ~incomplete) applications,
       List.concat_map
         (fun { functor_ = { given_functors; _ }; _ } -> given_functors)
         defined_functors
       |> functors_given types
            (Matching.known_with names known.known)
-           ~in_parameters:known.known ~incomplete ~symbol_of ~elaborate )
+           ~in_parameters:known.known ~incomplete ~elaborate )
   in
   let argument_of =
     match origin with
@@ -2476,6 +2541,15 @@ let read target module_ origin ~interface ~included ~constant file =
       (substitute_realized real declared.realized)
   in
   check_real_names types realized.names matched;
+  let real_values =
+    Real_values.create (union_realized realized included.realized)
+  in
+  List.iter
+    (fun { application; _ } ->
+      check_static_arguments types known.known real_values application)
+    applications;
+  check_static_definitions types known.known real_values decls ~defined
+    ~defined_functors;
   let applied_here =
     List.concat_map
       (fun { application; _ } -> made_with application)

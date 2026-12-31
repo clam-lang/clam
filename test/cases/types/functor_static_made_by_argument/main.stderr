@@ -1,0 +1,14 @@
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:30:17
+ 30 │  module a = uses(collection);
+    │                  ^^^^^^^^^^ gives the functor `inner::counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:31:19
+ 31 │  module b = unused(collection);
+    │                    ^^^^^^^^^^ gives the functor `inner::counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
