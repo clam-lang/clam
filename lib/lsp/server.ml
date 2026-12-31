@@ -65,7 +65,7 @@ let watch_files (notify_back : Rpc.notify_back) =
 (* The revision of the checks when the request that a fiber answers came. *)
 let received_at : int Eio.Fiber.key = Eio.Fiber.create_key ()
 
-(* The analysis of a file, by the round that started at [revision]. *)
+(* The analysis of a file, by the sweep that started at [revision]. *)
 type checked_file = { revision : int; document : Document.t }
 
 (* What a request about a file can be answered from. *)
@@ -169,7 +169,7 @@ class server ~sw ~background =
             self#locations Definition.Definition textDocument.uri position
         | _ -> super#on_request_unhandled ~notify_back ~id request
 
-    (* [answer uri f] is [f] of the analysis of [uri], once a round that
+    (* [answer uri f] is [f] of the analysis of [uri], once a sweep that
        started after the request came has checked [uri]. Changes to other
        files do not hold it up. It is [None] for a file that is not open, and
        the error [ContentModified] when [uri] changed after the request came,
@@ -208,7 +208,7 @@ class server ~sw ~background =
           Checked_since_request document
       | true, (Some _ | None) -> Not_yet
 
-    (* [waiting_for uri wait] runs [wait], and the rounds meanwhile check
+    (* [waiting_for uri wait] runs [wait], and the sweeps meanwhile check
        [uri] first. *)
     method private waiting_for uri wait =
       let count () = Hashtbl.find_opt waiting uri |> Option.value ~default:0 in
@@ -219,7 +219,7 @@ class server ~sw ~background =
           | n -> Hashtbl.replace waiting uri (n - 1))
 
     (* Every open file is checked again, as any can include the one that
-       changed, in the order of [Check_order]. The round stops when a newer
+       changed, in the order of [Check_order]. The sweep stops when a newer
        change overtakes it. *)
     method check ~send ~revision =
       let open_docs =

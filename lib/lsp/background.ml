@@ -1,7 +1,7 @@
 type t = {
   workers : Eio.Executor_pool.t;
   mutable revision : int;
-  mutable checked : int;  (** the revision of the last round that ended *)
+  mutable checked : int;  (** the revision of the last sweep that ended *)
   progress : Eio.Condition.t;
 }
 
@@ -29,14 +29,14 @@ let await t ready =
     Eio.Condition.await_no_mutex t.progress
   done
 
-let rec check_when_stale t round =
+let rec check_when_stale t sweep =
   await t (fun () -> is_stale t);
   let revision = t.revision in
-  round ~revision;
+  sweep ~revision;
   if t.revision = revision then begin
     t.checked <- revision;
     progressed t
   end;
-  check_when_stale t round
+  check_when_stale t sweep
 
 let await_settled t = await t (fun () -> not (is_stale t))

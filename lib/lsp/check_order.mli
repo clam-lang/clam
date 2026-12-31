@@ -1,7 +1,7 @@
-(** The order in which a round of checks goes through the open files.
+(** The order in which a sweep of checks goes through the open files.
 
     A request about a file waits until that file is checked. While the user
-    types in a large file, each round is overtaken during the check of that
+    types in a large file, each sweep is overtaken during the check of that
     file, so a file after it would never be checked. A file that a request waits
     for therefore comes first:
 
