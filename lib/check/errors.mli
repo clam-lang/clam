@@ -261,6 +261,19 @@ val known_comparison : Source.Span.t -> holds:bool -> Diagnostic.t
     warning: comparison is always true
     v} *)
 
+val like_a_power : in_hexadecimal:string -> Source.Span.t -> Diagnostic.t
+(** [like_a_power ~in_hexadecimal span] is for an exclusive or of two decimal
+    numbers that someone can mean as a power:
+
+    {v
+    int mask = 2 ^ 31;
+
+    warning: exclusive or looks like a power
+      = help: if it is meant, write a number in hexadecimal: `0x2`
+    v}
+
+    [in_hexadecimal] is the first number, ["0x2"]. *)
+
 (** {1 Variables with no value} *)
 
 val unset : Source.Span.t -> string -> Ty.t -> Diagnostic.t

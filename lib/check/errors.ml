@@ -231,6 +231,16 @@ let unused_assertion span =
 let known_comparison span ~holds =
   never_null span (Format.asprintf "comparison is always %b" holds)
 
+let like_a_power ~in_hexadecimal span =
+  Diagnostic.warning span ~label:"this is the exclusive or of the bits"
+    ~notes:
+      [
+        Help
+          (Format.asprintf "if it is meant, write a number in hexadecimal: `%s`"
+             in_hexadecimal);
+      ]
+    "exclusive or looks like a power"
+
 let unset span name (ty : Ty.t) =
   let notes : Diagnostic.note list =
     match ty with

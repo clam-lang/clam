@@ -862,6 +862,29 @@ let postfix_base = function
   | Expr_macro _ | Expr_braced _ | Expr_error _ ->
       None
 
+(* The first number in hexadecimal, `0x2`, if it is that of a power that someone
+   can have meant: `2 ^ 31` and `10u ^ 3`. A number in hexadecimal is about bits,
+   so `0x2 ^ 31` is not one of these. *)
+let base_of_apparent_power (op : Operator.arith) lhs rhs =
+  let without_suffix text =
+    let is_digit = function '0' .. '9' -> true | _ -> false in
+    String.to_seq text |> Seq.take_while is_digit |> String.of_seq
+  in
+  let integer = function
+    | Expr_lit literal -> (
+        match Expr_lit.tokens literal with
+        | [ { kind = Int_const text; _ } ] -> Some (without_suffix text)
+        | _ -> None)
+    | _ -> None
+  in
+  match (op, integer lhs, integer rhs) with
+  | Bit_xor, Some _, Some exponent when String.starts_with ~prefix:"0" exponent
+    ->
+      None
+  | Bit_xor, Some "2", Some _ -> Some "0x2"
+  | Bit_xor, Some "10", Some _ -> Some "0xa"
+  | _ -> None
+
 let is_cast_call st = function
   | Expr_call c ->
       Expr_call.callee c
@@ -1846,6 +1869,9 @@ and binary_arithmetic st e op lhs rhs ~at =
   match (lhs, rhs) with
   | _ when is_pointer left.ty || is_pointer right.ty -> pointer_arithmetic st e
   | Some lhs, Some rhs ->
+      base_of_apparent_power op lhs rhs
+      |> Option.iter (fun in_hexadecimal ->
+          report_expr st e (Errors.like_a_power ~in_hexadecimal));
       operation st op ~at
         { written = lhs; value = left }
         { written = rhs; value = right }
