@@ -752,7 +752,7 @@ Only a module that has seen `stack.clmi` can have something of `stack`. So for a
 
 ### A file is given the types of what it reaches, and no others
 
-The driver gives `Interface.read` the types of what the file includes, what those include, and so on, with those of the C headers and the prelude (`types_reached_from` in `driver.ml`). The file can name nothing else. Here `box.clmi` needs the members of `point::Point`, and reaches `point` only through `shape`:
+The driver gives `Interface.read` the types of what the file includes, what those include, and so on, with those of the C headers that they and the file import, and the prelude (`types_reached_from` in `driver.ml`). The file can name nothing else. Here `box.clmi` needs the members of `point::Point`, and reaches `point` only through `shape`:
 
 ```c
 // point.clmi
@@ -785,9 +785,11 @@ int main() {
 
 It is not given the types of every module read so far. Those depend on the order in which the includes of the program led there, so what a file reads could depend on a module that only its sibling includes. With what it reaches, what a file reads of modules of Clam is the same wherever it is included from (test case `types/interface_sees_what_its_includes_reach`).
 
-Each module keeps what it reaches: its own types joined with what each module that it includes reaches. So a file joins only those of its own includes, and a long chain of includes is not walked again for each file. The `.clm` of a module that has a `.clmi` is given what its `.clmi` reaches too.
+Each module keeps what it reaches: its own types, those of the C headers that it imports (`header_types`, noted as each import is read), and what each module that it includes reaches. So a file joins only those of its own includes, and a long chain of includes is not walked again for each file. The `.clm` of a module that has a `.clmi` is given what its `.clmi` reaches too.
 
-The types of C headers are still those of every header read so far, as all imports share one set of names. A struct that one header only declares can then have a size in a file that includes only that header, if another module read before it includes a header that defines the struct.
+C headers are no exception. A struct that the headers of a file only declare has no size there, also if a module read before it imports a header that defines the struct (test cases `types/header_struct_defined_by_sibling_before` and `_after`). [c_headers.md](c_headers.md), "A file knows the bodies of structs that its own headers define", has an example.
+
+The checks of other modules' functors are given what that module reaches, in the same way. Only `Mono` and the C see the whole program, and they need no more than this. The Core of the functors of a file has the bodies of the structs that they use, as the check of that file knew them, and `Mono` takes what an abstract type of a `.clmi` is from its `.clm`. So `main.c` can have the body of a struct of C that `main.clm` cannot name.
 
 ### So is a module that the interface only declares
 

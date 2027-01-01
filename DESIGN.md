@@ -50,6 +50,53 @@ struct stdio::tm* t;
 - A header is named by a string literal, because a macro argument is ordinary syntax. Angle brackets go inside the string: `"<stdio.h>"` means what `<stdio.h>` means in C, and `"mylib.h"` what `"mylib.h"` means. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
 - The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
 - All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type. This differs from Zig, where each `@cImport` produces its own unrelated copies, so a value from one import cannot be passed to a function from another.
+- A file knows what the headers that it reaches say, and nothing else: those that it imports itself, and those that the modules it includes import, and so on. C has the same rule: a translation unit that includes only `declares.h` does not know what is in `struct s`, also if another file of the program includes `defines.h`. The type is still one, `struct s`, in every import.
+
+  ```c
+  // declares.h
+  struct s;
+  ```
+
+  ```c
+  // defines.h
+  struct s { int x; };
+  ```
+
+  ```c
+  // a.clmi
+  module h = #include "declares.h";
+
+  type Pair = struct { struct h::s first; struct h::s* second; }; // error: `declares.h` only declares `struct s`
+  ```
+
+  ```c
+  // b.clmi
+  module h = #include "defines.h";
+
+  type Holder = struct { struct h::s inside; }; // fine: `defines.h` defines `struct s`
+  ```
+
+  ```c
+  // main.clm
+  module b = #include "b";
+  module a = #include "a"; // read after `b`: the same error
+
+  int main() {
+      struct a::h::s v = { 1 }; // fine: `main` reaches `defines.h` through `b`
+      return v.x - 1;
+  }
+  ```
+
+  ```
+  error: the size of `struct s` is not known
+      ┌─ a.clmi:3:22
+    3 │  type Pair = struct { struct h::s first; struct h::s* second; }; // error: `declares.h` only declares `struct s`
+      │                       ^^^^^^^^^^^ size not known here
+      = note: its header does not say what is in it, or uses something that is not implemented yet
+      = help: use it behind a pointer: `struct s*`
+  ```
+
+  A module depends only on what it includes, so what it means is the same wherever it is included from, and what is found of it can be kept between compilations. The alternative was one pool of C types for each compilation, as before. Then `a.clmi` was accepted when `main` included `b` before it, and rejected in the other order.
 - A typedef is a name of the type that it stands for, and each import has its own. Two imports that are opened with `using module` can both have one name for a type. The name is then ambiguous only if the two stand for different types. C allows a typedef to be declared again if it stands for the same type (C23 6.7p3), and headers rely on that for `size_t` and the like. The rule is for the names that C headers give. A `type` of Clam that two opened modules both have is ambiguous, as before.
 
   ```c

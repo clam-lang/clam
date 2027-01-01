@@ -64,7 +64,7 @@ Some steps are quadratic and are left so for this reason:
 - a C struct with many structs with no tag in it
 - taking a module's own types and structs out of those of all modules (`is_own` in `Interface.read`), which is about 0.2 s for 4000 modules
 - reading the `.clm` of a module that has a `.clmi`, which goes through the types of all modules that it reaches by its includes (`types_reached_from` in the driver). That is once for the module that is compiled, and once for each module whose `.clmi` declares a module or a functor by its module type and is used. It is quadratic only if each of those reaches most of the program
-- joining what each module reaches with what the modules that it includes reach (`add_interface` in the driver). That is a join for each `#include`, and it costs as much as the smaller side. It is quadratic only if many modules each include many modules that each reach most of the program
+- joining what each module reaches, with the types of the C headers that it imports, with what the modules that it includes reach (`add_interface` in the driver). That is a join for each `#include`, and it costs as much as the smaller side. It is quadratic only if many modules each include many modules that each reach most of the program
 - a long chain of structs, where each has the one before it in it by value: the check for a type with no end, and `Ty.is_assignable`, go through all that is inside, for each struct and for each argument of a functor
 
 ## Functors that apply others

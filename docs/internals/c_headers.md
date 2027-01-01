@@ -149,9 +149,23 @@ These are one module, and so is a third one through a symbolic link, as for a `.
 
 The text of a header is hashed into the names of what a functor makes. For a header in the project it is the path from the root of that, and for `<stdio.h>` the absolute path. For `"../lib/item.h"` outside of the project it is the path from the root too, as such a header moves with the project. So the names are the same in every checkout.
 
-### One import can complete the struct of another
+### A file knows the bodies of structs that its own headers define
 
-All imports share the bodies of structs. Say one header has only `struct point;`, and another has its members. The type is then complete for every module that is read after the second header.
+Say `declares.h` has only `struct s;`, and `defines.h` has its members. `struct s` is one type in both imports, as it has one key. Whether a file knows its members depends on the headers that the file reaches, and not on what else was read before it:
+
+```
+a.clmi     module h = #include "declares.h";     struct h::s has no body here
+b.clmi     module h = #include "defines.h";      struct h::s has one
+main.clm   module b = #include "b";              has one: main reaches defines.h
+           module a = #include "a";
+```
+
+So each import has its own types (`header_module.types`): what its headers declare, and the bodies of the structs that they define. The driver joins those of the imports of a file with what its includes reach, as for modules of Clam ([check.md](check.md), "A file is given the types of what it reaches, and no others").
+
+- The body that an import gives is its own reading of the struct. If an earlier import gave one that is not the same, that is a conflict, as before.
+- A function or a variable that an earlier import declared too is as that import has it, with its headers, which the C of a module includes for it.
+- `C_headers.t` still keeps what all imports together declare (`readings.interface`), only to find the conflicts. A check never sees it.
+- `Header_cache` keeps the types of each import with the rest of a reading, so a check that takes a reading from the cache gets them too.
 
 ### Every import has the same `-D` macros
 
@@ -161,7 +175,7 @@ They are `#define` lines before the first header, both in what clang reads and i
 
 Clang takes about 40 ms for `<stdio.h>`, and the Clam of a small file takes less than one. A language server checks the open files at each change, so it keeps what was read (`C_headers.Cache`), and `clamc` keeps nothing.
 
-What a reading finds depends on the readings before it in the same check: a header can conflict with one before it, and can complete a struct that one before it only declares. The symbols do not depend on them, as each is known by its key. So the cache does not keep a reading alone: it keeps what a check knows after each list of readings, in the order in which they were done (`Header_cache`).
+What a reading finds depends on the readings before it in the same check: a header can conflict with one before it, and a function that one before it declared is as that one has it. The symbols do not depend on them, as each is known by its key. So the cache does not keep a reading alone: it keeps what a check knows after each list of readings, in the order in which they were done (`Header_cache`).
 
 ```
 start

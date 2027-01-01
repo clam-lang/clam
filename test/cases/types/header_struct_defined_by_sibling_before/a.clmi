@@ -1,0 +1,3 @@
+module h = #include "h1.h";
+
+type Pair = struct { struct h::s first; struct h::s second; }; // error: `h1.h` only declares `struct s`

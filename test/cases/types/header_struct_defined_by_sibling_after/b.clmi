@@ -1,0 +1,3 @@
+module h = #include "h2.h";
+
+type Holder = struct { struct h::s inside; }; // fine: `h2.h` defines `struct s`

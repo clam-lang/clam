@@ -23,11 +23,13 @@ module Entities = Map.Make (struct
   let compare = Stdlib.compare
 end)
 
+type header_module = { names : Modules.t; types : Interface.t }
+
 type imported = {
   headers : C_include.t;
       (** as the first import of these files wrote them, which the names of the
           module have as theirs *)
-  result : (Modules.t, string list) result;
+  result : (header_module, string list) result;
 }
 
 (* All that the readings of headers so far found. It changes only by reading
@@ -35,6 +37,8 @@ type imported = {
    [Header_cache] can give it back to the next check. *)
 type readings = {
   interface : Interface.t;
+      (** of all imports together, to find a name that one declares differently
+          than an earlier one *)
   read_order : int Entities.t;
       (** of each entity that the C of a module can include, by when it was
           first read *)
@@ -96,7 +100,6 @@ let create ?cache ~project_root () =
     project_root;
   }
 
-let types t = t.readings.interface
 let files t = List.sort_uniq Path.compare t.readings.files
 let places t = t.readings.places
 let header_of_struct t id = Body_id.Map.find_opt id t.readings.struct_headers
@@ -109,6 +112,8 @@ type 'probes import = {
   valid : 'probes Clang.cursor String.Map.t;
       (** the functions of the second reading with no error in them *)
   mutable structs : Body_id.Set.t;  (** the ones this import has given *)
+  mutable types : Interface.t;
+      (** of what this import declares, and of the structs that it defines *)
   mutable conflicts : string list;  (** the last one first *)
   own_copies : Own_copies.t;
 }
@@ -391,13 +396,17 @@ let same_body (a : Ty.body) (b : Ty.body) =
   | Members _, Alternatives _ | Alternatives _, Members _ -> false
   | Cases _, _ | _, Cases _ -> failwith "an enum union of C's"
 
-let update_interface import change =
+(* [give import change] adds to what this import gives. [give_new import change]
+   also adds to what all imports give, for what no earlier import gave. *)
+let give import change = import.types <- change import.types
+
+let give_new import change =
+  give import change;
   update import.shared (fun readings ->
       { readings with interface = change readings.interface })
 
-let add_body import id body =
-  update_interface import (fun interface ->
-      { interface with structs = Structs.add id body interface.structs })
+let with_body id body (interface : Interface.t) =
+  { interface with structs = Structs.add id body interface.structs }
 
 let qualifiers ty : Ty.qualifiers =
   {
@@ -507,8 +516,8 @@ and define import id kind { members; packing } =
       Body_id.name id
       |> Option.value ~default:"an unnamed type"
       |> conflict import
-  | Some _ -> ()
-  | None -> add_body import id body
+  | Some earlier -> give import (with_body id earlier)
+  | None -> give_new import (with_body id body)
 
 (* Declarations *)
 
@@ -625,18 +634,19 @@ let record_read_order import : Interface.linkage -> unit = function
           })
   | Native | C_symbol -> ()
 
+let with_value symbol value (interface : Interface.t) =
+  { interface with values = Symbol.Map.add symbol value interface.values }
+
+(* A value that an earlier import has too stays as that one has it, with the
+   headers of that import, which the C of a module includes for it. *)
 let add_value import symbol kind linkage =
-  let add (value : Interface.value) =
-    update_interface import (fun interface ->
-        { interface with values = Symbol.Map.add symbol value interface.values })
-  in
   match Symbol.Map.find_opt symbol import.shared.readings.interface.values with
   | Some earlier -> (
       match combine earlier.kind kind with
-      | Some kind -> add { earlier with kind }
+      | Some kind -> give_new import (with_value symbol { earlier with kind })
       | None -> conflict import (Symbol.name symbol))
   | None ->
-      add { kind; linkage };
+      give_new import (with_value symbol { kind; linkage });
       record_read_order import linkage
 
 (* The first declaration counts, and a definition from any import. *)
@@ -723,7 +733,7 @@ let type_entry import cursor name ty : entry =
       let symbol =
         Symbol.of_c (Typedef { name; headers = import.headers }) name
       in
-      update_interface import (fun interface ->
+      give_new import (fun interface ->
           { interface with types = Symbol.Map.add symbol slot interface.types });
       record_place import symbol cursor;
       Known
@@ -1172,6 +1182,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       headers;
       valid;
       structs = Body_id.Set.empty;
+      types = Interface.empty;
       conflicts = [];
       own_copies = Own_copies.create declarations;
     }
@@ -1180,10 +1191,12 @@ let module_of shared configuration ~path headers ~included unit_ =
   let tags = List.concat_map (tags import) declarations in
   match List.rev import.conflicts with
   | [] ->
-      Ok
-        (Modules.of_headers ~files:included ~tags
-           ~unusable_macros:(unusable_macros import macros)
-           entries)
+      let names =
+        Modules.of_headers ~files:included ~tags
+          ~unusable_macros:(unusable_macros import macros)
+          entries
+      in
+      Ok { names; types = import.types }
   | conflicts -> Error conflicts
 
 (* The quotes in a header look in the directory of the path that it was found by.
