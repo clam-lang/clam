@@ -1331,6 +1331,10 @@ and cast st e into (value : Typed.expr) ~at =
       reject st e (fun span -> Errors.casts_away_inner_null span ~from ~into)
   | (Pointer _ | Optional _), (Pointer _ | Optional _)
     when Ty.points_to_function from = Ty.points_to_function into ->
+      Ty.first_dropped_restrict ~from ~into
+      |> Option.iter (fun position ->
+          report st
+            (Errors.cast_drops_restrict (expr_span e) ~from ~into ~position));
       typed (expr_span e) (Coerce value) into
   | _ ->
       reject st e (fun span ->

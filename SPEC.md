@@ -490,7 +490,7 @@ type-argument:
 A cast has C23's semantics:
 
 - Between arithmetic types it makes the conversion that an assignment would (see Arithmetic): `(uint8_t)300` is 44 and `(int)3.7` is 3. An enum converts to an arithmetic type as a value of its underlying type.
-- It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const`, `volatile` and `restrict`.
+- It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const`, `volatile` and `restrict`. A cast between pointers to functions that removes a `restrict` on a parameter itself of the function is a warning: ``casting `int(int* restrict)*` to `int(int*)*` drops `restrict` from parameter 1``. One that adds it is not.
 - `(void)x` evaluates `x` and discards it.
 - What coerces to `T` can be converted to it.
 - It never removes a check for null: a pointer that may be null, or an integer, converts only to a type that may be null too. `(int*)malloc(n)` is an error, written `(int*?)malloc(n)` and then tested, or `(int*)malloc(n)!`. An address is `((Reg*?)0x40000000)!`. The same holds for pointers to functions, and for a pointer that is behind another, so an `int*?*` does not convert to `int**`. What a function takes and returns is not compared, and `void*` says nothing of what it points to.

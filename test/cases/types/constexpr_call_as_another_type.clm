@@ -36,7 +36,7 @@ constexpr int back_again(int(int)* f) {
 constexpr int first(int* restrict p) { return *p; }
 
 constexpr int without_restrict(int(int* restrict)* f) {
-    auto g = (int(int*)*)f;
+    auto g = (int(int*)*)f; // warning: the cast drops the `restrict`
     int n = 4;
     return g(&n); // fine: the call is defined in C without the `restrict`
 }

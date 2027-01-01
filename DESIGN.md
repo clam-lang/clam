@@ -3681,12 +3681,47 @@ error: cannot apply `?:` to `int(int* restrict, int*)*` and `int(int*, int* rest
 
 A type for `neither` exists, `int(int* restrict, int* restrict)*`, to which both convert. But the compiler would have to make it up, where `?:` elsewhere takes the type of one operand, and no use for it is known.
 
-A cast converts any pointer to a function to any other, as in C, so `(int(int*, int*)*)sum` drops the `restrict` without a word. A redeclaration compares the types exactly, as it did before. The matching of a module against its module type takes the same rule as a conversion (see "A module's function can leave out a `restrict` that its module type has").
+A cast converts any pointer to a function to any other, as in C, and one that drops a `restrict` gets a warning (see "A cast that drops a `restrict` of a parameter is a warning"). A redeclaration compares the types exactly, as it did before. The matching of a module against its module type takes the same rule as a conversion (see "A module's function can leave out a `restrict` that its module type has").
 
 Alternatives not taken:
 
 - Exact match, in both directions, which was the rule before. No type then accepts `string::memcpy` both on Linux and on macOS, so portable code needs a cast, which hides every other mistake too.
 - C's rule, where `restrict` is dropped from a function type, for a function of a header, or for all. The type is then portable, but the promise is lost, and `f(p, p, 4)` above is accepted.
+
+#### A cast that drops a `restrict` of a parameter is a warning
+
+Decided (2027-01-01). A cast between pointers to functions that drops a `restrict` on a parameter itself is accepted with a warning. One that adds it gets none, and the other casts between pointers to functions are as before:
+
+```c
+int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+
+int plain(int* a, int* b, int n) { return *a + *b + n; }
+
+long wide(long* a, long* b) { return *a + *b; }
+
+int twice(int* p) {
+    auto loose = (int(int*, int*, int)*)sum; // warning: drops the `restrict` of parameter 1
+    auto strict = (int(int* restrict, int* restrict, int)*)plain; // fine: no cast is needed here
+    auto other = (int(int*, int*)*)wide; // fine: no `restrict` is dropped, as before
+    return loose(p, p, 1); // what the cast lets through: `sum` gets `p` twice
+}
+```
+
+```
+warning: casting `int(int* restrict, int* restrict, int)*` to `int(int*, int*, int)*` drops `restrict` from parameter 1
+    ┌─ sum.clm:8:18
+  8 │      auto loose = (int(int*, int*, int)*)sum; // warning: drops the `restrict` of parameter 1
+    │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^ a call through the result need not keep the promise
+```
+
+The warning names the first parameter that loses its `restrict`. Only the parameters of the function that the pointer points to are looked at, as far as both have them. A pointer behind another, as `(int(int*)**)`, gets no warning.
+
+A cast is C's way to say "I know better", so it stays legal: C code that stores `memcpy` in a pointer without the `restrict` has to keep working. But a lost promise is how two overlapping pointers reach a function that forbids it, with nothing in the call to show it. So it is code that is valid but often a mistake, which is a warning ("Errors and warnings"). Adding a `restrict` is safe, and needs no cast.
+
+Alternatives not taken:
+
+- No warning, as in C. Then the one conversion that the type system forbids goes through a cast without a trace.
+- An error. C code that does this on purpose, such as a table of functions of one type, could then not be written at all.
 
 #### A function of a C header has the `restrict` that every declaration of it has
 
