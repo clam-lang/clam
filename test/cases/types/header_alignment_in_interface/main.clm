@@ -1,0 +1,7 @@
+void fill(struct virtio::desc* to) {} // error: a call would be right, but the types differ
+
+void empty(virtio::desc_t* to) {} // error: a caller can have any `struct desc`
+
+void by_value(struct virtio::desc desc) {} // fine: a value has no alignment
+
+struct virtio::desc shared = {}; // error: others take its address for a `desc_t*`

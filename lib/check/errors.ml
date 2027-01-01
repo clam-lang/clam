@@ -44,11 +44,13 @@ let through_integer underlying : Diagnostic.note =
 
 (* Whether the types would convert if what is pointed to had no qualifiers. *)
 let loses_qualifiers ~expected ~found =
+  let of_slot (slot : Ty.slot) =
+    Ty.mutable_ (Ty.drop_outer_restrict slot.ty) |> Ty.aligned slot.alignment
+  in
   let without_qualifiers : Ty.t -> Ty.t = function
-    | Pointer { pointee; _ } ->
-        Ty.pointer_to (Ty.mutable_ (Ty.drop_outer_restrict pointee))
-    | Slice { element; _ } | Array { element; _ } ->
-        Ty.slice_of (Ty.mutable_ (Ty.drop_outer_restrict element))
+    | Pointer pointer -> Ty.pointer_to (of_slot (Ty.pointee pointer))
+    | Slice slice -> Ty.slice_of (of_slot (Ty.element slice))
+    | Array { element; _ } -> Ty.slice_of (of_slot (Ty.mutable_ element))
     | ty -> ty
   in
   let from = without_qualifiers found in
@@ -122,14 +124,35 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) ~is_null_constant :
       _ ) ->
       []
 
-let mismatch span ~expected ~found ~is_null_constant =
+let about_alignment ({ asked; promised; typedef } : Lost_alignment.t) :
+    Diagnostic.note list =
+  let anywhere =
+    match promised with
+    | 1 -> "address"
+    | _ -> Format.asprintf "multiple of %d" promised
+  in
+  let note =
+    Format.asprintf
+      "what it points to has to be at a multiple of %d, and this can be at any \
+       %s"
+      asked anywhere
+  in
+  let help name = Format.asprintf "declare what it points to as a `%s`" name in
+  Diagnostic.Note note
+  :: (Option.to_list typedef
+     |> List.map (fun name -> Diagnostic.Help (help name)))
+
+let mismatch span ~expected ~found ~lost_alignment ~is_null_constant =
   let expected_text, found_text =
     Ty.distinguishing_texts (Ty.mutable_ expected) found
   in
   Diagnostic.error span
     ~label:
       (Format.asprintf "expected `%s`, found `%s`" expected_text found_text)
-    ~notes:(conversion_note ~expected ~found ~is_null_constant)
+    ~notes:
+      (match lost_alignment with
+      | Some lost -> about_alignment lost
+      | None -> conversion_note ~expected ~found ~is_null_constant)
     "mismatched types"
 
 let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) ~has_null_constant :

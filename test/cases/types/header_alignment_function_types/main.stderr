@@ -1,0 +1,49 @@
+error: `aligned` does not have the type that the module type gives it
+    ┌─ main.clm:28:16
+ 28 │  module a = use(good);
+    │                 ^^^^ expected `void(alignas(16) struct desc*)`, found `void(struct desc*)`
+error: `fill` does not have the type that the module type gives it
+    ┌─ main.clm:28:16
+ 28 │  module a = use(good);
+    │                 ^^^^ expected `void(Key*)`, found `void(struct desc*)`
+error: `fill` does not have the type that the module type gives it
+    ┌─ main.clm:29:16
+ 29 │  module b = use(bad);
+    │                 ^^^ expected `void(Key*)`, found `void(alignas(16) struct desc*)`
+error: `plain` does not have the type that the module type gives it
+    ┌─ main.clm:29:16
+ 29 │  module b = use(bad);
+    │                 ^^^ expected `void(struct desc*)`, found `void(alignas(16) struct desc*)`
+error: mismatched types
+    ┌─ main.clm:37:19
+ 37 │      unsigned* q = &virtio::FIRST;
+    │                    ^^^^^^^^^^^^^^ expected `unsigned int*`, found `alignas(1) unsigned int*`
+    = note: what it points to has to be at a multiple of 4, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:39:26
+ 39 │      void(unsigned*)* f = two;
+    │                           ^^^ expected `void(unsigned int*)*`, found `void(alignas(1) unsigned int*)*`
+error: mismatched types
+    ┌─ main.clm:41:37
+ 41 │      void(virtio::packed_uint*)* g = one;
+    │                                      ^^^ expected `void(alignas(1) unsigned int*)*`, found `void(unsigned int*)*`
+error: mismatched types
+    ┌─ main.clm:42:32
+ 42 │      void(virtio::desc_t*)* h = four;
+    │                                 ^^^^ expected `void(alignas(16) struct desc*)*`, found `void(struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:43:37
+ 43 │      void(struct virtio::desc*)* i = three;
+    │                                      ^^^^^ expected `void(struct desc*)*`, found `void(alignas(16) struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:48:23
+ 48 │      auto y = maybe ?? &plain;
+    │                        ^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:50:24
+ 50 │      virtio::row_t* r = &row;
+    │                         ^^^^ expected `alignas(16) struct desc[2]*`, found `struct desc[2]*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `row_t`

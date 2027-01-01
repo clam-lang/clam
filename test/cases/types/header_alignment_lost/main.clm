@@ -1,0 +1,56 @@
+module virtio = #include "virtio.h";
+
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Two = struct { elem::Key[2] both; };
+}
+
+module wides {
+    type Key = virtio::wide;
+}
+
+module two = cell(wides);
+
+type Row = struct { virtio::wide[3] all; };
+
+void slices(virtio::wide[] many) {}
+
+void f(
+    struct virtio::desc* any,
+    virtio::desc_t* one,
+    virtio::packed_desc* odd,
+    struct virtio::desc[] several
+) {
+    struct virtio::desc plain = {};
+    struct virtio::ring ring = { 1, &plain };
+    ring.first = any;
+    any = one;
+    any = odd;
+    one = odd;
+    odd = one;
+    odd = any;
+    struct virtio::desc** to_any = &one;
+    virtio::desc_t** to_one = &any;
+    virtio::desc_t[] slice = several;
+    virtio::desc_t* second = &one[1];
+    unsigned int* len = &odd.len;
+    virtio::packed_uint* at = &odd.len;
+    virtio::desc_t* forced = (virtio::desc_t*)any;
+    virtio::desc_t*? maybe = any;
+    struct virtio::desc[2] pair = {};
+    slice = pair;
+    slice = pair[..];
+    virtio::desc_t from = pair;
+    auto copy = *one;
+    one = &copy;
+    void* p = one;
+    one = p;
+    const virtio::desc_t* c = one;
+    c = any;
+    one = c;
+    virtio::wide w = 1;
+    virtio::wide* pw = &w;
+    virtio::wide* next = &pw[1];
+    virtio::wide[] s = { w };
+}

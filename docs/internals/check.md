@@ -319,7 +319,7 @@ A part of a place takes the `const` of the whole as it is. Its alignment depends
 | a struct that is `Less 1` | a member is `Less 1`, unless it is a `char` |
 | a struct that is `More 16` | as each member is declared |
 
-A pointer converts if what it points to promises enough (`Qualifier.promises`, in `Ty.coerces`).
+A pointer converts if what it points to promises enough (`Qualifier.promises`, in `Ty.coerces`). If it does not, and would otherwise convert, `Lost_alignment` finds the numbers and the typedef for the note.
 
 ### `restrict` is a part of the type of a pointer
 

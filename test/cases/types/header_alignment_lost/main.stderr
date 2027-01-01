@@ -1,0 +1,111 @@
+error: `Key` in this argument cannot be in an array
+    ┌─ main.clm:13:19
+ 13 │  module two = cell(wides);
+    │                    ^^^^^ its `Key` is `alignas(16) int`, of size 4 and alignment 16
+    = note: the body of the functor can have an array of `Key`
+error: `alignas(16) int` cannot be in an array or a slice
+    ┌─ main.clm:15:21
+ 15 │  type Row = struct { virtio::wide[3] all; };
+    │                      ^^^^^^^^^^^^^^^ has size 4 and alignment 16
+    = note: the second one would not be at a multiple of 16
+error: `alignas(16) int` cannot be in an array or a slice
+    ┌─ main.clm:17:13
+ 17 │  void slices(virtio::wide[] many) {}
+    │              ^^^^^^^^^^^^^^ has size 4 and alignment 16
+    = note: the second one would not be at a multiple of 16
+error: mismatched types
+    ┌─ main.clm:26:37
+ 26 │      struct virtio::ring ring = { 1, &plain };
+    │                                      ^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:27:18
+ 27 │      ring.first = any;
+    │                   ^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:29:11
+ 29 │      any = odd;
+    │            ^^^ expected `struct desc*`, found `alignas(1) struct desc*`
+    = note: what it points to has to be at a multiple of 8, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:30:11
+ 30 │      one = odd;
+    │            ^^^ expected `alignas(16) struct desc*`, found `alignas(1) struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any address
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:33:36
+ 33 │      struct virtio::desc** to_any = &one;
+    │                                     ^^^^ expected `struct desc**`, found `alignas(16) struct desc**`
+error: mismatched types
+    ┌─ main.clm:34:31
+ 34 │      virtio::desc_t** to_one = &any;
+    │                                ^^^^ expected `alignas(16) struct desc**`, found `struct desc**`
+error: mismatched types
+    ┌─ main.clm:35:30
+ 35 │      virtio::desc_t[] slice = several;
+    │                               ^^^^^^^ expected `alignas(16) struct desc[]`, found `struct desc[]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:37:25
+ 37 │      unsigned int* len = &odd.len;
+    │                          ^^^^^^^^ expected `unsigned int*`, found `alignas(1) unsigned int*`
+    = note: what it points to has to be at a multiple of 4, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:40:30
+ 40 │      virtio::desc_t*? maybe = any;
+    │                               ^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:42:13
+ 42 │      slice = pair;
+    │              ^^^^ expected `alignas(16) struct desc[]`, found `struct desc[2]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:43:13
+ 43 │      slice = pair[..];
+    │              ^^^^^^^^ expected `alignas(16) struct desc[]`, found `struct desc[]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:44:27
+ 44 │      virtio::desc_t from = pair;
+    │                            ^^^^ expected `struct desc`, found `struct desc[2]`
+error: mismatched types
+    ┌─ main.clm:46:11
+ 46 │      one = &copy;
+    │            ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:48:11
+ 48 │      one = p;
+    │            ^ expected `alignas(16) struct desc*`, found `void*`
+error: mismatched types
+    ┌─ main.clm:50:9
+ 50 │      c = any;
+    │          ^^^ expected `alignas(16) const struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:51:11
+ 51 │      one = c;
+    │            ^ expected `alignas(16) struct desc*`, found `alignas(16) const struct desc*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
+    ┌─ main.clm:54:26
+ 54 │      virtio::wide* next = &pw[1];
+    │                           ^^^^^^ expected `alignas(16) int*`, found `int*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 4
+    = help: declare what it points to as a `wide`
+error: `alignas(16) int` cannot be in an array or a slice
+    ┌─ main.clm:55:5
+ 55 │      virtio::wide[] s = { w };
+    │      ^^^^^^^^^^^^^^ has size 4 and alignment 16
+    = note: the second one would not be at a multiple of 16

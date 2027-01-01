@@ -25,6 +25,7 @@
   named
   resolve
   interface
+  qualifier
   layout
   size_errors
   typed))

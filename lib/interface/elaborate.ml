@@ -182,6 +182,18 @@ let length_not_positive span =
   Diagnostic.error span ~label:"expected at least one element"
     "array length is not greater than zero"
 
+let not_in_array slot ({ size; alignment } : Layout.t) span =
+  Diagnostic.error span
+    ~label:
+      (Format.asprintf "has size %a and alignment %d" Z.pp_print size alignment)
+    ~notes:
+      [
+        Note
+          (Format.asprintf "the second one would not be at a multiple of %d"
+             alignment);
+      ]
+    (Format.asprintf "`%a` cannot be in an array or a slice" Ty.pp_slot slot)
+
 let not_for_bits ty span =
   Diagnostic.error span ~label:"expected an integer type, `bool`, or an enum"
     (Format.asprintf "a bit-field cannot have type `%a`" Ty.pp ty)
@@ -670,6 +682,19 @@ let object_ t node (slot : Ty.slot) =
   | Array _ | Slice _ | Error ->
       not_function t node slot
 
+(* What an array or a slice has several of. Only a typedef of a C header gives a
+   place another alignment, and the struct in it is known from the start. *)
+let several t node (slot : Ty.slot) =
+  match slot.alignment with
+  | Own | Less _ -> slot
+  | More _ ->
+      let layout =
+        Layout.of_type t.store.structs slot.ty
+        |> Layout.with_alignment slot.alignment
+      in
+      if Layout.can_be_in_array layout then slot
+      else Ty.mutable_ (rejected t node (not_in_array slot layout))
+
 let complete t node (slot : Ty.slot) =
   match incomplete t slot.ty with
   | Some diagnostic -> Ty.mutable_ (rejected t node diagnostic)
@@ -750,7 +775,7 @@ let rec structure t node ~name = function
       Ty.mutable_ (Function (signature t node suffix result))
 
 and element t node written =
-  structure t node ~name:None written |> complete t node
+  structure t node ~name:None written |> complete t node |> several t node
 
 and signature t node suffix result : Ty.signature =
   let result_ty = structure t node ~name:None result |> not_function t node in
