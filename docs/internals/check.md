@@ -1607,9 +1607,9 @@ int main() {
 }
 ```
 
-`Constant.eval_with` evaluates `triangle(4)` as any expression, with a function `call` for the calls in it (`State.call`). For `triangle`, that function (`call_at_compile_time` in `check.ml`) does this:
+`Constant.eval_with` evaluates `triangle(4)` as any expression, with a function `call` for the calls in it (`State.call`). For `triangle`, that function (`Constexpr_functions.call`) does this:
 
-1. It checks the body of `triangle`, if that was not done yet (`check_constexpr`). A body is checked on demand, as the call can come before the function in the file. The body is checked as any other, and then for what a `constexpr` body must not do (`Constexpr_body`): call a function that is not `constexpr`, or name a variable of the module.
+1. It checks the body of `triangle`, if that was not done yet (`check` in `constexpr_functions.ml`). A body is checked on demand, as the call can come before the function in the file. The body is checked as any other, and then for what a `constexpr` body must not do (`Constexpr_body`): call a function that is not `constexpr`, or name a variable of the module.
 2. It lowers that one function to Core (`Lower.function_alone`), with the structs that it names.
 3. It turns the arguments, `4` as a `Typed.constant`, into values of the evaluator (`Evaluated.argument`).
 4. `Core_eval.call` runs the Core, which gives an `int` of 10 (see [core_eval.md](core_eval.md)).
@@ -2015,5 +2015,5 @@ For `Check`:
 3. `lib/check/expression.mli`: conversions, places and conditions.
 4. `lib/check/flow.mli`: what is known at each point, with drawings.
 5. `lib/check/deferred.mli`, `cases.mli`, `constant.mli` and `failures.mli`, each with a program.
-6. `call_at_compile_time` in `lib/check/check.ml`: a call of a `constexpr` function where a constant is needed, with `check_constexpr` and `runnable` before it. Then `lib/check/constexpr_body.mli` for what a body must not do, and `lib/check/evaluated.mli` for the values that go into the evaluator and come out.
+6. `lib/check/constexpr_functions.mli`: a call of a `constexpr` function where a constant is needed, with `check` and `runnable` in its `.ml` for the steps. Then `lib/check/constexpr_body.mli` for what a body must not do, and `lib/check/evaluated.mli` for the values that go into the evaluator and come out.
 7. `lib/check/errors.mli`: every message, with a program that gives it.

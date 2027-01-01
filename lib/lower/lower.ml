@@ -241,10 +241,15 @@ let core shared ~file { variables; functions; adts } : Core.t =
     functions;
   }
 
+let value_in ({ values; _ } : Interface.t) symbol =
+  Symbols.find_opt symbol values
+
 let run ~symbols ~interface ~file ~text
     ({ functions; variables; structs; _ } : Typed.t) =
   let lines = Source.Lines.of_text text in
-  let shared = State.create ~symbols ~interface ~structs ~file ~lines in
+  let shared =
+    State.create ~symbols ~value:(value_in interface) ~structs ~file ~lines
+  in
   core shared ~file { variables; functions; adts = adts_of_module structs }
 
 (* The file knows the structs of every module that has been read. The body has
@@ -254,7 +259,9 @@ let functors ~symbols ~interface ~file ~text
   let lines = Source.Lines.of_text text in
   let adts = adts_without is_of_module_type structs in
   let body ({ variables; functions; _ } : Typed.functor_) =
-    let shared = State.create ~symbols ~interface ~structs ~file ~lines in
+    let shared =
+      State.create ~symbols ~value:(value_in interface) ~structs ~file ~lines
+    in
     let body = core shared ~file { variables; functions; adts } in
     { body with adts = Aggregates.used_in_core body }
   in
@@ -268,8 +275,8 @@ type alone = {
   declared_const : Core.local list;
 }
 
-let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
-  let shared = State.create ~symbols ~interface ~structs ~file ~lines in
+let function_alone ~symbols ~value ~structs ~file ~lines (fn : Typed.fn) =
+  let shared = State.create ~symbols ~value ~structs ~file ~lines in
   let fn = function_ (start shared fn.span) fn in
   let find id =
     if is_of_module_type id then None

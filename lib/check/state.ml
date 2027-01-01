@@ -5,29 +5,11 @@ module Elaborate = Interface.Elaborate
 
 type local_type = Being_defined | Defined of Ty.slot
 
-module Aligned_types = Map.Make (struct
-  type t = Ty.t * Ty.alignment
-
-  let compare = Stdlib.compare
-end)
-
-(* A typedef without an alignment of its own is left out, which is nearly every
-   one. *)
-let aligned_typedefs (interface : Interface.t) =
-  let add symbol ({ ty; alignment; _ } : Ty.slot) found =
-    match alignment with
-    | Own -> found
-    | Less _ | More _ ->
-        Aligned_types.add (ty, alignment) (Symbol.name symbol) found
-  in
-  Symbols.fold add interface.types Aligned_types.empty
-
 type t = {
   target : Target.t;
   resolved : Resolve.t;
-  interface : Interface.t;
+  declarations : Interface.declarations;
   module_id : Symbol.Module_id.t;
-  real_value : Symbol.t -> Symbol.t;
   diagnostics : Diagnostics.t;
   mutable elaborate : Elaborate.t;
   mutable locals : Ty.slot Symbols.t;
@@ -39,7 +21,6 @@ type t = {
   flow : Flow.t;
   addressed : Symbol.Set.t;
   call : Constant.call;
-  aligned_typedefs : string Aligned_types.t Lazy.t;
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -49,13 +30,24 @@ let structs st = Elaborate.structs st.elaborate
 let enums st = Elaborate.enums st.elaborate
 let incomplete st ty = Elaborate.incomplete st.elaborate ty
 
-let aligned_typedef st ({ ty; alignment; _ } : Ty.slot) =
-  Aligned_types.find_opt (ty, alignment) (Lazy.force st.aligned_typedefs)
-
 let enumerators st ({ id; _ } : Ty.enum) =
   match Ty.Body_id.Map.find_opt id (Elaborate.enums st.elaborate) with
   | Some enumerators -> enumerators
   | None -> failwith "an enum with no body"
+
+let is_type st symbol =
+  Symbols.mem symbol st.local_types
+  || Option.is_some (st.declarations.type_ symbol)
+
+let top_level st module_ (token : Token.t option) =
+  match Option.bind token Token.name with
+  | None -> None
+  | Some name -> (
+      match Modules.find name module_ with
+      | Some (Known { symbol; _ }) ->
+          st.declarations.value symbol
+          |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
+      | Some (Unknown | Unusable _) | None -> None)
 
 let report_expr st e = report_at st (Ast.expr_span e)
 
@@ -70,8 +62,7 @@ let named st path =
   | None -> unknown
   | Some symbol -> (
       match
-        ( Symbols.find_opt symbol st.local_types,
-          Symbols.find_opt symbol st.interface.types )
+        (Symbols.find_opt symbol st.local_types, st.declarations.type_ symbol)
       with
       | Some (Defined ty), _ | None, Some ty -> ty
       | Some Being_defined, _ -> reported Interface.defined_as_itself
@@ -91,20 +82,20 @@ let declare_enumerator st (declared : Elaborate.declared) =
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
-let create target module_id ~resolved ~interface ~constant ~call ~addressed =
+let create target module_id ~resolved ~declarations ~structs ~enums ~constant
+    ~call ~addressed =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
       {
         target;
         resolved;
-        interface;
+        declarations;
         module_id;
-        real_value = Interface.real_value interface;
         diagnostics;
         elaborate =
-          Elaborate.create target module_id In_function ~diagnostics
-            ~structs:interface.structs ~enums:interface.enums
+          Elaborate.create target module_id In_function ~diagnostics ~structs
+            ~enums
             ~constant:(fun purpose e -> constant (Lazy.force st) purpose e)
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path)
@@ -119,7 +110,6 @@ let create target module_id ~resolved ~interface ~constant ~call ~addressed =
         flow = Flow.create ();
         addressed;
         call = (fun callee args ~at -> call (Lazy.force st) callee args ~at);
-        aligned_typedefs = lazy (aligned_typedefs interface);
       }
   in
   Lazy.force st

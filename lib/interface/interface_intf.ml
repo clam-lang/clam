@@ -300,6 +300,27 @@ module Types = struct
       enums
       v} *)
 
+  type declarations = {
+    value : Symbol.t -> value option;
+        (** a function, a variable or a constant, or [None] for anything else,
+            and for what was reported *)
+    type_ : Symbol.t -> Ty.slot option;
+        (** what a named type stands for, or [None] for what is not one *)
+    real_value : Symbol.t -> Symbol.t;
+        (** what a function or a variable stands for, as far as the files show.
+            After `module own : Counts = h;` it gives `h::counter` for
+            `own::counter`, and so it does for the `counter` of a module that a
+            functor makes from `h`. A name of a parameter stands for itself, and
+            so does one of a module that a `.clmi` only declares. *)
+    aligned_typedef : Ty.slot -> string option;
+        (** the name of a typedef of a C header for the type of a place with the
+            alignment of that place, as in {!Aligned_typedefs.find}, for a
+            message *)
+  }
+  (** What `Check` asks of the names that are not of a function. They are
+      functions, and not the maps of {!t}, so that what answers can find a thing
+      when it is asked for. *)
+
   type file = {
     own : t;  (** what the file declares, and nothing of other modules *)
     included : t;
@@ -374,15 +395,6 @@ module type S = sig
       called and not be used as a value, as no type of Clam has what is in it:
       `int (int) __attribute__((ms_abi))`. It is [None] for everything else. *)
 
-  val real_value : t -> Symbol.t -> Symbol.t
-  (** [real_value t] is a function that says what a function or a variable
-      stands for, as far as the files show that [t] is from. After `module own :
-      Counts = h;` it gives `h::counter` for `own::counter`, and so it does for
-      the `counter` of a module that a functor makes from `h`. A name of a
-      parameter stands for itself, and so does one of a module that a `.clmi`
-      only declares. The function has a table that it makes once, so keep it for
-      all the names of a file. *)
-
   val in_constant : value -> name_in_constant
   (** [in_constant value] is what a name of [value] is in a constant expression:
       [Has_value] for a constant, [Function_name] for a function, and
@@ -407,6 +419,10 @@ module type S = sig
       v}
 
       So `Check` and `Lower` treat a use of the macro as a call. *)
+
+  val declarations : t -> declarations
+  (** [declarations t] answers from what is in [t]. Its [real_value] has a table
+      that it makes once, so keep it for all the names of a file. *)
 
   val union : t -> t -> t
   (** [union a b] has what is in [a] and what is in [b]. They are of different

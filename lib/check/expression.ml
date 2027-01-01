@@ -121,7 +121,7 @@ let kind_of (st : State.t) symbol =
   match
     ( Symbols.find_opt symbol st.locals,
       Symbols.find_opt symbol st.constants,
-      Symbols.find_opt symbol st.interface.values )
+      st.declarations.value symbol )
   with
   | Some slot, _, _ | None, None, Some { kind = Variable slot; _ } ->
       Some (Local_or_global slot)
@@ -131,10 +131,7 @@ let kind_of (st : State.t) symbol =
       Some (Function_name signature)
   | None, None, Some { kind = Expression { slot; gives }; _ } ->
       Some (Expression_name { slot; gives })
-  | None, None, None
-    when Symbols.mem symbol st.local_types
-         || Symbols.mem symbol st.interface.types ->
-      Some Type_name
+  | None, None, None when is_type st symbol -> Some Type_name
   | None, None, None -> None
 
 (* Reports a use of something `static` of a C header that is in another C file
@@ -146,8 +143,8 @@ let report_other_copy (st : State.t) e symbol =
       (Interface.Static_of_header.Functors, Interface.Static_of_header.in_body)
     else (File st.module_id, Interface.Static_of_header.through_another_file)
   in
-  let real = st.real_value symbol in
-  Symbols.find_opt real st.interface.values
+  let real = st.declarations.real_value symbol in
+  st.declarations.value real
   |> Option.and_then Interface.static
   |> Option.and_then
        (Interface.Static_of_header.other_copy user ~path:[]
@@ -172,8 +169,7 @@ let named (st : State.t) e =
 let no_address_of (st : State.t) e =
   match
     Uses.named st.resolved e
-    |> Option.and_then (fun symbol ->
-        Symbols.find_opt symbol st.interface.values)
+    |> Option.and_then (fun symbol -> st.declarations.value symbol)
   with
   | Some
       {
@@ -613,7 +609,7 @@ let pointee (pointer : Typed.expr) =
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
   | Function_at { kind = Function symbol; _ } ->
-      Symbols.find_opt (st.real_value symbol) st.interface.values
+      st.declarations.value (st.declarations.real_value symbol)
       |> Option.and_then Interface.only_called
       |> Option.iter (fun type_in_c ->
           report_expr st e (fun span ->

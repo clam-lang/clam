@@ -3,87 +3,9 @@ module File_path = Path
 open Ast
 open State
 
-(* [Resolve] does not look up the types in a function's header. *)
-let type_named (st : State.t) module_ path : Interface.Elaborate.about_param =
-  match (Modules.lookup path module_).found with
-  | Ok (Some { symbol; _ }) ->
-      Symbols.find_opt symbol st.interface.types
-      |> Option.fold ~none:Interface.Elaborate.nothing_about_param
-           ~some:(fun (slot : Ty.slot) : Interface.Elaborate.about_param ->
-             { qualifiers = Ty.qualifiers slot; alignment = slot.alignment })
-  | Ok None | Error _ -> Interface.Elaborate.nothing_about_param
-
-let param (st : State.t) module_ p ty : Typed.param =
-  let { Interface.Elaborate.qualifiers; alignment } =
-    match Param.ty p with
-    | Some written when not (Ty.is_error ty) ->
-        Interface.Elaborate.about_param written ~named:(type_named st module_)
-    | Some _ | None -> Interface.Elaborate.nothing_about_param
-  in
-  let slot = Ty.qualify qualifiers (Ty.mutable_ ty) |> Ty.aligned alignment in
-  { symbol = bind st (Param.name p) slot; slot }
-
-(* The symbol and type [Interface] gave a function at the module's top level.
-   [None] when its declaration has been reported. *)
-let top_level (st : State.t) module_ (token : Token.t option) =
-  match Option.bind token Token.name with
-  | None -> None
-  | Some name -> (
-      match Modules.find name module_ with
-      | Some (Known { symbol; _ }) ->
-          Symbols.find_opt symbol st.interface.values
-          |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
-      | Some (Unknown | Unusable _) | None -> None)
-
-(* For a body whose end can be reached. *)
-let check_end st ~(result : Ty.t) body =
-  match result with
-  | Void | Error -> ()
-  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
-  | Array _ | Slice _ ->
-      report_at st (closing_brace body) (fun span ->
-          Errors.end_without_return span result)
-
-let body (st : State.t) ~result block =
-  Flow.start st.flow;
-  let body = Statement.body st ~result block in
-  if Flow.is_reachable st.flow then check_end st ~result block;
-  body
-
-(* What a body takes and returns must have a size. *)
-let sized st node ty =
-  match State.incomplete st ty with
-  | Some diagnostic ->
-      report_at st (Option.bind node span) diagnostic;
-      Ty.Error
-  | None -> ty
-
-let function_ st module_ decl : Typed.fn option =
-  let name = Fn_decl.name decl in
-  match (Fn_decl.body decl, name, top_level st module_ name) with
-  | ( Some block,
-      Some { span; _ },
-      Some (symbol, Function { signature = { params; result; _ }; _ }) )
-    when List.compare_length_with (Fn_decl.params decl) (Iarray.length params)
-         = 0 ->
-      let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
-      let params =
-        List.map2 sized_param (Fn_decl.params decl) (Iarray.to_list params)
-      in
-      let result = sized st (Fn_decl.result decl) result in
-      let { Source.Span.stop; _ } = node_span block in
-      let closing_brace = Source.Span.make (Source.Offset.add stop (-1)) stop in
-      Some
-        {
-          symbol;
-          params;
-          result;
-          body = body st ~result block;
-          span;
-          closing_brace;
-        }
-  | _ -> None
+type calls = Constexpr_functions.calls =
+  | Run of { steps : int; depth : int; file : File_path.t; text : string }
+  | Skip
 
 let constant st span value =
   match Constant.required ~call:st.call value with
@@ -94,7 +16,7 @@ let constant st span value =
 
 let variable st module_ v : Typed.variable option =
   let name = Variable.name v in
-  match (name, top_level st module_ name, Variable.initializer_ v) with
+  match (name, State.top_level st module_ name, Variable.initializer_ v) with
   | _, Some (_, Variable _), None ->
       report_at st (span v) Errors.no_initializer;
       None
@@ -193,16 +115,13 @@ let name_in_function (st : State.t) symbol : Interface.name_in_constant =
   match
     ( Symbols.find_opt symbol st.constants,
       Symbols.find_opt symbol st.being_read,
-      Symbols.find_opt symbol st.interface.values )
+      st.declarations.value symbol )
   with
   | Some constant, _, _ -> Has_value constant
   | None, Some value, _ -> Interface.enumerator_being_read value
   | None, None, _ when Symbols.mem symbol st.locals -> Not_constant
   | None, None, Some value -> Interface.in_constant value
-  | None, None, None
-    when Symbols.mem symbol st.local_types
-         || Symbols.mem symbol st.interface.types ->
-      Type_name
+  | None, None, None when is_type st symbol -> Type_name
   | None, None, None -> Reported
 
 (* A constant that is checked alone names no function, as [checked_alone] has
@@ -282,7 +201,8 @@ let rec checked_alone :
     let values = List.filter_map value names |> Symbols.of_list in
     let st =
       create target module_id ~resolved
-        ~interface:{ Interface.empty with values }
+        ~declarations:(Interface.declarations { Interface.empty with values })
+        ~structs:Ty.Body_id.Map.empty ~enums:Ty.Body_id.Map.empty
         ~constant:(constant_in_function target)
         ~call:(fun _ -> calls_nothing)
         ~addressed:Symbol.Set.empty
@@ -335,210 +255,10 @@ let eval_const target scope ~named ~declared e : Interface.evaluated_constant =
   in
   { found; diagnostics }
 
-(* {1 Calls at compile time} *)
-
-type calls =
-  | Run of { steps : int; depth : int; file : File_path.t; text : string }
-  | Skip
-
-(* How far a `constexpr` function of the module has got. It is checked once,
-   where it is written or where a constant calls it first, whichever comes
-   first, and lowered once, when a constant calls it. *)
-type progress =
-  | Being_checked
-  | Checked of { fn : Typed.fn option; run : runnable }
-
-and runnable =
-  | Has_errors
-  | Not_lowered of Typed.fn
-  | Lowered of Core_eval.function_
-
-type definition = { names : Modules.t; owner : Symbol.Owner.t; decl : fn_decl }
-
-type compile_time = {
-  calls : calls;
-  module_id : Symbol.Module_id.t;
-  lines : Source.Lines.t Lazy.t;
-  symbols : Symbol.Supply.t;
-      (** for [Lower], which makes none for a function *)
-  definitions : definition Symbols.t;  (** of the `constexpr` functions *)
-  mutable progress : progress Symbols.t;
-}
-
-let defined_symbol names decl =
-  match Option.bind (Fn_decl.name decl) Token.name with
-  | None -> None
-  | Some name -> (
-      match Modules.find name names with
-      | Some (Known { symbol; _ }) -> Some symbol
-      | Some (Unknown | Unusable _) | None -> None)
-
-(* The `constexpr` functions that [bodies] define. *)
-let constexpr_definitions bodies =
-  bodies
-  |> List.concat_map (fun ({ names; owner; decls } : Modules.body) ->
-      decls
-      |> List.filter_map (function
-        | Decl_fn decl
-          when Fn_decl.is_constexpr decl && Option.is_some (Fn_decl.body decl)
-          ->
-            defined_symbol names decl
-            |> Option.map (fun symbol -> (symbol, { names; owner; decl }))
-        | Decl_fn _ | Decl_type _ | Decl_var _ | Decl_static_assert _
-        | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
-        | Decl_using _ | Decl_error _ ->
-            None))
-  |> Symbols.of_list
-
-let set_progress ctx symbol progress =
-  ctx.progress <- Symbols.add symbol progress ctx.progress
-
-(* A `constexpr` function is checked aside from what is being checked, which
-   can be another function, as for `case twice(2):` in it. One with an error
-   cannot be lowered, nor one with a part that was reported before, as a syntax
-   error, which is not in what its check reports. *)
-let check_constexpr ctx (st : State.t) symbol { names; owner; decl } =
-  match Symbols.find_opt symbol ctx.progress with
-  | Some (Checked { fn; _ }) -> fn
-  | Some Being_checked -> failwith "a function checked within its own check"
-  | None ->
-      set_progress ctx symbol Being_checked;
-      let fn, diagnostics =
-        Diagnostics.collecting st.diagnostics @@ fun () ->
-        owned_by st owner @@ fun () ->
-        Flow.aside st.flow @@ fun () -> function_ st names decl
-      in
-      let body = Option.map (Constexpr_body.check st.interface.values) fn in
-      let diagnostics =
-        diagnostics
-        @ Option.fold ~none:[]
-            ~some:(fun ({ errors; _ } : Constexpr_body.t) -> errors)
-            body
-      in
-      report_all st diagnostics;
-      let run =
-        match (fn, body) with
-        | Some fn, Some { body = Complete; _ }
-          when not (List.exists Diagnostic.is_error diagnostics) ->
-            Not_lowered fn
-        | Some _, Some { body = Complete | Has_reported_part; _ }
-        | Some _, None
-        | None, _ ->
-            Has_errors
-      in
-      set_progress ctx symbol (Checked { fn; run });
-      fn
-
-let lowered ctx (st : State.t) ~file fn : Core_eval.function_ =
-  let { Lower.fn; bodies = adts; declared_const } =
-    Lower.function_alone ~symbols:ctx.symbols ~interface:st.interface
-      ~structs:(structs st) ~file ~lines:(Lazy.force ctx.lines) fn
-  in
-  { fn; adts; declared_const }
-
-(* The function [symbol] of the module, ready to run for the call at [call]. *)
-let rec runnable ctx st ~file symbol ~call =
-  let failed failure = Error (Constant.Call_failed { call; failure }) in
-  match
-    ( Symbols.find_opt symbol ctx.progress,
-      Symbols.find_opt symbol ctx.definitions )
-  with
-  | _ when not (Symbol.Module_id.equal (Symbol.module_id symbol) ctx.module_id)
-    ->
-      failed Of_another_module
-  | Some Being_checked, _ -> failed (Being_checked symbol)
-  | Some (Checked { run = Has_errors; _ }), _ -> Error Constant.Already_reported
-  | Some (Checked { run = Lowered f; _ }), _ -> Ok f
-  | Some (Checked { fn; run = Not_lowered typed }), _ ->
-      let f = lowered ctx st ~file typed in
-      set_progress ctx symbol (Checked { fn; run = Lowered f });
-      Ok f
-  | None, Some definition ->
-      ignore (check_constexpr ctx st symbol definition);
-      runnable ctx st ~file symbol ~call
-  | None, None -> Error Already_reported
-
-let name_of_global : Core.global -> string = function
-  | Native symbol -> Symbol.name symbol
-  | C_symbol name
-  | Header_function name
-  | Header_variable { name; _ }
-  | Header_macro name ->
-      name
-
-(* What a call in a body that runs at compile time calls. A call through a
-   pointer can lead to a function that is not `constexpr`. *)
-let callee ctx (st : State.t) ~file ~call (global : Core.global) =
-  let not_constexpr =
-    Error
-      (Constant.Call_failed
-         { call; failure = Not_constexpr (name_of_global global) })
-  in
-  match global with
-  | Native symbol -> (
-      match Symbols.find_opt symbol st.interface.values with
-      | Some { kind = Function { constexpr = Constexpr; _ }; _ } ->
-          runnable ctx st ~file symbol ~call
-      | Some
-          {
-            kind =
-              ( Function { constexpr = Not_constexpr; _ }
-              | Variable _ | Constant _ | Expression _ );
-            _;
-          }
-      | None ->
-          not_constexpr)
-  | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
-      not_constexpr
-
-let arguments st args =
-  List.fold_right
-    (fun ((ty : Ty.t), value) rest ->
-      Result.bind rest (fun rest ->
-          Evaluated.argument (structs st) ty value
-          |> Result.map (fun value -> value :: rest)))
-    args (Ok [])
-
-let run_call ctx st ~steps ~depth ~file symbol args ~(at : Typed.expr) =
-  let failed failure =
-    Error (Constant.Call_failed { call = at.span; failure })
-  in
-  match (arguments st args, runnable ctx st ~file symbol ~call:at.span) with
-  | Error failure, _ -> failed failure
-  | _, Error error -> Error error
-  | Ok args, Ok f -> (
-      let find = callee ctx st ~file ~call:at.span in
-      match Core_eval.call ~steps ~depth ~find f args with
-      | Ok value -> (
-          match Evaluated.result (structs st) at.ty value with
-          | Ok value -> Ok value
-          | Error failure -> failed failure)
-      | Error (Failed { problem; at = where }) ->
-          failed (Stopped_at { problem; at = where })
-      | Error Too_many_steps -> failed (Too_many_steps steps)
-      | Error Too_deep -> failed (Too_deep depth)
-      | Error (Stack_full { nested }) -> failed (Stack_full nested)
-      | Error (Stopped error) -> Error error)
-
-(* A call of [symbol] where a constant is needed, as [Constant.call]. *)
-let call_at_compile_time ctx (st : State.t) symbol args ~(at : Typed.expr) =
-  match Symbols.find_opt symbol st.interface.values with
-  | Some { kind = Function { constexpr = Not_constexpr; _ }; _ } ->
-      Error
-        (Constant.Call_failed
-           { call = at.span; failure = Not_constexpr (Symbol.name symbol) })
-  | Some { kind = Function { constexpr = Constexpr; _ }; _ } -> (
-      match ctx.calls with
-      | Skip -> Error Already_reported
-      | Run { steps; depth; file; _ } ->
-          run_call ctx st ~steps ~depth ~file symbol args ~at)
-  | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
-      Error Not_constant
-
 (* {1 Definitions} *)
 
 (* The variables and the functions that [body] declares. *)
-let definitions_in ctx st ({ names; owner; decls } : Modules.body) =
+let definitions_in constexpr st ({ names; owner; decls } : Modules.body) =
   owned_by st owner @@ fun () ->
   let variables =
     decls
@@ -546,18 +266,11 @@ let definitions_in ctx st ({ names; owner; decls } : Modules.body) =
       | Decl_var decl -> variables st names decl
       | _ -> [])
   in
-  let function_of decl =
-    match
-      Option.bind (defined_symbol names decl) (fun symbol ->
-          Symbols.find_opt symbol ctx.definitions
-          |> Option.map (fun definition -> (symbol, definition)))
-    with
-    | Some (symbol, definition) -> check_constexpr ctx st symbol definition
-    | None -> function_ st names decl
-  in
   let functions =
     decls
-    |> List.filter_map (function Decl_fn decl -> function_of decl | _ -> None)
+    |> List.filter_map (function
+      | Decl_fn decl -> Constexpr_functions.function_ constexpr st names decl
+      | _ -> None)
   in
   functions
   |> List.concat_map Failures.in_function
@@ -565,50 +278,37 @@ let definitions_in ctx st ({ names; owner; decls } : Modules.body) =
       report st (Errors.always_fails at undefined));
   (variables, functions)
 
-let definitions ctx st bodies =
+let definitions constexpr st bodies =
   let variables, functions =
-    List.map (definitions_in ctx st) bodies |> List.split
+    List.map (definitions_in constexpr st) bodies |> List.split
   in
   (List.concat variables, List.concat functions)
 
 (* The body of a functor is checked where it is written, as a file of its own. *)
-let functors ctx st module_ decls =
+let functors constexpr st module_ decls =
   Modules.written_functors decls module_
   |> List.filter_map (fun ({ functor_id; _ } as functor_ : Modules.functor_) ->
       match Modules.bodies_of_functor functor_ module_ with
       | [] -> None
       | bodies ->
-          let variables, functions = definitions ctx st bodies in
+          let variables, functions = definitions constexpr st bodies in
           Some ({ functor_id; functions; variables } : Typed.functor_))
 
 (* [definitions] is for what is outside of the functors. *)
 let check_with ~definitions target module_ ~resolved ~interface ~calls file =
   let decls = File.decls file in
   let bodies = Modules.bodies_of_file decls module_ in
-  let ctx =
-    {
-      calls;
-      module_id = Modules.id module_;
-      lines =
-        lazy
-          (match calls with
-          | Run { text; _ } -> Source.Lines.of_text text
-          | Skip -> failwith "the lines of a module whose calls do not run");
-      symbols =
-        Symbol.Supply.create (Modules.id module_)
-          ~next_index:(Resolve.next_index resolved);
-      definitions = constexpr_definitions bodies;
-      progress = Symbols.empty;
-    }
-  in
+  let constexpr = Constexpr_functions.create calls module_ ~resolved bodies in
   let st =
-    create target (Modules.id module_) ~resolved ~interface
+    create target (Modules.id module_) ~resolved
+      ~declarations:(Interface.declarations interface)
+      ~structs:interface.structs ~enums:interface.enums
       ~constant:(constant_in_function target)
-      ~call:(call_at_compile_time ctx)
+      ~call:(Constexpr_functions.call constexpr)
       ~addressed:(Uses.addressed resolved (syntax file))
   in
-  let variables, functions = definitions ctx st bodies in
-  let functors = functors ctx st module_ decls in
+  let variables, functions = definitions constexpr st bodies in
+  let functors = functors constexpr st module_ decls in
   let { structs; diagnostics; locals; names } = finish st in
   let typed : Typed.t =
     {

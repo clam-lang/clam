@@ -4,8 +4,8 @@
     {v
     fixed for the module            grows as functions are checked
     ------------------------------  --------------------------------------
-    target, resolved, interface     locals, local_types, constants
-    module_id, real_value,          diagnostics, next_label, flow, and the
+    target, resolved, module_id     locals, local_types, constants
+    declarations                    diagnostics, next_label, flow, and the
                                     bodies that [elaborate] has met
     v}
 
@@ -20,15 +20,12 @@ module Symbols = Symbol.Map
     definition is read, so that `type T = T*;` is found and reported. *)
 type local_type = Being_defined | Defined of Ty.slot
 
-module Aligned_types : Map.S with type key = Ty.t * Ty.alignment
-
 type t = {
   target : Target.t;
   resolved : Resolve.t;  (** the symbol of each name *)
-  interface : Interface.t;
-      (** the types of the module's own names and of those it includes *)
+  declarations : Interface.declarations;
+      (** what the module's own names are, and those of what it includes *)
   module_id : Symbol.Module_id.t;  (** the file that is checked *)
-  real_value : Symbol.t -> Symbol.t;  (** {!Interface.real_value} *)
   diagnostics : Diagnostics.t;
   mutable elaborate : Interface.Elaborate.t;
       (** turns the types that are written in functions into a [Ty.t]. Only
@@ -54,32 +51,27 @@ type t = {
           change where no assignment to them is written *)
   call : Constant.call;
       (** runs a call of a `constexpr` function where a constant is needed *)
-  aligned_typedefs : string Aligned_types.t Lazy.t;
-      (** the typedefs of C headers that give a type another alignment, for
-          {!aligned_typedef} *)
 }
 
 val create :
   Target.t ->
   Symbol.Module_id.t ->
   resolved:Resolve.t ->
-  interface:Interface.t ->
+  declarations:Interface.declarations ->
+  structs:Ty.structs ->
+  enums:Ty.enums ->
   constant:(t -> Interface.Elaborate.constant) ->
   call:(t -> Constant.call) ->
   addressed:Symbol.Set.t ->
   t
-(** [create target module_id ~resolved ~interface ~constant ~call ~addressed] is
-    the state before any function of [module_id] is checked. [constant st]
-    evaluates the length of an array and the value of an enumerator in a
-    function, with the names that [st] knows, as for
+(** [create target module_id ~resolved ~declarations ~structs ~enums ~constant
+     ~call ~addressed] is the state before any function of [module_id] is
+    checked. [structs] and [enums] are the bodies of the types in
+    [declarations]. [constant st] evaluates the length of an array and the value
+    of an enumerator in a function, with the names that [st] knows, as for
     [Interface.Elaborate.create]. [call st] runs a call of a `constexpr`
     function where a constant is needed, which can check that function with [st]
     first. *)
-
-val aligned_typedef : t -> Ty.slot -> string option
-(** [aligned_typedef st slot] is the name of a typedef of a C header for the
-    type of [slot] with the alignment of [slot], such as `desc_t`, for a
-    message. *)
 
 val is_in_functor : t -> bool
 (** [is_in_functor st] is whether the body of a functor is being checked, as
@@ -104,6 +96,18 @@ val owned_by : t -> Symbol.Owner.t -> (unit -> 'a) -> 'a
 
 val new_label : t -> Typed.label
 (** [new_label st] is a label for a loop or a `switch` that no other has. *)
+
+(** {1 Names at the top level} *)
+
+val top_level :
+  t -> Modules.t -> Token.t option -> (Symbol.t * Interface.kind) option
+(** [top_level st module_ token] is the symbol and the type that `Interface`
+    gave the function or the variable that [token] declares at the top level of
+    [module_]. It is [None] when its declaration has been reported. *)
+
+val is_type : t -> Symbol.t -> bool
+(** [is_type st symbol] is whether [symbol] is a type, of a function or of the
+    top level. *)
 
 (** {1 Types} *)
 

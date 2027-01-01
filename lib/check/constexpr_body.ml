@@ -87,12 +87,10 @@ let rec stmt ({ kind; span } : stmt) =
 
 and stmts body = List.concat_map stmt body
 
-(* A local is not among [values], which has only the names outside of
-   functions. *)
-let error values { at; use } =
+(* [value] does not know a local, only the names outside of functions. *)
+let error ~value { at; use } =
   let kind symbol =
-    Symbol.Map.find_opt symbol values
-    |> Option.map (fun (value : Interface.value) -> value.kind)
+    value symbol |> Option.map (fun (value : Interface.value) -> value.kind)
   in
   match use with
   | Called symbol -> (
@@ -125,10 +123,10 @@ let compare_found a b =
 let is_reported { use; _ } =
   match use with Reported -> true | Called _ | Named _ -> false
 
-let check values ({ body; _ } : fn) =
+let check ~value ({ body; _ } : fn) =
   let found = stmts body |> List.sort_uniq compare_found in
   {
-    errors = List.filter_map (error values) found;
+    errors = List.filter_map (error ~value) found;
     body =
       (if List.exists is_reported found then Has_reported_part else Complete);
   }

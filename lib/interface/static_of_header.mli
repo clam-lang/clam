@@ -47,10 +47,10 @@
     and is accepted. So is a `static inline` function.
 
     [Interface] finds the arguments and what a `.clm` defines, and [Check] the
-    names in functions and initializers. Both ask {!Interface.real_value} first,
-    as `own::counter` is one of a header after `module own : Counts = h;`. No
-    later phase has to look: what a `.clmi` keeps to itself is checked in its
-    `.clm`. *)
+    names in functions and initializers. Both ask [real_value] of
+    {!Interface.declarations} first, as `own::counter` is one of a header after
+    `module own : Counts = h;`. No later phase has to look: what a `.clmi` keeps
+    to itself is checked in its `.clm`. *)
 
 (** Whose code uses a name. *)
 type user =
