@@ -1233,7 +1233,7 @@ module a = use(impl);
 
 1. `impl` is compared with `Boxes`. For `c::boxed` this makes the application `impl::boxed(elem)`, as for a `module c : sigs::Boxes = impl;`. The application keeps it (`given_functors`), and `Mono` needs it.
 2. The body is copied. At `ints`, which `c::boxed` has made, `impl::boxed` is applied to `int_key` instead of copying (`apply_again`). So `a::ints::Box` is the `Box` of `impl::boxed(int_key)`.
-3. The result of that has `calls` too. `a::ints` shows only what the `ints` of the body has (`showing_only`), and keeps the rest in `whole`: a type that it shows can use one that it hides, and a second application around this one needs all of it.
+3. The result of that has `calls` too. `a::ints` shows only what the `ints` of the body has (`showing_only`), and keeps the rest in `whole`: a type that it shows can use one that it hides, and a second application around this one needs all of it. A module type in it can have an alias of `ints` or of a module in there, and then shows no more of that either (`module_type_only_shown`).
 4. `a::again` is a functor of its own (`shown_functors`), with the parameter and the names of `c::boxed`. It is defined as `impl::boxed(elem)`, so what it makes has the types of `impl::boxed`.
 
 - If the argument is itself a parameter, as `use(d)` in the body of `outer(d : sigs::Boxes)`, step 2 applies `d::boxed`. The application of `outer` then does all of this again, with the module that is given for `d`.

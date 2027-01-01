@@ -1,0 +1,53 @@
+module type Ord { type Key; }
+
+module type Inner { int f(); }
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module inner : Inner;
+
+        module type Same {
+            module x = inner;
+
+            module more(e : Ord) : { module y = inner; };
+        }
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module inner {
+            int f() { return 3; }
+
+            int hidden() { return 4; }
+        }
+
+        module type Same {
+            module x = inner;
+
+            module more(e : Ord) : { module y = inner; };
+        }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+
+module take(p : u::made::Same) {
+    module made = p::more(ints);
+
+    int f() { return p::x::f() + made::y::f(); }
+
+    int g() { return p::x::hidden(); }
+
+    int h() { return made::y::hidden(); }
+}
+
+int main() { return 0; }

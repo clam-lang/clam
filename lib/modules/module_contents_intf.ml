@@ -1356,6 +1356,16 @@ module type S = sig
       their symbols, and two typedefs or tags of C headers by the types that
       they stand for (see {!sameness}). *)
 
+  (** Which module or module type a value is, as {!same_declaration} compares
+      them, for a map. *)
+  module Module_key : sig
+    type module_ := t
+    type t
+
+    val of_module : module_ -> t
+    val compare : t -> t -> int
+  end
+
   val same_declaration : t -> t -> bool
   (** [same_declaration a b] is whether [a] and [b] are of one file, one pair of
       braces or one instance. They are compared by that, and never as values: a

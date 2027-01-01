@@ -368,31 +368,44 @@ let module_of_functor ({ around; _ } : applicable) =
 let is_shown_in_part made m =
   Option.is_some m.whole || Option.is_some (functor_given_for made m)
 
-(* [m] with the names of [shown] only. A module in it that hides nothing stays the
-   one that it is. [functor_] says what a functor of [shown] is, where [found] is
-   the one of that name in [m]. *)
-let rec showing_only made ~functor_ ~owner shown m =
+(* What is left of [m] with the names of [shown] only, which is [m] itself if that
+   hides nothing. [module_], [functor_] and [module_type] do the same for what has
+   one name in both, and give the next [state]. *)
+let only_shown state ~module_ ~functor_ ~module_type shown m =
   let only names all = Names.filter (fun name _ -> Names.mem name names) all in
   let has_more all names =
     Names.exists (fun name _ -> not (Names.mem name names)) all
   in
-  let show name entry (modules, made, is_same) =
+  let show_module name entry (modules, state, is_same) =
     match (entry, Names.find_opt name m.modules) with
-    | _, None -> (modules, made, is_same)
+    | _, None -> (modules, state, is_same)
     | Known (Plain shown), Some (Known (Plain inner)) ->
-        let owner = Symbol.Owner.inside owner name in
-        let result, made = showing_only made ~functor_ ~owner shown inner in
+        let result, state = module_ state name shown inner in
         ( Names.add name (Known (Plain result)) modules,
-          made,
+          state,
           is_same && result == inner )
     | Known (Functor shown), Some (Known (Functor found)) ->
-        let result, made = functor_ made ~owner shown ~found in
-        (Names.add name (Known (Functor result)) modules, made, false)
+        let result, state = functor_ state shown ~found in
+        (Names.add name (Known (Functor result)) modules, state, false)
     | (Known _ | Unknown | Unusable _), Some entry ->
-        (Names.add name entry modules, made, is_same)
+        (Names.add name entry modules, state, is_same)
   in
-  let modules, made, is_same =
-    Names.fold show shown.modules (Names.empty, made, true)
+  let show_module_type name entry (module_types, state, is_same) =
+    match (entry, Names.find_opt name m.module_types) with
+    | _, None -> (module_types, state, is_same)
+    | Known shown, Some (Known found) ->
+        let result, state = module_type state shown found in
+        ( Names.add name (Known result) module_types,
+          state,
+          is_same && result == found )
+    | (Known _ | Unknown | Unusable _), Some entry ->
+        (Names.add name entry module_types, state, is_same)
+  in
+  let modules, state, is_same =
+    Names.fold show_module shown.modules (Names.empty, state, true)
+  in
+  let module_types, state, is_same =
+    Names.fold show_module_type shown.module_types (Names.empty, state, is_same)
   in
   if
     is_same
@@ -400,19 +413,108 @@ let rec showing_only made ~functor_ ~owner shown m =
          (has_more m.entities shown.entities
          || has_more m.modules shown.modules
          || has_more m.module_types shown.module_types)
-  then (m, made)
+  then (m, state)
   else
     ( {
         m with
         entities = only shown.entities m.entities;
         modules;
-        module_types = only shown.module_types m.module_types;
+        module_types;
         undefined_modules =
           String.Set.filter
             (fun name -> Names.mem name shown.modules)
             m.undefined_modules;
       },
-      made )
+      state )
+
+(* Two modules of which the first says what is shown of the second. *)
+module Shown_pairs = Map.Make (struct
+  type t = Module_key.t * Module_key.t
+
+  let compare (a, b) (c, d) =
+    match Module_key.compare a c with
+    | 0 -> Module_key.compare b d
+    | order -> order
+end)
+
+(* The module type [m] with no more of each module that it names than [shown] has.
+   A module type has all the names of the one in [shown], but can have an alias of
+   a module that hides something:
+
+     module inner { int f() { return 1; }  int hidden() { return 2; } }
+     module type Same { module x = inner; }
+
+   If [shown] only has the `f` of `inner`, a `Same` only has `x::f`.
+
+   An alias has the names of the module that it stands for, and an instance of a
+   module type copies that module, so both are gone through if that hides
+   something. Many aliases can lead to one module, so [done_] has what each pair
+   gave. *)
+let rec module_type_only_shown done_ shown m =
+  let pair = (Module_key.of_module shown, Module_key.of_module m) in
+  match Shown_pairs.find_opt pair done_ with
+  | Some result -> (result, done_)
+  | None when same_declaration shown m -> (shown, done_)
+  | None ->
+      let result, done_ =
+        match (shown.alias_of, m.alias_of) with
+        | Some { module_ = target; _ }, Some ({ module_; _ } as alias) ->
+            let target, done_ = module_type_only_shown done_ target module_ in
+            if target == module_ then (m, done_)
+            else
+              let result, done_ = names_only_shown done_ shown m in
+              ( { result with alias_of = Some { alias with module_ = target } },
+                done_ )
+        | None, _ | _, None -> names_only_shown done_ shown m
+      in
+      (result, Shown_pairs.add pair result done_)
+
+and names_only_shown done_ shown m =
+  only_shown done_
+    ~module_:(fun done_ _ shown inner ->
+      module_type_only_shown done_ shown inner)
+    ~functor_:functor_only_shown ~module_type:module_type_only_shown shown m
+
+(* A functor that a module type declares stays the one that it is. *)
+and functor_only_shown done_ (shown : applicable) ~(found : applicable) =
+  let taken index done_ found =
+    match (Iarray.get shown.takes index, found) with
+    | Module_of shown, Module_of found ->
+        let base, done_ = module_type_only_shown done_ shown.base found.base in
+        let result, done_ =
+          module_type_only_shown done_ shown.result found.result
+        in
+        (done_, Module_of { base; result })
+    | (Module_of _ | Reported), _ -> (done_, found)
+  in
+  let done_, takes =
+    Iarray.to_list found.takes
+    |> List.mapi (fun index found -> (index, found))
+    |> List.fold_left_map
+         (fun done_ (index, found) -> taken index done_ found)
+         done_
+  in
+  let makes, done_ = module_type_only_shown done_ shown.makes found.makes in
+  ({ found with takes = Iarray.of_list takes; makes }, done_)
+
+(* [m] with the names of [shown] only. A module in it that hides nothing stays the
+   one that it is. [functor_] says what a functor of [shown] is, where [found] is
+   the one of that name in [m]. *)
+let showing_only made ~functor_ ~owner shown m =
+  let rec from ~owner state shown m =
+    only_shown state
+      ~module_:(fun state name shown inner ->
+        from ~owner:(Symbol.Owner.inside owner name) state shown inner)
+      ~functor_:(fun (made, done_) shown ~found ->
+        let result, made = functor_ made ~owner shown ~found in
+        (result, (made, done_)))
+      ~module_type:(fun (made, done_) shown found ->
+        let result, done_ = module_type_only_shown done_ shown found in
+        (result, (made, done_)))
+      shown m
+  in
+  let result, (made, _) = from ~owner (made, Shown_pairs.empty) shown m in
+  (result, made)
 
 let shown_in_part made ~functor_ ~owner ~shown m =
   let result, made = showing_only made ~functor_ ~owner shown m in

@@ -1,0 +1,103 @@
+module c = #include "<stdio.h>";
+
+module type Ord { type Key; }
+
+module type Wide {
+    type Key;
+
+    int extra();
+}
+
+module type Inner {
+    int f();
+
+    module build(e : Wide) : { int g(); };
+}
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module inner : Inner;
+
+        module type Same {
+            module x = inner;
+
+            module more(e : Ord) : { module y = inner; };
+        }
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module inner {
+            int f() { return 3; }
+
+            int hidden() { return 4; }
+
+            // takes less than `Wide` and makes more than `g`
+            module build(e : Ord) {
+                int g() { return 5; }
+
+                int hidden() { return 6; }
+
+                module deep {
+                    int hidden() { return 7; }
+                }
+            }
+
+            module secret(e : Ord) {
+                int g() { return 8; }
+            }
+        }
+
+        module type Same {
+            module x = inner;
+
+            module more(e : Ord) : { module y = inner; };
+        }
+    }
+}
+
+module ints {
+    type Key = int;
+
+    int extra() { return 1; }
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+
+module given {
+    module x = u::made::inner;
+
+    module more(e : Ord) {
+        module y = u::made::inner;
+    }
+}
+
+module outside : u::made::Same = given;
+
+module built = outside::x::build(ints);
+
+module more = outside::more(ints);
+
+module built_again = more::y::build(ints);
+
+module take(p : u::made::Same) {
+    module built = p::x::build(ints);
+
+    module made = p::more(ints);
+
+    module built_again = made::y::build(ints);
+
+    int sum() { return p::x::f() + built::g() + built_again::g(); }
+}
+
+module t = take(given);
+
+int main() {
+    c::printf(c"%d %d %d\n", built::g(), built_again::g(), t::sum());
+    return 0;
+}
