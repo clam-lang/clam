@@ -88,8 +88,8 @@ and store = {
 and bodies = {
   structs : Ty.structs ref;
   mutable enums : Ty.enums;
-  progress : (waiting, read) Body_progress.t;
-  mutable wrong : Body_id.Set.t;
+  progress : (waiting, members_read) Body_progress.t;
+  mutable with_reported_part : Body_id.Set.t;
       (** those with a member that was reported, or that are too large *)
   layout_of : Ty.t -> Layout.t;  (** of a type whose bodies are known *)
   mutable arrays_left : array list;
@@ -119,7 +119,7 @@ and instance = {
 
 and real = cyclic:(Symbol.t -> Ty.slot) -> Ty.substitution
 
-and read = { declared : declared_member list; origin : body_origin }
+and members_read = { declared : declared_member list; origin : body_origin }
 (** What is known of a body once its members are read. *)
 
 and body_origin =
@@ -133,7 +133,7 @@ let bodies ~structs ~enums =
     structs;
     enums;
     progress = Body_progress.create ();
-    wrong = Body_id.Set.empty;
+    with_reported_part = Body_id.Set.empty;
     layout_of = Layout.of_type (fun id -> Body_id.Map.find id !structs);
     arrays_left = [];
   }
@@ -1303,7 +1303,7 @@ let needs_of members =
     (fun ({ slot; _ } : Ty.member) -> Ty.bodies_needed_first slot.ty)
     members
 
-let read_declared declared origin : read Body_progress.members =
+let read_declared declared origin : members_read Body_progress.members =
   {
     found = { declared; origin };
     needs = needs_of (List.map (fun { member; _ } -> member) declared);
@@ -1497,36 +1497,39 @@ let check_body_size ({ layout_of; _ } as bodies) id { declared; origin } =
       | Instance_of { sizes = This_file | Another_file; _ } ) ) ->
       ()
 
-let rec is_wrong bodies (ty : Ty.t) =
+let rec has_reported_part bodies (ty : Ty.t) =
   match ty with
-  | Struct id | Union id | Enum_union id -> Body_id.Set.mem id bodies.wrong
+  | Struct id | Union id | Enum_union id ->
+      Body_id.Set.mem id bodies.with_reported_part
   | Array { element; _ } ->
-      is_wrong bodies element || Layout.is_too_large (bodies.layout_of ty)
-  | Optional ty -> is_wrong bodies ty
+      has_reported_part bodies element
+      || Layout.is_too_large (bodies.layout_of ty)
+  | Optional ty -> has_reported_part bodies ty
   | Error -> true
   | Pointer _ | Slice _ | Function _ -> Ty.mentions_error ty
   | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _ ->
       false
 
-let note_if_wrong bodies id =
-  let has_wrong_member =
+let note_if_part_reported bodies id =
+  let has_reported_member =
     Ty.members_of (body_of bodies id)
-    |> Iarray.exists (fun ({ slot; _ } : Ty.member) -> is_wrong bodies slot.ty)
+    |> Iarray.exists (fun ({ slot; _ } : Ty.member) ->
+        has_reported_part bodies slot.ty)
   in
   if
-    has_wrong_member
+    has_reported_member
     || Layout.is_too_large (bodies.layout_of (type_of bodies id))
-  then bodies.wrong <- Body_id.Set.add id bodies.wrong
+  then bodies.with_reported_part <- Body_id.Set.add id bodies.with_reported_part
 
 (* What can only be found once all that the body holds is known. *)
 let settle bodies id read =
   check_body_size bodies id read;
-  note_if_wrong bodies id
+  note_if_part_reported bodies id
 
 let rec read_bodies bodies ids =
   Body_progress.read bodies.progress
     {
-      read = read_members bodies;
+      read_members = read_members bodies;
       settle = settle bodies;
       break_cycle = break_cycle bodies;
     }
@@ -1730,7 +1733,7 @@ let finish t =
 
 let is_usable bodies id =
   Body_progress.is_known bodies.progress id
-  && not (Body_id.Set.mem id bodies.wrong)
+  && not (Body_id.Set.mem id bodies.with_reported_part)
 
 type about_param = { qualifiers : Ty.qualifiers; alignment : Ty.alignment }
 

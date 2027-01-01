@@ -576,7 +576,7 @@ C++ has the same rule: a class is incomplete until its `}`, and a pointer to it 
 
 #### What is reported in a struct stops the calls that use it
 
-A type that was reported is an `Error`, which cannot be lowered. `Constexpr_body` looks for one in the types of a function, and asks `Elaborate.is_wrong` about the structs in them:
+A type that was reported is an `Error`, which cannot be lowered. `Constexpr_body` looks for one in the types of a function, and asks `Elaborate.has_reported_part` about the structs in them:
 
 ```c
 type Bad = struct { int[0 - 1] n; int ok; }; // error: array length is not greater than zero

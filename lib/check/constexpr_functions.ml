@@ -90,7 +90,8 @@ let check ctx (st : State.t) symbol { names; owner; decl } =
         Option.map
           (fun (fn : Typed.fn) ->
             Constexpr_body.check ~value:(value_for st fn)
-              ~is_wrong:(Interface.Elaborate.is_wrong (bodies st))
+              ~has_reported_part:
+                (Interface.Elaborate.has_reported_part (bodies st))
               fn)
           fn
       in

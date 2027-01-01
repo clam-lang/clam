@@ -149,11 +149,11 @@ val is_usable : bodies -> Symbol.Body_id.t -> bool
     of all that it holds, and nothing was reported about them. Such a struct can
     be lowered and used in a call that runs. *)
 
-val is_wrong : bodies -> Ty.t -> bool
-(** [is_wrong bodies ty] is whether something was reported about [ty] or about
-    the members of what a value of [ty] holds, such as that it is too large.
-    Nothing can be evaluated with such a value. The members that it holds must
-    have been read, as {!without_size} does. *)
+val has_reported_part : bodies -> Ty.t -> bool
+(** [has_reported_part bodies ty] is whether something was reported about [ty]
+    or about the members of what a value of [ty] holds, such as that it is too
+    large. Nothing can be evaluated with such a value. The members that it holds
+    must have been read, as {!without_size} does. *)
 
 type enumerator_read =
   | Enumerator_read
