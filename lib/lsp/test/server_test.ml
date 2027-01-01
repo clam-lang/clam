@@ -90,6 +90,59 @@ constexpr int size() {
       1:26-1:27 too many values for `int[1]` | no element left for this value
     |}]
 
+let%expect_test "a length follows a constexpr function of another file" =
+  let table body =
+    Format.asprintf "constexpr int cells(int n) { return %s; }\n" body
+  in
+  let files =
+    [
+      ("table.clm", table "n");
+      ( "main.clm",
+        {|module table = #include "table";
+int[table::cells(2)] numbers = { 1, 2 };
+|}
+      );
+    ]
+  in
+  let change bodies =
+    Format.printf "-- %s@." (String.concat ", then " bodies);
+    diagnostics files
+      ~changes:(List.map (fun body -> ("table.clm", table body)) bodies)
+  in
+  change [ "n - 1" ];
+  change [ "n / 0" ];
+  change [ "2 / (n - 2)" ];
+  change [ "missing" ];
+  change [ "1 +" ];
+  change [ "missing"; "n" ];
+  [%expect
+    {|
+    -- n - 1
+    main.clm:
+      2:37-2:38 too many values for `int[1]` | no element left for this value
+    table.clm:
+    -- n / 0
+    main.clm:
+      2:5-2:20 evaluation of the length of an array failed | the call of `cells` stops | note: in `cells`, at table.clm:1:37: this divides by zero
+    table.clm:
+      1:39-1:40 this operation will fail at run time | this divides by zero
+    -- 2 / (n - 2)
+    main.clm:
+      2:5-2:20 evaluation of the length of an array failed | the call of `cells` stops | note: in `cells`, at table.clm:1:37: this divides by zero
+    table.clm:
+    -- missing
+    main.clm:
+    table.clm:
+      1:37-1:44 cannot find `missing` in this scope | not found in this scope
+    -- 1 +
+    main.clm:
+    table.clm:
+      1:40-1:41 expected an expression, found `;` | expected an expression
+    -- missing, then n
+    main.clm:
+    table.clm:
+    |}]
+
 let%expect_test "a module that is not there" =
   check []
     {|module m = #include "m";

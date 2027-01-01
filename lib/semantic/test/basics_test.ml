@@ -880,6 +880,67 @@ int count(Buf* buf) { return buf.used; }
     buf: Buf* buf
     |}]
 
+let%expect_test "a call of a constexpr function of another file" =
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /low.clm
+constexpr int half(int n) { return n / 2; }
+//            ^^^^ half decl def
+//- /table.clm
+module low = #include "low";
+type Size = struct { int rows; int columns; };
+//   ^^^^ Size decl def
+constexpr int cells(Size s) { return low::half(s.rows * s.columns); }
+//            ^^^^^ cells decl def
+//                                        ^^^^ half
+//- /main.clm
+module table = #include "table";
+int[table::cells({ 2, 3 })] numbers = {};
+//         ^^^^^ cells
+//                          ^^^^^^^ numbers decl def
+type Row = struct { int[table::cells({ 4, 2 })] cells; };
+//                             ^^^^^ cells
+constexpr int COUNT = table::cells({ 2, 2 });
+//                           ^^^^^ cells
+constexpr int own(table::Size s) { return table::cells(s); }
+//                       ^^^^ Size
+//                                               ^^^^^ cells
+int[own({ 1, 2 })] one = {};
+|};
+  [%expect
+    {|
+    half: constexpr int half(int)
+    Size: type Size = struct {
+        int rows;
+        int columns;
+    };
+    cells: constexpr int cells(Size)
+    numbers: int[3] numbers
+    |}]
+
+let%expect_test "a call of a constexpr function of a file with an error" =
+  check [ Hover; Definition ]
+    {|//- /table.clm
+constexpr int wrong() { return missing; }
+//            ^^^^^ wrong def
+//                             ^^^^^^^ error: cannot find `missing` in this scope
+constexpr int right(int n) { return 8 / n; }
+//            ^^^^^ right def
+//- /main.clm
+module table = #include "table";
+int[table::wrong()] first = {};
+//         ^^^^^ wrong
+//                  ^^^^^ first def
+int[table::right(0)] second = {};
+//         ^^^^^ right
+|};
+  [%expect
+    {|
+    wrong: constexpr int wrong()
+    right: constexpr int right(int)
+    first: _ first
+    |}]
+
 let%expect_test "the example of lib/test_fixture/name_checks.mli" =
   check
     [ Declaration; Definition ]
