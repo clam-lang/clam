@@ -99,9 +99,10 @@ module Edit = struct
   (* Changes one line of [lines], or puts it elsewhere. A name becomes another of
      [all_names]. *)
   let one random ~all_names lines =
-    let count = List.length lines in
+    (* A random file has a few lines. *)
+    let count = (List.length [@alert "-slow_search"]) lines in
     let chosen = below random count and other = below random count in
-    let line = List.nth lines in
+    let line = (List.nth [@alert "-slow_search"]) lines in
     let remove = List.filteri (fun i _ -> i <> chosen) in
     let change f =
       List.mapi (fun i line -> if i = chosen then f line else line)

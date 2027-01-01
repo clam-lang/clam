@@ -476,7 +476,9 @@ let check_every_two_types ~count =
     in
     if not is_as_expected then
       Format.printf "seed %d: not as [Meaning] says@." seed;
-    (right + List.length rights, wrong + List.length wrongs)
+    (* Counted once, to be printed. *)
+    ( right + (List.length [@alert "-slow_search"]) rights,
+      wrong + (List.length [@alert "-slow_search"]) wrongs )
   in
   let right, wrong = List.fold ~init:(0, 0) check (List.init count Fun.id) in
   Format.printf "%d right, %d wrong" right wrong

@@ -45,8 +45,9 @@ let%expect_test "a file that cannot be checked goes nowhere" =
       ~header_cache:(C_headers.Cache.create ())
       ~folders:[] ~analysed:[] []
   in
+  (* Counted once, to be printed. *)
   Format.printf "%d targets@."
-    (List.length
+    ((List.length [@alert "-slow_search"])
        (Semantic.Definition.at Definition workspace
           (Path.of_string "gone.clm")
           Source.Offset.start_of_file));

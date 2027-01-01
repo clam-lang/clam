@@ -188,7 +188,12 @@ let order random =
   in
   List.map include_ [ "lib"; "other"; "wrap" ]
   @ List.map (fun { text; _ } -> text) chosen
-  @ [ Format.asprintf "int failed() { return %d%s; }" (List.length chosen) sum ]
+  (* Counted once, to be printed. *)
+  @ [
+      Format.asprintf "int failed() { return %d%s; }"
+        ((List.length [@alert "-slow_search"]) chosen)
+        sum;
+    ]
   |> String.concat "\n\n"
 
 let main names =

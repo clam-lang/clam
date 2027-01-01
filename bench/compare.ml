@@ -112,8 +112,11 @@ let report suite ~base ~head =
   in
   if List.is_empty compared then
     failwith "no benchmark is in both the base and the head";
-  let count f = List.length (List.filter f compared) in
-  let total = List.length compared in
+  (* Counted once each, to be printed. *)
+  let count f =
+    (List.length [@alert "-slow_search"]) (List.filter f compared)
+  in
+  let total = (List.length [@alert "-slow_search"]) compared in
   let more = count (fun c -> c.allocation > allocation_limit) in
   let slower = count (fun c -> c.time > time_limit) in
   let changed =

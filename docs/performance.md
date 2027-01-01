@@ -9,7 +9,8 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 | Antipattern | Instead |
 | --- | --- |
 | Searching a list for each item | Build a `Map` or a `Set` once |
-| `List.nth`, `List.length` or `Map.cardinal` in a loop | An array, or a counter in the fold |
+| `Map.cardinal` in a loop | A counter in the fold |
+| Counting or indexing a list (`List.length` and `List.nth` do not compile) | An `iarray`, made once where the items are known |
 | `xs @ [ x ]` in a loop | `x :: xs`, and `List.rev` after the loop |
 | Making a list, a set or a scope again for each item | Add the item to the one there is, or make it once for all of them |
 | Scanning a whole table for each item | Go through the table once and collect a `Set` |

@@ -243,7 +243,8 @@ let rec body random scope =
           [ declaration ] )
   in
   let count = if scope.depth >= 3 then below random 2 else 1 + below random 3 in
-  let around = List.length scope.own_functors in
+  (* A random scope has a few functors. *)
+  let around = (List.length [@alert "-slow_search"]) scope.own_functors in
   let add (scope, own, declared) i =
     let name = Format.asprintf "m%d%d" scope.depth i in
     let choice = below random 10 in
@@ -281,7 +282,10 @@ let rec body random scope =
       types = [ ("Key", known_key); ("T", known_t) ];
       inside = own;
       functors =
-        (let count = List.length scope.own_functors - around in
+        (* A random scope has a few functors. *)
+        (let count =
+           (List.length [@alert "-slow_search"]) scope.own_functors - around
+         in
          List.filteri (fun i _ -> i < count) scope.own_functors);
       hides = [];
     } )
@@ -384,7 +388,8 @@ let mistake random scope =
   let all =
     [ of_two_types; of_hidden_module; of_missing_function; of_unknown_module ]
   in
-  let first = below random (List.length all) in
+  (* There are four kinds of mistake. *)
+  let first = below random ((List.length [@alert "-slow_search"]) all) in
   List.filteri (fun i _ -> i >= first) all @ all
   |> List.find_map (fun make -> make ())
   |> Option.get

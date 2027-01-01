@@ -18,7 +18,9 @@ let check src =
   match parse_and_render src tokens with
   | exception e -> Raised (Printexc.to_string e)
   | tree, diagnostics ->
-      if Cst.Tokens.lossless tokens tree then Parsed (List.length diagnostics)
+      (* Counted once for each input. *)
+      if Cst.Tokens.lossless tokens tree then
+        Parsed ((List.length [@alert "-slow_search"]) diagnostics)
       else Lossy
 
 let text src (t : Token.t) = Source.Span.text src t.span
@@ -102,8 +104,10 @@ let run args =
                 pp_change mutation.change mutation.at.line (mutation.at.col + 1)
                 (n - base)
           | Parsed _, (Some _ | None) -> ()));
-  Format.printf "%d files, %d inputs, %d failed@." (List.length files) !inputs
-    !failures;
+  (* Counted once, to be printed. *)
+  Format.printf "%d files, %d inputs, %d failed@."
+    ((List.length [@alert "-slow_search"]) files)
+    !inputs !failures;
   if !failures > 0 then exit 1
 
 (* [--digest] prints for each file a digest of every tree and diagnostic its

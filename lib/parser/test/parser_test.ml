@@ -5235,8 +5235,10 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
       let holes = List.map (without src) (Lexer.run src).tokens in
       let inputs = prefixes @ holes in
       let failed = List.filter (fun s -> not (survives s)) inputs in
-      Format.printf "%d inputs, %d failed@." (List.length inputs)
-        (List.length failed);
+      (* Counted once, to be printed. *)
+      Format.printf "%d inputs, %d failed@."
+        ((List.length [@alert "-slow_search"]) inputs)
+        ((List.length [@alert "-slow_search"]) failed);
       List.iter (Format.printf "FAILED: %s@.") failed)
     programs;
   [%expect

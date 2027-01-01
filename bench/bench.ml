@@ -193,7 +193,8 @@ let check { name; directory; expected; run } =
   match Fs.in_directory directory run with
   | Error message -> fail message
   | Ok { diagnostics; has_output } -> (
-      let count = List.length diagnostics in
+      (* Counted once, for the check and its message. *)
+      let count = (List.length [@alert "-slow_search"]) diagnostics in
       let all_errors = List.for_all Source.Diagnostic.is_error diagnostics in
       match expected with
       | Compiles when has_output && count = 0 -> ()

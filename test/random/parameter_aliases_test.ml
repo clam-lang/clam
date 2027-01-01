@@ -52,7 +52,8 @@ let bindings random ~members count =
       | _ -> [ "e"; member (below random members) ])
 
 let rec has_go bindings i =
-  match List.nth bindings i with
+  (* A random program has a few bindings. *)
+  match (List.nth [@alert "-slow_search"]) bindings i with
   | [ "e" ] -> false
   | [ name ] -> has_go bindings (int_of_string (String.drop 1 name))
   | _ -> true
@@ -61,7 +62,11 @@ let make random =
   let members = 2 + below random 3 in
   let bindings = bindings random ~members (1 + below random 3) in
   let in_parameter = List.init members (fun i -> [ "e"; member i ]) in
-  let named = List.init (List.length bindings) (fun i -> [ binding i ]) in
+  (* A random program has a few bindings. *)
+  let named =
+    List.init ((List.length [@alert "-slow_search"]) bindings) (fun i ->
+        [ binding i ])
+  in
   let callable = List.filteri (fun i _ -> has_go bindings i) named in
   let module_ name is = Module { name; is } in
   let use =
