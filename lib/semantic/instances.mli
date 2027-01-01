@@ -60,6 +60,12 @@ type t = {
   bindings : binding list;
       (** the parameters of the functor that makes it, and of the functors
           around that one. It is empty for a module that no functor makes. *)
+  alias_target : Modules.t option;
+      (** For a module that the module type declares as another name, the module
+          of the same instance that it is another name for: `e::order` for
+          `e::again`, with [module type Holds { module again = order; }] and
+          [module cell(e : Holds) { }]. The instance makes a module of its own
+          for each name. *)
 }
 
 type 'a step = {
@@ -184,6 +190,41 @@ val module_type_in_base : index -> Modules.t -> Modules.t option
     [module one : Counter { ... }]. A module type with two names in the
     instance, as `In` and `Alias` after `module type Alias = In;`, gives the
     same answer for both. *)
+
+(** {1 Another name in a module type}
+
+    An instance makes a module of its own for each name that its module type
+    declares, also for one that is another name for a module there:
+
+    {v
+    module type Holds {
+        module order : Any;
+        module again = order;              another name for `order`
+    }
+    module cell(e : Holds) {
+        int twice(e::order::Key key) { return e::again::rank(key); }
+    }
+    v}
+
+    `e::again` and `e::order` are two modules to the checker, but the names of
+    both stand for the `order` of `e`. The functions below give, for what is in
+    the module of such a name, what is in the module that it is another name
+    for. *)
+
+val module_in_alias_target : index -> Modules.t -> Modules.t option
+(** [module_in_alias_target index module_] is `e::order` for the `e::again`
+    above, and for a module inside `e::again` the one of its name inside
+    `e::order`. It is [None] for any other module. *)
+
+val symbol_in_alias_target : index -> Symbol.t -> Symbol.t option
+(** [symbol_in_alias_target index symbol] is the `rank` of `e::order` for the
+    `rank` of `e::again` above. It is [None] for a symbol of any other module.
+*)
+
+val functor_in_alias_target :
+  index -> Symbol.Application.functor_ -> Symbol.Application.functor_ option
+(** [functor_in_alias_target index functor_] is the functor of `e::order` for
+    one of the same name in `e::again`. It is [None] for any other functor. *)
 
 type beside
 (** What a [.clm] defines the modules and functors of its interface as. *)

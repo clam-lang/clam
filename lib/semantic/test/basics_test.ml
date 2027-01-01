@@ -611,6 +611,28 @@ int main() { return made::count() - 1; }
     made: module made
     |}]
 
+let%expect_test "an alias in a module type is its target through a parameter" =
+  (* `again` is another name for `order` in `Holds`, so `e::again` is
+     `e::order`, and the `rank` of each is one function *)
+  check [ Highlight; References ]
+    {|module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order;
+}
+
+module cell(e : Holds) {
+    int difference(e::order::Key key) { return e::again::rank(key) - e::order::rank(key); }
+//                                                       ^^^^ rank
+//                                                                             ^^^^ rank
+}
+|};
+  [%expect {| |}]
+
 let%expect_test "a module that is declared twice" =
   (* The second `box` is rejected, so its name declares nothing, and stands
      for nothing. *)

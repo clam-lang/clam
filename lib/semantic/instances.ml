@@ -11,6 +11,7 @@ type t = {
   code : Modules.t option;
   functors : Modules.paired_functor list;
   bindings : binding list;
+  alias_target : Modules.t option;
 }
 
 type 'a step = {
@@ -28,6 +29,31 @@ let bindings_around around =
   |> List.concat_map (fun ({ arguments; _ } : Modules.application_around) ->
       bindings_of arguments)
 
+(* For a pair of [pairs] whose declared module is another name, as `again` of
+
+     module type Holds {
+         module order : Any;
+         module again = order;
+     }
+     module cell(e : Holds) { }
+
+   the module of [pairs] that is paired with what it is another name for: `e::order`
+   for `e::again`. The instance has a module of its own for each name, so only
+   this pairing says that the two are one. *)
+let alias_targets pairs =
+  (* [Modules.aliased] gives the module itself for one that is no other name. *)
+  let is_alias module_ = not (Modules.aliased module_ == module_) in
+  let of_declared =
+    List.fold_left
+      (fun map ({ declared; other; _ } : Modules.paired) ->
+        if is_alias declared then map
+        else Modules.Module_map.add declared other map)
+      Modules.Module_map.empty pairs
+  in
+  fun ({ declared; _ } : Modules.paired) ->
+    if is_alias declared then Modules.Module_map.find_opt declared of_declared
+    else None
+
 (* The instance called [name], whose definitions are in [code], and each module in
    it, which has no name of its own here. So have the parameters and the results of
    the functors in them. *)
@@ -43,6 +69,7 @@ let rec of_pairs ?code ?(bindings = []) naming pairs =
         Modules.pair_functor functors
         |> of_pairs ~bindings:(parameters @ bindings) Nameless)
   in
+  let alias_target = alias_targets pairs in
   pairs
   |> List.concat_map
        (fun
@@ -56,6 +83,7 @@ let rec of_pairs ?code ?(bindings = []) naming pairs =
            code = (if is_outermost then code else None);
            functors = Modules.paired_functors pair;
            bindings;
+           alias_target = alias_target pair;
          }
          :: of_functors pair)
 
@@ -75,6 +103,7 @@ let rec of_shown_functor ~bindings
     code = None;
     functors = [ { path = []; declared = of_parameter; other = in_result } ];
     bindings;
+    alias_target = None;
   }
   :: List.concat_map (of_shown_functor ~bindings) inside
 
@@ -88,6 +117,7 @@ let of_named_parameter ~bindings ({ declared; other; _ } : Modules.paired) =
     code = None;
     functors = [];
     bindings;
+    alias_target = None;
   }
 
 (* What a functor makes, and each module in that which has a module type. *)
@@ -382,6 +412,7 @@ type index = {
     Symbol.Application.Functor_map.t
     Lazy.t;
   module_types_in_base : Modules.t Modules.Module_type_map.t Lazy.t;
+  in_alias_targets : steps Lazy.t;
 }
 
 let steps_in_code instances =
@@ -491,6 +522,12 @@ let module_types_in_base instances =
       | Second_name_of_argument _ -> index)
     Modules.Module_type_map.empty instances
 
+let steps_in_alias_targets instances =
+  instances
+  |> List.concat_map (fun { module_; alias_target; _ } ->
+      Option.fold alias_target ~none:[] ~some:(fun target ->
+          Modules.pair_with module_ target |> steps_inside))
+
 let index_of instances =
   {
     in_code = lazy (index_steps (steps_in_code instances));
@@ -500,6 +537,7 @@ let index_of instances =
     functors_copied = lazy (functors_copied instances);
     functors_in_body = lazy (functors_in_body instances);
     module_types_in_base = lazy (module_types_in_base instances);
+    in_alias_targets = lazy (index_steps (steps_in_alias_targets instances));
   }
 
 let in_files files = index_of (all_in_files files)
@@ -562,6 +600,24 @@ let base_of_nameless index module_ =
 let module_type_in_base index declares =
   Modules.Module_type_map.find_opt declares
     (Lazy.force index.module_types_in_base)
+
+let found_in_alias_target step = Option.map (fun { found; _ } -> found) step
+
+let module_in_alias_target index module_ =
+  Modules.instance_id module_
+  |> Option.and_then (fun id ->
+      Symbol.Instance_id.Map.find_opt id
+        (Lazy.force index.in_alias_targets).modules)
+  |> found_in_alias_target
+
+let symbol_in_alias_target index symbol =
+  Symbol.Map.find_opt symbol (Lazy.force index.in_alias_targets).symbols
+  |> found_in_alias_target
+
+let functor_in_alias_target index functor_ =
+  Symbol.Application.Functor_map.find_opt functor_
+    (Lazy.force index.in_alias_targets).functors
+  |> found_in_alias_target
 
 type beside = steps Lazy.t
 

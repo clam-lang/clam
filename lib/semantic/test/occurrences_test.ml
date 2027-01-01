@@ -251,6 +251,57 @@ module pair(m : Has) {
 |};
   [%expect {| |}]
 
+let%expect_test "an alias in a module type is its target through a parameter" =
+  (* `again` is another name for `order` in `Holds`, so `e::again` and
+     `e::order` are one local, and so are the `rank` of each. `kept` is a
+     module of its own, with the module type `Any`, as `alias` is above *)
+  check_occurrences
+    {|module type Any {
+//          ^^^ Any def
+    type Key;
+//       ^^^ Key def def:e::Key
+    int rank(Key key);
+//      ^^^^ rank def def:e::rank
+//           ^^^ Key
+}
+
+module type Holds {
+//          ^^^^^ Holds def
+    module order : Any;
+//         ^^^^^ order def def:e::order def:kept
+//                 ^^^ Any
+    module again = order;
+//         ^^^^^ order
+//                 ^^^^^ order
+}
+
+module cell(e : Holds) {
+//     ^^^^ cell def
+//          ^ e def
+//              ^^^^^ Holds
+    module kept : Any = e::again;
+//         ^^^^ kept local decl
+//                ^^^ Any
+//                      ^ e
+//                         ^^^^^ e::order local
+    int difference(e::order::Key key) { return e::again::rank(key) - e::order::rank(key); }
+//      ^^^^^^^^^^ difference def
+//                 ^ e
+//                    ^^^^^ e::order
+//                           ^^^ e::Key local
+//                               ^^^ key local def
+//                                             ^ e
+//                                                ^^^^^ e::order
+//                                                       ^^^^ e::rank local
+//                                                            ^^^ key
+//                                                                   ^ e
+//                                                                      ^^^^^ e::order
+//                                                                             ^^^^ e::rank
+//                                                                                  ^^^ key
+}
+|};
+  [%expect {| |}]
+
 let%expect_test "the name of a module that is another name uses that module" =
   (* `same` is `ints` by another name, so its name uses `ints` *)
   check_occurrences
