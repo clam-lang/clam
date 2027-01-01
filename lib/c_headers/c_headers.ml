@@ -458,7 +458,7 @@ let rec slot import ty : Ty.slot =
 and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
   {
-    params = List.map (parameter import) params;
+    params = Iarray.of_list (List.map (parameter import) params);
     result = returned import result;
     is_variadic;
   }
@@ -573,7 +573,7 @@ let rec without_parameter_restrict (signature : Ty.signature) =
   {
     signature with
     params =
-      List.map
+      Iarray.map
         (fun ty -> in_pointed_to (Ty.drop_outer_restrict ty))
         signature.params;
     result = in_pointed_to signature.result;
@@ -604,7 +604,7 @@ let rec restrict_in_both (earlier : Ty.signature) (later : Ty.signature) =
   in
   {
     earlier with
-    params = List.map2 parameter earlier.params later.params;
+    params = Iarray.map2 parameter earlier.params later.params;
     result = in_pointed_to earlier.result later.result;
   }
 
@@ -708,7 +708,8 @@ let declared_signature import cursor : Ty.signature =
     Clang.signature (Clang.type_ cursor)
   in
   {
-    params = List.map (parameter import) (Clang.parameters cursor);
+    params =
+      Iarray.of_list (List.map (parameter import) (Clang.parameters cursor));
     result = returned import result;
     is_variadic;
   }

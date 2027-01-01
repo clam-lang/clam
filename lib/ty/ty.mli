@@ -117,7 +117,7 @@ and slot = private { ty : t; access : access }
     never in a slot whose elements have another access. *)
 
 and signature = {
-  params : t list;
+  params : t iarray;
       (** with a `restrict` on a parameter itself, which is a part of the type
           of the function: `int first(int* restrict p);` has another type than
           `int second(int* p);`. A `const` or `volatile` there is not, as only

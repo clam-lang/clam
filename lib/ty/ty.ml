@@ -22,7 +22,7 @@ type t =
 and pointer = { pointee : t; access : access; aliasing : aliasing }
 and slice = { element : t; access : access }
 and slot = { ty : t; access : access }
-and signature = { params : t list; result : t; is_variadic : bool }
+and signature = { params : t iarray; result : t; is_variadic : bool }
 and enum = { id : Body_id.t; underlying : Integer.t; in_bits : Integer.t }
 
 type bits = { width : int; laid_out_as : t }
@@ -148,7 +148,7 @@ and substitute_parts ({ whole = _; abstract; body } as substitution)
 and substitute_signature substitution { params; result; is_variadic } =
   let substituted ty = (substitute substitution (mutable_ ty)).ty in
   {
-    params = List.map substituted params;
+    params = Iarray.map substituted params;
     result = drop_outer_restrict (substituted result);
     is_variadic;
   }
@@ -167,7 +167,7 @@ let rec is_error = function
   | Slice _ ->
       false
 
-let has_unknown_params { params; _ } = List.exists is_error params
+let has_unknown_params { params; _ } = Iarray.exists is_error params
 
 (* [is_abstract symbol ty] is whether the abstract type [symbol] is [ty]. *)
 let rec agrees_with ~same_body ~is_abstract a b =
@@ -202,9 +202,8 @@ and slots_agree_with ~same_body ~is_abstract (a : slot) (b : slot) =
 
 and signatures_agree_with ~same_body ~is_abstract a b =
   has_unknown_params a || has_unknown_params b
-  || List.compare_lengths a.params b.params = 0
-     && a.is_variadic = b.is_variadic
-     && List.for_all2 (agrees_with ~same_body ~is_abstract) a.params b.params
+  || a.is_variadic = b.is_variadic
+     && Iarray.equal (agrees_with ~same_body ~is_abstract) a.params b.params
      && agrees_with ~same_body ~is_abstract a.result b.result
 
 let is_same_abstract symbol = function
@@ -248,9 +247,8 @@ let signature_converts_with ~same_body ~(from : signature) ~(into : signature) =
     && agrees ~from:(drop_outer_restrict from) ~into:(drop_outer_restrict into)
   in
   has_unknown_params from || has_unknown_params into
-  || List.compare_lengths from.params into.params = 0
-     && from.is_variadic = into.is_variadic
-     && List.for_all2 param_converts from.params into.params
+  || from.is_variadic = into.is_variadic
+     && Iarray.equal param_converts from.params into.params
      && agrees ~from:from.result ~into:into.result
 
 let signature_converts = signature_converts_with ~same_body:Body_id.equal
@@ -268,15 +266,16 @@ let params_pointed_to = function
 let first_dropped_restrict ~from ~into =
   match (params_pointed_to from, params_pointed_to into) with
   | Some from, Some into ->
-      let rec first position from into =
-        match (from, into) with
-        | from_param :: from, into_param :: into ->
-            if keeps_aliasing ~from:from_param ~into:into_param then
-              first (position + 1) from into
-            else Some position
-        | [], _ | _, [] -> None
+      let compared = Int.min (Iarray.length from) (Iarray.length into) in
+      let rec first index =
+        if index >= compared then None
+        else if
+          keeps_aliasing ~from:(Iarray.get from index)
+            ~into:(Iarray.get into index)
+        then first (index + 1)
+        else Some (index + 1)
       in
-      first 1 from into
+      first 0
   | None, _ | _, None -> None
 
 (* Whether what a pointer points to, of type [from], can be seen as an [into],
@@ -660,14 +659,14 @@ let pp_with pp_named =
   and pp_signature ppf { params; result; is_variadic } =
     let pp_sep ppf () = Format.pp_print_string ppf ", " in
     let rest =
-      match (is_variadic, params) with
-      | true, [] -> "..."
-      | true, _ :: _ -> ", ..."
-      | false, _ -> ""
+      match is_variadic with
+      | true when Iarray.length params = 0 -> "..."
+      | true -> ", ..."
+      | false -> ""
     in
     Format.fprintf ppf "%a(%a%s)" pp result
       (Format.pp_print_list ~pp_sep pp)
-      params rest
+      (Iarray.to_list params) rest
   in
   { pp; pp_slot; pp_signature }
 
@@ -713,7 +712,8 @@ let rec named_in = function
   | Array { element = ty; _ }
   | Optional ty ->
       named_in ty
-  | Function { params; result; _ } -> List.concat_map named_in (result :: params)
+  | Function { params; result; _ } ->
+      List.concat_map named_in (result :: Iarray.to_list params)
   | Integer _ | Floating _ | Bool | Void | Nullptr | Error -> []
 
 let pp_qualified ppf (slot : slot) =

@@ -48,7 +48,7 @@ let evaluating (slot : Ty.slot) gives : Ty.signature =
     | Place -> Ty.pointer_to slot
     | Value -> Ty.drop_outer_restrict slot.ty
   in
-  { params = []; result; is_variadic = false }
+  { params = Iarray.of_list []; result; is_variadic = false }
 
 let first _ a _ = Some a
 
@@ -1015,8 +1015,8 @@ let report_all st = Diagnostics.report_all st.diagnostics
 let reconcile earlier later =
   match (earlier, later) with
   | Function ({ signature = a; _ } as earlier), Function { signature = b; _ }
-    when List.compare_lengths a.params b.params = 0 ->
-      let params = List.map2 Ty.reconcile a.params b.params in
+    when Iarray.length a.params = Iarray.length b.params ->
+      let params = Iarray.map2 Ty.reconcile a.params b.params in
       let signature =
         { a with params; result = Ty.reconcile a.result b.result }
       in
@@ -1214,7 +1214,9 @@ let function_ st decl =
       written_params
     |> List.split
   in
-  let signature : Ty.signature = { params; result; is_variadic = false } in
+  let signature : Ty.signature =
+    { params = Iarray.of_list params; result; is_variadic = false }
+  in
   let constexpr =
     if Fn_decl.is_constexpr decl then Constexpr else Not_constexpr
   in
