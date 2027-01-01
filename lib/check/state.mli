@@ -142,7 +142,7 @@ val is_assignable : t -> Ty.slot -> bool
     [Value_facts.is_assignable] has it. *)
 
 val has_zero : t -> Ty.t -> bool
-(** [has_zero st ty] is whether `{}` can stand for a [ty], as
+(** [has_zero st ty] is whether [{}] can stand for a [ty], as
     [Value_facts.has_zero] has it. *)
 
 val has_size_zero : t -> Ty.t -> bool
