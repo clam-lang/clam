@@ -25,14 +25,15 @@ let pp_floating (ty : Floating.t) ppf value =
   let suffix =
     match ty with Float -> "f" | Double -> "" | Long_double _ -> "l"
   in
-  let is_less = Floating.compare Lt value Floating.zero in
   if Floating.is_finite value then
     Format.fprintf ppf "(%a%s)" Floating.pp_value value suffix
-  else if is_less || Floating.compare Gt value Floating.zero then
-    Format.fprintf ppf "(%s__builtin_inf%s())"
-      (if is_less then "-" else "")
+  else
+    let is_nan = Floating.compare Ne value value in
+    Format.fprintf ppf "(%s__builtin_%s%s(%s))"
+      (if Floating.is_negative value then "-" else "")
+      (if is_nan then "nan" else "inf")
       suffix
-  else Format.fprintf ppf "__builtin_nan%s(\"\")" suffix
+      (if is_nan then {|""|} else "")
 
 (* `??/` was a backslash in C before C23, and compilers warn about it. So a `?` is
    written as `\?`. *)

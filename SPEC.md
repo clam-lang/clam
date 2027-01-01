@@ -580,7 +580,7 @@ A failed check writes the position of its operator, or of the value stored in a 
 
 - In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.
-- Floating arithmetic is that of C23's Annex F (IEC 60559) in every mode, and is not checked: `1.0 / 0` is an infinity. Each operation is rounded to its type, so an implementation must not contract `a * b + c` into one operation, as C23 lets it (6.5.1).
+- Floating arithmetic is that of C23's Annex F (IEC 60559) in every mode, and is not checked: `1.0 / 0` is an infinity. `-x` changes the sign of `x` also where it is a NaN, at compile time and at run time. The sign of a NaN that another operation gives, and the payload of any NaN, are not specified, and can differ between the two. Each operation is rounded to its type, so an implementation must not contract `a * b + c` into one operation, as C23 lets it (6.5.1).
 
 ### Member access
 

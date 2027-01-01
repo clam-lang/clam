@@ -47,8 +47,8 @@ type value
     is of no type until it is rounded to one.
 
     [=] is whether two values are the same, unlike `==` in C. A zero has a sign,
-    so `0.0` and `-0.0` are not [=], and a NaN is [=] to itself. {!compare} is
-    what C does. *)
+    so `0.0` and `-0.0` are not [=]. A NaN has one too, and is [=] to one with
+    the same sign. {!compare} is what C does. *)
 
 val zero : value
 (** Zero, with a positive sign. *)
@@ -69,6 +69,10 @@ val of_literal : t -> string -> value
 
 val is_finite : value -> bool
 (** [is_finite value] is false for an infinity and a NaN. *)
+
+val is_negative : value -> bool
+(** [is_negative value] is whether the sign of [value] is a minus, also for
+    `-0.0` and a NaN. *)
 
 val has : t -> Z.t -> bool
 (** [has t integer] is whether [t] has exactly that value. A `double` has
@@ -140,11 +144,11 @@ val apply : t -> operator -> value -> value -> value
 (** [apply t op a b] is `a op b`, worked out exactly and rounded once to [t].
 
     It never fails. As in IEEE 754, `1.0 / 0.0` is infinite, and `0.0 / 0.0` is
-    a NaN, as is any operation on a NaN. *)
+    a NaN, as is any operation on a NaN. The sign of a NaN that it gives is not
+    specified. *)
 
 val negate : value -> value
-(** [negate value] is [value] with the other sign, also for a zero. A NaN stays
-    as it is. *)
+(** [negate value] is [value] with the other sign, also for a zero and a NaN. *)
 
 val compare : Operator.compare -> value -> value -> bool
 (** [compare op a b] is `a op b` as C has it: `0.0 == -0.0` is true, and with a
@@ -157,4 +161,5 @@ val pp : Format.formatter -> t -> unit
 
 val pp_value : Format.formatter -> value -> unit
 (** Prints a finite value exactly, as a hexadecimal constant of C such as
-    [0x1.8p+1]. The others are [infinity], [-infinity] and [nan]. *)
+    [0x1.8p+1]. The others are [infinity] and [nan], and [-infinity] and [-nan].
+*)
