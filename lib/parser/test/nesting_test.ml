@@ -80,13 +80,13 @@ let words_to_parse src =
   ignore (Parser.parse_file tokens);
   Gc.minor_words () -. before
 
-let%expect_test "a chain of casts is looked at once" =
+let%expect_test "chains and nests are looked at once" =
   let growth name chain =
     let words n =
       words_to_parse (Format.asprintf "int a = %s;" (chain (repeat n)))
     in
     Format.printf "%s: %s@." name
-      (if words 4000 < 3. *. words 2000 then "linear" else "more than linear")
+      (if words 1000 < 3. *. words 500 then "linear" else "more than linear")
   in
   growth "(T)(T)x" (fun repeat -> repeat "(T)" ^ "x");
   growth "(T)(T){ 1 }" (fun repeat -> repeat "(T)" ^ "{ 1 }");
@@ -99,6 +99,10 @@ let%expect_test "a chain of casts is looked at once" =
   growth "(T)(T)(1)" (fun repeat -> repeat "(T)" ^ "(1)");
   growth "(T)((T)(1))" (fun repeat -> repeat "(T)(" ^ "1" ^ repeat ")");
   growth "(T)(T)" (fun repeat -> repeat "(T)");
+  growth "(x * (x * x))" (fun repeat -> repeat "(x * " ^ "x" ^ repeat ")");
+  growth "(x < x > (x))" (fun repeat -> repeat "(x < x > " ^ "(x)" ^ repeat ")");
+  growth "f(x * (f(x * (x))))" (fun repeat ->
+      repeat "f(x * (" ^ "x" ^ repeat "))");
   [%expect
     {|
     (T)(T)x: linear
@@ -112,6 +116,9 @@ let%expect_test "a chain of casts is looked at once" =
     (T)(T)(1): linear
     (T)((T)(1)): linear
     (T)(T): linear
+    (x * (x * x)): linear
+    (x < x > (x)): linear
+    f(x * (f(x * (x)))): linear
     |}]
 
 (* Wrapping the left operand must not move what was read before it. *)

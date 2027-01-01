@@ -28,6 +28,7 @@ type state = {
   tokens : Token.t array;
   closings : int option array;
       (** for each opening bracket, the bracket that closes it *)
+  types_ahead : Type_ahead.t;
   mutable pos : int;
   mutable fuel : int;
   events : event Dynarray.t;
@@ -97,6 +98,7 @@ let make tokens =
   {
     tokens;
     closings = closings tokens;
+    types_ahead = Type_ahead.create ();
     pos = 0;
     fuel = max_fuel;
     events = Dynarray.create ();
@@ -139,6 +141,7 @@ let kind_at st position =
 let closing st position =
   if position < Array.length st.closings then st.closings.(position) else None
 
+let types_ahead st = st.types_ahead
 let current st = st.tokens.(st.pos)
 let previous st = if st.pos = 0 then None else Some st.tokens.(st.pos - 1).kind
 let position st = st.pos
