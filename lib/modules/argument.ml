@@ -1,35 +1,45 @@
 open Module_contents
 module Module_id = Symbol.Module_id
 
-let identity m : Symbol.Application.identity =
-  match m.bodies with
-  | Of_file when Module_id.equal m.id Module_id.c -> C_headers m.header_files
-  | Of_file -> File m.id
-  | Instance { applied = Some { in_body = Some { identity; _ }; _ }; _ } ->
-      identity
-  | Instance { instance; owner = Parameter _; _ } -> Parameter instance
-  | Instance { instance; owner; _ } | Module_body { instance; owner; _ } ->
-      let written_in : Symbol.Application.written_in =
-        match owner with
-        | Functor { functor_; _ } -> Body_of functor_
-        | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
-            File_top
-      in
-      Module { instance; written_in }
-  | Written_in _ -> failwith "a module type that is not a module"
+let segment name = Symbol.Application.Name name
 
-let inside m =
-  match m.bodies with
-  | Instance { applied = Some { in_body = Some { inside; _ }; _ }; _ } -> inside
-  | Instance { owner = Functor { path; _ }; _ }
-  | Module_body { owner = Functor { path; _ }; _ } ->
-      List.map (fun name -> Symbol.Application.Name name) path
-  | Instance { owner; _ } | Module_body { owner; _ } ->
-      Symbol.Owner.segments owner
-  | Of_file | Written_in _ -> []
+(* [written_in] is for a module in the body of a functor that is not applied, which
+   the owner then says. *)
+let written ~instance ~owner ~written_in : Symbol.Application.argument =
+  let inside =
+    match (owner : Symbol.Owner.t) with
+    | Functor { path; _ } -> List.map segment path
+    | In_file _ | Module _ | Module_type | Parameter _ | Application _ ->
+        Symbol.Owner.segments owner
+  in
+  { identity = Module { instance; written_in }; inside }
+
+let written_in_functor (owner : Symbol.Owner.t) : Symbol.Application.written_in
+    =
+  match owner with
+  | Functor { functor_; _ } -> Body_of functor_
+  | In_file _ | Module _ | Module_type | Parameter _ | Application _ -> File_top
+
+(* What the whole body declares has no name there. *)
+let of_application { application; of_ } : Symbol.Application.argument =
+  match of_ with
+  | Instance { owner = Functor { path = []; _ }; _ } | Written_in _ ->
+      { identity = Made_by application; inside = [] }
+  | Instance { instance; owner; _ } | Module_body { instance; owner; _ } ->
+      written ~instance ~owner ~written_in:(Application application)
+  | Of_file -> failwith "a file in the body of a functor"
 
 let of_module m : Symbol.Application.argument =
-  { identity = identity m; inside = inside m }
+  match m.bodies with
+  | Of_file when Module_id.equal m.id Module_id.c ->
+      { identity = C_headers m.header_files; inside = [] }
+  | Of_file -> { identity = File m.id; inside = [] }
+  | Instance { applied = Some applied; _ } -> of_application applied
+  | Instance { instance; owner = Parameter _ as owner; _ } ->
+      { identity = Parameter instance; inside = Symbol.Owner.segments owner }
+  | Instance { instance; owner; _ } | Module_body { instance; owner; _ } ->
+      written ~instance ~owner ~written_in:(written_in_functor owner)
+  | Written_in _ -> failwith "a module type that is not a module"
 
 let make ~parameter ~given ~at =
   let identity { path; other; _ } = (path, of_module other) in

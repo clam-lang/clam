@@ -1,4 +1,5 @@
-// `helped_a` and `helped_d` make one type, and call the `compare` of two modules.
+// `a::down` and `d` are one argument, as both are `reversed(ints)`, and so is the `helper`
+// in them. Each has variables of its own.
 module stdio = #include "<stdio.h>";
 
 module type Ord {
@@ -48,6 +49,8 @@ module helped_a = sorted(a::down::helper);
 module helped_d = sorted(d::helper);
 
 helped_a::Set helpers_are_one(helped_d::Set set) { return set; }
+
+by_a::Set modules_are_one(by_d::Set set) { return set; }
 
 int main() {
     int one = 1;

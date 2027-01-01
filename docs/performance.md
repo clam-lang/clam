@@ -162,9 +162,34 @@ So an application is never walked as if it was written out. `Symbol.Application.
 
 | Levels | Time |
 | --- | --- |
-| 20 | 0.1 s |
-| 40 | 0.4 s |
-| 80 | 3.6 s |
+| 20 | 0.03 s |
+| 40 | 0.07 s |
+| 80 | 0.3 s |
+| 160 | 2.3 s |
+
+An argument that an application makes is known by that application. So modules that are given to each other have each other in them too, by whatever name:
+
+```c
+module type Any {
+    type Key;
+}
+
+module pair(a : Any, b : Any) {
+    type Key = a::Key;
+}
+
+module ints {
+    type Key = int;
+}
+
+module m0 = pair(ints, ints);
+module m1 = pair(m0, m0); // `m0` is twice in it
+module m2 = pair(m1, m1); // and here it is four times
+```
+
+With 800 of these a file takes 0.07 s. In the body of a functor, an application of that functor puts its arguments in each of them. One that did so for each `m` alone went through all before it again: 800 took 10 s. Now they share what was found (`made_inside` in `Module_contents.becomes` and in `Nested_applications`), and it is 0.4 s.
+
+Each use of a type asks what the modules in it really are, as after `module s = ints;`. `Defined_modules` and `Mono` keep the answers too. A file with 400 functions that use a type 400 deep took 4.3 s without that, and takes 0.05 s.
 
 OCaml's own `compare` and `=` know nothing of this, and would go through all of it. A type, a symbol, an import and a list of them all can have an application in them, and a test with small programs would not show the mistake. So an application has a field that makes both raise `Invalid_argument "compare: abstract value"` ([Incomparable](../lib/incomparable/incomparable.mli)). Compare with the function of the type:
 

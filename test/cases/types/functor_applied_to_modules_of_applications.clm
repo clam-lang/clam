@@ -1,4 +1,5 @@
-// These stay apart. Only a module in what two applications make is the same argument.
+// What is made in the same way is the same argument, also in what an application makes.
+// All the others stay apart.
 module type Ord {
     type Key;
 
@@ -62,7 +63,7 @@ of_a::Set through_a_module_type(of_sealed::Set set) { return set; }
 
 of_sealed::Set through_two(of_again::Set set) { return set; }
 
-of_a::Set made_by_hand(of_made::Set set) { return set; }
+of_a::Set made_by_hand(of_made::Set set) { return set; } // fine
 
 of_a::Set for_other_arguments(of_others::Set set) { return set; }
 
@@ -73,4 +74,4 @@ of_a::Set a_module_in_it(of_helper::Set set) { return set; }
 module holds_a = holds(a);
 module holds_b = holds(b);
 
-holds_a::Held the_applications(holds_b::Held held) { return held; }
+holds_a::Held the_applications(holds_b::Held held) { return held; } // fine

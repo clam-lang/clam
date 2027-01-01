@@ -74,6 +74,10 @@ type ('ty, 'written) t = {
   mutable is_adding : bool;  (** whether [add_those_in_bodies] is running *)
   mutable in_bodies : Application.t list Functors.t;
       (** the applications in the body of each functor *)
+  with_real_arguments : Application.mapped;
+  made_inside : Application.made_inside;
+      (** what is in the body of an application, where an argument that is
+          missing [Is_wrong] *)
 }
 
 let inside_of inner place ~unknown =
@@ -93,6 +97,8 @@ let create () =
     without_real_arguments = [];
     is_adding = false;
     in_bodies = Functors.empty;
+    with_real_arguments = Application.nothing_mapped ();
+    made_inside = Application.nothing_made_inside ();
   }
 
 let add_known t id known =
@@ -109,8 +115,11 @@ let add t ~in_body_of id written =
           t.in_bodies)
     in_body_of
 
-let with_real_arguments language =
-  Application.map_arguments language.real_argument
+let with_real_arguments language { with_real_arguments = mapped; _ } =
+  Application.map_arguments ~mapped ~functor_:(Fun.const None)
+    language.real_argument
+
+let made_inside t = function Is_wrong -> Some t.made_inside | Stays -> None
 
 (* Adds each application of [without_real_arguments] by its real arguments too.
 
@@ -127,7 +136,7 @@ let rec add_with_real_arguments language t =
   match t.without_real_arguments with
   | [] -> ()
   | written :: rest ->
-      let real = with_real_arguments language written in
+      let real = with_real_arguments language t written in
       let known = Applications.find written t.applications in
       t.without_real_arguments <- rest;
       t.by_real_arguments <- Applications.add real known t.by_real_arguments;
@@ -139,7 +148,7 @@ let known_by_any_name language t id =
   | None ->
       add_with_real_arguments language t;
       Applications.find_opt
-        (with_real_arguments language id)
+        (with_real_arguments language t id)
         t.by_real_arguments
 
 (* The argument that [find] has in the application [outer] or in one around it, or
@@ -310,12 +319,14 @@ and functor_given_in language t place functor_ =
 
 and argument_in_place language t place ~unknown argument =
   let inside = argument_in_place language t place ~unknown in
+  let functor_ = functor_in_place language t place in
   match (argument.identity, place) with
   | (File _ | C_headers _ | Module { written_in = File_top; _ }), _ -> argument
-  | Module _, In outer ->
-      Application.argument_inside argument ~outer ~argument:inside
-  | Module { written_in = Application _; _ }, In_given _ ->
-      Application.map_argument inside argument
+  | (Made_by _ | Module _), In outer ->
+      Application.argument_inside ?made_inside:(made_inside t unknown) ~outer
+        ~functor_ ~argument:inside argument
+  | (Made_by _ | Module { written_in = Application _; _ }), In_given _ ->
+      Application.map_argument ~functor_ inside argument
   (* It has been through the place already, as what is given. *)
   | Module { written_in = Body_of _; _ }, In_given _ -> argument
   | Parameter instance, _ ->
@@ -323,6 +334,13 @@ and argument_in_place language t place ~unknown argument =
         ~step:(argument_in_place language t)
         ~find:(argument_in language t instance) ~other_name:(fun () ->
           language.other_names.argument_of instance)
+
+(* What a functor in an argument is in [place], if it is one of a parameter. *)
+and functor_in_place language t place =
+  let given = functors_given_in language t place in
+  fun functor_ ->
+    given functor_
+    |> Option.map (fun { applied = { functor_; _ }; _ } -> functor_)
 
 (* If [inner] applies a functor of a parameter, it is what the one that is given
    for it applies, which has the parameters of both:
@@ -341,10 +359,13 @@ and argument_in_place language t place ~unknown argument =
      } *)
 and application_in_place language t place ~given ~unknown inner =
   let argument = argument_in_place language t place ~unknown in
+  let functor_ = functor_in_place language t place in
   let id =
     match place with
-    | In outer -> Application.inside inner ~outer ~argument
-    | In_given _ -> Application.map_arguments argument inner
+    | In outer ->
+        Application.inside ?made_inside:(made_inside t unknown) ~outer ~functor_
+          ~argument inner
+    | In_given _ -> Application.map_arguments ~functor_ argument inner
   in
   if not (Applications.mem id t.applications) then
     arguments_of language t inner

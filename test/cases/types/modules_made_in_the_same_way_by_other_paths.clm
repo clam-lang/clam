@@ -1,0 +1,68 @@
+// What a module in a functor is as an argument, by the paths that lead to it.
+
+module type Any { type Key; }
+
+module rev(elem : Any) {
+    type Key = elem::Key;
+
+    module order = elem; // a module of its own, which shows less than the argument
+    module hidden : Any<Key = elem::Key> = elem;
+    module own {
+        type Key = elem::Key;
+    }
+}
+
+module tree(elem : Any) {
+    type Set = struct { elem::Key*? least; };
+}
+
+module both(elem : Any) {
+    module r = rev(elem);
+    module by_order = tree(r::order);
+    module by_hidden = tree(r::hidden);
+    module by_own = tree(r::own);
+    module by_elem = tree(elem);
+
+    by_order::Set* inside(by_elem::Set* set) {
+        return set; // error: `rev(elem)::order` is not `elem`
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module b = both(ints);
+module first = rev(ints);
+module second = rev(ints);
+module other = second::own;
+
+module first_order = tree(first::order);
+module second_order = tree(second::order);
+module second_hidden = tree(second::hidden);
+module second_own = tree(other);
+module of_ints = tree(ints);
+
+first_order::Set* two_applications(second_order::Set* set) {
+    return set; // fine: both are `tree(rev(ints)::order)::Set`
+}
+
+b::by_order::Set* order(first_order::Set* set) {
+    return set; // fine: this one too
+}
+
+b::by_hidden::Set* hidden(second_hidden::Set* set) {
+    return set; // fine: `hidden` is made in the same application
+}
+
+b::by_own::Set* own(second_own::Set* set) {
+    return set; // fine: by an alias
+}
+
+first_order::Set* argument(of_ints::Set* set) {
+    return set; // error: `rev(ints)::order` is not `ints`
+}
+
+first_order::Set* other_member(second_hidden::Set* set) {
+    return set; // error: nor is it `rev(ints)::hidden`
+}

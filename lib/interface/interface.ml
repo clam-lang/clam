@@ -279,8 +279,8 @@ let stays_abstract symbol (slot : Ty.slot) =
 let in_outer outer ~(owner : Symbol.Owner.t) ~inner ~apply =
   match (outer, inner, owner) with
   (* [in_application] knows what the functor is. *)
-  | Some _, Some ({ functor_; _ } : Symbol.Application.t), _
-    when Symbol.Application.is_of_parameter functor_ ->
+  | Some _, Some inner, _ when Symbol.Application.has_functor_of_parameter inner
+    ->
       None
   | Some { application; argument_of }, Some inner, _ ->
       let argument (written : Symbol.Application.argument) =
@@ -288,9 +288,12 @@ let in_outer outer ~(owner : Symbol.Owner.t) ~inner ~apply =
         | Parameter instance ->
             Symbol.Instance_id.Map.find_opt instance argument_of
             |> Option.value ~default:written
-        | File _ | C_headers _ | Module _ -> written
+        | File _ | C_headers _ | Made_by _ | Module _ -> written
       in
-      let made = Symbol.Application.inside inner ~outer:application ~argument in
+      let made =
+        Symbol.Application.inside ~outer:application ~functor_:(Fun.const None)
+          ~argument inner
+      in
       if Symbol.Application.equal made inner then None else Some (apply made)
   | Some { application; _ }, None, Functor { functor_; _ }
     when Option.is_some (Symbol.Application.of_functor functor_ application) ->
@@ -633,9 +636,9 @@ and substitution ?to_define types ~cyclic
    as others do not know what that makes, or if [inner] is of a functor of a
    parameter. *)
 and in_application types ~cyclic application inner =
-  let is_another { made; _ } ({ functor_; _ } : Symbol.Application.t) =
+  let is_another { made; _ } inner =
     Defined_functors.makes_any made
-    || Symbol.Application.is_of_parameter functor_
+    || Symbol.Application.has_functor_of_parameter inner
   in
   match (types.functors, application, inner) with
   | Some ({ made; _ } as functors), Some id, Some inner

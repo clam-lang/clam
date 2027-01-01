@@ -1,0 +1,17 @@
+module type Any { type Key; }
+
+module pair(a : Any, b : Any) {
+    type Key = a::Key;
+    type Both = struct { a::Key first; b::Key second; };
+
+    int made = 0;
+
+    int count() {
+        made++;
+        return made;
+    }
+}
+
+module counted(elem : Any) {
+    type Box = struct { elem::Key key; };
+}

@@ -1,0 +1,12 @@
+error: mismatched types
+    ┌─ modules_made_in_the_same_way_by_other_paths.clm:27:16
+ 27 │          return set; // error: `rev(elem)::order` is not `elem`
+    │                 ^^^ expected `modules_made_in_the_same_way_by_other_paths::tree(modules_made_in_the_same_way_by_other_paths::rev(elem)::order)::Set*`, found `modules_made_in_the_same_way_by_other_paths::tree(elem)::Set*`
+error: mismatched types
+    ┌─ modules_made_in_the_same_way_by_other_paths.clm:63:12
+ 63 │      return set; // error: `rev(ints)::order` is not `ints`
+    │             ^^^ expected `modules_made_in_the_same_way_by_other_paths::tree(modules_made_in_the_same_way_by_other_paths::rev(modules_made_in_the_same_way_by_other_paths::ints)::order)::Set*`, found `modules_made_in_the_same_way_by_other_paths::tree(modules_made_in_the_same_way_by_other_paths::ints)::Set*`
+error: mismatched types
+    ┌─ modules_made_in_the_same_way_by_other_paths.clm:67:12
+ 67 │      return set; // error: nor is it `rev(ints)::hidden`
+    │             ^^^ expected `modules_made_in_the_same_way_by_other_paths::tree(modules_made_in_the_same_way_by_other_paths::rev(modules_made_in_the_same_way_by_other_paths::ints)::order)::Set*`, found `modules_made_in_the_same_way_by_other_paths::tree(modules_made_in_the_same_way_by_other_paths::rev(modules_made_in_the_same_way_by_other_paths::ints)::hidden)::Set*`

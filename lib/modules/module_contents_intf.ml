@@ -209,25 +209,20 @@ module Representation = struct
             application has for it. It is a module of its own, whose names have
             the symbols of `elem`, or of the argument. *)
 
-  and applied = {
-    application : Symbol.Application.t;
-    of_ : bodies;
-    in_body : Symbol.Application.argument option;
-  }
-  (** Its bodies are those in the functor, [of_], with the application.
-
-      [in_body] is for a module that the body of a functor has: which argument
-      it is, for a functor that is applied to it. In
+  and applied = { application : Symbol.Application.t; of_ : bodies }
+  (** Its bodies are those in the functor, [of_], with the application. In
 
       {v
-      module map(elem : Ord) { module down = reversed(elem); }
+      module map(elem : Ord) {
+          module down = reversed(elem);
+          module hidden : Ord = elem;
+      }
       module a = map(int_ord);
-      module b = map(int_ord);
       v}
 
-      it is `map(int_ord)::down` for `a::down` and for `b::down`. They have the
-      same types, and so has what a functor makes of either. It is [None] for
-      `a` and `b`, which are two arguments. *)
+      `a` has `map(int_ord)` with the whole body of `map`, `a::hidden` has it
+      with the `hidden` of that body, and `a::down` has `reversed(int_ord)` with
+      the body of `reversed`. *)
 
   let compare_braces a b =
     Order.lexicographic
@@ -386,6 +381,9 @@ module Representation = struct
             v}
 
             and so those of `a::k::inside` have to be those of `a::down`. *)
+    made_inside : Symbol.Application.made_inside;
+        (** what applications become, by what is given for the parameters here.
+            So what adds a parameter starts with an empty one. *)
   }
   (** What each module has become, by its instance, and each functor. *)
 

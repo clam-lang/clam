@@ -1,0 +1,59 @@
+// The types depend on how a module is made, and the variables on which one it is.
+
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int calls = 0;
+
+    int compare(Key* a, Key* b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct { elem::Key*? smallest; };
+
+    bool is_before(elem::Key* a, elem::Key* b) {
+        return elem::compare(a, b) < 0;
+    }
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module d = reversed(ints);
+module e = reversed(ints); // made as `d` is
+module a = map(ints);
+
+module by_d = sorted(d);
+module by_e = sorted(e);
+
+by_d::Set names(by_e::Set set) {
+    return set; // fine: both are `sorted(reversed(ints))::Set`
+}
+
+by_d::Set places(a::keys::Set set) {
+    return set; // fine: `a::down` is `reversed(ints)` too
+}
+
+int main() {
+    int one = 1;
+    int two = 2;
+    by_d::is_before(&two, &one); // counts in `d::calls`
+    return d::calls * 10 + e::calls - 10; // `e::calls` is another variable
+}

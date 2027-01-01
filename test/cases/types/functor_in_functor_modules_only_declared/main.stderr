@@ -5,7 +5,7 @@ error: mismatched types
 error: mismatched types
     ┌─ main.clm:11:45
  11 │  a::keys::Set* of_another_functor() { return p::keys::fresh(); }
-    │                                              ^^^^^^^^^^^^^^^^ expected `map::map(int_ord)::keys::Set*`, found `map::pairs(int_ord, main::packed)::keys::Set*`
+    │                                              ^^^^^^^^^^^^^^^^ expected `map::map(int_ord)::keys::Set*`, found `map::pairs(int_ord, coll::wraps(int_ord))::keys::Set*`
 error: mismatched types
     ┌─ main.clm:13:44
  13 │  a::keys::Set* of_another_module() { return a::shown::fresh(); }

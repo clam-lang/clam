@@ -100,6 +100,8 @@ type t = {
       (** for a function or a variable of an application, as `a::holds`, what
           the functor calls it *)
   applications : (ty, Realized.application) Nested_applications.t;
+  with_real_arguments : Symbol.Application.mapped;
+      (** what [with_real_arguments_of] has found. Each use of a type asks. *)
   mutable in_bodies : in_body list Functors.t;
       (** the applications in the body of each functor, also in a functor in
           there, the last one first *)
@@ -252,6 +254,7 @@ let create (known : Realized.t) ~hidden_types ~implementation ~own =
       asked = Ids.singleton own;
       made = Symbols.empty;
       applications = Nested_applications.create ();
+      with_real_arguments = Symbol.Application.nothing_mapped ();
       in_bodies = Functors.empty;
       by_module = Instance_id.Map.empty;
       made_modules = Instance_id.Map.empty;
@@ -294,8 +297,9 @@ let rec argument_from t ~seen (written : Symbol.Application.argument) =
   match written.identity with
   | File _ | C_headers _ | Parameter _ -> written
   | Module { written_in = Body_of _; _ } -> written
-  | Module { written_in = Application _; _ } ->
-      Symbol.Application.map_argument (argument_from t ~seen) written
+  | Made_by _ | Module { written_in = Application _; _ } ->
+      Symbol.Application.map_argument ~functor_:(Fun.const None)
+        (argument_from t ~seen) written
   | Module { instance; written_in = File_top } -> (
       let module_id = Instance_id.module_id instance in
       match Instance_id.Map.find_opt instance t.known.argument_of with
@@ -312,7 +316,8 @@ let rec argument_from t ~seen (written : Symbol.Application.argument) =
           argument_from t ~seen written)
 
 let with_real_arguments_of t =
-  Symbol.Application.map_arguments
+  Symbol.Application.map_arguments ~mapped:t.with_real_arguments
+    ~functor_:(Fun.const None)
     (argument_from t ~seen:Arguments_followed.none)
 
 (* What the applications are made of here. The parameter of a definition in a

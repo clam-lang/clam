@@ -150,8 +150,9 @@ val apply :
     an instance or in the `.clm` that defines it, the alias goes along. These
     keep what each module has become, by its instance, and each functor. *)
 
-val nothing_becomes : Module_contents.becomes
-(** Every module and functor is still what it was. *)
+val nothing_becomes : unit -> Module_contents.becomes
+(** [nothing_becomes ()] is that every module and functor is still what it was.
+*)
 
 val functor_became :
   Module_contents.becomes ->

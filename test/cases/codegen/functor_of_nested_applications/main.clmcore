@@ -1,0 +1,46 @@
+// main.clmcore
+type lib::Key@78<ints,chars> = struct { int; char; };
+type lib::Key@78<ints,ints> = struct { int; int; };
+type lib::Key@78<<key.h>,ints> = struct { long; int; };
+type lib::Key@162<ints> = struct { int; };
+type lib::Key@162<lib::pair(ints, chars)> = struct { lib::Key@78<ints,chars>; };
+type lib::Key@162<lib::pair(ints, ints)> = struct { lib::Key@78<ints,ints>; };
+type lib::Key@162<lib::pair(<key.h>, ints)> = struct { lib::Key@78<<key.h>,ints>; };
+type lib::Key@162<lib::box(ints)> = struct { lib::Key@162<ints>; };
+type lib::Key@162<lib::box(lib::box(ints))> = struct { lib::Key@162<lib::box(ints)>; };
+type lib::Key@162<lib::box(ints)::around(chars)> = struct { lib::Key@281<chars>; };
+type lib::Key@162<lib::box(lib::box(lib::box(ints)))> = struct { lib::Key@162<lib::box(lib::box(ints))>; };
+type lib::Key@162<lib::box(lib::box(lib::box(lib::box(ints))))> = struct { lib::Key@162<lib::box(lib::box(lib::box(ints)))>; };
+type lib::Key@162<lib::box(lib::box(lib::box(lib::box(#9b33ea7e))))> = struct { lib::Key@162<lib::box(lib::box(lib::box(lib::box(ints))))>; };
+type lib::Key@281<chars> = struct { int; char; };
+
+int main() {
+  lib::Key@162<lib::pair(ints, chars)> a;
+  lib::Key@78<ints,chars> %1 = (lib::Key@78<ints,chars>){1, 97};
+  a = (lib::Key@162<lib::pair(ints, chars)>){%1};
+  lib::Key@162<lib::pair(<key.h>, ints)> b;
+  lib::Key@78<<key.h>,ints> %3 = (lib::Key@78<<key.h>,ints>){2, 3};
+  b = (lib::Key@162<lib::pair(<key.h>, ints)>){%3};
+  lib::Key@162<lib::pair(ints, ints)> c;
+  lib::Key@78<ints,ints> %5 = (lib::Key@78<ints,ints>){4, 5};
+  c = (lib::Key@162<lib::pair(ints, ints)>){%5};
+  lib::Key@162<lib::box(ints)::around(chars)> d;
+  lib::Key@281<chars> %7 = (lib::Key@281<chars>){6, 98};
+  d = (lib::Key@162<lib::box(ints)::around(chars)>){%7};
+  lib::Key@162<lib::box(lib::box(lib::box(lib::box(#9b33ea7e))))> e;
+  lib::Key@162<ints> %9 = (lib::Key@162<ints>){7};
+  lib::Key@162<lib::box(ints)> %10 = (lib::Key@162<lib::box(ints)>){%9};
+  lib::Key@162<lib::box(lib::box(ints))> %11 = (lib::Key@162<lib::box(lib::box(ints))>){%10};
+  lib::Key@162<lib::box(lib::box(lib::box(ints)))> %12 = (lib::Key@162<lib::box(lib::box(lib::box(ints)))>){%11};
+  lib::Key@162<lib::box(lib::box(lib::box(lib::box(ints))))> %13 = (lib::Key@162<lib::box(lib::box(lib::box(lib::box(ints))))>){%12};
+  e = (lib::Key@162<lib::box(lib::box(lib::box(lib::box(#9b33ea7e))))>){%13};
+  int %14 = a.only.first + b.only.second;
+  int %15 = %14 + c.only.first;
+  int %16 = %15 + d.only.mine;
+  int %17 = %16 + e.only.only.only.only.only.only;
+  int %18 = %17 - 21;
+  return %18;
+}
+
+// main.functors.clmcore
+

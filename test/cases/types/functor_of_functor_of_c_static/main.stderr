@@ -17,22 +17,22 @@ error: the size of `Key` in this argument is not known
 error: the size of `Key` in this argument is not known
     ┌─ main.clm:16:29
  16 │      module third = s::outer(w2);
-    │                              ^^ its `Key` is `main::s::outer(main::grow::w)::wide(main::grow::w)::Key`, whose size is not known
+    │                              ^^ its `Key` is `main::s::outer(main::s::outer(e)::wide(e))::wide(main::s::outer(e)::wide(e))::Key`, whose size is not known
     = note: the body of the functor can hold a `Key` by value
 error: the size of `Key` in this argument is not known
     ┌─ main.clm:17:29
  17 │      module w3 = third::wide(w2);
-    │                              ^^ its `Key` is `main::s::outer(main::grow::w)::wide(main::grow::w)::Key`, whose size is not known
+    │                              ^^ its `Key` is `main::s::outer(main::s::outer(e)::wide(e))::wide(main::s::outer(e)::wide(e))::Key`, whose size is not known
     = note: the body of the functor can hold a `Key` by value
 error: the size of `Key` in this argument is not known
     ┌─ main.clm:18:30
  18 │      module fourth = s::outer(w3);
-    │                               ^^ its `Key` is `main::s::outer(main::grow::w2)::wide(main::grow::w2)::Key`, whose size is not known
+    │                               ^^ its `Key` is `main::s::outer(main::s::outer(#69702d75)::wide(main::s::outer(e)::wide(#e62ffd75)))::wide(main::s::outer(main::s::outer(e)::wide(#e62ffd75))::wide(main::s::outer(e)::wide(e)))::Key`, whose size is not known
     = note: the body of the functor can hold a `Key` by value
 error: the size of `Key` in this argument is not known
     ┌─ main.clm:19:30
  19 │      module w4 = fourth::wide(w3);
-    │                               ^^ its `Key` is `main::s::outer(main::grow::w2)::wide(main::grow::w2)::Key`, whose size is not known
+    │                               ^^ its `Key` is `main::s::outer(main::s::outer(#69702d75)::wide(main::s::outer(e)::wide(#e62ffd75)))::wide(main::s::outer(main::s::outer(e)::wide(#e62ffd75))::wide(main::s::outer(e)::wide(e)))::Key`, whose size is not known
     = note: the body of the functor can hold a `Key` by value
 error: a functor that uses a `static` variable of a C header is not supported
     ┌─ main.clm:23:26

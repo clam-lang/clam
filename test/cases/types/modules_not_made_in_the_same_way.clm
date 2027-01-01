@@ -1,0 +1,58 @@
+// What no functor makes is what it is by its place, and a module type makes new
+// types.
+
+module type Any { type Key; }
+
+module rev(elem : Any) {
+    type Key = elem::Key;
+}
+
+module same(elem : Any) {
+    type Key = elem::Key;
+}
+
+module tree(elem : Any) {
+    type Set = struct { elem::Key*? least; };
+}
+
+module ints {
+    type Key = int;
+}
+
+module also_ints {
+    type Key = int;
+}
+
+module r = rev(ints);
+module of_others = rev(also_ints);
+module by_same = same(ints);
+module twice = rev(r);
+module hidden : Any<Key = int> = r;
+module hidden_again : Any<Key = int> = r;
+
+module tree_r = tree(r);
+module tree_others = tree(of_others);
+module tree_same = tree(by_same);
+module tree_twice = tree(twice);
+module tree_hidden = tree(hidden);
+module tree_hidden_again = tree(hidden_again);
+
+tree_r::Set* other_argument(tree_others::Set* set) {
+    return set; // error: `ints` and `also_ints` are two modules with the same text
+}
+
+tree_r::Set* other_functor(tree_same::Set* set) {
+    return set; // error: `rev` and `same` are two functors with the same text
+}
+
+tree_r::Set* applied_twice(tree_twice::Set* set) {
+    return set; // error: `rev(rev(ints))` is not `rev(ints)`
+}
+
+tree_r::Set* with_module_type(tree_hidden::Set* set) {
+    return set; // error: `hidden` has types of its own
+}
+
+tree_hidden::Set* two_module_types(tree_hidden_again::Set* set) {
+    return set; // error: so has `hidden_again`, other ones
+}

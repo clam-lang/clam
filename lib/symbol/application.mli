@@ -92,27 +92,28 @@ and written_in = File_top | Body_of of functor_ | Application of t
     {v
     module int_ord = #include "int_ord";           File
     module stdio = #include "<stdio.h>";           C_headers
+    module down = reversed(int_ord);               Made_by reversed(int_ord)
     module ids : Ord = int_ord;                    Module, and not int_ord
-    module down = reversed(int_ord);               Module, another for each
-                                                   application
     module map(elem : Ord) {
         module keys = sorted(elem);                Parameter, also for a module
                                                    in `elem`
-        module falling = reversed(elem);
-        module least = sorted(falling);            Module, in Body_of map
+        module falling = reversed(elem);           Made_by reversed(elem)
+        module hidden : Ord = elem;                Module, in Body_of map
     }
     module a = map(int_ord);
-    module b = map(int_ord);
-    module c = sorted(a::falling);                 Module, in map(int_ord)
+    module c = sorted(a::falling);                 Made_by reversed(int_ord)
+    module d = sorted(a::hidden);                  Module, in map(int_ord)
     v}
 
-    `a::least` is `sorted(map(int_ord)::falling)`, and so is `b::least`: the
-    argument there is [Module] with the `falling` of the body and the
-    [Application] `map(int_ord)`. So the two have the same types. It is that
-    also where it is named from outside, as in `c`. *)
+    What an application makes is known by the application, and not by where it
+    is written. So `sorted(down)` and `sorted(a::falling)` are one application,
+    and have the same types. A [Module] is known by where it is written, and by
+    the application that it is in: `hidden` is one module for all the
+    applications `map(int_ord)`, and another one for `map(long_ord)`. *)
 and identity =
   | File of Module_id.t
   | C_headers of Header_id.t list
+  | Made_by of t
   | Module of { instance : Instance_id.t; written_in : written_in }
   | Parameter of Instance_id.t
 
@@ -131,8 +132,9 @@ and t = private {
           it. *)
   depth : int;
       (** how many applications are in one another here: 0 for `sorted(ints)`,
-          and 1 for `outer(ints)::inner(longs)` *)
+          and 1 for `sorted(reversed(ints))` *)
   is_in_functor : bool;  (** see {!val-is_in_functor} *)
+  has_functor_of_parameter : bool;  (** see {!val-has_functor_of_parameter} *)
 }
 (** A functor and what it is applied to. {!make} makes them all.
 
@@ -155,7 +157,8 @@ and argument = {
   inside : segment list;
       (** Where it is in its file, for messages. For `sealed` of `main.clm` it
           is [[ Name "sealed" ]], and for a file it is [[]]. For a module that
-          the body of a functor makes, it is where it is in the body. *)
+          the body of a functor has, it is where it is in the body. What is
+          [Made_by] an application is [[]] too. *)
 }
 
 (** A part of a path to what is in a file. *)
@@ -244,30 +247,76 @@ val is_in_functor : t -> bool
     `map` has those of another one, as `sorted(int_ord)`. It is also so for the
     `inner(int_ord)` in the body of the functor that declares `inner`. *)
 
-val map_arguments : (argument -> argument) -> t -> t
-(** [map_arguments f t] is the functor of [t], applied to [f argument] for each
-    argument of [t]. In `outer(elem)::inner(int_ord)` that is for `elem` too,
-    and in `sorted(map(int_ord)::falling)` it is for `int_ord`, and not for
-    `falling`.
+val has_functor_of_parameter : t -> bool
+(** [has_functor_of_parameter t] is whether the functor of [t], or of an
+    application in [t], is {!is_of_parameter}: `sorted(c::reversed(int_ord))`,
+    where `c` is a parameter. *)
 
-    [map_arguments f] is a function that remembers what it has made of each
-    application, and so are {!map_argument}, {!inside}, {!argument_inside} and
-    {!functor_inside} with all but their last argument. *)
+type mapped
+(** What {!map_arguments} has made of each application, for one function. *)
 
-val map_argument : (argument -> argument) -> argument -> argument
-(** [map_argument f argument] is what {!map_arguments} makes of one [argument]:
-    [f argument], or `map(f(int_ord))::falling` for `map(int_ord)::falling`. *)
+val nothing_mapped : unit -> mapped
+
+val map_arguments :
+  ?mapped:mapped ->
+  functor_:(functor_ -> functor_ option) ->
+  (argument -> argument) ->
+  t ->
+  t
+(** [map_arguments ~functor_ f t] is the functor of [t], applied to [f argument]
+    for each argument of [t]. In `outer(elem)::inner(int_ord)` that is for
+    `elem` too, and in `sorted(map(int_ord)::hidden)` it is for `int_ord`, and
+    not for `hidden`.
+
+    An argument that is [Made_by] an application is gone through in the same
+    way. [functor_] says which functor is in the place of its own, if another
+    is: `coll::reversed` for the `c::reversed` of a parameter `c`. The one of
+    [t] itself stays.
+
+    [map_arguments ~functor_ f] is a function that remembers what it has made of
+    each application, and so are {!map_argument}, {!inside}, {!argument_inside}
+    and {!functor_inside} with all but their last argument. *)
+
+val map_argument :
+  functor_:(functor_ -> functor_ option) ->
+  (argument -> argument) ->
+  argument ->
+  argument
+(** [map_argument ~functor_ f argument] is what {!map_arguments} makes of one
+    [argument]: [f argument], or `reversed(f(int_ord))` for `reversed(int_ord)`,
+    and `map(f(int_ord))::hidden` for `map(int_ord)::hidden`. *)
 
 val of_functor : functor_ -> t -> t option
 (** [of_functor functor_ t] is [t], or the application around it, that applies
     [functor_]. For `outer(int_ord)::inner(long_ord)` it is `outer(int_ord)` if
     [functor_] is `outer`, and [None] if it is neither `outer` nor `inner`. *)
 
-val inside : outer:t -> argument:(argument -> argument) -> t -> t
-(** [inside ~outer ~argument t] is what [t], which the body of a functor names,
-    is in [outer], an application of that functor. [argument] says what a
-    parameter, a file or C headers are there, as an argument. A module of the
-    body is that of [outer].
+type made_inside
+(** What {!inside} has made of each application, for each [outer]. A body can
+    have a chain of applications:
+
+    {v
+    module m1 = pair(m0, m0);
+    module m2 = pair(m1, m1);              with all of `m1` in it
+    v}
+
+    Who asks for `m1` and then for `m2` gives the same one for both, or `m1` is
+    gone through again. It is only for one [functor_] and [argument]. *)
+
+val nothing_made_inside : unit -> made_inside
+
+val inside :
+  ?made_inside:made_inside ->
+  outer:t ->
+  functor_:(functor_ -> functor_ option) ->
+  argument:(argument -> argument) ->
+  t ->
+  t
+(** [inside ~outer ~functor_ ~argument t] is what [t], which the body of a
+    functor names, is in [outer], an application of that functor. [argument]
+    says what a parameter, a file or C headers are there, as an argument, and
+    [functor_] is as for {!map_arguments}. A module of the body is that of
+    [outer].
 
     {v
     module outer(elem : Ord) {
@@ -280,14 +329,25 @@ val inside : outer:t -> argument:(argument -> argument) -> t -> t
     v} *)
 
 val argument_inside :
-  outer:t -> argument:(argument -> argument) -> argument -> argument
-(** [argument_inside ~outer ~argument given] is what the argument [given], of an
-    application in the body of a functor, is in [outer]: `map(int_ord)::falling`
-    for `falling`, and [argument given] for a parameter. *)
+  ?made_inside:made_inside ->
+  outer:t ->
+  functor_:(functor_ -> functor_ option) ->
+  argument:(argument -> argument) ->
+  argument ->
+  argument
+(** [argument_inside ~outer ~functor_ ~argument given] is what the argument
+    [given], of an application in the body of a functor, is in [outer]:
+    `reversed(int_ord)` for `reversed(elem)`, `map(int_ord)::hidden` for
+    `hidden`, and [argument given] for a parameter. *)
 
 val functor_inside :
-  outer:t -> argument:(argument -> argument) -> functor_ -> functor_
-(** [functor_inside ~outer ~argument functor_] is what [functor_], which the
+  ?made_inside:made_inside ->
+  outer:t ->
+  functor_:(functor_ -> functor_ option) ->
+  argument:(argument -> argument) ->
+  functor_ ->
+  functor_
+(** [functor_inside ~outer ~functor_ ~argument named] is what [named], which the
     body of a functor names, is in [outer]: `outer(int_ord)::inner` for `inner`.
     A functor that is not written in the one of [outer] stays the same. *)
 
