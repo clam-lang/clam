@@ -60,7 +60,7 @@
 type t = {
   span : Source.Span.t;  (** the name *)
   word : string;  (** how it is spelled, as {!Name.spelled_name} has it *)
-  referent : Referent.t;  (** what it stands for, as {!Name.all} finds it *)
+  referent : Named.referent;  (** what it stands for, as {!Name.all} finds it *)
   role : Identity.role;
   moniker : Moniker.t;
   defined_by : Moniker.t option;

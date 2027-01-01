@@ -89,14 +89,15 @@ let module_named name module_ =
 
 (* A member is shown as a variable of its type is: `int x`. *)
 let member_named (analysis : Driver.analysis)
-    ({ body_id; index; name } : Members.declared) =
+    ({ body_id; index } : Named.member) =
   if Ty.Body_id.Map.mem body_id analysis.structs then
     List.nth_opt (Ty.all_members analysis.structs body_id) index
-    |> Option.map (fun ({ slot; _ } : Ty.member) ->
-        Format.asprintf "%a %s" Ty.pp_slot slot name)
+    |> Option.and_then (fun ({ name; slot; _ } : Ty.member) ->
+        name
+        |> Option.map (fun name -> Format.asprintf "%a %s" Ty.pp_slot slot name))
   else None
 
-let of_referent workspace analysis : Referent.t -> string option = function
+let of_referent workspace analysis : Named.referent -> string option = function
   | Symbol s -> symbol (Workspace.index workspace analysis) analysis s
   | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->

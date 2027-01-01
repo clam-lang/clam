@@ -24,6 +24,7 @@ let empty =
     types = Symbol.Map.empty;
     structs = Symbol.Body_id.Map.empty;
     enums = Symbol.Body_id.Map.empty;
+    member_names = Named.Member_map.empty;
     realized =
       {
         names = no_names;
@@ -79,6 +80,7 @@ let union a b =
     types = Symbol.Map.union first a.types b.types;
     structs = Symbol.Body_id.Map.union first a.structs b.structs;
     enums = Symbol.Body_id.Map.union first a.enums b.enums;
+    member_names = Named.Member_map.union first a.member_names b.member_names;
     realized = union_realized a.realized b.realized;
   }
 
@@ -1926,6 +1928,7 @@ let substitute_all (substitution : Ty.substitution) (t : t) : t =
     types = Symbol.Map.map (Ty.substitute substitution) t.types;
     structs = Symbol.Body_id.Map.map (Ty.substitute_body substitution) t.structs;
     enums = t.enums;
+    member_names = t.member_names;
     realized = substitute_realized substitution t.realized;
   }
 
@@ -2836,7 +2839,16 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
     Elaborate.enums elaborate
     |> Symbol.Body_id.Map.filter (fun id _ -> is_own_body id)
   in
-  let own = { values = !values; types; structs; enums; realized } in
+  let own =
+    {
+      values = !values;
+      types;
+      structs;
+      enums;
+      member_names = Elaborate.member_names elaborate;
+      realized;
+    }
+  in
   let externs = List.concat_map (fun st -> List.rev st.externs) states in
   let at_top =
     List.filter

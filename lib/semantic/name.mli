@@ -52,7 +52,7 @@
     the offset of `elem` gives the parameter, also if the file has a module
     `elem`. *)
 
-type t = { span : Source.Span.t; referent : Referent.t }
+type t = { span : Source.Span.t; referent : Named.referent }
 (** A name in the text, and what it stands for. *)
 
 val at : Driver.analysis -> Source.Offset.t -> t option

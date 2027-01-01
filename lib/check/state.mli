@@ -42,9 +42,9 @@ type t = {
           [enum { A = 1, B = A * 2 }] is an `int`, and not yet in [constants].
       *)
   mutable next_label : int;
-  mutable members : Typed.named_member Source.Offset.Map.t;
-      (** the member that each name of one stands for. Only {!name_member}
-          changes it. *)
+  names : Named.name Dynarray.t;
+      (** what each name of a member or a case in a function stands for, in the
+          order in which the check met them. Only {!name_member} adds to it. *)
   flow : Flow.t;  (** what is known at the point the check has reached *)
   addressed : Symbol.Set.t;
       (** the variables whose address is taken, so that what they hold can
@@ -190,9 +190,9 @@ val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
     reject st e (fun span -> Errors.not_a_pointer span ty)
     ]} *)
 
-val name_member : t -> Token.t -> Typed.named_member -> unit
-(** [name_member st name member] notes that [name], as the `x` of `copy.x`,
-    stands for [member], for {!found}. *)
+val name_member : t -> Token.t -> Named.member -> unit
+(** [name_member st name member] notes that [name], as the `x` of `copy.x`, of
+    [{ .x = 1 }] or of `case .x(n):`, stands for [member], for {!found}. *)
 
 (** {1 The end} *)
 
@@ -201,8 +201,9 @@ type found = {
       (** the members of each struct, union and enum union of the interface and
           of every function *)
   diagnostics : Source.Diagnostic.t list;
-  members : Typed.named_member Source.Offset.Map.t;
-      (** by the offset of each name that stands for one, from {!name_member} *)
+  names : Named.name list;
+      (** each name that {!name_member} noted, and the name of each member of a
+          body that is written in a function, where it is declared *)
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with
     each step, so they are read once, when all the steps are done. *)

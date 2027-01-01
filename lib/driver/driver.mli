@@ -149,6 +149,10 @@ type file = {
   tree : Ast.file;
   origin : Symbol.Body_id.origin;  (** whether it is a [.clmi] or a [.clm] *)
   names : Modules.t;  (** what it declares, with its interface if it has one *)
+  named : Named.t;
+      (** what its names stand for, as far as the phases note it: the names of
+          the members that it declares, and in the root also those that its
+          functions use *)
 }
 (** A file that was read, with what is known of it after `Modules`. *)
 
@@ -162,9 +166,6 @@ type analysis = {
       (** what the names in its functions stand for, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   functions : Typed.fn list;  (** those of the root, checked *)
-  members : Typed.named_member Source.Offset.Map.t;
-      (** what each name of a member in the root stands for, by its offset, and
-          empty for a [.clmi] *)
   structs : Ty.structs;
       (** the members of each struct, union and enum union that the root can
           name, also those in its functions *)

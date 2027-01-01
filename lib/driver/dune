@@ -19,6 +19,7 @@
   target
   ty
   modules
+  named
   c_headers
   c_include
   resolve

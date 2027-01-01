@@ -19,5 +19,6 @@
   layout
   size_errors
   modules
+  named
   type_places
   nested_applications))

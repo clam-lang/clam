@@ -2,7 +2,7 @@ type place = { path : Path.t; start : Source.Offset.t }
 
 type t =
   | Defined_at of place list
-  | Declared_only of { referent : Referent.t; in_module_type : place list }
+  | Declared_only of { referent : Named.referent; in_module_type : place list }
 
 let in_module_type workspace analysis
     ({ span; written_in; _ } : Definition.target) =
@@ -30,7 +30,7 @@ let same_place a b =
 let same a b =
   match (a, b) with
   | Defined_at a, Defined_at b -> List.equal same_place a b
-  | Declared_only a, Declared_only b -> Referent.same a.referent b.referent
+  | Declared_only a, Declared_only b -> Named.same a.referent b.referent
   | (Defined_at _ | Declared_only _), _ -> false
 
 type role = Defines | Declares | Uses

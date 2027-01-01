@@ -24,17 +24,17 @@
     }
     v}
 
-    Each referent is one as {!Referent.same} says, and is found in a map: a
-    symbol by its id, a functor as {!Symbol.Application.compare_functors} orders
-    it, a member by its body and index, a module in a {!Modules.Module_map}, and
-    a module type in a {!Modules.Module_type_map}. *)
+    Each referent is one as {!Named.same} says, and is found in a map: a symbol
+    by its id, a functor as {!Symbol.Application.compare_functors} orders it, a
+    member by its body and index, a module in a {!Modules.Module_map}, and a
+    module type in a {!Modules.Module_type_map}. *)
 
 type t
 (** The referents of one file that have a number so far. *)
 
 val empty : t
 
-val number : t -> Referent.t -> int * t
+val number : t -> Named.referent -> int * t
 (** [number t referent] is the number of [referent] in [t], and [t] itself, if
     it has one. Else it is the next number, and [t] with [referent] numbered so.
 *)

@@ -1,13 +1,13 @@
 type t = {
   span : Source.Span.t;
   word : string;
-  referent : Referent.t;
+  referent : Named.referent;
   role : Identity.role;
   moniker : Moniker.t;
   defined_by : Moniker.t option;
 }
 
-let is_declared_in_function index : Referent.t -> bool = function
+let is_declared_in_function index : Named.referent -> bool = function
   | Symbol symbol ->
       Option.is_some (Check_index.declared_in_function index symbol)
   | Module _ | Functor _ | Module_type _ | Member _ -> false
@@ -20,7 +20,7 @@ let declared_at ~declared places referent =
   List.exists
     (fun ({ start; _ } : Identity.place) ->
       Source.Offset.Map.find_opt start declared
-      |> Option.exists (Referent.same referent))
+      |> Option.exists (Named.same referent))
     places
 
 type found = { moniker : Moniker.t; defined_by : Moniker.t option }
