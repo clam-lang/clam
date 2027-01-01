@@ -57,7 +57,7 @@ The checks of Core are those of `Check.Constant`, which evaluates the constants 
 
 ## Each local is a block of memory, and a pointer is a block and a path
 
-A block holds one value, which can have others in it. Its parts that were never set are `Filled Unset`, and those of `{}` are `Filled Zero`, so an array of a thousand zeros takes no room:
+A block holds one value, which can have others in it. Its parts that were never set are `Filled Unset`, and those of `{}` are `Filled Zero`, so an array of a thousand zeros takes no room (`Filled Unset` is never read: `Check` rejects a variable that may be read before it is set, so the evaluator raises if it reads one):
 
 ```c
 int later() {
@@ -88,8 +88,6 @@ int later() {
 | Problem | A function that has it |
 |---|---|
 | `Undefined Overflow`, and every other failed check | `return n + 1;` with `n` the largest `int` |
-| `No_case` | a `switch` on an enum value that no `case` has |
-| `Unset_value` | a read of a part that was never set |
 | `Freed` | `return *local();`, where `local` returns the address of its own variable |
 | `Reinterpreted` | `(long*)(&i)` of an `int i`, or a pointer as an integer |
 | `Called_as_another_type` | `((long(int)*)f)(1)` of an `int f(int n)`: a call through a pointer to a function of another type, which C leaves undefined |

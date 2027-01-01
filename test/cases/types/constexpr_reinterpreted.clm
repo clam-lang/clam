@@ -1,0 +1,42 @@
+constexpr int reads_volatile() {
+    volatile int x = 1; // error: a `volatile` place
+    return x;
+}
+
+constexpr int writes_text() {
+    char* s = (char*)c"abc";
+    s[0] = (char)1; // error: a string literal
+    return 0;
+}
+
+constexpr float as_float() {
+    int i = 1;
+    float* f = (float*)&i; // error: an `int` seen as a `float`
+    return *f;
+}
+
+constexpr long as_integer() {
+    int i = 1;
+    return (long)&i; // error: a pointer seen as an integer
+}
+
+constexpr float through_void() {
+    int i = 7;
+    void* v = (void*)&i; // fine: any pointer can be a `void*`
+    float* f = (float*)v; // error: it points to an `int`
+    return *f;
+}
+
+constexpr int back_from_void() {
+    int i = 7;
+    void* v = (void*)&i;
+    int* p = (int*)v; // fine: the type that it points to
+    return *p;
+}
+
+int a = reads_volatile();
+int b = writes_text();
+float c = as_float();
+long d = as_integer();
+float e = through_void();
+int f = back_from_void();

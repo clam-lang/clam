@@ -1,0 +1,35 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_reinterpreted.clm:2:18
+  2 │      volatile int x = 1; // error: a `volatile` place
+    │                   ^^^^^ this reads or writes a `volatile` place
+    ·  
+ 37 │  int a = reads_volatile();
+    │          ---------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_reinterpreted.clm:8:5
+  8 │      s[0] = (char)1; // error: a string literal
+    │      ^^^^^^^^^^^^^^^ this writes to a string literal
+    ·  
+ 38 │  int b = writes_text();
+    │          ------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_reinterpreted.clm:14:12
+ 14 │      float* f = (float*)&i; // error: an `int` seen as a `float`
+    │             ^^^^^^^^^^^^^^ this sees a value as one of another type
+    ·  
+ 39 │  float c = as_float();
+    │            ---------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_reinterpreted.clm:20:12
+ 20 │      return (long)&i; // error: a pointer seen as an integer
+    │             ^^^^^^^^ this sees a value as one of another type
+    ·  
+ 40 │  long d = as_integer();
+    │           ------------ in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_reinterpreted.clm:26:12
+ 26 │      float* f = (float*)v; // error: it points to an `int`
+    │             ^^^^^^^^^^^^^ this sees a value as one of another type
+    ·  
+ 41 │  float e = through_void();
+    │            -------------- in this call

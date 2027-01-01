@@ -5,3 +5,11 @@ constexpr int first(int n) { // error: the first declaration is not `constexpr`
 }
 
 int main() { return first(0); }
+
+constexpr int second(int n); // not implemented: a `constexpr` declaration without a body
+
+int second(int n) { // error: the first declaration is `constexpr`
+    return n;
+}
+
+int other() { return second(0); }

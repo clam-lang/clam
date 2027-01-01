@@ -94,7 +94,7 @@ let rec result structs (ty : Ty.t) (value : value) : (Typed.constant, _) result
     =
   match (value, ty) with
   | Filled Zero, _ -> Ok (zero_of ty)
-  | Filled Unset, _ -> Error Constant.Unset_in_result
+  | Filled Unset, _ -> failwith "a result with a part that was never set"
   | Integer { value; _ }, (Integer ty | Enum { underlying = ty; _ }) ->
       Ok (Typed.Int_value { ty; value })
   | Floating { ty; value }, _ -> Ok (Typed.Floating_value { ty; value })
@@ -104,7 +104,7 @@ let rec result structs (ty : Ty.t) (value : value) : (Typed.constant, _) result
   | ( Function
         (C_symbol _ | Header_function _ | Header_variable _ | Header_macro _),
       _ ) ->
-      Error C_function_result
+      Error Constant.C_function_result
   | Alignment _, _ | Pointer { target = Nowhere; _ }, _ ->
       Error Not_constant_result
   | Pointer { target = Local _; _ }, _ -> Error Points_into_evaluation
@@ -169,6 +169,7 @@ and slice_result slice ~set ~rest =
       in
       Ok (Typed.Slice_value { element; elements = Text_units units; length })
   | Integer _, Pointer { target = Local _; _ } -> Error Points_into_evaluation
-  | Filled Unset, _ | Integer _, Filled Unset -> Error Unset_in_result
+  | Filled Unset, _ | Integer _, Filled Unset ->
+      failwith "a slice with a part that was never set"
   | Integer _, _ -> Error Not_constant_result
   | _ -> failwith "a slice of another value"

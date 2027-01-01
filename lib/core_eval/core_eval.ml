@@ -38,8 +38,6 @@ type function_ = {
 
 type problem =
   | Undefined of Arithmetic.undefined
-  | No_case
-  | Unset_value
   | Freed
   | Reinterpreted
   | Called_as_another_type
@@ -56,6 +54,11 @@ type 'stop failure =
   | Too_deep
   | Stack_full of { nested : int }
   | Stopped of 'stop
+
+(* A read of a part that was never set. [Check] reports a variable that may be
+   read before it is set, and a function with an error does not run, so this is
+   a mistake of the compiler. *)
+let never_set () = failwith "a read of a part that was never set"
 
 (* An evaluation stops by raising one of these, and [call] catches them. A
    [Stop] gets the span of the statement that it is raised in when it leaves
@@ -185,7 +188,7 @@ let rec value_in value path =
       if case = i then value_in payload path else stop Inactive_member
   | Payload 0 :: path, Filled Zero -> value_in (Filled Zero) path
   | Payload _ :: _, Filled Zero -> stop Inactive_member
-  | Payload _ :: _, Filled Unset -> stop Unset_value
+  | Payload _ :: _, Filled Unset -> never_set ()
   | _ :: _, _ -> failwith "a path into a value of another kind"
 
 (* [value] with [new_value] at the end of [path]. A whole member of a union can
@@ -218,7 +221,7 @@ let rec with_value value path new_value =
   | Payload 0 :: path, Filled Zero ->
       Case { case = 0; payload = with_value (Filled Zero) path new_value }
   | Payload _ :: _, Filled Zero -> stop Inactive_member
-  | Payload _ :: _, Filled Unset -> stop Unset_value
+  | Payload _ :: _, Filled Unset -> never_set ()
   | _ :: _, _ -> failwith "a path into a value of another kind"
 
 let value_at run target path =
@@ -239,7 +242,7 @@ let read (ty : Core.ty) value =
   match (value, ty) with
   | ( Filled Unset,
       (Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _) ) ->
-      stop Unset_value
+      never_set ()
   | Filled Zero, Integer ty -> Integer { ty; value = Z.zero }
   | Filled Zero, Floating ty -> Floating { ty; value = Floating.zero }
   | Filled Zero, Bool -> Bool false
@@ -377,7 +380,7 @@ and location_value run = function
       match value_at run target path with
       | Case { case; _ } -> Integer { ty; value = Z.of_int case }
       | Filled Zero -> Integer { ty; value = Z.zero }
-      | Filled Unset -> stop Unset_value
+      | Filled Unset -> never_set ()
       | Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
       | Alignment _ | Parts _ | Union _ ->
           failwith "the tag of what is not an enum union")
@@ -718,7 +721,8 @@ and stmt run frame ~declare (kind : Core.stmt_kind) =
       in
       Breaking (match chosen with Some (_, label) -> label | None -> default)
   | Fail { failure = No_enumerator; _ } -> undefined No_enumerator
-  | Fail { failure = No_case; _ } -> stop No_case
+  | Fail { failure = No_case; _ } ->
+      failwith "an enum with a value that it does not have"
   | Block list -> stmts run frame list
   | Return value -> Returning (operand run frame value)
 

@@ -29,8 +29,8 @@ val result :
   Core_eval.value ->
   (Typed.constant, Constant.call_failure) result
 (** [result structs ty value] is what the evaluator gave, as a constant of type
-    [ty]. A pointer into a local of the evaluation is [Points_into_evaluation],
-    and a part that was never set is [Unset_in_result]:
+    [ty]. A pointer into a local of the evaluation is [Points_into_evaluation].
+    It raises for a part that was never set, which [Check] has ruled out:
 
     {v
     constexpr int* local() {

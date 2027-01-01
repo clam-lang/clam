@@ -728,8 +728,6 @@ let evaluation_stopped ~failed ~at ~call (problem : Core_eval.problem) =
   in
   match problem with
   | Undefined undefined -> stopped (undefined_label undefined)
-  | No_case -> stopped "no `case` has this value"
-  | Unset_value -> stopped "this reads a value that was never set"
   | Freed -> stopped "this uses a pointer to a variable that no longer exists"
   | Reinterpreted -> stopped "this sees a value as one of another type"
   | Called_as_another_type ->
@@ -784,9 +782,6 @@ let call_failed what call (failure : Constant.call_failure) =
   | Points_into_evaluation ->
       Diagnostic.error call ~label:"the result points to a local of the call"
         "a constant cannot point to memory of its evaluation"
-  | Unset_in_result ->
-      Diagnostic.error call ~label:"the result has a part that was never set"
-        failed
   | Not_constant_result ->
       Diagnostic.error call
         ~label:"the result is only known when the program runs" failed
