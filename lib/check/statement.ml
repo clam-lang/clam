@@ -45,47 +45,52 @@ type declared =
       (** `constexpr int N = 3;`, with the `3` as a literal. Each use of `N` is
           its value, so nothing is left to do when the program runs. *)
   | Reported of Source.Span.t
-      (** a constant here that has no value, as what is wrong was reported *)
+      (** a constant that has no value, or something with no name. What is wrong
+          was reported. *)
 
-(* Nothing for one with no name, which has been reported. So has one with no
-   value that is a condition, as in `if (constexpr int N)`. *)
+(* One with no value that is a condition has been reported, as in `if (constexpr
+   int N)`. *)
 let constant st ~is_condition (type_ : Constant_expression.type_of_local) v =
   match (Variable.name v, Variable.initializer_ v) with
-  | None, _ -> None
-  | Some name, initializer_ ->
-      Resolve.definition name st.resolved
-      |> Option.map (fun symbol ->
-          let value =
+  | None, _ -> Reported (node_span v)
+  | Some name, initializer_ -> (
+      let value =
+        Resolve.definition name st.resolved
+        |> Option.and_then (fun symbol ->
             match initializer_ with
             | Some e -> Constant_expression.local st symbol ~name type_ e
             | None ->
                 if not is_condition then
                   report_at st (span v) Modules.constant_without_value;
                 set_constant st symbol (Evaluated None);
-                None
-          in
-          match value with
-          | Some value -> Constant (Expression.literal_of name.span value)
-          | None -> Reported name.span)
+                None)
+      in
+      match value with
+      | Some value -> Constant (Expression.literal_of name.span value)
+      | None -> Reported name.span)
 
 let constants st ~is_condition decl =
   let variables = Var_decl.variables decl in
   match Var_decl.ty decl with
   | Some written ->
       variable_types st written variables
-      |> List.filter_map (fun (v, slot) ->
-          constant st ~is_condition (Declared slot) v)
+      |> List.map (fun (v, slot) -> constant st ~is_condition (Declared slot) v)
   | None ->
       report_second st variables;
-      List.filter_map (constant st ~is_condition (Inferred_by decl)) variables
+      List.map (constant st ~is_condition (Inferred_by decl)) variables
 
 let variables st decl =
+  let declared v = function
+    | Some local -> Local local
+    | None -> Reported (node_span v)
+  in
   match (Var_decl.ty decl, Var_decl.variables decl) with
   | Some written, variables ->
-      variable_types st written variables |> List.filter_map (local st)
+      variable_types st written variables
+      |> List.map (fun ((v, _) as typed) -> declared v (local st typed))
   | None, variables ->
       report_second st variables;
-      List.filter_map (inferred_local st decl) variables
+      List.map (fun v -> declared v (inferred_local st decl v)) variables
 
 let local_type st decl =
   report_all st (Interface.Annotation.attributes (Type_def.attributes decl));
@@ -102,12 +107,13 @@ let declaration st ~is_condition = function
       report_all st (Interface.Annotation.attributes (Var_decl.attributes decl));
       report_all st (Interface.Annotation.alignas (Var_decl.alignas decl));
       if Var_decl.is_constexpr decl then constants st ~is_condition decl
-      else variables st decl |> List.map (fun local -> Local local)
+      else variables st decl
   | Decl_type decl ->
       local_type st decl;
       []
+  | Decl_error decl -> [ Reported (node_span decl) ]
   | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-  | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
+  | Decl_module _ | Decl_module_type _ | Decl_using _ ->
       []
 
 (* Statements that are written as the node. One with no tokens has been
@@ -121,6 +127,14 @@ let locals =
   List.filter_map (function
     | Local local -> Some local
     | Constant _ | Reported _ -> None)
+
+(* What stands for the constants in a header with no value, before the statement
+   that the header is of. So a `constexpr` function with one never runs. *)
+let reported_in declared : Typed.stmt_kind list =
+  declared
+  |> List.filter_map (function
+    | Reported _ -> Some Typed.Invalid_stmt
+    | Local _ | Constant _ -> None)
 
 let statements declared : Typed.stmt list =
   declared
@@ -155,13 +169,19 @@ let variable_condition st h
   in
   (condition, Expression.simple_outcomes st condition)
 
+type header = {
+  typed : Typed.header;
+  outcomes : Expression.outcomes;
+  reported : Typed.stmt_kind list;
+}
+
 (* With no condition written, the declared variable is the condition. *)
 let declared_in_header st h =
   let is_condition = Option.is_none (Cond_header.condition h) in
   Cond_header.declaration h
   |> Option.fold ~none:[] ~some:(declaration st ~is_condition)
 
-let header st h : Typed.header * Expression.outcomes =
+let header st h =
   let declared = declared_in_header st h in
   let condition, outcomes =
     match (Cond_header.condition h, List.rev declared) with
@@ -172,14 +192,18 @@ let header st h : Typed.header * Expression.outcomes =
         (condition, Expression.simple_outcomes st condition)
     | e, _ -> Expression.condition st ~within:(node_span h) e
   in
-  ({ declared = locals declared; condition }, outcomes)
+  {
+    typed = { declared = locals declared; condition };
+    outcomes;
+    reported = reported_in declared;
+  }
 
 let header_opt st h ~within =
   match h with
   | Some h -> header st h
   | None ->
       let condition, outcomes = Expression.condition st ~within None in
-      ({ declared = []; condition }, outcomes)
+      { typed = { declared = []; condition }; outcomes; reported = [] }
 
 let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
     Typed.stmt_kind list =
@@ -452,7 +476,7 @@ let return (st : State.t) context s : Typed.stmt list =
 (* What a `switch` is on *)
 
 (* As in [header], with no expression the declared variable is the operand. *)
-let selection st h : Typed.local list * Cases.operand =
+let selection st h =
   let declared = declared_in_header st h in
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
@@ -468,7 +492,7 @@ let selection st h : Typed.local list * Cases.operand =
         let value, place = Expression.selection st ~within:(node_span h) e in
         { value; place }
   in
-  (locals declared, operand)
+  (declared, operand)
 
 let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
   match value.ty with
@@ -538,12 +562,12 @@ and named_stmt st context ~name s : Typed.stmt list =
       let e = Expr_stmt.expr s in
       of_node s [ Typed.Expr (Expression.infer_opt st ~within:(node_span s) e) ]
   | Stmt_assign s -> assignment st s
-  | Stmt_if s -> of_node s [ if_ st context s ]
-  | Stmt_while s -> of_node s [ while_ st context ~name s ]
+  | Stmt_if s -> of_node s (if_ st context s)
+  | Stmt_while s -> of_node s (while_ st context ~name s)
   | Stmt_do s -> of_node s [ do_ st context ~name s ]
   | Stmt_for s -> of_node s [ for_ st context ~name s ]
   | Stmt_loop s -> of_node s [ loop st context ~name s ]
-  | Stmt_switch s -> of_node s [ switch st context ~name s ]
+  | Stmt_switch s -> of_node s (switch st context ~name s)
   | Stmt_break s -> break st context s
   | Stmt_continue s -> continue st context s
   | Stmt_labeled s ->
@@ -592,8 +616,8 @@ and defer st context ~ends s rest =
   Deferred.report st deferred;
   rest @ at_end
 
-and if_ st context s : Typed.stmt_kind =
-  let header, { Expression.holds; fails } =
+and if_ st context s : Typed.stmt_kind list =
+  let { typed = header; outcomes = { holds; fails }; reported } =
     header_opt st (If_stmt.header s) ~within:(node_span s)
   in
   let then_, else_ =
@@ -601,23 +625,23 @@ and if_ st context s : Typed.stmt_kind =
       (holds, fun () -> body_of st context ~of_:(then_body s) (If_stmt.then_ s))
       (fails, fun () -> body_of st context ~of_:Other_body (If_stmt.else_ s))
   in
-  If { header; then_; else_ }
+  reported @ [ If { header; then_; else_ } ]
 
-and while_ st context ~name s : Typed.stmt_kind =
+and while_ st context ~name s : Typed.stmt_kind list =
   in_loop st context ~name s @@ fun label ~next:_ ~leave context ->
-  let header, outcomes =
+  let { typed = header; outcomes; reported } =
     header_opt st (While_stmt.header s) ~within:(node_span s)
   in
   loop_while st leave header.condition outcomes;
   let body = body_of st context ~of_:Other_body (While_stmt.body s) in
   Flow.stop st.flow;
-  Typed.While { label; header; body }
+  reported @ [ Typed.While { label; header; body } ]
 
 and do_ st context ~name s : Typed.stmt_kind =
   in_loop st context ~name s @@ fun label ~next ~leave context ->
   let body = body_of st context ~of_:Other_body (Do_stmt.body s) in
   Flow.arrive st.flow next;
-  let { Typed.condition; _ }, outcomes =
+  let { typed = { condition; _ }; outcomes; reported = _ } =
     header_opt st (Do_stmt.header s) ~within:(node_span s)
   in
   loop_while st leave condition outcomes;
@@ -672,7 +696,14 @@ and loop st context ~name s : Typed.stmt_kind =
    [next] is the point that a `continue` goes to. Where it has no line, that is
    the start of the loop, and nothing more is learned there. Every `break` and every
    condition that fails goes to [leave]. {!Flow} has a drawing of a `while`. *)
-and in_loop : 'k. State.t -> context -> name:string option -> 'k node -> _ =
+and in_loop :
+    'k 'result.
+    State.t ->
+    context ->
+    name:string option ->
+    'k node ->
+    (Typed.label -> next:Flow.point -> leave:Flow.point -> context -> 'result) ->
+    'result =
  fun st context ~name s check ->
   let label = new_label st in
   let next = Flow.point st.flow and leave = Flow.point st.flow in
@@ -709,19 +740,19 @@ and loop_while (st : State.t) leave condition
 
    The line on the right is there only for a `switch` with no `default` that need
    not cover every value: one on an integer, and not one on an enum. *)
-and switch st context ~name s : Typed.stmt_kind =
+and switch st context ~name s : Typed.stmt_kind list =
   let label = new_label st in
   let clauses = Switch_stmt.clauses s in
-  let header, operand, otherwise_at =
+  let declared, operand, otherwise_at =
     match Switch_stmt.header s with
     | None ->
         let value = invalid (node_span s) in
         let none : Cases.operand = { value; place = None } in
-        ({ Typed.declared = []; condition = value }, none, None)
+        ([], none, None)
     | Some h ->
         let declared, operand = selection st h in
         let operand = switchable st h operand in
-        ({ declared; condition = operand.value }, operand, span h)
+        (declared, operand, span h)
   in
   let start = Flow.here st.flow in
   let leave = Flow.point st.flow in
@@ -747,7 +778,10 @@ and switch st context ~name s : Typed.stmt_kind =
       Flow.go_on st.flow start
   | Nothing | Impossible _ -> ());
   Flow.arrive st.flow leave;
-  Switch { label; header; clauses; otherwise }
+  let header : Typed.header =
+    { declared = locals declared; condition = operand.value }
+  in
+  reported_in declared @ [ Switch { label; header; clauses; otherwise } ]
 
 and in_clauses st context operand ~start = function
   | [] -> []

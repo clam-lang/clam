@@ -1,0 +1,53 @@
+// clam-fmt: off, as it has syntax errors
+
+// Each function would give 2, and the length that calls it would divide by
+// zero. None is run, as what it declares has an error.
+constexpr int in_if(int n) {
+    if (constexpr int K = 1 +; n > 2) { return 1; }
+    return n;
+}
+int[1 / (in_if(2) - 2)] of_if = {};
+
+constexpr int in_while(int n) {
+    while (constexpr int K = ; n > 2) { return 1; }
+    return n;
+}
+int[1 / (in_while(2) - 2)] of_while = {};
+
+constexpr int in_switch(int n) {
+    switch (constexpr int K = 1 +; n) { default: return n; }
+}
+int[1 / (in_switch(2) - 2)] of_switch = {};
+
+constexpr int in_type(int n) {
+    if (constexpr int[1 +] K = 1; n > 2) { return 1; }
+    return n;
+}
+int[1 / (in_type(2) - 2)] of_type = {};
+
+constexpr int second(int n) {
+    if (constexpr int K = 1, L = ; n > 2) { return K; }
+    return n;
+}
+int[1 / (second(2) - 2)] of_second = {};
+
+constexpr int constant_without_name(int n) {
+    constexpr int = 1;
+    return n;
+}
+int[1 / (constant_without_name(2) - 2)] of_constant = {};
+
+constexpr int variable_without_name(int n) {
+    int = 1;
+    return n;
+}
+int[1 / (variable_without_name(2) - 2)] of_variable = {};
+
+// This one has no error, so it runs.
+constexpr int runs(int n) {
+    if (constexpr int K = 1; n > 2) { return K; }
+    return n;
+}
+int[1 / (runs(2) - 2)] of_runs = {};
+
+int main() { return 0; }

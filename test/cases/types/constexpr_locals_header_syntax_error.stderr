@@ -1,0 +1,32 @@
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_syntax_error.clm:6:30
+  6 │      if (constexpr int K = 1 +; n > 2) { return 1; }
+    │                               ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_syntax_error.clm:12:30
+ 12 │      while (constexpr int K = ; n > 2) { return 1; }
+    │                               ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_syntax_error.clm:18:34
+ 18 │      switch (constexpr int K = 1 +; n) { default: return n; }
+    │                                   ^ expected an expression
+error: expected an expression, found `]`
+    ┌─ constexpr_locals_header_syntax_error.clm:23:26
+ 23 │      if (constexpr int[1 +] K = 1; n > 2) { return 1; }
+    │                           ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_syntax_error.clm:29:34
+ 29 │      if (constexpr int K = 1, L = ; n > 2) { return K; }
+    │                                   ^ expected an expression
+error: expected a variable name, found `=`
+    ┌─ constexpr_locals_header_syntax_error.clm:35:19
+ 35 │      constexpr int = 1;
+    │                    ^ expected a variable name
+error: expected a variable name, found `=`
+    ┌─ constexpr_locals_header_syntax_error.clm:41:9
+ 41 │      int = 1;
+    │          ^ expected a variable name
+error: evaluation of the length of an array failed
+    ┌─ constexpr_locals_header_syntax_error.clm:51:5
+ 51 │  int[1 / (runs(2) - 2)] of_runs = {};
+    │      ^^^^^^^^^^^^^^^^^ this divides by zero
