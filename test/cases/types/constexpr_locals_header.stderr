@@ -1,0 +1,21 @@
+error: a constant needs a value
+    ┌─ constexpr_locals_header.clm:2:23
+  2 │      if (constexpr int A, B = 2; n > B) {}
+    │                        ^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_header.clm:3:27
+  3 │      if (constexpr int A = n) {}
+    │                            ^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_header.clm:4:31
+  4 │      switch (constexpr int A = n) {
+    │                                ^ non-constant value
+error: cannot `switch` on a value of type `float`
+    ┌─ constexpr_locals_header.clm:7:12
+  7 │      switch (constexpr float A = 1.0) {
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^^ expected an integer, a `bool`, an enum, or an enum union
+error: cannot find `A` in this scope
+    ┌─ constexpr_locals_header.clm:11:17
+ 11 │      int after = A; // gone with the header
+    │                  ^ not found in this scope

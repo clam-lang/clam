@@ -990,6 +990,34 @@ val always_fails : Source.Span.t -> Constant.undefined -> Diagnostic.t
 
     See {!Failures} for how these are found. *)
 
+val constexpr_local_changes :
+  Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
+(** [constexpr_local_changes span ~from ~into] is for a `constexpr` constant in
+    a function that has a value C23 does not allow ({!Constant.keeps_value}). A
+    constant of a module is converted there, and the language has not settled
+    which of the two holds.
+
+    {v
+    constexpr float tenth = 0.1;
+
+    error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
+
+    constexpr int two = 2.0;
+
+    error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
+    v} *)
+
+val volatile_constexpr : Source.Span.t -> Diagnostic.t
+(** [volatile_constexpr span] is for the name at [span] of a constant in a
+    function that is `volatile` too, which C23 does not allow (6.7.2) and a
+    module does.
+
+    {v
+    constexpr volatile int N = 1;
+
+    error: a `volatile` `constexpr` constant in a function is not implemented yet
+    v} *)
+
 val address_of_constexpr : Source.Span.t -> Diagnostic.t
 (** [address_of_constexpr span] is for `&` on a `constexpr` constant. C23 gives
     it an address, as it is an object, but Clam has only its value:

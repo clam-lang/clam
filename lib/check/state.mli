@@ -20,8 +20,18 @@ module Symbols = Symbol.Map
     definition is read, so that `type T = T*;` is found and reported. *)
 type local_type = Being_defined | Defined of Ty.slot
 
+(** How far the evaluation of a constant that a function declares is. It is
+    [Being_evaluated] while its own initializer is checked, as for the second
+    `N` of `constexpr int N = N + 1;`, which is a cycle. *)
+type local_constant =
+  | Being_evaluated of { name : Source.Span.t }
+      (** [name] is where the constant is declared *)
+  | Evaluated of Interface.constant option
+      (** [None] when what is wrong was reported *)
+
 type kept = {
   locals : Ty.slot Symbols.t;
+  constants : local_constant Symbols.t;
   names : Named.name list;
   next_label : int;
 }
@@ -43,8 +53,9 @@ type t = {
       (** the parameters and variables of every function checked so far *)
   mutable local_types : local_type Symbols.t;
       (** what each `type` in a function names *)
-  mutable constants : Interface.constant Symbols.t;
-      (** the enumerators declared in functions *)
+  mutable constants : local_constant Symbols.t;
+      (** the enumerators and the `constexpr` constants declared in every
+          function checked so far *)
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
       (** the enumerators of the bodies in functions that have begun to be read,
           by [Interface.Elaborate.Being_read]. Until its body ends, `A` in
@@ -193,6 +204,10 @@ val bind : t -> Token.t option -> Ty.slot -> Symbol.t option
     the type in [slot], and is its symbol. It is [None] if [token] is missing or
     names nothing. *)
 
+val set_constant : t -> Symbol.t -> local_constant -> unit
+(** [set_constant st symbol constant] records that [symbol], a `constexpr`
+    constant of a function, is now as far as [constant]. *)
+
 val define_type : t -> Symbol.t -> Ast.type_ -> unit
 (** [define_type st symbol written] is for a `type` in a function, which gives
     [symbol] the type [written]. *)
@@ -255,6 +270,9 @@ val name_member : t -> Token.t -> Named.member -> unit
 
 (** {1 The end} *)
 
+val values : local_constant Symbols.t -> Interface.constant Symbols.t
+(** [values constants] is those of [constants] that have a value. *)
+
 type found = {
   structs : Ty.structs;
       (** the members of each struct, union and enum union of the interface and
@@ -263,6 +281,9 @@ type found = {
   locals : Ty.slot Symbols.t;
       (** the type of each parameter, variable and name that a `case` binds, in
           every function, as {!bind} gave it *)
+  constants : Interface.constant Symbols.t;
+      (** the value of each enumerator and `constexpr` constant that a function
+          declares *)
   names : Named.name list;
       (** each name that {!name_member} noted, and the name of each member of a
           body that is written in a function, where it is declared. They are in

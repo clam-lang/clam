@@ -414,6 +414,10 @@ type t = {
       (** the type of each parameter and variable of [functions] and of the
           functions of [functors], and of each name that a `case` binds, for an
           editor. It is the map that the check keeps as it goes. *)
+  constants : Interface.constant Symbol.Map.t;
+      (** the value of each enumerator and `constexpr` constant that these
+          functions declare, for an editor. In the functions, a use of one is
+          its value. *)
   names : Named.name list;
       (** what each name of a member or a case in a function stands for, and
           where the members of the bodies in functions are declared, for an

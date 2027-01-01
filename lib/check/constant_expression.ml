@@ -60,35 +60,75 @@ let constant_type_not_implemented span ty =
 let type_in_constant span =
   Diagnostic.not_implemented span "a type name in the value of a constant is"
 
-(* A type that a constant cannot have is reported before the initializer is
-   checked, which could need the members of a struct. *)
-let constant_value st ~(declared : Ty.slot) e : Interface.evaluation =
-  if Ty.is_error declared.ty then Evaluation_reported
-  else if not (has_constant_type declared.ty) then (
-    report st (constant_type_not_implemented (expr_span e) declared.ty);
-    Evaluation_reported)
-  else
-    let typed = Expression.expr st ~expected:declared.ty e in
-    match Constant.required ~call:st.call typed with
-    | Ok value -> Evaluates_to (constant_of_value ~declared:declared.ty value)
-    | Error (Call_failed { failure = Being_checked _; _ }) ->
-        Needs_function_being_checked
-    | Error
-        ((Not_constant | Undefined _ | Already_reported | Call_failed _) as
-         error) ->
-        Errors.constant_not_constant (expr_span e) error
-        |> Option.iter (report st);
-        Evaluation_reported
+type evaluated = {
+  constant : Interface.constant;
+  written : Typed.constant;  (** before it was converted to the declared type *)
+  written_as : Ty.t;
+}
+
+let ( let* ) = Result.bind
+
+(* [value] is converted here, so that a call in [found] runs once. *)
+let evaluated (st : State.t) ~declared ({ found; value } : Expression.converted)
+    =
+  let* written, value =
+    match value.kind with
+    | Invalid -> Error Constant.Already_reported
+    | _ when Ty.is_arithmetic found.ty && Ty.is_arithmetic value.ty ->
+        let* written = Constant.required ~call:st.call found in
+        let* value = Constant.convert value.ty written in
+        Ok (written, value)
+    | _ ->
+        let* value = Constant.required ~call:st.call value in
+        Ok (value, value)
+  in
+  let constant = constant_of_value ~declared value in
+  Ok { constant; written; written_as = found.ty }
+
+(* The value of [e] as a constant of the type [declared], where [converted] is
+   [e] as that type. A type that a constant cannot have is reported before the
+   initializer is checked, which could need the members of a struct. *)
+let constant_value st ~declared e converted =
+  if Ty.is_error declared then Error Constant.Already_reported
+  else if not (has_constant_type declared) then (
+    report st (constant_type_not_implemented (expr_span e) declared);
+    Error Already_reported)
+  else evaluated st ~declared (converted ())
+
+let value_as st ~(declared : Ty.slot) e =
+  constant_value st ~declared:declared.ty e (fun () ->
+      Expression.converted_expr st ~expected:declared.ty e)
+
+let report_not_constant st e error =
+  Errors.constant_not_constant (expr_span e) error |> Option.iter (report st)
+
+let initializer_value st ~declared e : Interface.evaluation =
+  match value_as st ~declared e with
+  | Ok { constant; _ } -> Evaluates_to constant
+  | Error (Call_failed { failure = Being_checked _; _ }) ->
+      Needs_function_being_checked
+  | Error
+      ((Not_constant | Undefined _ | Already_reported | Call_failed _) as error)
+    ->
+      report_not_constant st e error;
+      Evaluation_reported
 
 (* What [symbol] is in a constant in a function. An enumerator whose body is
    being read is an integer, and a parameter or a local variable is no
-   constant. *)
+   constant. A constant that is [Being_evaluated] needs itself, and has no value
+   then, so that the cycle is reported once. *)
 let name_in_function (st : State.t) symbol ~used_at : Interface.name_in_constant
     =
   match
     (Symbols.find_opt symbol st.constants, Symbols.find_opt symbol st.being_read)
   with
-  | Some constant, _ -> Has_value constant
+  | Some (Evaluated (Some constant)), _ -> Has_value constant
+  | Some (Evaluated None), _ -> Reported
+  | Some (Being_evaluated { name }), _ ->
+      set_constant st symbol (Evaluated None);
+      report st
+        (Interface.Elaborate.cycle_in_constant (Symbol.name symbol) name);
+      Reported
   | None, Some value -> Interface.enumerator_being_read value
   | None, None when Symbols.mem symbol st.locals -> Not_constant
   | None, None when is_type st symbol -> Type_name
@@ -165,7 +205,7 @@ let rec checked_alone :
     let st =
       create target module_id ~resolved
         ~declarations:{ declarations with aligned_typedef }
-        ~bodies ~constant:(in_type target)
+        ~bodies ~constant:in_type
         ~call:(fun _ -> call)
         ~addressed:(lazy Symbol.Set.empty)
         ~kept:nothing_kept
@@ -173,29 +213,82 @@ let rec checked_alone :
     let found = check st in
     (found, (finish st).diagnostics)
 
-(* A constant in a type in a function, as `int[N]`. Its names were resolved
-   with the function's. *)
-and in_type target (outer : State.t) purpose e : Interface.Elaborate.evaluated =
+(* A constant in a function. Its names were resolved with the function's. *)
+and in_function :
+    'a.
+    State.t ->
+    not_constant:(Source.Span.t -> Diagnostic.t option) ->
+    Ast.expr ->
+    (State.t -> 'a option) ->
+    'a option * Diagnostic.t list =
+ fun outer ~not_constant e check ->
   let named path =
     match (Resolve.use path outer.resolved, span path) with
     | Some symbol, Some used_at -> name_in_function outer symbol ~used_at
     | None, _ | _, None -> Interface.Reported
   in
+  checked_alone outer.target
+    (Symbol.Module_id.built_in "<constant>")
+    {
+      origin = Resolve.origin outer.resolved;
+      call = outer.call;
+      bodies = bodies outer;
+      aligned_typedef = outer.declarations.aligned_typedef;
+    }
+    ~resolved:outer.resolved ~named ~not_constant e check
+
+and in_type st purpose e : Interface.Elaborate.evaluated =
   let found, diagnostics =
-    checked_alone target
-      (Symbol.Module_id.built_in "<constant>")
-      {
-        origin = Resolve.origin outer.resolved;
-        call = outer.call;
-        bodies = bodies outer;
-        aligned_typedef = outer.declarations.aligned_typedef;
-      }
-      ~resolved:outer.resolved ~named
+    in_function st
       ~not_constant:(fun span -> not_a_constant purpose span Not_constant)
       e
       (fun st -> integer_constant st purpose e)
   in
   { found; diagnostics }
+
+type type_of_local = Declared of Ty.slot | Inferred_by of Ast.var_decl
+
+(* The type of the local constant and its value, where [inner] has only what [e]
+   names. An inferred type is that of [e], so nothing is converted. *)
+let local_value (outer : State.t) (inner : State.t) type_ e =
+  match type_ with
+  | Declared declared -> (declared, value_as inner ~declared e)
+  | Inferred_by decl ->
+      let found =
+        Expression.infer_non_void inner ~within:(expr_span e) (Some e)
+      in
+      let declared =
+        Interface.Elaborate.inferred outer.elaborate decl ~from:e found.ty
+      in
+      ( declared,
+        constant_value inner ~declared:declared.ty e (fun () ->
+            { found; value = found }) )
+
+let local (st : State.t) symbol ~(name : Token.t) type_ e =
+  set_constant st symbol (Being_evaluated { name = name.span });
+  let constant, diagnostics =
+    in_function st
+      ~not_constant:(fun span -> Errors.constant_not_constant span Not_constant)
+      e
+      (fun inner ->
+        match local_value st inner type_ e with
+        | { access = { volatility = Volatile; _ }; _ }, _ ->
+            report inner (Errors.volatile_constexpr name.span);
+            None
+        | { ty = into; _ }, Ok { constant; written; written_as } ->
+            if Constant.keeps_value written ~into then Some constant
+            else (
+              report inner
+                (Errors.constexpr_local_changes (expr_span e) ~from:written_as
+                   ~into);
+              None)
+        | _, Error error ->
+            report_not_constant inner e error;
+            None)
+  in
+  report_all st diagnostics;
+  set_constant st symbol (Evaluated constant);
+  constant
 
 (* A constant at module level, whose names are resolved in [scope] here. *)
 let evaluated_at_module_level target ({ origin; _ } as around) scope ~named
@@ -223,6 +316,6 @@ let initializer_ target around scope ~named ~declared e :
     evaluated_at_module_level target around scope ~named
       ~not_constant:(fun span -> Errors.constant_not_constant span Not_constant)
       e
-      (fun st -> Some (constant_value st ~declared e))
+      (fun st -> Some (initializer_value st ~declared e))
   in
   { found = Option.value found ~default:Evaluation_reported; diagnostics }

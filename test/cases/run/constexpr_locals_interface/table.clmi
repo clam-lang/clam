@@ -1,0 +1,14 @@
+type Key;
+
+constexpr int SLOTS = 4;
+
+constexpr int capacity(int rows) {
+    constexpr int WIDTH = SLOTS * 2; // a constant of the interface
+    int[WIDTH] row = {};
+    return rows * (int)row[..].len;
+}
+
+constexpr int CAPACITY = capacity(3); // runs while the interface is read
+
+int find(const Key* key);
+Key* first();

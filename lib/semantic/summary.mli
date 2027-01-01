@@ -30,10 +30,10 @@ val of_referent :
     client that lists the names of a file gives each thing that they stand for
     its summary once, with this, and not at each name.
 
-    It is [None] for a type or an enumerator that is declared in a function, a
-    member of a body that the check does not have, a module type that is not
-    written in a file of [analysis], and a functor that is written nowhere that
-    a search found. *)
+    It is [None] for a type that is declared in a function, a constant with an
+    error, a member of a body that the check does not have, a module type that
+    is not written in a file of [analysis], and a functor that is written
+    nowhere that a search found. *)
 
 val at : Workspace.t -> Path.t -> Source.Offset.t -> t option
 (** [at workspace path offset] is the name at [offset] in the file at [path],

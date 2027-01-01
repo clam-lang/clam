@@ -101,6 +101,10 @@ module type S = sig
 
   (** {1 For the phases that come next} *)
 
+  val constant_without_value : Source.Span.t -> Source.Diagnostic.t
+  (** [constant_without_value span] is the error for the `constexpr int N;` at
+      [span], which has no value. [Check] reports it in a function. *)
+
   val abstract_type_in_module : Source.Span.t -> Source.Diagnostic.t
   (** [abstract_type_in_module span] is the error for a `type N;` that is
       neither in an interface nor in a module type. *)

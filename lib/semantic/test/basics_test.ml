@@ -880,6 +880,89 @@ int count(Buf* buf) { return buf.used; }
     buf: Buf* buf
     |}]
 
+let%expect_test "the constexpr constants of functions" =
+  check
+    [ Hover; Declaration; Definition; Highlight ]
+    {|//- /table.clmi
+constexpr int half(int n) {
+    constexpr int TWO = 2;
+//                ^^^ TWO decl def
+    return n / TWO;
+//             ^^^ TWO
+}
+//- /table.clm
+//- /main.clm
+int f(int n) {
+    constexpr int N = 4;
+//                ^ N decl def
+    constexpr unsigned char M = N * 2;
+//                          ^ M decl def
+//                              ^ N
+    constexpr auto INFERRED = 1.5;
+//                 ^^^^^^^^ INFERRED decl def
+    enum { ENUMERATOR = M + 1 } e = ENUMERATOR;
+//         ^^^^^^^^^^ ENUMERATOR decl def
+//                      ^ M
+//                                  ^^^^^^^^^^ ENUMERATOR
+    type Row = struct { int[N] cells; };
+//                          ^ N
+    {
+        constexpr int N = 5;
+//                    ^ inner decl def
+        n += N;
+//           ^ inner
+    }
+    if (constexpr int HEADER = 3; n > HEADER) {
+//                    ^^^^^^ HEADER decl def
+//                                    ^^^^^^ HEADER
+        n += N;
+//           ^ N
+    }
+    return n;
+}
+|};
+  [%expect
+    {|
+    TWO: int TWO = 2
+    N: int N = 4
+    M: unsigned char M = 8
+    INFERRED: double INFERRED
+    ENUMERATOR: enum { ... } ENUMERATOR = 9
+    inner: int N = 5
+    HEADER: int HEADER = 3
+    |}]
+
+let%expect_test "the constexpr constants of functions that have an error" =
+  check
+    [ Hover; Declaration; Definition; Highlight ]
+    {|//- /main.clm
+int f(int n) {
+//        ^ n decl def
+    constexpr int OF_PARAMETER = n;
+//                ^^^^^^^^^^^^ OF_PARAMETER decl def
+//                               ^ n
+//                               ^ error: attempt to use a non-constant value in a constant
+    constexpr int NEEDS_ITSELF = NEEDS_ITSELF + 1;
+//                ^^^^^^^^^^^^ NEEDS_ITSELF decl def
+//                ^^^^^^^^^^^^ error: cycle detected when evaluating `NEEDS_ITSELF`
+//                               ^^^^^^^^^^^^ NEEDS_ITSELF
+    constexpr int AFTER = OF_PARAMETER + 1;
+//                ^^^^^ AFTER decl def
+//                        ^^^^^^^^^^^^ OF_PARAMETER
+    int[AFTER] xs = {};
+//      ^^^^^ AFTER
+    return AFTER;
+//         ^^^^^ AFTER
+}
+|};
+  [%expect
+    {|
+    n: int n
+    OF_PARAMETER: nothing
+    NEEDS_ITSELF: nothing
+    AFTER: nothing
+    |}]
+
 let%expect_test "a call of a constexpr function of another file" =
   check
     [ Hover; Declaration; Definition ]

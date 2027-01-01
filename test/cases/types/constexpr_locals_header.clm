@@ -1,0 +1,14 @@
+void f(int n) {
+    if (constexpr int A, B = 2; n > B) {}
+    if (constexpr int A = n) {}
+    switch (constexpr int A = n) {
+        default: break;
+    }
+    switch (constexpr float A = 1.0) {
+        default: break;
+    }
+    if (constexpr int A = 1) {}
+    int after = A; // gone with the header
+}
+
+int main() { return 0; }

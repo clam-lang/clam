@@ -15,6 +15,7 @@ module Instance_id = Symbol.Instance_id
 module Body_id = Symbol.Body_id
 
 let abstract_type_in_module = Errors.abstract_type_in_module
+let constant_without_value = Errors.constant_without_value
 let defined_as_itself = Errors.defined_as_itself
 
 module Applied_in_own_body = Applied_in_own_body

@@ -1,0 +1,14 @@
+type Key;
+
+constexpr int bad(int n) {
+    constexpr int K = n;
+    constexpr unsigned ALL = -1;
+    return K;
+}
+
+constexpr int USE = bad(1); // no second error
+
+constexpr int of_key(Key*? key) {
+    constexpr Key K = 1;
+    return 1;
+}

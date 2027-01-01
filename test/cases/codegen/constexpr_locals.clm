@@ -1,0 +1,14 @@
+constexpr int twice(int n) {
+    constexpr int TWO = 2;
+    return n * TWO;
+}
+
+int main() {
+    constexpr int N = twice(3);
+    constexpr int UNUSED = N + 1;
+    int[N] xs = {};
+    if (constexpr bool DEBUG = false) {
+        xs[0] = 1;
+    }
+    return (int)xs[..].len - N;
+}

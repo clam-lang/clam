@@ -66,8 +66,8 @@ let type_ types symbol name (slot : Ty.slot) =
   | Array _ | Slice _ | Function _ | Error ->
       defined (Format.asprintf "%a" Ty.pp_slot slot)
 
-(* [None] for a local type or enumerator, whose meaning [Check] does not
-   give. *)
+(* [None] for a local type, whose meaning [Check] does not give, and for a
+   constant with an error. *)
 let symbol (analysis : Driver.analysis) symbol =
   let name = Token.spell_name (Symbol.name symbol) in
   let { Interface.values; types; _ } = analysis.types in
@@ -76,10 +76,18 @@ let symbol (analysis : Driver.analysis) symbol =
   with
   | Some v, _ -> Some (value name v)
   | None, Some slot -> Some (type_ analysis.types symbol name slot)
-  | None, None ->
-      Symbol.Map.find_opt symbol analysis.locals
-      |> Option.map (fun (slot : Ty.slot) ->
-          Format.asprintf "%a %s" Ty.pp (Ty.drop_outer_restrict slot.ty) name)
+  | None, None -> (
+      match
+        ( Symbol.Map.find_opt symbol analysis.locals,
+          Symbol.Map.find_opt symbol analysis.constants )
+      with
+      | Some slot, _ ->
+          Some
+            (Format.asprintf "%a %s" Ty.pp
+               (Ty.drop_outer_restrict slot.ty)
+               name)
+      | None, Some value -> Some (constant name value)
+      | None, None -> None)
 
 (* A module is shown by its own name, so an alias shows what it stands for. One that
    a module type declares has none, as each module of that type has its own:

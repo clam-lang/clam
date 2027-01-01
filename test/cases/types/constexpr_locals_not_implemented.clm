@@ -1,0 +1,35 @@
+type Point = struct { int x; };
+
+constexpr unsigned ALL = -1; // fine at module level: 4294967295
+constexpr float TENTH = 0.1; // fine at module level: rounded
+constexpr int TWO = 2.0; // fine at module level
+constexpr bool YES = 3; // fine at module level: `true`
+constexpr volatile int V = 1; // fine at module level
+
+void f() {
+    constexpr unsigned all = -1;
+    constexpr float tenth = 0.1;
+    constexpr float odd = 16777217;
+    constexpr int two = 2.0;
+    constexpr bool yes = 3;
+    constexpr bool from_double = 1.0;
+    constexpr volatile int v = 1;
+    constexpr unsigned same = 1; // fine
+    constexpr float half = 0.5; // fine
+    constexpr bool one = 1; // fine
+    constexpr float cast = (float)0.1; // fine: it says that the value changes
+    constexpr unsigned most = (unsigned)-1; // fine
+
+    constexpr int* pointer = nullptr;
+    constexpr int*? optional = nullptr;
+    constexpr Point point = { 1 };
+    constexpr int[2] array = { 1, 2 };
+    constexpr const char[] slice = "ab";
+    constexpr const char* text = c"ab";
+    constexpr auto inferred = "ab";
+    static constexpr int kept = 1; // one error, for `static`
+    extern constexpr int elsewhere = 1;
+    constexpr int cast_from_name = (Point)1;
+}
+
+int main() { return 0; }

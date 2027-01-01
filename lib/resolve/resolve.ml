@@ -330,11 +330,11 @@ let variable st scope v =
 
 let local_variables st scope decl =
   let scope = type_opt st scope (Var_decl.ty decl) in
-  let is_auto (token : Token.t) =
-    match token.kind with Auto -> true | _ -> false
+  let is_implemented (token : Token.t) =
+    match token.kind with Auto | Constexpr -> true | _ -> false
   in
   Var_decl.storage_specifiers decl
-  |> List.filter (fun token -> not (is_auto token))
+  |> List.filter (fun token -> not (is_implemented token))
   |> List.iter (local_specifier st);
   let variable =
     match Var_decl.ty decl with Some _ -> variable | None -> inferred_variable

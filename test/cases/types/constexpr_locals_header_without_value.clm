@@ -1,0 +1,14 @@
+void f(int n) {
+    if (constexpr int A) {
+    }
+    while (constexpr int A) {
+    }
+    switch (constexpr int A) {
+    default:
+        break;
+    }
+}
+
+int main() {
+    return 0;
+}

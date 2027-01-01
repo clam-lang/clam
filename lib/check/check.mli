@@ -87,6 +87,10 @@ val locals : constexpr_functions -> Ty.slot Symbol.Map.t
 (** [locals functions] is the type of each parameter and variable of
     [functions], and of each name that a `case` in them binds. *)
 
+val constants : constexpr_functions -> Interface.constant Symbol.Map.t
+(** [constants functions] is the value of each enumerator and `constexpr`
+    constant that [functions] declare. *)
+
 val functions_without_errors : constexpr_functions -> Typed.fn list
 (** [functions_without_errors functions] is those of [functions] that have no
     error, in the order of the file. Those of a `.clmi` are defined in the C of

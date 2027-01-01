@@ -5399,6 +5399,122 @@ Not decided yet:
 
 - A `constexpr` function in a module type other than that of a `.clmi`, such as that of a functor's parameter. A call of `elem::rows(4)` in the functor would give a constant that depends on the parameter (see "No constant depends on the parameter").
 
+### `constexpr` constants in a function
+
+A function can declare its own constants. They are those of C23 (6.7.2), and a module's constants follow the same rules wherever C23 doesn't say otherwise.
+
+```c
+constexpr int twice(int n) { return n * 2; }
+
+int main() {
+    constexpr int N = twice(3);            // 6: the call runs at compile time
+    constexpr int LAST = N - 1;            // 5: it can use the constants before it
+    type Row = struct { int[N] cells; };   // and so can a type in the function
+
+    Row row = {};
+    int[N] xs = {};                        // an `int[6]`
+    xs[LAST] = N;
+    return row.cells[0] + xs[LAST] - N;
+}
+```
+
+A constant is a value and not a variable: each use is the value, and nothing of the constant is left in the C. So one that is not used costs nothing, and has no warning, as at module level.
+
+#### Its value is a constant expression
+
+It can use the constants and the enumerators in scope, and call `constexpr` functions. A parameter is no constant, and neither is a local variable, also if it is `const`. That is C23's rule (6.6), and differs from C++, where a `const int` with a constant value is one.
+
+```c
+int plain(int n) { return n; }
+
+void f(int n) {
+    const int c = 2;
+    constexpr int A = n;        // error: attempt to use a non-constant value in a constant
+    constexpr int B = c;        // error: attempt to use a non-constant value in a constant
+    constexpr int C = plain(1); // error: cannot call non-`constexpr` function `plain` in a constant expression
+    constexpr int D;            // error: a constant needs a value
+    constexpr int E = 1 / 0;    // error: evaluation of a constant failed
+    int[A] xs = {};             // no second error: `A` has been reported
+}
+```
+
+#### It is in scope in its own value
+
+The scope starts before the initializer, as for every variable in C23 (6.2.1), so a constant hides one of the same name outside the block there too. Its value would need itself, which is the error that a module's constant gets. With `auto`, the name is in scope after the initializer, as for other variables.
+
+```c
+constexpr int N = 4;
+
+void f() {
+    constexpr int N = N + 1;     // error: cycle detected when evaluating `N`
+    constexpr auto M = 3L;       // a `long` of 3
+    constexpr auto K = K + 1;    // error: cannot find `K` in this scope
+}
+```
+
+Like a variable, it belongs to its block, its loop, its header or its clause of a `switch`. No jump can go past it into its scope, as each clause is a scope of its own:
+
+```c
+int f(int n) {
+    constexpr int THREE = 3;
+
+    switch (n) {
+    case THREE:
+        constexpr int K = 30;
+        return K;
+    case THREE + 1:
+        constexpr int K = 40;    // fine: another constant
+        return K;
+    default:
+        return THREE;
+    }
+}
+```
+
+`if`, `while`, `switch` and `for` can declare one in their header. With nothing after it, the constant is the condition, as a variable is: `if (constexpr int DEBUG = 0) { ... }`.
+
+#### In a `constexpr` function
+
+A parameter is not a constant there either, so the constants of the function have one value for all calls, and are evaluated once, when the function is checked. A constant that calls its own function is a cycle, as the body has to be checked before it can run. In C++ it is an error for the same reason.
+
+```c
+constexpr int area(int n) {
+    constexpr int SIDE = 3;
+    return n * SIDE * SIDE;          // fine
+}
+
+constexpr int self(int n) {
+    constexpr int K = self(1);       // error: cycle detected when checking `self`
+    return K + n;
+}
+
+int[area(2)] cells = {};             // an `int[18]`
+```
+
+#### What is not implemented
+
+As at module level, each of these says that it is not implemented yet: a constant of a pointer, a slice, an array, a struct or a union, `&N`, and a name of a type in the value. So does `static` on a constant, as on any variable in a function.
+
+C23 and the constants of a module disagree on these, so they are not decided, and are not implemented in a function:
+
+```c
+constexpr unsigned ALL = -1;         // fine: 4294967295
+constexpr float TENTH = 0.1;         // fine: rounded to a `float`
+constexpr int TWO = 2.0;             // fine: 2
+constexpr volatile int V = 1;        // fine
+
+void f() {
+    constexpr unsigned all = -1;     // error: a `constexpr` constant in a function whose value changes in the conversion to `unsigned int` is not implemented yet
+    constexpr float tenth = 0.1;     // error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
+    constexpr int two = 2.0;         // error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
+    constexpr volatile int v = 1;    // error: a `volatile` `constexpr` constant in a function is not implemented yet
+    constexpr unsigned some = 1;     // fine: the value stays the same
+    constexpr float half = 0.5;      // fine: a `float` has it exactly
+}
+```
+
+C23 rejects all four. It wants a value that the type has exactly, and an integer constant expression for an integer, so that the constant is what is written.
+
 ### Conditional compilation
 
 Platform-specific code is selected per module:

@@ -1,0 +1,46 @@
+type Colour = enum { RED, GREEN };
+
+int global = 1;
+
+int plain(int n) { return n; }
+
+void f(int n) {
+    int v = 1;
+    const int c = 2;
+    constexpr int OF_PARAMETER = n;
+    constexpr int OF_VARIABLE = v;
+    constexpr int OF_CONST = c + 1;
+    constexpr int OF_GLOBAL = global;
+    constexpr int OF_TWO = n + v;
+    constexpr int OF_PLAIN = plain(1);
+    constexpr int OF_NOTHING;
+    constexpr auto INFERRED_OF_NOTHING;
+    constexpr int DIVIDES = 1 / 0;
+    constexpr int OVERFLOWS = 2147483647 + 1;
+    constexpr unsigned char TOO_BIG = 300;
+    constexpr int CUT = 2.5;
+    constexpr Colour NUMBER = 1;
+    constexpr int UNKNOWN = missing;
+    constexpr Missing OF_MISSING = 1;
+    constexpr auto FIRST = 1, SECOND = 2;
+}
+
+// Each of these has been reported once, so a use of it gives no second error.
+int g(int n) {
+    constexpr int BAD = n;
+    constexpr int AFTER = BAD + 1;
+    constexpr int NONE;
+    int[BAD] xs = {};
+    int[AFTER] ys = {};
+    enum { Q = BAD } q = Q;
+    int z = BAD + NONE;
+    int* p = &BAD;
+    switch (n) {
+        case BAD: break;
+        case AFTER: break;
+        default: break;
+    }
+    return z;
+}
+
+int main() { return 0; }

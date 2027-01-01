@@ -1,0 +1,6 @@
+type Key = int;
+
+int main() {
+    constexpr int HERE = bad(2); // no second error
+    return USE + HERE;
+}

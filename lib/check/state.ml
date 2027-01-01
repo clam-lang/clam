@@ -5,8 +5,13 @@ module Elaborate = Interface.Elaborate
 
 type local_type = Being_defined | Defined of Ty.slot
 
+type local_constant =
+  | Being_evaluated of { name : Source.Span.t }
+  | Evaluated of Interface.constant option
+
 type kept = {
   locals : Ty.slot Symbols.t;
+  constants : local_constant Symbols.t;
   names : Named.name list;
   next_label : int;
 }
@@ -20,7 +25,7 @@ type t = {
   mutable elaborate : Elaborate.t;
   mutable locals : Ty.slot Symbols.t;
   mutable local_types : local_type Symbols.t;
-  mutable constants : Interface.constant Symbols.t;
+  mutable constants : local_constant Symbols.t;
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
   mutable names : Named.name list;
@@ -88,17 +93,24 @@ let declare_enumerator st (declared : Elaborate.declared) =
       Resolve.definition token st.resolved
       |> Option.iter (fun symbol ->
           let constant = Interface.Enumerator { enum; value } in
-          st.constants <- Symbols.add symbol constant st.constants)
+          st.constants <-
+            Symbols.add symbol (Evaluated (Some constant)) st.constants)
 
-let nothing_kept : kept = { locals = Symbols.empty; names = []; next_label = 0 }
+let nothing_kept : kept =
+  {
+    locals = Symbols.empty;
+    constants = Symbols.empty;
+    names = [];
+    next_label = 0;
+  }
 
-let kept ({ locals; names; next_label; _ } : t) : kept =
-  { locals; names; next_label }
+let kept ({ locals; constants; names; next_label; _ } : t) : kept =
+  { locals; constants; names; next_label }
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
 let create target module_id ~resolved ~declarations ~bodies ~constant ~call
-    ~addressed ~kept:({ locals; names; next_label } : kept) =
+    ~addressed ~kept:({ locals; constants; names; next_label } : kept) =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
@@ -119,7 +131,7 @@ let create target module_id ~resolved ~declarations ~bodies ~constant ~call
               declare_enumerator (Lazy.force st) enumerator);
         locals;
         local_types = Symbols.empty;
-        constants = Symbols.empty;
+        constants;
         being_read = Symbols.empty;
         next_label;
         names;
@@ -195,6 +207,9 @@ let bind st token slot =
   |> Option.iter (fun symbol -> st.locals <- Symbols.add symbol slot st.locals);
   symbol
 
+let set_constant st symbol constant =
+  st.constants <- Symbols.add symbol constant st.constants
+
 let define_type st symbol written =
   let set progress =
     st.local_types <- Symbols.add symbol progress st.local_types
@@ -248,14 +263,22 @@ type found = {
   structs : Ty.structs;
   diagnostics : Source.Diagnostic.t list;
   locals : Ty.slot Symbols.t;
+  constants : Interface.constant Symbols.t;
   names : Named.name list;
 }
+
+let values constants =
+  Symbols.filter_map
+    (fun _ -> function
+      | Evaluated constant -> constant | Being_evaluated _ -> None)
+    constants
 
 let finish (st : t) =
   {
     structs = structs st;
     diagnostics = Diagnostics.to_list st.diagnostics;
     locals = st.locals;
+    constants = values st.constants;
     names =
       List.rev_append (Elaborate.member_declarations st.elaborate) st.names;
   }
