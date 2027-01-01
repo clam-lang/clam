@@ -97,21 +97,6 @@ let type_differs name span ~earlier ~later =
     ~label:(Format.asprintf "previously declared as `%s`" earlier)
     (Format.asprintf "`%s` redeclared with a different type" name)
 
-let constexpr_differs name span ~later =
-  match later with
-  | Constexpr ->
-      Diagnostic.error span ~label:"the first declaration is not `constexpr`"
-        (Format.asprintf
-           "`constexpr` declaration of `%s` follows a non-`constexpr` \
-            declaration"
-           name)
-  | Not_constexpr ->
-      Diagnostic.error span ~label:"the first declaration is `constexpr`"
-        (Format.asprintf
-           "non-`constexpr` declaration of `%s` follows a `constexpr` \
-            declaration"
-           name)
-
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
 
@@ -1010,6 +995,9 @@ type state = {
   mutable shared : Passed_to_c.t list;
       (** the types written in `extern` declarations *)
   mutable externs : (Symbol.t * Source.Span.t) list;
+  params_at : Source.Span.t option list Symbol.Map.t ref;
+      (** where the parameters of each name that this file declares first are,
+          in the whole file. A variable has none. *)
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -1023,8 +1011,7 @@ let report_all st = Diagnostics.report_all st.diagnostics
      int f(int a, long b) { return a; }      int(int, _)  *)
 let reconcile earlier later =
   match (earlier, later) with
-  | ( Function ({ signature = a; _ } as earlier),
-      Function { signature = b; constexpr = _ } )
+  | Function ({ signature = a; _ } as earlier), Function { signature = b; _ }
     when List.compare_lengths a.params b.params = 0 ->
       let params = List.map2 Ty.reconcile a.params b.params in
       let signature =
@@ -1041,22 +1028,32 @@ let agree a b =
   | (Function _ | Variable _ | Constant _ | Expression _), _ ->
       failwith "declarations of two kinds with one symbol"
 
-(* As in C++, every declaration of a function is `constexpr`, or none is. *)
-let constexpr_agrees st symbol span ~earlier ~later =
+(* Where the first declaration of [symbol] is, if it is a function. One that
+   this file does not declare first is one of the `.clmi`. *)
+let first_declared st symbol : Function_declarations.first =
+  match Symbol.Map.find_opt symbol !(st.params_at) with
+  | Some spans -> In_this_file spans
+  | None -> In_the_interface
+
+(* As in C++, every declaration of a function is `constexpr`, or none is. The
+   parameters agree as [Function_declarations] says. *)
+let declarations_agree st symbol span ~earlier ~later ~params_at =
   match (earlier, later) with
-  | ( Function { constexpr = Constexpr; _ },
-      Function { constexpr = Not_constexpr as later; _ } )
-  | ( Function { constexpr = Not_constexpr; _ },
-      Function { constexpr = Constexpr as later; _ } ) ->
-      report st (constexpr_differs (Symbol.name symbol) span ~later)
+  | Function earlier, Function later ->
+      Function_declarations.disagreements (Symbol.name symbol) span ~earlier
+        ~first:(first_declared st symbol) ~later ~params_at
+      |> report_all st
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> ()
 
-let add_symbol st symbol span value =
+let add_symbol st symbol span value ~params_at =
   let set value = st.values := Symbol.Map.add symbol value !(st.values) in
   match Symbol.Map.find_opt symbol !(st.values) with
-  | None -> set value
+  | None ->
+      set value;
+      st.params_at := Symbol.Map.add symbol params_at !(st.params_at)
   | Some earlier when agree earlier.kind value.kind ->
-      constexpr_agrees st symbol span ~earlier:earlier.kind ~later:value.kind
+      declarations_agree st symbol span ~earlier:earlier.kind ~later:value.kind
+        ~params_at
   | Some earlier ->
       report st
         (type_differs (Symbol.name symbol) span ~earlier:earlier.kind
@@ -1079,10 +1076,11 @@ let add_extern st symbol span = function
      Colour GREEN(Colour c);                   declared multiple times
 
    [Modules] has reported it, and the first of the two counts. *)
-let add st (token : Token.t option) (kind : Modules.entity_kind) value =
+let add st (token : Token.t option) (kind : Modules.entity_kind) value
+    ~params_at =
   match (token, declared_symbol st.module_ token) with
   | Some token, Some (entity, _) when entity.kind = kind ->
-      add_symbol st entity.symbol token.span value;
+      add_symbol st entity.symbol token.span value ~params_at;
       add_extern st entity.symbol token.span value
   | _ -> ()
 
@@ -1122,6 +1120,16 @@ let share st linkage node ty use =
       st.shared <- { at; ty; use; incomplete; passed_by = None } :: st.shared
   | C_symbol, None | (Native | C_header _), _ -> ()
 
+let param st p : Ty.t * declared_param =
+  let ty = Elaborate.param st.elaborate p in
+  ( ty,
+    { name = Option.bind (Param.name p) Token.name; aliasing = Ty.aliasing ty }
+  )
+
+let result st decl =
+  Fn_decl.result decl
+  |> Option.fold ~none:Ty.Error ~some:(Elaborate.result st.elaborate)
+
 let function_ st decl =
   report_all st (Annotation.attributes (Fn_decl.attributes decl));
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
@@ -1130,20 +1138,27 @@ let function_ st decl =
     share st linkage node ty By_value;
     ty
   in
-  let param p = Elaborate.param st.elaborate p |> passed (Param.ty p) in
-  let result =
-    let written = Fn_decl.result decl in
-    written
-    |> Option.fold ~none:Ty.Error ~some:(Elaborate.result st.elaborate)
-    |> passed written
+  let result = result st decl |> passed (Fn_decl.result decl) in
+  let written_params = Fn_decl.params decl in
+  let params, declared =
+    List.map
+      (fun p ->
+        let ty, declared = param st p in
+        (passed (Param.ty p) (Ty.drop_outer_restrict ty), declared))
+      written_params
+    |> List.split
   in
-  let params = List.map param (Fn_decl.params decl) in
   let signature : Ty.signature = { params; result; is_variadic = false } in
   let constexpr =
     if Fn_decl.is_constexpr decl then Constexpr else Not_constexpr
   in
   add st (Fn_decl.name decl) Function
-    { kind = Function { signature; constexpr }; linkage }
+    {
+      kind =
+        Function { signature; constexpr; params = Declared_in_clam declared };
+      linkage;
+    }
+    ~params_at:(List.map Function_declarations.param_span written_params)
 
 let module_variables st decl =
   let linkage = linkage st ~extern:(Var_decl.is_extern decl) in
@@ -1154,7 +1169,9 @@ let module_variables st decl =
     | None -> List.map (fun v -> (v, Ty.mutable_ Error)) variables
   in
   let variable (v, (slot : Ty.slot)) =
-    add st (Variable.name v) Variable { kind = Variable slot; linkage };
+    add st (Variable.name v) Variable
+      { kind = Variable slot; linkage }
+      ~params_at:[];
     slot.ty
   in
   match List.map variable typed with
@@ -2695,6 +2712,7 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
               passed_by = Some (passed_in_interface declaration symbol);
             }))
   in
+  let params_at = ref Symbol.Map.empty in
   let inherited = Symbol.Map.map (Value.substitute real) declared.values in
   values := Symbol.Map.union (fun _ value _ -> Some value) inherited !values;
   let is_defined_later =
@@ -2714,6 +2732,7 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
             is_defined_later;
             shared = [];
             externs = [];
+            params_at;
           }
         in
         List.iter (declaration st) decls;

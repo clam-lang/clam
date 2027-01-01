@@ -1,0 +1,3 @@
+module own = #include "own.h"; // fine: C's rules for the declarations of `scale`
+
+int use(int* out) { return own::scale(out, 2) + own::twice(1); }

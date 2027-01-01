@@ -22,7 +22,7 @@ let constant name : Interface.constant -> string = function
 
 let value name ({ kind; _ } : Interface.value) =
   match kind with
-  | Function { signature; constexpr } ->
+  | Function { signature; constexpr; _ } ->
       let mark =
         match constexpr with Constexpr -> "constexpr " | Not_constexpr -> ""
       in

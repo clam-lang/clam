@@ -1,0 +1,13 @@
+error: `scale` redeclared with a different `restrict` on a parameter
+    ┌─ function_restrict_differs.clm:3:16
+  1 │  int scale(int* restrict out, int n);
+    │                          --- first declared here
+  2 │  
+  3 │  int scale(int* out, int n) { // error: `restrict` in the first declaration
+    │                 ^^^ `restrict` in the first declaration
+error: `shift` redeclared with a different `restrict` on a parameter
+    ┌─ function_restrict_differs.clm:9:25
+  8 │  int shift(int* out, int n);
+    │                 --- first declared here
+  9 │  int shift(int* restrict out, int n); // error: not `restrict` in the first declaration
+    │                          ^^^ not `restrict` in the first declaration

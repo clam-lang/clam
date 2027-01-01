@@ -626,7 +626,12 @@ let function_ import cursor name =
   | None ->
       let params = List.map Clang.text (Clang.signature ty).params in
       let static = Own_copies.of_function import.own_copies cursor in
-      Function { signature = signature import ty; constexpr = Not_constexpr }
+      Function
+        {
+          signature = signature import ty;
+          constexpr = Not_constexpr;
+          params = Declared_in_c;
+        }
       |> from_header import cursor name ~params ~static
       |> known Function
 

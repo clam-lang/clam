@@ -1,0 +1,4 @@
+int scale(int* restrict out, int n);
+int shift(int* out, int n);
+int first(int a, int b);
+int second(int, int b);

@@ -1,0 +1,13 @@
+int scale(int* restrict dst, int n) { // error: named `out` in the `.clmi`
+    *dst = n;
+    return n;
+}
+
+int shift(int* restrict out, int n) { // error: not `restrict` in the `.clmi`
+    *out = n;
+    return n;
+}
+
+int first(int a, int) { return a; } // error: named `b` in the `.clmi`
+
+int second(int a, int b) { return b; } // error: unnamed in the `.clmi`
