@@ -1360,7 +1360,7 @@ constexpr int itself(int n) {
 int one = itself(1);
 ```
 
-A body with an error is reported once, where it is written, and a call of it is not reported again. A file that already has an error before `Check` runs no call at all (`calls` in `driver.ml`), as `Lower` takes only code that has none. The limit on steps comes from `-fconstexpr-steps=N`, through `Driver.options`.
+A body with an error is reported once, where it is written, and a call of it is not reported again. So is a body with a syntax error, which the parser has reported and not the check: `Constexpr_body.check` finds the `Invalid` parts of the tree, and the function is not lowered. A module whose names, interface or included interfaces have an error runs no call at all (`calls` in `driver.ml`), as `Lower` takes only code that has none. A syntax error elsewhere in the module does not stop a call. The limit on steps comes from `-fconstexpr-steps=N`, through `Driver.options`.
 
 What stops an evaluation is reported at the statement in the body, with the call beside it:
 
