@@ -137,13 +137,22 @@ let%expect_test "highlight" =
   highlight unicode_files [ place "main.clm" "p)" ];
   [%expect {| p) -> 3:34-3:35, 3:57-3:58, 3:62-3:63 |}]
 
+let%expect_test "a client that offers UTF-8 gets characters in bytes" =
+  definition ~encoding:Utf_8 unicode_files
+    [ place "main.clm" "sum(p)"; place "main.clm" "Point" ];
+  [%expect
+    {|
+    sum(p) -> shape.clm:1:18-1:21
+    Point -> shape.clmi:1:19-1:24
+    |}]
+
 let%expect_test "references, with the declaration and without" =
   let saved =
     [
       ( "other.clm",
         {|module shape = #include "shape";
 
-int twice(shape::Point* p) { return 2 * shape::sum(p); }
+/* é😀 */ int twice(shape::Point* p) { return 2 * shape::sum(p); }
 |}
       );
     ]
@@ -153,35 +162,50 @@ int twice(shape::Point* p) { return 2 * shape::sum(p); }
   references ~saved ~include_declaration:false unicode_files places;
   [%expect
     {|
-    sum(p) -> main.clm:3:53-3:56, other.clm:3:48-3:51, shape.clm:1:15-1:18, shape.clmi:2:15-2:18
-    sum(p) -> main.clm:3:53-3:56, other.clm:3:48-3:51
+    sum(p) -> main.clm:3:53-3:56, other.clm:3:58-3:61, shape.clm:1:15-1:18, shape.clmi:2:15-2:18
+    sum(p) -> main.clm:3:53-3:56, other.clm:3:58-3:61
     |}]
 
 let%expect_test "a module in a parent directory" =
-  let main =
-    ( "app/main.clm",
-      {|module shape = #include "../lib/shape";
+  check_targets
+    [ Declaration; Definition ]
+    {|//- /app/main.clm saved
+module shape = #include "../lib/shape";
 int f() { return shape::one(); }
+//                      ^^^ one
+//- /lib/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /lib/shape.clm closed
+int one() { return 1; }
+//  ^^^ def:one
+|};
+  check_targets
+    [ Declaration; Definition ]
+    {|//- /app/main.clm saved
+module shape = #include "../lib/shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+//- /lib/shape.clmi
+int one();
+//  ^^^ one decl
+//- /lib/shape.clm closed
+int one() { return 1; }
+//  ^^^ def:one
+|};
+  check_targets
+    [ Declaration; Definition ]
+    {|//- /app/main.clm saved
+module shape = #include "../lib/shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+//- /lib/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /lib/shape.clm
+int one() { return 1; }
+//  ^^^ one def
 |}
-    )
-  in
-  let interface = ("lib/shape.clmi", "int one();\n") in
-  let code = ("lib/shape.clm", "int one() { return 1; }\n") in
-  let places = [ place "app/main.clm" "one" ] in
-  declaration ~saved:[ main; interface; code ] [ main ] places;
-  definition ~saved:[ main; interface; code ] [ main ] places;
-  [%expect
-    {|
-    one -> lib/shape.clmi:1:5-1:8
-    one -> lib/shape.clm:1:5-1:8
-    |}];
-  declaration ~saved:[ main; code ] [ main; interface ] places;
-  definition ~saved:[ main; interface ] [ main; code ] places;
-  [%expect
-    {|
-    one -> lib/shape.clmi:1:5-1:8
-    one -> lib/shape.clm:1:5-1:8
-    |}]
 
 let%expect_test "files opened through a symbolic link" =
   let main =

@@ -31,13 +31,27 @@ let rec frames channel =
 
 let in_directory f = Fs.with_temporary_directory ~prefix:"clam-lsp" f
 
-let replies directory messages =
+(* How the client counts the characters of a position: in UTF-16 code units,
+   which every server has, or in bytes, if it offers UTF-8 and the server
+   takes it. *)
+type encoding = Utf_16 | Utf_8
+
+let capabilities_of = function
+  | Utf_16 -> `Assoc []
+  | Utf_8 ->
+      `Assoc
+        [
+          ( "general",
+            `Assoc [ ("positionEncodings", `List [ `String "utf-8" ]) ] );
+        ]
+
+let replies ~encoding directory messages =
   let input = Path.(directory / "input") in
   let output = Path.(directory / "output") in
   let initialize =
     request 0 "initialize"
       [
-        ("capabilities", `Assoc []);
+        ("capabilities", capabilities_of encoding);
         ("rootUri", `String ("file://" ^ Path.to_string directory));
       ]
   in
@@ -49,27 +63,27 @@ let replies directory messages =
             ~output:(Unix.descr_of_out_channel oc)));
   In_channel.with_open_bin (Path.to_string output) frames
 
-(* Where a client is, by the [n]th place a text is in a file. *)
-type place = { file : string; text : string; nth : int }
+(* Where a client is, by the first place a text is in a file. *)
+type place = { file : string; text : string }
 
-let place ?(nth = 0) file text = { file; text; nth }
+let place file text = { file; text }
 
-let offset_of source { text; nth; _ } =
-  let rec find from left =
+let offset_of source { text; _ } =
+  let rec find from =
     let here = String.slice ~start:from ~stop:(from + String.length text) in
-    match (String.equal (here source) text, left) with
-    | true, 0 -> from
-    | true, _ -> find (from + 1) (left - 1)
-    | false, _ -> find (from + 1) left
+    if String.equal (here source) text then from else find (from + 1)
   in
-  find 0 nth
+  find 0
 
 let path_in directory name = Path.join directory (Path.of_string name)
 
 let uri directory name =
   `String ("file://" ^ Path.to_string (path_in directory name))
 
-(* The UTF-16 code units in [text], as the protocol counts characters. *)
+(* The UTF-16 code units of a character, as the protocol counts them. *)
+let utf_16_units decoded =
+  Uchar.utf_16_byte_length (Uchar.utf_decode_uchar decoded) / 2
+
 let utf_16_length text =
   let rec count from units =
     if from >= String.length text then units
@@ -77,28 +91,68 @@ let utf_16_length text =
       let decoded = String.get_utf_8_uchar text from in
       count
         (from + Uchar.utf_decode_length decoded)
-        (units + (Uchar.utf_16_byte_length (Uchar.utf_decode_uchar decoded) / 2))
+        (units + utf_16_units decoded)
   in
   count 0 0
 
-let position directory files place =
-  let _, source =
-    List.find (fun (name, _) -> String.equal name place.file) files
-  in
-  let offset = offset_of source place in
+let characters ~encoding text =
+  match encoding with
+  | Utf_16 -> utf_16_length text
+  | Utf_8 -> String.length text
+
+(* The line and the character of [offset] in [source], from 0, as the protocol
+   has them. *)
+let protocol_position ~encoding source offset =
   let { Source.Lines.line; column } =
     Source.Lines.position
       (Source.Lines.of_text source)
       (Source.Offset.of_int offset)
   in
   let line_start = offset - (column - 1) in
-  let character =
-    utf_16_length (String.sub source line_start (offset - line_start))
+  `Assoc
+    [
+      ("line", `Int (line - 1));
+      ( "character",
+        `Int
+          (characters ~encoding
+             (String.sub source line_start (offset - line_start))) );
+    ]
+
+(* The offset in [source] of a position of the protocol, whose character
+   counts UTF-16 code units. *)
+let offset_of_position source json =
+  let line = Get.to_int (Get.member "line" json) in
+  let character = Get.to_int (Get.member "character" json) in
+  let line_start =
+    match Source.Lines.start (Source.Lines.of_text source) (line + 1) with
+    | Some start -> Source.Offset.to_int start
+    | None -> failwith "a position past the end of the file"
+  in
+  let rec walk offset units =
+    if units >= character then offset
+    else
+      let decoded = String.get_utf_8_uchar source offset in
+      walk
+        (offset + Uchar.utf_decode_length decoded)
+        (units + utf_16_units decoded)
+  in
+  Source.Offset.of_int (walk line_start 0)
+
+let span_of_range source json =
+  Source.Span.make
+    (offset_of_position source (Get.member "start" json))
+    (offset_of_position source (Get.member "end" json))
+
+let text_document directory name =
+  ("textDocument", `Assoc [ ("uri", uri directory name) ])
+
+let position ~encoding directory files place =
+  let _, source =
+    List.find (fun (name, _) -> String.equal name place.file) files
   in
   [
-    ("textDocument", `Assoc [ ("uri", uri directory place.file) ]);
-    ( "position",
-      `Assoc [ ("line", `Int (line - 1)); ("character", `Int character) ] );
+    text_document directory place.file;
+    ("position", protocol_position ~encoding source (offset_of source place));
   ]
 
 let did_open directory (name, text) =
@@ -188,7 +242,7 @@ let show_result directory = function
 let diagnostics ?(changes = []) files =
   in_directory @@ fun directory ->
   List.map (did_open directory) files @ List.map (did_change directory) changes
-  |> replies directory
+  |> replies ~encoding:Utf_16 directory
   |> show_latest_published directory
 
 let save directory (name, text) =
@@ -202,16 +256,17 @@ let link directory (name, target) =
 (* Open files and print the reply to a request at each place. Those that are
    [saved] are only on disk. [links] are symbolic links, with their targets.
    [params] are added to those of each request. *)
-let ask ?(saved = []) ?(links = []) ?(params = []) method_ files places =
+let ask ?(saved = []) ?(links = []) ?(params = []) ?(encoding = Utf_16) method_
+    files places =
   in_directory @@ fun directory ->
   List.iter (save directory) saved;
   List.iter (link directory) links;
   let ask i place =
-    request (i + 1) method_ (position directory files place @ params)
+    request (i + 1) method_ (position ~encoding directory files place @ params)
   in
   let replies =
     List.map (did_open directory) files @ List.mapi ask places
-    |> replies directory
+    |> replies ~encoding directory
   in
   places
   |> List.iteri (fun i { text; _ } ->
@@ -222,8 +277,8 @@ let ask ?(saved = []) ?(links = []) ?(params = []) method_ files places =
 
 let hover files places = ask "textDocument/hover" files places
 
-let definition ?saved files places =
-  ask ?saved "textDocument/definition" files places
+let definition ?encoding files places =
+  ask ?encoding "textDocument/definition" files places
 
 let declaration ?saved ?links files places =
   ask ?saved ?links "textDocument/declaration" files places
@@ -269,7 +324,8 @@ let formatting ?(saved = []) ?(unreadable = []) ?(tab_size = 4)
       ]
   in
   let replies =
-    List.map (did_open directory) files @ [ format ] |> replies directory
+    List.map (did_open directory) files @ [ format ]
+    |> replies ~encoding:Utf_16 directory
   in
   let reply = List.find (fun reply -> Get.member "id" reply = `Int 1) replies in
   match (Get.member "result" reply, Get.member "error" reply) with
@@ -286,7 +342,7 @@ let formatting ?(saved = []) ?(unreadable = []) ?(tab_size = 4)
 let capability key =
   in_directory @@ fun directory ->
   let reply =
-    replies directory []
+    replies ~encoding:Utf_16 directory []
     |> List.find (fun reply -> Get.member "id" reply = `Int 0)
   in
   Get.member "result" reply |> Get.member "capabilities" |> Get.member key
@@ -305,6 +361,9 @@ type session = {
   received : String.Set.t -> Json.t list;
       (** what the server has sent since the last time, once it has checked the
           files of the set *)
+  result_of : string -> (string * Json.t) list -> Json.t;
+      (** the result of a request, with its method and its params. What the
+          server sends before it is dropped. *)
   mutable open_files : String.Set.t;
   mutable on_disk : disk_change String.Map.t;
       (** what happened to each file since the last [changed_on_disk] *)
@@ -355,6 +414,18 @@ let session ?(capabilities = `Assoc []) f =
   let request_and_wait method_ params =
     until_replies (Ids.singleton (request method_ params))
   in
+  let result_of method_ params =
+    let id = request method_ params in
+    let rec result () =
+      match read_frame ic with
+      | None -> failwith "the server ended"
+      | Some reply -> (
+          match Get.member "id" reply with
+          | `Int reply_id when reply_id = id -> Get.member "result" reply
+          | _ -> result ())
+    in
+    result ()
+  in
   (* A request about an open file is answered once the file is up to date with
      the changes before it, so the replies to one about each open file come
      after the diagnostics of the changes before them. One about a file that
@@ -386,6 +457,7 @@ let session ?(capabilities = `Assoc []) f =
           directory;
           send;
           received;
+          result_of;
           open_files = String.Set.empty;
           on_disk = String.Map.empty;
         })
@@ -445,3 +517,87 @@ let changed_on_disk session names =
   session.send
     (notification "workspace/didChangeWatchedFiles"
        [ ("changes", `List (List.map change names)) ])
+
+(* The path of the file at [uri], from [directory]. *)
+let path_of_uri directory uri =
+  let start = Format.asprintf "file://%a/" Path.pp directory in
+  Path.of_string (String.replace_all ~sub:start ~by:"" (Get.to_string uri))
+
+(* The diagnostics that the server published last for each file, with their
+   spans in [text_of] the file. *)
+let published_diagnostics directory text_of replies =
+  let add latest reply =
+    match Get.member "method" reply with
+    | `String "textDocument/publishDiagnostics" ->
+        let params = Get.member "params" reply in
+        Path.Map.add
+          (path_of_uri directory (Get.member "uri" params))
+          params latest
+    | _ -> latest
+  in
+  List.fold_left add Path.Map.empty replies
+  |> Path.Map.bindings
+  |> List.concat_map (fun (path, params) ->
+      Get.member "diagnostics" params
+      |> Get.to_list
+      |> List.map (fun json : Test_fixture.Name_checks.diagnostic ->
+          {
+            place =
+              {
+                path;
+                span = span_of_range (text_of path) (Get.member "range" json);
+              };
+            severity =
+              (match Get.to_int (Get.member "severity" json) with
+              | 1 -> Error
+              | _ -> Warning);
+            message = Get.to_string (Get.member "message" json);
+          }))
+
+(* Check the declarations and the definitions that the server gives, as
+   [goals] says, at the questions of a fixture of [Test_fixture], against its
+   labels ([Test_fixture.Name_checks]), and the diagnostics that it publishes
+   for the files that are open. The directory of the fixture is the root of
+   the workspace. *)
+let check_targets goals text =
+  let open Test_fixture in
+  let fixture = Fixture.parse text in
+  session @@ fun session ->
+  Fixture.write fixture session.directory;
+  List.iter
+    (fun ({ path; presence; text } : Fixture.file) ->
+      if Fixture.is_open presence then
+        open_file session (Path.to_string path, text))
+    fixture.files;
+  let text_of path =
+    (List.find
+       (fun (file : Fixture.file) -> Path.equal file.path path)
+       fixture.files)
+      .text
+  in
+  let diagnostics =
+    published_diagnostics session.directory text_of
+      (session.received session.open_files)
+  in
+  let place json : Name_checks.place =
+    let path = path_of_uri session.directory (Get.member "uri" json) in
+    { path; span = span_of_range (text_of path) (Get.member "range" json) }
+  in
+  let targets (goal : Name_checks.goal) (question : Name_checks.question) =
+    let method_ =
+      match goal with
+      | Declaration -> "textDocument/declaration"
+      | Definition -> "textDocument/definition"
+    in
+    let name = Path.to_string question.path in
+    session.result_of method_
+      [
+        text_document session.directory name;
+        ( "position",
+          protocol_position ~encoding:Utf_16 (text_of question.path)
+            (Source.Offset.to_int question.offset) );
+      ]
+    |> Get.to_list |> List.map place
+  in
+  Name_checks.check fixture ~diagnostics
+    (List.map (fun goal -> Name_checks.Targets (goal, targets goal)) goals)
