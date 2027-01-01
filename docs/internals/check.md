@@ -809,6 +809,8 @@ What goes through the whole table keeps only what belongs to the file (`is_own` 
 
 C headers are the exception. A struct has one symbol in all imports, as it has one key, and a file knows its body only if an import that it reaches gives it. A struct that the headers of a file only declare has no size there, also if a module read before it imports a header that defines the struct (test cases `types/header_struct_defined_by_sibling_before` and `_after`). So each module also keeps the structs that the imports it reaches name and none of them gives a body, and the file is given the table without those bodies. [c_headers.md](c_headers.md), "A file knows the bodies of structs that its own headers define", has an example.
 
+A function of a C header has one symbol too, and a `restrict` on a parameter only where every declaration that the file reaches has it. Where two imports disagree on that, the file is given the function as the imports that it reaches declare it (test cases `types/restrict_in_c_header_sibling_before` and `_after`). [c_headers.md](c_headers.md), "A function has the `restrict` on a parameter that all its declarations have", has an example.
+
 The checks of other modules' functors are given what that module reaches. Only `Mono` and the C see the whole program, and they need no more than this. The Core of the functors of a file has the bodies of the structs that they use, as the check of that file knew them, and `Mono` takes what an abstract type of a `.clmi` is from its `.clm`. So `main.c` can have the body of a struct of C that `main.clm` cannot name.
 
 ### So is a module that the interface only declares

@@ -1,0 +1,5 @@
+module strict = #include "strict";
+
+module type Plain { int first(int*? out); }
+
+module loose : Plain = strict::h; // error: `checked` reaches only `strict.h`, which has the `restrict`

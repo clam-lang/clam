@@ -4037,7 +4037,7 @@ Alternatives not taken:
 
 #### A function of a C header has the `restrict` that every declaration of it has
 
-A function of a C header has a `restrict` on a parameter itself in its type when every declaration of it, in the headers that the file includes, has that `restrict`. If one of them lacks it, the parameter has none, as in C.
+A function of a C header has a `restrict` on a parameter itself in its type when every declaration of it, in the headers that the file reaches, has that `restrict`. If one of them lacks it, the parameter has none, as in C.
 
 With glibc, whose `memcpy` has `restrict` on both pointers:
 
@@ -4095,7 +4095,54 @@ error: mismatched types
     │                       ^^^^^^^^^^ expected `int(int*?, int)*`, found `int(int*? restrict, int)*`
 ```
 
-So the type never depends on which declaration comes first. The headers of all the modules of one file are one set of names, as the C files of a program share them, so a declaration without the `restrict` in any of them counts.
+So the type never depends on which declaration comes first. The headers that a file reaches are one set of names, as the headers that a C file includes are: those that it imports itself, and those that the modules that it includes import, and so on (see "Importing C headers"). A declaration without the `restrict` in any of them counts, and one in a header that the file does not reach does not:
+
+```c
+// strict.h
+int first(int *restrict out);
+```
+
+```c
+// plain.h
+int first(int *out);
+```
+
+```c
+// strict.clmi
+module h = #include "strict.h";
+```
+
+```c
+// plain.clmi
+module h = #include "plain.h";
+```
+
+```c
+// checked.clmi
+module strict = #include "strict";
+
+module type Plain { int first(int*? out); }
+
+module loose : Plain = strict::h; // error: `checked` reaches only `strict.h`, which has the `restrict`
+```
+
+```c
+// main.clm
+module strict = #include "strict";
+module plain = #include "plain"; // read before `checked`, which does not reach it
+module checked = #include "checked";
+
+int(int*?)* from_strict = &strict::h::first; // fine: `main` reaches `plain.h`, so `first` has no `restrict` here
+```
+
+```
+error: `first` does not have the type that the module type gives it
+    ┌─ checked.clmi:5:24
+  5 │  module loose : Plain = strict::h; // error: `checked` reaches only `strict.h`, which has the `restrict`
+    │                         ^^^^^^^^^ expected `int(int*?)`, found `int(int*? restrict)`
+```
+
+`checked` has the same error whatever is read before it, as a module means the same wherever it is included from. The join of every header of the program was not taken: `checked` was then accepted when `main` read `plain` before it, and rejected otherwise.
 
 A member of a module type without a `restrict` is not matched by a function of a header whose declarations all have it, and a member with one is matched by a function with it or without it (see "A module's function can leave out a `restrict` that its module type has"):
 

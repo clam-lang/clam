@@ -31,7 +31,31 @@
     the body of each struct that is left is taken out ({!of_file}). Most such
     structs have no body anywhere, as `sqlite3` in `sqlite3.h`, and then no
     import is looked for. Whether a module reaches an import that gives a body
-    is found when it is first asked, and kept. *)
+    is found when it is first asked, and kept.
+
+    A function of a C header is the other exception. It has a `restrict` on a
+    parameter only where every declaration has it, and the symbol is again one
+    for all imports. So a file gets it as the imports that it reaches declare
+    it, joined with [C_headers.join_values]:
+
+    {v
+    strict.h      int first(int *restrict out);
+    plain.h       int first(int *out);
+
+    strict.clmi   module h = #include "strict.h";   first has the restrict
+    plain.clmi    module h = #include "plain.h";    first has none
+    checked.clmi  includes strict                   first has the restrict
+    main.clm      includes strict, plain, checked   first has none
+    v}
+
+    The table of all that was added has the join of every import. It is also the
+    answer for a file wherever the imports agree, which they nearly always do. A
+    function that two imports give a `restrict` on different parameters is
+    contested, and is found anew for each file: joined over the imports that the
+    file writes, and the modules that it includes. What a module reaches of a
+    contested function is found when it is first asked, and kept, as the imports
+    that it reaches were all added before it. So a file costs one look at each
+    of its imports and includes for each contested function. *)
 
 type t
 
@@ -48,9 +72,8 @@ val create : prelude:Interface.t -> t
 
 val add_import : t -> C_headers.header_module -> unit
 (** [add_import t import] adds the types of [import], if it was not added
-    before. A function that an import added before declares too has a `restrict`
-    on a parameter only where both have it ([C_headers.join_types]), so it has
-    the `restrict` of all its declarations. *)
+    before. A function that an import added before gives a `restrict` on other
+    parameters becomes contested. *)
 
 val add_module : t -> Symbol.Module_id.t -> Interface.t -> reach -> unit
 (** [add_module t id own reach] adds the types [own] of the module [id], whose
@@ -60,7 +83,8 @@ val add_module : t -> Symbol.Module_id.t -> Interface.t -> reach -> unit
 val of_file : t -> reach -> Interface.t
 (** [of_file t reach] is the types for a file that reaches [reach]: all that was
     added, without the body of each struct that an import in [reach] names and
-    none gives. *)
+    none gives, and with each contested function as the imports in [reach]
+    declare it. *)
 
 val of_module : t -> Symbol.Module_id.t -> Interface.t
 (** [of_module t id] is {!of_file} for the file of the module [id], which was
@@ -72,10 +96,9 @@ val reached : t -> reach -> Interface.t
     for the `.clm` of a module that has a `.clmi`, as [Interface.read] goes
     through all the types that such a file is given.
 
-    It has the body of a C struct only if an import in [reach] gives it, as
-    {!of_file} does. A function of a C header has the `restrict` of all its
-    declarations that were added, as in {!of_file}, also those of imports that
-    [reach] does not reach. *)
+    It has the body of a C struct only if an import in [reach] gives it, and a
+    function of a C header has the `restrict` that the declarations in [reach]
+    give it, as in {!of_file}. *)
 
 val reached_by_module : t -> Symbol.Module_id.t -> Interface.t
 (** [reached_by_module t id] is {!reached} for the file of the module [id],

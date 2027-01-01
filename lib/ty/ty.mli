@@ -250,6 +250,17 @@ val drop_outer_restrict : t -> t
     int* restrict*        int* restrict*     only behind the copied pointer
     v} *)
 
+val with_outer_aliasing : aliasing -> t -> t
+(** [with_outer_aliasing aliasing t] is [t] with [aliasing] on the pointer that
+    it is itself, or on each element if it is an array of pointers:
+
+    {v
+    Restrict    int*             int* restrict
+    Restrict    int*[2]          int* restrict[2]
+    May_alias   int* restrict    int*
+    Restrict    int              int, as it is no pointer
+    v} *)
+
 val aliasing : t -> aliasing
 (** [aliasing t] is [Restrict] if [t] is itself a `restrict` pointer, or an
     array of them: `int* restrict`, `int*? restrict` or `int* restrict[2]`. It
