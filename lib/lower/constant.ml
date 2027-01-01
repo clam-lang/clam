@@ -79,7 +79,8 @@ let rec static st (into : Core.ty) : Typed.constant -> Core.static = function
       Constant (pointer_to_function st symbol) |> converted (ty t)
   | Address a -> address st a
   | Text_value { element; units; ty = t } ->
-      Constant (Text { element; units }) |> converted (ty t)
+      Constant (Text { element; units = Iarray.of_list units })
+      |> converted (ty t)
   | Array_value values ->
       constant_array st (Core_type.array_element into) values
   | Zero_value -> Constant (Zero into)
@@ -140,7 +141,7 @@ and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
   | Text_units units -> (
       match element.ty with
       | Integer character ->
-          Constant (Text { element = character; units })
+          Constant (Text { element = character; units = Iarray.of_list units })
           |> converted (Core_type.pointer_to element)
       | _ -> failwith "text of what is not a character")
 

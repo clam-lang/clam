@@ -215,7 +215,7 @@ let text_prefix : Integer.t -> string = function
 
 let pp_text ppf element units =
   Format.fprintf ppf {|%s"%a"|} (text_prefix element)
-    (fun ppf -> List.iter (pp_unit ppf))
+    (fun ppf -> Iarray.iter (pp_unit ppf))
     units
 
 let pp_constant naming ppf = function

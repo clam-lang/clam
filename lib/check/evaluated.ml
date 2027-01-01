@@ -11,10 +11,11 @@ let all f list =
     list (Ok [])
 
 let text_pointer element units ~index =
+  let units = Iarray.of_list units in
   Pointer
     {
       target = Text { element; units };
-      path = [ Element { index; length = List.length units + 1 } ];
+      path = [ Element { index; length = Iarray.length units + 1 } ];
       pointee = Integer element;
     }
 
@@ -109,7 +110,8 @@ let rec result structs (ty : Ty.t) (value : value) : (Typed.constant, _) result
   | Pointer { target = Local _; _ }, _ -> Error Points_into_evaluation
   | Pointer { target = Text { element; units }; path; _ }, _ ->
       let index = text_index path in
-      Ok (Typed.Text_value { element; units = List.drop index units; ty })
+      let units = Iarray.to_list units |> List.drop index in
+      Ok (Typed.Text_value { element; units; ty })
   | Parts { set; rest }, Slice slice -> slice_result slice ~set ~rest
   | Parts { set; rest }, Array { element; length } ->
       let* values =
@@ -162,7 +164,9 @@ and slice_result slice ~set ~rest =
       Ok (Typed.Slice_value { element; elements = Unnamed []; length = 0 })
   | Integer { value; _ }, Pointer { target = Text { units; _ }; path; _ } ->
       let length = Z.to_int value in
-      let units = List.drop (text_index path) units |> List.take length in
+      let units =
+        Iarray.sub units ~pos:(text_index path) ~len:length |> Iarray.to_list
+      in
       Ok (Typed.Slice_value { element; elements = Text_units units; length })
   | Integer _, Pointer { target = Local _; _ } -> Error Points_into_evaluation
   | Filled Unset, _ | Integer _, Filled Unset -> Error Unset_in_result

@@ -3,7 +3,7 @@ open Core
 let%expect_test "text of each type of character" =
   let print element units =
     Format.printf "%a@." Core_text.pp_operand
-      (Constant (Text { element; units }))
+      (Constant (Text { element; units = Iarray.of_list units }))
   in
   let ascii = [ 0x68; 0x69; 0 ] in
   let wide = [ 0xe9; 0xd800; 0xdc00; 0xffff ] in

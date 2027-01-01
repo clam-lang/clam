@@ -137,6 +137,7 @@ let negate st (t : Ty.t) value ~at : Core.rvalue =
   | _ -> arith st t Sub (Constant (Constant.integer t Z.zero)) value ~at
 
 let text (t : Ty.t) units : Core.rvalue =
+  let units = Iarray.of_list units in
   match t with
   | Pointer { pointee = Integer element; _ } ->
       constant_value (Text { element; units })
@@ -145,7 +146,7 @@ let text (t : Ty.t) units : Core.rvalue =
         (Build.slice
            ~element:(slot (Ty.element slice))
            ~pointer:(Core.Constant (Text { element; units }))
-           ~length:(Core.Constant (Constant.size (List.length units))))
+           ~length:(Core.Constant (Constant.size (Iarray.length units))))
   | _ -> failwith "a string literal of another type"
 
 let check_bound st kind (t : Ty.t) value ~limit ~at : Core.rvalue =

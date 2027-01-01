@@ -98,7 +98,7 @@ and pointer = { target : target; path : step list; pointee : Core.ty }
 
 and target =
   | Local of block  (** a block of the evaluation *)
-  | Text of { element : Integer.t; units : int list }
+  | Text of { element : Integer.t; units : int iarray }
       (** a string literal, which lasts as long as the program. [units] does not
           have the zero at its end, which can be read too. *)
   | Nowhere
