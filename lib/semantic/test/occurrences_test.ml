@@ -300,16 +300,14 @@ module t = one;
   [%expect {| |}]
 
 let%expect_test "a module type by another name, before its own name" =
-  (* `w::Alias` and `o::In` are one module type, whose identity is found for
-     the first name, `w::Alias`. Its search finds no place, as it looks in what
-     `w` is made from for a module type of the name `Alias`. So `o::In` is not
-     defined by the `In` of `Outer` either (docs/internals/semantic.md, "What is
-     missing"). *)
+  (* `w::Alias` and `o::In` are one module type, which a module has from its
+     module type. Both are defined by the `In` of `Outer`, also where
+     `w::Alias` comes first. *)
   check_occurrences
     {|module type Outer {
 //          ^^^^^ Outer def
     module type In { int get(); }
-//              ^^ In def
+//              ^^ In def def:w::Alias
 //                       ^^^ get def
 
     module type Wrap { module type Alias = In; }

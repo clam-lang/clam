@@ -440,7 +440,7 @@ A file is a module that is declared by no name, as `module shape = #include "sha
 
 `Instances` knows the modules of instances that have no name of their own: a module in an instance, as `s::inner` if `Ord` had a module `inner`, goes to the `inner` of `Ord` (`Instances.base_of_nameless`). Its names have symbols of their own too, which no declaration has. So `s::Key` goes to the `Key` of `Ord`.
 
-A module type of an instance, such as `one::Step` after `module one : Counter { ... }`, is declared by no name either. It is found in the module type that the instance is made from (`Instances.module_type_in_base`).
+A module type of an instance, such as `one::Step` after `module one : Counter { ... }`, is declared by no name either. It is found in the module type that the instance is made from (`Instances.module_type_in_base`). It is found by what the module type is, and not by the name that the search came with, so `o::In` and `w::Alias`, after `module type Alias = In;` in the module type of `w`, find the same `In`.
 
 What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, the declaration of `a::holds` is the `holds` in there, as for any module with one.
 
@@ -961,7 +961,6 @@ module cell(elem : Ord) {
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
-- A module type that a module has from its module type, named by another name for it, as `w::Alias` in `module user(o : Outer, w : o::Wrap, d : w::Alias)` after `module type Wrap { module type Alias = In; }` in `Outer`, has no definition, though `o::In` has one. The search looks in what `w` is made from for a module type of the name `Alias`. `Occurrences` finds the identity of a referent for its first name, so an `o::In` after `w::Alias` is not defined by the `In` of `Outer` either.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
 
 ## Where to look

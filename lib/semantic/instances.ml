@@ -381,7 +381,7 @@ type index = {
     Symbol.Application.functor_ step Symbol.Application.Map.t
     Symbol.Application.Functor_map.t
     Lazy.t;
-  module_types_in_base : Modules.t String.Map.t Modules.Module_type_map.t Lazy.t;
+  module_types_in_base : Modules.t Modules.Module_type_map.t Lazy.t;
 }
 
 let steps_in_code instances =
@@ -470,21 +470,17 @@ let functors_in_body instances =
       List.fold_left (add bindings) index functors)
     Symbol.Application.Functor_map.empty instances
 
-(* By a module type of an instance and its name there, the one of that name in
-   what the instance is made from, if that is another. *)
+(* By a module type of an instance, the one of the same name in what the
+   instance is made from, if that is another. Two names for one module type, as
+   `Alias` after `module type Alias = In;`, are one key, which keeps the first
+   that it is found by. *)
 let module_types_in_base instances =
   let add base index (name, made) =
-    let of_made =
-      Modules.Module_type_map.find_opt made index
-      |> Option.value ~default:String.Map.empty
-    in
     match Modules.find_module_type name base with
     | Some (Known of_base)
       when (not (Modules.equal_module_types of_base made))
-           && not (String.Map.mem name of_made) ->
-        Modules.Module_type_map.add made
-          (String.Map.add name of_base of_made)
-          index
+           && not (Modules.Module_type_map.mem made index) ->
+        Modules.Module_type_map.add made of_base index
     | Some (Known _ | Unknown | Unusable _) | None -> index
   in
   List.fold_left
@@ -563,10 +559,9 @@ let base_of_nameless index module_ =
       Some base
   | Some { naming = Named; _ } | None -> None
 
-let module_type_in_base index ~name declares =
+let module_type_in_base index declares =
   Modules.Module_type_map.find_opt declares
     (Lazy.force index.module_types_in_base)
-  |> Option.and_then (String.Map.find_opt name)
 
 type beside = steps Lazy.t
 

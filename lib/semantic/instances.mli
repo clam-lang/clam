@@ -177,11 +177,13 @@ val base_of_nameless : index -> Modules.t -> Modules.t option
     module b = coll::cell(int_ord);        `b`, which is Named
     v} *)
 
-val module_type_in_base : index -> name:string -> Modules.t -> Modules.t option
-(** [module_type_in_base index ~name declares] is the module type [name] of what
-    an instance is made from, where [declares] is its module type [name] and
-    that is another: the `Step` of `Counter` for that of `one`, after
-    [module one : Counter { ... }]. *)
+val module_type_in_base : index -> Modules.t -> Modules.t option
+(** [module_type_in_base index declares] is the module type of what an instance
+    is made from that has the name of [declares] in the instance, if that is
+    another: the `Step` of `Counter` for that of `one`, after
+    [module one : Counter { ... }]. A module type with two names in the
+    instance, as `In` and `Alias` after `module type Alias = In;`, gives the
+    same answer for both. *)
 
 type beside
 (** What a [.clm] defines the modules and functors of its interface as. *)
