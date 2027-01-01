@@ -50,7 +50,9 @@ let analysed () =
   match Driver.analyse options ~open_files:[] main with
   | Error failure -> failwith failure
   | Ok { diagnostics; _ } ->
-      Printf.sprintf "%d diagnostics" (List.length diagnostics)
+      (* Counted once, to be printed. *)
+      Printf.sprintf "%d diagnostics"
+        ((List.length [@alert "-slow_search"]) diagnostics)
 
 let program what files =
   in_directory files @@ fun () ->
