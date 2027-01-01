@@ -1676,7 +1676,8 @@ let warnings =
        is always false or is of two addresses, `x = x`, a `switch` on a
        `bool`, a function that always calls itself, a null pointer for a
        parameter that a header marks as `nonnull`, a name that a header marks as
-       `deprecated`, and a call that it warns of. *)
+       `deprecated`, a call that it warns of, and `2 ^ 31`, which looks like a
+       power. *)
     "-Wno-unused-result";
     "-Wno-format";
     "-Wno-format-security";
@@ -1690,6 +1691,7 @@ let warnings =
     "-Wno-infinite-recursion";
     "-Wno-deprecated-declarations";
     "-Wno-attribute-warning";
+    "-Wno-xor-used-as-pow";
   ]
 
 let compiler_flags =

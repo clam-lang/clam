@@ -1,0 +1,15 @@
+module stdio = #include "<stdio.h>";
+
+int mask(int flags) {
+    return flags & (2 ^ 31); // 29: exclusive or of two literals
+}
+
+int main() {
+    int ten = 10 ^ 3;
+    unsigned with_suffix = 2u ^ 10u;
+    int meant = 0x2 ^ 31; // no warning for a hexadecimal one
+    int other = 3 ^ 10;
+    stdio::printf(c"%d %d %u\n", mask(0xff), ten, with_suffix);
+    stdio::printf(c"%d %d\n", meant, other);
+    return 0;
+}

@@ -1,0 +1,15 @@
+warning: exclusive or looks like a power
+    ┌─ exclusive_or_like_a_power.clm:4:21
+  4 │      return flags & (2 ^ 31); // 29: exclusive or of two literals
+    │                      ^^^^^^ this is the exclusive or of the bits
+    = help: if it is meant, write a number in hexadecimal: `0x2`
+warning: exclusive or looks like a power
+    ┌─ exclusive_or_like_a_power.clm:8:15
+  8 │      int ten = 10 ^ 3;
+    │                ^^^^^^ this is the exclusive or of the bits
+    = help: if it is meant, write a number in hexadecimal: `0xa`
+warning: exclusive or looks like a power
+    ┌─ exclusive_or_like_a_power.clm:9:28
+  9 │      unsigned with_suffix = 2u ^ 10u;
+    │                             ^^^^^^^^ this is the exclusive or of the bits
+    = help: if it is meant, write a number in hexadecimal: `0x2`
