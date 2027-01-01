@@ -1,0 +1,35 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_writes_const.clm:6:5
+  6 │      *p = 8; // error: `i` is `const`
+    │      ^^^^^^^ this writes to a `const` object
+    ·  
+ 52 │  int a = local();
+    │          ------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_writes_const.clm:13:5
+ 13 │      *p = 3; // error: the member `x` is `const`
+    │      ^^^^^^^ this writes to a `const` object
+    ·  
+ 53 │  int b = member();
+    │          -------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_writes_const.clm:20:5
+ 20 │      *p = 3; // error: `point` is `const`, and so is its member `y`
+    │      ^^^^^^^ this writes to a `const` object
+    ·  
+ 54 │  int c = in_const_struct();
+    │          ----------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_writes_const.clm:27:5
+ 27 │      p[0] = 3; // error: the elements of `values` are `const`
+    │      ^^^^^^^^^ this writes to a `const` object
+    ·  
+ 55 │  int d = element();
+    │          --------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_writes_const.clm:33:5
+ 33 │      *p = 3; // error: `n` is `const`
+    │      ^^^^^^^ this writes to a `const` object
+    ·  
+ 56 │  int e = parameter(1);
+    │          ------------ in this call

@@ -424,11 +424,11 @@ let check_constexpr ctx (st : State.t) symbol { names; owner; decl } =
       fn
 
 let lowered ctx (st : State.t) ~file fn : Core_eval.function_ =
-  let { Lower.fn; adts } =
+  let { Lower.fn; adts; declared_const } =
     Lower.function_alone ~symbols:ctx.symbols ~interface:st.interface
       ~structs:(structs st) ~file ~lines:(Lazy.force ctx.lines) fn
   in
-  { fn; adts }
+  { fn; adts; declared_const }
 
 (* The function [symbol] of the module, ready to run for the call at [call]. *)
 let rec runnable ctx st ~file symbol ~call =

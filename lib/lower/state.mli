@@ -68,6 +68,16 @@ val bind : t -> Symbol.t -> Core.slot -> Core.local
     deferred statement is lowered once for each way out of its block, with new
     locals each time. *)
 
+val bind_declared_const : t -> Symbol.t -> Core.slot -> Core.local
+(** [bind_declared_const st symbol slot] is [bind st symbol slot], for a
+    variable that the program declares `const`, as in `const int y = x;`. Its
+    local is not `const` in Core, as it gets its value by an assignment, so
+    {!declared_const} keeps it. *)
+
+val declared_const : shared -> Core.local list
+(** [declared_const shared] is every local that {!bind_declared_const} has made
+    so far. *)
+
 val global_of : Symbol.t -> Interface.value -> Core.global
 (** [global_of symbol value] is what Core calls [symbol], declared as [value],
     which is not a local. It raises for a constant, which has no address.

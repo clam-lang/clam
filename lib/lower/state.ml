@@ -15,6 +15,7 @@ type shared = {
       (** of every function lowered so far, as no two locals share a symbol *)
   mutable used : values;  (** as {!used} gives it *)
   mutable arrays : Core.variable list;  (** the last first *)
+  mutable declared_const : Core.local list;
 }
 
 type t = { shared : shared; supply : Build.supply }
@@ -30,6 +31,7 @@ let create ~symbols ~(interface : Interface.t) ~structs ~file ~lines =
     locals = Symbols.empty;
     used = Symbols.empty;
     arrays = [];
+    declared_const = [];
   }
 
 let used { used; _ } = used
@@ -47,6 +49,13 @@ let bind st symbol slot =
   let local = Build.variable st.supply (Some (Symbol.name symbol)) slot in
   st.shared.locals <- Symbols.add symbol local st.shared.locals;
   local
+
+let bind_declared_const st symbol slot =
+  let local = bind st symbol slot in
+  st.shared.declared_const <- local :: st.shared.declared_const;
+  local
+
+let declared_const { declared_const; _ } = declared_const
 
 (* What is in a module that was given a module type is not known before [Mono],
    even if it is C's:

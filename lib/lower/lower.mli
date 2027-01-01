@@ -100,6 +100,9 @@ type alone = {
   adts : Core.adt Symbol.Body_id.Map.t;
       (** the structs, unions and enum unions that [fn] names, and those that
           these have in them *)
+  declared_const : Core.local list;
+      (** the variables of [fn] that the program declares `const`, which are not
+          `const` in Core, as they get their first value by an assignment *)
 }
 (** A function lowered by itself, with what is needed to run it. *)
 

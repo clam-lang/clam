@@ -1,0 +1,58 @@
+type Point = struct { const int x; int y; };
+
+constexpr int local() {
+    const int i = 7;
+    int* p = (int*)&i;
+    *p = 8; // error: `i` is `const`
+    return i;
+}
+
+constexpr int member() {
+    Point point = { 1, 2 };
+    int* p = (int*)&point.x;
+    *p = 3; // error: the member `x` is `const`
+    return point.x;
+}
+
+constexpr int in_const_struct() {
+    const Point point = { 1, 2 };
+    int* p = (int*)&point.y;
+    *p = 3; // error: `point` is `const`, and so is its member `y`
+    return point.y;
+}
+
+constexpr int element() {
+    const int[2] values = { 1, 2 };
+    int* p = (int*)&values[1];
+    p[0] = 3; // error: the elements of `values` are `const`
+    return values[1];
+}
+
+constexpr int parameter(const int n) {
+    int* p = (int*)&n;
+    *p = 3; // error: `n` is `const`
+    return n;
+}
+
+constexpr int mutable_member() {
+    Point point = { 1, 2 };
+    int* p = &point.y;
+    *p = 3; // fine: `y` is not `const`
+    return point.y;
+}
+
+constexpr int cast_back() {
+    int i = 7;
+    const int* seen = &i;
+    int* p = (int*)seen;
+    *p = 8; // fine: `i` is not `const`, only the pointer `seen` was
+    return i;
+}
+
+int a = local();
+int b = member();
+int c = in_const_struct();
+int d = element();
+int e = parameter(1);
+int f = mutable_member();
+int g = cast_back();

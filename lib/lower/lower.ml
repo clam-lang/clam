@@ -250,7 +250,11 @@ let functors ~symbols ~interface ~file ~text
   |> List.map (fun (functor_ : Typed.functor_) ->
       (functor_.functor_id, lazy (body functor_)))
 
-type alone = { fn : Core.fn; adts : Core.adt Body_id.Map.t }
+type alone = {
+  fn : Core.fn;
+  adts : Core.adt Body_id.Map.t;
+  declared_const : Core.local list;
+}
 
 let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
   let shared = State.create ~symbols ~interface ~structs ~file ~lines in
@@ -267,4 +271,8 @@ let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
       functions = [ fn ];
     }
   in
-  { fn; adts = Used_adts.in_core ~find core }
+  {
+    fn;
+    adts = Used_adts.in_core ~find core;
+    declared_const = State.declared_const shared;
+  }

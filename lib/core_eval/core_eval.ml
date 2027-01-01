@@ -30,7 +30,11 @@ and step =
   | Payload of int
   | Element of { index : int; length : int }
 
-type function_ = { fn : Core.fn; adts : Core.adt Body_id.Map.t }
+type function_ = {
+  fn : Core.fn;
+  adts : Core.adt Body_id.Map.t;
+  declared_const : Core.local list;
+}
 
 type problem =
   | Undefined of Arithmetic.undefined
@@ -42,6 +46,7 @@ type problem =
   | Inactive_member
   | Volatile
   | Writes_text
+  | Writes_const
   | Not_constant
   | Compares_functions
 
@@ -64,8 +69,15 @@ exception Callee_stopped
 let stop problem = raise (Stop problem)
 let undefined undefined = stop (Undefined undefined)
 
-type cell = { mutable value : value; mutable live : bool }
-(** What a block holds, and whether it still exists. *)
+type cell = {
+  mutable value : value;
+  mutable live : bool;
+  declared : Core.slot;
+      (** of the local, `const` if the program declares it so, as in `const int
+          i = 7;` *)
+  adts : Core.adt Body_id.Map.t;  (** of the function that declares it *)
+}
+(** What a block holds, whether it still exists, and what it was declared as. *)
 
 type 'stop run = {
   memory : (block, cell) Hashtbl.t;
@@ -74,11 +86,17 @@ type 'stop run = {
   mutable depth_left : int;  (** how many more calls can be nested *)
   find : Core.global -> (function_, 'stop) result;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
+  mutable members : Core.slot option array Body_id.Map.t;
+      (** of each struct, union and enum union that [is_const] has looked into
+      *)
 }
+
+module Indexes = Set.Make (Int)
 
 type frame = {
   locals : (int, block) Hashtbl.t;  (** by the index of the local *)
   adts : Core.adt Body_id.Map.t;
+  declared_const : Indexes.t;  (** the indexes of the locals *)
 }
 
 (* What a place leads to: a part of what a pointer can point into, or the tag of
@@ -96,10 +114,18 @@ let count_step run =
   run.steps_left <- run.steps_left - 1;
   if run.steps_left < 0 then raise Out_of_steps
 
-let new_block run value =
+(* A block for [local] of [frame], which holds [value]. *)
+let new_block run frame (local : Core.local) value =
   let block = run.next_block in
   run.next_block <- block + 1;
-  Hashtbl.replace run.memory block { value; live = true };
+  let declared : Core.slot =
+    if Indexes.mem local.index frame.declared_const then
+      { local.slot with access = { local.slot.access with constness = Const } }
+    else local.slot
+  in
+  Hashtbl.replace run.memory block
+    { value; live = true; declared; adts = frame.adts };
+  Hashtbl.replace frame.locals local.index block;
   block
 
 let free run block = (Hashtbl.find run.memory block).live <- false
@@ -355,10 +381,77 @@ and location_value run = function
 and load run frame place =
   location_value run (locate run frame ~use:Access place)
 
-let write run frame place value =
+(* The slots of the members of a struct or a union, by their index, so that
+   one is found at once. A padding is none. *)
+let member_slots (decls : Core.member_decl list) =
+  decls
+  |> List.map (fun (decl : Core.member_decl) ->
+      match decl with
+      | Whole slot | Bits { slot; _ } -> Some slot
+      | Padding _ -> None)
+  |> Array.of_list
+
+(* The slot of the part at [step] of what is in [outer]. A member of a struct
+   or a union has the access of its declaration, and an element that of its
+   array. *)
+let step_slot run adts (outer : Core.slot) step : Core.slot =
+  let members id =
+    match Body_id.Map.find_opt id run.members with
+    | Some slots -> slots
+    | None ->
+        let slots =
+          match Body_id.Map.find_opt id adts with
+          | Some ({ body = Struct decls | Union decls; _ } : Core.adt) ->
+              member_slots decls
+          | Some { body = Enum_union { payloads; _ }; _ } ->
+              Array.of_list (List.map Option.some payloads)
+          | None -> failwith "a struct that the function does not name"
+        in
+        run.members <- Body_id.Map.add id slots run.members;
+        slots
+  in
+  let member slots i =
+    match slots.(i) with
+    | Some slot -> slot
+    | None -> failwith "a path into padding"
+  in
+  match (outer.ty, step) with
+  | Adt id, (Field i | Alternative i | Payload i) -> member (members id) i
+  | Slice { element; access }, Field i ->
+      member (member_slots (Core_type.slice_members { ty = element; access })) i
+  | Array { element; _ }, Element _ -> { outer with ty = element }
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Abstract _ | Array _ | Slice _ | Adt _ ),
+      (Field _ | Alternative _ | Payload _ | Element _) ) ->
+      failwith "a path into a value of another type"
+
+(* Whether the part at [path] of [cell] is `const`, or is in what is. *)
+let is_const run (cell : cell) path =
+  let rec go (slot : Core.slot) path =
+    match (slot.access.constness, path) with
+    | Const, _ -> true
+    | Mutable, [] -> false
+    | Mutable, step :: path -> go (step_slot run cell.adts slot step) path
+  in
+  go cell.declared path
+
+(* A write through a pointer can reach what is `const`, after a cast, which is
+   undefined in C:
+
+     const int i = 7;
+     int* p = (int* )(&i);
+     *p = 8;                 stops with [Writes_const]
+
+   A write without a pointer to what is declared `const` is its first value, as
+   `i = 7` in Core: [Check] allows no other. *)
+let write run frame (place : Core.place) value =
+  let through_pointer =
+    List.exists Core_type.is_through_pointer place.projections
+  in
   match locate run frame ~use:Access place with
   | Part { target = Local block; path; _ } ->
       let cell = live_cell run block in
+      if through_pointer && is_const run cell path then stop Writes_const;
       cell.value <- with_value cell.value path value
   | Part { target = Text _; _ } -> stop Writes_text
   | Part { target = Nowhere; _ } -> undefined Out_of_bounds
@@ -558,9 +651,7 @@ let matches value (constant : Core.constant) =
 let rec stmts run frame list =
   let declared = ref [] in
   let declare (local : Core.local) value =
-    let block = new_block run value in
-    Hashtbl.replace frame.locals local.index block;
-    declared := block :: !declared
+    declared := new_block run frame local value :: !declared
   in
   let rec go = function
     | [] -> Next
@@ -651,14 +742,14 @@ and invoke run f args =
   run.depth_left <- run.depth_left + 1;
   value
 
-and invoke_body run { fn; adts } args =
-  let frame = { locals = Hashtbl.create 16; adts } in
-  let param (local : Core.local) value =
-    let block = new_block run value in
-    Hashtbl.replace frame.locals local.index block;
-    block
+and invoke_body run { fn; adts; declared_const } args =
+  let declared_const =
+    declared_const
+    |> List.map (fun (local : Core.local) -> local.index)
+    |> Indexes.of_list
   in
-  let params = List.map2 param fn.params args in
+  let frame = { locals = Hashtbl.create 16; adts; declared_const } in
+  let params = List.map2 (new_block run frame) fn.params args in
   let control = stmts run frame fn.body in
   List.iter (free run) params;
   match control with
@@ -678,6 +769,7 @@ let call ~steps ~depth ~find f args =
       depth_left = depth;
       find;
       stopped = None;
+      members = Body_id.Map.empty;
     }
   in
   match invoke run f args with
