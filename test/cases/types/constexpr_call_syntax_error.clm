@@ -1,0 +1,6 @@
+// clam-fmt: off, as the function has a syntax error
+constexpr int twice(int n) {
+    return n * ; // error: expected an expression, so `twice` cannot run
+}
+
+int four = twice(2); // no second error

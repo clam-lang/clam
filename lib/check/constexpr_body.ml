@@ -1,14 +1,17 @@
 open Typed
 
-(* A name in the body that may not be there, and where. *)
-type use = Called of Symbol.t | Named of Symbol.t
+type body = Complete | Has_reported_part
+type t = { errors : Source.Diagnostic.t list; body : body }
+
+(* A name in the body that may not be there, or a part of it that has been
+   reported, and where. *)
+type use = Called of Symbol.t | Named of Symbol.t | Reported
 type found = { at : Source.Span.t; use : use }
 
 let rec expr (e : expr) =
   match e.kind with
-  | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes | Invalid
-    ->
-      []
+  | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes -> []
+  | Invalid -> [ { at = e.span; use = Reported } ]
   | Load { place = p; _ } | Address_of p | Step { target = { place = p; _ }; _ }
     ->
       place e.span p
@@ -55,7 +58,11 @@ and sequence at = function
   | In_array { place = p; _ } -> place at p
   | In_slice e | At_pointer e -> expr e
 
-let local ({ initializer_; _ } : local) = option initializer_
+let local ({ initializer_; slot; span; _ } : local) =
+  let reported =
+    if Ty.is_error slot.ty then [ { at = span; use = Reported } ] else []
+  in
+  reported @ option initializer_
 
 let header { declared; condition } =
   List.concat_map local declared @ expr condition
@@ -75,7 +82,8 @@ let rec stmt ({ kind; span } : stmt) =
   | Switch { header = h; clauses; _ } ->
       header h
       @ List.concat_map (fun ({ body; _ } : clause) -> stmts body) clauses
-  | Break _ | Continue _ | Invalid_stmt -> []
+  | Invalid_stmt -> [ { at = span; use = Reported } ]
+  | Break _ | Continue _ -> []
 
 and stmts body = List.concat_map stmt body
 
@@ -99,12 +107,14 @@ let error values { at; use } =
       match kind symbol with
       | Some (Variable _) -> Some (Errors.variable_in_constexpr at)
       | Some (Function _ | Constant _ | Expression _) | None -> None)
+  | Reported -> None
 
 let compare_use a b =
   match (a, b) with
   | Called a, Called b | Named a, Named b -> Symbol.compare a b
-  | Called _, Named _ -> -1
-  | Named _, Called _ -> 1
+  | Reported, Reported -> 0
+  | Called _, (Named _ | Reported) | Named _, Reported -> -1
+  | Named _, Called _ | Reported, (Called _ | Named _) -> 1
 
 (* By the place first, so that the errors come in the order of the body. *)
 let compare_found a b =
@@ -115,5 +125,13 @@ let compare_found a b =
       | order -> order)
   | order -> order
 
-let errors values ({ body; _ } : fn) =
-  stmts body |> List.sort_uniq compare_found |> List.filter_map (error values)
+let is_reported { use; _ } =
+  match use with Reported -> true | Called _ | Named _ -> false
+
+let check values ({ body; _ } : fn) =
+  let found = stmts body |> List.sort_uniq compare_found in
+  {
+    errors = List.filter_map (error values) found;
+    body =
+      (if List.exists is_reported found then Has_reported_part else Complete);
+  }
