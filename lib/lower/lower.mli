@@ -137,6 +137,9 @@ val function_alone :
 
     [fn] must have no errors: this raises on [Typed.Invalid]. *)
 
+val slot : Ty.slot -> Core.slot
+(** [slot s] is the place [s] in Core. It raises on an [Error] in [s]. *)
+
 val body_alone : Ty.body -> Core.body
 (** [body_alone body] is the members of a struct, a union or an enum union in
     Core, for a function of {!function_alone}. It is not the whole declaration,

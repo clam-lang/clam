@@ -1,0 +1,4 @@
+module type Has { type Row = struct { int[4] cells; }; }
+module held : Has;
+
+type Pair = struct { held::Row row; int count; };

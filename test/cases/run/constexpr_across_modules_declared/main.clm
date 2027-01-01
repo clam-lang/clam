@@ -1,0 +1,24 @@
+module shape = #include "shape";
+module cell = #include "cell";
+module user = #include "user";
+module c = #include "<stdio.h>";
+
+module declared = shape;
+module key {}
+module cells = cell::cell(key);
+
+constexpr int both() {
+    shape::Point p = { 1, 2 }; // a `main::declared::Point` in `user`
+    int number = 1;
+    cells::Cell held = { &number, 7 }; // a `cells::Cell` of `user`
+    return user::point(p) + user::read(&held);
+}
+
+int[both()] of_both = {};
+int[user::point({ 1, 1 })] of_point = {};
+
+int main() {
+    c::printf(c"%zu %d\n", of_both[..].len, both());
+    c::printf(c"%zu %d\n", of_point[..].len, user::point({ 1, 1 }));
+    return 0;
+}

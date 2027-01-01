@@ -15,12 +15,14 @@
   arithmetic
   core
   core_eval
+  core_map
   lower
   floating
   zarith
   target
   macro
   ty
+  value_facts
   modules
   named
   resolve

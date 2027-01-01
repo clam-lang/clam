@@ -38,6 +38,10 @@ type calls =
 type source = { path : Path.t; text : string }
 (** The `.clm` of a module, which a position in Core is of. *)
 
+type of_modules = Symbol.Module_id.t -> Lowered_functions.t
+(** The `constexpr` functions of each module that the file reaches and that has
+    no `.clmi`. *)
+
 type t
 
 val create :
@@ -45,20 +49,22 @@ val create :
   source ->
   Modules.t ->
   resolved:Resolve.t ->
+  of_modules:of_modules ->
   bodies:Interface.Elaborate.bodies ->
   Modules.body list ->
   t
-(** [create calls source module_ ~resolved ~bodies written] is for the
-    `constexpr` functions that [written], the bodies of [module_] outside of its
-    functors, define. [bodies] has the structs that they use. None of them is
-    checked yet. [resolved] has what each name in them means, and [source] is
-    the file that they are written in. *)
+(** [create calls source module_ ~resolved ~of_modules ~bodies written] is for
+    the `constexpr` functions that [written], the bodies of [module_] outside of
+    its functors, define. [bodies] has the structs that they use. None of them
+    is checked yet. [of_modules] has the functions of other modules that they
+    and the constants of the file call. [resolved] has what each name in them
+    means, and [source] is the file that they are written in. *)
 
 val call : t -> State.t -> Constant.call
 (** [call t st f args ~at] runs the call [at] of the function [f] with [args],
     where a constant is needed. It checks and lowers [f] first if that was not
-    done yet, and so each function that [f] calls. What is wrong with the body
-    of one is reported to [st], once, and a call of it is then
+    done yet, and so each function of the module that [f] calls. What is wrong
+    with the body of one is reported to [st], once, and a call of it is then
     [Already_reported]. *)
 
 type checked
@@ -74,10 +80,21 @@ val check_all : t -> State.t -> checked
 
 (** {1 When all of them are checked} *)
 
-val after : checked -> source -> bodies:Interface.Elaborate.bodies -> t
-(** [after checked source ~bodies] is for the calls in the other functions of
-    the module and in its variables. They run as {!create} was told. [source] is
-    the file again, and [bodies] has the structs of the whole module. *)
+val after :
+  checked ->
+  source ->
+  of_modules:of_modules ->
+  bodies:Interface.Elaborate.bodies ->
+  t
+(** [after checked source ~of_modules ~bodies] is for the calls in the other
+    functions of the module and in its variables. They run as {!create} was
+    told. [source] is the file again, [of_modules] is as for {!create}, and
+    [bodies] has the structs of the whole module. *)
+
+val for_others : checked -> source -> Interface.t -> Lowered_functions.t
+(** [for_others checked source types] is the functions of [checked] that can
+    run, for the files that include the module. [source] is the file that they
+    are written in, and [types] are those that it knows. *)
 
 val kept : checked -> State.kept
 (** [kept checked] is what the check of these functions leaves for that of the

@@ -1,0 +1,6 @@
+module main = #include "main";
+
+constexpr int count() {
+    main::Pair pair = {}; // needs `held::Row`, which `main.clm` defines
+    return pair.count + 4;
+}

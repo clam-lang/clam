@@ -5,6 +5,7 @@ open State
 
 type calls = Run of { steps : int; depth : int } | Skip
 type source = { path : File_path.t; text : string }
+type of_modules = Symbol.Module_id.t -> Lowered_functions.t
 
 (* A function that was checked. One without an error can run. *)
 type function_ = Has_errors of Typed.fn option | Can_run of Typed.fn
@@ -30,6 +31,7 @@ type t = {
   mutable lowered : Core_eval.function_ Symbols.t;
       (** each that a constant has called *)
   bodies : Core_eval.bodies;  (** of the structs that the functions use *)
+  of_modules : of_modules;
 }
 
 type checked = {
@@ -37,6 +39,12 @@ type checked = {
   functions : function_ Symbols.t;
   kept : State.kept;
 }
+
+(* Raised in an evaluation that needs a type of this file which has no value: one
+   that needs itself, with what to report, or one with a part that was reported
+   before. *)
+exception Needs_itself of (Source.Span.t -> Diagnostic.t)
+exception Part_reported
 
 let defined_symbol names decl =
   match Option.bind (Fn_decl.name decl) Token.name with
@@ -135,26 +143,65 @@ let lowered_once ctx st symbol fn =
       ctx.lowered <- Symbols.add symbol lowered ctx.lowered;
       lowered
 
+let is_own ctx symbol =
+  Symbol.Module_id.equal (Symbol.module_id symbol) ctx.file.module_id
+
 (* The function [symbol] of the module, ready to run for the call at [call]. *)
-let rec runnable ctx st symbol ~call =
-  let failed failure = Error (Constant.Call_failed { call; failure }) in
+let rec own_runnable ctx st symbol ~call =
   match
     ( Symbols.find_opt symbol ctx.progress,
       Symbols.find_opt symbol ctx.definitions )
   with
-  | _
-    when not
-           (Symbol.Module_id.equal (Symbol.module_id symbol) ctx.file.module_id)
-    ->
-      failed Of_another_module
-  | Some Being_checked, _ -> failed (Being_checked symbol)
+  | Some Being_checked, _ ->
+      Error (Constant.Call_failed { call; failure = Being_checked symbol })
   | Some (Checked (Has_errors _)), _ -> Error Constant.Already_reported
   | Some (Checked (Can_run fn)), _ -> Ok (lowered_once ctx st symbol fn)
   | None, Some definition ->
       ignore (check ctx st symbol definition);
-      runnable ctx st symbol ~call
+      own_runnable ctx st symbol ~call
   (* [Modules] rejects a `constexpr` function without a body. *)
   | None, None -> Error Already_reported
+
+(* [f] of another module, as this file sees its types. That module knows only the
+   `.clmi` of this one:
+
+     main.clmi    type Key;
+     table.clm    constexpr bool is_none(main::Key*? key) { ... }
+     main.clm     type Key = int;
+
+   Here, `is_none` takes an `int*?`. *)
+let as_seen_here (st : State.t) ({ fn; declared_const } : Core_eval.function_)
+    ~call : Core_eval.function_ =
+  match st.declarations.real with
+  | None -> { fn; declared_const }
+  | Some real ->
+      let { Ty.abstract; body; whole = _ } = real ~used_at:call in
+      let real_type symbol =
+        match abstract symbol with
+        | { ty = Error; _ } -> raise Part_reported
+        | slot -> Lower.slot slot
+      in
+      let mapper : Core_map.mapper =
+        { abstract = real_type; body; global = Fun.id; constant = Fun.id }
+      in
+      { fn = Core_map.fn mapper fn; declared_const }
+
+(* A function of another module was checked there. If that module had an error,
+   the calls of this file would be [Skip]. *)
+let of_another_module ctx st symbol ~call =
+  match Symbols.find_opt symbol ctx.lowered with
+  | Some lowered -> lowered
+  | None ->
+      let functions = ctx.of_modules (Symbol.module_id symbol) in
+      let seen =
+        as_seen_here st (Lowered_functions.find functions symbol) ~call
+      in
+      ctx.lowered <- Symbols.add symbol seen ctx.lowered;
+      seen
+
+let runnable ctx st symbol ~call =
+  if is_own ctx symbol then own_runnable ctx st symbol ~call
+  else Ok (of_another_module ctx st symbol ~call)
 
 let name_of_global : Core.global -> string = function
   | Native symbol -> Symbol.name symbol
@@ -197,7 +244,40 @@ let arguments st args =
           |> Result.map (fun value -> value :: rest)))
     args (Ok [])
 
-let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
+(* What is wrong with the evaluation that stopped in the last of [places]. An
+   error is about one file, so it is at the last place that is in this one: the
+   call at [call], or a statement in a function of the module that it led to. *)
+let stopped ctx problem places ~call : Constant.call_failure =
+  let rec last_here at ~inside : Core_eval.place list -> _ = function
+    | [] -> (at, inside)
+    | { function_; at } :: rest when is_own ctx function_ ->
+        last_here at ~inside:rest rest
+    | _ :: rest -> last_here at ~inside rest
+  in
+  match last_here call ~inside:places places with
+  | at, [] -> Stopped_at { problem; at }
+  | at, called :: inside ->
+      let { function_; at = stopped_at } : Core_eval.place =
+        List.fold ~init:called (fun _ innermost -> innermost) inside
+      in
+      let module_id = Symbol.module_id function_ in
+      Stopped_in_module
+        {
+          problem;
+          at;
+          called = Symbol.name called.function_;
+          inside =
+            {
+              function_ = Symbol.name function_;
+              file =
+                Symbol.Module_id.path_from module_id
+                  ~includer:ctx.file.module_id;
+              position =
+                Lowered_functions.position (ctx.of_modules module_id) stopped_at;
+            };
+        }
+
+let evaluate ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
   let failed failure =
     Error (Constant.Call_failed { call = at.span; failure })
   in
@@ -216,15 +296,20 @@ let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
           match Evaluated.result (structs st) at.ty value with
           | Ok value -> Ok value
           | Error failure -> failed failure)
-      | Error (Failed { problem; places }) -> (
-          match List.rev places with
-          | { at = where; function_ = _ } :: _ ->
-              failed (Stopped_at { problem; at = where })
-          | [] -> failwith "a failure in no function")
+      | Error (Failed { problem; places }) ->
+          failed (stopped ctx problem places ~call:at.span)
       | Error Too_many_steps -> failed (Too_many_steps steps)
       | Error Too_deep -> failed (Too_deep depth)
       | Error (Stack_full { nested }) -> failed (Stack_full nested)
       | Error (Stopped error) -> Error error)
+
+let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
+  match evaluate ctx st ~steps ~depth symbol args ~at with
+  | result -> result
+  | exception Needs_itself diagnostic ->
+      report st (diagnostic at.span);
+      Error Already_reported
+  | exception Part_reported -> Error Already_reported
 
 (* A call of [symbol] where a constant is needed, as [Constant.call]. *)
 let call ctx (st : State.t) symbol args ~(at : Typed.expr) =
@@ -240,16 +325,25 @@ let call ctx (st : State.t) symbol args ~(at : Typed.expr) =
   | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
       Error Not_constant
 
-(* The body of each struct is converted once for the file. One that is still being
-   read is only behind pointers in a function that runs, so nothing asks for
-   it. *)
+(* The body of each struct is converted once for the file. The check of a function
+   of this file has read the members of each value in it. One of another module
+   can be the first to need those of a struct of this file's `.clmi`. *)
 let bodies_in_core bodies =
-  Core_eval.bodies (fun id ->
-      match Interface.Elaborate.known_body bodies id with
-      | Some body -> Lower.body_alone body
-      | None -> failwith "a value of a struct that is only declared")
+  let body_of id =
+    match Interface.Elaborate.read_body bodies id with
+    | Error diagnostic -> raise (Needs_itself diagnostic)
+    | Ok None -> failwith "a value of a struct that is only declared"
+    | Ok (Some body) ->
+        let is_reported ({ slot; _ } : Ty.member) =
+          Interface.Elaborate.has_reported_part bodies slot.ty
+        in
+        if Iarray.exists is_reported (Ty.members_of body) then
+          raise Part_reported;
+        Lower.body_alone body
+  in
+  Core_eval.bodies body_of
 
-let with_source { path; text } file ~bodies ~definitions ~progress =
+let with_source { path; text } file ~of_modules ~bodies ~definitions ~progress =
   {
     file;
     path;
@@ -258,16 +352,18 @@ let with_source { path; text } file ~bodies ~definitions ~progress =
     progress;
     lowered = Symbols.empty;
     bodies = bodies_in_core bodies;
+    of_modules;
   }
 
-let create calls source module_ ~resolved ~bodies written =
+let create calls source module_ ~resolved ~of_modules ~bodies written =
   with_source source
     {
       calls;
       module_id = Modules.id module_;
       next_index = Resolve.next_index resolved;
     }
-    ~bodies ~definitions:(definitions_in written) ~progress:Symbols.empty
+    ~of_modules ~bodies ~definitions:(definitions_in written)
+    ~progress:Symbols.empty
 
 let check_all ctx st =
   Symbols.iter
@@ -282,9 +378,19 @@ let check_all ctx st =
   in
   { in_file = ctx.file; functions; kept = State.kept st }
 
-let after { in_file; functions; kept = _ } source ~bodies =
-  with_source source in_file ~bodies ~definitions:Symbols.empty
+let after { in_file; functions; kept = _ } source ~of_modules ~bodies =
+  with_source source in_file ~of_modules ~bodies ~definitions:Symbols.empty
     ~progress:(Symbols.map (fun function_ -> Checked function_) functions)
+
+let for_others
+    { in_file = { module_id; next_index; calls = _ }; functions; kept = _ }
+    { path; text } types =
+  Lowered_functions.create ~path ~text
+    ~symbols:(Symbol.Supply.create module_id ~next_index)
+    types
+    (Symbols.filter_map
+       (fun _ -> function Can_run fn -> Some fn | Has_errors _ -> None)
+       functions)
 
 let kept { kept; _ } = kept
 

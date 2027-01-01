@@ -1,0 +1,4 @@
+error: cycle detected when computing the members of `Row`
+    ┌─ main.clm:4:29
+  4 │      type Row = struct { int[table::count()] cells; }; // error: needs a `Pair`, which has a `Row`
+    │                              ^^^^^^^^^^^^^^ this needs the members that it is a part of

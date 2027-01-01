@@ -28,16 +28,20 @@ let check src =
   let source : Check.source =
     { path = Path.of_string "/main.clm"; text = src }
   in
+  let of_modules _ = failwith "the source includes nothing" in
   let resolved = Resolve.run names file |> printed in
   let { Interface.own = interface; _ }, constexpr =
     Interface.read Target.host names Implementation ~interface:None
       ~included:(Interface.prelude Target.host)
-      ~checks:(Check.constexpr Target.host names ~resolved ~calls source file)
+      ~checks:
+        (Check.constexpr Target.host names ~resolved ~calls ~of_modules source
+           file)
       file
     |> printed
   in
   let typed =
-    Check.run Target.host names ~resolved ~interface ~constexpr source file
+    Check.run Target.host names ~resolved ~interface ~real:None ~constexpr
+      ~of_modules source file
     |> printed
   in
   { interface; typed }

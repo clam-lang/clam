@@ -1,0 +1,54 @@
+// `left` and `right` both use `base`, and a value of the one goes into the other.
+module left = #include "left";
+module right = #include "right";
+module base = #include "base";
+module c = #include "<stdio.h>";
+
+module alias = right::inner;
+using module base;
+
+int[left::value(right::make())] of_length = {};
+type Kinds = enum { FIRST = alias::large(), SECOND = left::local(2) };
+constexpr int CONSTANT = left::local(3);
+type Bits = struct { unsigned of_width : left::local(1); };
+int[*] of_index = { [left::local(1) - 4] = 3 };
+int(int)* of_function = base::picked();
+int[4] of_array = base::table();
+const char* of_text = name();
+base::Box of_struct = right::make();
+base::Maybe of_union = base::find({ base::SMALL, {}, { 1, 2, 3 } }, 3);
+
+constexpr int local(int n) {
+    type Held = struct { long b; int c; };
+    Held held = { 5, n };
+    return held.c * (int)held.b + left::local(n);
+}
+
+const char* of_label(int n) {
+    switch (n) {
+        case local(1): // 9
+            return c"local";
+        case alias::large(): // 16
+            return c"large";
+        default: return c"other";
+    }
+}
+
+int main() {
+    Bits bits = { 15 };
+    c::printf(c"%zu %d\n", of_length[..].len, left::value(right::make()));
+    c::printf(c"%d %d\n", (int)FIRST, alias::large());
+    c::printf(c"%d %d\n", (int)SECOND, left::local(2));
+    c::printf(c"%d %d\n", CONSTANT, left::local(3));
+    c::printf(c"%u %zu\n", bits.of_width, of_index[..].len);
+    c::printf(c"%d %d %s\n", of_function(4), of_array[3], of_text);
+    c::printf(c"%d %d\n", of_struct.cells[2], of_struct.number.i);
+    switch (of_union) {
+        case .some(n):
+            c::printf(c"some %d\n", n);
+            break;
+        case .none: c::printf(c"none\n");
+    }
+    c::printf(c"%s %s %s\n", of_label(local(1)), of_label(16), of_label(0));
+    return 0;
+}

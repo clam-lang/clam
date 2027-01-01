@@ -1,0 +1,5 @@
+module table = #include "table";
+
+type Opaque = int[table::size()]; // error: `is_null` needs to know what an `Opaque*` is
+
+int main() { return 0; }

@@ -1,0 +1,5 @@
+constexpr int wrong() { return "a"; } // error: reported here, once
+
+constexpr int uses_wrong() { return wrong(); }
+
+constexpr int right() { return 2; }

@@ -43,6 +43,20 @@ val name : t -> string
     no file. It is for messages. Another module can have it too, and
     {!Named_file.distinguishing_names} tells the two apart. *)
 
+val path_from : t -> includer:t -> Path.t
+(** [path_from t ~includer] is the path that an `#include` in [includer] would
+    have for [t]:
+
+    {v
+    t           includer     path_from t ~includer
+    ui/shape    main         ui/shape
+    shape       ui/draw      ../shape
+    v}
+
+    It is for messages that are shown with [includer], as it does not depend on
+    the directory that the compiler runs in. It raises if one of them has no
+    file. *)
+
 val equal : t -> t -> bool
 val compare : t -> t -> int
 

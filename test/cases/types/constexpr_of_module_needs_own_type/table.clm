@@ -1,0 +1,5 @@
+module main = #include "main";
+
+constexpr bool is_null(main::Opaque*? pointer) { return pointer == nullptr; }
+
+constexpr int size() { return is_null(nullptr) ? 1 : 2; }

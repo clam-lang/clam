@@ -1,0 +1,10 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:5:13
+  5 │  int twice = table::twice(10); // error: the steps of both calls of `count` together are more
+    │              ^^^^^^^^^^^^^^^^ it takes more than 100 steps
+    = help: raise the limit with `-fconstexpr-steps=N`
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:9:14
+  9 │  int of_own = own(); // error: those of this file count too
+    │               ^^^^^ it takes more than 100 steps
+    = help: raise the limit with `-fconstexpr-steps=N`

@@ -9,6 +9,10 @@ type calls = Constexpr_functions.calls =
 
 type source = Constexpr_functions.source = { path : File_path.t; text : string }
 type constexpr_functions = Constexpr_functions.checked
+type lowered_functions = Lowered_functions.t
+type of_modules = Constexpr_functions.of_modules
+
+let for_others = Constexpr_functions.for_others
 
 let constant st span value =
   match Constant.required ~call:st.call value with
@@ -193,7 +197,9 @@ let rec checked_alone :
       | Not_constant | Type_name | Reported -> None
     in
     let values = List.filter_map value names |> Symbols.of_list in
-    let declarations = Interface.declarations { Interface.empty with values } in
+    let declarations =
+      Interface.declarations ~real:None { Interface.empty with values }
+    in
     let st =
       create target module_id ~resolved
         ~declarations:{ declarations with aligned_typedef }
@@ -259,12 +265,13 @@ let eval_const target around scope ~named ~declared e :
   in
   { found = Option.value found ~default:Evaluation_reported; diagnostics }
 
-let constexpr target module_ ~resolved ~calls source file
+let constexpr target module_ ~resolved ~calls ~of_modules source file
     ({ declarations; bodies } : Interface.on_demand) :
     Constexpr_functions.checked Interface.checks =
   let functions =
     Modules.bodies_of_file (File.decls file) module_
-    |> Constexpr_functions.create calls source module_ ~resolved ~bodies
+    |> Constexpr_functions.create calls source module_ ~resolved ~of_modules
+         ~bodies
   in
   let st =
     create target (Modules.id module_) ~resolved ~declarations ~bodies
@@ -326,17 +333,19 @@ let functors constexpr st module_ decls =
 
 (* [definitions] is for what is outside of the functors. *)
 let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
-    ~(constexpr : Constexpr_functions.checked) source file =
+    ~real ~(constexpr : Constexpr_functions.checked) ~of_modules source file =
   let decls = File.decls file in
   let bodies = Modules.bodies_of_file decls module_ in
   let kept = Constexpr_functions.kept constexpr in
   let known =
     Interface.Elaborate.bodies ~structs:interface.structs ~enums:interface.enums
   in
-  let constexpr = Constexpr_functions.after constexpr source ~bodies:known in
+  let constexpr =
+    Constexpr_functions.after constexpr source ~of_modules ~bodies:known
+  in
   let st =
     create target (Modules.id module_) ~resolved
-      ~declarations:(Interface.declarations interface)
+      ~declarations:(Interface.declarations ~real interface)
       ~bodies:known
       ~constant:(constant_in_function target)
       ~call:(Constexpr_functions.call constexpr)

@@ -1,0 +1,24 @@
+module coll = #include "coll";
+module low = #include "low";
+module c = #include "<stdio.h>";
+
+module longs {
+    type Key = long;
+}
+module a = coll::cells(longs);
+
+module mine(elem : coll::Any) {
+    int[low::twice(5)] held = {};
+    int length = coll::row_length();
+}
+module b = mine(longs);
+
+int[coll::row_length()] row = {};
+
+int main() {
+    a::Row keys = {};
+    c::printf(c"%zu %zu %d\n", a::held[..].len, keys.keys[..].len, a::count());
+    c::printf(c"%zu %d\n", b::held[..].len, b::length);
+    c::printf(c"%zu %d\n", row[..].len, coll::row_length());
+    return 0;
+}

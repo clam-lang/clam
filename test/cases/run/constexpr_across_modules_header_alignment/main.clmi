@@ -1,0 +1,4 @@
+// Nothing says here that a `Key` is aligned.
+type Key;
+
+constexpr int LIMIT = 3;

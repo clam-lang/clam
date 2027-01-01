@@ -1,0 +1,3 @@
+module main = #include "main"; // a cycle, which is reported in `main.clm`
+
+constexpr int two() { return 2; }

@@ -1,0 +1,23 @@
+// This knows only `main.clmi`, and so not what an `Opaque` is.
+module main = #include "main";
+
+constexpr bool is_null(main::Opaque*? pointer) { return pointer == nullptr; }
+
+constexpr main::Opaque*? same(main::Opaque*? pointer) { return pointer; }
+
+constexpr int through_pointer(main::Opaque*? pointer) {
+    bool(main::Opaque*?)* f = is_null;
+    return f(pointer) ? 5 : 6;
+}
+
+constexpr int copied(main::Box* box) {
+    main::Box copy = *box;
+    return copy.inside == box.inside ? copy.count : 0;
+}
+
+constexpr int second() {
+    main::Parts parts = {};
+    parts.cells.of[1] = 5;
+    main::Parts[2] both = { parts, parts };
+    return both[1].first + both[1].cells.of[1];
+}

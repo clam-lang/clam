@@ -1,0 +1,4 @@
+error: expected an expression, found `;`
+    ┌─ table.clm:1:33
+  1 │  constexpr int cut() { return 1 +; } // error: a syntax error, reported here
+    │                                  ^ expected an expression

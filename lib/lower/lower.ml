@@ -286,6 +286,8 @@ let function_alone ~symbols ~value ~structs ~is_assignable ~file ~lines
   let fn = function_ (start shared fn.span) fn in
   { fn; declared_const = State.declared_const shared }
 
+let slot = slot
+
 let body_alone held =
   let body, _layout = adt_body held in
   body

@@ -1,0 +1,33 @@
+// A `constexpr` function of another file runs with the alignments that this file
+// knows.
+module table = #include "table";
+module virtio = #include "virtio.h";
+
+type Key = virtio::desc_t;
+
+constexpr int of_key(Key*? key) {
+    if (key == nullptr) {
+        return 2;
+    }
+    return (int)key.len;
+}
+
+constexpr int of_row() {
+    Key key = { 4, 5, 6 };
+    table::Row row = { 'b', key };
+    Key* at = &row.one;
+    return table::calls(of_key, at) + table::flags(*at);
+}
+
+int[table::calls(of_key, nullptr)] two = {};
+int[of_row()] eleven = {};
+
+int main() {
+    bool same = two[..].len == (size_t)table::calls(of_key, nullptr);
+    return same
+            && two[..].len == 2
+            && eleven[..].len == (size_t)of_row()
+            && eleven[..].len == 11
+        ? 0
+        : 1;
+}

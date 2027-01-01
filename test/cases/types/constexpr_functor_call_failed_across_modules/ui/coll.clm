@@ -1,0 +1,8 @@
+module low = #include "../low";
+
+module type Any { type Key; }
+
+module cells(elem : Any) {
+    int broken = low::divide(1, 0); // error: in this file, once it is applied
+    int fine = low::divide(4, 2);
+}

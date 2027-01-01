@@ -1,0 +1,17 @@
+module main = #include "main";
+module virtio = #include "virtio.h";
+
+type Row = struct { char before; virtio::desc_t one; };
+
+constexpr int calls(int(main::Key*?)* f, main::Key*? key) {
+    main::Key*? copy = key;
+    main::Key*[] none = {};
+    return f(copy) + (int)none.len;
+}
+
+constexpr int flags(virtio::desc_t desc) {
+    Row row = { 'a', desc };
+    virtio::desc_t* at = &row.one;
+    virtio::desc_t[] empty = {};
+    return (int)(at.flags + empty.len);
+}

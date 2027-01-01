@@ -1,0 +1,30 @@
+// The functions of `table` run for types of this file, before all of them are read.
+module table = #include "table";
+module c = #include "<stdio.h>";
+
+int[table::second()] first_to_need_parts = {};
+
+type Opaque = struct { int x; int[table::is_null(nullptr) ? 3 : 4] cells; };
+
+constexpr int own() {
+    Opaque opaque = {};
+    opaque.x = 4;
+    Box box = { &opaque, 9 };
+    Opaque*? same = table::same(&opaque); // an `Opaque` here, which `table` cannot look into
+    return (same ?? &opaque).x
+        + table::copied(&box)
+        + table::through_pointer(&opaque);
+}
+int[own()] of_own = {};
+
+int main() {
+    Opaque opaque = {};
+    c::printf(c"%zu %d\n", first_to_need_parts[..].len, table::second());
+    c::printf(
+        c"%zu %d\n",
+        opaque.cells[..].len,
+        table::is_null(nullptr) ? 3 : 4
+    );
+    c::printf(c"%zu %d\n", of_own[..].len, own());
+    return 0;
+}

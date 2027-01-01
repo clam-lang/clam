@@ -1,0 +1,41 @@
+type Kind = enum { SMALL = 1, LARGE = 8 };
+type Box = struct { Kind kind; union { int i; long l; } number; int[3] cells; };
+type Maybe = enum union {
+    int some;
+    void none;
+};
+
+constexpr Box box(Kind kind) {
+    Box b = { kind, {}, {} };
+    b.number.i = 3;
+    for (size_t i = 0; i < b.cells[..].len; i++) {
+        b.cells[i] = (int)i * (int)kind;
+    }
+    return b;
+}
+
+constexpr Maybe find(Box box, int cell) {
+    for (size_t i = 0; i < 3; i++) {
+        if (box.cells[i] == cell) {
+            return { .some = (int)i };
+        }
+    }
+    return { .none = {} };
+}
+
+constexpr int[4] table() {
+    int[4] cells = { 1, 2, 3, 4 };
+    return cells;
+}
+
+constexpr const char* name() { return c"base"; }
+
+int plain(int n) { return n * 2; }
+
+constexpr int(int)* picked() { return plain; } // a pointer to a function of this file
+
+constexpr int local(int n) {
+    type Held = struct { int a; int b; };
+    Held held = { n, 2 };
+    return held.a * held.b;
+}

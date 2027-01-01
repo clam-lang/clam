@@ -66,19 +66,37 @@ type constexpr_functions = Constexpr_functions.checked
 (** The `constexpr` functions of a module, checked. It is a value that nothing
     changes, and has no path in it. *)
 
+type lowered_functions
+(** The `constexpr` functions of a module in Core, for the files that include
+    it. Each is lowered when the first constant calls it, and once for all of
+    these files. *)
+
+type of_modules = Symbol.Module_id.t -> lowered_functions
+(** The `constexpr` functions of each module that a file reaches, which a
+    constant in the file can call. Only the modules that have no `.clmi` have
+    one, and it raises for the others. *)
+
+val for_others :
+  constexpr_functions -> source -> Interface.t -> lowered_functions
+(** [for_others functions source types] is what a file that includes a module
+    gets of its [functions], with the types that the `.clm` of the module itself
+    knows. *)
+
 val constexpr :
   Target.t ->
   Modules.t ->
   resolved:Resolve.t ->
   calls:calls ->
+  of_modules:of_modules ->
   source ->
   Ast.file ->
   Interface.on_demand ->
   constexpr_functions Interface.checks
-(** [constexpr target module_ ~resolved ~calls source file] is what
+(** [constexpr target module_ ~resolved ~calls ~of_modules source file] is what
     [Interface.read] needs for [file], the file of [module_], as its [checks].
     [source] is the path and the text of [file]. [resolved] has what each name
-    in the `constexpr` functions of [file] means.
+    in the `constexpr` functions of [file] means, and [of_modules] the
+    `constexpr` functions of other modules.
 
     {1 A constant in a type}
 
@@ -139,20 +157,23 @@ val run :
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
+  real:Ty.substitution option ->
   constexpr:constexpr_functions ->
+  of_modules:of_modules ->
   source ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [run target module_ ~resolved ~interface ~constexpr source file] type checks
-    [file], the [.clm] of [module_], as [Modules] read it. [resolved] has what
-    each name in it means, and [interface] the types of its own names and of
-    those of the modules it includes. [constexpr] is what [Interface.read] gave
-    with {!val-constexpr}: these functions are not checked again. [source] is
-    the path and the text of [file].
+(** [run target module_ ~resolved ~interface ~real ~constexpr ~of_modules source
+     file] type checks [file], the [.clm] of [module_], as [Modules] read it.
+    [resolved] has what each name in it means, and [interface] the types of its
+    own names and of those of the modules it includes. [real] is that of
+    [Interface.file]. [constexpr] is what [Interface.read] gave with
+    {!val-constexpr}: these functions are not checked again. [of_modules] is as
+    it was there. [source] is the path and the text of [file].
 
-    Where a constant is needed, a call of a `constexpr` function of the module
-    runs at compile time, as {!val-constexpr} was told. The function is lowered
-    alone for the first call ([Lower.function_alone]):
+    Where a constant is needed, a call of a `constexpr` function runs at compile
+    time, as {!val-constexpr} was told. The function is lowered alone for the
+    first call ([Lower.function_alone]):
 
     {v
     constexpr int twice(int n) { return n * 2; }    lowered here,
@@ -170,11 +191,14 @@ val functors_of :
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
+  real:Ty.substitution option ->
   constexpr:constexpr_functions ->
+  of_modules:of_modules ->
   source ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [functors_of target module_ ~resolved ~interface ~constexpr source file] is
-    what {!run} gives, without what is outside of the functors of [file]. Only
-    their bodies are checked. It is for the code of an application in another
-    module. [resolved] is as {!Resolve.functors} gives it. *)
+(** [functors_of target module_ ~resolved ~interface ~real ~constexpr
+     ~of_modules source file] is what {!run} gives, without what is outside of
+    the functors of [file]. Only their bodies are checked. It is for the code of
+    an application in another module. [resolved] is as {!Resolve.functors} gives
+    it. *)

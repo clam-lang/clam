@@ -1,0 +1,27 @@
+type Point = struct { int x; int y; };
+
+constexpr int divide(int a, int b) { return a / b; }
+
+constexpr int nth(int[] xs, int n) { return xs[(size_t)n]; }
+
+constexpr int down(int n) { return n == 0 ? divide(1, n) : down(n - 1); }
+
+constexpr int forever(int n) {
+    while (true) {
+        n = n == 0 ? 1 : 0;
+    }
+}
+
+constexpr int deep(int n) { return n < 0 ? 0 : deep(n + 1); }
+
+int plain(int n) { return n; }
+
+constexpr int applied(int(int)* f) { return f(1); }
+
+constexpr bool is_same(int(int)* f, int(int)* g) { return f == g; }
+
+constexpr int* local() {
+    int x = 1;
+    int* p = &x;
+    return p;
+}

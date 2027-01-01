@@ -1,0 +1,11 @@
+module base = #include "base";
+
+constexpr int LARGEST = 8;
+
+module inner {
+    module again = base;
+
+    constexpr int large() { return (int)base::LARGE + LARGEST; }
+}
+
+constexpr base::Box make() { return base::box(base::LARGE); }

@@ -1,0 +1,5 @@
+error: cycle detected when including a module
+    ┌─ main.clm:1:16
+  1 │  module table = #include "table"; // error: a cycle
+    │                 ^^^^^^^^^^^^^^^^ part of the cycle
+    = note: main includes table includes main

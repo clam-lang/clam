@@ -1,0 +1,1 @@
+constexpr int divide(int n) { return 1 / n; }
