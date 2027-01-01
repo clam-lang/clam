@@ -1,0 +1,32 @@
+// A callback is converted to the type that the header writes for it, in each of the ways
+// that C has to write one.
+module c = #include "callbacks.h";
+module stdio = #include "<stdio.h>";
+
+int next(int n) { return n + 1; }
+
+int of_color(c::color color) { return color == c::BLUE ? 7 : 8; }
+
+int sum(const int*? numbers) { return numbers![0] + numbers![1]; }
+
+int(int)*? choose(int n) { return n == 1 ? next : nullptr; }
+
+int main() {
+    int(int)*? none = nullptr;
+    int(int)*? some = next;
+    stdio::printf(
+        c"%d %d %d %d\n",
+        c::by_function(next, 1),
+        c::by_function_type(next, 2),
+        c::by_const_typedef(some, 3),
+        c::by_restricted(some!, 4)
+    );
+    stdio::printf(
+        c"%d %d %d\n",
+        c::with_enum(of_color),
+        c::with_array(sum),
+        c::nested(choose)
+    );
+    stdio::printf(c"%d %d\n", c::two(none, 5, next), c::two(next, 5, next));
+    return 0;
+}

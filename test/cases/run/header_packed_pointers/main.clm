@@ -1,12 +1,32 @@
-// The array is at an address that no pointer to an array can have, so it is copied.
+// Arrays of pointers at addresses that are not aligned, in every way that a header can make one.
 module c = #include "held.h";
+module stdio = #include "<stdio.h>";
 
 int sum(int*?[2] both) { return *both[0]! + *both[1]!; }
+
+int*?[2] same(int*?[2] both) { return both; }
 
 int main() {
     int a = 1;
     int b = 2;
-    struct c::held held = { 'a', { &a, &b } };
-    struct c::held* at = &held;
-    return sum(held.both) + sum(at.both) - 6;
+    struct c::member_packed m = { 'a', { &a, &b } };
+    struct c::pragma_packed p = { 'a', { &a, &b } };
+    struct c::plain_inner plain = { { &a, &b } };
+    struct c::outer_packed o = { 'a', plain, { plain, plain } };
+    struct c::inner_packed inner = { 'a', { &a, &b } };
+    struct c::outer_plain q = { 'a', inner, &inner };
+    struct c::outer_packed* at = &o;
+    int i = 1;
+    stdio::printf(
+        c"%d %d %d %d %d %d %d %d\n",
+        sum(m.both),
+        sum(p.both),
+        sum(o.inner.both),
+        sum(o.many[i].both),
+        sum(at.many[i].both),
+        sum(q.inner.both),
+        sum(q.at!.both),
+        sum(same(p.both))
+    );
+    return 0;
 }

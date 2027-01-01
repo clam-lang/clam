@@ -1,0 +1,8 @@
+// `held.both` is in the packed struct, and `held.at.both` is not: a pointer leads out of it.
+module c = #include "held.h";
+
+int sum(int*?[2] both) { return *both[0]! + *both[1]!; }
+
+int inside(struct c::held* held) { return sum(held.both); }
+
+int outside(struct c::held* held) { return sum(held.at.both); }

@@ -1,0 +1,56 @@
+// One array passed twice, passed while a call changes it, read from elements and members, and a parameter assigned.
+module stdio = #include "<stdio.h>";
+
+type Rows = struct { int*[2] first; int*[2][2] grid; };
+
+int one = 1;
+int two = 2;
+int nine = 9;
+int*[2] shared = { &one, &two };
+
+int sum(int*[2] both) { return *both[0] + *both[1]; }
+
+int twice(int*[2] left, int*[2] right) {
+    left[0] = &nine;
+    return sum(left) * 10 + sum(right);
+}
+
+int*[2] change() {
+    auto before = shared;
+    shared[0] = &nine;
+    return before;
+}
+
+int both_ways(int*[2] before, int*[2] now) {
+    return sum(before) * 100 + sum(now);
+}
+
+int assigned(int*[2] both, const int*[2] fixed, int*[] slice) {
+    both[1] = both[0];
+    both = shared;
+    slice[0] = &two;
+    return sum(both) * 100 + *fixed[0] * 10 + *slice[0];
+}
+
+int*[2] next(int*[2]* at) { return *at; }
+
+int main() {
+    int a = 3;
+    int b = 4;
+    int*[2] local = { &a, &b };
+    Rows rows = { local, { local, { &b, &b } } };
+    Rows* at = &rows;
+    int i = 1;
+    const int*[2] fixed = { &a, &b };
+    int*[2] for_slice = { &a, &b };
+    stdio::printf(c"%d ", twice(local, local));
+    stdio::printf(
+        c"%d ",
+        sum(rows.first) + sum(rows.grid[i]) + sum(at.grid[i])
+    );
+    stdio::printf(c"%d ", both_ways(shared, change()));
+    stdio::printf(c"%d ", both_ways(change(), shared));
+    stdio::printf(c"%d ", assigned(local, fixed, for_slice));
+    stdio::printf(c"%d %d\n", sum(next(&local)), *local[1] + *for_slice[0]);
+    return 0;
+}

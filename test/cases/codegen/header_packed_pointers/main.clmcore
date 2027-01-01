@@ -1,0 +1,70 @@
+type struct inner_packed = struct { char; int*[2]; };
+type struct member_packed = struct { char; int*[2]; };
+type struct outer_packed = struct { char; struct plain_inner; struct plain_inner[2]; };
+type struct outer_plain = struct { char; struct inner_packed; struct inner_packed*; };
+type struct plain_inner = struct { int*[2]; };
+type struct pragma_packed = struct { char; int*[2]; };
+
+int sum(int*[2] both) {
+  unsigned long %1 = #check_index(0, 2);
+  int* %2 = both[%1]!;
+  unsigned long %3 = #check_index(1, 2);
+  int* %4 = both[%3]!;
+  int %5 = *%2 + *%4;
+  return %5;
+}
+
+int*[2] same(int*[2] both) {
+  return both;
+}
+
+int main() {
+  int a;
+  a = 1;
+  int b;
+  b = 2;
+  struct member_packed m;
+  int* %10 = &a;
+  int* %11 = &b;
+  int*[2] %12 = (int*[2]){%10, %11};
+  m = (struct member_packed){97, %12};
+  struct pragma_packed p;
+  int* %14 = &a;
+  int* %15 = &b;
+  int*[2] %16 = (int*[2]){%14, %15};
+  p = (struct pragma_packed){97, %16};
+  struct plain_inner plain;
+  int* %18 = &a;
+  int* %19 = &b;
+  int*[2] %20 = (int*[2]){%18, %19};
+  plain = (struct plain_inner){%20};
+  struct outer_packed o;
+  struct plain_inner[2] %22 = (struct plain_inner[2]){plain, plain};
+  o = (struct outer_packed){97, plain, %22};
+  struct inner_packed inner;
+  int* %24 = &a;
+  int* %25 = &b;
+  int*[2] %26 = (int*[2]){%24, %25};
+  inner = (struct inner_packed){97, %26};
+  struct outer_plain q;
+  struct inner_packed* %28 = &inner;
+  q = (struct outer_plain){97, inner, %28};
+  struct outer_packed* at;
+  at = &o;
+  int i;
+  i = 1;
+  int %31 = sum(m.both);
+  int %32 = sum(p.both);
+  int %33 = sum(o.inner.both);
+  unsigned long %34 = #check_index(i, 2);
+  int %35 = sum(o.many[%34].both);
+  unsigned long %36 = #check_index(i, 2);
+  int %37 = sum(at->many[%36].both);
+  int %38 = sum(q.inner.both);
+  struct inner_packed* %39 = q.at!;
+  int %40 = sum(%39->both);
+  int*[2] %41 = same(p.both);
+  int %42 = sum(%41);
+  header::printf(c"%d %d %d %d %d %d %d %d\n", %31, %32, %33, %35, %37, %38, %40, %42);
+  return 0;
+}

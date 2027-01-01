@@ -1,0 +1,8 @@
+module c = #include "each.h";
+
+int next(int n) { return n + 1; }
+
+void visit(int(int)*? given) {
+    c::each(3, next);
+    c::each(4, given!);
+}

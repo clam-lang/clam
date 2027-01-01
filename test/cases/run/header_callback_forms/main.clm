@@ -1,0 +1,56 @@
+// Callbacks in the other places that a header can have one: in an array, behind a pointer,
+// in a struct, as a result, and as the parameter of another callback.
+module c = #include "callbacks.h";
+module stdio = #include "<stdio.h>";
+
+int count = 0;
+
+int plus_one(int*? n) { return n == nullptr ? 0 : *n + 1; }
+
+int next(int n) { return n + 1; }
+
+int both(const int*? a, volatile int*? b) { return 5; }
+
+int apply(int(int*?)*? f, int*? n) { return f == nullptr ? -1 : f(n); }
+
+void tick() { count = count + 1; }
+
+int nine() { return 9; }
+
+int main() {
+    int n = 4;
+    int(int*?)*? maybe = plus_one;
+    int(int*?)*?[2] pair = { plus_one, c::twice };
+    struct c::ops ops = { plus_one, c::twice };
+    ops.read = c::twice;
+    ops.again = maybe;
+    auto back = c::returning(plus_one);
+    c::keep(maybe!);
+    stdio::printf(
+        c"%d %d %d %d %d %d\n",
+        c::by_typedef(plus_one, &n),
+        c::by_function_type(next, n),
+        c::by_function_declarator(next, n),
+        c::qualified(plus_one, &n),
+        c::restricted(both, &n),
+        c::callback_of_callback(apply, &n)
+    );
+    stdio::printf(
+        c"%d %d %d %d %d %d\n",
+        c::in_array(&pair[0], &n),
+        c::through_pointer(&maybe, &n),
+        c::two(plus_one, n, next),
+        back!(&n),
+        c::in_struct(ops, &n),
+        c::in_struct_pointer(&ops, &n)
+    );
+    stdio::printf(
+        c"%d %d %d %d %d\n",
+        c::call_kept(&n),
+        c::with_void(tick),
+        c::old_style(nine, n),
+        (int)(back == maybe),
+        count
+    );
+    return 0;
+}
