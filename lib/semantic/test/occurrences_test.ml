@@ -386,3 +386,30 @@ int area(shape::Point* p) {
     109..113 copy     uses     local 1
     114..115 x        uses     shape.clmi:26
     |}]
+
+let%expect_test "a use at the offset that another file declares the name at" =
+  check_occurrences
+    {|//- /a.clm
+// `Key` starts at the offset of `elem::Key` below...
+| // def:a
+module type Ord { type Key; }
+//          ^^^ Ord def
+//                     ^^^ Key def def:elem::Key
+//- /main.clm
+module a = #include "a";
+//     ^ a
+module cell(elem : a::Ord) {
+//          | def:elem
+//                 ^ a
+//                    ^^^ Ord
+    type First = elem::Key;
+//       ^^^^^ First def
+//               ^^^^ elem
+//                     ^^^ elem::Key local
+    type Second = elem::Key;
+//       ^^^^^^ Second def
+//                ^^^^ elem
+//                      ^^^ elem::Key
+}
+|};
+  [%expect {| |}]
