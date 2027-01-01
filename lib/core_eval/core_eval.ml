@@ -91,6 +91,10 @@ type 'stop run = {
   mutable members : Core.slot option array Body_id.Map.t;
       (** of each struct, union and enum union that [is_const] has looked into
       *)
+  mutable empty : bool Body_id.Map.t;
+      (** whether each struct, union and enum union takes no room *)
+  mutable first_sized : int option Body_id.Map.t;
+      (** the first member of each struct that takes room *)
 }
 
 module Indexes = Set.Make (Int)
@@ -490,27 +494,176 @@ let address run frame place =
 
 (* {1 Steps} *)
 
-(* How two pointers compare: as numbers if they point into one array, or only
-   as not equal if they point to different objects. *)
+(* {2 Comparing pointers} *)
+
+(* How two pointers compare: as numbers if they point into one array, as equal
+   if they have one address, or only as not equal if they point to different
+   objects. *)
 type order = Ordered of int | Unequal
+
+(* Where a part of an object starts: where the object does, or after that. *)
+type offset = At_start | After_start
+
+let body_of adts id =
+  match Body_id.Map.find_opt id adts with
+  | Some body -> body
+  | None -> failwith "a struct that the function does not name"
+
+(* Whether a value of [ty] takes no room, as `Void` and `int[0]` do. Then its
+   address can be that of what follows it. *)
+let rec is_empty run adts (ty : Core.ty) =
+  match ty with
+  | Void -> true
+  | Array { element; length } -> length = 0 || is_empty run adts element
+  | Adt id -> (
+      match Body_id.Map.find_opt id run.empty with
+      | Some empty -> empty
+      | None ->
+          let empty =
+            match body_of adts id with
+            | Core.Struct decls | Union decls ->
+                List.for_all (is_empty_member run adts) decls
+            | Enum_union _ -> false
+          in
+          run.empty <- Body_id.Map.add id empty run.empty;
+          empty)
+  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Slice _ ->
+      false
+  | Abstract _ -> failwith "a value of an abstract type"
+
+and is_empty_member run adts : Core.member_decl -> bool = function
+  | Whole slot -> is_empty run adts slot.ty
+  | Bits { width; _ } | Padding { width; _ } -> width = 0
+
+(* Where the member [index] of the struct [id] starts: after the start if a
+   member before it takes room. *)
+let member_offset run adts id index =
+  let first_sized =
+    match Body_id.Map.find_opt id run.first_sized with
+    | Some first -> first
+    | None ->
+        let first =
+          match body_of adts id with
+          | Core.Struct decls ->
+              List.find_index
+                (fun decl -> not (is_empty_member run adts decl))
+                decls
+          | Union _ | Enum_union _ ->
+              failwith "a member of what is not a struct"
+        in
+        run.first_sized <- Body_id.Map.add id first run.first_sized;
+        first
+  in
+  match first_sized with
+  | Some first when first < index -> After_start
+  | Some _ | None -> At_start
+
+(* Where the part at [step] of what is in [outer] starts. A member of a union
+   starts where the union does, and a payload after the tag of its enum
+   union. *)
+let step_offset run adts (outer : Core.slot) step =
+  match (outer.ty, step) with
+  | Adt id, Field index -> member_offset run adts id index
+  | Slice _, Field 0 -> At_start
+  | Slice _, Field _ -> After_start
+  | Adt _, Alternative _ -> At_start
+  | Adt _, Payload _ -> After_start
+  | Array { element; _ }, Element { index; _ } ->
+      if index = 0 || is_empty run adts element then At_start else After_start
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Abstract _ | Array _ | Slice _ | Adt _ ),
+      (Field _ | Alternative _ | Payload _ | Element _) ) ->
+      failwith "a path into a value of another type"
+
+(* Where the end of [path] starts in what has the slot [slot], and the slot
+   there. It is after the start if one step is: no step goes back. *)
+let path_offset run adts slot path =
+  List.fold_left
+    (fun (offset, slot) step ->
+      let offset =
+        match (offset, step_offset run adts slot step) with
+        | At_start, At_start -> At_start
+        | After_start, _ | _, After_start -> After_start
+      in
+      (offset, step_slot run adts slot step))
+    (At_start, slot) path
+
+(* Whether the address at [path] of [cell] can be that of another object, or of
+   another part of [cell]: one past the end of an array, as `&xs[4]` of an
+   `int[4]`, or an empty part. *)
+let can_touch_another run (cell : cell) path =
+  let past_the_end =
+    match List.rev path with
+    | Element { index; length } :: _ -> index = length
+    | [] | (Field _ | Alternative _ | Payload _) :: _ -> false
+  in
+  let _, slot = path_offset run cell.adts cell.declared path in
+  past_the_end || is_empty run cell.adts slot.ty
+
+(* How the addresses at the paths [p] and [q] of [cell] compare. Each part of a
+   struct has its own address, but a struct and its first member share one, as
+   do an array and its first element, and the members of a union:
+
+     &s == &s.x           equal
+     &u.i == &u.f         equal
+     &s.x == &s.y         not equal
+     &s.a[2] == &s.b      not known: one past the end of `a`
+                          may be where `b` starts *)
+let order_in_block run (cell : cell) ~whole_p ~whole_q =
+  let offset slot path = fst (path_offset run cell.adts slot path) in
+  let touches () =
+    can_touch_another run cell whole_p || can_touch_another run cell whole_q
+  in
+  let rec go (slot : Core.slot) p q =
+    match (p, q) with
+    | [], [] -> Ordered 0
+    | [], rest | rest, [] -> (
+        match offset slot rest with
+        | At_start -> Ordered 0
+        | After_start -> Unequal)
+    | a :: p, b :: q when a = b -> go (step_slot run cell.adts slot a) p q
+    | Element { index = i; _ } :: p, Element { index = j; _ } :: q -> (
+        match (slot.ty, p, q) with
+        | Array { element; _ }, _, _ when is_empty run cell.adts element ->
+            stop Not_constant
+        | _, [], [] -> Ordered (Int.compare i j)
+        | _, _, _ ->
+            if touches () then stop Not_constant else Ordered (Int.compare i j))
+    | Field _ :: _, Field _ :: _ ->
+        if touches () then stop Not_constant else Unequal
+    | (Alternative _ as a) :: p, (Alternative _ as b) :: q
+    | (Payload _ as a) :: p, (Payload _ as b) :: q -> (
+        let at_a = offset (step_slot run cell.adts slot a) p in
+        let at_b = offset (step_slot run cell.adts slot b) q in
+        match (at_a, at_b) with
+        | At_start, At_start -> Ordered 0
+        | At_start, After_start | After_start, At_start -> Unequal
+        | After_start, After_start -> stop Not_constant)
+    | (Field _ | Element _ | Alternative _ | Payload _) :: _, _ :: _ ->
+        failwith "two paths into a value of two kinds"
+  in
+  go cell.declared whole_p whole_q
 
 (* Two pointers to functions stop the evaluation, also to one function: two
    names can be one function, which only [Mono] finds out.
 
-     module viewed : Getter = counter;    viewed::get is counter::get *)
-let pointer_order a b =
+     module viewed : Getter = counter;    viewed::get is counter::get
+
+   Two pointers to different blocks are not equal, unless one can point past
+   its object, where the other object can start. C++ leaves that comparison
+   unspecified, so it is no constant expression ([expr.eq]). *)
+let pointer_order run a b =
   match (a, b) with
   | Null, Null -> Ordered 0
   | Function _, Function _ -> stop Compares_functions
   | ( Pointer { target = Local x; path = p; _ },
-      Pointer { target = Local y; path = q; _ } )
-    when x = y -> (
-      match (List.rev p, List.rev q) with
-      | _ when p = q -> Ordered 0
-      | Element { index = i; _ } :: p, Element { index = j; _ } :: q when p = q
-        ->
-          Ordered (Int.compare i j)
-      | _ -> Unequal)
+      Pointer { target = Local y; path = q; _ } ) ->
+      let cell_x = live_cell run x in
+      let cell_y = live_cell run y in
+      if x = y then order_in_block run cell_x ~whole_p:p ~whole_q:q
+      else if can_touch_another run cell_x p || can_touch_another run cell_y q
+      then stop Not_constant
+      else Unequal
   | Pointer { target = Text _ | Nowhere; _ }, _
   | _, Pointer { target = Text _ | Nowhere; _ } ->
       stop Not_constant
@@ -523,7 +676,7 @@ let pointer_order a b =
       | Case _ | Filled _ ) ) ->
       failwith "a comparison of a pointer with another value"
 
-let compare (op : Operator.compare) a b =
+let compare run (op : Operator.compare) a b =
   match (a, b) with
   | Alignment _, _ | _, Alignment _ -> stop Not_constant
   | (Integer _ | Bool _), (Integer _ | Bool _) ->
@@ -531,7 +684,7 @@ let compare (op : Operator.compare) a b =
   | Floating { value = x; _ }, Floating { value = y; _ } ->
       Floating.compare op x y
   | (Null | Function _ | Pointer _), (Null | Function _ | Pointer _) -> (
-      match (pointer_order a b, op) with
+      match (pointer_order run a b, op) with
       | Ordered order, _ -> Operator.holds op order
       | Unequal, Eq -> false
       | Unequal, Ne -> true
@@ -648,7 +801,7 @@ let rvalue run frame (rvalue : Core.rvalue) =
       Floating { ty; value = Floating.apply ty op a b }
   | Floating_negate (ty, o) ->
       Floating { ty; value = Floating.negate (floating_of (operand o)) }
-  | Compare (op, a, b) -> Bool (compare op (operand a) (operand b))
+  | Compare (op, a, b) -> Bool (compare run op (operand a) (operand b))
   | Not o -> Bool (not (truth (operand o)))
 
 (* {1 Statements} *)
@@ -810,6 +963,8 @@ let call ~steps ~depth ~find f args =
       find;
       stopped = None;
       members = Body_id.Map.empty;
+      empty = Body_id.Map.empty;
+      first_sized = Body_id.Map.empty;
     }
   in
   match invoke run f args with

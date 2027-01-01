@@ -1,0 +1,14 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_compare_past_the_end.clm:7:12
+  7 │      return end == &s.b[0]; // error: `b` may start where `a` ends
+    │             ^^^^^^^^^^^^^^ this is only known when the program runs
+    ·  
+ 30 │  bool x = next_member();
+    │           ------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_compare_past_the_end.clm:15:12
+ 15 │      return end == &b[0]; // error: `b` may start where `a` ends
+    │             ^^^^^^^^^^^^ this is only known when the program runs
+    ·  
+ 31 │  bool y = next_local();
+    │           ------------ in this call
