@@ -157,13 +157,14 @@ type file = {
   origin : Symbol.Body_id.origin;  (** whether it is a [.clmi] or a [.clm] *)
   names : Modules.t;  (** what it declares, with its interface if it has one *)
   named : Named.t Lazy.t;
-      (** what its names stand for, as far as the phases note it: the names of
-          the members that it declares, and in the root also the members that
-          its functions use, and the parameters, variables, types and
-          enumerators that they declare, with the names of one word that use
-          them. The phases only keep a list of these, and the table is made the
-          first time that it is forced, so a compile pays for no more than the
-          list. *)
+      (** what its names stand for, as far as the phases note it: the names that
+          it declares outside of functions, the members that it declares, and
+          the names in the paths in its types and constants outside of
+          functions. In the root also the members that its functions use, the
+          parameters, variables, types and enumerators that they declare, and
+          the names in the paths in functions and initializers. The phases only
+          keep a list of these, and the table is made the first time that it is
+          forced, so a compile pays for no more than the list. *)
 }
 (** A file that was read, with what is known of it after `Modules`. *)
 
@@ -173,8 +174,6 @@ type analysis = {
       (** the root, and each file read for what it declares: the root's own
           interface and those of the modules it includes *)
   diagnostics : Source.Diagnostic.t list;  (** of the root only *)
-  uses : Resolve.t;
-      (** what the names in its functions stand for, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   locals : Ty.slot Symbol.Map.t;
       (** the type of each parameter and variable that the functions of the root

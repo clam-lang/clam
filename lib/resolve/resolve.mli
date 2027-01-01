@@ -75,9 +75,6 @@
 type t
 (** What the names in the functions and initializers of a file stand for. *)
 
-val empty : t
-(** [empty] is for a file with no names in it. *)
-
 val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
 (** [run m file] looks up the names in the bodies and the initializers of
     [file], the `.clm` of the module [m], and gives what there is to report, but
@@ -106,15 +103,13 @@ val use : Ast.path -> t -> Symbol.t option
 
 val names : t -> Named.name list
 (** [names t] is each name that declares a variable, a parameter, a type or an
-    enumerator in a function, and each path of one name that uses one, with its
-    symbol, in no order. It is for an editor ([Named.of_names]). A compile keeps
-    only a cons and the span and the symbol for each such name, and the
-    [Named.name]s are made when this is called. The paths to what is declared at
-    the top level are not in it. *)
-
-val use_at : Source.Offset.t -> t -> Symbol.t option
-(** [use_at start t] is what the path that starts at the offset [start] stands
-    for, as [use] gives it. For `shape::area` it is the offset of `shape`. *)
+    enumerator in a function, each path of one name that uses one, and the names
+    of each path that is looked up in the module, with what they stand for, in
+    no order. For `shape::sum(p)` in a function, that is `shape`, which uses the
+    module, `sum`, which uses the function, and `p`, which uses the parameter.
+    It is for an editor ([Named.of_names]). A compile keeps only a cons and a
+    small record for each such name, and a cons for each path, and the
+    [Named.name]s are made when this is called. *)
 
 val next_index : t -> int
 (** [next_index t] is the first index that no symbol of the module has, at its

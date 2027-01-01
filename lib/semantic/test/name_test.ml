@@ -100,9 +100,12 @@ int area(shape::Point* p) {
     x: member x, the 0 of its body
     |}]
 
-let%expect_test "the `::` of a path gives the name after it" =
-  (* A known oddity, kept as it is: the `::` of `shape::Point` is found as a
-     name of its own, which stands for `Point`. *)
+let%expect_test
+    "only names answer: the `::` of a path gives the name before it, or nothing"
+    =
+  (* At the first byte of `::` the cursor is just after `shape`, which answers,
+     as a cursor just after a name does. The second byte is in the `::` only,
+     which is no name. *)
   check [ Name_at; Referent ]
     {|//- /shape.clmi
 type Point = struct { int x; int y; };
@@ -110,9 +113,14 @@ type Point = struct { int x; int y; };
 module shape = #include "shape";
 
 int area(shape::Point* p) { return p.x; }
-//            ^^ colons
+//       ^^^^^ shape
+//            | shape
+//             | colon
 |};
-  [%expect {| colons: symbol Point#0, and no word |}]
+  [%expect {|
+    shape: module shape
+    colon: nothing
+    |}]
 
 let%expect_test "functors, module types and declared members" =
   (* `elem` in `cell` is the parameter, and not the module `elem` of the file;

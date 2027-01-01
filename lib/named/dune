@@ -2,4 +2,4 @@
  (name named)
  (flags
   (:standard -open Stdx))
- (libraries stdx source symbol modules))
+ (libraries stdx source token symbol modules))

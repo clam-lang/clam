@@ -246,6 +246,8 @@ type types = {
       (** the constant of the module type that each constant of an instance is
           made from: `SIZE` of `Sized` for `s::SIZE`, in a functor with `s :
           Sized` *)
+  mutable paths : Named.path_looked_up list;
+      (** those that were looked up, for an editor, the last first *)
 }
 
 let report_mismatches (types : types) mismatches =
@@ -688,11 +690,16 @@ let type_found types path found =
       unknown
   | Ok _, _ -> unknown
 
+(* What [Modules] found for a path, which is noted for an editor. *)
+let note_path types (looked_up : _ Modules.looked_up) =
+  types.paths <- Named.note_path looked_up types.paths;
+  looked_up.found
+
 let named types names (_ : Elaborate.t) path =
-  Modules.lookup path names |> type_found types path
+  Modules.lookup path names |> note_path types |> type_found types path
 
 let tagged types names (_ : Elaborate.t) node path =
-  Modules.lookup_tag node names |> type_found types path
+  Modules.lookup_tag node names |> note_path types |> type_found types path
 
 (* The module's symbol for a name that a file declares. [None] when the
    declaration has been reported. *)
@@ -832,7 +839,7 @@ and evaluated types symbol : Constant_progress.progress -> constant option =
 (* What [path] stands for in a constant expression that is written where
    [names] are seen. [Modules] and [Resolve] report a path that names nothing. *)
 and named_in_constant types names path : name_in_constant =
-  match (Modules.lookup path names, span path) with
+  match (Modules.lookup path names |> note_path types, span path) with
   | Ok (Some { kind = Constant; symbol; _ }), Some used_at ->
       constant_named types symbol ~used_at
   | Ok (Some { kind = Function; symbol; _ }), _ -> (
@@ -2668,6 +2675,7 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
       given = known.types;
       progress = Symbol.Map.empty;
       mismatched = Given_names.empty;
+      paths = [];
       values;
       known_values = known.values;
       constants = Constant_progress.create ();
@@ -2960,7 +2968,7 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
         is_own (Symbol.module_id symbol) (Symbol.application symbol))
     |> Symbol.Map.mapi (fun symbol _ -> definition symbol)
   in
-  let types =
+  let defined_types =
     Symbol.Map.union first (own_types types.progress) (own_types types.given)
   in
   let structs =
@@ -2972,7 +2980,9 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
     Elaborate.enums elaborate
     |> Symbol.Body_id.Map.filter (fun id _ -> is_own_body id)
   in
-  let own = { values = !values; types; structs; enums; realized } in
+  let own =
+    { values = !values; types = defined_types; structs; enums; realized }
+  in
   let externs = List.concat_map (fun st -> List.rev st.externs) states in
   let at_top =
     List.filter
@@ -2984,6 +2994,12 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
       included;
       applications = at_top;
       externs;
-      member_declarations = Elaborate.member_declarations elaborate;
+      noted =
+        (let member_declarations = Elaborate.member_declarations elaborate
+         and paths = types.paths in
+         lazy
+           (List.fold_left
+              (fun names path -> Named.add_path path names)
+              member_declarations paths));
     },
     Diagnostics.to_list diagnostics )

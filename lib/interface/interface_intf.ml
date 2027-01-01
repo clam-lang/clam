@@ -311,11 +311,16 @@ module Types = struct
     externs : (Symbol.t * Source.Span.t) list;
         (** the names that the file itself declares `extern`, and where. Those
             in a module type are left out, as they declare nothing of C's. *)
-    member_declarations : Named.name list;
-        (** the name of each member of a body that the file writes, where it
-            declares the member, for an editor: for
+    noted : Named.name list Lazy.t;
+        (** the names that this finds outside of functions, for an editor: the
+            name of each member of a body that the file writes, where it
+            declares the member, and the names of each path that it looks up, in
+            the types and the constants. For
             [type Point = struct { int x; int y; };] the `x` at 26..27 declares
-            the member 0 of the body at 13. Nothing reads it in a compile. *)
+            the member 0 of the body at 13, and in [int area(shape::Point* p);]
+            `shape` uses the module and `Point` the type. A compile keeps a cons
+            for each, and nothing reads it. The names are made when it is
+            forced. *)
   }
   (** What {!S.read} finds. *)
 end

@@ -61,11 +61,13 @@ int scale(int n%0) {
 
 The result has two maps, one for definitions and one for uses. Both go from an offset in the file to a symbol. The text `n` would not do as a key, as it stands for two things above. The offset that a name starts at is unique in a file.
 
-## An editor gets the names of what a function declares
+## An editor gets the names of what a function declares, and of its paths
 
 Beside the maps, the result has a list for an editor (`Resolve.names`): each name that declares a parameter, a variable, a type or an enumerator, and each name of one word that uses one, with its span and its symbol, as a `Named.name`. In `scale` above these are the two `int n`, `int doubled`, and the `n` and `doubled` that use them. The driver makes a table of the file from it, with what the check notes ([semantic.md](semantic.md), "What a function declares is noted where `Resolve` declares it").
 
-Every compile keeps these names, as it does not know whether an editor will ask. Each such name costs a cons and a block of the span and the symbol. To pay for that, the result is filled in place while a file is resolved: it used to be an immutable record that was copied at each name that was declared or used, and that copy cost more than the names do now. So a compile allocates about as much as before: `stages/resolve` and `scaling/locals/2000` allocate the same, to 0.01%. Only the start of each expression that `Resolve.in_initializer` resolves costs three words more, as its result is now a record of its own: `scaling/enum-values/2000`, with a constant for each of 2,000 enumerators, allocates 0.15% more. The `Named.name`s are made only when an editor asks for them. A path to what is declared at the top level, as `shape::sum` or a function of the file, is not on it: the editor finds that in the map of uses, from the syntax.
+A path that is looked up in the module is noted too, with what `Modules.lookup` gave: the symbol of its last name, and the module of each name before it. In `return shape::sum(p);` that is `shape`, the module, and `sum`, the function. A name that is not found is left out, and the modules before it are kept ([semantic.md](semantic.md), "A path is noted by the phase that looks it up").
+
+Every compile keeps these names, as it does not know whether an editor will ask. Each such name costs a cons and a block of the span and the symbol. To pay for that, the result is filled in place while a file is resolved: it used to be an immutable record that was copied at each name that was declared or used, and that copy cost more than the names do now. So a compile allocates about as much as before: `stages/resolve` and `scaling/locals/2000` allocate the same, to 0.01%. Only the start of each expression that `Resolve.in_initializer` resolves costs three words more, as its result is now a record of its own: `scaling/enum-values/2000`, with a constant for each of 2,000 enumerators, allocates 0.15% more. The `Named.name`s are made only when an editor asks for them. A path costs a cons, as what the lookup gives is kept as it is; see [semantic.md](semantic.md) for what that costs in all.
 
 ## A scope never changes
 

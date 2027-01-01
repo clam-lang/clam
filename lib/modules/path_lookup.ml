@@ -2,6 +2,12 @@ open Module_contents
 open Ast
 open Errors
 
+type 'found looked_up = {
+  found : ('found option, Source.Diagnostic.t) result;
+  last : Token.t option;
+  modules : (Token.t * module_) list;
+}
+
 (* What to say of a name that is in none of these modules. *)
 let explained ~otherwise name (token : Token.t) modules =
   match
@@ -20,31 +26,50 @@ let entry_or_missing token missing = function
   | Some entry -> of_entry token entry
   | None -> Error missing
 
-(* What the last name of a path is, in the module the rest of it names. [member]
-   and [through] take turns, one name each. For `draw::shape::Point`, once
-   `draw` is found:
+(* What the last name of a path is, in the module the rest of it names, with
+   each module that the path goes through, the last first. [member] and
+   [through] take turns, one name each. For `draw::shape::Point`, once `draw` is
+   found:
 
      member draw   `shape`    there is more, so find_module "shape" in draw
-     through       `::`       that is a module, so go on in it
+     through       `::`       that is a module, so go on in it, with shape
      member shape  `Point`    the last name, so [last] says what it is
 
    [last] is what differs between a path to an entity, to a tag, to a module and
    to a module type. *)
-let rec member module_ ~module_name ~last (token : Token.t) rest =
+let rec member module_ ~module_name ~last ~along (token : Token.t) rest =
   match (Token.name token, rest) with
-  | None, _ -> Ok None
-  | Some name, [] -> last module_ ~module_name token name
+  | None, _ -> { found = Ok None; last = None; modules = along }
+  | Some name, [] ->
+      {
+        found = last module_ ~module_name token name;
+        last = Some token;
+        modules = along;
+      }
   | Some name, next :: rest ->
       find_module name module_
-      |> through name token.span ~last next rest
+      |> through name token ~last ~along next rest
            ~missing:(no_module_in name token.span ~module_name)
 
-and through module_name span ~last next rest ~missing = function
-  | Some (Known (Plain module_)) -> member module_ ~module_name ~last next rest
-  | Some (Known (Functor _)) -> Error (functor_not_applied module_name span)
-  | Some Unknown -> Ok None
-  | Some (Not_implemented what) -> Error (Diagnostic.not_implemented span what)
-  | None -> Error missing
+and through module_name (token : Token.t) ~last ~along next rest ~missing =
+  function
+  | Some (Known (Plain inside as found)) ->
+      member inside ~module_name ~last ~along:((token, found) :: along) next
+        rest
+  | Some (Known (Functor _ as found)) ->
+      {
+        found = Error (functor_not_applied module_name token.span);
+        last = None;
+        modules = (token, found) :: along;
+      }
+  | Some Unknown -> { found = Ok None; last = None; modules = along }
+  | Some (Not_implemented what) ->
+      {
+        found = Error (Diagnostic.not_implemented token.span what);
+        last = None;
+        modules = along;
+      }
+  | None -> { found = Error missing; last = None; modules = along }
 
 let in_opened find ~same ~either (token : Token.t) name used =
   let candidates =
@@ -165,12 +190,20 @@ let entity_at_top module_ (token : Token.t) name =
       |> explained name token ~otherwise:(not_declared name token.span)
       |> missing module_
 
+let nothing = { found = Ok None; last = None; modules = [] }
+
 let from_top module_ (first : Token.t) name ~last next rest =
   match module_at_top module_ first name with
-  | Ok (Some (Functor _)) -> Error (functor_not_applied name first.span)
-  | Ok (Some (Plain m)) -> member m ~module_name:name ~last next rest
-  | Ok None -> Ok None
-  | Error diagnostic -> Error diagnostic
+  | Ok (Some (Functor _ as found)) ->
+      {
+        found = Error (functor_not_applied name first.span);
+        last = None;
+        modules = [ (first, found) ];
+      }
+  | Ok (Some (Plain m as found)) ->
+      member m ~module_name:name ~last ~along:[ (first, found) ] next rest
+  | Ok None -> nothing
+  | Error diagnostic -> { found = Error diagnostic; last = None; modules = [] }
 
 let entity module_ ~module_name (token : Token.t) name =
   find name module_
@@ -178,15 +211,17 @@ let entity module_ ~module_name (token : Token.t) name =
        (explained name token [ module_ ]
           ~otherwise:(not_in_module name token.span ~module_name))
 
-(* What a path stands for. [alone] looks up a path of one name, as `area`, and
-   [last] the last name of a longer one, as `area` in `shape::area`. *)
+(* What a path stands for, with the modules along it, the last first. [alone]
+   looks up a path of one name, as `area`, and [last] the last name of a longer
+   one, as `area` in `shape::area`. *)
 let along segments module_ ~alone ~last =
   match segments with
-  | [] -> Ok None
+  | [] -> nothing
   | first :: rest -> (
       match (Token.name first, rest) with
-      | None, _ -> Ok None
-      | Some name, [] -> alone module_ first name
+      | None, _ -> nothing
+      | Some name, [] ->
+          { found = alone module_ first name; last = Some first; modules = [] }
       | Some name, next :: rest -> from_top module_ first name ~last next rest)
 
 let lookup path module_ =
@@ -291,7 +326,7 @@ let lookup_tag node module_ =
   let alone _ _ _ = Ok None in
   match Ty_tag.kind node with
   | Some written -> along segments module_ ~alone ~last:(tag written)
-  | None -> Ok None
+  | None -> nothing
 
 (* The paths in [using]s, aliases and module types *)
 
@@ -303,9 +338,9 @@ let nested_module = nested find_module ~missing:no_module_in
 let nested_module_type = nested find_module_type ~missing:no_module_type_in
 
 let lookup_module_type path module_ =
-  along (Path.segments path) module_ ~alone:module_type_at_top
-    ~last:nested_module_type
-  |> Result.to_option |> Option.join
+  (along (Path.segments path) module_ ~alone:module_type_at_top
+     ~last:nested_module_type)
+    .found |> Result.to_option |> Option.join
 
 (* What a name can be found as: a module, or a module type. *)
 type namespace = {
@@ -395,7 +430,7 @@ let module_of_path ~first_named segments module_ =
     | first :: _ -> module_below first ~first_named module_
   in
   unless_below below @@ fun () ->
-  along segments module_ ~alone:module_at_top ~last:nested_module
+  (along segments module_ ~alone:module_at_top ~last:nested_module).found
 
 (* [last] is the last name of the path to [found]. *)
 let plain_module (last : Token.t) found =
@@ -414,4 +449,5 @@ let module_type_of_path ~first_named segments module_ =
     | first :: _ :: _ -> module_below first ~first_named module_
   in
   unless_below below @@ fun () ->
-  along segments module_ ~alone:module_type_at_top ~last:nested_module_type
+  (along segments module_ ~alone:module_type_at_top ~last:nested_module_type)
+    .found

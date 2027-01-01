@@ -14,27 +14,33 @@
     module shape = #include "shape";
     int first(shape::Point p) {              first: Symbol, declared here,
                                                 in a module
+                                             shape: Module, used here
+                                             Point: Symbol, used here
                                              p: Symbol of the parameter,
                                                 declared here, in a function
         auto copy = p;                       copy: Symbol of the variable,
                                                 declared here, in a function
                                              p: the parameter, used here
-        return copy.x;                       copy: the variable, used here
+        return copy.x + shape::sum(&copy);   copy: the variable, used here
     }                                        x: Member 0 of the body at 13
                                                 of shape.clmi, used here
+                                             shape: Module, used here
+                                             sum: Symbol, used here
     v}
 
     `Modules` notes the name of each function, variable, type and enumerator
     that it declares outside of functions, with its symbol. `Interface` notes
-    where each member of a body that it reads is declared. `Resolve` notes where
-    each parameter, variable, type and enumerator in a function is declared, and
-    the names of one word that use them. `Check` notes which member each name in
-    a function stands for, as only it knows the type of `copy`. Each conses onto
-    a list as it meets a name. The driver keeps the lists of each file, and
-    makes a {!t} of them only when an editor asks for it ({!of_names}). So far
-    only these are noted: the paths to what is declared outside of functions, as
-    `shape::Point`, and the names of modules, functors and module types, are
-    not.
+    where each member of a body that it reads is declared, and the paths in the
+    types and constants outside of functions ({!add_path}). `Resolve` notes
+    where each parameter, variable, type and enumerator in a function is
+    declared, the names of one word that use them, and the paths in functions
+    and initializers. `Check` notes which member each name in a function stands
+    for, as only it knows the type of `copy`. Each conses onto a list as it
+    meets a name. The driver keeps the lists of each file, and makes a {!t} of
+    them only when an editor asks for it ({!of_names}). So far the names of
+    modules, functors and module types in their declarations, and in the paths
+    that `Modules` reads, as in `module a = coll::cell(ints);`, are not noted.
+    The `::` of a path is no name, and is never noted.
 
     A declaration also says where it is written ({!written_in}): in a function,
     in a module, or in the braces of a module type. A local of a function is a
@@ -42,15 +48,17 @@
 
     {1 Why a sorted array}
 
-    The list costs a cons and a {!name} for each name, in every compile, and
-    `Modules` a cons and a smaller record for each name that it declares, which
-    the driver turns into a {!name} when the table is made. Nothing else is done
-    unless an editor asks. Then {!of_names} copies the list into an array, sorts
-    it by where each name starts, and {!at} is a binary search: O(n log n) once,
-    and O(log n) for each question. The list is not in the order of the text:
-    each phase conses the names in the order in which it meets them, so the last
-    one first, the lists of the phases are joined, and the members are declared
-    as each body is finished. So it is sorted once, and not checked first.
+    The list costs a cons and a {!name} for each name, in every compile,
+    `Modules` a cons and a smaller record for each name that it declares, and
+    `Resolve` and `Interface` a cons for each path that they look up, with the
+    {!path_looked_up} that the lookup made anyway. The driver turns these into
+    {!name}s when the table is made. Nothing else is done unless an editor asks.
+    Then {!of_names} copies the list into an array, sorts it by where each name
+    starts, and {!at} is a binary search: O(n log n) once, and O(log n) for each
+    question. The list is not in the order of the text: each phase conses the
+    names in the order in which it meets them, so the last one first, the lists
+    of the phases are joined, and the members are declared as each body is
+    finished. So it is sorted once, and not checked first.
 
     A map by offset would do the same, with a node for each name, also where
     nobody asks. Only the declarations are in maps too, by what they declare, as
@@ -85,6 +93,11 @@ type referent =
   | Member of member
       (** the `x` of `copy.x`, of [{ .x = 1 }], of `case .x(n):` and of
           [struct { int x; }] *)
+
+val referent_of_module : string -> Modules.module_ -> referent
+(** [referent_of_module name module_] is what a name [name] stands for that
+    stands for [module_]: a [Module] if it is a module, and a [Functor] if it is
+    a functor. *)
 
 val same : referent -> referent -> bool
 (** [same a b] is whether [a] and [b] are one symbol, module, functor, module
@@ -145,6 +158,24 @@ val declared_outside_functions : Modules.declared_name -> name
     declaration outside of functions, which declares its symbol. It is written
     in a module type if the symbol's owner is a [Module_type], as a symbol in
     the braces of one has, and in a module otherwise. *)
+
+type path_looked_up = Modules.entity Modules.looked_up
+(** A path that a phase looked up, as `shape::sum` in `shape::sum(p)`, as
+    [Modules.lookup] gave it. A phase notes it in a compile with a cons and
+    nothing else, as the lookup made it anyway. It has the tokens of the names,
+    and not the path, as a node of the tree keeps all the nodes above it, which
+    a compile would then keep to the end. *)
+
+val note_path : path_looked_up -> path_looked_up list -> path_looked_up list
+(** [note_path looked_up paths] is [paths] with [looked_up] if it has a name to
+    note: the last name was found, or a module before it was. Otherwise it is
+    [paths]. *)
+
+val add_path : path_looked_up -> name list -> name list
+(** [add_path looked_up names] is [names] and the names of the path that
+    [looked_up] is for. For `shape::sum` it adds `shape`, which uses the module,
+    and `sum`, which uses the function. A name that was not found adds nothing:
+    `missing` in `shape::missing` does not, and `shape` there does. *)
 
 type t
 (** The names of one file that the phases noted. *)

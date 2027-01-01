@@ -28,6 +28,10 @@ let same a b =
       Symbol.Body_id.equal a.body_id b.body_id && a.index = b.index
   | (Symbol _ | Module _ | Functor _ | Module_type _ | Member _), _ -> false
 
+let referent_of_module name : Modules.module_ -> referent = function
+  | Plain module_ -> Module { name; module_ }
+  | Functor { functor_; _ } -> Functor functor_
+
 type written_in = In_function | In_module | In_module_type
 
 let written_in_by_owner : Symbol.Owner.t -> written_in = function
@@ -50,6 +54,33 @@ let declared_outside_functions ({ span; symbol } : Modules.declared_name) =
     referent = Symbol symbol;
     site = Declares_here (written_in_by_owner (Symbol.owner symbol));
   }
+
+type path_looked_up = Modules.entity Modules.looked_up
+
+let note_path (looked_up : path_looked_up) paths =
+  match looked_up with
+  | { found = Ok None | Error _; modules = []; _ } -> paths
+  | { found = Ok (Some _); _ }
+  | { found = Ok None | Error _; modules = _ :: _; _ } ->
+      looked_up :: paths
+
+let add_module names ((token : Token.t), module_) =
+  match Token.name token with
+  | Some name ->
+      {
+        span = token.span;
+        referent = referent_of_module name module_;
+        site = Uses_here;
+      }
+      :: names
+  | None -> names
+
+let add_path ({ found; last; modules } : path_looked_up) names =
+  let names = List.fold_left add_module names modules in
+  match (found, last) with
+  | Ok (Some { symbol; _ }), Some last ->
+      { span = last.span; referent = Symbol symbol; site = Uses_here } :: names
+  | (Ok _ | Error _), _ -> names
 
 type declarations = {
   symbols : place list Symbol.Map.t;
