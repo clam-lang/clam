@@ -1,0 +1,13 @@
+module coll = #include "coll";
+
+module ints {
+    type T = int;
+}
+
+module made = coll::cell(ints);
+
+module wrap(elem : coll::Any) {
+    module c = coll::cell(elem);
+
+    int five() { return c::four + 1; }
+}

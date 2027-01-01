@@ -1,0 +1,28 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+
+module ints {
+    type T = int;
+}
+
+module a = coll::cell(ints);
+module b = coll::cell(coll::ownarg);
+
+int main() {
+    stdio::printf(
+        c"%d %d %d %d %d\n",
+        a::first,
+        a::flipped.x,
+        a::flipped.y,
+        a::five,
+        a::d
+    ); // 34 2 1 5 16
+    stdio::printf(c"%d %d %d\n", a::pick(33), a::pick(12), a::pick(1)); // 1 -2 0
+    stdio::printf(
+        c"%d %d %d\n",
+        b::pick(33),
+        coll::own_pick(33),
+        coll::own::pick(12)
+    ); // 1 1 -2
+    return 0;
+}

@@ -1,0 +1,25 @@
+module right = #include "right";
+
+module type Any { type T; }
+
+module ints {
+    type T = int;
+}
+
+constexpr int twice(int n) { return 2 * n; }
+
+module cell(elem : Any) {
+    int four = twice(2); // 4
+
+    int pick(int n) {
+        switch (n) {
+            case twice(4): // 8
+                return 1;
+            default: return 0;
+        }
+    }
+}
+
+module r = right::cell(ints);
+
+int from_right() { return r::nine + r::pick(27); } // 10
