@@ -1,0 +1,30 @@
+// See ../a.clm..........
+module a = #include "../a";
+
+module type S {
+    module type L { int f(); }
+
+    module type Inner { module type J = a::K; }
+}
+
+module use(elem : S, inner : elem::Inner, k : inner::J) {
+    int twice() { return 2 * k::g(); }
+}
+
+module s {
+    module type L { int f(); }
+
+    module type Inner { module type J = a::K; }
+}
+
+module inner {
+    module type J = a::K;
+}
+
+module three {
+    int g() { return 5; }
+}
+
+module used = use(s, inner, three);
+
+module type KB = a::K;

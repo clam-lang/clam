@@ -527,8 +527,9 @@ let rec bodies_have ~module_id bodies id =
       && bodies_have ~module_id:application.functor_.module_id of_ id
   | _, _ when not (Module_id.equal module_id (Body_id.module_id id)) -> false
   | Of_file, _ -> true
-  | ( ( Written_in { origin; span; inherited = _ }
-      | Module_body { braces = { origin; span; inherited = _ }; _ } ),
+  | ( ( Written_in { origin; span; module_id = _; inherited = _ }
+      | Module_body
+          { braces = { origin; span; module_id = _; inherited = _ }; _ } ),
       None ) -> (
       match Body_id.position id with
       | Written { place; start } ->
@@ -669,12 +670,15 @@ let compare_origins (a : Symbol.Body_id.origin) (b : Symbol.Body_id.origin) =
   | Implementation, Interface -> 1
 
 let compare_braces a b =
-  match compare_origins a.origin b.origin with
+  match Module_id.compare a.module_id b.module_id with
   | 0 -> (
-      match Source.Offset.compare a.span.start b.span.start with
+      match compare_origins a.origin b.origin with
       | 0 -> (
-          match Source.Offset.compare a.span.stop b.span.stop with
-          | 0 -> Option.compare Instance_id.compare a.inherited b.inherited
+          match Source.Offset.compare a.span.start b.span.start with
+          | 0 -> (
+              match Source.Offset.compare a.span.stop b.span.stop with
+              | 0 -> Option.compare Instance_id.compare a.inherited b.inherited
+              | order -> order)
           | order -> order)
       | order -> order)
   | order -> order

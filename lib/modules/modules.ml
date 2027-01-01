@@ -2114,7 +2114,8 @@ type read_body = {
      [contents]     what was read, without a link to the file. [Interface] puts
                     it back with [within] *)
 
-let braces span st = { origin = st.origin; span; inherited = None }
+let braces span st =
+  { module_id = st.module_.id; origin = st.origin; span; inherited = None }
 
 let inside span st =
   let { id; next_index; written; defined_by_others; _ } = st.module_ in

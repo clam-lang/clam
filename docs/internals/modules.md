@@ -365,6 +365,7 @@ It is read as an interface is, with a scope around it (`around`) for the names o
 - The body of a struct or an enum is a type of its own in each instance, so a `Body_id` has the `Instance_id` of the one that it is from. `has_body` tells whether a body is the module type's own.
 - The symbols and bodies of a module type have another owner than those of the file: `Module_type` and not `File` ([owner.mli](../../lib/symbol/owner.mli)). `Lower` and some messages need to know that. It is not a part of what makes two symbols equal.
 - An alias, `module type A = B;`, is the same `Modules.t`.
+- A module type in braces is known by its file and where it is written there (`braces`). Its place alone is not enough, as another file can have one at the same offset.
 
 ## A module with a module type has names of its own
 

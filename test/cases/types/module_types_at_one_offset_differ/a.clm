@@ -1,0 +1,4 @@
+// K starts at the offset of L in main.clm...
+module type K { int g(); }
+
+module type Other { int h(); }

@@ -775,3 +775,33 @@ module a = #include "a";
 module m = a::m;
 |};
   [%expect {| |}]
+
+let%expect_test "two module types at one offset, each in a file of its own" =
+  check [ Hover; Definition ]
+    {|//- /a.clm
+module type K {
+//          ^ def:K
+    int g();
+}
+//- /main.clm
+module type L {
+//          ^ def:L
+    int f();
+}
+
+module a = #include "a";
+
+module one : a::K {
+//              ^ K
+    int g() { return 1; }
+}
+
+module two : L {
+//           ^ L
+    int f() { return 2; }
+}
+|};
+  [%expect {|
+    K: module type K
+    L: module type L
+    |}]
