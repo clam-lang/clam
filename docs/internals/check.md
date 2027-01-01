@@ -273,12 +273,12 @@ The type of that member becomes `Ty.Error`. So later phases can walk the members
      +------------- what p points to:    *p = 1;  is an error
 ```
 
-`const` and `volatile` say what can be done with a place (`Ty.access`). They are in two positions:
+`const` and `volatile` say what can be done with a place (`Ty.access`). The alignment that a typedef of a C header gives (`Ty.alignment`) says where the place is. Both are in two positions:
 
 | | Where it is kept | Example |
 |---|---|---|
 | what a pointer or a slice points to, through it | in the type | `const int*` |
-| a variable, a member or an element | in a `Ty.slot`, which is a type and the access to the place itself | `int* const p` |
+| a variable, a member or an element | in a `Ty.slot`, which is a type, the access to the place itself and its alignment | `int* const p` |
 
 The two meet at `&`. The address of a place is a pointer with the access to that place (`Ty.pointer_to`), so the `const` of a member goes into the type of a pointer to it:
 
@@ -304,7 +304,22 @@ error: mismatched types
 
 As in C, an array and its elements have the same access. So it is only on the slot that holds the array: an element in it, or a slice of it, takes it from there.
 
-A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`. A `restrict` on a parameter itself is a part of the signature, as a caller relies on it: `int(int* restrict, int)` and `int(int*, int)` are two types (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"). An argument is a value, which is never `restrict`, so a call checks it against the type without it (`arguments` in `lib/check/expression.ml`, and the same in `Core_check`). A function of a C header has a `restrict` on a parameter where every declaration of it has one (`docs/internals/c_headers.md`, "A function has the `restrict` on a parameter that all its declarations have").
+A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds what is about the parameter itself with `Elaborate.about_param`. A `restrict` on a parameter itself is a part of the signature, as a caller relies on it: `int(int* restrict, int)` and `int(int*, int)` are two types (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"). An argument is a value, which is never `restrict`, so a call checks it against the type without it (`arguments` in `lib/check/expression.ml`, and the same in `Core_check`). A function of a C header has a `restrict` on a parameter where every declaration of it has one (`docs/internals/c_headers.md`, "A function has the `restrict` on a parameter that all its declarations have").
+
+### An alignment is as `const`, but for a part of a place
+
+After `typedef unsigned int packed_uint __attribute__((aligned(1)));`, a `virtio::packed_uint` is an `unsigned int` at any address. Nearly every place has its type's own alignment, `Own`, and then there is nothing to work out. The others are `More 16` or `Less 1`.
+
+A part of a place takes the `const` of the whole as it is. Its alignment depends on the sizes, so `Parts` asks `Layout`:
+
+| The place | Its parts |
+|---|---|
+| a `More 16` array of elements of 16 bytes | each is `More 16` |
+| the `p[i]` of a pointer to a `More 16` `int` | `Own`, as the second is at 4. `*p` is `More 16`. |
+| a struct that is `Less 1` | a member is `Less 1`, unless it is a `char` |
+| a struct that is `More 16` | as each member is declared |
+
+A pointer converts if what it points to promises enough (`Qualifier.promises`, in `Ty.coerces`).
 
 ### `restrict` is a part of the type of a pointer
 

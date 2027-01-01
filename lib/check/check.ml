@@ -4,23 +4,23 @@ open Ast
 open State
 
 (* [Resolve] does not look up the types in a function's header. *)
-let qualifiers_named (st : State.t) module_ path =
+let type_named (st : State.t) module_ path : Interface.Elaborate.about_param =
   match (Modules.lookup path module_).found with
   | Ok (Some { symbol; _ }) ->
       Symbols.find_opt symbol st.interface.types
-      |> Option.fold ~none:Ty.unqualified ~some:(fun (slot : Ty.slot) ->
-          Ty.qualifiers slot)
-  | Ok None | Error _ -> Ty.unqualified
+      |> Option.fold ~none:Interface.Elaborate.nothing_about_param
+           ~some:(fun (slot : Ty.slot) : Interface.Elaborate.about_param ->
+             { qualifiers = Ty.qualifiers slot; alignment = slot.alignment })
+  | Ok None | Error _ -> Interface.Elaborate.nothing_about_param
 
 let param (st : State.t) module_ p ty : Typed.param =
-  let qualifiers =
+  let { Interface.Elaborate.qualifiers; alignment } =
     match Param.ty p with
     | Some written when not (Ty.is_error ty) ->
-        Interface.Elaborate.param_qualifiers written
-          ~named:(qualifiers_named st module_)
-    | Some _ | None -> Ty.unqualified
+        Interface.Elaborate.about_param written ~named:(type_named st module_)
+    | Some _ | None -> Interface.Elaborate.nothing_about_param
   in
-  let slot = Ty.qualify qualifiers (Ty.mutable_ ty) in
+  let slot = Ty.qualify qualifiers (Ty.mutable_ ty) |> Ty.aligned alignment in
   { symbol = bind st (Param.name p) slot; slot }
 
 (* The symbol and type [Interface] gave a function at the module's top level.

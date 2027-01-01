@@ -32,10 +32,11 @@ let call_by_name st symbol args result : Core.stmt_kind =
   let value = use_global st symbol in
   match (value.kind, args) with
   | Expression { slot = held; gives = Place }, [] ->
-      let root : Core.root =
-        Global { global = global_of symbol value; slot = slot held }
+      let slot = slot held in
+      let root : Core.root = Global { global = global_of symbol value; slot } in
+      let address : Core.rvalue =
+        Address_of { place = { root; projections = [] }; slot }
       in
-      let address : Core.rvalue = Address_of { root; projections = [] } in
       let local =
         match result with
         | Some local -> local
@@ -449,8 +450,8 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
    It is declared apart from its value, so that {!Core_build.hoisted} finds the
    declaration and a branch or a loop can move it in front of itself.
 
-   An empty literal has no array. Its pointer is the number `alignof(T)`, which
-   is an aligned address that is not null. *)
+   An empty literal has no array. Its pointer is an aligned address that is
+   not null ({!Constant.aligned_address}). *)
 and slice_literal st values elements ~element:held =
   let element = slot held in
   let length : Core.operand =
@@ -460,7 +461,9 @@ and slice_literal st values elements ~element:held =
   | [] ->
       let+ pointer =
         Build.operand st.supply
-          (Cast (Core_type.pointer_to element, Constant (Align_of element.ty)))
+          (Cast
+             ( Core_type.pointer_to element,
+               Constant (Constant.aligned_address element) ))
       in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
   | _ :: _ as elements ->
@@ -468,7 +471,12 @@ and slice_literal st values elements ~element:held =
         make_members st values
           (Array_of (Ty.drop_outer_restrict held.ty, elements))
       in
-      let slot = Core_type.unqualified (Core_type.of_rvalue array) in
+      let slot =
+        {
+          (Core_type.unqualified (Core_type.of_rvalue array)) with
+          alignment = element.alignment;
+        }
+      in
       let local = Build.variable st.supply None slot in
       let place = place_of_local local in
       let* () = emit st.supply (Declare (local, None)) in

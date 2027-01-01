@@ -94,7 +94,7 @@ let aggregate t = function
 
 let rvalue t = function
   | Use e -> Use (operand t e)
-  | Address_of at -> Address_of (place t at)
+  | Address_of { place = at; slot } -> Address_of { place = place t at; slot }
   | Aggregate parts -> Aggregate (aggregate t parts)
   | Check_bound check ->
       Check_bound
@@ -129,16 +129,16 @@ let gives_value_outside t stmts =
   in
   not (Indexes.subset given (indexes_of declared_by all))
 
-let first_value t ({ index; slot = { ty; access }; _ } as local : local) value =
+let first_value t ({ index; slot; _ } as local : local) value =
   match Locals.find_opt index t.held with
   | None -> None
   | Some Declared_with_value -> Some [ Declare (local, Some value) ]
   | Some (Behind pointer) ->
-      let own = { (new_local t ty) with slot = { ty; access } } in
+      let own = { (new_local t slot.ty) with slot } in
       Some
         [
           Declare (own, Some value);
-          Assign (place_of pointer, Address_of (place_of own));
+          Assign (place_of pointer, Address_of { place = place_of own; slot });
         ]
 
 let rec stmt t ({ kind; span } as whole : stmt) : stmt list =

@@ -140,7 +140,7 @@ let real_names (values : Interface.value Symbols.t)
   in
   (* `type Fn = int(int);` is not abstract, so nothing in Core has its name. *)
   let real_type _ (slot : Ty.slot) =
-    match slot.ty with Function _ -> None | _ -> Some (ty slot.ty)
+    match slot.ty with Function _ -> None | _ -> Some (Lower_type.slot slot)
   in
   {
     type_of = Symbols.filter_map real_type type_of;

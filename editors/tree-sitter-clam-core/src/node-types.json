@@ -1587,10 +1587,6 @@
       "required": true,
       "types": [
         {
-          "type": "alignas",
-          "named": true
-        },
-        {
           "type": "attr_spec",
           "named": true
         },
@@ -2054,10 +2050,6 @@
       "required": true,
       "types": [
         {
-          "type": "alignas",
-          "named": true
-        },
-        {
           "type": "attr_spec",
           "named": true
         },
@@ -2461,7 +2453,17 @@
   {
     "type": "qualifier",
     "named": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "alignas",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "read_volatile",
@@ -2973,10 +2975,6 @@
       "multiple": true,
       "required": true,
       "types": [
-        {
-          "type": "alignas",
-          "named": true
-        },
         {
           "type": "attr_spec",
           "named": true

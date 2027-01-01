@@ -183,7 +183,9 @@ let retyped st into value =
      auto p = &y;                p = (const int* )%3;
    v} *)
 let address_of st place ~as_ =
-  let address : Core.rvalue = Address_of place in
+  let { alignment; _ } : Core.slot = Core_type.pointee as_ in
+  let slot = { (Core_type.of_place place) with alignment } in
+  let address : Core.rvalue = Address_of { place; slot } in
   if Core_type.equal (Core_type.of_rvalue address) as_ then pure address
   else retyped st as_ address
 

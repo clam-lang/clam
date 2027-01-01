@@ -2,4 +2,4 @@
  (name core_map)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol core))
+ (libraries stdx symbol core core_type))

@@ -99,7 +99,7 @@ type t = {
   mutable made : made Symbols.t;
       (** for a function or a variable of an application, as `a::holds`, what
           the functor calls it *)
-  applications : (ty, Realized.application) Nested_applications.t;
+  applications : (slot, Realized.application) Nested_applications.t;
   with_real_arguments : Symbol.Application.mapped;
       (** what [with_real_arguments_of] has found. Each use of a type asks. *)
   mutable in_bodies : in_body list Functors.t;
@@ -329,14 +329,14 @@ let with_real_arguments_of t =
 
    An application in `coll.clm` has something for `e::Key` itself. *)
 let given_functor ({ makes; application; _ } : Realized.given_functor) :
-    ty Nested_applications.given_functor =
+    slot Nested_applications.given_functor =
   {
     applied = application.application_id;
     type_made = Fun.flip Symbols.find_opt makes.type_of;
     body_made = Fun.flip Body_id.Map.find_opt makes.body_of;
   }
 
-let language t : (ty, Realized.application) Nested_applications.language =
+let language t : (slot, Realized.application) Nested_applications.language =
   {
     arguments =
       (fun { arguments = { type_of; body_of; _ }; argument_of; functors; _ } ->
@@ -348,10 +348,10 @@ let language t : (ty, Realized.application) Nested_applications.language =
             (fun functor_ ->
               Functors.find_opt functor_ functors |> Option.map given_functor);
         });
-    opaque = (fun symbol -> Abstract symbol);
+    opaque = (fun symbol -> Core_type.unqualified (Abstract symbol));
     substitute =
       (fun { abstract; body } ->
-        Core_map.ty { abstract; body; global = Fun.id; constant = Fun.id });
+        Core_map.slot { abstract; body; global = Fun.id; constant = Fun.id });
     real_argument = argument_from t ~seen:Arguments_followed.none;
     other_names =
       {
@@ -721,8 +721,9 @@ let rec mapper_from t ~seen : Core_map.mapper =
         type_in_application t ~seen:(followed symbol) application_id written
     | None -> (
         match next_type t symbol with
-        | Some ty -> Core_map.ty (mapper_from t ~seen:(followed symbol)) ty
-        | None -> Abstract symbol)
+        | Some held ->
+            Core_map.slot (mapper_from t ~seen:(followed symbol)) held
+        | None -> Core_type.unqualified (Abstract symbol))
   in
   {
     abstract;
@@ -738,12 +739,15 @@ and type_in_application t ~seen application_id symbol =
   | In_file _ | Module _ | Module_type -> (mapper_from t ~seen).abstract symbol
   | Application _ | Parameter _ ->
       (step_inside t application_id).abstract symbol
-      |> Core_map.ty (mapper_from t ~seen)
+      |> Core_map.slot (mapper_from t ~seen)
   | Functor { functor_; _ } when Symbol.Application.is_of_parameter functor_ ->
-      Abstract (Symbol.apply symbol (with_real_arguments_of t application_id))
+      Core_type.unqualified
+        (Abstract
+           (Symbol.apply symbol (with_real_arguments_of t application_id)))
   | Functor _ -> (
       match next_type t symbol with
-      | Some ty -> Core_map.ty (types_in_application t ~seen application_id) ty
+      | Some held ->
+          Core_map.slot (types_in_application t ~seen application_id) held
       | None -> failwith "a type of a functor that stands for nothing")
 
 and types_in_application t ~seen application_id : Core_map.mapper =

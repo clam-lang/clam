@@ -19,9 +19,15 @@ type t =
   | Enum of enum
   | Error
 
-and pointer = { pointee : t; access : access; aliasing : aliasing }
-and slice = { element : t; access : access }
-and slot = { ty : t; access : access }
+and pointer = {
+  pointee : t;
+  access : access;
+  alignment : alignment;
+  aliasing : aliasing;
+}
+
+and slice = { element : t; access : access; alignment : alignment }
+and slot = { ty : t; access : access; alignment : alignment }
 and signature = { params : t iarray; result : t; is_variadic : bool }
 and enum = { id : Body_id.t; underlying : Integer.t; in_bits : Integer.t }
 
@@ -45,21 +51,26 @@ type structs = body Body_id.Map.t
 type enumerator = { name : string; value : Z.t }
 type enums = enumerator list Body_id.Map.t
 
-let mutable_ ty : slot = { ty; access = full_access }
+let mutable_ ty : slot = { ty; access = full_access; alignment = Own }
+let aligned alignment (slot : slot) : slot = { slot with alignment }
 
 let inside access (slot : slot) : slot =
   { slot with access = both_access access slot.access }
 
-let pointee ({ pointee; access; _ } : pointer) : slot = { ty = pointee; access }
+let pointee ({ pointee; access; alignment; aliasing = _ } : pointer) : slot =
+  { ty = pointee; access; alignment }
 
-let pointer_to ({ ty; access } : slot) =
-  Pointer { pointee = ty; access; aliasing = May_alias }
+let pointer_to ({ ty; access; alignment } : slot) =
+  Pointer { pointee = ty; access; alignment; aliasing = May_alias }
 
-let element ({ element; access } : slice) : slot = { ty = element; access }
-let slice_of ({ ty; access } : slot) = Slice { element = ty; access }
+let element ({ element; access; alignment } : slice) : slot =
+  { ty = element; access; alignment }
 
-let array ({ ty; access } : slot) length : slot =
-  { ty = Array { element = ty; length }; access }
+let slice_of ({ ty; access; alignment } : slot) =
+  Slice { element = ty; access; alignment }
+
+let array (slot : slot) length : slot =
+  { slot with ty = Array { element = slot.ty; length } }
 
 (* [ty] with this aliasing on the pointer itself, or on each one in an array.
    With [Restrict], `int*` becomes `int* restrict` and `int*[2]` becomes
@@ -91,7 +102,8 @@ let qualify ({ access; aliasing } : qualifiers) (slot : slot) =
   in
   inside access { slot with ty }
 
-let qualifiers ({ ty; access } : slot) = { access; aliasing = aliasing ty }
+let qualifiers ({ ty; access; alignment = _ } : slot) =
+  { access; aliasing = aliasing ty }
 
 type substitution = {
   whole : t -> slot option;
@@ -100,6 +112,16 @@ type substitution = {
 }
 
 let by_parts _ = None
+
+(* [instead] in the place of [slot], with what is said about either. The alignment
+   is that of [slot] if it has one of its own. *)
+let put_in (slot : slot) (instead : slot) =
+  let alignment =
+    match slot.alignment with
+    | Own -> instead.alignment
+    | Less _ | More _ -> slot.alignment
+  in
+  inside slot.access { instead with alignment }
 
 (* Each arm keeps the access of the slot that it is given. Say [Key] is [int*]
    and the slot is the parameter `const Key* const key`:
@@ -112,22 +134,22 @@ let by_parts _ = None
               v  the arm for [Abstract]
      slot { access = const; ty = int* }
 
-   and the result is `int* const* const`. In that arm, [inside] adds the access
+   and the result is `int* const* const`. In that arm, [put_in] adds the access
    of the slot to the one that the definition of [Key] has itself.
 
    An element of an array has the access of the slot that the array is in, so
    the arm for [Array] goes on with [held element] and [array] takes the access
    back. *)
-let rec substitute substitution ({ ty; access } as slot : slot) : slot =
-  match substitution.whole ty with
-  | Some instead -> inside access instead
+let rec substitute substitution (slot : slot) : slot =
+  match substitution.whole slot.ty with
+  | Some instead -> put_in slot instead
   | None -> substitute_parts substitution slot
 
 and substitute_parts ({ whole = _; abstract; body } as substitution)
-    ({ ty; access } : slot) : slot =
-  let held ty : slot = { ty; access } in
-  match ty with
-  | Abstract symbol -> inside access (abstract symbol)
+    (slot : slot) : slot =
+  let held ty : slot = { slot with ty } in
+  match slot.ty with
+  | Abstract symbol -> put_in slot (abstract symbol)
   | Struct id -> held (Struct (body id))
   | Union id -> held (Union (body id))
   | Enum_union id -> held (Enum_union (body id))
@@ -141,7 +163,7 @@ and substitute_parts ({ whole = _; abstract; body } as substitution)
   | Optional ty -> held (Optional (substitute substitution (mutable_ ty)).ty)
   | Function signature ->
       held (Function (substitute_signature substitution signature))
-  | Integer _ | Floating _ | Bool | Void | Nullptr | Error -> held ty
+  | (Integer _ | Floating _ | Bool | Void | Nullptr | Error) as ty -> held ty
 
 (* A `restrict` on a parameter itself is a part of the type of the function,
    and one on the result is not. *)
@@ -208,7 +230,7 @@ and slots_agree_with ~same_body ~is_abstract ~unknown (a : slot) (b : slot) =
   match (a.ty, b.ty) with
   | (Error, _ | _, Error) when agrees_if_unknown unknown -> true
   | _ ->
-      a.access = b.access
+      a.access = b.access && a.alignment = b.alignment
       && agrees_with ~same_body ~is_abstract ~unknown a.ty b.ty
 
 and signatures_agree_with ~same_body ~is_abstract ~unknown a b =
@@ -326,6 +348,7 @@ let pointee_converts ~from ~into =
    could be put in an `int*`, and the `const int` then changed through that. *)
 let sees ~(from : slot) ~(into : slot) =
   both_access from.access into.access = into.access
+  && promises ~from:from.alignment ~into:into.alignment
   && keeps_aliasing ~from:from.ty ~into:into.ty
   && pointee_converts ~from:from.ty ~into:into.ty
 
@@ -337,7 +360,7 @@ let sees_untyped ~(from : slot) ~(into : slot) =
   | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
   | Error ->
       keeps_aliasing ~from:from.ty ~into:into.ty
-      && sees ~from:{ from with ty = Void } ~into
+      && sees ~from:{ from with ty = Void; alignment = Own } ~into
 
 (* The arms for an optional take one `?` off at a time:
 
@@ -572,10 +595,10 @@ type bracket = Fixed of int | Unknown_length
    qualifier has to be written between them. *)
 let rec bracketed (slot : slot) =
   match slot with
-  | { ty = Array { element; length }; access } ->
-      let brackets, element = bracketed { ty = element; access } in
+  | { ty = Array { element; length }; _ } ->
+      let brackets, element = bracketed { slot with ty = element } in
       (Fixed length :: brackets, element)
-  | { ty = Slice slice; access } when access = full_access ->
+  | { ty = Slice slice; access; alignment = Own } when access = full_access ->
       let brackets, element = bracketed (element slice) in
       (Unknown_length :: brackets, element)
   | {
@@ -700,7 +723,7 @@ let pp_with pp_named =
     List.iter (pp_bracket ppf) brackets
   and pp_slot ppf (slot : slot) =
     let ty = drop_outer_restrict slot.ty in
-    match (qualifiers_text (qualifiers slot), ty) with
+    match (place_text slot.alignment (qualifiers slot), ty) with
     | None, _ | Some _, Error -> pp_value ppf ty
     | Some _, Array _ -> pp_bracketed ppf slot
     | ( Some text,

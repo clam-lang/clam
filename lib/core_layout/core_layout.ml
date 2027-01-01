@@ -3,34 +3,37 @@ module Body_id = Symbol.Body_id
 
 type too_large = { ty : Core.ty; reason : Size_errors.reason }
 
-(* [known] has the layouts of the structs before this one. Nothing else that is
-   behind a name can be in a value. *)
-let rec of_type known : ty -> Layout.t = function
+(* [of_adt] is asked for the layout of each struct. Nothing else that is behind a
+   name can be in a value. *)
+let rec of_type_with of_adt : ty -> Layout.t = function
   | Integer ty -> Layout.of_integer ty
   | Floating ty -> Layout.of_floating ty
   | Bool -> Layout.bool
   | Void -> Layout.nothing
   | Pointer _ | Function_pointer _ -> Layout.pointer
   | Slice _ -> Layout.slice
-  | Array { element; length } -> of_type known element |> Layout.array ~length
-  | Adt id -> Body_id.Map.find id known
+  | Array { element; length } ->
+      of_type_with of_adt element |> Layout.array ~length
+  | Adt id -> of_adt id
   | Abstract symbol ->
       Format.kasprintf failwith "a value of the abstract type `%a`" Symbol.pp
         symbol
 
-let of_member known member =
+let of_slot of_adt ({ ty; alignment; _ } : slot) =
+  of_type_with of_adt ty |> Layout.with_alignment alignment
+
+let of_member of_adt member =
   match member with
   | Bits { width = 0; _ } | Padding { width = 0; _ } -> Layout.nothing
-  | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } ->
-      of_type known ty
+  | Whole slot -> of_slot of_adt slot
+  | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } -> of_type_with of_adt ty
 
-let members known { body; _ } =
+let members_with of_adt { body; _ } =
   match body with
   | Struct members | Union members ->
-      Iarray.to_list members |> List.map (of_member known)
+      Iarray.to_list members |> List.map (of_member of_adt)
   | Enum_union { payloads; _ } ->
-      Iarray.to_list payloads
-      |> List.map (fun ({ ty; _ } : slot) -> of_type known ty)
+      Iarray.to_list payloads |> List.map (of_slot of_adt)
 
 let of_adt { body; layout; _ } members =
   match (layout, body) with
@@ -38,6 +41,16 @@ let of_adt { body; layout; _ } members =
   | None, Struct _ -> Layout.in_order members
   | None, Union _ -> Layout.in_one_place members
   | None, Enum_union { tag; _ } -> Layout.enum_union ~tag members
+
+(* [known] has the layouts of the structs before this one. *)
+let in_known known id = Body_id.Map.find id known
+let members known = members_with (in_known known)
+let of_known known = of_type_with (in_known known)
+
+let rec of_type adts =
+  of_type_with (fun id ->
+      let adt = Body_id.Map.find id adts in
+      members_with (fun id -> of_type adts (Adt id)) adt |> of_adt adt)
 
 type size = Exactly of Layout.t | At_most of Layout.t
 
@@ -93,7 +106,7 @@ let lay_out ?also core =
     | Declared _ | Incomplete _ | Slice _ -> (known, found)
     | Array { element; length } ->
         let ty = Array { element; length } in
-        let largest = of_type known element in
+        let largest = of_known known element in
         let whole = Layout.array ~length largest in
         (known, if_too_large ty ~whole ~largest (Elements largest) @ found)
     | Adt ({ id; _ } as adt) ->

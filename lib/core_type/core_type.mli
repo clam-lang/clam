@@ -49,7 +49,7 @@ val compare : Core.ty -> Core.ty -> int
 
 val compare_slots : Core.slot -> Core.slot -> int
 (** [compare_slots a b] is such an order for places: two are equal if they hold
-    the same type, as [compare] says, and have the same access. *)
+    the same type, as [compare] says, with the same access and alignment. *)
 
 val equal : Core.ty -> Core.ty -> bool
 (** [equal a b] is whether [a] and [b] are one type with the same qualifiers, as
@@ -174,6 +174,10 @@ val of_projection : Core.slot -> Core.projection -> Core.slot
     from a place [outer]. As in C, a part of what is `const` or `volatile` is so
     too. What a pointer leads to has only the access that is in the type of the
     pointer.
+
+    The alignment is one that the place has for certain, and it can have more:
+    to know that an element has the alignment of its array takes its size. So an
+    [Address_of] has the alignment itself.
 
     It raises if [outer] is not what [projection] starts from, as for a [Deref]
     of an `int`. It does not check that a [Member] is one of [outer]. *)

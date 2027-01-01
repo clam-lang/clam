@@ -52,6 +52,29 @@ let enum_union ~tag payloads =
 let array ~length element =
   { element with size = Z.mul element.size (Z.of_int length) }
 
+let with_alignment (alignment : Qualifier.alignment) layout =
+  match alignment with
+  | Own -> layout
+  | Less alignment | More alignment -> { layout with alignment }
+
+let alignment_of_element ~(array : Qualifier.alignment)
+    { size; alignment = own } : Qualifier.alignment =
+  match array with
+  | Own | Less _ -> array
+  | More alignment ->
+      if Z.divisible size (Z.of_int alignment) then
+        Qualifier.relative_alignment ~own alignment
+      else Own
+
+let alignment_of_member ~(outer : Qualifier.alignment)
+    ~(declared : Qualifier.alignment) { alignment = own; size = _ } :
+    Qualifier.alignment =
+  match (outer, declared) with
+  | (Own | More _), _ -> declared
+  | Less outer, Own -> Int.min outer own |> Qualifier.relative_alignment ~own
+  | Less outer, (Less declared | More declared) ->
+      Int.min outer declared |> Qualifier.relative_alignment ~own
+
 let of_header ({ size; alignment; offsets = _ } : C_include.layout) =
   { size = Z.of_int size; alignment }
 
@@ -89,9 +112,8 @@ let of_type structs =
     | Cases { tag; cases } ->
         Iarray.map member cases |> Iarray.to_list |> enum_union ~tag
   and member ({ slot; bits; _ } : Ty.member) =
-    let ty =
-      Option.fold ~none:slot.ty ~some:(fun (b : Ty.bits) -> b.laid_out_as) bits
-    in
-    of_type ty
+    match bits with
+    | Some { laid_out_as; _ } -> of_type laid_out_as
+    | None -> of_type slot.ty |> with_alignment slot.alignment
   in
   of_type

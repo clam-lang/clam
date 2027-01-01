@@ -337,10 +337,34 @@ let root env = function
   | Local local -> expect_set env local
   | Global { global; slot } -> expect_variable env global slot
 
+(* [Core_type] gives a part the alignment that it has for certain, and this what
+   it has in full. Most places have the alignment of their type, and then there is
+   no layout to work out. *)
+let alignment_of_part env (outer : slot) next (part : slot) =
+  let layout () = Core_layout.of_type env.adts part.ty in
+  let of_element ~(array : Qualifier.alignment) : Qualifier.alignment =
+    match array with
+    | Own -> Own
+    | Less _ | More _ -> Layout.alignment_of_element ~array (layout ())
+  in
+  match next with
+  | Deref -> part.alignment
+  | Element _ -> of_element ~array:outer.alignment
+  | Deref_element _ -> of_element ~array:(Core_type.pointee outer.ty).alignment
+  | Tag _ | Member _ -> (
+      let declared : Qualifier.alignment =
+        match next with Member { slot; _ } -> slot.alignment | _ -> Own
+      in
+      match outer.alignment with
+      | Own | More _ -> declared
+      | Less _ as outer ->
+          Layout.alignment_of_member ~outer ~declared (layout ()))
+
 let projected env outer projections : slot =
   let step outer next =
     projection env outer.ty next;
-    Core_type.of_projection outer next
+    let part = Core_type.of_projection outer next in
+    { part with alignment = alignment_of_part env outer next part }
   in
   List.fold ~init:outer step projections
 
@@ -361,10 +385,20 @@ let is_in_temporary { root; projections } =
       not (List.exists Core_type.is_through_pointer projections)
   | Local { kind = Variable _; _ } | Global _ -> false
 
-let address_of env ({ projections; _ } as p) =
+(* [declared] is the slot that an [Address_of] has for the place [found]. It can
+   promise less than is so, and not more. *)
+let expect_pointed_to (declared : slot) (found : slot) =
+  expect_slot { found with alignment = declared.alignment } declared;
+  if not (Qualifier.promises ~from:found.alignment ~into:declared.alignment)
+  then
+    disagrees
+      "expected a place for `%a`, found one for `%a`, which is less aligned"
+      Core_text.pp_slot declared Core_text.pp_slot found
+
+let address_of env ({ projections; _ } as p) slot =
   expect_address projections;
   if is_in_temporary p then disagrees "a temporary has no address";
-  ignore (place env p)
+  place env p |> expect_pointed_to slot
 
 (* Values *)
 
@@ -429,7 +463,7 @@ let arith env op ty lhs rhs =
    rvalue has in it. Of `a + 1`, computed as an `int`, both must be an `int`. *)
 let parts_of_rvalue env = function
   | Use value -> ignore (operand env value)
-  | Address_of p -> address_of env p
+  | Address_of { place; slot } -> address_of env place slot
   | Aggregate parts -> aggregate env (operand env) parts
   | Check_bound { ty; value; limit; _ } ->
       expect (Integer ty) (operand env value);
@@ -467,7 +501,7 @@ let is_constant_step = function
   | Element (Index_local _) | Deref | Tag _ | Deref_element _ -> false
 
 let rec is_address_of_variable : static -> bool = function
-  | Address_of { root; projections } ->
+  | Address_of { root; projections; slot = _ } ->
       is_variable root && List.for_all is_constant_step projections
   | Cast (_, pointer) -> is_address_of_variable pointer
   | Constant _ | Aggregate _ -> false
@@ -484,10 +518,11 @@ let rec static env (e : static) : ty =
   within Core_text.pp_static e (fun () ->
       (match e with
       | Constant value -> constant env value
-      | Address_of { root; projections } ->
+      | Address_of { root; projections; slot } ->
           expect_address projections;
           expect_address_of_variable e;
-          ignore (projected env (static_root env root) projections)
+          projected env (static_root env root) projections
+          |> expect_pointed_to slot
       | Cast (into, value) ->
           let from = static env value in
           if not (is_pointer into) then disagrees "expected a cast to a pointer";
@@ -544,7 +579,7 @@ let is_mutable_local = function
 
 (* What is assigned to: its type, and what is known after that. *)
 let assigned env target volatility =
-  let env, ({ ty; access } as slot) =
+  let env, ({ ty; access; _ } as slot) =
     match target with
     | { root = Local local; projections = [] } ->
         (within Core_text.pp_place target (fun () -> set env local), local.slot)
@@ -562,7 +597,7 @@ let assigned env target volatility =
   (env, Core_type.drop_outer_restrict ty)
 
 let read_volatile env source =
-  let { ty; access } = place env source in
+  let { ty; access; _ } = place env source in
   match access.volatility with
   | Volatile -> Core_type.drop_outer_restrict ty
   | Stable -> disagrees "expected a `volatile` place"
@@ -816,7 +851,7 @@ let outside_functor : Core_map.mapper =
     abstract =
       (fun symbol ->
         expect_outside_functor Symbol.pp symbol (Symbol.owner symbol);
-        Abstract symbol);
+        Core_type.unqualified (Abstract symbol));
     body =
       (fun id ->
         expect_adt_outside_functor id;

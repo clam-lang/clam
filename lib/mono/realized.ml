@@ -11,10 +11,11 @@ type real_global =
           `extern`. *)
 
 type names = {
-  type_of : Core.ty Symbol.Map.t;
-      (** For an abstract type. If a module type has only `type Item;` and the
-          module has `type Item = int;`, it is [int] here. So it is for one of a
-          `.clmi`, once the `.clm` has been read. *)
+  type_of : Core.slot Symbol.Map.t;
+      (** For an abstract type, as the place that holds one. If a module type
+          has only `type Item;` and the module has `type Item = int;`, it is
+          [int] here. So it is for one of a `.clmi`, once the `.clm` has been
+          read. *)
   body_of : Symbol.Body_id.t Symbol.Body_id.Map.t;
       (** for a struct, a union or an enum union: that of `shape::Point` for
           that of `s::Point` *)

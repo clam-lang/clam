@@ -30,7 +30,7 @@ let in_core ({ variables; functions; _ } : Core.t) =
   in
   let mapper : Core_map.mapper =
     {
-      abstract = (fun symbol -> Abstract symbol);
+      abstract = (fun symbol -> Core_type.unqualified (Abstract symbol));
       body = Fun.id;
       global = Fun.id;
       constant;

@@ -9,7 +9,8 @@ let ids go_through =
   in
   go_through
     {
-      Core_map.abstract = (fun symbol -> Abstract symbol);
+      Core_map.abstract =
+        (fun symbol -> Core_type.unqualified (Abstract symbol));
       body;
       global = Fun.id;
       constant = Fun.id;

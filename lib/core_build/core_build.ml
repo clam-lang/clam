@@ -135,8 +135,12 @@ let can_write ({ kind; _ } : stmt) =
   | Write_volatile _ | Call _ | If _ | Loop _ | Labeled _ | Switch _ | Block _
   | Declare
       ( _,
-        Some (Address_of { root = Global { global = Header_variable _; _ }; _ })
-      ) ->
+        Some
+          (Address_of
+             {
+               place = { root = Global { global = Header_variable _; _ }; _ };
+               _;
+             }) ) ->
       true
   | Declare _ | Read_volatile _ | Break _ | Fail _ | Return _ -> false
 

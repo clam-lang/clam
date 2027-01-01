@@ -195,7 +195,7 @@ val param : t -> Ast.param -> Ty.t
     pointer itself: `int* restrict` for [int* restrict out]. A caller has to
     keep that promise, but the type of the function has none, so
     [Ty.drop_outer_restrict] takes it away there. Its own `const` is left out,
-    as only the body sees it. See {!param_qualifiers}.
+    as only the body sees it. See {!about_param}.
 
     It can be an abstract type, as the result can, since an interface may
     declare such a function. Only the module that knows the type can define or
@@ -212,20 +212,25 @@ val inferred : t -> Ast.var_decl -> from:Ast.expr -> Ty.t -> Ty.slot
     beside the `auto` are added to it: after `const auto x = 1;`, `x` is a
     `const int`. *)
 
-val param_qualifiers :
-  named:(Ast.path -> Ty.qualifiers) -> Ast.type_ -> Ty.qualifiers
-(** [param_qualifiers ~named written] is what the type of a parameter says about
-    the parameter itself, which only the body of the function has to respect:
+type about_param = { qualifiers : Ty.qualifiers; alignment : Ty.alignment }
+
+val nothing_about_param : about_param
+(** [nothing_about_param] is that of `int n`. *)
+
+val about_param : named:(Ast.path -> about_param) -> Ast.type_ -> about_param
+(** [about_param ~named written] is what the type of a parameter says about the
+    parameter itself, which only the body of the function has to respect:
 
     {v
     const int n           const
     const int* p          nothing, as it is about what p points to
     int* const p          const
     const int[4] a        const
+    virtio::desc_t d      the alignment that the typedef gives
     v}
 
-    [named path] gives the qualifiers that come with a type of that name, which
-    a typedef of a C header can have. *)
+    [named path] is what comes with a type of that name, as a typedef of a C
+    header can have both. *)
 
 val variables :
   t -> Ast.type_ -> Ast.variable list -> (Ast.variable * Ty.slot) list

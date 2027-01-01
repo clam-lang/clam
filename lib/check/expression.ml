@@ -291,20 +291,25 @@ let whole_array st e (array : Typed.expr) ~into =
   match array.kind with
   | Load { place; _ } when is_unaligned place array.ty ->
       reject st e Errors.address_of_unaligned
-  | Load { place; slot = { ty = Array { element; length }; access } } ->
+  | Load { place; slot = { ty = Array { element; length }; _ } as whole } ->
       let base = Typed.In_array { place; length } in
       let at = expr_span e in
-      let ty = Ty.mutable_ element |> Ty.inside access |> Ty.slice_of in
+      let ty = Parts.element (structs st) ~array:whole element |> Ty.slice_of in
       let part = Typed.Part { base; low = None; high = None; at } in
       let slice = typed array.span part ty in
       if Ty.agrees ty into then slice else typed array.span (Coerce slice) into
   | _ -> reject st e Errors.slice_of_value
 
 (* What a value converts from. A slice of an array points to where the array was
-   read from, so it needs the access to that. Any other value is a copy. *)
-let source (value : Typed.expr) : Ty.slot =
+   read from, so it needs the access to that, and its elements have the alignment
+   that they have there. Any other value is a copy. *)
+let source st (value : Typed.expr) : Ty.slot =
   match (value.kind, value.ty) with
-  | Load { slot; _ }, Array _ -> slot
+  | Load { slot; _ }, Array { element; _ } ->
+      let { alignment; _ } : Ty.slot =
+        Parts.element (structs st) ~array:slot element
+      in
+      Ty.aligned alignment slot
   | _ -> Ty.mutable_ value.ty
 
 let coerce st e (value : Typed.expr) ~into =
@@ -446,11 +451,11 @@ let require st e ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found
   else if Ty.is_arithmetic expected && Ty.is_arithmetic found.ty then
     converted_implicitly st e found expected
-  else if Ty.coerces ~from:(source found) ~into:expected then
+  else if Ty.coerces ~from:(source st found) ~into:expected then
     coerce st e found ~into:expected
   else
     reject st e (fun span ->
-        Errors.mismatch span ~expected ~found:(source found)
+        Errors.mismatch span ~expected ~found:(source st found)
           ~is_null_constant:(Constant.is_null_constant found))
 
 (* As [require], for a bit-field that has the values in [range]. An integer is
@@ -1040,9 +1045,10 @@ and locate_name st e =
       Flow.assign st.flow symbol;
       Value
         (reject st e (fun span -> Errors.unset span (Symbol.name symbol) ty))
-  | Some (symbol, Local_or_global { ty = Optional ty; access })
+  | Some (symbol, Local_or_global ({ ty = Optional ty; _ } as slot))
     when Flow.is_present st.flow symbol ->
-      In_place (Variable symbol, Ty.inside access (Ty.mutable_ ty))
+      let present = Ty.mutable_ ty |> Ty.inside slot.access in
+      In_place (Variable symbol, Ty.aligned slot.alignment present)
   | Some (symbol, Local_or_global slot) -> In_place (Variable symbol, slot)
   | Some (symbol, Function_name signature) ->
       let ty = Ty.mutable_ (Function signature) in
@@ -1122,13 +1128,13 @@ and member_of st base token located ty ~span =
   | None, _ -> Value (invalid span)
   | Some _, Function_at _ -> failwith "a member of a function"
   | Some { through; member; slot; body_id = _ }, (In_place _ | Value _) ->
-      List.fold ~init:located (step_into ~span) (through @ [ (member, slot) ])
+      List.fold ~init:located (step_into st ~span) (through @ [ (member, slot) ])
 
 (* As in C, a member of what is `const` or `volatile` is so too. *)
-and step_into ~span located (member, (slot : Ty.slot)) =
+and step_into st ~span located (member, (slot : Ty.slot)) =
   match located with
-  | In_place (place, { access; _ }) ->
-      In_place (Member (place, member), Ty.inside access slot)
+  | In_place (place, outer) ->
+      In_place (Member (place, member), Parts.member (structs st) ~outer slot)
   | Value value ->
       Value
         (typed span
@@ -1175,8 +1181,8 @@ and sequence st e ~otherwise =
   let located = locate st e in
   let ty = located_ty located in
   match (ty, located) with
-  | _, In_place (place, { ty = Array { element; length }; access }) ->
-      let element = Ty.inside access (Ty.mutable_ element) in
+  | _, In_place (place, ({ ty = Array { element; length }; _ } as array)) ->
+      let element = Parts.element (structs st) ~array element in
       Some (Sequence (In_array { place; length }, element))
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
   | Array _, (In_place _ | Function_at _) ->
@@ -1187,10 +1193,11 @@ and sequence st e ~otherwise =
   | Pointer { pointee = Function _; _ }, _ ->
       rejected (fun span -> Errors.no_elements_of_function span ty)
   | Pointer pointer, _ -> (
-      let element = Ty.pointee pointer in
-      match incomplete st element.ty with
+      match incomplete st pointer.pointee with
       | Some diagnostic -> rejected diagnostic
-      | None -> Some (Sequence (At_pointer (load e located), element)))
+      | None ->
+          let element = Parts.element_behind (structs st) pointer in
+          Some (Sequence (At_pointer (load e located), element)))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
       | Struct _ | Union _ | Enum_union _ | Abstract _ ),
@@ -1379,7 +1386,7 @@ and cast st e into (value : Typed.expr) ~at =
   | Integer _, Optional _ ->
       converted value into ~at ~span:(expr_span e)
   | _, Void -> typed (expr_span e) (Convert { value; at }) into
-  | _ when Ty.coerces ~from:(source value) ~into -> coerce st e value ~into
+  | _ when Ty.coerces ~from:(source st value) ~into -> coerce st e value ~into
   | (Optional _ | Nullptr | Integer _), Pointer _ ->
       reject st e (fun span -> Errors.casts_away_null span ~from ~into)
   | (Pointer _ | Optional _), (Pointer _ | Optional _)
@@ -1394,7 +1401,7 @@ and cast st e into (value : Typed.expr) ~at =
       typed (expr_span e) (Coerce value) into
   | _ ->
       reject st e (fun span ->
-          Errors.no_conversion span ~from:(source value) ~into)
+          Errors.no_conversion span ~from:(source st value) ~into)
 
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
@@ -1775,7 +1782,7 @@ and selection st ~within = function
   | None -> (invalid within, None)
   | Some e -> (
       match locate st e with
-      | In_place (_, { access; _ }) as located -> (load e located, Some access)
+      | In_place (_, slot) as located -> (load e located, Some slot)
       | (Function_at _ | Value _) as located -> (load e located, None))
 
 and infer_non_void st ~within e =
@@ -1914,7 +1921,7 @@ and null_coalesce st e (value : Typed.expr) ~written:lhs rhs =
   | (Optional present as optional), Some written ->
       let gives_present =
         Ty.agrees present default.ty
-        || Ty.coerces ~from:(source default) ~into:present
+        || Ty.coerces ~from:(source st default) ~into:present
       in
       let ty = if gives_present then present else optional in
       gives ty written ~expected:ty
@@ -1975,14 +1982,14 @@ and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) ~at =
   | a, b when Ty.is_arithmetic a && Ty.is_arithmetic b ->
       usual_conversions lhs rhs ~at
   | a, b when Ty.agrees a b -> (lhs, rhs, a)
-  | _, b when Ty.coerces ~from:(source lhs) ~into:b ->
+  | _, b when Ty.coerces ~from:(source st lhs) ~into:b ->
       (coerce st e lhs ~into:b, rhs, b)
-  | a, _ when Ty.coerces ~from:(source rhs) ~into:a ->
+  | a, _ when Ty.coerces ~from:(source st rhs) ~into:a ->
       (lhs, coerce st e rhs ~into:a, a)
   | _ ->
       report_expr st e (fun span ->
-          Errors.operands_differ span ~operator ~lhs:(source lhs)
-            ~rhs:(source rhs)
+          Errors.operands_differ span ~operator ~lhs:(source st lhs)
+            ~rhs:(source st rhs)
             ~has_null_constant:
               (Constant.is_null_constant lhs || Constant.is_null_constant rhs));
       (lhs, rhs, Error)

@@ -139,13 +139,23 @@ and pointer = {
   pointee : ty;
   access : Qualifier.access;
       (** to what it points to, through it: `const int*` may only read *)
+  alignment : Qualifier.alignment;  (** of what it points to *)
   aliasing : Qualifier.aliasing;  (** whether it is `restrict` *)
 }
 
-and slice = { element : ty; access : Qualifier.access }
-(** The [access] is to the elements, through the slice. *)
+and slice = {
+  element : ty;
+  access : Qualifier.access;
+  alignment : Qualifier.alignment;
+}
+(** The [access] is to the elements, through the slice, and the [alignment] is
+    that of each. *)
 
-and slot = { ty : ty; access : Qualifier.access }
+and slot = {
+  ty : ty;
+  access : Qualifier.access;
+  alignment : Qualifier.alignment;
+}
 (** What a place can hold, where a place is a variable, a member or an element.
     The [access] is to the place itself, so only the second `const` here is in
     it:
@@ -154,6 +164,10 @@ and slot = { ty : ty; access : Qualifier.access }
     const int* p      ty is a Pointer with a const access; p can change
     int* const p      ty is a Pointer to an int; the access of the slot is const
     v}
+
+    The [alignment] is of the place too, and it is [Own] unless a typedef of a C
+    header gives another one. The text has it as `alignas(16) int* p`, for a `p`
+    that is at a multiple of 16.
 
     The value in a slot has the type without a `restrict` of its own, as a copy
     of what is `restrict` is not. *)
@@ -342,7 +356,11 @@ type 'part aggregate =
     v} *)
 type static =
   | Constant of constant
-  | Address_of of { root : static_root; projections : projection list }
+  | Address_of of {
+      root : static_root;
+      projections : projection list;
+      slot : slot;  (** as in an {!rvalue} *)
+    }
       (** of a variable, or of a part of one that is known without running
           anything: `&point.ys[1]` *)
   | Cast of ty * static
@@ -375,7 +393,11 @@ type operand =
     finds an operand that was lowered as another type. *)
 type rvalue =
   | Use of operand  (** the operand itself, as the 1 in `n = 1;` *)
-  | Address_of of place  (** `&p->next` *)
+  | Address_of of { place : place; slot : slot }
+      (** `&p->next`. [slot] is the place as the pointer has it. Its type and
+          its access are those at the end of [place]. Its alignment does not
+          follow from [place] alone, as it can depend on the size of an element,
+          so `Check` works it out, and {!Core_check} does so again. *)
   | Aggregate of operand aggregate
   | Check_bound of {
       kind : bound_kind;

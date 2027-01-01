@@ -38,7 +38,7 @@ let abstract_type lookup application_id symbol =
     Lookup.mapper_of_application lookup application_id
       ~global:(Lookup.global lookup)
   in
-  let ty = abstract symbol in
+  let { ty; _ } : slot = abstract symbol in
   let ({ adts; declared = _ } : Aggregates.needed) =
     Aggregates.needed_in_types (Lookup.structs lookup) [ ty ]
   in

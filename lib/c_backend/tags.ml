@@ -78,7 +78,7 @@ let rec is_among found : Core.ty -> bool = function
 let with_member is_wanted aggregates =
   let add found : Aggregates.t -> Body_id.Set.t = function
     | Adt { id; body; _ } ->
-        let leads_there ({ ty; access } : Core.slot) =
+        let leads_there ({ ty; access; alignment = _ } : Core.slot) =
           is_wanted id access || is_among found ty
         in
         if List.exists leads_there (Core_type.slots_of body) then

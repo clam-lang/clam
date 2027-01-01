@@ -53,8 +53,10 @@
     where it goes back ({!val-pointee}).
 
     `volatile` is in the same two places as `const`, and both are in an
-    [access]. `restrict` is only about a pointer, so it is a part of the
-    pointer's type, the [aliasing]. *)
+    [access]. Beside each access is an [alignment], for what a typedef of a C
+    header says about a place. A message writes it as `alignas(16)`. `restrict`
+    is only about a pointer, so it is a part of the pointer's type, the
+    [aliasing]. *)
 
 module Body_id = Symbol.Body_id
 
@@ -103,18 +105,20 @@ type t =
 and pointer = {
   pointee : t;
   access : access;  (** to what it points to, through it *)
+  alignment : alignment;  (** of what it points to, as far as it promises *)
   aliasing : aliasing;
 }
 
-and slice = { element : t; access : access }
+and slice = { element : t; access : access; alignment : alignment }
 
-and slot = private { ty : t; access : access }
+and slot = private { ty : t; access : access; alignment : alignment }
 (** A place: a variable, a member or an element. It is the type of what the
     place holds, and the access to the place itself. For `int* const p` these
     are `int*` and [Const].
 
     As in C, the access to an array is that to its elements too, so `int[4]` is
-    never in a slot whose elements have another access. *)
+    never in a slot whose elements have another access. The alignment is that of
+    the whole array: see {!Layout.element} for that of an element. *)
 
 and signature = {
   params : t iarray;
@@ -239,6 +243,10 @@ val mutable_ : t -> slot
 (** [mutable_ t] is a place that holds a [t] and has no qualifier, as `x` in
     `int x`. It is also what a [t] that is in no place becomes where a [slot] is
     asked for. *)
+
+val aligned : alignment -> slot -> slot
+(** [aligned alignment slot] is [slot] with [alignment] in the place of its own.
+*)
 
 val drop_outer_restrict : t -> t
 (** [drop_outer_restrict t] is the type of what is read from a place that holds

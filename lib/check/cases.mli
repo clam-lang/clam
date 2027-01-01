@@ -35,9 +35,9 @@
 
 type operand = {
   value : Typed.expr;
-  access : Ty.access option;
-      (** of the place that the value is in, or [None] if it is in none, as what
-          a call returns *)
+  place : Ty.slot option;
+      (** the place that the value is in, or [None] if it is in none, as what a
+          call returns *)
 }
 (** What the `switch` is on. *)
 
