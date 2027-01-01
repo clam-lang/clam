@@ -177,6 +177,16 @@ val contradicting_specifier : Token.t -> first:Token.t -> Diagnostic.t
 
     {!Storage_classes} has the pairs that are allowed. *)
 
+val auto_beside_type : Token.t -> first:Token.t -> Diagnostic.t
+(** [auto_beside_type token ~first] is for the same, where one of the two is an
+    `auto` that does not stand for the type, as that is written:
+
+    {v
+    constexpr auto int N = 4;
+
+    error: cannot combine `auto` with `constexpr`
+    v} *)
+
 (** {1 The interface and its file} *)
 
 (** What has the names that a body has to define: for a file the `.clmi`, and

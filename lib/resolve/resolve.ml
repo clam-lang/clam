@@ -322,10 +322,10 @@ let local_specifier st (token : Token.t) =
 
 (* Those that cannot be together are one mistake, so nothing more is said about
    each of them. *)
-let local_specifiers st tokens =
-  match Modules.wrong_local_specifier tokens with
+let local_specifiers st decl =
+  match Modules.wrong_variable_specifier decl with
   | Some error -> report st error
-  | None -> List.iter (local_specifier st) tokens
+  | None -> List.iter (local_specifier st) (Var_decl.storage_specifiers decl)
 
 (* As in C23, a variable is in scope in its own initializer, unless its type is
    inferred from it. *)
@@ -340,7 +340,7 @@ let variable st scope v =
 
 let local_variables st scope decl =
   let scope = type_opt st scope (Var_decl.ty decl) in
-  local_specifiers st (Var_decl.storage_specifiers decl);
+  local_specifiers st decl;
   let variable =
     match Var_decl.ty decl with Some _ -> variable | None -> inferred_variable
   in

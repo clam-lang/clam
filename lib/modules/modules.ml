@@ -17,8 +17,10 @@ module Body_id = Symbol.Body_id
 let abstract_type_in_module = Errors.abstract_type_in_module
 let constant_without_value = Errors.constant_without_value
 
-let wrong_local_specifier tokens =
-  Storage_classes.first_error tokens ~declares:Variable
+let wrong_variable_specifier decl =
+  Storage_classes.first_error
+    (Var_decl.storage_specifiers decl)
+    ~declares:(Storage_classes.variable decl)
 
 let defined_as_itself = Errors.defined_as_itself
 
@@ -460,7 +462,8 @@ let variables decl st =
     st
     |> specifiers
          (Var_decl.storage_specifiers decl)
-         ~declares:Variable ~constexpr:Makes_a_constant
+         ~declares:(Storage_classes.variable decl)
+         ~constexpr:Makes_a_constant
     |> enumerators (Var_decl.ty decl)
   in
   if Var_decl.is_constexpr decl then

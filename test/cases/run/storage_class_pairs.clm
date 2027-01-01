@@ -1,8 +1,7 @@
 int main() {
     constexpr auto N = 2;
     auto constexpr M = 3; // the same the other way round
-    auto constexpr int K = 4; // C's `auto`, beside a type
-    auto int n = N;
+    auto int n = N; // the `auto` of C17, beside a type and no other specifier
     const const int c = M; // a qualifier can repeat
-    return N + M + K + n + c - 14;
+    return N + M + n + c - 10;
 }

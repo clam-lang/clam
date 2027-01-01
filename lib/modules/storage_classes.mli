@@ -12,13 +12,30 @@
     constexpr       yes      no                   yes
     v}
 
+    An `auto` beside another one has to stand for the type. It says nothing
+    where the type is written, and C23 allows that only for an `auto` alone in a
+    function:
+
+    {v
+    constexpr auto N = 2;        fine: N is an int
+    constexpr auto int N = 2;    error: cannot combine `auto` with `constexpr`
+    auto int n = 2;              fine in a function, as it was in C17
+    v}
+
     `inline` and `_Noreturn` are not storage classes, and C23 lets them repeat.
 *)
 
 (** What the declaration declares. `constexpr` is a storage class of a variable
     only. On a function it is as in C++, where it goes with any of the others.
 *)
-type declares = Variable | Function
+type declares =
+  | Typed_variable  (** `constexpr int N = 2;` *)
+  | Inferred_variable  (** `constexpr auto N = 2;` *)
+  | Function
+
+val variable : Ast.var_decl -> declares
+(** [variable decl] is what the variables of [decl] are: inferred if it has no
+    type. *)
 
 val first_error :
   Token.t list -> declares:declares -> Source.Diagnostic.t option

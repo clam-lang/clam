@@ -182,13 +182,23 @@ let repeated_specifier (token : Token.t) ~(first : Token.t) =
     ~related:[ (first.span, "first written here") ]
     (Format.asprintf "duplicate `%a` specifier" Token.pp_kind token.kind)
 
-let contradicting_specifier (token : Token.t) ~(first : Token.t) =
-  Diagnostic.error token.span
+let cannot_combine (token : Token.t) ~(first : Token.t) ~notes =
+  Diagnostic.error token.span ~notes
     ~label:(Format.asprintf "not allowed with `%a`" Token.pp_kind first.kind)
     ~related:
       [ (first.span, Format.asprintf "`%a` here" Token.pp_kind first.kind) ]
     (Format.asprintf "cannot combine `%a` with `%a`" Token.pp_kind token.kind
        Token.pp_kind first.kind)
+
+let contradicting_specifier = cannot_combine ~notes:[]
+
+let auto_beside_type =
+  cannot_combine
+    ~notes:
+      [
+        Note "`auto` goes with another specifier only in the place of a type";
+        Help "remove `auto`, as the type is written";
+      ]
 
 let extern_in_functor span =
   Diagnostic.error span ~label:"declared in the body of a functor"
