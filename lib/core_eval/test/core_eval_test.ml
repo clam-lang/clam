@@ -44,6 +44,7 @@ let problem = function
   | Unset_value -> "unset value"
   | Freed -> "freed"
   | Reinterpreted -> "reinterpreted"
+  | Called_as_another_type -> "called as another type"
   | Inactive_member -> "inactive member"
   | Volatile -> "volatile"
   | Writes_text -> "writes text"

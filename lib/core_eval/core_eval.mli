@@ -132,6 +132,10 @@ type problem =
   | Reinterpreted
       (** a cast of a pointer to an integer or to a pointer to another type, as
           `(float* )(&i)`, or of an integer to a pointer *)
+  | Called_as_another_type
+      (** a call of a function through a pointer to a function of another type,
+          as `((long(int)* )f)(1)` of `int f(int n)`, which is undefined in C
+          (C23 6.3.3.3) *)
   | Inactive_member
       (** a read of a member of a union, or of a case of an enum union, that is
           not the one that it holds *)

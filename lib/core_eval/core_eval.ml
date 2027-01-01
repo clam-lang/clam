@@ -38,6 +38,7 @@ type problem =
   | Unset_value
   | Freed
   | Reinterpreted
+  | Called_as_another_type
   | Inactive_member
   | Volatile
   | Writes_text
@@ -515,6 +516,28 @@ let rvalue run frame (rvalue : Core.rvalue) =
 
 (* {1 Statements} *)
 
+(* The type of [fn], as the constant `&fn` has it. *)
+let signature_of (fn : Core.fn) : Core.signature =
+  {
+    params = List.map (fun (local : Core.local) -> local.slot.ty) fn.params;
+    result = fn.result;
+    is_variadic = false;
+  }
+
+(* Whether a function of the type [a] can be called as one of the type [b]. A
+   `restrict` on a parameter itself, or on the result, is not part of the type,
+   as in C, where the qualifiers of a parameter are not. *)
+let same_signature (a : Core.signature) (b : Core.signature) =
+  let plain ({ params; result; is_variadic } : Core.signature) : Core.signature
+      =
+    {
+      params = List.map Core_type.drop_outer_restrict params;
+      result = Core_type.drop_outer_restrict result;
+      is_variadic;
+    }
+  in
+  plain a = plain b
+
 let same_label (Core.Label a) (Core.Label b) = Int.equal a b
 
 let matches value (constant : Core.constant) =
@@ -560,9 +583,10 @@ and stmt run frame ~declare (kind : Core.stmt_kind) =
       Next
   | Read_volatile _ | Write_volatile _ -> stop Volatile
   | Call { result; callee; args } ->
+      let called_as = Core_type.signature (Core_type.of_operand callee) in
       let callee = operand run frame callee in
       let args = List.map (operand run frame) args in
-      let value = call_value run callee args in
+      let value = call_value run callee args ~called_as in
       Option.iter (fun local -> declare local value) result;
       Next
   | If { condition; then_; else_ } ->
@@ -596,11 +620,14 @@ and stmt run frame ~declare (kind : Core.stmt_kind) =
   | Block list -> stmts run frame list
   | Return value -> Returning (operand run frame value)
 
-and call_value run callee args =
+and call_value run callee args ~called_as =
   match callee with
   | Function global -> (
       match run.find global with
-      | Ok f -> invoke run f args
+      | Ok f ->
+          if not (same_signature (signature_of f.fn) called_as) then
+            stop Called_as_another_type;
+          invoke run f args
       | Error stopped ->
           run.stopped <- Some stopped;
           raise Callee_stopped)

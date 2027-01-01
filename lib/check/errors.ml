@@ -732,6 +732,8 @@ let evaluation_stopped ~failed ~at ~call (problem : Core_eval.problem) =
   | Unset_value -> stopped "this reads a value that was never set"
   | Freed -> stopped "this uses a pointer to a variable that no longer exists"
   | Reinterpreted -> stopped "this sees a value as one of another type"
+  | Called_as_another_type ->
+      stopped "this calls a function as one of another type"
   | Inactive_member -> stopped "this reads a member that is not the one set"
   | Volatile -> stopped "this reads or writes a `volatile` place"
   | Writes_text -> stopped "this writes to a string literal"
