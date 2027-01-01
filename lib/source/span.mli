@@ -22,6 +22,11 @@ val make : Offset.t -> Offset.t -> t
 
 val equal : t -> t -> bool
 
+val compare : t -> t -> int
+(** [compare a b] orders spans by their start, and then by their stop. *)
+
+module Set : Set.S with type elt = t
+
 val contains : t -> Offset.t -> bool
 (** [contains span offset] is whether the byte at [offset] is in [span]. The
     span of `x` above, [4..5], contains 4 and not 5. An empty span contains

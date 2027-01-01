@@ -244,8 +244,8 @@ let rec checked_alone :
     find_all Ast.path (expr_syntax e)
     |> List.map (fun path -> (path, (named path : Interface.name_in_constant)))
   in
-  let callees = called_in e in
-  let is_called span = List.exists (Source.Span.equal span) callees in
+  let callees = Source.Span.Set.of_list (called_in e) in
+  let is_called span = Source.Span.Set.mem span callees in
   let rejected (path, (named : Interface.name_in_constant)) =
     match (named, span path) with
     | Type_name, Some span -> Some (type_in_constant span)
