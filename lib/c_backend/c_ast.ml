@@ -63,6 +63,7 @@ and expr =
   | Cast of ty * expr
   | Alignof of ty
   | Sizeof of ty
+  | Offsetof of ty * string  (** of the member with this name *)
   | Call of expr * expr list
   | Member of expr * string
   | Index of expr * expr

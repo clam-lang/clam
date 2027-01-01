@@ -1,0 +1,43 @@
+module lib = #include "lib";
+module virtio = #include "virtio.h";
+module stdio = #include "<stdio.h>";
+
+module descs {
+    type Key = virtio::desc_t;
+}
+
+module uints {
+    type Key = virtio::packed_uint;
+}
+
+module a = lib::box(descs);
+module b = lib::box(uints);
+
+void show(virtio::desc_t*? at, struct virtio::desc value, int n) {
+    virtio::desc_t again = value;
+    stdio::printf(
+        c"%d %d %u %d\n",
+        virtio::is(at!, 16),
+        virtio::is(&again, 16),
+        again.len,
+        n
+    );
+}
+
+int main() {
+    virtio::desc_t* one = lib::get();
+    a::Box box = { 'a', *one };
+    virtio::desc_t* key = a::fill(&box, *one);
+    stdio::printf(c"%d\n", virtio::is(key, 16));
+    virtio::desc_t[2] two = { *one, *one };
+    stdio::printf(c"%d\n", virtio::is(a::second(two[..]), 16));
+    b::Box small = { 'b', 7 };
+    virtio::packed_uint* p = b::fill(&small, 9);
+    stdio::printf(c"%u %u\n", *p, small.key);
+    virtio::each(show);
+    stdio::printf(c"%d %d\n", *lib::number(), lib::count(lib::hidden()));
+    virtio::Block block = {};
+    virtio::Block* at = &block;
+    virtio::wide w = 3;
+    return 0;
+}

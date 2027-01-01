@@ -163,6 +163,8 @@ and pp_expr ppf = function
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
   | Alignof ty -> Format.fprintf ppf "alignof(%a)" pp_ty ty
   | Sizeof ty -> Format.fprintf ppf "sizeof(%a)" pp_ty ty
+  | Offsetof (ty, member) ->
+      Format.fprintf ppf "__builtin_offsetof(%a, %s)" pp_ty ty member
   (* `(s.f)(1)` calls the member also if the header has a macro `f(x)`. *)
   | Call ((Member _ as callee), args) ->
       Format.fprintf ppf "(%a)(%a)" pp_expr callee (pp_commas pp_expr) args

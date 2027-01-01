@@ -1,0 +1,27 @@
+module h = #include "table.h";
+
+// Each only casts the address, so no other type in the file has the alignment.
+void* address = &h::one;
+void* element_address = &h::table[2];
+
+int main() {
+    h::desc_t* second = &h::table[1];
+    h::desc_t* in_grid = &h::grid[1][2];
+    h::desc_t* in_shared = &h::shared[3];
+    h::desc_t* in_shared_grid = &h::shared_grid[1][1];
+    int off = h::off(second) + h::off(in_grid) + h::off(in_shared);
+    off += h::off(in_shared_grid);
+
+    h::desc_t[3]* row = &h::grid[1]; // a pointer to an array in the array
+    off += h::off(&(*row)[1]);
+
+    h::desc_t[4] copy = h::table; // an array of ours
+    copy[1].len = 2;
+    off += h::off(&copy[1]);
+
+    struct h::ring ring = {};
+    off += h::off(&ring.all[1]);
+
+    second.len = 3;
+    return off + (int)(h::table[1].len + h::shared[0].len + copy[1].len) - 12;
+}

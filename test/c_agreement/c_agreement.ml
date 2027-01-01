@@ -1,10 +1,15 @@
 module Names = Map.Make (String)
 module Texts = Set.Make (String)
 
-(* `struct clam_lib_Total` for the line that defines it. The compiler writes each
-   definition on a line of its own. *)
+(* Whether [token] is a type with the alignment of a typedef of a C header, as
+   `clam_aligned16_int`. *)
+let is_aligned_type = String.starts_with ~prefix:"clam_aligned"
+
+(* `struct clam_lib_Total` for the line that defines it, or `clam_aligned16_int` for
+   its `typedef`. The compiler writes each definition on a line of its own. *)
 let defined_by line =
   match String.split_on_char ' ' line with
+  | "typedef" :: definition -> List.find_opt is_aligned_type definition
   | (("struct" | "union") as kind) :: name :: "{" :: _ ->
       Some (kind ^ " " ^ name)
   | _ -> None
@@ -59,9 +64,10 @@ let without_names_of_params tokens =
   |> List.rev
 
 (* The function or the variable that has the declaration: the first name of the
-   compiler's that is not the tag of a struct. *)
+   compiler's that is not a type. *)
 let rec declared_name = function
   | ("struct" | "union") :: _ :: rest -> declared_name rest
+  | token :: rest when is_aligned_type token -> declared_name rest
   | token :: _ when String.starts_with token ~prefix:"clam_" -> Some token
   | _ :: rest -> declared_name rest
   | [] -> None

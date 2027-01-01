@@ -2,7 +2,8 @@
    [C_agreement] finds each difference that matters. *)
 
 let lib =
-  {|struct clam_array2_to_long { long* clam_0[2]; };
+  {|typedef long clam_aligned32_long __attribute__((aligned(32)));
+struct clam_array2_to_long { long* clam_0[2]; };
 struct clam_slice_to_long { long** clam_0; unsigned long clam_1; };
 struct clam_lib_Holder { long* clam_0; int (*clam_1)(long*); struct clam_array2_to_long clam_2; };
 long* clam_lib_shared = (&clam_lib_kept);
@@ -12,10 +13,12 @@ long* clam_lib_get()
 int clam_lib_read(long* clam_0_p)
 int clam_lib_call(int (*clam_1_reader)(long*), long* clam_2_p)
 int (*clam_lib_reader())(long*)
+clam_aligned32_long* clam_lib_wide(clam_aligned32_long* clam_3_p)
 |}
 
 let main =
-  {|struct clam_array2_to_long { long* clam_0[2]; };
+  {|typedef long clam_aligned32_long __attribute__((aligned(32)));
+struct clam_array2_to_long { long* clam_0[2]; };
 struct clam_slice_to_long { long** clam_0; unsigned long clam_1; };
 struct clam_lib_Holder { long* clam_0; int (*clam_1)(long*); struct clam_array2_to_long clam_2; };
 extern long* clam_lib_shared;
@@ -25,6 +28,7 @@ extern long* clam_lib_get();
 extern int clam_lib_read(long*);
 extern int clam_lib_call(int (*)(long*), long*);
 extern int (*clam_lib_reader())(long*);
+extern clam_aligned32_long* clam_lib_wide(clam_aligned32_long*);
 |}
 
 (* What is changed, in the line that has [in_], from [from] to [into]. *)
@@ -49,6 +53,8 @@ let changes =
     ("`const` variable", "clam_lib_shared", "long*", "long* const");
     ("variable with a function", "clam_lib_chosen", "(long*)", "(int*)");
     ("variable with a struct", "clam_lib_pair", "array2", "array3");
+    ("alignment of a type", "typedef", "aligned(32)", "aligned(16)");
+    ("alignment of a result", "clam_lib_wide", "clam_aligned32_long*", "long*");
   ]
 
 let replace_first text ~from ~into =
@@ -108,4 +114,6 @@ let%expect_test "each difference is found" =
     `const` variable: 2
     variable with a function: 2
     variable with a struct: 2
+    alignment of a type: 2
+    alignment of a result: 2
     |}]

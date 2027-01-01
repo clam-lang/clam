@@ -1,0 +1,24 @@
+type Hidden = virtio::row_t;
+
+virtio::desc_t here = { 1, 2, 3 };
+Hidden both = { { 1, 2, 3 }, { 4, 5, 6 } };
+Hidden* to_both = &both;
+virtio::desc_t* second = &both[1];
+virtio::desc_t[] every = both[..];
+const virtio::packed_uint* to_len = &virtio::odd_struct.inside.len;
+
+Desc* desc() { return &here; }
+
+Hidden* hidden() { return to_both; }
+
+virtio::packed_desc* odd() { return &virtio::odd_struct.inside; }
+
+int is16(const void* p) { return virtio::is(p, 16); }
+
+int hidden16(Hidden*[] all) {
+    return is16(all[0])
+        + is16(second)
+        + is16(&(*all[0])[1])
+        + is16(&every[1])
+        + (int)*to_len;
+}

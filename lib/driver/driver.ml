@@ -952,7 +952,7 @@ let with_headers_for_c st (core : Core.t) =
 
 let id_of_struct : Aggregates.t -> Symbol.Body_id.t option = function
   | Adt { id; _ } | Declared { id; _ } | Incomplete (Adt id) -> Some id
-  | Incomplete _ | Array _ | Slice _ -> None
+  | Incomplete _ | Array _ | Slice _ | Aligned _ -> None
 
 (* The C has no definition of its own for a struct of a header, so it includes one
    that has it. It can declare `struct point;` without that, but not a typedef. *)
@@ -967,7 +967,7 @@ let struct_with_header st (aggregate : Aggregates.t) =
   | Adt _ -> id
   | Declared _ | Incomplete _ ->
       Option.bind id (fun id -> if is_typedef id then Some id else None)
-  | Array _ | Slice _ -> None
+  | Array _ | Slice _ | Aligned _ -> None
 
 (* The structs of headers that [core] needs, each with what has to be included for
    it. *)

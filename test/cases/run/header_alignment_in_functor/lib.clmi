@@ -1,0 +1,17 @@
+module virtio = #include "virtio.h";
+
+type Hidden;
+virtio::desc_t* get();
+virtio::wide* number();
+Hidden* hidden();
+int count(const Hidden* at);
+
+module type Any { type Key; }
+
+module box(elem : Any) : {
+    type Box = struct { char tag; elem::Key key; };
+    type Sized = struct { elem::Key[2] keys; };
+
+    elem::Key* fill(Box* box, elem::Key key);
+    elem::Key* second(elem::Key[] keys);
+};
