@@ -585,6 +585,66 @@ A summary of a local looks up its type in a map of all the locals of the file, w
 
 `lib/scip_proto` has the `scip.proto` of SCIP 0.10.0, as git-nit has it, and ocaml-protoc makes its types and its binary encoding. That is less code of our own than an encoder of the fields that are used, and the test decodes what it wrote with the same code.
 
+## A test writes its answers under the code
+
+The tests of the queries are fixtures of `Test_fixture` ([fixture.mli](../../lib/test_fixture/fixture.mli), [name_checks.mli](../../lib/test_fixture/name_checks.mli)), as rust-analyzer writes its tests: the files of a small project in one string, with marks under the lines. `Fixture_queries.check` in `lib/semantic/test` asks each query at each name with a tag, and compares what `Semantic` gives with the labels:
+
+```ocaml
+let%expect_test "a function that the interface declares" =
+  check [ Hover; Declaration; Definition ]
+    {|//- /shape.clmi
+int sum(int a, int b);
+//  ^^^ sum decl
+//- /shape.clm
+int sum(int a, int b) { return a + b; }
+//  ^^^ sum def
+//- /main.clm
+module shape = #include "shape";
+int twice(int a) { return shape::sum(a, a); }
+//                               ^^^ sum
+|};
+  [%expect {| sum: int sum(int, int) |}]
+```
+
+A mark points at the bytes above its `^`, in the closest line that is no mark. The marks are not in the text that is checked, so its lines and offsets are those without them.
+
+| The label | What it says |
+|---|---|
+| `sum` | a name of the tag `sum`. The names of one tag are the same thing: the highlights and the references of each. Each one in a file that is open is asked about. |
+| `sum decl`, `sum def` | the declaration, or the definition, of the names of its own tag |
+| `decl:shape`, `def:shape` | the same for the names of another tag, at a place that is no name of it, as the start of the file that `shape` includes |
+| `\|` in the place of `^` | a place between two bytes: the start of a file, or a question that is no name, as the keyword `return` |
+| `error: MESSAGE` | a diagnostic. Every diagnostic of each file of Clam must be in the fixture. |
+
+`//- /shape.clm` starts a file, open in the editor and not on disk. `saved` after it puts it on disk too, and `closed` only on disk. The hover is not in the marks: each tag gets a line in the `[%expect]`.
+
+To write a test, write the program with a tag under each name to ask about, and run it. When the answers are not those of the fixture, it fails and prints the fixture as the answers have it, which is the test to keep once it has been read:
+
+```
+The fixture as written:
+//- /shape.clmi
+int sum(int a, int b);
+//- /shape.clm
+int sum(int a, int b) { return a + b; }
+//- /main.clm
+module shape = #include "shape";
+int twice(int a) { return shape::sum(a, a); }
+//                               ^^^ sum
+
+and as the answers have it:
+//- /shape.clmi
+int sum(int a, int b);
+//- /shape.clm
+int sum(int a, int b) { return a + b; }
+//  ^^^ def:sum
+//- /main.clm
+module shape = #include "shape";
+int twice(int a) { return shape::sum(a, a); }
+//                               ^^^ sum
+```
+
+Questions of one tag that get different answers are split into `sum`, `sum.2`, and so on: a `Key.2` in a test is another `Key`. The answers were lines and columns in an expect block before, which a reader could only check by counting. `occurrences_test.ml` still prints offsets, as a moniker is an offset, and `name_test.ml` and `queries_test.ml` drive the API with offsets and paths of their own.
+
 ## What is missing
 
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
@@ -608,4 +668,4 @@ A summary of a local looks up its type in a map of all the locals of the file, w
 8. `lib/semantic/members.mli` goes between the name of a member and its body.
 9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
 10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-11. `lib/semantic/test`: `name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at places in files, as an editor does, and print lines and columns (`places.ml`). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
+11. `lib/semantic/test`: `name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
