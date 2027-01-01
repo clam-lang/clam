@@ -18,7 +18,7 @@ type ('waiting, 'members) t = {
 }
 
 type ('waiting, 'members) steps = {
-  read : Body_id.t -> 'waiting -> 'members members option;
+  read_members : Body_id.t -> 'waiting -> 'members members option;
   settle : Body_id.t -> 'members -> unit;
   break_cycle : (Body_id.t * 'members) list -> Body_id.t * 'members members;
 }
@@ -97,7 +97,7 @@ let close_group walk id =
 
 (* A body whose group leads further out stays [Read]. A later walk goes through
    it again. *)
-let read t { read; settle; break_cycle } ids =
+let read t { read_members; settle; break_cycle } ids =
   let walk =
     { places = Body_id.Map.empty; next = 0; open_ = []; unreadable = None }
   in
@@ -113,7 +113,7 @@ let read t { read; settle; break_cycle } ids =
     | None, Some { state = Read members; _ } -> walk_through id members
     | None, Some { state = Waiting waiting; _ } -> (
         set_state t id (Being_read waiting);
-        match read id waiting with
+        match read_members id waiting with
         | Some members ->
             set_state t id (Read members);
             walk_through id members

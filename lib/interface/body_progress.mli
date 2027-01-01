@@ -80,10 +80,10 @@ type 'members members = {
 (** What is read of one body. *)
 
 type ('waiting, 'members) steps = {
-  read : Body_id.t -> 'waiting -> 'members members option;
-      (** [read id waiting] reads the members of [id]. It can call {!val:read}
-          itself. It is [None] if they cannot be read now, as one of them is
-          being read further out. Then [id] goes on waiting. *)
+  read_members : Body_id.t -> 'waiting -> 'members members option;
+      (** [read_members id waiting] reads the members of [id]. It can call
+          {!read} itself. It is [None] if they cannot be read now, as one of
+          them is being read further out. Then [id] goes on waiting. *)
   settle : Body_id.t -> 'members -> unit;
       (** [settle id members] is called when all that [id] needs is known, just
           before [id] is. *)

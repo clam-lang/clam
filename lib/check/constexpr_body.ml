@@ -131,7 +131,7 @@ let error ~value { used_at; is_called; symbol } =
           Some (Errors.variable_in_constexpr used_at)
       | Function _ | Constant _ | Expression _ | Variable _ -> None)
 
-let check ~value ~is_wrong ({ params; result; body; span; _ } : fn) =
+let check ~value ~has_reported_part ({ params; result; body; span; _ } : fn) =
   let header =
     result :: List.map (fun ({ slot; _ } : param) -> slot.ty) params
     |> List.map (typed span)
@@ -140,7 +140,7 @@ let check ~value ~is_wrong ({ params; result; body; span; _ } : fn) =
   let is_reported { part; _ } =
     match part with
     | Reported -> true
-    | Has_type ty -> is_wrong ty
+    | Has_type ty -> has_reported_part ty
     | Called _ | Named _ -> false
   in
   {

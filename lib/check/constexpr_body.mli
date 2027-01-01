@@ -35,12 +35,12 @@ type t = { errors : Source.Diagnostic.t list; body : body }
 
 val check :
   value:(Symbol.t -> Interface.value option) ->
-  is_wrong:(Ty.t -> bool) ->
+  has_reported_part:(Ty.t -> bool) ->
   Typed.fn ->
   t
-(** [check ~value ~is_wrong fn] is what is wrong with the body of [fn], a
-    `constexpr` function, where [value] gives the declaration of a name outside
-    of functions, and whether [fn] has a part that was reported. [is_wrong ty]
-    is whether something was reported about [ty] or the members of what it
-    holds. A deferred statement, which is in the body once for each way out of
-    its block, is reported once. *)
+(** [check ~value ~has_reported_part fn] is what is wrong with the body of [fn],
+    a `constexpr` function, where [value] gives the declaration of a name
+    outside of functions, and whether [fn] has a part that was reported.
+    [has_reported_part ty] is whether something was reported about [ty] or the
+    members of what it holds. A deferred statement, which is in the body once
+    for each way out of its block, is reported once. *)
