@@ -2939,9 +2939,10 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
   in
   let is_own module_id application =
     Symbol.Module_id.equal (Modules.id module_) module_id
-    || Option.exists
-         (fun id -> Symbol.Application.Set.mem id applied_here)
-         application
+    ||
+    match application with
+    | Some id -> Symbol.Application.Set.mem id applied_here
+    | None -> false
   in
   let is_own_body id =
     is_own (Symbol.Body_id.module_id id) (Symbol.Body_id.application id)

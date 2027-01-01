@@ -23,7 +23,12 @@ module Entities = Map.Make (struct
   let compare = Stdlib.compare
 end)
 
-type header_module = { names : Modules.t; types : Interface.t }
+type header_module = {
+  headers : C_include.t;
+  names : Modules.t;
+  types : Interface.t;
+  without_body : Body_id.Set.t;
+}
 
 type imported = {
   headers : C_include.t;
@@ -112,6 +117,8 @@ type 'probes import = {
   valid : 'probes Clang.cursor String.Map.t;
       (** the functions of the second reading with no error in them *)
   mutable structs : Body_id.Set.t;  (** the ones this import has given *)
+  mutable without_body : Body_id.Set.t;
+      (** the structs that it names and gives no body *)
   mutable types : Interface.t;
       (** of what this import declares, and of the structs that it defines *)
   mutable conflicts : string list;  (** the last one first *)
@@ -472,18 +479,19 @@ and parameter import ty : Ty.t =
 
 (* The struct or union at [cursor], with its body added to what is known if this
    is the first time that this import meets it. One that cannot be used in full
-   has no body, unless another import gives it one. *)
+   has no body in this import, and is noted in [without_body]. *)
 and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
   let name = written_name definition in
   let header = naming_header import definition in
   let id = Body_id.of_c ?header (record_key import definition) ~name in
-  if not (Body_id.Set.mem id import.structs) then
-    complete cursor
-    |> Option.iter (fun members ->
-        import.structs <- Body_id.Set.add id import.structs;
-        record_header import id definition;
-        define import id (Clang.kind definition) members);
+  (if not (Body_id.Set.mem id import.structs) then
+     match complete cursor with
+     | Some members ->
+         import.structs <- Body_id.Set.add id import.structs;
+         record_header import id definition;
+         define import id (Clang.kind definition) members
+     | None -> import.without_body <- Body_id.Set.add id import.without_body);
   match Clang.kind definition with Union -> Union id | _ -> Struct id
 
 (* Adds the body of a struct. Its [id] is known before its members are read, as
@@ -1182,6 +1190,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       headers;
       valid;
       structs = Body_id.Set.empty;
+      without_body = Body_id.Set.empty;
       types = Interface.empty;
       conflicts = [];
       own_copies = Own_copies.create declarations;
@@ -1196,7 +1205,13 @@ let module_of shared configuration ~path headers ~included unit_ =
           ~unusable_macros:(unusable_macros import macros)
           entries
       in
-      Ok { names; types = import.types }
+      Ok
+        {
+          headers;
+          names;
+          types = import.types;
+          without_body = import.without_body;
+        }
   | conflicts -> Error conflicts
 
 (* The quotes in a header look in the directory of the path that it was found by.
