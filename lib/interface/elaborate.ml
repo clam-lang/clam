@@ -192,7 +192,6 @@ let inside t owner ~constant ~name ~tag ~declare =
 let known_bodies t = t.store.bodies
 let structs t = !(t.store.bodies.structs)
 let enums t = t.store.bodies.enums
-let layout_of t = t.store.bodies.layout_of
 let is_assignable t = t.store.bodies.is_assignable
 let has_zero t = t.store.bodies.has_zero
 let has_size_zero t = t.store.bodies.has_size_zero
@@ -426,6 +425,11 @@ let incomplete t (ty : Ty.t) =
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
   | Error ->
       None
+
+let layout_of t ty =
+  match incomplete t ty with
+  | Some _ -> None
+  | None -> Some (t.store.bodies.layout_of ty)
 
 (* Types *)
 

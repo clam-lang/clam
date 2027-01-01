@@ -1,0 +1,57 @@
+error: mismatched types
+    ┌─ main.clm:8:34
+  8 │      signal::wide_packet*? wide = packet;
+    │                                   ^^^^^^ expected `alignas(16) struct packet*?`, found `struct packet*?`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of its own alignment, which is less
+    = help: declare what it points to as a `wide_packet`
+error: mismatched types
+    ┌─ main.clm:9:40
+  9 │      signal::wide_signal* wide_signal = plain;
+    │                                         ^^^^^ expected `alignas(32) struct signal*`, found `struct signal*`
+    = note: what it points to has to be at a multiple of 32, and this can be at any multiple of its own alignment, which is less
+    = help: declare what it points to as a `wide_signal`
+error: mismatched types
+    ┌─ main.clm:10:40
+ 10 │      signal::wide_holder* wide_holder = holder; // a member of it is not read
+    │                                         ^^^^^^ expected `alignas(64) struct holder*`, found `struct holder*`
+    = note: what it points to has to be at a multiple of 64, and this can be at any multiple of its own alignment, which is less
+    = help: declare what it points to as a `wide_holder`
+error: mismatched types
+    ┌─ main.clm:18:37
+ 18 │      struct signal::packet* packet = packed;
+    │                                      ^^^^^^ expected `struct packet*`, found `alignas(1) struct packet*`
+    = note: what it points to has to be at a multiple of its own alignment, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:19:36
+ 19 │      struct signal::signal* plain = odd;
+    │                                     ^^^ expected `struct signal*`, found `alignas(2) struct signal*`
+    = note: what it points to has to be at a multiple of its own alignment, and this can be at any multiple of 2
+error: mismatched types
+    ┌─ main.clm:20:33
+ 20 │      union signal::sample* any = sample;
+    │                                  ^^^^^^ expected `union sample*`, found `alignas(1) union sample*`
+    = note: what it points to has to be at a multiple of its own alignment, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:25:33
+ 25 │      signal::wide_packet* wide = packed;
+    │                                  ^^^^^^ expected `alignas(16) struct packet*`, found `alignas(1) struct packet*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any address
+    = help: declare what it points to as a `wide_packet`
+error: mismatched types
+    ┌─ main.clm:26:40
+ 26 │      signal::wide_signal* wide_signal = odd;
+    │                                         ^^^ expected `alignas(32) struct signal*`, found `alignas(2) struct signal*`
+    = note: what it points to has to be at a multiple of 32, and this can be at any multiple of 2
+    = help: declare what it points to as a `wide_signal`
+error: the size of `struct signal` is not known
+    ┌─ main.clm:37:34
+ 37 │      signal::wide_signal* next = &wide[1];
+    │                                   ^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct signal*`
+error: mismatched types
+    ┌─ main.clm:41:34
+ 41 │      signal::wide_signal*? wide = plain;
+    │                                   ^^^^^ expected `alignas(32) struct signal*?`, found `struct signal*?`
+    = note: what it points to has to be at a multiple of 32, and this can be at any multiple of its own alignment, which is less
+    = help: declare what it points to as a `wide_signal`

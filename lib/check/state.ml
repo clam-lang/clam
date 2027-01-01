@@ -35,6 +35,12 @@ let report_at st = Diagnostics.report_at st.diagnostics
 let bodies st = Elaborate.known_bodies st.elaborate
 let structs st = Elaborate.structs st.elaborate
 let layout_of st = Elaborate.layout_of st.elaborate
+
+let layout_of_complete st ty =
+  match layout_of st ty with
+  | Some layout -> layout
+  | None -> Format.kasprintf failwith "`%a` has no layout" Ty.pp ty
+
 let is_assignable st = Elaborate.is_assignable st.elaborate
 let has_zero st = Elaborate.has_zero st.elaborate
 let has_size_zero st = Elaborate.has_size_zero st.elaborate

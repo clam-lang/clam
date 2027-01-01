@@ -149,9 +149,15 @@ val has_size_zero : t -> Ty.t -> bool
 (** [has_size_zero st ty] is whether a value of [ty] takes no room, as
     [Value_facts.has_size_zero] has it. *)
 
-val layout_of : t -> Ty.t -> Layout.t
-(** [layout_of st ty] is the size and the alignment of a [ty] whose members are
-    known, as {!Interface.Elaborate.layout_of} says. *)
+val layout_of : t -> Ty.t -> Layout.t option
+(** [layout_of st ty] is the size and the alignment of a [ty], or [None] if it
+    is not known what is in one, as {!Interface.Elaborate.layout_of} says. A
+    pointer can point to such a type. *)
+
+val layout_of_complete : t -> Ty.t -> Layout.t
+(** [layout_of_complete st ty] is {!layout_of} for the type of a value, an
+    element or a member, where {!without_size} has found no error. It raises
+    [Failure] if [ty] has no layout. *)
 
 val without_size : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** [without_size st ty] is the error for the use of a [ty] where a type must
