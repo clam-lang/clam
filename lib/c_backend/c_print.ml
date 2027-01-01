@@ -46,7 +46,7 @@ let pp_string ppf text =
    and C joins them: `u"hi"` is `u"" u"h" u"i"`. *)
 let pp_wide_units prefix ppf units =
   Format.fprintf ppf "%s\"\"" prefix;
-  List.iter (Format.fprintf ppf " %s\"\\x%x\"" prefix) units
+  Iarray.iter (Format.fprintf ppf " %s\"\\x%x\"" prefix) units
 
 let pp_commas pp ppf list =
   let pp_sep ppf () = Format.pp_print_string ppf ", " in

@@ -26,9 +26,11 @@ let of_member known packing member =
 
 let members known { body; packing; _ } =
   match body with
-  | Struct members | Union members -> List.map (of_member known packing) members
+  | Struct members | Union members ->
+      Iarray.to_list members |> List.map (of_member known packing)
   | Enum_union { payloads; _ } ->
-      List.map (fun ({ ty; _ } : slot) -> of_type known ty) payloads
+      Iarray.to_list payloads
+      |> List.map (fun ({ ty; _ } : slot) -> of_type known ty)
 
 let of_adt { body; _ } members =
   match body with
@@ -77,7 +79,7 @@ and for_dots_in { kind; _ } =
         Core_type.of_operand callee |> Core_type.signature
       in
       if is_variadic then
-        List.drop (List.length params) args
+        List.drop (Iarray.length params) args
         |> List.filter_map (fun arg ->
             match Core_type.of_operand arg with
             | Adt id -> Some id

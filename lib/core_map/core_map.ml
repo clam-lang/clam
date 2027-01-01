@@ -20,7 +20,7 @@ let rec ty mapper = function
 
 and signature mapper { params; result; is_variadic } =
   {
-    params = List.map (ty mapper) params;
+    params = Iarray.map (ty mapper) params;
     result = ty mapper result;
     is_variadic;
   }
@@ -69,7 +69,8 @@ let aggregate mapper part = function
   | Make_case { id; case; tag; payload } ->
       Make_case { id = mapper.body id; case; tag; payload = part payload }
   | Make_array { element; values } ->
-      Make_array { element = ty mapper element; values = List.map part values }
+      Make_array
+        { element = ty mapper element; values = Iarray.map part values }
 
 let rec static mapper : static -> static = function
   | Constant c -> Constant (constant mapper c)
@@ -167,10 +168,10 @@ let member_decl mapper = function
   | Padding { ty = held; width } -> Padding { ty = ty mapper held; width }
 
 let body mapper = function
-  | Struct members -> Struct (List.map (member_decl mapper) members)
-  | Union members -> Union (List.map (member_decl mapper) members)
+  | Struct members -> Struct (Iarray.map (member_decl mapper) members)
+  | Union members -> Union (Iarray.map (member_decl mapper) members)
   | Enum_union { tag; payloads } ->
-      Enum_union { tag; payloads = List.map (slot mapper) payloads }
+      Enum_union { tag; payloads = Iarray.map (slot mapper) payloads }
 
 let adt mapper { id; number; body = held; packing } =
   { id; number; body = body mapper held; packing }

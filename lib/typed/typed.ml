@@ -62,7 +62,7 @@ and expr_kind =
   | Floating of Floating.value  (** `2.5`, as for [Int] *)
   | Bool of bool
   | Null  (** `nullptr` *)
-  | Text of int list
+  | Text of int iarray
       (** a string literal, by its units: a slice of them, or a pointer to them
           with a zero after them, by the type of the whole *)
   | Function of Symbol.t  (** the name of a function: a pointer to it *)
@@ -105,7 +105,7 @@ and expr_kind =
   | Zeroes
       (** an array, a struct or a union whose parts are all zero, from a braced
           list with nothing in it *)
-  | Slice_literal of { values : expr list; elements : layout list }
+  | Slice_literal of { values : expr list; elements : layout iarray }
       (** a braced list where a slice is expected: a slice of an unnamed array
           of these elements. [values] are in the order of evaluation, as for
           [Members]. *)
@@ -330,7 +330,7 @@ and constant =
   | Function_address of { symbol : Symbol.t; ty : Ty.t }
       (** [ty] is that of the pointer, which a cast can have changed. *)
   | Address of address
-  | Text_value of { element : Integer.t; units : int list; ty : Ty.t }
+  | Text_value of { element : Integer.t; units : int iarray; ty : Ty.t }
       (** a pointer to the units, which have a zero after them. [ty] is as for
           [Function_address]. *)
   | Array_value of constant list
@@ -369,14 +369,14 @@ and step =
 (** What a slice points to.
 
     {v
-    int[] all = { 4, 5 };             Unnamed [4; 5]
+    int[] all = { 4, 5 };             Unnamed [|4; 5|]
     int[] some = xs[1..];             Starting_at &xs[1]
-    const char[] text = "hi";         Text_units [104; 105]
+    const char[] text = "hi";         Text_units [|104; 105|]
     v} *)
 and elements =
-  | Unnamed of constant list  (** an array of their own *)
+  | Unnamed of constant iarray  (** an array of their own *)
   | Starting_at of address  (** of the first *)
-  | Text_units of int list  (** those of a string literal *)
+  | Text_units of int iarray  (** those of a string literal *)
 
 type param = { symbol : Symbol.t option; slot : Ty.slot }
 (** [symbol] is [None] for a parameter with no name. *)

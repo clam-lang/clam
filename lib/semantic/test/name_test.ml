@@ -12,7 +12,7 @@ let pp_referent (analysis : Driver.analysis) ppf : Named.referent -> unit =
   | Module_type { name; _ } -> Format.fprintf ppf "module type %s" name
   | Member { body_id; index } ->
       let name =
-        (List.nth (Ty.all_members analysis.structs body_id) index).name
+        (Option.get (Ty.member_at analysis.structs body_id index)).name
       in
       Format.fprintf ppf "member %s, the %d of its body"
         (Option.value name ~default:"with no name")

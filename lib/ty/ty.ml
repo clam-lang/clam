@@ -34,12 +34,12 @@ type member = {
   is_unaligned : bool;
 }
 
-type members = { members : member list; packing : int option }
+type members = { members : member iarray; packing : int option }
 
 type body =
   | Members of members
   | Alternatives of members
-  | Cases of { tag : Integer.t; cases : member list }
+  | Cases of { tag : Integer.t; cases : member iarray }
 
 type structs = body Body_id.Map.t
 type enumerator = { name : string; value : Z.t }
@@ -421,17 +421,22 @@ let substitute_body substitution body =
   let member (member : member) =
     { member with slot = substitute substitution member.slot }
   in
-  with_members (List.map member (members_of body)) body
+  with_members (Iarray.map member (members_of body)) body
 
 let all_members structs id =
   match Body_id.Map.find_opt id structs with
   | Some body -> members_of body
   | None -> failwith "the members of a struct whose body is not known"
 
+let member_at structs id index =
+  let members = all_members structs id in
+  if index < Iarray.length members then Some (Iarray.get members index)
+  else None
+
 let is_padding { name; bits; _ } = Option.is_none name && Option.is_some bits
 
 let members structs id =
-  all_members structs id
+  all_members structs id |> Iarray.to_list
   |> List.mapi (fun index member -> (index, member))
   |> List.filter (fun (_, member) -> not (is_padding member))
 
@@ -450,11 +455,14 @@ let held_by_value structs ty =
   let rec add held = function
     | (Struct id | Union id | Enum_union id) when Body_id.Set.mem id held ->
         held
-    | Struct id | Union id | Enum_union id ->
-        Body_id.Map.find_opt id structs
-        |> Option.fold ~none:[] ~some:members_of
-        |> List.fold ~init:(Body_id.Set.add id held) (fun held member ->
-            add held member.slot.ty)
+    | Struct id | Union id | Enum_union id -> (
+        let held = Body_id.Set.add id held in
+        match Body_id.Map.find_opt id structs with
+        | Some body ->
+            Iarray.fold_left
+              (fun held member -> add held member.slot.ty)
+              held (members_of body)
+        | None -> held)
     | Optional ty | Array { element = ty; _ } -> add held ty
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
     | Function _ | Enum _ | Abstract _ | Error ->
@@ -482,7 +490,7 @@ let has_size_zero structs ty =
   in
   let body_has_none id =
     match Body_id.Map.find_opt id structs with
-    | Some body -> members_of body |> List.for_all member_has_none
+    | Some body -> members_of body |> Iarray.for_all member_has_none
     | None -> false
   in
   is_only_structs ty

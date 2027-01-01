@@ -24,7 +24,8 @@ let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
       Core.Aggregate (Make_union { id; member = member inside; value })
   | Array_of (element, parts) ->
       let+ values = all (List.map (laid_out_part st values) parts) in
-      Core.Aggregate (Make_array { element = ty element; values })
+      Core.Aggregate
+        (Make_array { element = ty element; values = Iarray.of_list values })
 
 and laid_out_part st values part =
   let* value = laid_out st values part in
@@ -137,7 +138,6 @@ let negate st (t : Ty.t) value ~at : Core.rvalue =
   | _ -> arith st t Sub (Constant (Constant.integer t Z.zero)) value ~at
 
 let text (t : Ty.t) units : Core.rvalue =
-  let units = Iarray.of_list units in
   match t with
   | Pointer { pointee = Integer element; _ } ->
       constant_value (Text { element; units })

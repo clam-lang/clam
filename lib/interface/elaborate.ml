@@ -1153,7 +1153,8 @@ let elaborate_body t body =
   let members = List.concat_map (members body.within body.kind) body.members in
   report_repeated t body.members;
   check_tags t body.kind members;
-  define t body (List.map (fun { member; _ } -> member) members);
+  define t body
+    (Iarray.of_list (List.map (fun { member; _ } -> member) members));
   note_member_declarations t body.id members;
   { id = body.id; declared = members; origin = Written_body }
 
@@ -1198,14 +1199,14 @@ let define_instance t id { of_; substitution; used_at; sizes } =
         check_instantiated t substitution ~used_at slot.ty
       in
       (match sizes with
-      | This_file -> List.iter check (Ty.members_of body)
+      | This_file -> Iarray.iter check (Ty.members_of body)
       | Another_file -> ());
       let body = Ty.substitute_body substitution body in
       set_body t id body;
       let declared member = { member; span = used_at; name_span = None } in
       {
         id;
-        declared = List.map declared (Ty.members_of body);
+        declared = Iarray.to_list (Ty.members_of body) |> List.map declared;
         origin = Instance_of { from = of_; sizes };
       }
 
@@ -1354,7 +1355,8 @@ let finish t =
   |> List.map (fun ({ id; declared; _ } as defined) ->
       let members = List.map (without_itself t id) declared in
       let body =
-        Body_id.Map.find id t.store.structs |> Ty.with_members members
+        Body_id.Map.find id t.store.structs
+        |> Ty.with_members (Iarray.of_list members)
       in
       set_body t id body;
       let with_member member declared = { declared with member } in

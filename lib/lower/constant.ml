@@ -79,10 +79,9 @@ let rec static st (into : Core.ty) : Typed.constant -> Core.static = function
       Constant (pointer_to_function st symbol) |> converted (ty t)
   | Address a -> address st a
   | Text_value { element; units; ty = t } ->
-      Constant (Text { element; units = Iarray.of_list units })
-      |> converted (ty t)
+      Constant (Text { element; units }) |> converted (ty t)
   | Array_value values ->
-      constant_array st (Core_type.array_element into) values
+      constant_array st (Core_type.array_element into) (Iarray.of_list values)
   | Zero_value -> Constant (Zero into)
   | Slice_value { element; elements; length } ->
       let element = slot element in
@@ -116,7 +115,7 @@ let rec static st (into : Core.ty) : Typed.constant -> Core.static = function
 
 and constant_array st element values : Core.static =
   Aggregate
-    (Make_array { element; values = List.map (static st element) values })
+    (Make_array { element; values = Iarray.map (static st element) values })
 
 (* The pointer to the first element of a slice:
 
@@ -127,13 +126,13 @@ and constant_array st element values : Core.static =
      "hi"         the text, which lasts as long as the program
    v} *)
 and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
-  | Unnamed [] ->
+  | Unnamed values when Iarray.length values = 0 ->
       Cast (Core_type.pointer_to element, Constant (Align_of element.ty))
   | Unnamed values ->
       let value =
         constant_array st (Core_type.drop_outer_restrict element.ty) values
       in
-      let length = List.length values in
+      let length = Iarray.length values in
       let held = { element with ty = Array { element = element.ty; length } } in
       let array = address_of_variable (new_array st held value) held in
       part_of array (Element (index 0))
@@ -141,7 +140,7 @@ and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
   | Text_units units -> (
       match element.ty with
       | Integer character ->
-          Constant (Text { element = character; units = Iarray.of_list units })
+          Constant (Text { element = character; units })
           |> converted (Core_type.pointer_to element)
       | _ -> failwith "text of what is not a character")
 

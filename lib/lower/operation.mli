@@ -30,7 +30,7 @@ val use : Core.operand -> Core.rvalue
 val constant_value : Core.constant -> Core.rvalue
 (** [constant_value constant] is the value of [constant]. *)
 
-val text : Ty.t -> int list -> Core.rvalue
+val text : Ty.t -> int iarray -> Core.rvalue
 (** [text t units] is a string literal of type [t] with these code units: a
     pointer to them if [t] is a pointer, as for [c"..."], and otherwise a slice
     of them. It raises for any other type. *)

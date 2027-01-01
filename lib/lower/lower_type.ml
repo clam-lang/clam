@@ -21,7 +21,11 @@ and slot ({ ty = t; access } : Ty.slot) : Core.slot = { ty = ty t; access }
 
 and signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
     =
-  { params = List.map ty params; result = ty result; is_variadic }
+  {
+    params = Iarray.of_list (List.map ty params);
+    result = ty result;
+    is_variadic;
+  }
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty | Enum { underlying = ty; _ } -> ty

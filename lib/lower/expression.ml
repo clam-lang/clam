@@ -420,15 +420,17 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
    is an aligned address that is not null. *)
 and slice_literal st values elements ~element:held =
   let element = slot held in
-  let length : Core.operand = Constant (Constant.size (List.length elements)) in
-  match elements with
+  let length : Core.operand =
+    Constant (Constant.size (Iarray.length elements))
+  in
+  match Iarray.to_list elements with
   | [] ->
       let+ pointer =
         Build.operand st.supply
           (Cast (Core_type.pointer_to element, Constant (Align_of element.ty)))
       in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
-  | _ :: _ ->
+  | _ :: _ as elements ->
       let* array =
         make_members st values
           (Array_of (Ty.drop_outer_restrict held.ty, elements))

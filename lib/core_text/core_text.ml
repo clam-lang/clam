@@ -134,7 +134,7 @@ and pp_ty naming ppf ty = pp_slot naming ppf (Core_type.unqualified ty)
 and pp_params naming ppf { params; is_variadic; result = _ } =
   Format.fprintf ppf "(%a%s)"
     (pp_commas (pp_ty naming))
-    params
+    (Iarray.to_list params)
     (if is_variadic then ", ..." else "")
 
 (* Names *)
@@ -341,9 +341,10 @@ let pp_aggregate pp_part naming ppf = function
   | Make_case { id; case; payload; _ } ->
       Format.fprintf ppf "(%a){%a = %a}" (pp_adt naming) id pp_member case
         pp_part payload
-  | Make_array { element; values } ->
-      let ty = Array { element; length = List.length values } in
-      Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_commas pp_part) values
+  | Make_array { values; _ } as array ->
+      let ty = Core_type.of_aggregate array in
+      Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_commas pp_part)
+        (Iarray.to_list values)
 
 let rec pp_static naming ppf : static -> unit = function
   | Constant constant -> pp_constant naming ppf constant
@@ -556,7 +557,7 @@ let pp_member_decl naming ppf = function
       Format.fprintf ppf "%a _ : %d" (pp_ty naming) ty width
 
 let pp_adt_definition naming ppf { id; body; number = _; packing = _ } =
-  let pp_members pp ppf = List.iter (Format.fprintf ppf "%a; " pp) in
+  let pp_members pp ppf = Iarray.iter (Format.fprintf ppf "%a; " pp) in
   match body with
   | Struct members ->
       Format.fprintf ppf "type %a = struct { %a};" (pp_adt naming) id

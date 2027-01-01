@@ -86,10 +86,11 @@ let of_type structs =
         layout
   and of_body : Ty.body -> t = function
     | Members { members; packing } ->
-        List.map (member packing) members |> in_order
+        Iarray.map (member packing) members |> Iarray.to_list |> in_order
     | Alternatives { members; packing } ->
-        List.map (member packing) members |> in_one_place
-    | Cases { tag; cases } -> List.map (member None) cases |> enum_union ~tag
+        Iarray.map (member packing) members |> Iarray.to_list |> in_one_place
+    | Cases { tag; cases } ->
+        Iarray.map (member None) cases |> Iarray.to_list |> enum_union ~tag
   and member packing ({ slot; bits; _ } : Ty.member) =
     let ty =
       Option.fold ~none:slot.ty ~some:(fun (b : Ty.bits) -> b.laid_out_as) bits

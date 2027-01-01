@@ -126,7 +126,7 @@ let text (ty : Ty.t) units =
       Text_value { element; units; ty }
   | Slice slice ->
       let element = Ty.element slice in
-      let length = List.length units in
+      let length = Iarray.length units in
       Slice_value { element; elements = Text_units units; length }
   | _ -> failwith "a string literal of another type"
 
@@ -340,8 +340,8 @@ let rec eval_with ~call (e : expr) =
         (Slice_value
            {
              element = slice_element e.ty;
-             elements = Unnamed (List.map (laid_out values) elements);
-             length = List.length elements;
+             elements = Unnamed (Iarray.map (laid_out values) elements);
+             length = Iarray.length elements;
            })
   | Part { base; low; high; _ } ->
       part ~call base low high ~element:(slice_element e.ty)

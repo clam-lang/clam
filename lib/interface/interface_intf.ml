@@ -38,7 +38,7 @@ module Types = struct
         (** `B` in [type E = enum { A, B };], with the value 1 *)
     | Enum_constant of { enum : Ty.enum; value : Z.t }
         (** `FIRST` after `constexpr E FIRST = A;`, with the value 0 *)
-    | C_string of { element : Integer.t; units : int list }
+    | C_string of { element : Integer.t; units : int iarray }
         (** `#define NAME "ab"`: a string as [c"..."], with no zero at the end
             of [units] *)
     | Null  (** a null pointer, as `NULL` *)

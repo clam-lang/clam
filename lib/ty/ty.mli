@@ -182,7 +182,7 @@ type member = {
 *)
 
 type members = {
-  members : member list;
+  members : member iarray;
   packing : int option;
       (** the most bytes that a member is aligned to, as C's `#pragma pack` has
           it. Only a type from a C header has one. *)
@@ -191,7 +191,7 @@ type members = {
 type body =
   | Members of members  (** of a struct *)
   | Alternatives of members  (** of a union *)
-  | Cases of { tag : Integer.t; cases : member list }
+  | Cases of { tag : Integer.t; cases : member iarray }
       (** of an enum union. The type of one with no payload is [Void]. *)
 
 type structs = body Body_id.Map.t
@@ -204,18 +204,23 @@ type enums = enumerator list Body_id.Map.t
 (** The enumerators of each enum, in the order they are written. For
     [enum { A, B = 5, C }] they are `A` with 0, `B` with 5 and `C` with 6. *)
 
-val members_of : body -> member list
+val members_of : body -> member iarray
 (** [members_of body] is the members of a struct or a union, or the cases of an
     enum union. Padding is among them. *)
 
-val with_members : member list -> body -> body
+val with_members : member iarray -> body -> body
 (** [with_members members body] is [body] with [members] in the place of
     [members_of body]. The packing or the tag stays. *)
 
-val all_members : structs -> Body_id.t -> member list
+val all_members : structs -> Body_id.t -> member iarray
 (** [all_members structs id] is the members or the cases of [id], with the
     padding. It raises if [structs] does not have [id], as for a C struct that
     is only declared (`struct opaque;`). *)
+
+val member_at : structs -> Body_id.t -> int -> member option
+(** [member_at structs id index] is the member at [index] in
+    [all_members structs id], or [None] if there are fewer members. It raises
+    where [all_members] does. *)
 
 val members : structs -> Body_id.t -> (int * member) list
 (** [members structs id] is those of [all_members structs id] that are not

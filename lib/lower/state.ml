@@ -78,7 +78,8 @@ let global_of symbol (value : Interface.value) : Core.global =
       C_symbol (Symbol.name symbol)
   | C_header { name; params; _ }, _ -> (
       match value.kind with
-      | Function _ -> Header_function { name; param_types_in_c = params }
+      | Function _ ->
+          Header_function { name; param_types_in_c = Iarray.of_list params }
       | Variable held | Expression { slot = held; gives = Place } ->
           Header_variable { name; slot = slot held }
       | Expression { gives = Value; _ } -> Header_macro name
@@ -126,10 +127,9 @@ let new_array { shared; supply } slot value : Core.global =
 let members st = Ty.members st.shared.structs
 
 let adt_member_slot st id ({ index; _ } : Typed.member) =
-  let member : Ty.member =
-    List.nth (Ty.all_members st.shared.structs id) index
-  in
-  slot member.slot
+  match Ty.member_at st.shared.structs id index with
+  | Some member -> slot member.slot
+  | None -> failwith "a member that its struct does not have"
 
 let member_slot st (outer : Core.ty) m =
   match outer with
