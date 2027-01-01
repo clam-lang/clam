@@ -134,11 +134,11 @@ let completeness_of = function
   | Declares -> Needs_definition
   | Defines | Declares_extern -> Complete
 
-let add_new name { role; kind; _ } st =
+let new_symbol name st =
+  Symbol.make ~owner:st.owner st.module_.id ~index:st.module_.next_index name
+
+let add_new name symbol { role; kind; _ } st =
   let module_ = st.module_ in
-  let symbol =
-    Symbol.make ~owner:st.owner module_.id ~index:module_.next_index name
-  in
   { st with module_ = { module_ with next_index = module_.next_index + 1 } }
   |> add_entity name
        (Known
@@ -210,34 +210,53 @@ let clashes earlier declared =
       | Declares, (Declares | Defines) | Defines, Declares -> false
       | Declares_extern, Declares_extern -> false)
 
-let record name declared st =
-  { st with declared = Names.add name declared st.declared }
+(* Also notes that the name of [declared] declares [symbol], for an editor. *)
+let record name declared symbol st =
+  {
+    st with
+    declared = Names.add name declared st.declared;
+    declared_names = { span = declared.span; symbol } :: st.declared_names;
+  }
+
+(* Only notes that the name of [declared] declares [symbol]. *)
+let note_declared_name ({ span; _ } : declared) symbol st =
+  { st with declared_names = { span; symbol } :: st.declared_names }
 
 (* A definition stays the one on record, so that a second one clashes with it. *)
-let declare_again name ~earlier declared entity st =
+let declare_again name ~earlier declared (entity : entity) st =
   match (earlier.role, declared.role) with
-  | Defines, _ -> st
+  | Defines, _ -> note_declared_name declared entity.symbol st
   | (Declares | Declares_extern), Defines ->
-      st |> complete name entity |> record name declared
+      st |> complete name entity |> record name declared entity.symbol
   | (Declares | Declares_extern), (Declares | Declares_extern) ->
-      record name declared st
+      record name declared entity.symbol st
 
 (* Takes a declaration of [name], which is one of four:
 
      it clashes with one above        reported, and that one counts
      the interface has it             [implement]
      it is declared above, and fits   [declare_again]
-     it is new                        [add_new], which gives it a symbol *)
+     it is new                        [add_new], which gives it a symbol
+
+   Each notes that the name declares the symbol that it has then, for an
+   editor. One that clashes declares that of the one above. *)
 let declare name declared st =
   match (Names.find_opt name st.declared, find name st.module_) with
-  | Some earlier, _ when clashes earlier declared ->
-      report (declared_twice name declared.span ~earlier:earlier.span) st
+  | Some earlier, found when clashes earlier declared -> (
+      let st =
+        report (declared_twice name declared.span ~earlier:earlier.span) st
+      in
+      match found with
+      | Some (Known entity) -> note_declared_name declared entity.symbol st
+      | Some (Unknown | Not_implemented _) | None -> st)
   | _, Some (Unknown | Not_implemented _) -> st
   | None, Some (Known entity) ->
-      st |> implement name declared entity |> record name declared
+      st |> implement name declared entity |> record name declared entity.symbol
   | Some earlier, Some (Known entity) ->
       declare_again name ~earlier declared entity st
-  | _, None -> st |> add_new name declared |> record name declared
+  | _, None ->
+      let symbol = new_symbol name st in
+      st |> add_new name symbol declared |> record name declared symbol
 
 (* A name as it is declared. [None] when it is missing or malformed, which the
    parser or the lexer has reported. *)
@@ -247,18 +266,9 @@ let declared_name (token : Token.t option) =
   | Some token ->
       Token.name token |> Option.map (fun name -> (name, token.span))
 
-(* The name [span] declares the symbol that [name] has once it is declared, if
-   it has one. *)
-let note_declared_name name span st =
-  match find name st.module_ with
-  | Some (Known { symbol; _ }) ->
-      { st with declared_names = { span; symbol } :: st.declared_names }
-  | Some (Unknown | Not_implemented _) | None -> st
-
 let declare_token token ~kind ~role st =
   match declared_name token with
-  | Some (name, span) ->
-      declare name { role; kind; span } st |> note_declared_name name span
+  | Some (name, span) -> declare name { role; kind; span } st
   | None -> st
 
 (* As in C, the enumerators of a type are declared where the type is written. *)
