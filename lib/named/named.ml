@@ -31,10 +31,12 @@ let same a b =
 type site = Declares_here | Uses_here
 type name = { span : Source.Span.t; referent : referent; site : site }
 
-type t = {
-  by_start : name array;
-  member_declarations : Source.Span.t Member_map.t;
+type declarations = {
+  symbols : Source.Span.t Symbol.Map.t;
+  members : Source.Span.t Member_map.t;
 }
+
+type t = { by_start : name array; declarations : declarations }
 
 let starts_before a b = Source.Offset.compare a.span.start b.span.start
 
@@ -59,9 +61,19 @@ let sort_without_repeats names =
 let add_declaration declarations { span; referent; site } =
   match (site, referent) with
   | Uses_here, _ -> declarations
-  | Declares_here, Member member -> Member_map.add member span declarations
-  | Declares_here, (Symbol _ | Module _ | Functor _ | Module_type _) ->
-      invalid_arg "Named.of_names: only members are recorded where declared"
+  | Declares_here, Symbol symbol ->
+      {
+        declarations with
+        symbols = Symbol.Map.add symbol span declarations.symbols;
+      }
+  | Declares_here, Member member ->
+      {
+        declarations with
+        members = Member_map.add member span declarations.members;
+      }
+  | Declares_here, (Module _ | Functor _ | Module_type _) ->
+      invalid_arg
+        "Named.of_names: only symbols and members are recorded where declared"
 
 let of_names names =
   let all = Array.of_list names in
@@ -71,8 +83,10 @@ let of_names names =
   in
   {
     by_start;
-    member_declarations =
-      Array.fold_left add_declaration Member_map.empty by_start;
+    declarations =
+      Array.fold_left add_declaration
+        { symbols = Symbol.Map.empty; members = Member_map.empty }
+        by_start;
   }
 
 (* The last name that starts at [offset] or before, by a binary search. *)
@@ -94,5 +108,7 @@ let at t offset =
   | Some name when Source.Offset.compare offset name.span.stop < 0 -> Some name
   | Some _ | None -> None
 
-let member_declaration t member =
-  Member_map.find_opt member t.member_declarations
+let declaration { declarations = { symbols; members }; _ } = function
+  | Symbol symbol -> Symbol.Map.find_opt symbol symbols
+  | Member member -> Member_map.find_opt member members
+  | Module _ | Functor _ | Module_type _ -> None

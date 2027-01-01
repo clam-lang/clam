@@ -409,6 +409,10 @@ type t = {
           code for it where a functor is applied. *)
   structs : Ty.structs;
       (** every struct, union and enum union a type here can name *)
+  locals : Ty.slot Symbol.Map.t;
+      (** the type of each parameter and variable of [functions] and of the
+          functions of [functors], and of each name that a `case` binds, for an
+          editor. It is the map that the check keeps as it goes. *)
   names : Named.name list;
       (** what each name of a member or a case in a function stands for, and
           where the members of the bodies in functions are declared, for an

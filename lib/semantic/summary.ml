@@ -68,7 +68,7 @@ let type_ types symbol name (slot : Ty.slot) =
 
 (* [None] for a local type or enumerator, whose meaning [Check] does not
    give. *)
-let symbol index (analysis : Driver.analysis) symbol =
+let symbol (analysis : Driver.analysis) symbol =
   let name = Token.spell_name (Symbol.name symbol) in
   let { Interface.values; types; _ } = analysis.types in
   match
@@ -77,8 +77,9 @@ let symbol index (analysis : Driver.analysis) symbol =
   | Some v, _ -> Some (value name v)
   | None, Some slot -> Some (type_ analysis.types symbol name slot)
   | None, None ->
-      Check_index.local_type index symbol
-      |> Option.map (fun ty -> Format.asprintf "%a %s" Ty.pp ty name)
+      Symbol.Map.find_opt symbol analysis.locals
+      |> Option.map (fun (slot : Ty.slot) ->
+          Format.asprintf "%a %s" Ty.pp (Ty.drop_outer_restrict slot.ty) name)
 
 (* A module is shown by its own name, so an alias shows what it stands for. One that
    a module type declares has none, as each module of that type has its own:
@@ -101,7 +102,7 @@ let member_named (analysis : Driver.analysis)
   else None
 
 let of_referent workspace analysis : Named.referent -> string option = function
-  | Symbol s -> symbol (Workspace.index workspace analysis) analysis s
+  | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->
       Module_types.written_as

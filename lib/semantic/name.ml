@@ -112,14 +112,14 @@ let found_once (analysis : Driver.analysis) =
            Source.Offset.Map.empty;
   }
 
-(* The symbol that the token declares, if it is the name in a declaration. *)
-let declared analysis once (token : Token.t) =
-  match Resolve.definition token analysis.Driver.uses with
-  | Some symbol -> Some symbol
-  | None -> Source.Offset.Map.find_opt token.span.start once.declared_at_top
+(* The symbol that the token declares, if it is the name in a declaration
+   outside of functions. *)
+let declared once (token : Token.t) =
+  Source.Offset.Map.find_opt token.span.start once.declared_at_top
 
 (* What the phases noted that the token stands for: so far, the member of `x`
-   in `copy.x`, `.x = 1` and `struct { int x; }`. *)
+   in `copy.x`, `.x = 1` and `struct { int x; }`, and the variable of `copy` in
+   `auto copy = *p;` and `copy.x`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
@@ -278,8 +278,7 @@ let referent analysis once (at : Cst.Node.token) =
   let ways =
     [
       (fun () ->
-        declared analysis once at.token
-        |> Option.map (fun symbol -> Named.Symbol symbol));
+        declared once at.token |> Option.map (fun symbol -> Named.Symbol symbol));
       (fun () -> noted analysis at.token);
       (fun () -> Ast.path at.owner |> Option.and_then (in_path analysis at));
       (fun () -> in_module_type analysis at);

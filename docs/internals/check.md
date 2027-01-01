@@ -1372,6 +1372,8 @@ Only the check knows which `real` the `real` of `v.real` above is, as it needs t
 
 This is done in every compile, though only an editor and `clam-scip` read it ([semantic.md](semantic.md), "A member is what the check found from the type"). So it is only a cons for each name. The driver makes a table of a file from the list only when an editor asks for it (`Driver.file.named`).
 
+The check also gives the type of each parameter, variable and name that a `case` binds (`Typed.t.locals`), for a summary in an editor. That is the map that it keeps anyway as it checks (`State.locals`), so it costs nothing more.
+
 ## Check: numbers and conversions
 
 ### Arithmetic is C's, and is written out

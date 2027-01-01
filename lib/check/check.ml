@@ -606,7 +606,7 @@ let check_with ~definitions target module_ ~resolved ~interface ~calls file =
   in
   let variables, functions = definitions ctx st bodies in
   let functors = functors ctx st module_ decls in
-  let { structs; diagnostics; names } = finish st in
+  let { structs; diagnostics; locals; names } = finish st in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
@@ -615,6 +615,7 @@ let check_with ~definitions target module_ ~resolved ~interface ~calls file =
       variables;
       functors;
       structs;
+      locals;
       names;
     }
   in

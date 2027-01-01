@@ -38,13 +38,11 @@ let implementation workspace (interface : Driver.file) =
       ( analysis,
         Check_index.beside_interface (Workspace.index workspace analysis) ))
 
-(* A name that is declared in a function: a variable or a parameter. *)
-let in_function workspace (analysis : Driver.analysis) symbol =
-  let checked = Workspace.index workspace analysis in
-  Check_index.declared_in_function checked symbol
-  |> Option.and_then (Check_index.token_starting_at checked analysis.root)
-  |> Option.map (fun (name : Cst.Node.token) ->
-      in_source analysis.root name.token.span)
+(* A name that is declared in a function: a variable, a parameter, a type or an
+   enumerator. *)
+let in_function (analysis : Driver.analysis) symbol =
+  Named.declaration (Lazy.force analysis.root.named) (Symbol symbol)
+  |> Option.map (in_source analysis.root)
 
 let first = function [] -> None | found :: _ -> Some found
 let last found = first (List.rev found)
@@ -179,7 +177,7 @@ let symbol_step workspace search symbol =
 
 (* The last step that has a place is the definition. *)
 let rec of_symbol goal workspace ({ analysis; _ } as search) symbol =
-  match in_function workspace analysis symbol with
+  match in_function analysis symbol with
   | Some target -> Some target
   | None -> (
       match Symbol.Map.find_opt symbol analysis.header_places with
@@ -330,8 +328,8 @@ let of_member workspace (analysis : Driver.analysis)
   in
   let checked = Workspace.index workspace analysis in
   let in_file (file : Driver.file) =
-    Named.member_declaration (Lazy.force file.named)
-      { body_id = written; index }
+    Named.declaration (Lazy.force file.named)
+      (Member { body_id = written; index })
     |> Option.map (in_source file)
   in
   match (Ty.Body_id.file written, Ty.Body_id.instance written) with
