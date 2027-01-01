@@ -14,9 +14,10 @@ module.exports = grammar(clam, {
   rules: {
     // `%4` is a local that the compiler made. A name that several things have is
     // followed by a number: `x%1`, `f#0`, `Pair@46`. No space is before it. For a type
-    // in a functor the arguments follow, as `Cell@30<ints,<stdio.h>>`.
+    // in a functor the arguments follow, as `Cell@30<ints,<stdio.h>>`. A struct of a C
+    // header has in parentheses where it is: `struct@(tag shape.0)`, `Size@(item.h:120)`.
     identifier: (_) =>
-      /[A-Za-z_][A-Za-z0-9_]*([%#][0-9]+|@[0-9]+(<([^<>(){}*; ]|<[^<>]*>)*>)?)?|%[0-9]+/,
+      /[A-Za-z_][A-Za-z0-9_]*([%#][0-9]+|@[0-9]+(<([^<>(){}*; ]|<[^<>]*>)*>)?|@\([^()\n]*\))?|%[0-9]+/,
 
     _declaration: ($, original) => choice(original, $.import_decl),
 
