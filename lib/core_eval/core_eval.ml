@@ -21,7 +21,7 @@ and pointer = { target : target; path : step list; pointee : Core.ty }
 
 and target =
   | Local of block
-  | Text of { element : Integer.t; units : int list }
+  | Text of { element : Integer.t; units : int iarray }
   | Nowhere
 
 and step =
@@ -224,7 +224,9 @@ let value_at run target path =
   | Local block, _ -> value_in (live_cell run block).value path
   | Text { element; units }, [ Element { index; length } ] ->
       in_bounds index ~length;
-      let unit = List.nth_opt units index |> Option.value ~default:0 in
+      let unit =
+        if index < Iarray.length units then Iarray.get units index else 0
+      in
       Integer { ty = element; value = Z.of_int unit }
   | Text _, _ -> failwith "a path into a string literal that is not an index"
   | Nowhere, _ -> undefined Out_of_bounds
@@ -297,7 +299,7 @@ and of_constant : Core.constant -> value = function
   | Null _ -> Null
   | Function { global; _ } -> Function global
   | Text { element; units } ->
-      let length = List.length units + 1 in
+      let length = Iarray.length units + 1 in
       Pointer
         {
           target = Text { element; units };

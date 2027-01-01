@@ -239,10 +239,10 @@ type constant =
   | Null of ty  (** `nullptr`, of this pointer type *)
   | Function of { global : global; signature : signature }
       (** a pointer to it: `&f`. As what a [Call] calls, it is only `f`. *)
-  | Text of { element : Integer.t; units : int list }
+  | Text of { element : Integer.t; units : int iarray }
       (** `c"hi"`: a pointer to the first of these units, which last as long as
           the program and have a zero after them. [units] does not have the
-          zero. *)
+          zero. It is an array, so that the evaluator reads a unit at once. *)
   | Zero of ty
       (** an array, a struct, a union or [Void] with only zeros in it, as
           [(Point){}] *)

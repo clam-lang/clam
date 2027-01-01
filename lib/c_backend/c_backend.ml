@@ -258,6 +258,7 @@ let failure_text = function
   | No_case -> "the `switch` has no case for the value of its enum"
 
 let text element units =
+  let units = Iarray.to_list units in
   let text : C_ast.text =
     match Integer.width element with
     | 8 -> Bytes (units |> List.map Char.chr |> List.to_seq |> String.of_seq)
