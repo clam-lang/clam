@@ -15,7 +15,7 @@ Node names follow the reference parser's kinds in `lib/cst/green.ml`, in snake_c
 
 ## Regenerate and test
 
-The tree-sitter CLI (0.25 or later, for reserved words) and a C compiler are needed. Without them installed, prefix each command with `nix shell nixpkgs#tree-sitter -c`.
+The tree-sitter CLI (0.25 or later, for reserved words) and a C compiler are needed. The shell of `nix develop` has both.
 
 ```
 cd editors/tree-sitter-clam
