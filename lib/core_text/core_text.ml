@@ -85,12 +85,12 @@ type bracket = Fixed of int | Unknown_length
 
    A slice with qualifiers of its own is an element, as they come after its
    brackets. *)
-let rec bracketed ({ ty; access } as slot : slot) =
+let rec bracketed ({ ty; access; alignment } as slot : slot) =
   match ty with
   | Array { element; length } ->
-      let brackets, element = bracketed { ty = element; access } in
+      let brackets, element = bracketed { slot with ty = element } in
       (Fixed length :: brackets, element)
-  | Slice _ when access = Qualifier.full_access ->
+  | Slice _ when access = Qualifier.full_access && alignment = Own ->
       let brackets, element = bracketed (Core_type.slice_element ty) in
       (Unknown_length :: brackets, element)
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
@@ -104,7 +104,7 @@ let pp_bracket ppf = function
 let rec pp_slot naming ppf slot =
   let brackets, element = bracketed slot in
   let qualifiers = Core_type.qualifiers element in
-  (match (Qualifier.qualifiers_text qualifiers, element.ty) with
+  (match (Qualifier.place_text element.alignment qualifiers, element.ty) with
   | None, ty -> pp_element naming ppf ty
   | Some text, ((Pointer _ | Function_pointer _ | Slice _) as ty) ->
       Format.fprintf ppf "%a %s" (pp_element naming) ty text
@@ -346,7 +346,7 @@ let pp_aggregate pp_part naming ppf = function
 
 let rec pp_static naming ppf : static -> unit = function
   | Constant constant -> pp_constant naming ppf constant
-  | Address_of { root; projections } ->
+  | Address_of { root; projections; slot = _ } ->
       let { pp; _ } =
         match root with
         | Variable { global; _ } ->
@@ -368,7 +368,8 @@ let pp_rvalue naming ppf =
   in
   function
   | Use operand -> pp_operand ppf operand
-  | Address_of place -> Format.fprintf ppf "&%a" (pp_place naming) place
+  | Address_of { place; slot = _ } ->
+      Format.fprintf ppf "&%a" (pp_place naming) place
   | Aggregate aggregate -> pp_aggregate pp_operand naming ppf aggregate
   | Check_bound { kind; value; limit; _ } ->
       Format.fprintf ppf "%s(%a)" (position_text kind) (pp_operands naming)

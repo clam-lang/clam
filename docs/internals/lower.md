@@ -776,9 +776,31 @@ Core keeps the `const`, `volatile` and `restrict` of the program, where `Ty` has
 - A pointer or a slice has the access to what it points to. A pointer has its `restrict` too.
 - A `Core.slot` is what a variable, a member or a payload holds: a type, and the access to the place itself.
 - A member of a `const` struct is `const`, whatever its own slot says. `Core_type.of_place` adds the access to what a place is in.
+- Beside each access is the alignment, if a typedef of a C header gave another one than the type has.
 - To read a pointer that is `restrict` gives one that is not, as in C (`Core_type.drop_outer_restrict`).
 
 `Core_check` compares qualifiers like the rest of a type. It rejects an assignment to anything with a `const` in it. The one exception is a whole local, which gets its first value from one. It also rejects a plain read or assignment of what is `volatile`.
+
+### An address says how its place is aligned
+
+```c
+// own.h
+struct desc { unsigned long addr; unsigned int len; };
+typedef struct desc desc_t __attribute__((aligned(16)));
+```
+
+```c
+// main.clm
+module own = #include "own.h";
+
+own::desc_t* second(own::desc_t[2]* both) {
+    return &(*both)[1];        // at a multiple of 16, as an element has 16 bytes
+}
+```
+
+To see that, one has to know the size of an element. `Core_type` gives the type of every place and operand, and does not know sizes. So it gives a part of a place the alignment that it has for certain, here that of a `struct desc`, 8. An `Address_of` has the slot of its place itself, with the alignment 16 that `Check` found.
+
+`Core_check` does work out the sizes, so a slot that promises too much is an error there. It has to look at one only if the alignment around it is not the type's own.
 
 ### Another view of a pointer is a cast, unless Core has one type for both
 

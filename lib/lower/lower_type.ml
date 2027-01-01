@@ -5,19 +5,21 @@ let rec ty : Ty.t -> Core.ty = function
   | Nullptr -> Core_type.pointer_to (Core_type.unqualified Void)
   | Pointer { pointee = Function called; _ } ->
       Function_pointer (signature called)
-  | Pointer { pointee; access; aliasing } ->
-      Pointer { pointee = ty pointee; access; aliasing }
+  | Pointer { pointee; access; alignment; aliasing } ->
+      Pointer { pointee = ty pointee; access; alignment; aliasing }
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
   | Struct id | Union id | Enum_union id -> Adt id
   | Array { element; length } -> Array { element = ty element; length }
-  | Slice { element; access } -> Slice { element = ty element; access }
+  | Slice { element; access; alignment } ->
+      Slice { element = ty element; access; alignment }
   | Function _ -> failwith "a value of a function type"
   | Void -> Void
   | Abstract symbol -> Abstract symbol
   | Error -> failwith "a type that was reported reached Lower"
 
-and slot ({ ty = t; access } : Ty.slot) : Core.slot = { ty = ty t; access }
+and slot ({ ty = t; access; alignment } : Ty.slot) : Core.slot =
+  { ty = ty t; access; alignment }
 
 and signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
     =

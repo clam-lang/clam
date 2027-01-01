@@ -1103,7 +1103,7 @@ let behind st ~lowered structs =
         Lower.realized types
       in
       Symbol.Map.bindings type_of
-      |> List.find_opt (fun (_, ty) -> leads_to structs ty)
+      |> List.find_opt (fun (_, { Core.ty; _ }) -> leads_to structs ty)
       |> Option.map (fun (symbol, _) -> symbol)
     in
     Ids.bindings st.implementations
@@ -1898,9 +1898,11 @@ let main_parameters : Ty.t list -> C_backend.parameters option = function
               {
                 pointee = Integer (Plain_char _);
                 access = to_char;
+                alignment = Own;
                 aliasing = May_alias;
               };
           access = to_pointer;
+          alignment = Own;
         };
     ]
     when to_char = Ty.full_access && to_pointer = Ty.full_access ->

@@ -31,6 +31,11 @@ val case_value : Typed.constant -> Core.constant
 
 (** {1 Values of variables} *)
 
+val aligned_address : Core.slot -> Core.constant
+(** [aligned_address element] is what an empty slice of [element] has as its
+    pointer: a number that is an address with the alignment of [element], and
+    not null. For `int[]` it is `alignof(int)`. *)
+
 val static : State.t -> Core.ty -> Typed.constant -> Core.static
 (** [static st ty value] is [value] as the value that a module's variable of
     type [ty] starts as. No statement can run before the program starts, so it

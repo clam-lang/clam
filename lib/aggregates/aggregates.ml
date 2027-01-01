@@ -63,9 +63,9 @@ let of_aggregate (of_part : _ -> use list) : _ aggregate -> use list = function
 
 let rec of_static : static -> use list = function
   | Constant constant -> of_constant constant
-  | Address_of { root = Variable { global; slot }; projections } ->
+  | Address_of { root = Variable { global; slot }; projections; slot = _ } ->
       Of_global (Import_variable (global, slot)) :: of_steps slot projections
-  | Address_of { root = Variable_at pointer; projections } ->
+  | Address_of { root = Variable_at pointer; projections; slot = _ } ->
       of_static pointer
       @ of_steps (Core_type.pointee (Core_type.of_static pointer)) projections
   | Cast (ty, value) -> Named ty :: of_static value
@@ -76,7 +76,7 @@ let of_operand = function
   | Load place -> of_place place
 
 let of_rvalue = function
-  | Address_of place -> of_address place
+  | Address_of { place; slot = _ } -> of_address place
   | Aggregate aggregate -> of_aggregate of_operand aggregate
   | Use e
   | Bit_not (_, e)

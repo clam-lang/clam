@@ -17,8 +17,8 @@ open Operation
    it. *)
 let local st ({ symbol; slot = held; initializer_; span } : Typed.local) =
   let st = within st span in
-  let { ty; access } : Core.slot = slot held in
-  let slot : Core.slot = { ty; access = { access with constness = Mutable } } in
+  let ({ access; _ } as declared) : Core.slot = slot held in
+  let slot = { declared with access = { access with constness = Mutable } } in
   let local =
     match access.constness with
     | Const -> bind_declared_const st symbol slot

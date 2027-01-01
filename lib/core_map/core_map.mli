@@ -35,9 +35,10 @@
     numbers of locals and the indexes of members. *)
 
 type mapper = {
-  abstract : Symbol.t -> Core.ty;
-      (** what to put for an abstract type, as [int] for `Item`, which makes an
-          `int*` of each `Item*` *)
+  abstract : Symbol.t -> Core.slot;
+      (** What to put for an abstract type, as [int] for `Item`, which makes an
+          `int*` of each `Item*`. It is a place that holds one: for a typedef of
+          a C header with an alignment, each `Item` in a place gets that too. *)
   body : Symbol.Body_id.t -> Symbol.Body_id.t;
       (** which struct, union or enum union to put for one *)
   global : Core.global -> Core.global;
@@ -47,13 +48,24 @@ type mapper = {
           replaced *)
 }
 (** What to put for each thing. For one that stays as it is, the function
-    returns the same: [Core.Abstract symbol], the id, the global or the
-    constant.
+    returns the same: a place with [Core.Abstract symbol], the id, the global or
+    the constant.
 
     What [abstract] returns is put there as it is, and not gone through again.
     If there can be something to replace in it, [abstract] has to do that. *)
 
 (** {1 What is used} *)
+
+val slot : mapper -> Core.slot -> Core.slot
+(** [slot mapper held] is [held] with each part of its type replaced, and with
+    what the [abstract] of [mapper] says about a place that holds the type. If
+    it gives an `alignas(16) struct desc` for `Key`:
+
+    {v
+    Key           alignas(16) struct desc
+    Key[4]        alignas(16) struct desc[4]
+    Key*          alignas(16) struct desc*        the pointer itself is as before
+    v} *)
 
 val ty : mapper -> Core.ty -> Core.ty
 (** [ty mapper t] is [t] with each part of it replaced, however deep it is. The

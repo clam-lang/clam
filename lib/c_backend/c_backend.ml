@@ -204,10 +204,10 @@ let rec c_type inner tags : ty -> C_ast.ty = function
   | Bool -> Bool
   | Void -> Struct "clam_void"
   | Pointer { pointee = Void; access; _ } -> Pointer (qualified access Void)
-  | Pointer { pointee; access; _ } ->
+  | Pointer { pointee; access; _ } as pointer ->
       let qualifiers : Qualifier.qualifiers =
         match inner with
-        | As_written -> Core_type.qualifiers { ty = pointee; access }
+        | As_written -> Core_type.qualifiers (Core_type.pointee pointer)
         | Left_out -> { access; aliasing = May_alias }
       in
       Pointer (Qualified (qualifiers, c_place inner tags pointee))
@@ -243,7 +243,7 @@ and c_function tags { params; result; is_variadic } : C_ast.ty =
     }
 
 let c_ty = c_type Left_out
-let c_slot tags ({ ty; access } : slot) = qualified access (c_ty tags ty)
+let c_slot tags ({ ty; access; _ } : slot) = qualified access (c_ty tags ty)
 let pp_ty tags ppf ty = C_print.pp_ty ppf (c_ty tags ty)
 
 (* Short names for what is built most. *)
@@ -567,14 +567,14 @@ let place tags { root; projections } =
 (* If a parameter has a `restrict` behind a pointer, a variable has another type
    than it has in the type of the function ([inner_restrict]). *)
 let rec is_restrict_behind_pointer : ty -> bool = function
-  | Pointer { pointee; access; _ } ->
+  | Pointer { pointee; _ } as pointer ->
       let rec innermost_element : ty -> ty = function
         | Array { element; _ } -> innermost_element element
         | ( Integer _ | Floating _ | Bool | Void | Pointer _
           | Function_pointer _ | Adt _ | Abstract _ | Slice _ ) as ty ->
             ty
       in
-      (Core_type.qualifiers { ty = pointee; access }).aliasing = Restrict
+      (Core_type.qualifiers (Core_type.pointee pointer)).aliasing = Restrict
       || is_restrict_behind_pointer (innermost_element pointee)
   | Array _ | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
   | Abstract _ | Slice _ ->
@@ -718,7 +718,7 @@ let elements_of_literal : C_ast.expr -> C_ast.init_item list = function
 
 let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
-  | Address_of { root; projections } ->
+  | Address_of { root; projections; slot = _ } ->
       List.fold ~init:(static_root tags root) (project tags) projections
       |> address_of tags
   | Cast (into, value) when is_implicit ~from:(Core_type.of_static value) ~into
@@ -866,7 +866,7 @@ let rvalue ({ tags; _ } as context) : rvalue -> C_ast.expr =
   let operand = operand tags in
   function
   | Use e -> operand e
-  | Address_of at -> address_of tags (place tags at)
+  | Address_of { place = at; slot = _ } -> address_of tags (place tags at)
   | Aggregate parts -> aggregate tags (operand_parts tags parts) parts
   | Check_bound { kind; ty; value; limit; at } ->
       helper (bound_helper kind) (sign_suffix ty)
@@ -933,7 +933,7 @@ let pp_declaration tags ppf (local : local) =
 let given_name local = local_name local ^ "_given"
 
 (* An array is a struct here, so one of `restrict` pointers is not `restrict`. *)
-let pp_param tags ppf ({ slot = { ty; access }; _ } as local : local) =
+let pp_param tags ppf ({ slot = { ty; access; _ }; _ } as local : local) =
   let aliasing : Qualifier.aliasing =
     match ty with
     | Pointer { aliasing; _ } -> aliasing
@@ -1208,8 +1208,11 @@ let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
   | Declare
       ( local,
         Some
-          (Address_of { root = Global { global = Header_variable _; _ }; _ } as
-           e) ) ->
+          (Address_of
+             {
+               place = { root = Global { global = Header_variable _; _ }; _ };
+               _;
+             } as e) ) ->
       write_macro_line tags w "%a = %a;" (pp_declaration tags) local
         (pp_rvalue context) e
   | Declare (local, Some e) -> write_declaration context w local e
@@ -1270,7 +1273,7 @@ let write_import tags w import =
   match import with
   | Import_function (global, signature) ->
       write global (c_function tags signature)
-  | Import_variable (global, ({ ty; access } as slot)) ->
+  | Import_variable (global, ({ ty; access; _ } as slot)) ->
       let { form; inner; _ } = global_place global slot in
       let c_ty =
         match form with
@@ -1323,9 +1326,9 @@ let write_type_declaration tags w (aggregate : Aggregates.t) =
 
 (* C cannot assign to a struct with a `const` member, and a local can get its
    first value after it is declared. *)
-let pp_member_slot tags ppf (({ ty; access } : slot), index) =
+let pp_member_slot tags ppf (({ access; _ } as slot : slot), index) =
   C_print.pp_declaration ppf
-    ( c_slot tags { ty; access = { access with constness = Mutable } },
+    ( c_slot tags { slot with access = { access with constness = Mutable } },
       Format.asprintf "clam_%d" index )
 
 let pp_numbered tags ppf index slot =

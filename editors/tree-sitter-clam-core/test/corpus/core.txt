@@ -648,3 +648,110 @@ int f(lib::Key@162<lib::box(lib::pair(ints, chars))>* p);
               (identifier)))
           (pointer_suffix))
         (identifier)))))
+
+================================================================================
+An alignment that a C header gives is a part of the type
+================================================================================
+
+type Pair = struct {
+    alignas(16) struct virtio::desc first;
+    alignas(1) const unsigned int* length;
+};
+
+int f(alignas(16) struct virtio::desc* p, char* alignas(16) const q) {
+    alignas(16) struct virtio::desc d;
+    alignas(1) unsigned int[2]* %1 = &d;
+    return 0;
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (identifier)
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (qualifier
+                (alignas
+                  (e_lit
+                    (number))))
+              (ty_tag
+                (path
+                  (identifier)
+                  (identifier))))
+            (member_declarator
+              (identifier)))
+          (member
+            (type
+              (qualifier
+                (alignas
+                  (e_lit
+                    (number))))
+              (qualifier)
+              (ty_basic)
+              (pointer_suffix))
+            (member_declarator
+              (identifier)))))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (qualifier
+            (alignas
+              (e_lit
+                (number))))
+          (ty_tag
+            (path
+              (identifier)
+              (identifier)))
+          (pointer_suffix))
+        (identifier))
+      (param
+        (type
+          (ty_basic)
+          (pointer_suffix)
+          (qualifier
+            (alignas
+              (e_lit
+                (number))))
+          (qualifier))
+        (identifier)))
+    (block
+      (var_decl
+        (type
+          (qualifier
+            (alignas
+              (e_lit
+                (number))))
+          (ty_tag
+            (path
+              (identifier)
+              (identifier))))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (qualifier
+            (alignas
+              (e_lit
+                (number))))
+          (ty_basic)
+          (array_suffix
+            (e_lit
+              (number)))
+          (pointer_suffix))
+        (variable
+          (identifier)
+          (e_prefix
+            (e_path
+              (path
+                (identifier))))))
+      (return_stmt
+        (e_lit
+          (number))))))

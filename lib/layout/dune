@@ -2,4 +2,4 @@
  (name layout)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol integer floating zarith ty))
+ (libraries stdx symbol integer floating zarith qualifier ty))

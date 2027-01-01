@@ -20,52 +20,58 @@ let global_rank : global -> int = function
   | Header_macro _ -> 4
 
 let compare_access (a : Qualifier.access) b = Stdlib.compare a b
+let compare_alignments (a : Qualifier.alignment) b = Stdlib.compare a b
 
+(* These name each field of a record, as the compiler then finds one that is
+   added and not compared. *)
 let rec compare (a : ty) (b : ty) =
   match (a, b) with
   | Integer a, Integer b -> Stdlib.compare a b
   | Floating a, Floating b -> Stdlib.compare a b
-  | Pointer a, Pointer b ->
+  | Pointer { pointee; access; alignment; aliasing }, Pointer b ->
       Order.lexicographic
         [
-          (fun () -> compare a.pointee b.pointee);
-          (fun () -> compare_access a.access b.access);
-          (fun () -> Stdlib.compare a.aliasing b.aliasing);
+          (fun () -> compare pointee b.pointee);
+          (fun () -> compare_access access b.access);
+          (fun () -> compare_alignments alignment b.alignment);
+          (fun () -> Stdlib.compare aliasing b.aliasing);
         ]
   | Function_pointer a, Function_pointer b -> compare_signatures a b
   | Adt a, Adt b -> Symbol.Body_id.compare a b
   | Abstract a, Abstract b -> Symbol.compare a b
-  | Array a, Array b ->
+  | Array { element; length }, Array b ->
       Order.lexicographic
         [
-          (fun () -> compare a.element b.element);
-          (fun () -> Int.compare a.length b.length);
+          (fun () -> compare element b.element);
+          (fun () -> Int.compare length b.length);
         ]
-  | Slice a, Slice b ->
+  | Slice { element; access; alignment }, Slice b ->
       Order.lexicographic
         [
-          (fun () -> compare a.element b.element);
-          (fun () -> compare_access a.access b.access);
+          (fun () -> compare element b.element);
+          (fun () -> compare_access access b.access);
+          (fun () -> compare_alignments alignment b.alignment);
         ]
   | ( ( Bool | Void | Integer _ | Floating _ | Pointer _ | Function_pointer _
       | Adt _ | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       Int.compare (rank a) (rank b)
 
-and compare_signatures a b =
+and compare_signatures { params; result; is_variadic } b =
   Order.lexicographic
     [
-      (fun () -> compare a.result b.result);
+      (fun () -> compare result b.result);
       (fun () ->
-        List.compare compare (Iarray.to_list a.params) (Iarray.to_list b.params));
-      (fun () -> Bool.compare a.is_variadic b.is_variadic);
+        List.compare compare (Iarray.to_list params) (Iarray.to_list b.params));
+      (fun () -> Bool.compare is_variadic b.is_variadic);
     ]
 
-let compare_slots (a : slot) (b : slot) =
+let compare_slots ({ ty; access; alignment } : slot) (b : slot) =
   Order.lexicographic
     [
-      (fun () -> compare a.ty b.ty);
-      (fun () -> compare_access a.access b.access);
+      (fun () -> compare ty b.ty);
+      (fun () -> compare_access access b.access);
+      (fun () -> compare_alignments alignment b.alignment);
     ]
 
 let equal a b = compare a b = 0
@@ -107,7 +113,9 @@ let compare_imports a b =
 
 let equal_globals a b = compare_globals a b = 0
 let equal_imports a b = compare_imports a b = 0
-let unqualified ty : slot = { ty; access = Qualifier.full_access }
+
+let unqualified ty : slot =
+  { ty; access = Qualifier.full_access; alignment = Own }
 
 let rec drop_outer_restrict = function
   | Pointer pointer -> Pointer { pointer with aliasing = May_alias }
@@ -137,7 +145,7 @@ let rec aliasing : ty -> Qualifier.aliasing = function
   | Abstract _ | Slice _ ->
       May_alias
 
-let qualifiers ({ ty; access } : slot) : Qualifier.qualifiers =
+let qualifiers ({ ty; access; alignment = _ } : slot) : Qualifier.qualifiers =
   { access; aliasing = aliasing ty }
 
 let signature_converts ~(from : signature) ~(into : signature) =
@@ -153,13 +161,15 @@ let signature_converts ~(from : signature) ~(into : signature) =
 let imported = function
   | Import_function (global, _) | Import_variable (global, _) -> global
 
-let pointer_to ({ ty; access } : slot) =
-  Pointer { pointee = ty; access; aliasing = May_alias }
+let pointer_to ({ ty; access; alignment } : slot) =
+  Pointer { pointee = ty; access; alignment; aliasing = May_alias }
 
-let slice_of ({ ty; access } : slot) = Slice { element = ty; access }
+let slice_of ({ ty; access; alignment } : slot) =
+  Slice { element = ty; access; alignment }
 
 let pointee : ty -> slot = function
-  | Pointer { pointee; access; _ } -> { ty = pointee; access }
+  | Pointer { pointee; access; alignment; aliasing = _ } ->
+      { ty = pointee; access; alignment }
   | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
   | Abstract _ | Array _ | Slice _ ->
       failwith "what a value of another type points to"
@@ -171,7 +181,7 @@ let array_element = function
       failwith "the elements of what is not an array"
 
 let slice_element : ty -> slot = function
-  | Slice { element; access } -> { ty = element; access }
+  | Slice { element; access; alignment } -> { ty = element; access; alignment }
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
   | Adt _ | Abstract _ | Array _ ->
       failwith "the elements of what is not a slice"
@@ -196,7 +206,8 @@ let of_constant : constant -> ty = function
   | Null ty -> ty
   | Function { signature; _ } -> Function_pointer signature
   | Text { element; _ } ->
-      pointer_to { ty = Integer element; access = Qualifier.read_only }
+      pointer_to
+        { ty = Integer element; access = Qualifier.read_only; alignment = Own }
   | Zero ty -> ty
   | Align_of _ -> Integer Integer.size
 
@@ -211,18 +222,39 @@ let rec is_bit_field = function
   | [ Member { member = { is_bit_field; _ }; _ } ] -> is_bit_field
   | _ :: rest -> is_bit_field rest
 
+(* What a part of a place with the alignment [outer] has at least, if it is
+   declared with [declared]. *)
+let alignment_of_part ~(outer : Qualifier.alignment)
+    ~(declared : Qualifier.alignment) : Qualifier.alignment =
+  match (outer, declared) with
+  | (Own | More _), _ -> declared
+  | Less outer, Less declared -> Less (Int.min outer declared)
+  | Less _, (Own | More _) -> outer
+
 (* A part of a place has the access that both allow: a member of a `const`
    struct is `const`. Behind a pointer only the type of the pointer counts, so for
    `int* const p`, `*p` can be assigned to. *)
-let of_projection (outer : slot) : projection -> slot = function
-  | Deref | Deref_element _ -> pointee outer.ty
-  | Member { slot; _ } ->
-      { slot with access = Qualifier.both_access outer.access slot.access }
-  | Tag ty -> { outer with ty = Integer ty }
-  | Element _ -> { outer with ty = array_element outer.ty }
+let of_projection (outer : slot) projection : slot =
+  let part (slot : slot) =
+    {
+      slot with
+      access = Qualifier.both_access outer.access slot.access;
+      alignment =
+        alignment_of_part ~outer:outer.alignment ~declared:slot.alignment;
+    }
+  in
+  match projection with
+  | Deref -> pointee outer.ty
+  | Deref_element _ ->
+      let first = pointee outer.ty in
+      let alignment = alignment_of_part ~outer:first.alignment ~declared:Own in
+      { first with alignment }
+  | Member { slot; _ } -> part slot
+  | Tag ty -> part (unqualified (Integer ty))
+  | Element _ -> part (unqualified (array_element outer.ty))
 
-let of_projections outer = List.fold ~init:outer of_projection
-let of_place { root; projections } = of_projections (of_root root) projections
+let of_place { root; projections } =
+  List.fold ~init:(of_root root) of_projection projections
 
 let of_aggregate = function
   | Make_struct (ty, _) -> ty
@@ -230,16 +262,11 @@ let of_aggregate = function
   | Make_array { element; values } ->
       Array { element; length = Iarray.length values }
 
-let rec of_static : static -> ty = function
+let of_static : static -> ty = function
   | Constant constant -> of_constant constant
-  | Address_of { root; projections } ->
-      pointer_to (of_projections (of_static_root root) projections)
+  | Address_of { slot; root = _; projections = _ } -> pointer_to slot
   | Cast (ty, _) -> ty
   | Aggregate aggregate -> of_aggregate aggregate
-
-and of_static_root = function
-  | Variable { slot; _ } -> slot
-  | Variable_at pointer -> pointee (of_static pointer)
 
 let of_operand = function
   | Constant constant -> of_constant constant
@@ -247,7 +274,7 @@ let of_operand = function
 
 let of_rvalue = function
   | Use operand -> of_operand operand
-  | Address_of place -> pointer_to (of_place place)
+  | Address_of { slot; place = _ } -> pointer_to slot
   | Aggregate aggregate -> of_aggregate aggregate
   | Cast (ty, _) | Assert_present { ty; _ } -> ty
   | Check_bound _ -> Integer Integer.size
@@ -277,7 +304,7 @@ let declaration_of ({ id; number; body; layout = _ } : adt) : declaration =
   in
   { id; number; adt_kind }
 
-let rec is_assignable adts ({ ty; access } : slot) =
+let rec is_assignable adts ({ ty; access; alignment = _ } : slot) =
   match (access.constness, ty) with
   | Const, _ -> false
   | Mutable, Adt id ->

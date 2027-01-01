@@ -25,10 +25,14 @@ let int = Integer.int
 let unqualified = Core_type.unqualified
 let pointer_to = Core_type.pointer_to
 let slice_of = Core_type.slice_of
-let const ty = { ty; access = Qualifier.read_only }
+let address_of place = Address_of { place; slot = Core_type.of_place place }
+let const ty = { (Core_type.unqualified ty) with access = Qualifier.read_only }
 
 let volatile ty =
-  { ty; access = { Qualifier.full_access with volatility = Volatile } }
+  {
+    (Core_type.unqualified ty) with
+    access = { Qualifier.full_access with volatility = Volatile };
+  }
 
 let nine slot : local = { index = 9; kind = Temporary; slot }
 let long : Integer.t = Ranked (Long, Signed)
@@ -174,7 +178,7 @@ let%expect_test "a value that is not constant" =
   [%expect {| x#0: expected a cast to a pointer in `(int)1` |}];
   with_value "int x = 1; int* p = &x; int* q = &x;" (fun { symbol; slot; _ } ->
       let root = Variable { global = Native symbol; slot } in
-      Address_of { root; projections = [ Deref ] });
+      Address_of { root; projections = [ Deref ]; slot });
   [%expect {| q#2: expected the address of a variable in `&*q#2` |}]
 
 let%expect_test "the cast of an address" =
@@ -183,7 +187,7 @@ let%expect_test "the cast of an address" =
   in
   let ({ symbol; slot; _ } : variable) = List.hd (lowered src).variables in
   let root = Variable { global = Native symbol; slot } in
-  let s : static = Address_of { root; projections = [] } in
+  let s : static = Address_of { root; projections = []; slot } in
   let int_pointer = pointer_to (unqualified (Integer int)) in
   with_value src (fun _ ->
       Cast (int_pointer, Cast (pointer_to (unqualified Void), s)));
@@ -199,6 +203,7 @@ let%expect_test "the cast of an address" =
         {
           root = Variable_at (Cast (pointer_to slot, s));
           projections = [ member ];
+          slot = unqualified (Integer int);
         });
   [%expect {| p#2: expected `char`, found `int` in `&((S@9*)&s#1)->a` |}];
   let numbers =
@@ -206,7 +211,12 @@ let%expect_test "the cast of an address" =
   in
   let element pointer index _ : static =
     let root = Variable_at (Cast (numbers, pointer)) in
-    Address_of { root; projections = [ Element index ] }
+    Address_of
+      {
+        root;
+        projections = [ Element index ];
+        slot = unqualified (Integer int);
+      }
   in
   let first = Index_constant { ty = Integer.size; value = Z.zero } in
   with_value src (element s first);
@@ -219,6 +229,49 @@ let%expect_test "the cast of an address" =
   with_value src (element s (Index_local nine));
   [%expect
     {| p#2: expected the address of a variable in `&(*(int[1]*)&s#1)[%9]` |}]
+
+let%expect_test "an address that promises more than its place has" =
+  let src = "type Pair = struct { long a; int b; }; void f(Pair[2]* all) {}" in
+  let member index name ty =
+    let member = { index; name = Some name; is_bit_field = false } in
+    Member { member; slot = unqualified (Integer ty) }
+  in
+  let element = Element (Index_constant { ty = Integer.size; value = Z.one }) in
+  (* The address of a part of a local that is aligned as [whole] says. *)
+  let address ~(whole : Qualifier.alignment) projections declared =
+    with_body src (fun f ->
+        let all = Core_type.pointee (List.hd f.params).slot.ty in
+        let whole =
+          {
+            (nine { all with alignment = whole }) with
+            kind = Variable (Some "pairs");
+          }
+        in
+        let place = local ~projections whole in
+        let slot = { (Core_type.of_place place) with alignment = declared } in
+        let pointer =
+          { (nine (unqualified (pointer_to slot))) with index = 10 }
+        in
+        [
+          Declare (whole, None);
+          Declare (pointer, Some (Address_of { place; slot }));
+        ])
+  in
+  address ~whole:(More 16) [ element ] (More 16);
+  [%expect {| ok |}];
+  address ~whole:(More 16) [ element ] Own;
+  [%expect {| ok |}];
+  address ~whole:(More 32) [ element ] (More 32);
+  [%expect
+    {| f#1: expected a place for `alignas(32) Pair@12`, found one for `Pair@12`, which is less aligned in `&pairs%9[1]` |}];
+  address ~whole:Own [ element ] (More 16);
+  [%expect
+    {| f#1: expected a place for `alignas(16) Pair@12`, found one for `Pair@12`, which is less aligned in `&pairs%9[1]` |}];
+  address ~whole:(Less 1) [ element; member 1 "b" int ] (Less 1);
+  [%expect {| ok |}];
+  address ~whole:(Less 1) [ element; member 1 "b" int ] Own;
+  [%expect
+    {| f#1: expected a place for `int`, found one for `alignas(1) int`, which is less aligned in `&pairs%9[1].b` |}]
 
 let%expect_test "a slice is a struct" =
   let src = "void f(int[] a) {}" in
@@ -284,7 +337,7 @@ let%expect_test "the address of a bit-field" =
       [
         computed
           (pointer_to (unqualified ty))
-          (Address_of (first f ~projections));
+          (address_of (first f ~projections));
       ]);
   [%expect {| f#1: a bit-field has no address in `&s%0.b` |}]
 
@@ -306,7 +359,7 @@ let%expect_test "a value of an abstract type" =
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `*%8` |}];
   let address place =
-    computed (pointer_to (unqualified (Abstract stack))) (Address_of place)
+    computed (pointer_to (unqualified (Abstract stack))) (address_of place)
   in
   let index = Index_constant { ty = int; value = Z.one } in
   with_body "void f() {}"
@@ -440,6 +493,7 @@ let%expect_test "a copy of a `restrict` pointer" =
       {
         pointee = Integer int;
         access = Qualifier.full_access;
+        alignment = Own;
         aliasing = Restrict;
       }
   in
@@ -447,11 +501,11 @@ let%expect_test "a copy of a `restrict` pointer" =
       [ computed (pointer_to int_slot) (Use (Load (first f))) ]);
   [%expect {| ok |}];
   with_body src (fun f ->
-      [ computed (pointer_to (unqualified restricted)) (Address_of (first f)) ]);
+      [ computed (pointer_to (unqualified restricted)) (address_of (first f)) ]);
   [%expect {| ok |}];
   with_body src (fun f ->
       let at = pointer_to (unqualified (pointer_to int_slot)) in
-      [ computed at (Address_of (first f)) ]);
+      [ computed at (address_of (first f)) ]);
   [%expect
     {| f#0: expected `int**`, found `int* restrict*` in `int** %9 = &p%0;` |}]
 
@@ -645,7 +699,7 @@ let%expect_test "a pointer to a temporary, and a part of one" =
   with_locals (fun ~condition:_ ->
       [
         Declare (at, Some zero);
-        computed pointer (Address_of (local at ~projections));
+        computed pointer (address_of (local at ~projections));
       ]);
   [%expect {| f#0: a temporary has no address in `&%8[0]` |}];
   with_locals (fun ~condition:_ ->

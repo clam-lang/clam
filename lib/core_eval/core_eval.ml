@@ -434,8 +434,8 @@ let step_slot adts (outer : Core.slot) step : Core.slot =
   in
   match (outer.ty, step) with
   | Adt id, (Field i | Alternative i | Payload i) -> member id i
-  | Slice { element; access }, Field i ->
-      member_slot (Core_type.slice_members { ty = element; access }) i
+  | (Slice _ as slice), Field i ->
+      member_slot (Core_type.slice_members (Core_type.slice_element slice)) i
   | Array { element; _ }, Element _ -> { outer with ty = element }
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
       | Abstract _ | Array _ | Slice _ | Adt _ ),
@@ -761,7 +761,7 @@ let rvalue run frame (rvalue : Core.rvalue) =
   let int_operand o = int_of (operand o) in
   match rvalue with
   | Use o -> operand o
-  | Address_of place -> address run frame place
+  | Address_of { place; slot = _ } -> address run frame place
   | Aggregate values -> aggregate frame (map_aggregate operand values)
   | Check_bound { kind; value; limit; _ } ->
       check_bound kind (int_operand value) (int_operand limit)

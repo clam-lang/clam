@@ -1,7 +1,7 @@
 open Ast
 open State
 
-type operand = { value : Typed.expr; access : Ty.access option }
+type operand = { value : Typed.expr; place : Ty.slot option }
 
 type t = {
   case : Typed.case;
@@ -151,17 +151,18 @@ type bound = { token : Token.t; ty : Ty.t; case : Typed.member; by : Typed.by }
 
 let binds { binding; _ } = Option.is_some binding
 
-let bound_type st { access; _ } binding ~case (payload : Ty.slot) ~is_alone :
+let bound_type st { place; _ } binding ~case (payload : Ty.slot) ~is_alone :
     Ty.t =
   let rejected diagnostic : Ty.t =
     report st (diagnostic (bound_token binding).span);
     Error
   in
-  match (binding, payload.ty, access) with
+  match (binding, payload.ty, place) with
   | _ when not is_alone -> rejected Errors.shared_binding
   | _, Void, _ -> rejected (fun span -> Errors.binds_nothing span case)
   | Copy _, ty, _ -> Ty.drop_outer_restrict ty
-  | Pointer_to _, _, Some access -> Ty.pointer_to (Ty.inside access payload)
+  | Pointer_to _, _, Some outer ->
+      Parts.member (structs st) ~outer payload |> Ty.pointer_to
   | Pointer_to _, _, None -> rejected Errors.pointer_into_value
 
 let bound st operand cases =

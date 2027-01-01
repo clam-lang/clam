@@ -1412,17 +1412,25 @@ let finish t =
       { defined with declared = List.map2 with_member members declared })
   |> check_sizes t
 
-let param_qualifiers ~named node =
-  let rec written : ty -> Ty.qualifiers = function
+type about_param = { qualifiers : Ty.qualifiers; alignment : Ty.alignment }
+
+let nothing_about_param = { qualifiers = Ty.unqualified; alignment = Own }
+
+let about_param ~named node =
+  let rec written : ty -> about_param = function
     | Ty_qualified { qualifiers; ty } ->
-        Ty.both (qualifiers_of qualifiers) (written ty)
+        let about = written ty in
+        {
+          about with
+          qualifiers = Ty.both (qualifiers_of qualifiers) about.qualifiers;
+        }
     | Ty_array { elem; _ } -> written elem
     | Ty_specifier (Spec_name node) ->
-        Ty_name.path node |> Option.fold ~none:Ty.unqualified ~some:named
+        Ty_name.path node |> Option.fold ~none:nothing_about_param ~some:named
     | Ty_specifier
         ( Spec_basic _ | Spec_error _ | Spec_struct _ | Spec_enum _
         | Spec_enum_union _ | Spec_tag _ | Spec_typeof _ )
     | Ty_pointer _ | Ty_optional _ | Ty_slice _ | Ty_function _ ->
-        Ty.unqualified
+        nothing_about_param
   in
-  Type.structure node |> Option.fold ~none:Ty.unqualified ~some:written
+  Type.structure node |> Option.fold ~none:nothing_about_param ~some:written

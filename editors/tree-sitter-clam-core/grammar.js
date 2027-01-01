@@ -68,6 +68,12 @@ module.exports = grammar(clam, {
     e_member: ($) =>
       seq($._postfix_operand, choice('.', '->'), field('member', reserved('member', $.identifier))),
 
+    // `alignas(16) struct desc* p` is a pointer to what is at a multiple of 16. So it
+    // is a part of a type here, and not of a declaration.
+    qualifier: ($, original) => choice(original, $.alignas),
+    _specifier: (_, { members }) => choice(...members.filter(({ name }) => name !== 'alignas')),
+    member: (_, { members: [attributes, , ...rest] }) => seq(attributes, ...rest),
+
     // A block can have a label, for the `break` that leaves it.
     labeled_stmt: ($, original) =>
       choice(original, seq(field('label', $.identifier), ':', $.block)),

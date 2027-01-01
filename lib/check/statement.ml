@@ -400,14 +400,14 @@ let selection st h : Typed.local list * Cases.operand =
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
     | None, ({ slot; initializer_ = Some _; _ } as variable) :: _ ->
-        { value = load_variable variable; access = Some slot.access }
+        { value = load_variable variable; place = Some slot }
     | None, { symbol; slot; initializer_ = None; _ } :: _ ->
         report_at st (span h) (fun span ->
             Errors.unset span (Symbol.name symbol) slot.ty);
-        { value = invalid (node_span h); access = None }
+        { value = invalid (node_span h); place = None }
     | e, _ ->
-        let value, access = Expression.selection st ~within:(node_span h) e in
-        { value; access }
+        let value, place = Expression.selection st ~within:(node_span h) e in
+        { value; place }
   in
   (declared, operand)
 
@@ -656,7 +656,7 @@ and switch st context ~name s : Typed.stmt_kind =
     match Switch_stmt.header s with
     | None ->
         let value = invalid (node_span s) in
-        let none : Cases.operand = { value; access = None } in
+        let none : Cases.operand = { value; place = None } in
         ({ Typed.declared = []; condition = value }, none, None)
     | Some h ->
         let declared, operand = selection st h in

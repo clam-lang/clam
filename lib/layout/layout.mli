@@ -125,3 +125,43 @@ val enum_union : tag:Integer.t -> t list -> t
 val of_header : C_include.layout -> t
 (** [of_header layout] is the size and the alignment of a struct of a C header,
     as the C compiler has them. *)
+
+(** {1 The alignment of a part of a place} *)
+
+val with_alignment : Qualifier.alignment -> t -> t
+(** [with_alignment alignment layout] is that of a member which is declared with
+    [alignment], and whose type has [layout]. *)
+
+val alignment_of_element : array:Qualifier.alignment -> t -> Qualifier.alignment
+(** [alignment_of_element ~array element] is the alignment that every element of
+    an array has, where the array is at a place with the alignment [array] and
+    [element] is the layout of one. It is that of the array if the size of an
+    element is a multiple of it:
+
+    {v
+    array      element                   each element
+    More 16    size 16, alignment 8      More 16
+    More 16    size 4, alignment 4       Own: the second is at 4
+    Less 1     size 4, alignment 4       Less 1
+    v}
+
+    So it is for the elements of a slice and what is behind [p] in `p[i]`, with
+    the alignment of what the pointer points to as [array]. *)
+
+val alignment_of_member :
+  outer:Qualifier.alignment ->
+  declared:Qualifier.alignment ->
+  t ->
+  Qualifier.alignment
+(** [alignment_of_member ~outer ~declared member] is the alignment of a member
+    that is declared with [declared], and whose type has the layout [member], in
+    a struct at a place with the alignment [outer]. It is less than [declared]
+    if the struct is less aligned, and never more, also for the first member:
+
+    {v
+    outer      declared    member           the member
+    More 16    Own         alignment 8      Own
+    Less 2     Own         alignment 8      Less 2
+    Less 2     Own         alignment 1      Own
+    Less 2     More 16     alignment 8      Less 2
+    v} *)

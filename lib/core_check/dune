@@ -12,4 +12,6 @@
   core
   core_map
   core_type
+  core_layout
+  layout
   core_text))

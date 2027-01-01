@@ -230,7 +230,7 @@ val selection :
   State.t ->
   within:Source.Span.t ->
   Ast.expr option ->
-  Typed.expr * Ty.access option
+  Typed.expr * Ty.slot option
 (** [selection st ~within e] is what a `switch (e)` is on, of any type, and the
     access to the place it is in, if it is in one. `case .circle( *r ):` needs
     the second: it makes `r` a pointer into that place, which is a `const
