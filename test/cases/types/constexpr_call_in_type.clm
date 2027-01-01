@@ -1,19 +1,40 @@
+constexpr int twice(int n) { return n * 2; }
+
 module inner {
     constexpr int two() { return 2; }
     int plain() { return 2; }
 }
 
-constexpr int twice(int n) { return 2 * n; }
+int plain(int n) { return n; }
 
-int[twice(2)] in_type = {}; // not implemented: in a type
-constexpr int CONSTANT = twice(3); // not implemented: in a `constexpr` constant
-int[twice] not_called = {}; // error: the function is no constant
-int[inner::two()] qualified = {}; // not implemented: the same as `twice(2)`
-int[inner::plain()] plain = {}; // error: `plain` is not `constexpr`
-constexpr int QUALIFIED = inner::two(); // not implemented: in a `constexpr` constant
+int[twice] not_called = {}; // error: the function itself is no number
+int[plain(2)] not_constexpr = {}; // error: `plain` is not `constexpr`
+int[inner::plain()] qualified = {}; // error: the same, in a module below
+int[twice(-2)] negative = {}; // error: an array of -4 elements
+int[twice(0)] none = {}; // error: an array of no elements
+constexpr int CONSTANT = plain(3); // error: in a `constexpr` constant
+constexpr bool OVERFLOW = twice(2147483647) > 0; // error: the evaluation fails
+
+type Size = enum {
+    Small = twice(1),
+    Large = twice(1073741824), // error: in an enumerator
+};
+
+type Flags = struct {
+    unsigned low : twice(4); // fine: 8 bits
+    unsigned high : twice(20); // error: 40 bits
+    unsigned none : inner::two() - 2; // error: no bits
+};
+
+constexpr int over(int n) {
+    int[n] cells = {}; // error: a parameter is no constant
+    return n;
+}
+
+constexpr int counts(int[*] xs) { return 1; } // error: no length to count
 
 int main() {
-    int[twice(2)] cells = {}; // not implemented: in a type in a function
-    type Local = enum { A = twice(1) }; // not implemented: in an enum
+    int[twice(-1)] cells = {}; // error: in a type in a function
+    type Local = enum { A = plain(1) }; // error: in an enum in a function
     return 0;
 }

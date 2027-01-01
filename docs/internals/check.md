@@ -2,13 +2,16 @@
 
 These two phases give everything a type. `Interface` reads the declarations at the top level of a file, which is all that another module can know of it. `Check` then goes through the function bodies.
 
+The body of a `constexpr` function is between the two. A type can call it, so it is checked while the interface is read ([below](#a-constant-in-a-type-can-call-a-constexpr-function)).
+
 ```
  syntax    names (Modules.t)      types of the modules that are included
       \        |                  /
-       \       |                 /
-          Interface.read
+       \       |                 /     names in bodies (Resolve.t)
+          Interface.read  ----------  /
                |
                |  Interface.t: the type of each name at the top level
+               |  the checked `constexpr` functions
                |
                |      syntax, and the names in bodies (Resolve.t)
                |     /
@@ -357,7 +360,7 @@ As in C, an enumerator is also a name in the scope that the enum is written in. 
 
 ### A constant in a type is evaluated by `Check`
 
-The length of an array, the value of an enumerator, the width of a bit-field and an index in the initializer of a `T[*]` are expressions. Evaluating those is the work of `Check.constant`. `Check` depends on `Interface`, so `Interface.read` is given that function as an argument, and `Elaborate` calls it.
+The length of an array, the value of an enumerator, the width of a bit-field and an index in the initializer of a `T[*]` are expressions. Evaluating those is the work of `Check`. `Check` depends on `Interface`, so `Interface.read` is given what it needs of it as an argument, `Check.constexpr`, and `Elaborate` calls the `constant` in that.
 
 ```c
 module stdio = #include "<stdio.h>";
@@ -374,9 +377,9 @@ For `SMALL * N`, the steps are these:
 
 1. `Resolve.in_initializer` finds a symbol for each path in the scope where the type is written, as for any initializer there.
 2. `Interface` says what each path stands for (`Interface.names_in_constant`). `SMALL` is an enumerator of the body that is being read, an `int` of 1. `N` is a `constexpr` constant that has not been evaluated, so it is evaluated now, to an `int` of 4.
-3. The expression is checked as any other, in a module that has only those two constants, and `Constant.eval` gives 4.
+3. The expression is checked as any other, in a module that has only those two constants, and `Constant.required` gives 4.
 
-The value comes apart from what there is to report, as an expression with a warning still has a value. Only a constant has a value, so a name of a function or a variable is an error at the name, and a name of a type, as in a cast, is not implemented:
+The value comes apart from what there is to report, as an expression with a warning still has a value. A variable has none, so its name is an error, and a name of a type, as in a cast, is not implemented:
 
 ```c
 type Size = enum { SMALL = 1, LARGE = SMALL * 4 };
@@ -403,14 +406,14 @@ A constant in a type in a function goes the same way. Its names were found by `R
 
 ### What a constant names is found on demand
 
-A type can be read before a declaration that it needs, as the order of declarations does not matter at the top level. So `Interface` finds the value of a name when a constant asks for it (`constant_named` in `interface.ml`):
+A type can be read before a declaration that it needs, as the order of declarations does not matter at the top level. So `Interface` finds the value of a name when a constant asks for it (`found` in `interface.ml`):
 
 | The name is | It is found |
 |---|---|
 | a `constexpr` constant of the file | by evaluating it, if it is still `Waiting` ([below](#a-constexpr-constant-is-evaluated-when-the-interface-is-read)) |
 | an enumerator of a body that is being read | by evaluating its value in that body, if it has none yet |
 | an enumerator of a `type` of the file | by reading that type, which reads the body |
-| a function of the file | by reading its declarations, which say whether it is `constexpr` |
+| a function of the file | by reading its declarations, which give its type and say whether it is `constexpr` |
 | a constant of a module that has a module type, as `s::SIZE` for `s : Sized` | as the constant of the module type |
 | a constant of another module, or a macro of a C header | in what that module gave |
 
@@ -455,6 +458,85 @@ error: cycle detected when computing the type of `f`
     │                      ^ this needs the type that it is a part of
 ```
 
+### A constant in a type can call a `constexpr` function
+
+```c
+int[width()] row = {};                     // an `int[16]`
+constexpr int width() { return 2 * HALF; }
+constexpr int HALF = half(16);
+constexpr int half(int n) { return n / 2; }
+```
+
+The type of `row` is read first, when nothing else is known, and everything that it needs is found on the way:
+
+```
+row      its type needs a call of `width`
+width      its declaration is read: int()
+width      its body is checked, which names `HALF`
+HALF         is evaluated, which needs a call of `half`
+half           its declaration is read, and its body checked
+half           runs with 16: 8
+HALF         is 8
+width      runs: 16
+row      int[16]
+```
+
+- `Check.constexpr` makes the state for checking functions once for a file. It asks `Interface` for what a name is, with the same function (`on_demand` in `interface.ml`) that finds the names in a constant. After the file is read, `Check.run` asks a map of what was found instead (`Interface.declarations`).
+- Each function is checked once, aside from what is being read (`Constexpr_functions`). Those that no constant has called are checked at the end of `Interface.read`. What comes out is a value, `Check.constexpr_functions`, and `Check.run` takes the functions from that.
+- The call itself goes as in the body of a function ([below](#a-call-of-a-constexpr-function-runs-on-its-core)).
+
+Everything that is found on demand has a mark while it is being found, so needing itself is an error and never a loop:
+
+| What needs itself | Mark | Error |
+|---|---|---|
+| the value of a constant | `Being_evaluated` | ``cycle detected when evaluating `N` `` |
+| the type of a function or a variable | `is_being_read` | ``cycle detected when computing the type of `f` `` |
+| a type | `Being_defined` | `type is defined as itself` |
+| an enumerator, in a function that its enum needs | `Being_defined`, of the enum | ``cycle detected when evaluating `A` `` |
+| the body of a function | `Being_checked` | ``cycle detected when checking `f` `` |
+
+A constant and a function that need each other are reported at the constant, whichever was asked for first:
+
+```c
+constexpr int N = size(false); // error: cycle detected when evaluating `N`
+
+constexpr int size(bool is_large) {
+    return is_large ? N : 1; // the value of `N` takes its place when this is checked
+}
+```
+
+If `size` comes first, `N` is evaluated while `size` is `Being_checked`. `Check` then says so (`Needs_function_being_checked`), and `Interface`, which knows the name of the constant, reports it.
+
+#### A call in a type cannot use the structs of the file
+
+The members of a struct are read when every `type` has a type, and a length can be asked for before that. So a function that a type needs cannot name a struct of the file. That is reported where the struct comes into the function, and the function does not run:
+
+```c
+type Point = struct { int x; int y; };
+
+constexpr int sum() {
+    Point p = { 1, 2 };
+    return p.x + p.y;
+}
+
+int[sum()] cells = {};
+```
+
+```
+error: using `Point` in a call that a type needs, before its members are read, is not implemented yet
+    ┌─ main.clm:4:5
+  4 │      Point p = { 1, 2 };
+    │      ^^^^^ 
+```
+
+`constexpr int THREE = sum();` alone is fine, and so is `int three = sum();`. A constant that no type needs is evaluated after the members are read. `Elaborate.is_unread` says which structs are left, and a struct that is written in the function itself is not one of them. The structs of the module's own interface count as unread until the types that it leaves abstract are put in them.
+
+#### What is reported in a struct stops every call
+
+A type that was reported is an `Error`, which cannot be lowered. `Constexpr_body` looks for one in the types of a function. It does not look into the structs that the function names, as going through them for each function would be quadratic. Instead no function runs after something was reported about a member (`Elaborate.has_reported`), and nothing more is said about the calls.
+
+### Some enumerators cannot be named before they are read
+
 The members of a struct are read only at the end ([above](#the-members-of-a-struct-wait-until-every-name-is-known)), and the type of a variable where the variable is declared. So an enumerator in a struct, or in the type of a variable, cannot be named in a type before then. That is not implemented: it would need one body to be read on demand, with a mark of its own for a cycle, which `sizeof` will need as well.
 
 ### A `constexpr` constant is evaluated when the interface is read
@@ -468,7 +550,7 @@ constexpr int LIMIT = 64;
 int main() { return HALF - 32; } // the C has `32 - 32`
 ```
 
-`Interface.read` evaluates the constants after every declaration of the file has been read, and on demand, as it defines its types. Each goes from `Waiting` to `Being_evaluated` to `Evaluated` (`Constant_progress`):
+`Interface.read` evaluates the constants after every declaration of the file and the members of its structs have been read, and on demand, as it defines its types. Each goes from `Waiting` to `Being_evaluated` to `Evaluated` (`Constant_progress`):
 
 ```
 HALF     Waiting -> Being_evaluated ...................... -> Evaluated 32
@@ -492,11 +574,11 @@ error: cycle detected when evaluating `A`
     │                ^ its value needs itself
 ```
 
-The evaluation is `Check.eval_const`, which `Interface.read` is given, as it is given `Check.constant`, and which works as that does. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.eval` gives the value. The type of the declaration is read when its first constant is evaluated, as it could name a constant too.
+The evaluation is the `eval_const` of `Check.constexpr`, which works as `constant` does. It resolves the initializer in the scope of the constant, so `limits::LIMIT` is found too. Then it asks `Interface` for what each name in it stands for, which evaluates a constant that is still waiting. The initializer is checked against the declared type in a module that has only those values, and `Constant.required` gives the value. The type of the declaration is read when its first constant is evaluated, as it could name a constant too.
 
 A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array or a pointer, and `constexpr auto` are not implemented.
 
-A constant of an enum is an `Enum_constant`, which keeps the enum and the number, and not an `Enumerator`. `Constant.eval` gives an `Int_value` of the enum's integer type, so `Check.constant_of_value` takes the declared type to tell the two apart. A use is a literal of the enum's type, as for an enumerator, so the enum stays strict:
+A constant of an enum is an `Enum_constant`, which keeps the enum and the number, and not an `Enumerator`. `Constant.required` gives an `Int_value` of the enum's integer type, so `Check.constant_of_value` takes the declared type to tell the two apart. A use is a literal of the enum's type, as for an enumerator, so the enum stays strict:
 
 ```c
 type Colour = enum { RED, GREEN };
@@ -539,7 +621,7 @@ error: `DEFAULT` does not have the value that the module type gives it
 
 ### A name in a constant at module level is reported by `Interface`
 
-An unknown name in a `constexpr` initializer is reported when the constant is evaluated, by `Check.eval_const`, which resolves it with `Resolve.in_initializer`. That has to be so, as a `.clmi` never goes through `Resolve.run`. The same holds for an index that the length of a `T[*]` is counted from, which `Elaborate` evaluates through `Check.constant`. `Resolve.run` finds the names of both again in a `.clm`, for the language server, but drops what it would report there (`module_variables` in `resolve.ml`):
+An unknown name in a `constexpr` initializer is reported when the constant is evaluated, by `eval_const`, which resolves it with `Resolve.in_initializer`. That has to be so, as a `.clmi` never goes through `Resolve.run`. The same holds for an index that the length of a `T[*]` is counted from, which `Elaborate` evaluates through `constant`. `Resolve.run` finds the names of both again in a `.clm`, for the language server, but drops what it would report there (`module_variables` in `resolve.ml`):
 
 ```c
 constexpr int LIMIT = MISSING + 1;               // error: cannot find `MISSING` in this scope, once
@@ -1352,7 +1434,7 @@ A struct or an enum that is written in a function of the body belongs to the fun
 
 The functions and variables are kept apart in the result (`Typed.functors`), as there is no code for a functor by itself. The language server uses them, and `Lower.functor_` makes the Core of a body for `Mono`.
 
-A module that applies the functor of another file needs its body, but not the other functions there. `Check.functors_of` checks only the bodies of functors, and the `constexpr` functions that a constant in them calls.
+A module that applies the functor of another file needs its body, but not the other functions there. `Check.functors_of` checks only the bodies of functors. A constant in them can call the `constexpr` functions of that file, which were checked when its types were read.
 
 ### A mistake is reported once
 
@@ -1598,7 +1680,7 @@ A string and a function have the type of the pointer beside them.
 
 ### A call of a `constexpr` function runs on its Core
 
-Where a constant is needed in a function's body or in a module's variable, a call of a `constexpr` function of the same module runs at compile time. These are the initializer of a module's variable and a `case` label: the constants that `Check` evaluates while it checks the bodies.
+Where a constant is needed, a call of a `constexpr` function of the same module runs at compile time: in a type, in the initializer of a `constexpr` constant or of a module's variable, in a `case` label and in the index of a designator.
 
 ```c
 constexpr int triangle(int n) {
@@ -1623,7 +1705,7 @@ int main() {
 
 `Constant.eval_with` evaluates `triangle(4)` as any expression, with a function `call` for the calls in it (`State.call`). For `triangle`, that function (`Constexpr_functions.call`) does this:
 
-1. It checks the body of `triangle`, if that was not done yet (`check` in `constexpr_functions.ml`). A body is checked on demand, as the call can come before the function in the file. The body is checked as any other, and then for what a `constexpr` body must not do (`Constexpr_body`): call a function that is not `constexpr`, or name a variable of the module.
+1. It checks the body of `triangle`, if that was not done yet (`check` in `constexpr_functions.ml`). That happens only while the interface is read: here `ten` is checked after it, and the body was checked at its end. The body is checked as any other, and then for what a `constexpr` body must not do (`Constexpr_body`): call a function that is not `constexpr`, or name a variable of the module.
 2. It lowers that one function to Core (`Lower.function_alone`), with the structs that it names.
 3. It turns the arguments, `4` as a `Typed.constant`, into values of the evaluator (`Evaluated.argument`).
 4. `Core_eval.call` runs the Core, which gives an `int` of 10 (see [core_eval.md](core_eval.md)).
@@ -1644,7 +1726,7 @@ constexpr int itself(int n) {
 int one = itself(1);
 ```
 
-A body with an error is reported once, where it is written, and a call of it is not reported again. So is a body with a syntax error, which the parser has reported and not the check: `Constexpr_body.check` finds the `Invalid` parts of the tree, and the function is not lowered. A module whose names, interface or included interfaces have an error runs no call at all (`calls` in `driver.ml`), as `Lower` takes only code that has none. A syntax error elsewhere in the module does not stop a call. The limit on steps comes from `-fconstexpr-steps=N`, through `Driver.options`.
+A body with an error is reported once, where it is written, and a call of it is not reported again. So is a body with a syntax error, which the parser has reported and not the check: `Constexpr_body.check` finds the `Invalid` parts of the tree, and the function is not lowered. A module whose names or included interfaces have an error runs no call at all (`calls` in `driver.ml`), as `Lower` takes only code that has none. A syntax error elsewhere in the module does not stop a call, and neither does an error in another type. The limit on steps comes from `-fconstexpr-steps=N`, through `Driver.options`.
 
 What stops an evaluation is reported at the statement in the body, with the call beside it:
 
@@ -1658,7 +1740,7 @@ error: evaluation of the initializer of a module-level variable failed
     │                 ---------------- in this call
 ```
 
-A call in a type or in a `constexpr` constant is not implemented yet: those are evaluated while the interface is read, before the bodies are checked. So is a call of a function of another module, which would need its body from the interface (`DESIGN.md`, "A `constexpr` function of an interface is defined there"). `Check` runs the evaluator, and not `Constant.eval` over the typed tree, so that loops, pointers and locals are done once, on Core, where they are already plain.
+A call of a function of another module is not implemented yet, as it would need its body from the interface (`DESIGN.md`, "A `constexpr` function of an interface is defined there"). `Check` runs the evaluator, and not `Constant.eval` over the typed tree, so that loops, pointers and locals are done once, on Core, where they are already plain.
 
 ### A check that is certain to fail is an error
 
@@ -2017,7 +2099,7 @@ For `Interface`:
 2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
 3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
-5. `constant_named` in `lib/interface/interface.ml`: what a name in a constant is, found on demand. Then `lib/interface/constant_progress.mli` for the `constexpr` constants, and `enumerators` in `elaborate.ml` for the values of one body.
+5. `found` in `lib/interface/interface.ml`: what a name is, found on demand for a constant or for a `constexpr` function. Then `lib/interface/constant_progress.mli` for the `constexpr` constants, `declaration_progress.mli` for the functions and the variables, and `enumerators` in `elaborate.ml` for the values of one body.
 6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
 7. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
 8. `lib/interface/function_declarations.mli`: what the declarations of one function must say the same, which `add_symbol` in `interface.ml` and `match_function` in `matching.ml` ask. `lib/interface/qualifiers_without_effect.mli` has the warnings for what they say in vain.

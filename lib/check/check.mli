@@ -49,11 +49,44 @@
     - {!Literal} and {!Text} read numbers and strings.
     - {!State} is what they share, and {!Errors} has all the messages. *)
 
-val constant : Target.t -> Interface.constant_in_type
-(** [constant target scope ~named purpose e] is the value of [e], a constant
-    expression in a type that is written at module level, where [scope] has the
-    names. [purpose] says what it is for: the length of an array, the value of
-    an enumerator, the width of a bit-field or the index of a designator.
+(** Whether a call of a `constexpr` function runs where a constant is needed. *)
+type calls = Constexpr_functions.calls =
+  | Run of { steps : int; depth : int }
+      (** with at most [steps] steps for each constant, and at most [depth]
+          calls nested in it *)
+  | Skip
+      (** An earlier phase has reported an error, which can be in a type that a
+          function has, so no function may be lowered. Such a call has no value,
+          and nothing is said about it. *)
+
+type source = Constexpr_functions.source = { path : Path.t; text : string }
+(** The `.clm` of a module, which a position in Core is of. *)
+
+type constexpr_functions = Constexpr_functions.checked
+(** The `constexpr` functions of a module, checked. It is a value that nothing
+    changes, and has no path in it. *)
+
+val constexpr :
+  Target.t ->
+  Modules.t ->
+  resolved:Resolve.t ->
+  calls:calls ->
+  source ->
+  Ast.file ->
+  Interface.on_demand ->
+  constexpr_functions Interface.checks
+(** [constexpr target module_ ~resolved ~calls source file] is what
+    [Interface.read] needs for [file], the file of [module_], as its [checks].
+    [source] is the path and the text of [file]. [resolved] has what each name
+    in the `constexpr` functions of [file] means.
+
+    {1 A constant in a type}
+
+    [constant scope ~named purpose e] of the result is the value of [e], a
+    constant expression in a type that is written at module level, where [scope]
+    has the names. [purpose] says what it is for: the length of an array, the
+    value of an enumerator, the width of a bit-field or the index of a
+    designator.
 
     {v
     constexpr int N = 4;
@@ -62,24 +95,23 @@ val constant : Target.t -> Interface.constant_in_type
 
     For `Small * N`, [named] gives `Small` as an `int` of 1, as its body is
     being read, and `N` as an `int` of 4, which gives 4. [e] is checked in a
-    module that has only those values. It reads no other names, which is why the
-    types of a module's interface can be known before its bodies are resolved.
+    module that has only those values.
 
-    A name of a function or a variable is reported, as it has no value, and a
-    name of a type is not implemented:
+    A name of a variable is reported, as it has no value, and a name of a type
+    is not implemented:
 
     {v
     int length = 3;
     int[length] xs;
 
     error: attempt to use a non-constant value in the length of an array
-    v} *)
+    v}
 
-val eval_const : Target.t -> Interface.eval_const
-(** [eval_const target scope ~named ~declared e] is the value of the initializer
-    [e] of a `constexpr` constant, as [Interface.eval_const] says. [e] is
-    checked as the initializer of a module's variable is, in a module that has
-    only the values of the names in it, as for {!constant}:
+    {1 A `constexpr` constant}
+
+    [eval_const scope ~named ~declared e] is the value of the initializer [e] of
+    a `constexpr` constant. [e] is checked as the initializer of a module's
+    variable is, in a module that has only the values of the names in it:
 
     {v
     module limits = #include "limits";      limits::LIMIT is 64
@@ -87,38 +119,43 @@ val eval_const : Target.t -> Interface.eval_const
     v}
 
     A constant of another type than an integer type that is not an enum, a
-    floating type, `bool` and `nullptr_t` is reported as not implemented. *)
+    floating type, `bool` and `nullptr_t` is reported as not implemented.
 
-(** Whether a call of a `constexpr` function runs where a constant is needed. *)
-type calls = Constexpr_functions.calls =
-  | Run of { steps : int; depth : int; file : Path.t; text : string }
-      (** with at most [steps] steps for each constant, and at most [depth]
-          calls nested in it. [file] is the `.clm` of the module and [text] its
-          text, which a position in Core is of. *)
-  | Skip
-      (** An earlier phase has reported an error, which can be in a type that a
-          function has, so no function may be lowered. Such a call has no value,
-          and nothing is said about it. *)
+    {1 The functions that they call}
+
+    Both can call a `constexpr` function of [file]. It is checked then, when the
+    types of the file are only half known, and what it names is read first:
+
+    {v
+    int[width()] row = {};                        calls `width`, which is checked,
+    constexpr int width() { return 2 * HALF; }    and asks for `HALF`, which is
+    constexpr int HALF = 8;                       evaluated
+    v}
+
+    [functions ()] checks the functions that no constant has called. *)
 
 val run :
   Target.t ->
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
-  calls:calls ->
+  constexpr:constexpr_functions ->
+  source ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [run target module_ ~resolved ~interface ~calls file] type checks [file],
-    the [.clm] of [module_], as [Modules] read it. [resolved] has what each name
-    in it means, and [interface] the types of its own names and of those of the
-    modules it includes.
+(** [run target module_ ~resolved ~interface ~constexpr source file] type checks
+    [file], the [.clm] of [module_], as [Modules] read it. [resolved] has what
+    each name in it means, and [interface] the types of its own names and of
+    those of the modules it includes. [constexpr] is what [Interface.read] gave
+    with {!val-constexpr}: these functions are not checked again. [source] is
+    the path and the text of [file].
 
     Where a constant is needed, a call of a `constexpr` function of the module
-    runs at compile time, as [calls] says. The function is checked first if it
-    has not been yet, and lowered alone ([Lower.function_alone]):
+    runs at compile time, as {!val-constexpr} was told. The function is lowered
+    alone for the first call ([Lower.function_alone]):
 
     {v
-    constexpr int twice(int n) { return n * 2; }    checked and lowered here,
+    constexpr int twice(int n) { return n * 2; }    lowered here,
     int four = twice(2);                            for this call, which is 4
     v}
 
@@ -133,11 +170,11 @@ val functors_of :
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
-  calls:calls ->
+  constexpr:constexpr_functions ->
+  source ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [functors_of target module_ ~resolved ~interface ~calls file] is what {!run}
-    gives, without what is outside of the functors of [file]. Only their bodies
-    are checked, and the `constexpr` functions that a constant in them calls. It
-    is for the code of an application in another module. [resolved] is as
-    {!Resolve.for_functors} gives it. *)
+(** [functors_of target module_ ~resolved ~interface ~constexpr source file] is
+    what {!run} gives, without what is outside of the functors of [file]. Only
+    their bodies are checked. It is for the code of an application in another
+    module. [resolved] is as {!Resolve.functors} gives it. *)

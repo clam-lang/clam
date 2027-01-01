@@ -1,0 +1,20 @@
+module type Any { type Key; }
+
+// The body of a `constexpr` function is a part of what other modules see, so
+// whoever includes this file gets its errors, once.
+constexpr int wrong(int n) {
+    int* p = n; // error
+    return n;
+}
+constexpr int missing() { return nowhere; } // error
+int plain(int n) {
+    int* p = n; // an error only for who compiles this file
+    return n;
+}
+
+int[wrong(1)] cells = {};
+
+module cell(elem : Any) {
+    int[wrong(2)] held = {};
+    int start = wrong(3);
+}

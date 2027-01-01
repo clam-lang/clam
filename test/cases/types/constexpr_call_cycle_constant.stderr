@@ -1,0 +1,4 @@
+error: cycle detected when evaluating `N`
+    ┌─ constexpr_call_cycle_constant.clm:1:15
+  1 │  constexpr int N = size(false); // error: `size` is checked for it, which needs `N`
+    │                ^ its value needs itself

@@ -93,7 +93,7 @@ module Types = struct
     | Not_constant
         (** a variable, as `n` in `int[n]`, or a macro of a C header that is not
             a constant *)
-    | Function_name of constexpr
+    | Function_name of function_
         (** `twice` in `twice(2)`, which a constant can call if it is
             `constexpr` *)
     | Type_name  (** `Colour` in `(Colour)1` *)
@@ -113,8 +113,22 @@ module Types = struct
       A constant or the type of a function that needs itself is reported, and is
       [Reported]. *)
 
+  (** What the initializer of a `constexpr` constant gives. *)
+  type evaluation =
+    | Evaluates_to of constant
+    | Evaluation_reported  (** it has no value, which the diagnostics say *)
+    | Needs_function_being_checked
+        (** It calls a function whose body is being checked, and which names the
+            constant. That is a cycle, which is left to who knows the name of
+            the constant:
+
+            {v
+            constexpr int size() { return sizeof(int[N]); }
+            constexpr int N = size();
+            v} *)
+
   type evaluated_constant = {
-    found : constant option;  (** [None] when what is wrong was reported *)
+    found : evaluation;
     diagnostics : Source.Diagnostic.t list;
   }
 
@@ -130,8 +144,7 @@ module Types = struct
       that [e] can have in it: those of the module or the module type that
       declares the constant. [named] says what they are.
 
-      It is [Check.eval_const], which has to be handed in, as `Check` depends on
-      this library. *)
+      See {!checks}. *)
 
   type constant_in_type =
     Modules.t -> named:names_in_constant -> Elaborate.constant
@@ -140,7 +153,7 @@ module Types = struct
       types that are written where [scope] has the names, as [eval_const] is for
       an initializer.
 
-      It is [Check.constant], which has to be handed in. *)
+      See {!checks}. *)
 
   type names = {
     type_of : Ty.slot Symbol.Map.t;
@@ -300,12 +313,14 @@ module Types = struct
       v} *)
 
   type declarations = {
-    value : Symbol.t -> value option;
+    value : Symbol.t -> used_at:Source.Span.t -> value option;
         (** a function, a variable or a constant, or [None] for anything else,
             and for what was reported *)
-    type_ : Symbol.t -> Ty.slot option;
+    is_type : Symbol.t -> bool;
+        (** whether it is a named type, which nothing has to be read for *)
+    type_ : Symbol.t -> used_at:Source.Span.t -> Ty.slot option;
         (** what a named type stands for, or [None] for what is not one *)
-    real_value : Symbol.t -> Symbol.t;
+    real_value : Symbol.t -> used_at:Source.Span.t -> Symbol.t;
         (** what a function or a variable stands for, as far as the files show.
             After `module own : Counts = h;` it gives `h::counter` for
             `own::counter`, and so it does for the `counter` of a module that a
@@ -317,8 +332,24 @@ module Types = struct
             message *)
   }
   (** What `Check` asks of the names that are not of a function. They are
-      functions, and not the maps of {!t}, so that what answers can find a thing
-      when it is asked for. *)
+      functions, and not the maps of {!t}, as a `constexpr` function can be
+      checked while the file is read, and what it names is read then. [used_at]
+      is where the name is used, for what is wrong with that. *)
+
+  type on_demand = { declarations : declarations; bodies : Elaborate.bodies }
+  (** What is known of a file while it is read: its names, and the members of
+      its structs. *)
+
+  type 'functions checks = {
+    constant : constant_in_type;
+    eval_const : eval_const;
+    functions : unit -> 'functions * Source.Diagnostic.t list;
+        (** checks the `constexpr` functions that no constant has called, and
+            gives all of them, with what there is to report about any *)
+  }
+  (** What {!S.read} needs of `Check`, which depends on this library and so has
+      to hand it in ([Check.constexpr]). Both kinds of constants can call the
+      `constexpr` functions of the file, which are checked then. *)
 
   type file = {
     own : t;  (** what the file declares, and nothing of other modules *)
@@ -420,8 +451,9 @@ module type S = sig
       So `Check` and `Lower` treat a use of the macro as a call. *)
 
   val declarations : t -> declarations
-  (** [declarations t] answers from what is in [t]. Its [real_value] has a table
-      that it makes once, so keep it for all the names of a file. *)
+  (** [declarations t] answers from what is in [t], all of which is known. Its
+      [real_value] has a table that it makes once, so keep it for all the names
+      of a file. *)
 
   val union : t -> t -> t
   (** [union a b] has what is in [a] and what is in [b]. They are of different
@@ -434,13 +466,12 @@ module type S = sig
     Symbol.Body_id.origin ->
     interface:t option ->
     included:t ->
-    constant:constant_in_type ->
-    eval_const:eval_const ->
+    checks:(on_demand -> 'functions checks) ->
     Ast.file ->
-    file * Source.Diagnostic.t list
-  (** [read target module_ origin ~interface ~included ~constant ~eval_const
-       file] is the types of what [file] declares and includes, and what there
-      is to report.
+    (file * 'functions) * Source.Diagnostic.t list
+  (** [read target module_ origin ~interface ~included ~checks file] is the
+      types of what [file] declares and includes, its checked `constexpr`
+      functions, and what there is to report.
 
       - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
@@ -449,11 +480,13 @@ module type S = sig
       - [included] is what the modules that [file] includes gave. It can have
         more modules in it: the time does not depend much on how many there are,
         but for a [file] with an [interface], which goes through them all.
-      - [constant] evaluates the constants in types, and [eval_const] the value
-        of each `constexpr` constant that [file] declares. Both find what a name
-        stands for on demand: a constant is evaluated, and the type whose body
-        declares an enumerator or the declarations of a function are read, when
-        one is needed. So the order of the declarations does not matter:
+      - [checks known] evaluates the constants in types, and the value of each
+        `constexpr` constant that [file] declares, and checks the functions that
+        these call. [known] is what is known of [file] at each moment. What a
+        name stands for is found on demand: a constant is evaluated, and the
+        type whose body declares an enumerator or the declarations of a function
+        are read, when one is needed. So the order of the declarations does not
+        matter:
 
       {v
       int[(int)LARGE] table = {};                 int[4]

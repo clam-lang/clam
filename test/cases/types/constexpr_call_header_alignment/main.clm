@@ -1,0 +1,25 @@
+// The functions are checked while the types are read, and the error names the
+// typedef of the header also then.
+module virtio = #include "virtio.h";
+
+// Another name for it, which the error does not use.
+type Mine = virtio::desc_t;
+
+constexpr int first(virtio::desc_t* at) { return (int)at.addr; }
+
+constexpr int lost() {
+    struct virtio::desc plain = { 1, 2, 3 };
+    return first(&plain);
+}
+
+int[lost()] in_function = {};
+
+constexpr struct virtio::desc*? any() { return nullptr; }
+
+constexpr int is_null(virtio::desc_t*? at) { return at == nullptr ? 1 : 2; }
+
+int[is_null(any())] in_constant = {};
+
+void local() {
+    int[is_null(any())] numbers = {};
+}

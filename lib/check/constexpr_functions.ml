@@ -3,32 +3,38 @@ module File_path = Path
 open Ast
 open State
 
-type calls =
-  | Run of { steps : int; depth : int; file : File_path.t; text : string }
-  | Skip
+type calls = Run of { steps : int; depth : int } | Skip
+type source = { path : File_path.t; text : string }
 
-(* How far a `constexpr` function of the module has got. It is checked once,
-   where it is written or where a constant calls it first, whichever comes
-   first, and lowered once, when a constant calls it. *)
-type progress =
-  | Being_checked
-  | Checked of { fn : Typed.fn option; run : runnable }
+(* A function that was checked. One without an error can run. *)
+type function_ = Has_errors of Typed.fn option | Can_run of Typed.fn
 
-and runnable =
-  | Has_errors
-  | Not_lowered of Typed.fn
-  | Lowered of Core_eval.function_
-
+(* How far a `constexpr` function of the module has got. It is checked once, when
+   a constant calls it or after all of them. *)
+type progress = Being_checked | Checked of function_
 type definition = { names : Modules.t; owner : Symbol.Owner.t; decl : fn_decl }
 
-type t = {
+(* What is the same for all the functions of the module. *)
+type file = {
   calls : calls;
   module_id : Symbol.Module_id.t;
+  next_index : int;  (** for a symbol, of which [Lower] makes none here *)
+}
+
+type t = {
+  file : file;
+  path : File_path.t;
   lines : Source.Lines.t Lazy.t;
-  symbols : Symbol.Supply.t;
-      (** for [Lower], which makes none for a function *)
   definitions : definition Symbols.t;
   mutable progress : progress Symbols.t;
+  mutable lowered : Core_eval.function_ Symbols.t;
+      (** each that a constant has called *)
+}
+
+type checked = {
+  in_file : file;
+  functions : function_ Symbols.t;
+  kept : State.kept;
 }
 
 let defined_symbol names decl =
@@ -56,26 +62,36 @@ let definitions_in bodies =
             None))
   |> Symbols.of_list
 
+let checked_fn = function Has_errors fn -> fn | Can_run fn -> Some fn
+
 let set_progress ctx symbol progress =
   ctx.progress <- Symbols.add symbol progress ctx.progress
+
+(* What a name in the body of [fn] is declared as. What is wrong with one was
+   reported at the name when [fn] was checked. *)
+let value_for (st : State.t) ({ span; _ } : Typed.fn) symbol =
+  st.declarations.value symbol ~used_at:span
 
 (* A `constexpr` function is checked aside from what is being checked, which
    can be another function, as for `case twice(2):` in it. One with an error
    cannot be lowered, nor one with a part that was reported before, as a syntax
-   error, which is not in what its check reports. *)
+   error, which is not in what its check reports. A struct of the file with a
+   member that was reported can be in any function, so then none is lowered. *)
 let check ctx (st : State.t) symbol { names; owner; decl } =
   match Symbols.find_opt symbol ctx.progress with
-  | Some (Checked { fn; _ }) -> fn
+  | Some (Checked function_) -> checked_fn function_
   | Some Being_checked -> failwith "a function checked within its own check"
   | None ->
       set_progress ctx symbol Being_checked;
       let fn, diagnostics =
         Diagnostics.collecting st.diagnostics @@ fun () ->
-        owned_by st owner @@ fun () ->
-        Flow.aside st.flow @@ fun () -> Function.check st names decl
+        State.aside st owner @@ fun () -> Function.check st names decl
       in
       let body =
-        Option.map (Constexpr_body.check ~value:st.declarations.value) fn
+        Option.map
+          (fun (fn : Typed.fn) ->
+            Constexpr_body.check ~value:(value_for st fn) fn)
+          fn
       in
       let diagnostics =
         diagnostics
@@ -84,46 +100,58 @@ let check ctx (st : State.t) symbol { names; owner; decl } =
             body
       in
       report_all st diagnostics;
-      let run =
+      let function_ =
         match (fn, body) with
         | Some fn, Some { body = Complete; _ }
-          when not (List.exists Diagnostic.is_error diagnostics) ->
-            Not_lowered fn
+          when not
+                 (List.exists Diagnostic.is_error diagnostics
+                 || Interface.Elaborate.has_reported (bodies st)) ->
+            Can_run fn
         | Some _, Some { body = Complete | Has_reported_part; _ }
         | Some _, None
         | None, _ ->
-            Has_errors
+            Has_errors fn
       in
-      set_progress ctx symbol (Checked { fn; run });
+      set_progress ctx symbol (Checked function_);
       fn
 
-let lowered ctx (st : State.t) ~file fn : Core_eval.function_ =
+let lowered ctx (st : State.t) fn : Core_eval.function_ =
+  let { module_id; next_index; calls = _ } = ctx.file in
   let { Lower.fn; bodies = adts; declared_const } =
-    Lower.function_alone ~symbols:ctx.symbols ~value:st.declarations.value
-      ~structs:(structs st) ~file ~lines:(Lazy.force ctx.lines) fn
+    Lower.function_alone
+      ~symbols:(Symbol.Supply.create module_id ~next_index)
+      ~value:(value_for st fn) ~structs:(structs st) ~file:ctx.path
+      ~lines:(Lazy.force ctx.lines) fn
   in
   { fn; adts; declared_const }
 
+let lowered_once ctx st symbol fn =
+  match Symbols.find_opt symbol ctx.lowered with
+  | Some lowered -> lowered
+  | None ->
+      let lowered = lowered ctx st fn in
+      ctx.lowered <- Symbols.add symbol lowered ctx.lowered;
+      lowered
+
 (* The function [symbol] of the module, ready to run for the call at [call]. *)
-let rec runnable ctx st ~file symbol ~call =
+let rec runnable ctx st symbol ~call =
   let failed failure = Error (Constant.Call_failed { call; failure }) in
   match
     ( Symbols.find_opt symbol ctx.progress,
       Symbols.find_opt symbol ctx.definitions )
   with
-  | _ when not (Symbol.Module_id.equal (Symbol.module_id symbol) ctx.module_id)
+  | _
+    when not
+           (Symbol.Module_id.equal (Symbol.module_id symbol) ctx.file.module_id)
     ->
       failed Of_another_module
   | Some Being_checked, _ -> failed (Being_checked symbol)
-  | Some (Checked { run = Has_errors; _ }), _ -> Error Constant.Already_reported
-  | Some (Checked { run = Lowered f; _ }), _ -> Ok f
-  | Some (Checked { fn; run = Not_lowered typed }), _ ->
-      let f = lowered ctx st ~file typed in
-      set_progress ctx symbol (Checked { fn; run = Lowered f });
-      Ok f
+  | Some (Checked (Has_errors _)), _ -> Error Constant.Already_reported
+  | Some (Checked (Can_run fn)), _ -> Ok (lowered_once ctx st symbol fn)
   | None, Some definition ->
       ignore (check ctx st symbol definition);
-      runnable ctx st ~file symbol ~call
+      runnable ctx st symbol ~call
+  (* [Modules] rejects a `constexpr` function without a body. *)
   | None, None -> Error Already_reported
 
 let name_of_global : Core.global -> string = function
@@ -136,7 +164,7 @@ let name_of_global : Core.global -> string = function
 
 (* What a call in a body that runs at compile time calls. A call through a
    pointer can lead to a function that is not `constexpr`. *)
-let callee ctx (st : State.t) ~file ~call (global : Core.global) =
+let callee ctx (st : State.t) ~call (global : Core.global) =
   let not_constexpr =
     Error
       (Constant.Call_failed
@@ -144,9 +172,9 @@ let callee ctx (st : State.t) ~file ~call (global : Core.global) =
   in
   match global with
   | Native symbol -> (
-      match st.declarations.value symbol with
+      match st.declarations.value symbol ~used_at:call with
       | Some { kind = Function { constexpr = Constexpr; _ }; _ } ->
-          runnable ctx st ~file symbol ~call
+          runnable ctx st symbol ~call
       | Some
           {
             kind =
@@ -167,15 +195,15 @@ let arguments st args =
           |> Result.map (fun value -> value :: rest)))
     args (Ok [])
 
-let run_call ctx st ~steps ~depth ~file symbol args ~(at : Typed.expr) =
+let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
   let failed failure =
     Error (Constant.Call_failed { call = at.span; failure })
   in
-  match (arguments st args, runnable ctx st ~file symbol ~call:at.span) with
+  match (arguments st args, runnable ctx st symbol ~call:at.span) with
   | Error failure, _ -> failed failure
   | _, Error error -> Error error
   | Ok args, Ok f -> (
-      let find = callee ctx st ~file ~call:at.span in
+      let find = callee ctx st ~call:at.span in
       match Core_eval.call ~steps ~depth ~find f args with
       | Ok value -> (
           match Evaluated.result (structs st) at.ty value with
@@ -190,41 +218,60 @@ let run_call ctx st ~steps ~depth ~file symbol args ~(at : Typed.expr) =
 
 (* A call of [symbol] where a constant is needed, as [Constant.call]. *)
 let call ctx (st : State.t) symbol args ~(at : Typed.expr) =
-  match st.declarations.value symbol with
+  match st.declarations.value symbol ~used_at:at.span with
   | Some { kind = Function { constexpr = Not_constexpr; _ }; _ } ->
       Error
         (Constant.Call_failed
            { call = at.span; failure = Not_constexpr (Symbol.name symbol) })
   | Some { kind = Function { constexpr = Constexpr; _ }; _ } -> (
-      match ctx.calls with
+      match ctx.file.calls with
       | Skip -> Error Already_reported
-      | Run { steps; depth; file; _ } ->
-          run_call ctx st ~steps ~depth ~file symbol args ~at)
+      | Run { steps; depth } -> run_call ctx st ~steps ~depth symbol args ~at)
   | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
       Error Not_constant
 
-let create calls module_ ~resolved bodies =
+let with_source { path; text } file ~definitions ~progress =
   {
-    calls;
-    module_id = Modules.id module_;
-    lines =
-      lazy
-        (match calls with
-        | Run { text; _ } -> Source.Lines.of_text text
-        | Skip -> failwith "the lines of a module whose calls do not run");
-    symbols =
-      Symbol.Supply.create (Modules.id module_)
-        ~next_index:(Resolve.next_index resolved);
-    definitions = definitions_in bodies;
-    progress = Symbols.empty;
+    file;
+    path;
+    lines = lazy (Source.Lines.of_text text);
+    definitions;
+    progress;
+    lowered = Symbols.empty;
   }
+
+let create calls source module_ ~resolved bodies =
+  with_source source
+    {
+      calls;
+      module_id = Modules.id module_;
+      next_index = Resolve.next_index resolved;
+    }
+    ~definitions:(definitions_in bodies) ~progress:Symbols.empty
+
+let check_all ctx st =
+  Symbols.iter
+    (fun symbol definition -> ignore (check ctx st symbol definition))
+    ctx.definitions;
+  let functions =
+    Symbols.map
+      (function
+        | Checked function_ -> function_
+        | Being_checked -> failwith "a function whose check has not ended")
+      ctx.progress
+  in
+  { in_file = ctx.file; functions; kept = State.kept st }
+
+let after { in_file; functions; kept = _ } source =
+  with_source source in_file ~definitions:Symbols.empty
+    ~progress:(Symbols.map (fun function_ -> Checked function_) functions)
+
+let kept { kept; _ } = kept
 
 let function_ ctx st names decl =
   match
     defined_symbol names decl
-    |> Option.and_then (fun symbol ->
-        Symbols.find_opt symbol ctx.definitions
-        |> Option.map (fun definition -> (symbol, definition)))
+    |> Option.and_then (fun symbol -> Symbols.find_opt symbol ctx.progress)
   with
-  | Some (symbol, definition) -> check ctx st symbol definition
-  | None -> Function.check st names decl
+  | Some (Checked function_) -> checked_fn function_
+  | Some Being_checked | None -> Function.check st names decl

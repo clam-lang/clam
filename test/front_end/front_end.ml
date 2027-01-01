@@ -22,26 +22,22 @@ let check src =
       file
     |> fun { module_; diagnostics; _ } -> printed (module_, diagnostics)
   in
-  let { Interface.own = interface; _ } =
+  let calls : Check.calls =
+    Run { steps = Core_eval.default_steps; depth = Core_eval.default_depth }
+  in
+  let source : Check.source =
+    { path = Path.of_string "/main.clm"; text = src }
+  in
+  let resolved = Resolve.run names file |> printed in
+  let { Interface.own = interface; _ }, constexpr =
     Interface.read Target.host names Implementation ~interface:None
       ~included:(Interface.prelude Target.host)
-      ~constant:(Check.constant Target.host)
-      ~eval_const:(Check.eval_const Target.host)
+      ~checks:(Check.constexpr Target.host names ~resolved ~calls source file)
       file
     |> printed
   in
-  let resolved = Resolve.run names file |> printed in
   let typed =
-    Check.run Target.host names ~resolved ~interface
-      ~calls:
-        (Run
-           {
-             steps = Core_eval.default_steps;
-             depth = Core_eval.default_depth;
-             file = Path.of_string "/main.clm";
-             text = src;
-           })
-      file
+    Check.run Target.host names ~resolved ~interface ~constexpr source file
     |> printed
   in
   { interface; typed }

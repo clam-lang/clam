@@ -1076,7 +1076,7 @@ A statement has as its span the innermost expression or statement of the program
 
 ## A function can be lowered alone
 
-`Check` runs a `constexpr` function where a constant is needed, before the rest of the module is checked, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function, and gives it with the members of the structs that it names, and of those that these have in them. It needs only the interface, as `Lower.run` does for each function:
+`Check` runs a `constexpr` function where a constant is needed, which can be while the types of the module are still being read, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function, and gives it with the members of the structs that it names, and of those that these have in them. It asks only what a name of the module is declared as, as `Lower.run` does for each function:
 
 ```c
 type Point = struct { int x; int y; };

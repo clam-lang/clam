@@ -1,0 +1,50 @@
+// A type or a constant and a function that need each other.
+
+int[length()] row = {};
+constexpr int length() { return row[0]; } // error: through the type of `row`
+
+constexpr int SELF = itself(1); // error: a cycle, though the call never gets to `SELF`
+constexpr int itself(int n) { return n > 0 ? 1 : SELF; }
+
+int[asked_first()] first_asked = {};
+constexpr int asked_first() { return LATER; }
+constexpr int LATER = asked_first(); // error: the same, with the function first
+
+int[through()] cells = {};
+constexpr int through() { return MIDDLE; }
+constexpr int MIDDLE = other() + 1; // error: through two functions
+constexpr int other() { return through(); }
+
+type Kind = enum {
+    First = kinds(),
+    Second,
+};
+constexpr int kinds() { return (int)Second; } // error: through an enumerator
+
+type Row = int[width()];
+constexpr int width() {
+    Row cells = {}; // error: through a type
+    return cells[0];
+}
+
+constexpr int local() {
+    int[local()] cells = {}; // error: through its own body
+    return 1;
+}
+
+constexpr int mutual() {
+    int[partner()] cells = {};
+    return 1;
+}
+constexpr int partner() {
+    int[mutual()] cells = {}; // error: through the body of `mutual`
+    return 1;
+}
+
+// A call needs only the type of the function, so this is no cycle.
+constexpr int countdown(int n) {
+    return n == 0 ? 3 : countdown(n - 1); // fine
+}
+int[countdown(5)] counted = {};
+
+int main() { return 0; }

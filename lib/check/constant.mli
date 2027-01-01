@@ -163,6 +163,14 @@ val position : Typed.expr -> at_most:int -> (int, error) result
     [at_most]: 3 for an index of an `int[4]`, and 4 for a bound of a slice of
     it. *)
 
+val required_position :
+  call:call -> Typed.expr -> at_most:int -> (int, error) result
+(** [required_position ~call e ~at_most] is {!position} for an index that must
+    be a constant, as that of a designator. A call in it is given to [call], as
+    {!required} does:
+
+    {v int[*] xs = { [twice(2)] = 7 };     call twice [(int, 2)] v} *)
+
 val int_of : Typed.constant -> Z.t
 (** [int_of value] is the number that an integer is, or 0 or 1 for a `bool`. It
     raises for any other [value]. *)

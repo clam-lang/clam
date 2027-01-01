@@ -1,0 +1,31 @@
+type Point = struct { int x; int y; };
+
+constexpr int size() {
+    Point p = { 1, 2 }; // not implemented: its members are not read before `cells`
+    return p.x + p.y;
+}
+constexpr int sum(Point p) { return p.x + p.y; }
+constexpr Point at(int n) {
+    Point p = { n, n };
+    return p;
+}
+
+int[size()] cells = {};
+int[at(1).x] of_result = {}; // not implemented: the type of `at`
+
+type Line = struct {
+    int[sum({ 1, 2 })] cells; // not implemented: the members are read one struct at a time
+};
+
+constexpr int SUM = sum(at(2)); // not run, as `Line` has an error
+
+// The same for what a module with a module type stands for.
+module stdlib = #include "<stdlib.h>";
+module type Absolute { int abs(int n); }
+module own : Absolute = stdlib;
+
+constexpr int is_given(int(int)* f) { return 1; }
+constexpr int passes() { return is_given(own::abs); } // not implemented: what is `own::abs`?
+int[passes()] passed = {};
+
+int main() { return SUM; }

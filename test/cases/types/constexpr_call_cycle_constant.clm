@@ -1,0 +1,5 @@
+constexpr int N = size(false); // error: `size` is checked for it, which needs `N`
+
+constexpr int size(bool is_large) { return is_large ? N : 1; }
+
+int main() { return N; }

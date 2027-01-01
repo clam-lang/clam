@@ -1,0 +1,19 @@
+type Flags = struct { unsigned int : 2; };
+
+int[8] cells = (int[8]){};
+
+int twice(int n) {
+  int %1 = 2 * n;
+  return %1;
+}
+
+int use(Flags* flags) {
+  int[2] local;
+  local = (int[2]){4, 6};
+  unsigned long %4 = #check_index(1, 2);
+  int %5 = (int)flags->low;
+  int %6 = local[%4] + %5;
+  unsigned long %7 = #check_index(0, 8);
+  int %8 = %6 + cells[%7];
+  return %8;
+}

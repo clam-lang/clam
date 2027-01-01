@@ -2,10 +2,6 @@ error: cycle detected when computing the type of `alone`
     ┌─ constexpr_signature_cycle.clm:2:25
   2 │  constexpr int alone(int[alone(1)]* p) { return 1; } // error: a cycle
     │                          ^^^^^ this needs the type that it is a part of
-error: calling a function in a type or a `constexpr` constant is not implemented yet
-    ┌─ constexpr_signature_cycle.clm:4:25
-  4 │  constexpr int first(int[second(1)]* p) { return 1; } // not implemented: a call in a type
-    │                          ^^^^^^ 
 error: cycle detected when computing the type of `first`
     ┌─ constexpr_signature_cycle.clm:5:26
   5 │  constexpr int second(int[first(1)]* p) { return 1; } // error: a cycle through `first`

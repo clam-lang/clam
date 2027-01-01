@@ -94,6 +94,31 @@ The queries of `lib/semantic` need the tree of each file that a check read, to f
 
 When artifacts are read from files, no tree will be there. Then the file will be parsed again when a query needs it.
 
+## The `constexpr` functions are kept with the types
+
+A file with no `.clmi` is what others see of its module, and its types can call its own functions. The functor below is checked only when a module applies it, and its constant calls `width` then ([check.md](check.md), "A constant in a type can call a `constexpr` function"):
+
+```c
+// cells.clm
+constexpr int width(int n) { return 2 * n; }
+
+int[width(1)] pair = {}; // `width` is checked and runs when the types are read
+
+module type Any {
+    type Key;
+}
+
+module cells(elem : Any) {
+    int eight = width(4); // `width` runs again, if something applies `cells`
+}
+```
+
+So the artifact has the checked functions, and what each name in them stands for (`Interface_artifact.constexpr`). That is the test `a functor calls the constexpr functions of an artifact`.
+
+They are values. While the types are read, `Constexpr_functions.t` changes as functions are checked and lowered, and `check_all` takes the result out of it. What was lowered stays behind, as the Core of a function has the path of the file in it, which is not an input of the artifact: a path can be written in two ways. A function that is called again is lowered again.
+
+An edit of the body of `width` changes the text of `cells.clm`, and so the artifact of each file that reaches it. That is as it should be, as the body can change a length there. An edit of any other body does the same, though it changes nothing that others see: the text is compared as a whole.
+
 ## What it costs
 
 `bench.exe -- --only recheck`, the check of `main.clm` after an edit, when it includes 400 interfaces of 100 declarations each, from one run of `bench/against_base.sh` on a busy machine:

@@ -1,0 +1,10 @@
+module stack = #include "stack";
+
+type Entry = struct { stack::Stack* stack; int[levels(2)] level; };
+
+// This file is included, and its constants call its own functions too.
+constexpr int levels(int n) { return n + EXTRA; }
+constexpr int EXTRA = half(2);
+constexpr int half(int n) { return n / 2; }
+
+int count(int[levels(1)]* counts) { return (*counts)[1]; }

@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ lib.clm:6:14
+  6 │      int* p = n; // error
+    │               ^ expected `int*`, found `int`
+error: cannot find `nowhere` in this scope
+    ┌─ lib.clm:9:34
+  9 │  constexpr int missing() { return nowhere; } // error
+    │                                   ^^^^^^^ not found in this scope

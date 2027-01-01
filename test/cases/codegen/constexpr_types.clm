@@ -1,0 +1,14 @@
+// A call in a type and in a `constexpr` constant leaves only its value.
+
+constexpr int twice(int n) { return 2 * n; }
+constexpr int FOUR = twice(2);
+
+int[twice(FOUR)] cells = {}; // an `int[8]`
+
+type Size = enum { Large = twice(3) };
+type Flags = struct { unsigned low : twice(1); };
+
+int use(Flags* flags) {
+    int[twice(1)] local = { FOUR, (int)Large };
+    return local[1] + (int)flags.low + cells[0];
+}

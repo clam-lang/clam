@@ -4,8 +4,11 @@ open Ast
 open State
 
 type calls = Constexpr_functions.calls =
-  | Run of { steps : int; depth : int; file : File_path.t; text : string }
+  | Run of { steps : int; depth : int }
   | Skip
+
+type source = Constexpr_functions.source = { path : File_path.t; text : string }
+type constexpr_functions = Constexpr_functions.checked
 
 let constant st span value =
   match Constant.required ~call:st.call value with
@@ -42,7 +45,7 @@ let not_a_constant (purpose : Interface.Elaborate.constant_purpose) =
 
 let integer_constant st purpose e : Integer.typed_value option =
   let value = Expression.infer st e in
-  match (value.ty, Constant.eval value) with
+  match (value.ty, Constant.required ~call:st.call value) with
   | Integer ty, Ok constant -> Some { ty; value = Constant.int_of constant }
   | Bool, Ok constant ->
       Some { ty = Integer.int; value = Constant.int_of constant }
@@ -94,118 +97,111 @@ let type_in_constant span =
 
 (* A type that a constant cannot have is reported before the initializer is
    checked, which could need the members of a struct. *)
-let constant_value st ~(declared : Ty.slot) e =
-  if Ty.is_error declared.ty then None
+let constant_value st ~(declared : Ty.slot) e : Interface.evaluation =
+  if Ty.is_error declared.ty then Evaluation_reported
   else if not (has_constant_type declared.ty) then (
     report st (constant_type_not_implemented (expr_span e) declared.ty);
-    None)
+    Evaluation_reported)
   else
     let typed = Expression.expr st ~expected:declared.ty e in
-    match Constant.eval typed with
-    | Ok value -> Some (constant_of_value ~declared:declared.ty value)
-    | Error error ->
+    match Constant.required ~call:st.call typed with
+    | Ok value -> Evaluates_to (constant_of_value ~declared:declared.ty value)
+    | Error (Call_failed { failure = Being_checked _; _ }) ->
+        Needs_function_being_checked
+    | Error
+        ((Not_constant | Undefined _ | Already_reported | Call_failed _) as
+         error) ->
         Errors.constant_not_constant (expr_span e) error
         |> Option.iter (report st);
-        None
+        Evaluation_reported
 
 (* What [symbol] is in a constant in a function. An enumerator whose body is
    being read is an integer, and a parameter or a local variable is no
    constant. *)
-let name_in_function (st : State.t) symbol : Interface.name_in_constant =
+let name_in_function (st : State.t) symbol ~used_at : Interface.name_in_constant
+    =
   match
-    ( Symbols.find_opt symbol st.constants,
-      Symbols.find_opt symbol st.being_read,
-      st.declarations.value symbol )
+    (Symbols.find_opt symbol st.constants, Symbols.find_opt symbol st.being_read)
   with
-  | Some constant, _, _ -> Has_value constant
-  | None, Some value, _ -> Interface.enumerator_being_read value
-  | None, None, _ when Symbols.mem symbol st.locals -> Not_constant
-  | None, None, Some value -> Interface.in_constant value
-  | None, None, None when is_type st symbol -> Type_name
-  | None, None, None -> Reported
+  | Some constant, _ -> Has_value constant
+  | None, Some value -> Interface.enumerator_being_read value
+  | None, None when Symbols.mem symbol st.locals -> Not_constant
+  | None, None when is_type st symbol -> Type_name
+  | None, None ->
+      st.declarations.value symbol ~used_at
+      |> Option.fold ~none:Interface.Reported ~some:Interface.in_constant
 
-(* A constant that is checked alone names no function, as [checked_alone] has
-   rejected each one. *)
-let calls_nothing _ _ ~at:_ = Error Constant.Not_constant
-
-(* The spans of the functions that [e] calls by name, as `f` in `f(1) + 2`. *)
-let called_in e =
-  find_all Ast.expr (expr_syntax e)
-  |> List.filter_map (function
-    | Expr_call c -> Expr_call.callee c |> Option.map expr_span
-    | Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_postfix _
-    | Expr_binary _ | Expr_cond _ | Expr_index _ | Expr_member _ | Expr_slice _
-    | Expr_sizeof _ | Expr_alignof _ | Expr_compound _ | Expr_cast _
-    | Expr_macro _ | Expr_braced _ | Expr_error _ ->
-        None)
+(* What a constant needs of what is around it, beside the names in it. *)
+type around = {
+  call : Constant.call;
+  bodies : Interface.Elaborate.bodies;
+  aligned_typedef : Ty.slot -> string option;
+}
 
 (* [e] is checked by [check] as any other expression, in a module that has only
-   the constants that it names. For `Small * 4` in
+   the constants and the functions that it names. For `Small * 4` in
 
      type Size = enum { Small = 1, Large = Small * 4 };
 
-   that is one value: `Small`, an `int` of 1. That is why the types of a
-   module's interface can be known before its bodies are resolved. [named] says
-   what each path in [e] is, and [resolved] has its symbol. A name of a type is
-   not implemented. A function that is called there is a call of a function
-   that is not `constexpr`, or one that is not implemented yet. Another name of
-   a function, or one of a variable, is reported by [not_constant], at the
-   name. *)
+   that is one value: `Small`, an `int` of 1. So the types of a module's
+   interface can be known before the bodies of its functions, but for those that
+   a constant calls, which [around] runs. [named] says what each path in [e] is,
+   and [resolved] has its symbol. A name of a type is not implemented. One of a
+   variable is reported by [not_constant], at the name. *)
 let rec checked_alone :
     'a.
     Target.t ->
     Symbol.Module_id.t ->
+    around ->
     resolved:Resolve.t ->
     named:Interface.names_in_constant ->
     not_constant:(Source.Span.t -> Diagnostic.t option) ->
     Ast.expr ->
     (State.t -> 'a option) ->
     'a option * Diagnostic.t list =
- fun target module_id ~resolved ~named ~not_constant e check ->
+ fun target module_id { call; bodies; aligned_typedef } ~resolved ~named
+     ~not_constant e check ->
   let names =
     find_all Ast.path (expr_syntax e)
     |> List.map (fun path -> (path, (named path : Interface.name_in_constant)))
   in
-  let callees = Source.Span.Set.of_list (called_in e) in
-  let is_called span = Source.Span.Set.mem span callees in
   let rejected (path, (named : Interface.name_in_constant)) =
     match (named, span path) with
     | Type_name, Some span -> Some (type_in_constant span)
-    | Function_name Not_constexpr, Some span when is_called span ->
-        Resolve.use path resolved
-        |> Option.map (fun symbol ->
-            Errors.not_constexpr_call span (Symbol.name symbol))
-    | Function_name Constexpr, Some span when is_called span ->
-        Some (Errors.call_in_type_not_implemented span)
-    | (Not_constant | Function_name _), Some span -> not_constant span
-    | (Type_name | Not_constant | Function_name _), None
-    | (Has_value _ | Reported), _ ->
+    | Not_constant, Some span -> not_constant span
+    | (Type_name | Not_constant), None
+    | (Has_value _ | Function_name _ | Reported), _ ->
         None
   in
   let has_value (_, (named : Interface.name_in_constant)) =
     match named with
-    | Has_value _ -> true
-    | Not_constant | Function_name _ | Type_name | Reported -> false
+    | Has_value _ | Function_name _ -> true
+    | Not_constant | Type_name | Reported -> false
   in
   if not (List.for_all has_value names) then
     (None, List.filter_map rejected names)
   else
     let value (path, (named : Interface.name_in_constant)) =
+      let declared kind =
+        Resolve.use path resolved
+        |> Option.map (fun symbol ->
+            (symbol, { Interface.kind; linkage = Native }))
+      in
       match named with
-      | Has_value constant ->
-          Resolve.use path resolved
-          |> Option.map (fun symbol ->
-              (symbol, { Interface.kind = Constant constant; linkage = Native }))
-      | Not_constant | Function_name _ | Type_name | Reported -> None
+      | Has_value constant -> declared (Constant constant)
+      | Function_name function_ -> declared (Function function_)
+      | Not_constant | Type_name | Reported -> None
     in
     let values = List.filter_map value names |> Symbols.of_list in
+    let declarations = Interface.declarations { Interface.empty with values } in
     let st =
       create target module_id ~resolved
-        ~declarations:(Interface.declarations { Interface.empty with values })
-        ~structs:Ty.Body_id.Map.empty ~enums:Ty.Body_id.Map.empty
+        ~declarations:{ declarations with aligned_typedef }
+        ~bodies
         ~constant:(constant_in_function target)
-        ~call:(fun _ -> calls_nothing)
-        ~addressed:Symbol.Set.empty
+        ~call:(fun _ -> call)
+        ~addressed:(lazy Symbol.Set.empty)
+        ~kept:nothing_kept
     in
     let found = check st in
     (found, (finish st).diagnostics)
@@ -215,12 +211,18 @@ let rec checked_alone :
 and constant_in_function target (outer : State.t) purpose e :
     Interface.Elaborate.evaluated =
   let named path =
-    Resolve.use path outer.resolved
-    |> Option.fold ~none:Interface.Reported ~some:(name_in_function outer)
+    match (Resolve.use path outer.resolved, span path) with
+    | Some symbol, Some used_at -> name_in_function outer symbol ~used_at
+    | None, _ | _, None -> Interface.Reported
   in
   let found, diagnostics =
     checked_alone target
       (Symbol.Module_id.built_in "<constant>")
+      {
+        call = outer.call;
+        bodies = bodies outer;
+        aligned_typedef = outer.declarations.aligned_typedef;
+      }
       ~resolved:outer.resolved ~named
       ~not_constant:(fun span -> not_a_constant purpose span Not_constant)
       e
@@ -229,31 +231,59 @@ and constant_in_function target (outer : State.t) purpose e :
   { found; diagnostics }
 
 (* A constant at module level, whose names are resolved in [scope] here. *)
-let at_module_level target scope ~named ~not_constant e check =
+let at_module_level target around scope ~named ~not_constant e check =
   let resolved, resolve_diagnostics = Resolve.in_initializer scope e in
   let found, diagnostics =
-    checked_alone target (Modules.id scope) ~resolved ~named ~not_constant e
-      check
+    checked_alone target (Modules.id scope) around ~resolved ~named
+      ~not_constant e check
   in
   (found, resolve_diagnostics @ diagnostics)
 
-let constant target scope ~named purpose e : Interface.Elaborate.evaluated =
+let constant target around scope ~named purpose e :
+    Interface.Elaborate.evaluated =
   let found, diagnostics =
-    at_module_level target scope ~named
+    at_module_level target around scope ~named
       ~not_constant:(fun span -> not_a_constant purpose span Not_constant)
       e
       (fun st -> integer_constant st purpose e)
   in
   { found; diagnostics }
 
-let eval_const target scope ~named ~declared e : Interface.evaluated_constant =
+let eval_const target around scope ~named ~declared e :
+    Interface.evaluated_constant =
   let found, diagnostics =
-    at_module_level target scope ~named
+    at_module_level target around scope ~named
       ~not_constant:(fun span -> Errors.constant_not_constant span Not_constant)
       e
-      (fun st -> constant_value st ~declared e)
+      (fun st -> Some (constant_value st ~declared e))
   in
-  { found; diagnostics }
+  { found = Option.value found ~default:Evaluation_reported; diagnostics }
+
+let constexpr target module_ ~resolved ~calls source file
+    ({ declarations; bodies } : Interface.on_demand) :
+    Constexpr_functions.checked Interface.checks =
+  let functions =
+    Modules.bodies_of_file (File.decls file) module_
+    |> Constexpr_functions.create calls source module_ ~resolved
+  in
+  let st =
+    create target (Modules.id module_) ~resolved ~declarations ~bodies
+      ~constant:(constant_in_function target)
+      ~call:(Constexpr_functions.call functions)
+      ~addressed:(lazy (Uses.addressed resolved (syntax file)))
+      ~kept:nothing_kept
+  in
+  let around =
+    { call = st.call; bodies; aligned_typedef = declarations.aligned_typedef }
+  in
+  {
+    constant = constant target around;
+    eval_const = eval_const target around;
+    functions =
+      (fun () ->
+        let checked = Constexpr_functions.check_all functions st in
+        (checked, (finish st).diagnostics));
+  }
 
 (* {1 Definitions} *)
 
@@ -295,17 +325,22 @@ let functors constexpr st module_ decls =
           Some ({ functor_id; functions; variables } : Typed.functor_))
 
 (* [definitions] is for what is outside of the functors. *)
-let check_with ~definitions target module_ ~resolved ~interface ~calls file =
+let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
+    ~(constexpr : Constexpr_functions.checked) source file =
   let decls = File.decls file in
   let bodies = Modules.bodies_of_file decls module_ in
-  let constexpr = Constexpr_functions.create calls module_ ~resolved bodies in
+  let kept = Constexpr_functions.kept constexpr in
+  let constexpr = Constexpr_functions.after constexpr source in
   let st =
     create target (Modules.id module_) ~resolved
       ~declarations:(Interface.declarations interface)
-      ~structs:interface.structs ~enums:interface.enums
+      ~bodies:
+        (Interface.Elaborate.bodies ~structs:interface.structs
+           ~enums:interface.enums)
       ~constant:(constant_in_function target)
       ~call:(Constexpr_functions.call constexpr)
-      ~addressed:(Uses.addressed resolved (syntax file))
+      ~addressed:(lazy (Uses.addressed resolved (syntax file)))
+      ~kept
   in
   let variables, functions = definitions constexpr st bodies in
   let functors = functors constexpr st module_ decls in

@@ -20,8 +20,9 @@
     compile time if the function that it points to then is `constexpr`, as in
     C++. *)
 
-(** Whether the body has a part that was reported, as a syntax error. Such a
-    body is checked, to find more errors, but it cannot run.
+(** Whether the function has a part that was reported, as a syntax error, or the
+    type of a parameter. Such a function is checked, to find more errors, but it
+    cannot run.
 
     {v
     constexpr int twice(int n) {
@@ -35,6 +36,6 @@ type t = { errors : Source.Diagnostic.t list; body : body }
 val check : value:(Symbol.t -> Interface.value option) -> Typed.fn -> t
 (** [check ~value fn] is what is wrong with the body of [fn], a `constexpr`
     function, where [value] gives the declaration of a name outside of
-    functions, and whether the body has a part that was reported. A deferred
+    functions, and whether [fn] has a part that was reported. A deferred
     statement, which is in the body once for each way out of its block, is
     reported once. *)

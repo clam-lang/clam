@@ -11,12 +11,12 @@ error: cannot call non-`constexpr` function `abs` in a constant expression
 error: cannot call non-`constexpr` function `plain` in a constant expression
     ┌─ constexpr_call_not_constexpr.clm:9:26
   9 │  constexpr int CONSTANT = plain(2);
-    │                           ^^^^^ `plain` is not `constexpr`
+    │                           ^^^^^^^^ `plain` is not `constexpr`
     = note: only a `constexpr` function can run at compile time
 error: cannot call non-`constexpr` function `plain` in a constant expression
     ┌─ constexpr_call_not_constexpr.clm:10:5
  10 │  int[plain(3)] sized = {};
-    │      ^^^^^ `plain` is not `constexpr`
+    │      ^^^^^^^^ `plain` is not `constexpr`
     = note: only a `constexpr` function can run at compile time
 error: cannot call non-`constexpr` function `plain` in a constant expression
     ┌─ constexpr_call_not_constexpr.clm:16:14

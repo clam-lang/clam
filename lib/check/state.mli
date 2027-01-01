@@ -20,6 +20,15 @@ module Symbols = Symbol.Map
     definition is read, so that `type T = T*;` is found and reported. *)
 type local_type = Being_defined | Defined of Ty.slot
 
+type kept = {
+  locals : Ty.slot Symbols.t;
+  names : Named.name list;
+  next_label : int;
+}
+(** What the check of some functions of a module leaves for that of the others:
+    the `constexpr` functions are checked while the types are still being read,
+    and the others when all of them are known. *)
+
 type t = {
   target : Target.t;
   resolved : Resolve.t;  (** the symbol of each name *)
@@ -46,32 +55,35 @@ type t = {
       (** what each name of a member or a case in a function stands for, the
           last that the check met first. Only {!name_member} changes it. *)
   flow : Flow.t;  (** what is known at the point the check has reached *)
-  addressed : Symbol.Set.t;
+  addressed : Symbol.Set.t Lazy.t;
       (** the variables whose address is taken, so that what they hold can
           change where no assignment to them is written *)
   call : Constant.call;
       (** runs a call of a `constexpr` function where a constant is needed *)
 }
 
+val nothing_kept : kept
+(** [nothing_kept] is for the first functions of a module. *)
+
 val create :
   Target.t ->
   Symbol.Module_id.t ->
   resolved:Resolve.t ->
   declarations:Interface.declarations ->
-  structs:Ty.structs ->
-  enums:Ty.enums ->
+  bodies:Interface.Elaborate.bodies ->
   constant:(t -> Interface.Elaborate.constant) ->
   call:(t -> Constant.call) ->
-  addressed:Symbol.Set.t ->
+  addressed:Symbol.Set.t Lazy.t ->
+  kept:kept ->
   t
-(** [create target module_id ~resolved ~declarations ~structs ~enums ~constant
-     ~call ~addressed] is the state before any function of [module_id] is
-    checked. [structs] and [enums] are the bodies of the types in
-    [declarations]. [constant st] evaluates the length of an array and the value
-    of an enumerator in a function, with the names that [st] knows, as for
-    [Interface.Elaborate.create]. [call st] runs a call of a `constexpr`
-    function where a constant is needed, which can check that function with [st]
-    first. *)
+(** [create target module_id ~resolved ~declarations ~bodies ~constant ~call
+     ~addressed ~kept] is the state for checking functions of [module_id] after
+    those that left [kept]. [bodies] has those of the types in [declarations],
+    and gets those of the functions. [constant st] evaluates the length of an
+    array and the value of an enumerator in a function, with the names that [st]
+    knows, as for [Interface.Elaborate.create]. [call st] runs a call of a
+    `constexpr` function where a constant is needed, which can check that
+    function with [st] first. *)
 
 val is_in_functor : t -> bool
 (** [is_in_functor st] is whether the body of a functor is being checked, as
@@ -94,6 +106,12 @@ val owned_by : t -> Symbol.Owner.t -> (unit -> 'a) -> 'a
     The struct of `local` has a member whose size is not known before `pair` is
     applied, so [Lower] must leave it out, as it does all of [owner]. *)
 
+val aside : t -> Symbol.Owner.t -> (unit -> 'a) -> 'a
+(** [aside st owner f] is [f ()], for checking a function of [owner] while
+    another function can be half checked, as the one with `int[twice(2)] cells;`
+    in it is when `twice` is checked. What is known in that one, and the structs
+    in it that are not finished, are as before when [f] is done. *)
+
 val new_label : t -> Typed.label
 (** [new_label st] is a label for a loop or a `switch` that no other has. *)
 
@@ -110,6 +128,9 @@ val is_type : t -> Symbol.t -> bool
     top level. *)
 
 (** {1 Types} *)
+
+val bodies : t -> Interface.Elaborate.bodies
+(** [bodies st] is what {!structs} and {!enums} look in. *)
 
 val structs : t -> Ty.structs
 (** [structs st] has the members of each struct, union and enum union: those of
@@ -232,6 +253,10 @@ type found = {
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with
     each step, so they are read once, when all the steps are done. *)
+
+val kept : t -> kept
+(** [kept st] is what the functions that were checked with [st] leave for the
+    others. Call it after the last of them. *)
 
 val finish : t -> found
 (** [finish st] is what the check with [st] found. Call it after the last step:

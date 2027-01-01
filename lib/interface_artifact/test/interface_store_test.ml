@@ -39,12 +39,17 @@ let analyse ~root ~header_cache ~interface_store files =
   Driver.analyse ~header_cache ~interface_store options ~open_files
     (Path.of_string root)
 
+(* OCaml's own comparison refuses the application of a functor, which a type can
+   have in it. What is written without sharing is the same for equal values. *)
+let same_contents a b =
+  let written value = Marshal.to_string value [ Marshal.No_sharing ] in
+  String.equal (written a) (written b)
+
 let same_file (a : Driver.file) (b : Driver.file) =
   Path.equal a.path b.path
-  && compare
+  && same_contents
        (a.text, a.names, Lazy.force a.named)
        (b.text, b.names, Lazy.force b.named)
-     = 0
 
 (* The artifact that the store has for a file is the one that a new check makes
    of it, if that keeps one. *)
@@ -57,7 +62,7 @@ let same_artifact ~store ~new_store (file : Driver.file) =
   match (artifact_in new_store, artifact_in store) with
   | None, _ -> true
   | Some _, None -> false
-  | Some made, Some kept -> compare made kept = 0
+  | Some made, Some kept -> same_contents made kept
 
 (* Checks [root], prints what was found and which files were parsed, and then
    checks it from nothing, which must find the same. *)
@@ -89,10 +94,9 @@ let check ?(root = "main.clm") checks files =
           found.files;
       if
         not
-          (compare
+          (same_contents
              (found.diagnostics, found.types, found.structs)
              (anew.diagnostics, anew.types, anew.structs)
-           = 0
           && List.equal same_file found.files anew.files
           && List.for_all
                (same_artifact ~store:checks.interface_store ~new_store)
@@ -629,6 +633,14 @@ int f() {
     main.clm parsed
     |}]
 
+let artifact_of checks name : Interface_artifact.t =
+  match
+    Interface_artifact.Store.find checks.interface_store
+      (Fs.canonicalize_file (Path.of_string name))
+  with
+  | Some { artifact; _ } -> artifact
+  | None -> failwith "not kept"
+
 (* An artifact is to be written to a file, so it has no function and no lazy
    value in it. *)
 let%expect_test "an artifact can be marshalled" =
@@ -656,15 +668,140 @@ c::div_t halves(int n);
     holds.clmi parsed
     main.clm parsed
     |}];
-  (match
-     Interface_artifact.Store.find checks.interface_store
-       (Fs.canonicalize_file (Path.of_string "holds.clmi"))
-   with
-  | None -> print_endline "not kept"
-  | Some { artifact; _ } ->
-      let written = Marshal.to_string artifact [] in
-      let read : Interface_artifact.t = Marshal.from_string written 0 in
-      print_endline
-        (if String.equal (Marshal.to_string read []) written then "the same"
-         else "another"));
+  let written = Marshal.to_string (artifact_of checks "holds.clmi") [] in
+  let read : Interface_artifact.t = Marshal.from_string written 0 in
+  print_endline
+    (if String.equal (Marshal.to_string read []) written then "the same"
+     else "another");
   [%expect {| the same |}]
+
+(* A file with no `.clmi`, which is then what others see of the module. Its
+   types and constants call its own functions. *)
+let rows_of body =
+  ( "rows.clm",
+    Format.asprintf
+      {|constexpr int rows(int n) { return %s; }
+
+constexpr int ROWS = rows(8);
+type Column = int[rows(8)];
+|}
+      body )
+
+(* It is wrong if `ROWS` is less than 4, or if `Column` is not an `int[4]`. *)
+let uses_rows =
+  ( "main.clm",
+    {|module rows = #include "rows";
+
+int[rows::ROWS] numbers = { 1, 2, 3, 4 };
+
+int last(rows::Column* column) {
+    int[4]* four = column;
+    return (*four)[3];
+}
+|}
+  )
+
+let%expect_test "a length that calls a constexpr function is kept" =
+  let checks = start () in
+  check checks [ rows_of "n / 2"; uses_rows ];
+  [%expect {|
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check checks [ rows_of "n / 2"; uses_rows ];
+  [%expect {|
+    rows.clm kept
+    main.clm parsed
+    |}]
+
+let%expect_test
+    "an edit of the body of a constexpr function changes the length that \
+     others see" =
+  let checks = start () in
+  check checks [ rows_of "n / 2"; uses_rows ];
+  [%expect {|
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check checks [ rows_of "n / 4"; uses_rows ];
+  [%expect
+    {|
+    error 66..67: too many values for `int[2]`
+    error 127..133: mismatched types
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check checks [ rows_of "n / 2"; uses_rows ];
+  [%expect {|
+    rows.clm parsed
+    main.clm parsed
+    |}]
+
+(* The functors of a module are checked when its code is needed for an
+   application. That is here the code of `cells`, with the functions that the
+   artifact has after it was written and read. *)
+let%expect_test "a functor calls the constexpr functions of an artifact" =
+  let text =
+    {|constexpr int width(int n) { return 2 * n; }
+
+int[width(1)] pair = {};
+
+module type Any { type Key; }
+
+module cells(elem : Any) {
+    int eight = width(4);
+}
+|}
+  in
+  let main =
+    ( "main.clm",
+      {|module cells = #include "cells";
+
+module ints { type Key = int; }
+
+module a = cells::cells(ints);
+
+int get() { return a::eight; }
+|}
+    )
+  in
+  let checks = start () in
+  check checks [ ("cells.clm", text); main ];
+  [%expect {|
+    cells.clm parsed
+    main.clm parsed
+    |}];
+  check checks [ ("cells.clm", text); main ];
+  [%expect {|
+    cells.clm kept
+    main.clm parsed
+    |}];
+  let { Interface_artifact.contents = { names; types; constexpr; _ }; _ } =
+    Marshal.from_string
+      (Marshal.to_string (artifact_of checks "cells.clm") [])
+      0
+  in
+  let tree =
+    List.find_map
+      (fun (path, tree) ->
+        if Path.equal path (Path.of_string "cells.clm") then Some tree else None)
+      checks.trees
+    |> Option.get
+  in
+  let resolved, _ = Resolve.functors names tree ~after:constexpr.uses in
+  let typed, diagnostics =
+    Check.functors_of Target.host names ~resolved ~interface:types
+      ~constexpr:constexpr.checked
+      { path = Path.of_string "cells.clm"; text }
+      tree
+  in
+  List.iter (Format.printf "%a@." Source.Diagnostic.pp) diagnostics;
+  typed.functors
+  |> List.iter (fun ({ variables; _ } : Typed.functor_) ->
+      variables
+      |> List.iter (fun ({ symbol; value; _ } : Typed.variable) ->
+          match value with
+          | Int_value { value; _ } ->
+              Format.printf "%a = %a@." Symbol.pp symbol Z.pp_print value
+          | _ -> print_endline "another value"));
+  [%expect {| eight#5 = 8 |}]

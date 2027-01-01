@@ -5079,7 +5079,14 @@ int main() {
 
 A function marked `constexpr` can be called where a constant is needed, when its arguments are constants. The call is then run at compile time. It is still an ordinary function, and can be called at run time with any arguments.
 
-Not implemented yet: a call in a type, as an array length, in a `static_assert` and in the initializer of a `constexpr` constant comes in step 4. Until then each is ``calling a function in a type or a `constexpr` constant is not implemented yet``, and a call of a `constexpr` function of another module is not implemented either. A call in the initializer of a module's variable and in a `case` label runs now. The examples in this section that call a function in a type show what the design is, not what the compiler does today; each says so.
+Not implemented yet:
+
+- A call of a `constexpr` function of another module, and the body of one in a `.clmi`.
+- A call in a type of a function that uses a struct of its own file, as `int[sum({ 1, 2 })] cells;` for a `sum(Point p)`. The members of a struct are read after the types: ``using `Point` in a call that a type needs, before its members are read, is not implemented yet``. In the initializer of a constant that no type needs, and everywhere outside of types, such a call runs.
+- A call in a type of a function that uses a name of a module that has a module type, as `own::abs` for `module own : Absolute = stdlib;`.
+- `static_assert`.
+
+An example in this section that shows one of these says so.
 
 ```c
 constexpr size_t rows(size_t n) {
@@ -5090,7 +5097,7 @@ constexpr size_t rows(size_t n) {
 
 size_t columns(size_t n) { return n + 1; }
 
-int[rows(3)] cells = {};    // fine: `rows(3)` runs at compile time, and this is an `int[6]` (not implemented yet: step 4)
+int[rows(3)] cells = {};    // fine: `rows(3)` runs at compile time, and this is an `int[6]`
 int[columns(3)] other = {}; // error: cannot call non-`constexpr` function `columns` in a constant expression
 
 size_t count(size_t k) {
@@ -5100,7 +5107,7 @@ size_t count(size_t k) {
 
 - Only a function marked `constexpr` runs at compile time. The mark is part of its declaration, so a `.clmi` shows it, and a user of the module knows that the function can be used in a constant.
 - Its body is checked against the mark where it is written, once. It can call only `constexpr` functions: `printf` in it is an error there, ``cannot call non-`constexpr` function `printf` in a `constexpr` function``, and not at some call that reaches it. So a change to the body of a function that is not `constexpr` never breaks a constant elsewhere.
-- A call is run at compile time where a constant expression is needed, as in C++: an array length, a `case` label, a `static_assert`, the initializer of a `constexpr` variable or of a module's variable. Elsewhere it is an ordinary call. Of these, only a `case` label and the initializer of a module's variable run a call now; the others come in step 4.
+- A call is run at compile time where a constant expression is needed, as in C++: an array length, a `case` label, a `static_assert`, the initializer of a `constexpr` variable or of a module's variable. Elsewhere it is an ordinary call.
 - A call that a check would stop at run time, such as an overflow or an index out of bounds, is an error where it is run at compile time: `evaluation of the length of an array failed`. This is the rule that already holds for `x / 0`.
 - C23 rejects `constexpr` on a function, so no C program changes its meaning.
 
@@ -5138,7 +5145,7 @@ size_t columns(size_t n) { return rows(n) + 1; } // `rows` is from `table.clmi`
 // main.clm
 module table = #include "table";
 
-int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi` (not implemented yet: step 4)
+int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi` (not implemented yet)
 
 int main() { return (int)table::columns(1) - 3; }
 ```
@@ -5174,8 +5181,8 @@ constexpr int triangle(int n) {
     return sum(values[..n]); // fine: a slice of a local array of the evaluation
 }
 
-int[triangle(3)] cells = {}; // fine: `int[6]` (not implemented yet: step 4)
-int[triangle(20)] more = {}; // error: evaluation of the length of an array failed, as `values[16]` is out of bounds (not implemented yet: step 4)
+int[triangle(3)] cells = {}; // fine: `int[6]`
+int[triangle(20)] more = {}; // error: evaluation of the length of an array failed, as `values[16]` is out of bounds
 
 int calls = 0;
 
@@ -5316,7 +5323,7 @@ constexpr int size(bool large) {
     return 4;
 }
 
-constexpr int N = size(false); // error: cycle detected when evaluating `N` (not implemented yet: step 4)
+constexpr int N = size(false); // error: cycle detected when evaluating `N`
 ```
 
 The value of a constant takes the place of its name when a body is checked, and a body is checked once, for every call. So `size` has no meaning until `N` has a value. It is the rule of `constexpr int A = B + 1; constexpr int B = A;`, where what matters is also what the text names. A function that calls itself is no cycle, as a call needs only the declaration of the function.

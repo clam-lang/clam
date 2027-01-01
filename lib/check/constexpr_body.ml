@@ -8,7 +8,13 @@ type t = { errors : Source.Diagnostic.t list; body : body }
 type use = Called of Symbol.t | Named of Symbol.t | Reported
 type found = { at : Source.Span.t; use : use }
 
+let reported_if is_reported at =
+  if is_reported then [ { at; use = Reported } ] else []
+
 let rec expr (e : expr) =
+  reported_if (Ty.mentions_error e.ty) e.span @ parts_of e
+
+and parts_of e =
   match e.kind with
   | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes -> []
   | Invalid -> [ { at = e.span; use = Reported } ]
@@ -59,10 +65,7 @@ and sequence at = function
   | In_slice e | At_pointer e -> expr e
 
 let local ({ initializer_; slot; span; _ } : local) =
-  let reported =
-    if Ty.is_error slot.ty then [ { at = span; use = Reported } ] else []
-  in
-  reported @ option initializer_
+  reported_if (Ty.mentions_error slot.ty) span @ option initializer_
 
 let header { declared; condition } =
   List.concat_map local declared @ expr condition
@@ -123,8 +126,14 @@ let compare_found a b =
 let is_reported { use; _ } =
   match use with Reported -> true | Called _ | Named _ -> false
 
-let check ~value ({ body; _ } : fn) =
-  let found = stmts body |> List.sort_uniq compare_found in
+let check ~value ({ params; result; body; span; _ } : fn) =
+  let types =
+    result :: List.map (fun ({ slot; _ } : param) -> slot.ty) params
+  in
+  let found =
+    reported_if (List.exists Ty.mentions_error types) span @ stmts body
+    |> List.sort_uniq compare_found
+  in
   {
     errors = List.filter_map (error ~value) found;
     body =

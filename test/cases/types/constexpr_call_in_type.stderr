@@ -1,33 +1,67 @@
-error: calling a function in a type or a `constexpr` constant is not implemented yet
-    ┌─ constexpr_call_in_type.clm:8:5
-  8 │  int[twice(2)] in_type = {}; // not implemented: in a type
-    │      ^^^^^ 
-error: calling a function in a type or a `constexpr` constant is not implemented yet
-    ┌─ constexpr_call_in_type.clm:9:26
-  9 │  constexpr int CONSTANT = twice(3); // not implemented: in a `constexpr` constant
-    │                           ^^^^^ 
-error: attempt to use a non-constant value in the length of an array
+error: evaluation of an enumerator failed
+    ┌─ constexpr_call_in_type.clm:1:37
+  1 │  constexpr int twice(int n) { return n * 2; }
+    │                                      ^^^^^ this overflows
+    ·  
+ 20 │      Large = twice(1073741824), // error: in an enumerator
+    │              ----------------- in this call
+error: evaluation of a constant failed
+    ┌─ constexpr_call_in_type.clm:1:37
+  1 │  constexpr int twice(int n) { return n * 2; }
+    │                                      ^^^^^ this overflows
+    ·  
+ 16 │  constexpr bool OVERFLOW = twice(2147483647) > 0; // error: the evaluation fails
+    │                            ----------------- in this call
+error: mismatched types
     ┌─ constexpr_call_in_type.clm:10:5
- 10 │  int[twice] not_called = {}; // error: the function is no constant
-    │      ^^^^^ non-constant value
-error: calling a function in a type or a `constexpr` constant is not implemented yet
+ 10 │  int[twice] not_called = {}; // error: the function itself is no number
+    │      ^^^^^ expected an integer, found `int(int)*`
+error: cannot call non-`constexpr` function `plain` in a constant expression
     ┌─ constexpr_call_in_type.clm:11:5
- 11 │  int[inner::two()] qualified = {}; // not implemented: the same as `twice(2)`
-    │      ^^^^^^^^^^ 
+ 11 │  int[plain(2)] not_constexpr = {}; // error: `plain` is not `constexpr`
+    │      ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
 error: cannot call non-`constexpr` function `plain` in a constant expression
     ┌─ constexpr_call_in_type.clm:12:5
- 12 │  int[inner::plain()] plain = {}; // error: `plain` is not `constexpr`
-    │      ^^^^^^^^^^^^ `plain` is not `constexpr`
+ 12 │  int[inner::plain()] qualified = {}; // error: the same, in a module below
+    │      ^^^^^^^^^^^^^^ `plain` is not `constexpr`
     = note: only a `constexpr` function can run at compile time
-error: calling a function in a type or a `constexpr` constant is not implemented yet
-    ┌─ constexpr_call_in_type.clm:13:27
- 13 │  constexpr int QUALIFIED = inner::two(); // not implemented: in a `constexpr` constant
-    │                            ^^^^^^^^^^ 
-error: calling a function in a type or a `constexpr` constant is not implemented yet
-    ┌─ constexpr_call_in_type.clm:16:9
- 16 │      int[twice(2)] cells = {}; // not implemented: in a type in a function
-    │          ^^^^^ 
-error: calling a function in a type or a `constexpr` constant is not implemented yet
-    ┌─ constexpr_call_in_type.clm:17:29
- 17 │      type Local = enum { A = twice(1) }; // not implemented: in an enum
-    │                              ^^^^^ 
+error: array length is not greater than zero
+    ┌─ constexpr_call_in_type.clm:13:5
+ 13 │  int[twice(-2)] negative = {}; // error: an array of -4 elements
+    │      ^^^^^^^^^ expected at least one element
+error: array length is not greater than zero
+    ┌─ constexpr_call_in_type.clm:14:5
+ 14 │  int[twice(0)] none = {}; // error: an array of no elements
+    │      ^^^^^^^^ expected at least one element
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ constexpr_call_in_type.clm:15:26
+ 15 │  constexpr int CONSTANT = plain(3); // error: in a `constexpr` constant
+    │                           ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
+error: bit-field width out of range for `unsigned int`
+    ┌─ constexpr_call_in_type.clm:25:21
+ 25 │      unsigned high : twice(20); // error: 40 bits
+    │                      ^^^^^^^^^ expected a width from 0 to 32
+error: a named bit-field cannot have a width of zero
+    ┌─ constexpr_call_in_type.clm:26:21
+ 26 │      unsigned none : inner::two() - 2; // error: no bits
+    │                      ^^^^^^^^^^^^^^^^ no bits
+    = note: `: 0` with no name starts a new unit
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constexpr_call_in_type.clm:30:9
+ 30 │      int[n] cells = {}; // error: a parameter is no constant
+    │          ^ non-constant value
+error: cannot infer the length of this array
+    ┌─ constexpr_call_in_type.clm:34:25
+ 34 │  constexpr int counts(int[*] xs) { return 1; } // error: no length to count
+    │                          ^^^ no initializer to count
+error: array length is not greater than zero
+    ┌─ constexpr_call_in_type.clm:37:9
+ 37 │      int[twice(-1)] cells = {}; // error: in a type in a function
+    │          ^^^^^^^^^ expected at least one element
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ constexpr_call_in_type.clm:38:29
+ 38 │      type Local = enum { A = plain(1) }; // error: in an enum in a function
+    │                              ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time

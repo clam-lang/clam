@@ -412,6 +412,7 @@ and condition ~call e =
 let no_call _ _ ~at:_ = Error Not_constant
 let eval e = eval_with ~call:no_call e
 let required = eval_with
+let required_position = position
 let position e ~at_most = position ~call:no_call e ~at_most
 
 let is_null_constant (e : expr) =

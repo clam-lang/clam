@@ -6,14 +6,14 @@ error: attempt to use a non-constant value in the length of an array
     ┌─ constant_in_type_not_constant.clm:9:5
   9 │  int[fixed] constant_variable = {}; // as in C, a `const` variable is no constant
     │      ^^^^^ non-constant value
-error: attempt to use a non-constant value in the length of an array
+error: mismatched types
     ┌─ constant_in_type_not_constant.clm:10:5
  10 │  int[f] function = {};
-    │      ^ non-constant value
+    │      ^ expected an integer, found `int()*`
 error: cannot call non-`constexpr` function `f` in a constant expression
     ┌─ constant_in_type_not_constant.clm:11:5
  11 │  int[f()] call = {};
-    │      ^ `f` is not `constexpr`
+    │      ^^^ `f` is not `constexpr`
     = note: only a `constexpr` function can run at compile time
 error: mismatched types
     ┌─ constant_in_type_not_constant.clm:12:5
