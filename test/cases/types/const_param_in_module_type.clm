@@ -1,0 +1,9 @@
+module type Counter {
+    int count(const int n); // warning: `const` has no effect here
+    int read(const int* p); // fine: about what `p` points to
+}
+
+module counter : Counter {
+    int count(const int n) { return n; } // fine: the body sees it
+    int read(const int* p) { return *p; }
+}

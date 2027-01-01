@@ -1,0 +1,20 @@
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_declaration.clm:1:11
+  1 │  int count(const int n); // warning: `const` has no effect here
+    │            ^^^^^ only the body can see this
+warning: `volatile` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_declaration.clm:2:10
+  2 │  int wait(volatile int ticks); // warning: `volatile` has no effect here
+    │           ^^^^^^^^ only the body can see this
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_declaration.clm:3:15
+  3 │  int keep(int* const p); // warning: `const` on the pointer itself
+    │                ^^^^^ only the body can see this
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_declaration.clm:4:9
+  4 │  int sum(const int[4] xs); // warning: the elements of an array are the array
+    │          ^^^^^ only the body can see this
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_declaration.clm:7:29
+  7 │  extern int puts(const char* const s); // warning: on `s` itself, and not on what it points to
+    │                              ^^^^^ only the body can see this

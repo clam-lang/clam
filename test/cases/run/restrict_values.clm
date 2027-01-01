@@ -19,8 +19,8 @@ Raw raw = { .p = &x };
 int* restrict* at = &pair[1];
 Either start = { .two = { &x, &y } };
 
-int* restrict same(int* restrict p) { return p; }
-int* restrict last(Pair restrict ps) { return ps[1]; }
+int* same(int* restrict p) { return p; }
+int* last(Pair restrict ps) { return ps[1]; }
 int sum(int* restrict[] ps) {
     int total = 0;
     for (size_t i = 0; i < ps.len; i++) total += *ps[i];

@@ -1,0 +1,4 @@
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_module_type.clm:2:15
+  2 │      int count(const int n); // warning: `const` has no effect here
+    │                ^^^^^ only the body can see this

@@ -1120,15 +1120,27 @@ let share st linkage node ty use =
       st.shared <- { at; ty; use; incomplete; passed_by = None } :: st.shared
   | C_symbol, None | (Native | C_header _), _ -> ()
 
-let param st p : Ty.t * declared_param =
+(* A parameter whose type is reported is left alone, as is what it says. *)
+let param st decl p : Ty.t * declared_param =
   let ty = Elaborate.param st.elaborate p in
+  (match (Fn_decl.body decl, Param.ty p) with
+  | None, Some written when not (Ty.is_error ty) ->
+      report_all st (Function_declarations.param_without_effect written)
+  | Some _, (Some _ | None) | None, (Some _ | None) -> ());
   ( ty,
     { name = Option.bind (Param.name p) Token.name; aliasing = Ty.aliasing ty }
   )
 
 let result st decl =
-  Fn_decl.result decl
-  |> Option.fold ~none:Ty.Error ~some:(Elaborate.result st.elaborate)
+  let written = Fn_decl.result decl in
+  let result =
+    Option.fold written ~none:Ty.Error ~some:(Elaborate.result st.elaborate)
+  in
+  (match written with
+  | Some written when not (Ty.is_error result) ->
+      report_all st (Function_declarations.result_without_effect written)
+  | Some _ | None -> ());
+  result
 
 let function_ st decl =
   report_all st (Annotation.attributes (Fn_decl.attributes decl));
@@ -1143,7 +1155,7 @@ let function_ st decl =
   let params, declared =
     List.map
       (fun p ->
-        let ty, declared = param st p in
+        let ty, declared = param st decl p in
         (passed (Param.ty p) (Ty.drop_outer_restrict ty), declared))
       written_params
     |> List.split

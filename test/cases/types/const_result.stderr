@@ -1,0 +1,36 @@
+warning: `const` on the result of a function has no effect
+    ┌─ const_result.clm:1:1
+  1 │  const int twice(int n); // warning: `const` on the result
+    │  ^^^^^ the result is a value, not a place
+warning: `volatile` on the result of a function has no effect
+    ┌─ const_result.clm:2:1
+  2 │  volatile int ticks(); // warning: `volatile` on the result
+    │  ^^^^^^^^ the result is a value, not a place
+warning: `const` on the result of a function has no effect
+    ┌─ const_result.clm:3:6
+  3 │  int* const first(int* p); // warning: on the pointer itself
+    │       ^^^^^ the result is a value, not a place
+warning: `restrict` on the result of a function has no effect
+    ┌─ const_result.clm:4:6
+  4 │  int* restrict only(int* p); // warning: `restrict` on the result
+    │       ^^^^^^^^ the result is a value, not a place
+error: type `int` cannot be `restrict`
+    ┌─ const_result.clm:6:1
+  6 │  int restrict wrong() { return 0; } // error only: `int` cannot be `restrict`
+    │  ^^^^^^^^^^^^ expected a pointer to an object
+warning: `const` on the result of a function has no effect
+    ┌─ const_result.clm:8:1
+  8 │  const int twice(int n) { return 2 * n; } // warning: also in the definition
+    │  ^^^^^ the result is a value, not a place
+warning: `volatile` on the result of a function has no effect
+    ┌─ const_result.clm:9:1
+  9 │  volatile int ticks() { return 0; }
+    │  ^^^^^^^^ the result is a value, not a place
+warning: `const` on the result of a function has no effect
+    ┌─ const_result.clm:10:6
+ 10 │  int* const first(int* p) { return p; }
+    │       ^^^^^ the result is a value, not a place
+warning: `restrict` on the result of a function has no effect
+    ┌─ const_result.clm:11:6
+ 11 │  int* restrict only(int* p) { return p; }
+    │       ^^^^^^^^ the result is a value, not a place

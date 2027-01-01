@@ -1,0 +1,4 @@
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ const_param_in_interface.clmi:1:11
+  1 │  int count(const int n); // warning: `const` has no effect here
+    │            ^^^^^ only the body can see this
