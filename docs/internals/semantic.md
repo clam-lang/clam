@@ -565,6 +565,7 @@ Finding the definition of every name in the file would be wasted on names that c
 | 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.02 s |
 | 90,000 lines, the same with 10,000 functions | 50,000 | 0.10 s |
 | 50,000 lines, two calls of a function `step` in each of 10,000 functions | 20,001 | 0.09 s |
+| 40,000 lines, two calls of `shape::sum` of another module in each of 10,000 functions | 20,000 | 0.16 s |
 | 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
 | 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.16 s |
 
