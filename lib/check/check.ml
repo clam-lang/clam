@@ -477,49 +477,6 @@ let callee ctx (st : State.t) ~file ~call (global : Core.global) =
   | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
       not_constexpr
 
-(* Whether [global] is a function that this module defines, which no other
-   name can stand for. A name that a module type or a functor gives, or that
-   another module or C has, may stand for any function until [Mono]. An
-   argument of the call gives a function of C as a [Native] symbol too, so its
-   linkage decides. *)
-let identity ctx (st : State.t) (global : Core.global) : Core_eval.identity =
-  match global with
-  | Native symbol -> (
-      let linkage = (Symbols.find symbol st.interface.values).linkage in
-      match (linkage, Symbol.owner symbol) with
-      | Native, In_file _
-        when Symbol.Module_id.equal (Symbol.module_id symbol) ctx.module_id ->
-          Defined_here
-      | ( (Native | C_symbol | C_header _),
-          ( In_file _ | Module _ | Module_type | Parameter _ | Functor _
-          | Application _ ) ) ->
-          May_be_another)
-  | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
-      May_be_another
-
-(* How a message names [global]: by its path in the file, and that of a
-   function of another module after the name of that module, as
-   `counter::get` and `shape::area`. A function of C has its name in C. *)
-let path_of_global ctx (st : State.t) : Core.global -> string = function
-  | Native symbol -> (
-      match (Symbols.find symbol st.interface.values).linkage with
-      | C_symbol | C_header _ -> Symbol.name symbol
-      | Native ->
-          let module_id = Symbol.module_id symbol in
-          let file =
-            if Symbol.Module_id.equal module_id ctx.module_id then []
-            else [ Symbol.Module_id.name module_id ]
-          in
-          file
-          @ Symbol.Owner.path (Symbol.owner symbol)
-          @ [ Symbol.name symbol ]
-          |> String.concat "::")
-  | C_symbol name
-  | Header_function { name; _ }
-  | Header_variable { name; _ }
-  | Header_macro name ->
-      name
-
 let arguments st args =
   List.fold_right
     (fun ((ty : Ty.t), value) rest ->
@@ -537,21 +494,13 @@ let run_call ctx st ~steps ~file symbol args ~(at : Typed.expr) =
   | _, Error error -> Error error
   | Ok args, Ok f -> (
       let find = callee ctx st ~file ~call:at.span in
-      match Core_eval.call ~steps ~find ~identity:(identity ctx st) f args with
+      match Core_eval.call ~steps ~find f args with
       | Ok value -> (
           match Evaluated.result (structs st) at.ty value with
           | Ok value -> Ok value
           | Error failure -> failed failure)
       | Error (Failed { problem; at = where }) ->
           failed (Stopped_at { problem; at = where })
-      | Error (Maybe_same_function { left; right; at = where }) ->
-          failed
-            (Maybe_same_function
-               {
-                 left = path_of_global ctx st left;
-                 right = path_of_global ctx st right;
-                 at = where;
-               })
       | Error Too_many_steps -> failed (Too_many_steps steps)
       | Error (Stopped error) -> Error error)
 

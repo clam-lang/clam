@@ -6,10 +6,6 @@ module type Getter { int get(); }
 
 module viewed : Getter = counter;
 
-module shown : Getter {
-    int get() { return 2; }
-}
-
 module type Any { type Key; }
 
 module holds(elem : Any) {
@@ -24,8 +20,14 @@ module made = holds(ints);
 
 int local() { return 4; }
 
+int other() { return 5; }
+
 constexpr bool same(int()* x, int()* y) { return x == y; }
 
+constexpr bool differ(int()* x, int()* y) { return x != y; }
+
+bool two = same(local, other); // error: two functions of this file
+bool itself = same(local, local); // error: also one function with itself
+bool apart = differ(local, counter::get); // error: with `!=` too
 bool alias = same(viewed::get, counter::get); // error: `viewed::get` is `counter::get` at run time
-bool ascribed = same(shown::get, local); // error: users see `shown::get` through `Getter`
 bool applied = same(made::get, local); // error: `made::get` is made by `holds`

@@ -60,10 +60,6 @@ type call_failure =
           `case f(1):` in the body of `f` *)
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
       (** the evaluation stopped at the statement [at] in the body *)
-  | Maybe_same_function of { left : string; right : string; at : Source.Span.t }
-      (** the statement [at] compares pointers to the functions [left] and
-          [right], by their paths, as `viewed::get` and `counter::get`, which
-          may be one function *)
   | Too_many_steps of int  (** it needs more than that many steps *)
   | Points_into_evaluation
       (** the result points to a local of the evaluation, which does not exist

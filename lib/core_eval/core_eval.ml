@@ -42,32 +42,22 @@ type problem =
   | Volatile
   | Writes_text
   | Not_constant
-
-type identity = Defined_here | May_be_another
+  | Compares_functions
 
 type 'stop failure =
   | Failed of { problem : problem; at : Source.Span.t }
-  | Maybe_same_function of {
-      left : Core.global;
-      right : Core.global;
-      at : Source.Span.t;
-    }
   | Too_many_steps
   | Stopped of 'stop
-
-(* Why an evaluation stops at a statement: a [problem], or two functions that
-   may be one. *)
-type stop = Problem of problem | Maybe_same of Core.global * Core.global
 
 (* An evaluation stops by raising one of these, and [call] catches them. A
    [Stop] gets the span of the statement that it is raised in when it leaves
    that statement, which makes it a [Failed_at]. *)
-exception Stop of stop
-exception Failed_at of stop * Source.Span.t
+exception Stop of problem
+exception Failed_at of problem * Source.Span.t
 exception Out_of_steps
 exception Callee_stopped
 
-let stop problem = raise (Stop (Problem problem))
+let stop problem = raise (Stop problem)
 let undefined undefined = stop (Undefined undefined)
 
 type cell = { mutable value : value; mutable live : bool }
@@ -78,7 +68,6 @@ type 'stop run = {
   mutable next_block : block;
   mutable steps_left : int;
   find : Core.global -> (function_, 'stop) result;
-  identity : Core.global -> identity;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
 }
 
@@ -377,40 +366,14 @@ let address run frame place =
    as not equal if they point to different objects. *)
 type order = Ordered of int | Unequal
 
-(* Whether [a] and [b] are one function: one symbol of Clam, or one name of C
-   given the same way. *)
-let same_function (a : Core.global) (b : Core.global) =
-  match (a, b) with
-  | Native a, Native b -> Symbol.equal a b
-  | C_symbol a, C_symbol b
-  | Header_function { name = a; _ }, Header_function { name = b; _ }
-  | Header_variable { name = a; _ }, Header_variable { name = b; _ }
-  | Header_macro a, Header_macro b ->
-      String.equal a b
-  | ( ( Native _ | C_symbol _ | Header_function _ | Header_variable _
-      | Header_macro _ ),
-      _ ) ->
-      false
+(* Two pointers to functions stop the evaluation, also to one function: two
+   names can be one function, which only [Mono] finds out.
 
-(* How the functions [f] and [g] compare. Two names of Clam can be one function
-   until [Mono] has followed what a module type or a functor gives:
-
-     module viewed : Getter = counter;    viewed::get is counter::get
-
-   So two different names are known to be two functions only when the module
-   defines both. *)
-let function_order run f g =
-  if same_function f g then Ordered 0
-  else
-    match (run.identity f, run.identity g) with
-    | Defined_here, Defined_here -> Unequal
-    | (Defined_here | May_be_another), (Defined_here | May_be_another) ->
-        raise (Stop (Maybe_same (f, g)))
-
-let pointer_order run a b =
+     module viewed : Getter = counter;    viewed::get is counter::get *)
+let pointer_order a b =
   match (a, b) with
   | Null, Null -> Ordered 0
-  | Function f, Function g -> function_order run f g
+  | Function _, Function _ -> stop Compares_functions
   | ( Pointer { target = Local x; path = p; _ },
       Pointer { target = Local y; path = q; _ } )
     when x = y -> (
@@ -426,7 +389,7 @@ let pointer_order run a b =
   | (Null | Function _ | Pointer _), (Null | Function _ | Pointer _) -> Unequal
   | _ -> failwith "a comparison of a pointer with another value"
 
-let compare run (op : Operator.compare) a b =
+let compare (op : Operator.compare) a b =
   match (a, b) with
   | Alignment _, _ | _, Alignment _ -> stop Not_constant
   | (Integer _ | Bool _), (Integer _ | Bool _) ->
@@ -434,7 +397,7 @@ let compare run (op : Operator.compare) a b =
   | Floating { value = x; _ }, Floating { value = y; _ } ->
       Floating.compare op x y
   | _ -> (
-      match (pointer_order run a b, op) with
+      match (pointer_order a b, op) with
       | Ordered order, _ -> Operator.holds op order
       | Unequal, Eq -> false
       | Unequal, Ne -> true
@@ -547,7 +510,7 @@ let rvalue run frame (rvalue : Core.rvalue) =
       Floating { ty; value = Floating.apply ty op a b }
   | Floating_negate (ty, o) ->
       Floating { ty; value = Floating.negate (floating_of (operand o)) }
-  | Compare (op, a, b) -> Bool (compare run op (operand a) (operand b))
+  | Compare (op, a, b) -> Bool (compare op (operand a) (operand b))
   | Not o -> Bool (not (truth (operand o)))
 
 (* {1 Statements} *)
@@ -574,7 +537,7 @@ let rec stmts run frame list =
         count_step run;
         let control =
           try stmt run frame ~declare s.kind
-          with Stop stop -> raise (Failed_at (stop, s.span))
+          with Stop problem -> raise (Failed_at (problem, s.span))
         in
         match control with
         | Next -> go rest
@@ -663,22 +626,19 @@ and invoke run { fn; adts } args =
 
 let default_steps = 1048576
 
-let call ~steps ~find ~identity f args =
+let call ~steps ~find f args =
   let run =
     {
       memory = Hashtbl.create 16;
       next_block = 0;
       steps_left = steps;
       find;
-      identity;
       stopped = None;
     }
   in
   match invoke run f args with
   | value -> Ok value
-  | exception Failed_at (Problem problem, at) -> Error (Failed { problem; at })
-  | exception Failed_at (Maybe_same (left, right), at) ->
-      Error (Maybe_same_function { left; right; at })
+  | exception Failed_at (problem, at) -> Error (Failed { problem; at })
   | exception Out_of_steps -> Error Too_many_steps
   | exception Callee_stopped -> (
       match run.stopped with
