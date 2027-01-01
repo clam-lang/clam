@@ -1,0 +1,6 @@
+module box = #include "box";
+
+int main() {
+    box::Box b = { { 0, 0 }, { 2, 3 } };
+    return b.high.x * b.high.y - 6;
+}
