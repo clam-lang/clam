@@ -1,0 +1,29 @@
+module math = #include "<math.h>";
+module stdlib = #include "<stdlib.h>";
+module stdio = #include "<stdio.h>";
+
+type Unary = float(float)*;
+
+type Table = struct { Unary first; int count; };
+
+// each of these uses a function of glibc that is declared with `_Float32` as a value
+Unary kept = math::sqrtf32;
+Table table = { math::fabsf32, 1 };
+Unary[2] both = { math::sqrtf32, math::fabsf32 };
+
+float apply(Unary f, float x) { return f(x); }
+
+int main() {
+    auto root = math::sqrtf32;
+    Unary chosen = table.count > 0 ? math::ceilf32 : math::floorf32;
+    float applied = apply(math::truncf32, 2.5f);
+    auto address = &math::roundf32;
+    auto as_other = (void()*)math::rintf32;
+    stdio::printf(
+        c"%.1f\n",
+        (double)(
+            root(4.0f) + chosen(0.5f) + applied + kept(9.0f) + both[1](-1.0f)
+        )
+    );
+    return address == nullptr || as_other == nullptr ? 1 : 0;
+}

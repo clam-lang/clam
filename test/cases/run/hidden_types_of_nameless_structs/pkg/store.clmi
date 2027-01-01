@@ -1,0 +1,15 @@
+module inner = #include "inner"; // `pkg/inner.clmi`, beside this file
+module codes = #include "<codes>"; // `other/codes.clmi`, through `-I`
+
+type Store; // hidden: a struct
+type Handle; // hidden: a struct of a header that has no tag
+type Mode; // hidden: an enum of a header
+
+constexpr int SLOTS = 3;
+
+Store* open(int n);
+Handle* handle(Store* store);
+int read(Handle* handle, Mode* mode);
+Mode* fast();
+inner::Deep* below(Store* store);
+codes::Code* code_of(Store* store);

@@ -1,0 +1,29 @@
+type Total = struct {
+    next::Item*?[COUNT] items;
+    struct h::pix[next::SLOTS] pixels;
+    enum h::small level;
+};
+
+Total kept = { {}, {}, LEVEL };
+
+Total* start() {
+    for (int i = 0; i < COUNT; i++) {
+        kept.items[i] = next::item(i % (next::SLOTS + 1));
+    }
+    kept.pixels[next::SLOTS - 1] = { next::PAINT, LEVEL, { 1, 2, 3, 4 } };
+    return &kept;
+}
+
+int finish(Total* total, Row* row) {
+    int sum = 0;
+    for (int i = 0; i < COUNT; i++) {
+        sum += next::value(total.items[i]!) + row.cells[i];
+    }
+    if (row.item != nullptr) {
+        sum += next::value(row.item!);
+    }
+    return sum
+        + h::sum(&total.pixels[next::SLOTS - 1])
+        + (int)row.colors[h::WIDE - 1]
+        + (int)total.level;
+}

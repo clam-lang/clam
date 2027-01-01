@@ -1,0 +1,23 @@
+type Item = struct {
+    struct h::pix pix;
+    enum h::color[SLOTS] colors; // a length from a constant of the interface
+    h::Panel panel;
+};
+
+Item[SLOTS + 1] items = {};
+
+Item* item(int i) {
+    auto found = &items[i];
+    found.pix = { PAINT, h::TINY, { i, i, i, i } };
+    found.colors[SLOTS - 1] = PAINT;
+    found.panel.sizes[h::LIMIT - 1].w = (short)i;
+    found.panel.state = h::ON;
+    return found;
+}
+
+int value(Item* item) {
+    return h::sum(&item.pix)
+        + (int)item.colors[SLOTS - 1]
+        + (int)item.panel.sizes[3].w
+        + (int)item.panel.state;
+}

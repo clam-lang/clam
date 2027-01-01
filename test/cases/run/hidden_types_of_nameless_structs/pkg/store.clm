@@ -1,0 +1,33 @@
+module rec = #include "rec.h"; // `pkg/rec.h`
+
+type Store = struct {
+    rec::Rec[SLOTS] recs;
+    inner::Deep*? deep;
+    codes::Code*? code;
+    enum rec::mode mode;
+};
+
+type Handle = rec::Rec;
+type Mode = enum rec::mode;
+
+Store kept = { {}, nullptr, nullptr, rec::SLOW };
+
+Store* open(int n) {
+    kept.recs[SLOTS - 1] = { n, { 10, 20, 30 } };
+    kept.deep = inner::deep();
+    kept.code = codes::code(n);
+    kept.mode = rec::FAST;
+    return &kept;
+}
+
+Handle* handle(Store* store) { return &store.recs[SLOTS - 1]; }
+
+int read(Handle* handle, Mode* mode) {
+    return rec::rec_sum(handle) + (int)*mode;
+}
+
+Mode* fast() { return &kept.mode; }
+
+inner::Deep* below(Store* store) { return store.deep!; }
+
+codes::Code* code_of(Store* store) { return store.code!; }

@@ -1,0 +1,9 @@
+module h = #include "h.h";
+
+type Item; // hidden: a struct with a struct of the header in it
+
+constexpr int SLOTS = h::LIMIT - 1;
+constexpr enum h::color PAINT = h::BLUE;
+
+Item* item(int i);
+int value(Item* item);

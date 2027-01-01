@@ -1,0 +1,15 @@
+error: cannot use `ceilf32` as a function pointer
+    ┌─ main.clm:18:20
+ 18 │      Unary chosen = table.count > 0 ? math::ceilf32 : math::floorf32;
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `ceilf32` is declared with the C type `_Float32`
+    = note: `_Float32` is a type of its own in GCC, and a name for another one in clang
+    = help: call `ceilf32` in a function of your own, and use that one
+warning: comparison is always false
+    ┌─ main.clm:28:12
+ 28 │      return address == nullptr || as_other == nullptr ? 1 : 0;
+    │             ^^^^^^^ cannot be null here
+warning: comparison is always false
+    ┌─ main.clm:28:34
+ 28 │      return address == nullptr || as_other == nullptr ? 1 : 0;
+    │                                   ^^^^^^^^ cannot be null here
+exit status 2

@@ -1,0 +1,4 @@
+type Deep; // hidden: a struct
+
+Deep* deep();
+int depth(Deep* deep);
