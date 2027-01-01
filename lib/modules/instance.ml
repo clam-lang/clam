@@ -896,7 +896,7 @@ and parameters_from made takes ~whole ~id =
         ( add_made ~from:result ~into:instance { made with next_index },
           Module_of { base; result = instance } )
   in
-  List.fold_left_map parameter made takes
+  Iarray.fold_left_map parameter made takes
 
 (* A new functor of the name of the given one, in the module [inside_of]. *)
 and declare_functor made functor_ ~id ~inside_of =
@@ -994,7 +994,8 @@ and show_functor made ({ functor_; takes; makes; around = _ } as of_parameter)
       Argument.make ~parameter ~given:(module_of_parameter taken) ~at
     in
     apply_given made given
-      (List.map2 argument (List.map module_of_parameter given.takes) takes)
+      (Iarray.map2 argument (Iarray.map module_of_parameter given.takes) takes
+      |> Iarray.to_list)
       ~at ~id ~owner
   in
   let outside = made.shown_functors in
@@ -1084,7 +1085,8 @@ and apply_again made functor_ shown ~id ~owner ~symbols =
   in
   let (applied : application), made =
     apply_given ~made_as made functor_
-      (List.map2 argument functor_.takes arguments)
+      (Iarray.map2 argument functor_.takes (Iarray.of_list arguments)
+      |> Iarray.to_list)
       ~at ~id ~owner
   in
   let result = made_for made ~shown applied.result in

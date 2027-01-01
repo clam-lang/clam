@@ -276,7 +276,7 @@ module Representation = struct
 
   and applicable = {
     functor_ : Symbol.Application.functor_;
-    takes : taken list;
+    takes : taken iarray;
     makes : t;
     around : around option;
         (** for one in a module that an application makes, as `a::inner` *)
@@ -433,7 +433,7 @@ module Representation = struct
     inside : shown_functor list;
   }
 
-  and in_module = { takes : taken list; around : around }
+  and in_module = { takes : taken iarray; around : around }
 
   and defined_by_another = {
     functor_id : Symbol.Application.functor_;
@@ -536,7 +536,7 @@ module type Reading = sig
 
   and applicable = {
     functor_ : Symbol.Application.functor_;  (** which one it is *)
-    takes : taken list;  (** one for each parameter, in order *)
+    takes : taken iarray;  (** one for each parameter, in order *)
     makes : t;
         (** what an application of it declares: what its module type lists, or
             else all that its body declares *)
@@ -762,7 +762,7 @@ module type Reading = sig
       variable has a symbol of its own, and each type has that of the functor
       with its arguments (see [Symbol.Application]). *)
 
-  type in_module = { takes : taken list; around : around }
+  type in_module = { takes : taken iarray; around : around }
   (** The module in which the body of a functor names one of a parameter, and
       the parameters that the functor has there:
 

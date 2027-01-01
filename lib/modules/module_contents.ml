@@ -343,7 +343,8 @@ let pair_parameters ({ path; declared; other } : paired_functor) =
         nested_pairs (path @ [ parameter_name declared ]) declared other
     | Reported, _ | _, Reported -> []
   in
-  List.concat (List.map2 pair_parameter declared.takes other.takes)
+  Iarray.map2 pair_parameter declared.takes other.takes
+  |> Iarray.to_list |> List.concat
 
 let pair_functor ({ path; declared; other } as functors : paired_functor) =
   pair_parameters functors @ nested_pairs path declared.makes other.makes
