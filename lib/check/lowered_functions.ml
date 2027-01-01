@@ -27,8 +27,7 @@ let create ~path ~text ~symbols ({ values; structs; _ } : Interface.t) functions
 let find { functions; _ } symbol =
   match Symbol.Map.find_opt symbol functions with
   | Some function_ -> Lazy.force function_
-  | None ->
-      failwith "a `constexpr` function of another module that cannot be run"
+  | None -> failwith "a `constexpr` function of another file that cannot be run"
 
 let extension { path; _ } =
   match Path.extension path with
