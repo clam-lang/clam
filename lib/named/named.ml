@@ -106,7 +106,11 @@ let add_noted_by_modules (noted : Modules.noted_name) names =
       }
       :: names
   | Declares_module { span; name; module_; owner; naming } ->
-      { span; referent = Module { name; module_ }; site = site naming owner }
+      {
+        span;
+        referent = referent_of_module name module_;
+        site = site naming owner;
+      }
       :: names
   | Declares_module_type { span; name; declares; owner; naming } ->
       {
@@ -127,6 +131,7 @@ type declarations = {
   symbols : place list Symbol.Map.t;
   members : place list Member_map.t;
   modules : place list Modules.Module_map.t;
+  functors : place list Symbol.Application.Functor_map.t;
   module_types : place list Modules.Module_type_map.t;
 }
 
@@ -195,8 +200,17 @@ let add_declaration { span; referent; site } declarations =
             (add_place { span; written_in } later)
             declarations.module_types;
       }
-  | Declares_here _, Functor _ ->
-      invalid_arg "Named.of_names: the name of a functor is not noted so far"
+  | Declares_here written_in, Functor functor_ ->
+      let later =
+        Symbol.Application.Functor_map.find_opt functor_ declarations.functors
+      in
+      {
+        declarations with
+        functors =
+          Symbol.Application.Functor_map.add functor_
+            (add_place { span; written_in } later)
+            declarations.functors;
+      }
 
 let of_names names =
   let all = Array.of_list names in
@@ -212,6 +226,7 @@ let of_names names =
           symbols = Symbol.Map.empty;
           members = Member_map.empty;
           modules = Modules.Module_map.empty;
+          functors = Symbol.Application.Functor_map.empty;
           module_types = Modules.Module_type_map.empty;
         };
   }
@@ -235,7 +250,8 @@ let at t offset =
   | Some name when Source.Offset.compare offset name.span.stop < 0 -> Some name
   | Some _ | None -> None
 
-let places { declarations = { symbols; members; modules; module_types }; _ }
+let places
+    { declarations = { symbols; members; modules; functors; module_types }; _ }
     referent =
   let found =
     match referent with
@@ -245,6 +261,7 @@ let places { declarations = { symbols; members; modules; module_types }; _ }
         Modules.Module_map.find_opt module_ modules
     | Module_type { declares; name = _ } ->
         Modules.Module_type_map.find_opt declares module_types
-    | Functor _ -> None
+    | Functor functor_ ->
+        Symbol.Application.Functor_map.find_opt functor_ functors
   in
   Option.value found ~default:[]

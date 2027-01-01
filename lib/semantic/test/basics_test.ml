@@ -99,7 +99,7 @@ module int_ord {
 }
 
 module cell(elem : Ord) {
-//     | cell
+//     ^^^^ cell
 //          ^^^^ elem
 //                 ^^^ Ord
     int checks = 0;
@@ -119,10 +119,10 @@ module cell(elem : Ord) {
 
 module a = cell(int_ord);
 //     ^ a
-//         ^^^^ cell.2
+//         ^^^^ cell
 //              ^^^^^^^ int_ord
 module b = cell(int_ord);
-//         ^^^^ cell.2
+//         ^^^^ cell
 //              ^^^^^^^ int_ord
 module again = a;
 //             ^ a

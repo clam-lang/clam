@@ -148,6 +148,7 @@ module elem {
 }
 
 module cell(elem : Ord) {
+//     ^^^^ cell
 //          ^^^^ param
 //                 ^^^ Ord
     type Cell = struct { elem::Key* key; };
@@ -168,8 +169,8 @@ type Point = struct { int x; int y; };
     Ord: module type Ord
     Key: symbol Key#1
     elem: module elem
-    param: module elem
     cell: a functor
+    param: module elem
     x: member x, the 0 of its body
     |}]
 

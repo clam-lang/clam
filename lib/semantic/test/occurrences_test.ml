@@ -53,7 +53,7 @@ module int_ord {
 }
 
 module cell(elem : Ord) {
-//     | def:cell
+//     ^^^^ cell def
 //          ^^^^ elem def
 //                 ^^^ Ord
     int checks = 0;
@@ -136,6 +136,7 @@ int area(shape::Point* p) {
     int_ord::compare: int compare(int, int)
     m: int m
     n: int n
+    cell: module cell(elem : Ord)
     elem: module elem
     checks: int checks
     same: int same(Key, Key)
@@ -144,7 +145,6 @@ int area(shape::Point* p) {
     right: Key right
     elem::compare: int compare(Key, Key)
     a: module a
-    cell: module cell(elem : Ord)
     b: module b
     Color: type Color = enum : int;
     RED: Color RED = 0
@@ -162,6 +162,7 @@ let%expect_test "the example of docs/internals/semantic.md" =
 //                     ^^^ Key def def:elem::Key
 
 module cell(elem : Ord) {
+//     ^^^^ cell def
 //          ^^^^ elem def
 //                 ^^^ Ord
     elem::Key keep(elem::Key key) { return key; }
@@ -190,6 +191,7 @@ module type Has { module inner : Any; }
 //                               ^^^ Any
 
 module pair(m : Has, n : Has) {
+//     ^^^^ pair def
 //          ^ m def
 //              ^^^ Has
 //                   ^ n def
@@ -228,6 +230,7 @@ module type Has { module inner : Any; }
 //                               ^^^ Any
 
 module pair(m : Has) {
+//     ^^^^ pair def
 //          ^ m def
 //              ^^^ Has
     module alias = m::inner;
@@ -399,6 +402,7 @@ module type Ord { type Key; }
 module a = #include "a";
 //     ^ a
 module cell(elem : a::Ord) {
+//     ^^^^ cell def
 //          ^^^^ elem def
 //                 ^ a
 //                    ^^^ Ord

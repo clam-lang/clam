@@ -166,6 +166,7 @@ let%expect_test "an index of a project, decoded again" =
       10:27-28 b        1 local 1
       10:39-40 a        0 local 0
       10:43-44 b        0 local 1
+      13:7-11 cell     1 clam . . . `main.clm`/196.
       13:12-16 elem     1 clam . . . `main.clm`/201.
       13:19-22 Ord      0 clam . . . `main.clm`/46.
       14:8-14 checks   1 clam . . . `main.clm`/223.
@@ -224,6 +225,8 @@ let%expect_test "an index of a project, decoded again" =
         clam: type Key = int;
       clam . . . `main.clm`/146., compare
         clam: int compare(int, int)
+      clam . . . `main.clm`/196., cell
+        clam: module cell(elem : Ord)
       clam . . . `main.clm`/201., elem
         clam: module elem
       clam . . . `main.clm`/223., checks

@@ -149,7 +149,7 @@ A name that clashes with one above, which is reported, declares the symbol of th
 
 A compile pays a cons and a block of two fields for each. The driver turns them into entries of the table of the file only when an editor asks for it (`Named.add_noted_by_modules`, [semantic.md](semantic.md)). A declaration is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has.
 
-The name of each module and module type that the phase declares is noted in the same list, with what it stands for from there on (`Declares_module` and `Declares_module_type`), where `add_module`, `add_or_define_module` and `add_module_type` give it to the name. Each says whether the declaration makes what it names, or is an alias (`Modules.naming`):
+The name of each module, functor and module type that the phase declares is noted in the same list, with what it stands for from there on (`Declares_module` and `Declares_module_type`), where `add_module`, `add_or_define_module` and `add_module_type` give it to the name. A functor has its name among those of modules, so `Declares_module` has a `Modules.module_`, `Plain` or `Functor`. Each says whether the declaration makes what it names, or is an alias (`Modules.naming`):
 
 ```c
 module type Ord { // `Ord`: Declares_module_type, Made_here
@@ -164,12 +164,16 @@ module same = ints;      // `same`: Declares_module, an Alias of `ints`
 module s : Ord = ints;   // `s`: Declares_module, Made_here
 module type Again = Ord; // `Again`: Declares_module_type, an Alias
 
-module keep(elem : Ord) { // `elem`: Declares_module, Made_here
+module keep(elem : Ord) { // `keep`: Declares_module of the Functor, Made_here; `elem`: Declares_module, Made_here
     module own = elem;    // `own`: Declares_module, Made_here, as a name for a parameter is a module of its own
 }
+
+module again_keep = keep; // `again_keep`: Declares_module of the Functor `keep`, an Alias
 ```
 
-An editor goes to the first name that makes a module, as a path can only name what is declared above it, and an alias only names it again. A declaration that is rejected notes nothing, and neither does one whose module is not known. The name of a functor is not noted so far. Each costs a cons and a block of five fields, and there are few.
+A functor that a `.clmi` declares and its `.clm` writes with a body is one functor, with one id, as `functor_of_interface` gives the body the id of the declaration. So both names are noted with that id: `cell` in `module cell(elem : Ord) : Counter;` in the `.clmi`, and `cell` in `module cell(e : Ord) { int count() { return 1; } }` in the `.clm`. `add_or_define_module` notes the second after `define_functor` has bound the name.
+
+An editor goes to the first name that makes a module, as a path can only name what is declared above it, and an alias only names it again. A declaration that is rejected notes nothing, and neither does one whose module or functor is not known, as a functor with a body in a `.clmi`. Each costs a cons and a block of five fields, and there are few.
 
 The same list has the names of each path that the phase looks up itself, as the next section says.
 

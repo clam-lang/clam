@@ -192,12 +192,12 @@ Before, the `::` stood for the whole path, here `Point`. That came from finding 
 | a name in the path of a module, or in a `using` | `coll` and `cell` in `module a = coll::cell(ints);` | what `Modules` noted (`Named.at`) |
 | a name in the path of a module type | `Ord` in `module s : Ord = a;` | what `Modules` noted (`Named.at`) |
 | what is given a type in one | `Key` in `Ord<Key = int>` | what `Modules` noted (`Named.at`) |
-| the name that a module declares | `a` in `module a = coll::cell(ints);`, and the parameter `elem` in `module cell(elem : Ord) { }` | what `Modules` noted (`Named.at`) |
+| the name that a module or a functor declares | `a` in `module a = coll::cell(ints);`, and `cell` and its parameter `elem` in `module cell(elem : Ord) { }` | what `Modules` noted (`Named.at`) |
 | the name that a module type declares | `Ord` in `module type Ord { type Key; }` | what `Modules` noted (`Named.at`) |
 | a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | what the check noted (`Named.at`) |
 | a member or a case that is declared | `x` in `struct { int x; }` | what `Interface`, or the check for a body in a function, noted (`Named.at`) |
 
-In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for what the name `m` was noted as, but not what is in its module type. This is the one answer that looks at the syntax: it finds the declaration around the word, and asks the table what its name is. A functor is a referent of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for what the name `m` was noted as, but not what is in its module type or in the parameters of a functor. So the `)` of `module cell(elem : Ord) { }` stands for nothing, and the offset there gives `Ord`, the word just before it. This is the one answer that looks at the syntax: it finds the declaration around the word, and asks the table what its name is. A functor is a referent of its own (`Named.Functor`), as it is no module, and `Modules` notes its name where it declares it, as for a module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so the table of the first has its declaration and that of the second its definition. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
 ## A name is looked up from the innermost body around it
 
@@ -643,7 +643,7 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 ### What only a module type defines is compared by what it is
 
-`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count. For a symbol, a member, a module or a module type, the table of the file says that its name there is written `In_module_type`. A functor is not in the table yet, so `Module_type_bodies` finds the braces around its name in the syntax. There, two names are the same only if they stand for one symbol, module, functor or module type (`Named.same`). The same holds for a name that the search finds no place for.
+`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count. The table of the file says that its name there is written `In_module_type`. There, two names are the same only if they stand for one symbol, module, functor or module type (`Named.same`). The same holds for a name that the search finds no place for.
 
 ### Only names spelled alike are looked at
 
@@ -914,6 +914,7 @@ module type Ord {
 }
 
 module cell(elem : Ord) {
+//     ^^^^ cell def
 //          ^^^^ elem def
 //                 ^^^ Ord
     elem::Key keep(elem::Key key) { return key; }
@@ -932,13 +933,11 @@ module cell(elem : Ord) {
 ## What is missing
 
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
-- The name of a functor in its declaration stands for nothing: `cell` in `module cell(elem : Ord) { ... }`. Its parameter `elem` stands for the parameter.
 - A summary of a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
-- The name of a functor in `module cell(elem : Ord)` has no occurrence, as it stands for nothing (above), so an index has no definition for it.
 
 ## Where to look
 
@@ -949,6 +948,6 @@ module cell(elem : Ord) {
 5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name. `references.mli` uses it to find the names that are the same thing.
 6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals, with `Modules.Module_map` for the modules.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
-8. `lib/semantic/instances.mli` finds what the modules of instances are made from, `functors.mli` where functors are written, and `module_type_bodies.mli` the braces of module types around them.
+8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
 9. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
 10. `lib/semantic/test`: `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

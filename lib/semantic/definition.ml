@@ -228,10 +228,7 @@ let rec of_instance workspace (analysis : Driver.analysis) ~name module_ =
       |> first |> Option.map snd
 
 let written_functor goal workspace analysis functor_ =
-  in_files goal workspace analysis (fun checked ->
-      Check_index.written_functors checked functor_
-      |> List.map (fun ({ file; name; _ } : Functors.t) ->
-          (file, in_source file name.span)))
+  in_files goal workspace analysis (declared_in (Functor functor_))
 
 (* The functor in the code behind the module type that declares [functor_]. *)
 let functor_step workspace search (functor_ : Symbol.Application.functor_) =

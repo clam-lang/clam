@@ -152,7 +152,7 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 | What a check made of each interface, kept for the next check | [interface_artifacts.md](interface_artifacts.md) | [lib/interface_artifact](../../lib/interface_artifact/interface_artifact.mli) |
 | `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
 | Running other programs, such as ninja and `cc` | | [lib/process](../../lib/process/process.mli) |
-| What the names of a file stand for, as the phases noted it while they resolved them: so far the members | [semantic.md](semantic.md) | [lib/named](../../lib/named/named.mli) |
+| What the names of a file stand for, as the phases noted it while they resolved them | [semantic.md](semantic.md) | [lib/named](../../lib/named/named.mli) |
 | Questions about the names of a program: what a name stands for, where it is declared and defined, and which names are the same thing | [semantic.md](semantic.md) | [lib/semantic](../../lib/semantic/workspace.mli) |
 | The language server, which converts the requests of an editor to those questions | [lsp.md](lsp.md) | `lib/lsp` |
 

@@ -5,22 +5,15 @@ type t =
   | Declared_only of { referent : Named.referent; in_module_type : place list }
 
 (* Whether the name at [target] declares something in the braces of a module
-   type. The table of its file says so for a symbol, a member, a module and a
-   module type. A functor is not noted there so far, so for one the braces
-   around the place are looked for in the syntax. *)
-let in_module_type workspace analysis
-    ({ span; written_in; _ } : Definition.target) =
+   type, as the table of its file says. *)
+let in_module_type ({ span; written_in; _ } : Definition.target) =
   match written_in with
   | Clam file -> (
       match Named.at (Lazy.force file.named) span.start with
       | Some { site = Declares_here In_module_type; _ } -> true
       | Some { site = Declares_here (In_function | In_module) | Uses_here; _ }
-        ->
-          false
       | None ->
-          Check_index.in_module_type
-            (Workspace.index workspace analysis)
-            file span.start)
+          false)
   | C_header -> false
 
 let place_of workspace ({ path; span; _ } : Definition.target) =
@@ -28,7 +21,7 @@ let place_of workspace ({ path; span; _ } : Definition.target) =
 
 let of_referent workspace analysis referent =
   match Definition.of_referent Definition workspace analysis referent with
-  | targets when List.exists (in_module_type workspace analysis) targets ->
+  | targets when List.exists in_module_type targets ->
       Declared_only
         { referent; in_module_type = List.map (place_of workspace) targets }
   | [] -> Declared_only { referent; in_module_type = [] }
