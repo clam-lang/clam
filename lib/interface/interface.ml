@@ -852,7 +852,7 @@ and named_in_constant types names path : name_in_constant =
   | Ok (Some { kind = Function; symbol; _ }), _ -> (
       match Symbol.Map.find_opt symbol !(types.values) with
       | Some value -> Value.in_constant value
-      | None -> Not_constant)
+      | None -> Function_name None)
   | Ok (Some { kind = Variable; _ }), _ -> Not_constant
   | Ok (Some { kind = Type; _ }), _ -> Type_name
   | Ok (Some { kind = Constant; _ }), None | Ok None, _ | Error _, _ -> Reported

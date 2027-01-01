@@ -141,7 +141,8 @@ type problem =
           (C23 6.3.3.3) *)
   | Inactive_member
       (** a read of a member of a union, or of a case of an enum union, that is
-          not the one that it holds *)
+          not the one that it holds, or a write to a part of one, as `u.p.x = 1`
+          where `u` holds `u.f`. A write of a whole member sets it. *)
   | Volatile  (** a read or a write of a `volatile` place *)
   | Writes_text  (** a write to a string literal, through a cast *)
   | Writes_const
