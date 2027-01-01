@@ -45,15 +45,14 @@ let capabilities_of = function
             `Assoc [ ("positionEncodings", `List [ `String "utf-8" ]) ] );
         ]
 
-let replies ~encoding directory messages =
+let root_uri directory =
+  ("rootUri", `String ("file://" ^ Path.to_string directory))
+
+let replies directory messages =
   let input = Path.(directory / "input") in
   let output = Path.(directory / "output") in
   let initialize =
-    request 0 "initialize"
-      [
-        ("capabilities", capabilities_of encoding);
-        ("rootUri", `String ("file://" ^ Path.to_string directory));
-      ]
+    request 0 "initialize" [ ("capabilities", `Assoc []); root_uri directory ]
   in
   initialize :: messages |> List.map frame |> String.concat "" |> Fs.write input;
   In_channel.with_open_bin (Path.to_string input) (fun ic ->
@@ -62,18 +61,6 @@ let replies ~encoding directory messages =
             ~input:(Unix.descr_of_in_channel ic)
             ~output:(Unix.descr_of_out_channel oc)));
   In_channel.with_open_bin (Path.to_string output) frames
-
-(* Where a client is, by the first place a text is in a file. *)
-type place = { file : string; text : string }
-
-let place file text = { file; text }
-
-let offset_of source { text; _ } =
-  let rec find from =
-    let here = String.slice ~start:from ~stop:(from + String.length text) in
-    if String.equal (here source) text then from else find (from + 1)
-  in
-  find 0
 
 let path_in directory name = Path.join directory (Path.of_string name)
 
@@ -119,8 +106,8 @@ let protocol_position ~encoding source offset =
     ]
 
 (* The offset in [source] of a position of the protocol, whose character
-   counts UTF-16 code units. *)
-let offset_of_position source json =
+   counts as [encoding] says. *)
+let offset_of_position ~encoding source json =
   let line = Get.to_int (Get.member "line" json) in
   let character = Get.to_int (Get.member "character" json) in
   let line_start =
@@ -132,28 +119,20 @@ let offset_of_position source json =
     if units >= character then offset
     else
       let decoded = String.get_utf_8_uchar source offset in
-      walk
-        (offset + Uchar.utf_decode_length decoded)
-        (units + utf_16_units decoded)
+      let length = Uchar.utf_decode_length decoded in
+      walk (offset + length)
+        (units
+        + match encoding with Utf_16 -> utf_16_units decoded | Utf_8 -> length)
   in
   Source.Offset.of_int (walk line_start 0)
 
-let span_of_range source json =
+let span_of_range ~encoding source json =
   Source.Span.make
-    (offset_of_position source (Get.member "start" json))
-    (offset_of_position source (Get.member "end" json))
+    (offset_of_position ~encoding source (Get.member "start" json))
+    (offset_of_position ~encoding source (Get.member "end" json))
 
 let text_document directory name =
   ("textDocument", `Assoc [ ("uri", uri directory name) ])
-
-let position ~encoding directory files place =
-  let _, source =
-    List.find (fun (name, _) -> String.equal name place.file) files
-  in
-  [
-    text_document directory place.file;
-    ("position", protocol_position ~encoding source (offset_of source place));
-  ]
 
 let did_open directory (name, text) =
   notification "textDocument/didOpen"
@@ -217,82 +196,17 @@ let show_latest_published directory replies =
         (show_diagnostic directory)
         (Get.to_list (Get.member "diagnostics" params)))
 
-(* With the path that the URI has after the directory's. A highlight has no
-   URI, as it is in the file of the request. *)
-let show_location directory json =
-  let start = Format.asprintf "file://%a/" Path.pp directory in
-  match Get.member "uri" json with
-  | `Null -> show_range (Get.member "range" json)
-  | uri ->
-      Format.asprintf "%s:%s"
-        (Get.to_string uri |> String.replace_all ~sub:start ~by:"")
-        (show_range (Get.member "range" json))
-
-let show_result directory = function
-  | `Null | `List [] -> "nothing"
-  | `List locations ->
-      String.concat ", " (List.map (show_location directory) locations)
-  | hover ->
-      Get.member "contents" hover
-      |> Get.member "value" |> Get.to_string |> String.split_on_char '\n'
-      |> List.filter (fun line -> not (String.starts_with ~prefix:"```" line))
-      |> String.concat "\n"
-
 (* Print the diagnostics that files get when they are opened, and then changed. *)
 let diagnostics ?(changes = []) files =
   in_directory @@ fun directory ->
   List.map (did_open directory) files @ List.map (did_change directory) changes
-  |> replies ~encoding:Utf_16 directory
+  |> replies directory
   |> show_latest_published directory
 
 let save directory (name, text) =
   let path = path_in directory name in
   Option.iter Fs.make_directory (Path.parent path);
   Fs.write path text
-
-let link directory (name, target) =
-  Fs.symlink ~target:(Path.of_string target) (path_in directory name)
-
-(* Open files and print the reply to a request at each place. Those that are
-   [saved] are only on disk. [links] are symbolic links, with their targets.
-   [params] are added to those of each request. *)
-let ask ?(saved = []) ?(links = []) ?(params = []) ?(encoding = Utf_16) method_
-    files places =
-  in_directory @@ fun directory ->
-  List.iter (save directory) saved;
-  List.iter (link directory) links;
-  let ask i place =
-    request (i + 1) method_ (position ~encoding directory files place @ params)
-  in
-  let replies =
-    List.map (did_open directory) files @ List.mapi ask places
-    |> replies ~encoding directory
-  in
-  places
-  |> List.iteri (fun i { text; _ } ->
-      let is_reply reply = Get.member "id" reply = `Int (i + 1) in
-      let reply = List.find is_reply replies in
-      Format.printf "%s -> %s@." text
-        (show_result directory (Get.member "result" reply)))
-
-let hover files places = ask "textDocument/hover" files places
-
-let definition ?encoding files places =
-  ask ?encoding "textDocument/definition" files places
-
-let declaration ?saved ?links files places =
-  ask ?saved ?links "textDocument/declaration" files places
-
-let implementation files places = ask "textDocument/implementation" files places
-let highlight files places = ask "textDocument/documentHighlight" files places
-
-let references ?saved ?(include_declaration = true) files places =
-  ask ?saved
-    ~params:
-      [
-        ("context", `Assoc [ ("includeDeclaration", `Bool include_declaration) ]);
-      ]
-    "textDocument/references" files places
 
 (* A tab is shown as <TAB>, so that the expected output shows it. *)
 let show_edit json =
@@ -324,8 +238,7 @@ let formatting ?(saved = []) ?(unreadable = []) ?(tab_size = 4)
       ]
   in
   let replies =
-    List.map (did_open directory) files @ [ format ]
-    |> replies ~encoding:Utf_16 directory
+    List.map (did_open directory) files @ [ format ] |> replies directory
   in
   let reply = List.find (fun reply -> Get.member "id" reply = `Int 1) replies in
   match (Get.member "result" reply, Get.member "error" reply) with
@@ -342,7 +255,7 @@ let formatting ?(saved = []) ?(unreadable = []) ?(tab_size = 4)
 let capability key =
   in_directory @@ fun directory ->
   let reply =
-    replies ~encoding:Utf_16 directory []
+    replies directory []
     |> List.find (fun reply -> Get.member "id" reply = `Int 0)
   in
   Get.member "result" reply |> Get.member "capabilities" |> Get.member key
@@ -450,7 +363,9 @@ let session ?(capabilities = `Assoc []) f =
       Thread.join server;
       In_channel.close ic)
     (fun () ->
-      ignore (request_and_wait "initialize" [ ("capabilities", capabilities) ]);
+      ignore
+        (request_and_wait "initialize"
+           [ ("capabilities", capabilities); root_uri directory ]);
       send (notification "initialized" []);
       f
         {
@@ -525,7 +440,7 @@ let path_of_uri directory uri =
 
 (* The diagnostics that the server published last for each file, with their
    spans in [text_of] the file. *)
-let published_diagnostics directory text_of replies =
+let published_diagnostics ~encoding directory text_of replies =
   let add latest reply =
     match Get.member "method" reply with
     | `String "textDocument/publishDiagnostics" ->
@@ -545,7 +460,9 @@ let published_diagnostics directory text_of replies =
             place =
               {
                 path;
-                span = span_of_range (text_of path) (Get.member "range" json);
+                span =
+                  span_of_range ~encoding (text_of path)
+                    (Get.member "range" json);
               };
             severity =
               (match Get.to_int (Get.member "severity" json) with
@@ -554,15 +471,33 @@ let published_diagnostics directory text_of replies =
             message = Get.to_string (Get.member "message" json);
           }))
 
-(* Check the declarations and the definitions that the server gives, as
-   [goals] says, at the questions of a fixture of [Test_fixture], against its
-   labels ([Test_fixture.Name_checks]), and the diagnostics that it publishes
-   for the files that are open. The directory of the fixture is the root of
-   the workspace. *)
-let check_targets goals text =
+(* The requests about names that [check] sends. [Implementation] is checked
+   against the same labels as [Definition], as the server answers it in the
+   same way. *)
+type query =
+  | Hover
+  | Declaration
+  | Definition
+  | Implementation
+  | Highlight
+  | References
+
+(* The text of a hover, without the fences of its Markdown. *)
+let hover_text hover =
+  Get.member "contents" hover
+  |> Get.member "value" |> Get.to_string |> String.split_on_char '\n'
+  |> List.filter (fun line -> not (String.starts_with ~prefix:"```" line))
+  |> String.concat "\n"
+
+(* Check what the server answers to [queries] at the questions of a fixture of
+   [Test_fixture], against its labels ([Test_fixture.Name_checks]), and the
+   diagnostics that it publishes for the files that are open. The client counts
+   the characters of a position as [encoding] says. The directory of the
+   fixture is the root of the workspace. *)
+let check ?(encoding = Utf_16) queries text =
   let open Test_fixture in
   let fixture = Fixture.parse text in
-  session @@ fun session ->
+  session ~capabilities:(capabilities_of encoding) @@ fun session ->
   Fixture.write fixture session.directory;
   List.iter
     (fun ({ path; presence; text } : Fixture.file) ->
@@ -576,28 +511,60 @@ let check_targets goals text =
       .text
   in
   let diagnostics =
-    published_diagnostics session.directory text_of
+    published_diagnostics ~encoding session.directory text_of
       (session.received session.open_files)
   in
-  let place json : Name_checks.place =
-    let path = path_of_uri session.directory (Get.member "uri" json) in
-    { path; span = span_of_range (text_of path) (Get.member "range" json) }
-  in
-  let targets (goal : Name_checks.goal) (question : Name_checks.question) =
-    let method_ =
-      match goal with
-      | Declaration -> "textDocument/declaration"
-      | Definition -> "textDocument/definition"
-    in
-    let name = Path.to_string question.path in
+  let ask method_ ?(params = []) (question : Name_checks.question) =
     session.result_of method_
-      [
-        text_document session.directory name;
-        ( "position",
-          protocol_position ~encoding:Utf_16 (text_of question.path)
-            (Source.Offset.to_int question.offset) );
-      ]
-    |> Get.to_list |> List.map place
+      ([
+         text_document session.directory (Path.to_string question.path);
+         ( "position",
+           protocol_position ~encoding (text_of question.path)
+             (Source.Offset.to_int question.offset) );
+       ]
+      @ params)
   in
-  Name_checks.check fixture ~diagnostics
-    (List.map (fun goal -> Name_checks.Targets (goal, targets goal)) goals)
+  let span_in path json =
+    span_of_range ~encoding (text_of path) (Get.member "range" json)
+  in
+  let locations method_ ?params question =
+    ask method_ ?params question
+    |> Get.to_list
+    |> List.map (fun json : Name_checks.place ->
+        let path = path_of_uri session.directory (Get.member "uri" json) in
+        { path; span = span_in path json })
+  in
+  let references ~include_declaration =
+    locations "textDocument/references"
+      ~params:
+        [
+          ( "context",
+            `Assoc [ ("includeDeclaration", `Bool include_declaration) ] );
+        ]
+  in
+  let query : query -> Name_checks.query = function
+    | Hover ->
+        Summaries
+          (fun question ->
+            match ask "textDocument/hover" question with
+            | `Null -> None
+            | hover -> Some (hover_text hover))
+    | Declaration -> Targets (Declaration, locations "textDocument/declaration")
+    | Definition -> Targets (Definition, locations "textDocument/definition")
+    | Implementation ->
+        Targets (Definition, locations "textDocument/implementation")
+    | Highlight ->
+        Highlights
+          (fun question ->
+            ask "textDocument/documentHighlight" question
+            |> Get.to_list
+            |> List.map (fun json : Name_checks.place ->
+                { path = question.path; span = span_in question.path json }))
+    | References ->
+        References
+          {
+            including_declarations = references ~include_declaration:true;
+            excluding_declarations = references ~include_declaration:false;
+          }
+  in
+  Name_checks.check fixture ~diagnostics (List.map query queries)

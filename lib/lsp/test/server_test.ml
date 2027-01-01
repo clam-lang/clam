@@ -40,17 +40,14 @@ let%expect_test "no diagnostics, with files that are only open" =
     |}]
 
 let%expect_test "an error, its label and its note" =
-  diagnostics [ ("main.clm", {|int f();
+  check []
+    {|int f();
+//  ^ error: `f` is declared but not defined | missing a definition | help: declare a function that is defined in C with `extern`
 int main() {
     return missing;
+//         ^^^^^^^ error: cannot find `missing` in this scope | not found in this scope
 }
-|}) ];
-  [%expect
-    {|
-    main.clm:
-      1:5-1:6 `f` is declared but not defined | missing a definition | help: declare a function that is defined in C with `extern`
-      3:12-3:19 cannot find `missing` in this scope | not found in this scope
-    |}]
+|}
 
 let%expect_test "a change to an interface checks what includes it again" =
   diagnostics files
@@ -65,109 +62,83 @@ let%expect_test "a change to an interface checks what includes it again" =
     |}]
 
 let%expect_test "a module that is not there" =
-  diagnostics [ ("main.clm", "module m = #include \"m\";\n") ];
-  [%expect
-    {|
-    main.clm:
-      1:12-1:24 cannot find `m.clmi` or `m.clm` | module not found
-    |}]
+  check []
+    {|module m = #include "m";
+//         ^^^^^^^^^^^^ error: cannot find `m.clmi` or `m.clm` | module not found
+|}
 
 let%expect_test "characters are UTF-16 code units" =
-  diagnostics [ ("main.clm", "/* é😀 */ int x = y;\n") ];
-  [%expect
-    {|
-    main.clm:
-      1:19-1:20 cannot find `y` in this scope | not found in this scope
-    |}]
+  (* `é` is two bytes and one code unit of UTF-16, and `𝑥` four bytes and
+     two, so `y` is three characters before where it is in bytes *)
+  check []
+    {|/* é𝑥 */ int x = y;
+//               ^ error: cannot find `y` in this scope | not found in this scope
+|}
 
 (* The requests about names, from the editor to [Semantic] and back. What each
-   query finds is tested in lib/semantic/test. Here `é` is two bytes and one
-   UTF-16 code unit, and `😀` four bytes and two, so a name after them is three
-   characters before where it is in bytes: in the place that is asked about,
-   and in the places that are found, in this file and in others. *)
+   query finds is tested in lib/semantic/test. Here the text before the names
+   counts differently in bytes and in UTF-16, as above: in the place that is
+   asked about, and in the places that are found, in this file and in others,
+   also in one that is only on disk. *)
 let unicode_files =
-  [
-    ( "shape.clmi",
-      {|/* é😀 */ type Point = struct { int x; int y; };
-/* é😀 */ int sum(Point* p);
+  {|//- /shape.clmi
+/* é𝑥 */ type Point = struct { int x; int y; };
+| // decl:shape
+//            ^^^^^ Point decl def
+/* é𝑥 */ int sum(Point* p);
+//           ^^^ sum decl
+//               ^^^^^ Point
+//- /shape.clm
+/* é𝑥 */ int sum(Point* p) { return p.x + p.y; }
+| // def:shape
+//           ^^^ sum def
+//               ^^^^^ Point
+//- /main.clm
+module shape = #include "shape";
+//     ^^^^^ shape
+
+/* é𝑥 */ int area(shape::Point* p) { return shape::sum(p) + p.x; }
+//                ^^^^^ shape
+//                       ^^^^^ Point
+//                              ^ p decl def
+//                                   | return
+//                                          ^^^^^ shape
+//                                                 ^^^ sum
+//                                                     ^ p
+//                                                          ^ p
+//- /other.clm closed
+module shape = #include "shape";
+//     ^^^^^ shape
+
+/* é𝑥 */ int twice(shape::Point* p) { return 2 * shape::sum(p); }
+//                 ^^^^^ shape
+//                        ^^^^^ Point
+//                                               ^^^^^ shape
+//                                                      ^^^ sum
 |}
-    );
-    ("shape.clm", {|/* é😀 */ int sum(Point* p) { return p.x + p.y; }
-|});
-    ( "main.clm",
-      {|module shape = #include "shape";
 
-/* é😀 */ int area(shape::Point* p) { return shape::sum(p) + p.x; }
-|}
-    );
-  ]
-
-let%expect_test "hover" =
-  hover unicode_files [ place "main.clm" "sum(p)"; place "main.clm" "return" ];
-  [%expect {|
-    sum(p) -> int sum(Point*)
-    return -> nothing
-    |}]
-
-let%expect_test "declaration, definition and implementation" =
-  let places =
-    [
-      place "main.clm" "shape::sum";
-      place "main.clm" "sum(p)";
-      place "main.clm" "Point";
-    ]
-  in
-  declaration unicode_files places;
-  definition unicode_files places;
-  implementation unicode_files places;
+let%expect_test
+    "hover, declaration, definition, implementation, highlight and references" =
+  check
+    [ Hover; Declaration; Definition; Implementation; Highlight; References ]
+    unicode_files;
   [%expect
     {|
-    shape::sum -> shape.clmi:1:1-1:1
-    sum(p) -> shape.clmi:2:15-2:18
-    Point -> shape.clmi:1:16-1:21
-    shape::sum -> shape.clm:1:1-1:1
-    sum(p) -> shape.clm:1:15-1:18
-    Point -> shape.clmi:1:16-1:21
-    shape::sum -> shape.clm:1:1-1:1
-    sum(p) -> shape.clm:1:15-1:18
-    Point -> shape.clmi:1:16-1:21
+    Point: type Point = struct {
+        int x;
+        int y;
+    };
+    sum: int sum(Point*)
+    shape: module shape
+    p: Point* p
+    return: nothing
     |}]
-
-let%expect_test "highlight" =
-  highlight unicode_files [ place "main.clm" "p)" ];
-  [%expect {| p) -> 3:34-3:35, 3:57-3:58, 3:62-3:63 |}]
 
 let%expect_test "a client that offers UTF-8 gets characters in bytes" =
-  definition ~encoding:Utf_8 unicode_files
-    [ place "main.clm" "sum(p)"; place "main.clm" "Point" ];
-  [%expect
-    {|
-    sum(p) -> shape.clm:1:18-1:21
-    Point -> shape.clmi:1:19-1:24
-    |}]
-
-let%expect_test "references, with the declaration and without" =
-  let saved =
-    [
-      ( "other.clm",
-        {|module shape = #include "shape";
-
-/* é😀 */ int twice(shape::Point* p) { return 2 * shape::sum(p); }
-|}
-      );
-    ]
-  in
-  let places = [ place "main.clm" "sum(p)" ] in
-  references ~saved unicode_files places;
-  references ~saved ~include_declaration:false unicode_files places;
-  [%expect
-    {|
-    sum(p) -> main.clm:3:53-3:56, other.clm:3:58-3:61, shape.clm:1:15-1:18, shape.clmi:2:15-2:18
-    sum(p) -> main.clm:3:53-3:56, other.clm:3:58-3:61
-    |}]
+  check ~encoding:Utf_8 [ Declaration; Definition ] unicode_files
 
 let%expect_test "a module in a parent directory" =
-  check_targets
+  check
     [ Declaration; Definition ]
     {|//- /app/main.clm saved
 module shape = #include "../lib/shape";
@@ -180,7 +151,7 @@ int one();
 int one() { return 1; }
 //  ^^^ def:one
 |};
-  check_targets
+  check
     [ Declaration; Definition ]
     {|//- /app/main.clm saved
 module shape = #include "../lib/shape";
@@ -193,7 +164,7 @@ int one();
 int one() { return 1; }
 //  ^^^ def:one
 |};
-  check_targets
+  check
     [ Declaration; Definition ]
     {|//- /app/main.clm saved
 module shape = #include "../lib/shape";
@@ -208,25 +179,30 @@ int one() { return 1; }
 |}
 
 let%expect_test "files opened through a symbolic link" =
-  let main =
-    ( "link/main.clm",
-      {|module shape = #include "shape";
+  (* the interface is only on disk, where the link leads *)
+  check [ Declaration ]
+    {|//- /link -> /real
+//- /real/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /link/main.clm
+module shape = #include "shape";
 int f() { return shape::one(); }
-|} )
-  in
-  let interface = "int one();\n" in
-  let places = [ place "link/main.clm" "one" ] in
-  let links = [ ("link", "real") ] in
-  declaration ~links ~saved:[ ("real/shape.clmi", interface) ] [ main ] places;
-  declaration ~links
-    ~saved:[ ("real/other.clm", "") ]
-    [ main; ("link/shape.clmi", interface) ]
-    places;
-  [%expect
-    {|
-    one -> real/shape.clmi:1:5-1:8
-    one -> link/shape.clmi:1:5-1:8
-    |}]
+//                      ^^^ one
+|};
+  (* the interface is open, through the link, which leads to a directory with
+     an empty file *)
+  check [ Declaration ]
+    {|//- /link -> /real
+//- /real/other.clm closed
+//- /link/shape.clmi
+int one();
+//  ^^^ one decl
+//- /link/main.clm
+module shape = #include "shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|}
 
 let%expect_test "a client that can watch files is asked to" =
   let show capabilities =
