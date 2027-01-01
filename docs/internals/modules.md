@@ -9,10 +9,10 @@
                \                    /
              of_interface, for a .clmi
              of_implementation, for a .clm
-                  /             \
-          Modules.t              diagnostics
-          /        \
-     Resolve      Interface
+                  /        |          \
+          Modules.t   declared_names   diagnostics
+          /        \        |
+     Resolve  Interface   an editor (Named)
 ```
 
 Function bodies are not read. A `Modules.t` has no links to a syntax tree.
@@ -125,6 +125,29 @@ So `shape.clm` and the modules that include it agree on what `area` is, though t
 
 - The module in a symbol is identified by the path of its file, with links followed and no extension. Two paths to one file are one module.
 - Indexes are given in the order that names are declared, the interface first. `Resolve` numbers the locals of a module after its top level.
+
+## Each name that declares a symbol is noted beside the module
+
+A `Modules.t` knows what a module declares, but not where, as the modules that include it only need the symbols. An editor needs the places, to go to a declaration. So `declare` notes each name that it declares (through `record` and `note_declared_name`), with the symbol that the name has once it is declared, in a list beside the module (`Modules.read.declared_names`):
+
+```c
+// shape.clmi
+type Point = struct { int x; int y; }; // `Point` declares Point#0
+int area(Point corner);                // `area` declares area#1
+```
+
+```c
+// shape.clm
+int area(Point corner) { // `area` declares area#1 again: the symbol of the .clmi
+    return corner.x * corner.y;
+}
+```
+
+The names in a module type in braces, in the body of a module or a functor, and in the module type of a parameter are noted too. Each body is read with a scope of its own, and `after` adds what that scope noted to the one around it. A file that is read again until its definitions are right (`read_until_right`) starts each reading with an empty list, so only the last reading counts.
+
+A name that clashes with one above, which is reported, declares the symbol of the one above. A generic function or type, or an abstract type in a `.clm`, has no symbol, and its name is not noted.
+
+A compile pays a cons and a record of two fields for each. The driver turns them into entries of the table of the file only when an editor asks for it (`Named.declared_outside_functions`, [semantic.md](semantic.md)). A declaration is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has.
 
 ## What is declared must be defined
 
@@ -1194,7 +1217,7 @@ An application in a module type or in a `.clmi` is an error. `Mono` makes the co
 2. `lib/modules/modules_intf.ml`: what the other phases use, and how a path is looked up. `modules.mli` only includes it.
 3. `module_contents.mli`: what a module has, with an example.
 4. `declarations` in `modules.ml`: the two passes.
-5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
+5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes. `note_declared_name` after it notes the name for an editor.
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
 8. `functor_` in `modules.ml`: the scopes of a functor, with `read_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares, and `define_by_another` is for one that another functor defines.

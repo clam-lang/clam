@@ -1,25 +1,13 @@
 type t = {
   instances : Instances.index Lazy.t;
   module_types : Module_types.index Lazy.t;
-  symbols : (Driver.file * Source.Span.t) list Symbol.Map.t Lazy.t;
+  files : Driver.file list;
   modules : Driver.file list Symbol.Module_id.Map.t Lazy.t;
   functors : Functors.t list Symbol.Application.Functor_map.t Lazy.t;
   beside : Instances.beside Lazy.t;
   module_type_bodies : (Path.t, Module_type_bodies.t) Hashtbl.t;
       (** of each file *)
 }
-
-let declared_symbols files =
-  let add file index (symbol, (name : Token.t)) =
-    Symbol.Map.update symbol
-      (fun known -> Some ((file, name.span) :: Option.value ~default:[] known))
-      index
-  in
-  List.fold_left
-    (fun index file ->
-      List.fold_left (add file) index (Declarations.in_file file))
-    Symbol.Map.empty files
-  |> Symbol.Map.map List.rev
 
 let files_of_modules files =
   List.fold_left
@@ -36,7 +24,7 @@ let make (analysis : Driver.analysis) =
     instances;
     module_types =
       lazy (Module_types.index analysis.files (Lazy.force instances));
-    symbols = lazy (declared_symbols analysis.files);
+    files = analysis.files;
     modules = lazy (files_of_modules analysis.files);
     functors = lazy (Functors.in_files analysis.files);
     beside = lazy (Instances.beside_interface analysis.root);
@@ -47,7 +35,13 @@ let instances t = Lazy.force t.instances
 let module_types t = Lazy.force t.module_types
 
 let declared t symbol =
-  Symbol.Map.find_opt symbol (Lazy.force t.symbols) |> Option.value ~default:[]
+  t.files
+  |> List.concat_map (fun (file : Driver.file) ->
+      Named.places (Lazy.force file.named) (Symbol symbol)
+      |> List.filter_map (fun ({ span; written_in } : Named.place) ->
+          match written_in with
+          | In_function -> None
+          | In_module | In_module_type -> Some (file, span)))
 
 let files_of_module t module_id =
   Symbol.Module_id.Map.find_opt module_id (Lazy.force t.modules)

@@ -1165,12 +1165,13 @@ type defined = {
 }
 
 let note_member_declarations t body_id members =
+  let site : Named.site = Declares_here (Named.body_written_in body_id) in
   members
   |> List.iteri (fun index { member; name_span; _ } ->
       match (member.name, name_span) with
       | Some _, Some span ->
           let declaration : Named.name =
-            { span; referent = Member { body_id; index }; site = Declares_here }
+            { span; referent = Member { body_id; index }; site }
           in
           t.store.member_declarations <-
             declaration :: t.store.member_declarations

@@ -4,43 +4,57 @@
 
     {v
     // shape.clmi
-    type Point = struct { int x; int y; };   x: Member 0 of the body at 13,
-                                                declared here
+    type Point = struct { int x; int y; };   Point: Symbol, declared here,
+                                                in a module
+                                             x: Member 0 of the body at 13,
+                                                declared here, in a module
+    int sum(Point* p);                       sum: Symbol, declared here,
+                                                in a module
     // main.clm
     module shape = #include "shape";
-    int first(shape::Point p) {              p: Symbol of the parameter,
-                                                declared here
+    int first(shape::Point p) {              first: Symbol, declared here,
+                                                in a module
+                                             p: Symbol of the parameter,
+                                                declared here, in a function
         auto copy = p;                       copy: Symbol of the variable,
-                                                declared here
+                                                declared here, in a function
                                              p: the parameter, used here
         return copy.x;                       copy: the variable, used here
     }                                        x: Member 0 of the body at 13
                                                 of shape.clmi, used here
     v}
 
-    `Interface` notes where each member of a body that it reads is declared.
-    `Resolve` notes where each parameter, variable, type and enumerator in a
-    function is declared, and the names of one word that use them. `Check` notes
-    which member each name in a function stands for, as only it knows the type
-    of `copy`. Each conses a {!name} onto a list as it meets it. The driver
-    keeps the list of each file, and makes a {!t} of it only when an editor asks
-    for it ({!of_names}). So far only these are noted: what is declared at the
-    top level, and the paths to it, are not.
+    `Modules` notes the name of each function, variable, type and enumerator
+    that it declares outside of functions, with its symbol. `Interface` notes
+    where each member of a body that it reads is declared. `Resolve` notes where
+    each parameter, variable, type and enumerator in a function is declared, and
+    the names of one word that use them. `Check` notes which member each name in
+    a function stands for, as only it knows the type of `copy`. Each conses onto
+    a list as it meets a name. The driver keeps the lists of each file, and
+    makes a {!t} of them only when an editor asks for it ({!of_names}). So far
+    only these are noted: the paths to what is declared outside of functions, as
+    `shape::Point`, and the names of modules, functors and module types, are
+    not.
+
+    A declaration also says where it is written ({!written_in}): in a function,
+    in a module, or in the braces of a module type. A local of a function is a
+    symbol declared in one, and what a module type declares has no code.
 
     {1 Why a sorted array}
 
-    The list costs a cons and a {!name} for each name, in every compile. Nothing
-    else is done unless an editor asks. Then {!of_names} copies the list into an
-    array, sorts it by where each name starts, and {!at} is a binary search: O(n
-    log n) once, and O(log n) for each question. The list is not in the order of
-    the text: each phase conses the names in the order in which it meets them,
-    so the last one first, the lists of the phases are joined, and the members
-    are declared as each body is finished. So it is sorted once, and not checked
-    first.
+    The list costs a cons and a {!name} for each name, in every compile, and
+    `Modules` a cons and a smaller record for each name that it declares, which
+    the driver turns into a {!name} when the table is made. Nothing else is done
+    unless an editor asks. Then {!of_names} copies the list into an array, sorts
+    it by where each name starts, and {!at} is a binary search: O(n log n) once,
+    and O(log n) for each question. The list is not in the order of the text:
+    each phase conses the names in the order in which it meets them, so the last
+    one first, the lists of the phases are joined, and the members are declared
+    as each body is finished. So it is sorted once, and not checked first.
 
     A map by offset would do the same, with a node for each name, also where
     nobody asks. Only the declarations are in maps too, by what they declare, as
-    {!declaration} asks by that. *)
+    {!places} asks by that. *)
 
 (** {1 Referents} *)
 
@@ -83,13 +97,54 @@ val same : referent -> referent -> bool
 
 (** {1 The names of a file} *)
 
+(** Where a declaration is written, which says whether it has code and whether
+    it is a local:
+
+    {v
+    module type Ord {
+        int compare(int a, int b);     compare    In_module_type
+    }
+    int limit = 3;                     limit      In_module
+    module counter {
+        int count = 0;                 count      In_module
+    }
+    int twice(int n) {                 twice      In_module
+        auto doubled = n * 2;          n and doubled   In_function
+        return doubled;
+    }
+    v} *)
+type written_in =
+  | In_function
+      (** in a function: a parameter, a variable, a type, an enumerator, or a
+          member of a struct that the function declares *)
+  | In_module
+      (** outside of functions, at the top level of a file, or in the body of a
+          module or a functor *)
+  | In_module_type
+      (** in the braces of a module type, which has no code: each module with
+          the module type gives its own *)
+
+val body_written_in : Symbol.Body_id.t -> written_in
+(** [body_written_in body_id] is where the members of the body [body_id] are
+    declared: [In_function] for a body in a function, and where its owner says
+    for one outside of functions or in a C header: [In_module_type] if its owner
+    is a [Module_type], and [In_module] for any other. *)
+
 (** What a name does with its referent. *)
 type site =
-  | Declares_here  (** the `x` of [struct { int x; }] *)
+  | Declares_here of written_in
+      (** the `x` of [struct { int x; }], and the `f` of `int f();` and of
+          [int f() { return 1; }] *)
   | Uses_here  (** the `x` of `copy.x` *)
 
 type name = { span : Source.Span.t; referent : referent; site : site }
 (** A name in the text, what it stands for, and whether it declares that. *)
+
+val declared_outside_functions : Modules.declared_name -> name
+(** [declared_outside_functions declared] is the name that `Modules` found in a
+    declaration outside of functions, which declares its symbol. It is written
+    in a module type if the symbol's owner is a [Module_type], as a symbol in
+    the braces of one has, and in a module otherwise. *)
 
 type t
 (** The names of one file that the phases noted. *)
@@ -108,13 +163,17 @@ val at : t -> Source.Offset.t -> name option
     [None] where no name was noted: on a space, on a keyword, and on a name that
     the phases do not note yet. *)
 
-val declaration : t -> referent -> Source.Span.t option
-(** [declaration t referent] is the name that declares [referent] in the file:
-    the `x` of [struct { int x; }] for a member, and the `copy` of `auto copy =
-    p;` for a variable.
+type place = { span : Source.Span.t; written_in : written_in }
+(** A name that declares something, and where that declaration is written. *)
 
-    It is [None] if [referent] is declared in another file, and for what the
-    phases do not note yet: a symbol, a module, a functor or a module type that
-    is declared outside of functions. It is [None] too for a member of a body
-    that an instance of a module type makes, or that is read from a C header,
-    which no name declares. *)
+val places : t -> referent -> place list
+(** [places t referent] is each name in the file that declares [referent], in
+    the order of the text: the `x` of [struct { int x; }] for a member, the
+    `copy` of `auto copy = p;` for a variable, and both `f` of `int f();` and
+    [int f() { return 1; }] for a function that is declared and then defined.
+
+    It is empty if [referent] is declared in another file, and for what the
+    phases do not note yet: a module, a functor or a module type. It is empty
+    too for what no name declares: a member of a body that an instance of a
+    module type makes, or that is read from a C header, and a symbol that a
+    module has from its module type. *)

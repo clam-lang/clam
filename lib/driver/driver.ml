@@ -64,6 +64,7 @@ type parsed = {
 type declared = {
   parsed : parsed;
   names : Modules.t;
+  declared_names : Modules.declared_name list;
   member_declarations : Named.name list;
       (** of the bodies that the file writes outside of functions *)
   own : Interface.t;  (** the types of what the file declares *)
@@ -180,14 +181,22 @@ let origin_of path : Symbol.Body_id.origin =
   | Some "clmi" -> Interface
   | Some _ | None -> Implementation
 
-let file_of ({ path; text; file; _ } : parsed) names noted =
+(* [noted] is what the phases noted of the names in the functions of the file
+   and in its bodies, beside [declared_names]. *)
+let file_of ({ path; text; file; _ } : parsed) names ~declared_names noted =
   {
     path;
     text;
     tree = file;
     origin = origin_of path;
     names;
-    named = Lazy.map Named.of_names noted;
+    named =
+      lazy
+        (Named.of_names
+           (List.fold_left
+              (fun names declared ->
+                Named.declared_outside_functions declared :: names)
+              (Lazy.force noted) declared_names));
   }
 
 (* The module of a file, by the path without the extension. It is from the
@@ -411,7 +420,8 @@ and read_interface st ~including id path =
   let include_ =
     include_ st ~including:(Including.add id including) ~from:path
   in
-  let names, name_diagnostics =
+  let ({ module_ = names; declared_names; diagnostics = name_diagnostics }
+        : Modules.read) =
     match origin_of path with
     | Interface -> Modules.of_interface id ~include_ parsed.file
     | Implementation ->
@@ -432,7 +442,9 @@ and read_interface st ~including id path =
       ~eval_const:(Check.eval_const target) parsed.file
   in
   let sources = extern_sources st ~interface:None ~own:externs includes in
-  let file = file_of parsed names (Lazy.from_val member_declarations) in
+  let file =
+    file_of parsed names ~declared_names (Lazy.from_val member_declarations)
+  in
   let interface =
     add_interface st id ~file ~includes:(module_ids includes) ~types
       ~externs:(Externs.seen sources)
@@ -459,6 +471,7 @@ let own_interface st id path =
 type resolved = {
   parsed : parsed;
   names : Modules.t;
+  declared_names : Modules.declared_name list;
   member_declarations : Named.name list;
       (** of the bodies that the file writes outside of functions *)
   uses : Resolve.t;
@@ -482,7 +495,8 @@ let read_implementation st id path ~(interface : interface option) : declared =
     else Including.add id Including.empty
   in
   let include_ = include_ st ~including ~from:path in
-  let names, name_diagnostics =
+  let ({ module_ = names; declared_names; diagnostics = name_diagnostics }
+        : Modules.read) =
     Modules.of_implementation id
       ~interface:(Option.map (fun (i : interface) -> i.file.names) interface)
       ~include_ parsed.file
@@ -511,6 +525,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
   {
     parsed;
     names;
+    declared_names;
     member_declarations;
     own;
     types;
@@ -529,6 +544,7 @@ let resolve_module st path =
   let {
     parsed;
     names;
+    declared_names;
     member_declarations;
     own;
     types;
@@ -545,12 +561,15 @@ let resolve_module st path =
   if Option.is_none interface then
     ignore
       (add_interface st id
-         ~file:(file_of parsed names (Lazy.from_val member_declarations))
+         ~file:
+           (file_of parsed names ~declared_names
+              (Lazy.from_val member_declarations))
          ~includes ~types:own ~externs
         : interface);
   {
     parsed;
     names;
+    declared_names;
     member_declarations;
     uses;
     types;
@@ -645,13 +664,14 @@ let diagnostics_of st path =
 
 let analyse_implementation st path =
   let {
-    module_ = { parsed; names; member_declarations; uses; types; _ };
+    module_ =
+      { parsed; names; declared_names; member_declarations; uses; types; _ };
     typed;
   } =
     check_module st path
   in
   let root =
-    file_of parsed names
+    file_of parsed names ~declared_names
       (lazy (member_declarations @ typed.names @ Resolve.names uses))
   in
   {
@@ -976,8 +996,13 @@ let implementation_with_functors st id =
   | Some { file = { origin = Interface; _ }; _ } ->
       implementation_behind st id
       |> Option.map
-           (fun ({ parsed; names; member_declarations; types; _ } : declared) ->
-             (file_of parsed names (Lazy.from_val member_declarations), types))
+           (fun
+             ({ parsed; names; declared_names; member_declarations; types; _ } :
+               declared)
+           ->
+             ( file_of parsed names ~declared_names
+                 (Lazy.from_val member_declarations),
+               types ))
   | None -> failwith "a functor of a module that was not read"
 
 (* The bodies of the functors in another module. An error in one is found again

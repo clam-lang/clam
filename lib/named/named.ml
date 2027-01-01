@@ -28,12 +28,32 @@ let same a b =
       Symbol.Body_id.equal a.body_id b.body_id && a.index = b.index
   | (Symbol _ | Module _ | Functor _ | Module_type _ | Member _), _ -> false
 
-type site = Declares_here | Uses_here
+type written_in = In_function | In_module | In_module_type
+
+let written_in_by_owner : Symbol.Owner.t -> written_in = function
+  | Module_type -> In_module_type
+  | In_file _ | Module _ | Parameter _ | Functor _ | Application _ -> In_module
+
+let body_written_in body_id =
+  match Symbol.Body_id.position body_id with
+  | Written { place = In_function; _ } -> In_function
+  | Written { place = Top_level _; _ } | C_declaration _ ->
+      written_in_by_owner (Symbol.Body_id.owner body_id)
+
+type site = Declares_here of written_in | Uses_here
+type place = { span : Source.Span.t; written_in : written_in }
 type name = { span : Source.Span.t; referent : referent; site : site }
 
+let declared_outside_functions ({ span; symbol } : Modules.declared_name) =
+  {
+    span;
+    referent = Symbol symbol;
+    site = Declares_here (written_in_by_owner (Symbol.owner symbol));
+  }
+
 type declarations = {
-  symbols : Source.Span.t Symbol.Map.t;
-  members : Source.Span.t Member_map.t;
+  symbols : place list Symbol.Map.t;
+  members : place list Member_map.t;
 }
 
 type t = { by_start : name array; declarations : declarations }
@@ -58,20 +78,32 @@ let sort_without_repeats names =
         incr kept));
   !kept
 
-let add_declaration declarations { span; referent; site } =
+let add_place place = function
+  | None -> Some [ place ]
+  | Some later -> Some (place :: later)
+
+(* Goes from the last name to the first, so that the places of each are in the
+   order of the text. *)
+let add_declaration { span; referent; site } declarations =
   match (site, referent) with
   | Uses_here, _ -> declarations
-  | Declares_here, Symbol symbol ->
+  | Declares_here written_in, Symbol symbol ->
       {
         declarations with
-        symbols = Symbol.Map.add symbol span declarations.symbols;
+        symbols =
+          Symbol.Map.update symbol
+            (add_place { span; written_in })
+            declarations.symbols;
       }
-  | Declares_here, Member member ->
+  | Declares_here written_in, Member member ->
       {
         declarations with
-        members = Member_map.add member span declarations.members;
+        members =
+          Member_map.update member
+            (add_place { span; written_in })
+            declarations.members;
       }
-  | Declares_here, (Module _ | Functor _ | Module_type _) ->
+  | Declares_here _, (Module _ | Functor _ | Module_type _) ->
       invalid_arg
         "Named.of_names: only symbols and members are recorded where declared"
 
@@ -84,9 +116,8 @@ let of_names names =
   {
     by_start;
     declarations =
-      Array.fold_left add_declaration
-        { symbols = Symbol.Map.empty; members = Member_map.empty }
-        by_start;
+      Array.fold_right add_declaration by_start
+        { symbols = Symbol.Map.empty; members = Member_map.empty };
   }
 
 (* The last name that starts at [offset] or before, by a binary search. *)
@@ -108,7 +139,11 @@ let at t offset =
   | Some name when Source.Offset.compare offset name.span.stop < 0 -> Some name
   | Some _ | None -> None
 
-let declaration { declarations = { symbols; members }; _ } = function
-  | Symbol symbol -> Symbol.Map.find_opt symbol symbols
-  | Member member -> Member_map.find_opt member members
-  | Module _ | Functor _ | Module_type _ -> None
+let places { declarations = { symbols; members }; _ } referent =
+  let found =
+    match referent with
+    | Symbol symbol -> Symbol.Map.find_opt symbol symbols
+    | Member member -> Member_map.find_opt member members
+    | Module _ | Functor _ | Module_type _ -> None
+  in
+  Option.value found ~default:[]

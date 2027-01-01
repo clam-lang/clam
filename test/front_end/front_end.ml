@@ -20,7 +20,7 @@ let check src =
       ~interface:None
       ~include_:(fun _ -> Not_found)
       file
-    |> printed
+    |> fun { module_; diagnostics; _ } -> printed (module_, diagnostics)
   in
   let { Interface.own = interface; _ } =
     Interface.read Target.host names Implementation ~interface:None
