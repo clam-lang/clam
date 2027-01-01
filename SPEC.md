@@ -1115,6 +1115,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 - A header in angle brackets is looked up in the `-I` directories of section 6, and then in the directories of the C compiler, as in C. A header in quotes is looked up beside the including file first, as in C.
 - The module contains every declaration the translation unit contains, including those from headers that the named headers include.
 - All imports share one set of C entities. A tag is identified by its name, a function or object by its name, and a type with no tag by the place of its declaration. `stdio::size_t` and `stdlib::size_t` are the same type.
+- A file knows only what the headers that it reaches declare: those that it imports, and those that the modules it includes reach. A struct or union that they only declare is incomplete there, also if a header that another import reads defines it.
 - Each import has its own typedef names. Two that denote the same type are the same entity where *using-declarations* bring them in (section 6).
 - If two imports give one tag definitions that are not compatible under C23 6.2.7, it is an error. So it is if they give one function or object types that are not compatible.
 

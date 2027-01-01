@@ -1,0 +1,7 @@
+module a = #include "a"; // read before `b`, which defines `struct s`
+module b = #include "b";
+
+int main() {
+    struct a::h::s v = { 1 }; // fine: one type, and `main` reaches `h2.h` through `b`
+    return v.x - 1;
+}

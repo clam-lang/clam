@@ -145,13 +145,36 @@ val with_unit :
     its `.clmi`, or another one that was read for it. *)
 type importer = Compiled_module | Other_module
 
+type header_module = {
+  names : Modules.t;
+  types : Interface.t;
+      (** of what the headers declare, and the values of the constants. A
+          {!Modules.t} only has the names. *)
+}
+(** The module of an `#include` of C headers.
+
+    Its [types] are those of its own headers, whatever other imports read. A
+    struct that they only declare has no body there, as in a C file that
+    includes only them, also if an earlier import defined it:
+
+    {v
+    h1.h     struct s;
+    h2.h     struct s { int x; };
+
+    module one = #include "h1.h";     struct one::s has no body
+    module two = #include "h2.h";     struct two::s has one
+    v}
+
+    It is still one type, [struct s], in both. A function, a variable or a
+    struct that an earlier import declared too is as that one has it. *)
+
 val import :
   t ->
   configuration ->
   importer ->
   directory:Path.t ->
   string list ->
-  (Modules.t, string list) result
+  (header_module, string list) result
 (** [import t configuration importer ~directory names] is the module of the
     headers [names], read together in that order. `"point.h"` is named
     [point.h], and `"<stdio.h>"` is named [<stdio.h>], with its brackets. One
@@ -254,7 +277,3 @@ val header_of_struct : t -> Symbol.Body_id.t -> Symbol.Header_id.t option
     It is [None] for a struct of Clam, and for one whose members are not known.
     {!Symbol.Body_id.file} is not enough for a message about the definition: a
     struct with a tag is one type for all headers, so it names none there. *)
-
-val types : t -> Interface.t
-(** [types t] is the types of everything in the modules given so far, and the
-    values of the constants. A {!Modules.t} only has the names. *)
