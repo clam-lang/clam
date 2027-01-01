@@ -1,0 +1,25 @@
+module type Counts {
+    int count;
+
+    int abs(int n);
+}
+
+module impl {
+    int count = 0;
+
+    constexpr int abs(int n) { return n < 0 ? -n : n; }
+}
+
+module own : Counts = impl;
+
+constexpr int calls() { return own::abs(-2); } // error: `Counts` does not say that `abs` is `constexpr`, reported once
+constexpr int reads() { return own::count; } // error: a variable, reported once
+constexpr int is_given(int(int)* f) { return 1; }
+constexpr int passes() { return is_given(own::abs); } // not implemented: what is `own::abs`?
+
+int[calls()] of_call = {};
+int[reads()] of_read = {};
+
+constexpr int OF_CONSTANT = passes();
+
+int main() { return 0; }

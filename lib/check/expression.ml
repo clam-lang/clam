@@ -133,23 +133,38 @@ let kind_of (st : State.t) symbol ~used_at =
   | None, None when is_type st symbol -> Some Type_name
   | None, None -> st.declarations.value symbol ~used_at |> Option.map declared
 
+(* Whether a name is what a call calls, as `f` in `f(1)`, or is used in any
+   other way, as `f` in `g(f)`. *)
+type use = Called | As_value
+
 (* Reports a use of something `static` of a C header that is in another C file
    than this code. [symbol] can be of a module like `own` after `module own :
-   Counts = h;`. *)
-let report_other_copy (st : State.t) e symbol =
+   Counts = h;`.
+
+   What it is there is not known yet in a `constexpr` function that is checked
+   while the file is read. Only a function that is used as a value needs it then:
+   a call of one is an error, as a module type has no `constexpr` functions, and
+   so is a variable, and a constant has its value in the module type. *)
+let report_other_copy (st : State.t) e symbol name use =
   let user, error =
     if State.is_in_functor st then
       (Interface.Static_of_header.Functors, Interface.Static_of_header.in_body)
     else (File st.module_id, Interface.Static_of_header.through_another_file)
   in
   let used_at = expr_span e in
-  let real = st.declarations.real_value symbol ~used_at in
-  st.declarations.value real ~used_at
-  |> Option.and_then Interface.static
-  |> Option.and_then
-       (Interface.Static_of_header.other_copy user ~path:[]
-          ~name:(Symbol.name symbol) real)
-  |> Option.iter (fun other -> report_expr st e (error other))
+  match (st.declarations.real_value symbol, name, use) with
+  | Some real, _, _ ->
+      st.declarations.value real ~used_at
+      |> Option.and_then Interface.static
+      |> Option.and_then
+           (Interface.Static_of_header.other_copy user ~path:[]
+              ~name:(Symbol.name symbol) real)
+      |> Option.iter (fun other -> report_expr st e (error other))
+  | None, Function_name _, As_value | None, Expression_name _, _ ->
+      report_expr st e Errors.given_by_module_type_not_known
+  | None, Function_name _, Called
+  | None, (Local_or_global _ | Constant_name _ | Type_name), _ ->
+      ()
 
 let without_parens = Uses.without_parens
 
@@ -613,8 +628,8 @@ let pointee (pointer : Typed.expr) =
 let report_only_called (st : State.t) e = function
   | Function_at { kind = Function symbol; _ } ->
       let used_at = expr_span e in
-      let real = st.declarations.real_value symbol ~used_at in
-      st.declarations.value real ~used_at
+      st.declarations.real_value symbol
+      |> Option.and_then (fun real -> st.declarations.value real ~used_at)
       |> Option.and_then Interface.only_called
       |> Option.iter (fun type_in_c ->
           report_expr st e (fun span ->
@@ -1016,7 +1031,7 @@ and locate st e =
 and locate_as_read st e =
   match e with
   | Expr_path _ ->
-      let located = locate_name st e in
+      let located = locate_name st e As_value in
       report_only_called st e located;
       located
   | Expr_paren p ->
@@ -1037,10 +1052,12 @@ and locate_as_read st e =
      one, so that it is reported once and not at each use.
    - An optional that was found not to be null is a place that holds a `T*`, so
      `*p` is allowed after `if (p != nullptr)`. *)
-and locate_name st e =
+and locate_name st e use =
   let constant kind ty = Value (typed (expr_span e) kind ty) in
   let found = named st e in
-  Option.iter (fun (symbol, _) -> report_other_copy st e symbol) found;
+  Option.iter
+    (fun (symbol, name) -> report_other_copy st e symbol name use)
+    found;
   match found with
   | None -> Value (invalid (expr_span e))
   | Some (symbol, Local_or_global { ty; _ }) when Flow.is_unset st.flow symbol
@@ -1286,8 +1303,8 @@ and place_of st e located ~otherwise =
 and target st e =
   let found =
     match named st e with
-    | Some (symbol, Local_or_global slot) ->
-        report_other_copy st e symbol;
+    | Some (symbol, (Local_or_global slot as name)) ->
+        report_other_copy st e symbol name As_value;
         Some (Typed.Variable symbol, slot)
     | Some (_, Function_name _) ->
         report_expr st e Errors.not_a_variable;
@@ -2072,7 +2089,7 @@ and called_as_read st written =
                    Diagnostic.not_implemented span "method calls are"))
           else member_at st base token located ~span:(node_span f)
       | _ -> Value (invalid (node_span f)))
-  | Expr_path _ -> locate_name st written
+  | Expr_path _ -> locate_name st written Called
   | _ -> locate st written
 
 (* The arguments of a call whose function is not known. *)

@@ -1,0 +1,12 @@
+error: cannot call non-`constexpr` function `abs` in a `constexpr` function
+    ┌─ constexpr_call_uses_module_type.clm:15:32
+ 15 │  constexpr int calls() { return own::abs(-2); } // error: `Counts` does not say that `abs` is `constexpr`, reported once
+    │                                 ^^^^^^^^ not `constexpr`
+error: `constexpr` functions cannot refer to the variables of a module
+    ┌─ constexpr_call_uses_module_type.clm:16:32
+ 16 │  constexpr int reads() { return own::count; } // error: a variable, reported once
+    │                                 ^^^^^^^^^^ a variable of a module
+error: using a function of a module that has a module type as a value, in a call that a type or a `constexpr` constant needs, is not implemented yet
+    ┌─ constexpr_call_uses_module_type.clm:18:42
+ 18 │  constexpr int passes() { return is_given(own::abs); } // not implemented: what is `own::abs`?
+    │                                           ^^^^^^^^ 

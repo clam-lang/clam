@@ -1,0 +1,4 @@
+error: `constexpr` functions cannot refer to the variables of a module
+    ┌─ constexpr_call_reads_variable_of_module_type.clm:9:32
+  9 │  constexpr int reads() { return own::count; }
+    │                                 ^^^^^^^^^^ a variable of a module

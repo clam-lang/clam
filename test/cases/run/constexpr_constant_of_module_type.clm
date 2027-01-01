@@ -1,0 +1,24 @@
+// A constant has its value in the module type, so a call that a type needs can use it.
+module type Sized {
+    constexpr int SIZE = 3;
+
+    int abs(int n);
+}
+
+module impl {
+    constexpr int SIZE = 3;
+
+    int abs(int n) { return n < 0 ? -n : n; }
+}
+
+module own : Sized = impl;
+
+constexpr int size() { return own::SIZE; }
+
+constexpr int OF_CONSTANT = size();
+
+int[size()] cells = { 1, 2, 3 };
+
+int of_variable = size();
+
+int main() { return OF_CONSTANT + cells[2] + of_variable - 9; }

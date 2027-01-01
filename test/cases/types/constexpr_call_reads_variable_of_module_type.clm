@@ -1,0 +1,13 @@
+module type Counts { int count; }
+
+module impl {
+    int count = 0;
+}
+
+module own : Counts = impl;
+
+constexpr int reads() { return own::count; }
+
+int[reads()] of_read = {};
+
+int main() { return 0; }
