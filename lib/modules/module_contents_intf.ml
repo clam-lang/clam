@@ -173,13 +173,15 @@ module Representation = struct
             application of a functor makes, or a module in that. *)
 
   and braces = {
+    module_id : Symbol.Module_id.t;
     origin : Symbol.Body_id.origin;
     span : Source.Span.t;
     inherited : Symbol.Instance_id.t option;
   }
-  (** What is written in braces: the bodies that start in the span. A functor
-      with a module type also has those that its body inherits, which are of the
-      instance [inherited]. *)
+  (** What is written in braces: the bodies that start in the span, in the
+      [.clmi] or the [.clm] of the module [module_id]. Two module types can have
+      one span, each in a file of its own. A functor with a module type also has
+      those that its body inherits, which are of the instance [inherited]. *)
 
   and names =
     | Own

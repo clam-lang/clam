@@ -1,0 +1,35 @@
+module a = #include "a";
+module b = #include "sub/b";
+
+module type S {
+    module type L { int f(); }
+
+    module type Inner { module type J = b::KB; }
+}
+
+module use(elem : S, inner : elem::Inner, k : inner::J) {
+    int twice() { return 2 * k::g(); }
+}
+
+module s {
+    module type L { int f(); }
+
+    module type Inner { module type J = a::K; }
+}
+
+module inner {
+    module type J = b::a::K;
+}
+
+module three {
+    int g() { return 3; }
+}
+
+module used = use(s, inner, three);
+
+module via_b = b::use(s, b::inner, b::three);
+module mixed = use(b::s, inner, b::three);
+
+int main() {
+    return used::twice() + via_b::twice() + mixed::twice() == 26 ? 0 : 1;
+}

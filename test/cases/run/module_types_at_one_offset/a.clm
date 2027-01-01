@@ -1,0 +1,5 @@
+// K is where main has L.
+
+module types {
+    module type K { int g(); }
+}

@@ -1,0 +1,29 @@
+module a = #include "a";
+
+module type S {
+    module type L { int f(); }
+
+    module type Inner { module type K = a::types::K; }
+}
+
+module use(elem : S, inner : elem::Inner, k : inner::K) {
+    int twice() { return 2 * k::g(); }
+}
+
+module s {
+    module type L { int f(); }
+
+    module type Inner { module type K = a::types::K; }
+}
+
+module inner {
+    module type K = a::types::K;
+}
+
+module three {
+    int g() { return 3; }
+}
+
+module used = use(s, inner, three);
+
+int main() { return used::twice() == 6 ? 0 : 1; }

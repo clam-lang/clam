@@ -1,0 +1,10 @@
+error: module type `Inner` is not the one in the module type
+    ┌─ main.clm:33:26
+ 33 │  module wrong_inner = use(s, inner, three);
+    │                           ^ has another one
+    = note: `K::g` is not in the one of the module
+error: module type `L` is not the one in the module type
+    ┌─ main.clm:34:22
+ 34 │  module wrong_l = use(t, inner, three);
+    │                       ^ has another one
+    = note: `f` is not in the one of the module

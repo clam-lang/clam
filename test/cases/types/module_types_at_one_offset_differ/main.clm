@@ -1,0 +1,36 @@
+module a = #include "a";
+
+module type S {
+    module type L { int f(); }
+
+    module type Inner { module type K = a::K; }
+}
+
+module use(elem : S, inner : elem::Inner, k : inner::K) {
+    int twice() { return 2 * k::g(); }
+}
+
+module s {
+    module type L { int f(); }
+
+    module type Inner { module type K = a::Other; }
+}
+
+module t {
+    module type L { int g(); }
+
+    module type Inner { module type K = a::K; }
+}
+
+module inner {
+    module type K = a::K;
+}
+
+module three {
+    int g() { return 3; }
+}
+
+module wrong_inner = use(s, inner, three);
+module wrong_l = use(t, inner, three);
+
+int main() { return 0; }
