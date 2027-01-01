@@ -1308,7 +1308,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } :
               linkage = Native;
             }
           when Integer.equal ty Integer.int ->
-            main_parameters params
+            main_parameters (Iarray.to_list params)
         | _ -> None
       in
       match parameters with

@@ -748,7 +748,10 @@ and signature t node suffix result : Ty.signature =
   {
     result = Ty.drop_outer_restrict result_ty.ty;
     params =
-      List.map (fun p -> param_of_function_type t p) (Fn_suffix.params suffix);
+      Iarray.of_list
+        (List.map
+           (fun p -> param_of_function_type t p)
+           (Fn_suffix.params suffix));
     is_variadic = Option.is_some (Fn_suffix.variadic suffix);
   }
 
@@ -890,7 +893,7 @@ let either t node =
         written_array t length (structure elem)
     | Either_function { result; params } ->
         let passed ty = (structure ty).ty in
-        let params = List.map passed params in
+        let params = Iarray.of_list (List.map passed params) in
         let result = passed result in
         Ty.mutable_ (Function { params; result; is_variadic = false })
         |> complete t node
@@ -1204,7 +1207,8 @@ let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
   | Pointer { pointee = ty; _ } | Slice { element = ty; _ } | Optional ty ->
       add ty
   | Function { params; result; is_variadic = _ } ->
-      List.iter add (result :: params)
+      add result;
+      Iarray.iter add params
   | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Struct _ | Union _
   | Enum_union _ | Abstract _ | Error ->
       ()

@@ -19,7 +19,7 @@ let parts : Ty.t -> Ty.t list = function
   | Optional ty
   | Array { element = ty; _ } ->
       [ ty ]
-  | Function { params; result; _ } -> result :: params
+  | Function { params; result; _ } -> result :: Iarray.to_list params
   | Struct _ | Union _ | Enum_union _ | Integer _ | Floating _ | Bool | Void
   | Nullptr | Enum _ | Abstract _ | Error ->
       []
@@ -118,7 +118,7 @@ let rec with_pointers ~unpassable ty =
   in
   let whole : Ty.t -> Ty.slot option = function
     | Function ({ params; result; _ } as signature) ->
-        let params = List.map passed params and result = passed result in
+        let params = Iarray.map passed params and result = passed result in
         Some (Ty.mutable_ (Function { signature with params; result }))
     | Pointer _ | Slice _ | Optional _ | Array _ | Struct _ | Union _
     | Enum_union _ | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _

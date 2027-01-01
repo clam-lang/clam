@@ -150,7 +150,7 @@ let report_static_in_functor (st : State.t) e symbol =
 let without_parens = Uses.without_parens
 
 let takes ({ params; is_variadic; _ } : Ty.signature) args =
-  let compared = List.compare_lengths args params in
+  let compared = Int.compare (Iarray.length args) (Iarray.length params) in
   if is_variadic then compared >= 0 else compared = 0
 
 (* The symbol that an expression names, if it is a name alone, and what it is. *)
@@ -2009,7 +2009,8 @@ and arguments_alone st c =
 (* What is passed and returned by value must have a size. *)
 and call_sized st c written callee signature =
   match
-    List.find_map (incomplete st) (signature.result :: signature.params)
+    List.find_map (incomplete st)
+      (signature.result :: Iarray.to_list signature.params)
   with
   | Some diagnostic ->
       arguments_alone st c;
@@ -2018,12 +2019,12 @@ and call_sized st c written callee signature =
 
 (* The arguments after the last parameter are for the `...`. *)
 and arguments st params args =
-  match (params, args) with
-  | expected :: params, e :: args ->
-      let value = expr st ~expected:(Ty.drop_outer_restrict expected) e in
-      value :: arguments st params args
-  | [], args -> List.map (variable_argument st) args
-  | _ :: _, [] -> []
+  let argument index e =
+    if index < Iarray.length params then
+      expr st ~expected:(Ty.drop_outer_restrict (Iarray.get params index)) e
+    else variable_argument st e
+  in
+  Iarray.mapi argument args |> Iarray.to_list
 
 and variable_argument st e =
   let found = infer_non_void st ~within:(expr_span e) (Some e) in
@@ -2037,14 +2038,14 @@ and variable_argument st e =
       reject st e (fun span -> Errors.not_for_c span ty)
 
 and call_function st c callee signature =
-  let args = Expr_call.args c in
+  let args = Iarray.of_list (Expr_call.args c) in
   if Ty.has_unknown_params signature then (
     arguments_alone st c;
     typed (node_span c) Invalid signature.result)
   else if not (takes signature args) then (
     arguments_alone st c;
     report_at st (span c) (fun span ->
-        Errors.argument_count span ~signature ~found:(List.length args));
+        Errors.argument_count span ~signature ~found:(Iarray.length args));
     typed (node_span c) Invalid signature.result)
   else
     let args = arguments st signature.params args in

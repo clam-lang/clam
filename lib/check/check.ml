@@ -65,9 +65,12 @@ let function_ st module_ decl : Typed.fn option =
   | ( Some block,
       Some { span; _ },
       Some (symbol, Function { signature = { params; result; _ }; _ }) )
-    when List.compare_lengths params (Fn_decl.params decl) = 0 ->
+    when List.compare_length_with (Fn_decl.params decl) (Iarray.length params)
+         = 0 ->
       let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
-      let params = List.map2 sized_param (Fn_decl.params decl) params in
+      let params =
+        List.map2 sized_param (Fn_decl.params decl) (Iarray.to_list params)
+      in
       let result = sized st (Fn_decl.result decl) result in
       let { Source.Span.stop; _ } = node_span block in
       let closing_brace = Source.Span.make (Source.Offset.add stop (-1)) stop in

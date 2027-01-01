@@ -1,7 +1,7 @@
 type t = { span : Source.Span.t; text : string }
 
 let pp_params ppf ({ params; is_variadic; _ } : Ty.signature) =
-  let params = List.map (Format.asprintf "%a" Ty.pp) params in
+  let params = Iarray.to_list params |> List.map (Format.asprintf "%a" Ty.pp) in
   Format.pp_print_string ppf
     (String.concat ", " (params @ if is_variadic then [ "..." ] else []))
 

@@ -573,7 +573,7 @@ let optional_function span ty =
     "cannot call a pointer that may be null"
 
 let argument_count span ~(signature : Ty.signature) ~found =
-  let expected = List.length signature.params in
+  let expected = Iarray.length signature.params in
   Diagnostic.error span
     ~label:(Format.asprintf "expected %d, found %d" expected found)
     ~notes:
