@@ -9,7 +9,7 @@ let unknown_beside declared names =
 let rec with_any_name declared =
   let inside = function
     | Known (Plain inside) -> Known (Plain (with_any_name inside))
-    | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
+    | (Known (Functor _) | Unknown | Unusable _) as entry -> entry
   in
   {
     declared with
@@ -22,10 +22,9 @@ let rec add_from implementation declared =
     | Known (Plain inside) as entry -> (
         match find_module name implementation with
         | Some (Known (Plain other)) -> Known (Plain (add_from other inside))
-        | Some (Unknown | Not_implemented _) ->
-            Known (Plain (with_any_name inside))
+        | Some (Unknown | Unusable _) -> Known (Plain (with_any_name inside))
         | Some (Known (Functor _)) | None -> entry)
-    | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
+    | (Known (Functor _) | Unknown | Unusable _) as entry -> entry
   in
   {
     declared with

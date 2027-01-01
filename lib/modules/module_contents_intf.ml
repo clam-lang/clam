@@ -87,6 +87,26 @@ module Types = struct
   }
   (** A function, a variable, a type or a constant that a module declares. *)
 
+  (** How a C header says that a name must not be used:
+      `__attribute__((unavailable("use `next`")))`, or the `error` that is only
+      for functions. *)
+  type forbidding_mark = Marked_unavailable | Marked_error
+
+  type forbidden = {
+    name : string;  (** ["before"] *)
+    mark : forbidding_mark;
+    text : string;  (** ["use `next`"], or empty if the header does not say *)
+  }
+
+  (** Why nothing can use what a C header declares. *)
+  type unusable =
+    | Not_implemented of string
+        (** what is not implemented, as [Diagnostic.not_implemented] has it:
+            ["`scale`, which uses the C type `_Complex double`, is"] *)
+    | Forbidden of forbidden
+    | Macro_with_forbidden of { macro : string; uses : forbidden }
+        (** `FORMER`, after `#define FORMER before` *)
+
   (** What a name stands for. *)
   type 'a entry =
     | Known of 'a
@@ -94,10 +114,9 @@ module Types = struct
         (** It is declared, but by something that has been reported, as `m` in
             `module m = #include "missing";`. A use of it is not an error of its
             own. *)
-    | Not_implemented of string
-        (** declared by a C header with something that is not implemented, named
-            as [Diagnostic.not_implemented] has it. Only a use of it is
-            reported. *)
+    | Unusable of unusable
+        (** It is declared by a C header, but no program can use it. Only a use
+            of it is reported. *)
 
   type tag = { kind : Ast.tag_kind; entry : entity entry }
   (** A tag of a C header, such as `struct stat`. Tags have names of their own.

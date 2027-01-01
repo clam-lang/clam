@@ -415,6 +415,23 @@ val not_in_module :
     error: cannot find `missing` in module `shape`
     v} *)
 
+val unusable : unusable -> Source.Span.t -> Diagnostic.t
+(** [unusable reason span] is for a use at [span] of a name that a C header
+    declares and that no program can use, for that [reason].
+
+    {v
+    // old.h
+    __attribute__((unavailable("use `next`"))) int before(int n);
+
+    old::before(1)
+
+    error: cannot use `before`, which its C header marks as `unavailable`
+      = note: the header says: use `next`
+    v}
+
+    The name is in the message, as [span] can be the argument of a functor that
+    needs it. *)
+
 val no_module : string -> Source.Span.t -> Diagnostic.t
 (** [no_module name span] is for the first name of a path, or an alias.
 

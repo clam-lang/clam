@@ -272,6 +272,33 @@ let unusable_macro name reason span =
   Diagnostic.error span ~label ~notes:[ note ]
     (Format.asprintf "cannot use `%s`, a macro %s" name what)
 
+let mark_text = function
+  | Marked_unavailable -> "unavailable"
+  | Marked_error -> "error"
+
+let header_says { text; _ } =
+  if String.equal text "" then []
+  else [ Diagnostic.Note ("the header says: " ^ text) ]
+
+let unusable reason span =
+  match reason with
+  | Not_implemented what -> Diagnostic.not_implemented span what
+  | Forbidden ({ name; mark; _ } as forbidden) ->
+      let mark = mark_text mark in
+      Diagnostic.error span
+        ~label:(Format.asprintf "marked as `%s`" mark)
+        ~notes:(header_says forbidden)
+        (Format.asprintf "cannot use `%s`, which its C header marks as `%s`"
+           name mark)
+  | Macro_with_forbidden { macro; uses = { name; mark; _ } as uses } ->
+      let marked =
+        Format.asprintf "the C header marks `%s` as `%s`" name (mark_text mark)
+      in
+      Diagnostic.error span
+        ~label:(Format.asprintf "uses `%s`" name)
+        ~notes:(Diagnostic.Note marked :: header_says uses)
+        (Format.asprintf "cannot use `%s`, a macro that uses `%s`" macro name)
+
 let no_module name span =
   Diagnostic.error span ~label:"not found in this scope"
     (Format.asprintf "cannot find module `%s` in this scope" name)

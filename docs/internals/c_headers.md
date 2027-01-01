@@ -75,7 +75,7 @@ Clang gives `clam_value` the type `int` and works out that it is 7. "How a macro
 | `struct point` | a tag, for a struct with the members `int x` and `int y` |
 | `distance` | a function: `int(struct point, struct point)` |
 | `LIMIT` | a constant: the `int` 7 |
-| `rotate` | `Not_implemented` |
+| `rotate` | `Unusable` |
 
 `rotate` is no error as long as nothing uses it. Otherwise hardly any header of the system could be included. This program uses it:
 
@@ -446,6 +446,8 @@ The first probe declares a variable whose type is that of its initializer:
 void clam_value_0(void) { __auto_type clam_value = (TICK); }
 ```
 
+It also has `__attribute__((unavailable))`, for a macro that uses a name that the header forbids (see "A name that the header forbids has no symbol").
+
 This is clang's tree for it. The statements around `clam_value`, the conversions, the second pair of parentheses and the name below `CallExpr` are left out:
 
 ```
@@ -506,11 +508,11 @@ There is no such error for `SUM`. So `SUM` is the constant 3, and `TICK` is an e
 |---|---|---|
 | 1. `clam_value` is not valid | `#define T int` | left out |
 | 2. it is only the name of a function or a variable | `#define COUNTER ticks` | another name for that |
-| 3. it depends on where it is used | `#define HERE __LINE__` | `Not_implemented` |
+| 3. it depends on where it is used | `#define HERE __LINE__` | `Unusable` |
 | 4. it has a value (`macro_constant`) | `#define SUM (1 + 2)` | a constant |
 | 5. `clam_place` is valid | `#define PLACE (*where())` | an `Interface.Expression` that is a place |
 | 6. `clam_result` is valid | `#define TICK (tick(), 3)` | an `Interface.Expression` that is a value |
-| 7. neither is | | `Not_implemented` |
+| 7. neither is | | `Unusable` |
 
 - `stdout` on macOS is an example of row 2.
 - For a number, row 4 needs a valid `clam_constant` too.
@@ -803,6 +805,33 @@ The headers are read once for the whole program, so `h::counter` in `main` and `
 The copies of `limit` have one value and two addresses, so `&h::limit` in a functor is not `&h::limit` in the module. C has that between two files too, and it is accepted.
 
 A function goes by its declarations alone, and is not looked into. They are put together by name (`Own_copies.create`): the first says whether it is `static`, and any of them can say `inline`.
+
+## A name that the header forbids has no symbol
+
+```c
+// old.h
+__attribute__((unavailable("use `next`"))) int before(int n);
+__attribute__((error("too wide"))) int wide(int n);
+__attribute__((warning("careful"))) int reset(int n);
+#define FORMER before(1)
+```
+
+| Name | Entry | Found by |
+| --- | --- | --- |
+| `before` | `Unusable (Forbidden { mark = Marked_unavailable; text = "use `next`"; ... })` | `Clang.unavailable` |
+| `wide` | `Unusable (Forbidden { mark = Marked_error; text = "too wide"; ... })` | `Call_marks` |
+| `FORMER` | `Unusable (Macro_with_forbidden ...)`, with what `before` has | `forbidden_inside` |
+| `reset` | `Known`, with the `call_warning` "careful" in its `C_include.entity` | `Call_marks` |
+
+An `Unusable` name is an error where something uses it (`Path_lookup`, `Name_matching`), and C that names `before` is never written. Clang has an error for that, which would be a mistake of the compiler by then.
+
+`Call_marks` finds `warning` and `error` in the declaration as clang writes it, since libclang has no function for them. Each can be on any declaration of the function, so they are put together by name.
+
+Clang does not escape the quotes in the text of an attribute. So `deprecated("was __attribute__((error(\"x\"))) before")` has what looks like the mark `error` in it. `Call_marks.attributes` tells them apart: an attribute has to be closed before the next one starts.
+
+Clang has an error for the use of an `unavailable` name, also in the probe of a macro (see "How a macro gets a type"). The value probe is in a function that is `unavailable` itself, where such a use is allowed. So the probe can be read, and `forbidden_inside` finds `before` in it.
+
+The warning for `reset` is given once there is Core, by `Marked_calls` in `lib/c_warnings`. A functor is applied there, so a call of `by::reset` in its body is found too.
 
 ## For the language server
 

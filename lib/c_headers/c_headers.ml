@@ -147,6 +147,7 @@ type 'probes import = {
       (** of what this import declares, and of the structs that it defines *)
   mutable conflicts : string list;  (** the last one first *)
   own_copies : Own_copies.t;
+  call_marks : Call_marks.t;
   written_types : Written_types.t;
   alignments : int String.Map.t;
       (** of the structs that a typedef names, by that name. It can align more
@@ -349,6 +350,7 @@ and complete names cursor =
         (Option.is_some (Clang.bit_width member)
         || Clang.is_anonymous_member member
         || not (String.equal (Clang.name member) ""))
+        && Option.is_none (Clang.unavailable member)
         && Option.is_none (unsupported names Value (Clang.type_ member))
         && Option.is_none (Extended_floats.name_in (Clang.type_ member))
         && not (Clang.is_anonymous_member member && has_const_inside member)
@@ -623,7 +625,7 @@ let known kind symbol : entry =
   Known { symbol; kind; completeness = Complete; sameness = Same_symbol }
 
 let not_implemented name reason : entry =
-  Not_implemented (Format.asprintf "`%s`, %s, is" name reason)
+  Unusable (Not_implemented (Format.asprintf "`%s`, %s, is" name reason))
 
 let uses_type name text =
   not_implemented name (Format.asprintf "which uses the C type `%s`" text)
@@ -822,7 +824,8 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let from_header import cursor name ~static ~only_called ~extended_float kind =
+let from_header import cursor name ~static ~only_called ~call_warning
+    ~extended_float kind =
   let key : C_key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
@@ -836,6 +839,7 @@ let from_header import cursor name ~static ~only_called ~extended_float kind =
          use = Value name;
          static;
          only_called;
+         call_warning;
          enums = enums_in import.written_types (Clang.type_ cursor);
          extended_float;
        });
@@ -856,7 +860,7 @@ let declared_signature import cursor : Ty.signature =
     is_variadic;
   }
 
-let function_ import cursor name =
+let function_to_call import cursor name ~call_warning : entry =
   let ty = Clang.type_ cursor in
   match
     unsupported_in_signature import.written_types ~result:Result
@@ -880,8 +884,16 @@ let function_ import cursor name =
               constexpr = Not_constexpr;
               params = Declared_in_c;
             }
-          |> from_header import cursor name ~static ~only_called ~extended_float
+          |> from_header import cursor name ~static ~only_called ~call_warning
+               ~extended_float
           |> known Function)
+
+let function_ import cursor name : entry =
+  match Call_marks.find name import.call_marks with
+  | Some (Warning text) ->
+      function_to_call import cursor name ~call_warning:(Some text)
+  | Some (Error _) | None ->
+      function_to_call import cursor name ~call_warning:None
 
 (* What is not implemented of a value that the C names in place. C compares the
    type of its address, so `_Float32` is not taken for a `float` there. *)
@@ -904,8 +916,26 @@ let variable import cursor name =
       in
       let static = Own_copies.of_variable import.own_copies cursor in
       from_header import cursor name ~static ~only_called:None
-        ~extended_float:None kind
+        ~call_warning:None ~extended_float:None kind
       |> known Variable
+
+(* What the header says of a declaration, if it forbids its use. *)
+let forbidden import cursor ~name : Modules.forbidden option =
+  let marked_error () : Modules.forbidden option =
+    match (Clang.kind cursor, Call_marks.find name import.call_marks) with
+    | Function, Some (Error text) -> Some { name; mark = Marked_error; text }
+    | _ -> None
+  in
+  match Clang.unavailable cursor with
+  | Some text -> Some { name; mark = Marked_unavailable; text }
+  | None -> marked_error ()
+
+(* What [entry] makes of a declaration, unless the header forbids its use. C has
+   an error for each use, so nothing that we generate may name it. *)
+let unless_forbidden import cursor name (entry : unit -> entry) : entry =
+  match forbidden import cursor ~name with
+  | Some forbidden -> Unusable (Forbidden forbidden)
+  | None -> entry ()
 
 let type_entry import cursor name ty : entry =
   match unsupported import.written_types Pointee ty with
@@ -955,24 +985,29 @@ let constant import cursor name constant =
 
 let enumerators import enum =
   let integer = integer_of_enum enum in
-  let entry child =
+  let entry child : entry =
     let name = Clang.name child in
     match integer with
     | Some enum_type ->
         let ty = integer_of_enumerator child ~enum_type in
         let value = Clang.enumerator_value ~enum child in
-        (name, constant import child name (Integer_constant { ty; value }))
-    | None -> (name, uses_type name (Clang.text (Clang.type_ enum)))
+        constant import child name (Integer_constant { ty; value })
+    | None -> uses_type name (Clang.text (Clang.type_ enum))
   in
-  Declaration.enumerators_of enum |> List.map entry
+  let allowed child =
+    let name = Clang.name child in
+    (name, unless_forbidden import child name (fun () -> entry child))
+  in
+  Declaration.enumerators_of enum |> List.map allowed
 
 (* C gives what is declared inside a struct the scope that the struct has. *)
 let rec declaration import cursor =
   let name = Clang.name cursor in
+  let named entry = [ (name, unless_forbidden import cursor name entry) ] in
   match Clang.kind cursor with
-  | Function -> [ (name, function_ import cursor name) ]
-  | Variable -> [ (name, variable import cursor name) ]
-  | Typedef -> [ (name, typedef import cursor name) ]
+  | Function -> named (fun () -> function_ import cursor name)
+  | Variable -> named (fun () -> variable import cursor name)
+  | Typedef -> named (fun () -> typedef import cursor name)
   | Enum -> enumerators import cursor
   | Struct | Union ->
       Clang.children cursor |> List.concat_map (declaration import)
@@ -985,7 +1020,9 @@ let rec declaration import cursor =
 
 let tag import cursor kind : Modules.tag =
   let ty = Clang.type_ cursor in
-  { kind; entry = type_entry import cursor (Clang.text ty) ty }
+  let name = Clang.text ty in
+  let entry () = type_entry import cursor name ty in
+  { kind; entry = unless_forbidden import cursor name entry }
 
 let rec tags import cursor =
   let named kind =
@@ -1278,6 +1315,7 @@ let macro_expression import i cursor name probe =
                   use = Value name;
                   static;
                   only_called = None;
+                  call_warning = None;
                   enums = enums_in import.written_types ty;
                   extended_float = None;
                 });
@@ -1290,9 +1328,22 @@ let macro_expression import i cursor name probe =
       expression (Clang.type_ probe) Value
   | None -> not_implemented name "whose value a function cannot return"
 
+(* The first name in the expression [cursor] that the header forbids: `before` in
+   `(before(1) + 1)`, and the member in `pair->old`. *)
+let rec forbidden_inside import cursor =
+  let named =
+    Clang.named_by cursor
+    |> Option.and_then (fun declaration ->
+        forbidden import declaration ~name:(Clang.name declaration))
+  in
+  match named with
+  | Some _ -> named
+  | None -> Clang.children cursor |> List.find_map (forbidden_inside import)
+
 (* What the macro with number [i] becomes, by the first of these that fits:
 
      its value probe is not valid      nothing: it is no expression
+     #define FORMER before(1)          nothing, if the header forbids `before`
      #define COUNTER ticks             another name for the variable `ticks`
      #define HERE __LINE__             not implemented: it depends on its place
      #define LIMIT (3 + 4)             a constant: 7
@@ -1308,10 +1359,14 @@ let macro import declared i (name, cursor) =
         |> List.find_map name_it_stands_for
         |> Option.and_then (fun name -> String.Map.find_opt name declared)
       in
-      match (alias, depends_on_place import i) with
-      | Some entry, _ -> (name, entry)
-      | None, Some reason -> (name, not_implemented name reason)
-      | None, None -> (
+      match
+        (forbidden_inside import probe, alias, depends_on_place import i)
+      with
+      | Some uses, _, _ ->
+          (name, Modules.Unusable (Macro_with_forbidden { macro = name; uses }))
+      | None, Some entry, _ -> (name, entry)
+      | None, None, Some reason -> (name, not_implemented name reason)
+      | None, None, None -> (
           match macro_constant import i probe with
           | Some value -> (name, constant import cursor name value)
           | None -> (name, macro_expression import i cursor name probe)))
@@ -1372,7 +1427,7 @@ let declare import declarations macros =
   let replaces (name, (entry : entry)) =
     match entry with
     | Known _ -> true
-    | Unknown | Not_implemented _ -> not (String.Map.mem name by_name)
+    | Unknown | Unusable _ -> not (String.Map.mem name by_name)
   in
   declared @ List.filter replaces macros
 
@@ -1402,6 +1457,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       types = Interface.empty;
       conflicts = [];
       own_copies = Own_copies.create declarations;
+      call_marks = Call_marks.create declarations;
       written_types = Written_types.create ();
       alignments = alignments_of_typedefs declarations;
     }
@@ -1604,6 +1660,7 @@ let headers_with_struct shared id ~included =
             use = Type written;
             static = None;
             only_called = None;
+            call_warning = None;
             enums;
             extended_float = None;
           })

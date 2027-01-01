@@ -316,7 +316,7 @@ let counterparts pairs =
       | Some (Known own), Some (Known counterpart)
         when Symbol.equal own.symbol symbol ->
           first_of_symbol symbol counterpart.symbol found
-      | (Some (Known _ | Unknown | Not_implemented _) | None), _ -> found
+      | (Some (Known _ | Unknown | Unusable _) | None), _ -> found
     in
     List.fold_left add found (Modules.entities declared)
   in
@@ -485,7 +485,7 @@ let module_types_in_base instances =
         Modules.Module_type_map.add made
           (String.Map.add name of_base of_made)
           index
-    | Some (Known _ | Unknown | Not_implemented _) | None -> index
+    | Some (Known _ | Unknown | Unusable _) | None -> index
   in
   List.fold_left
     (fun index { module_; origin; _ } ->

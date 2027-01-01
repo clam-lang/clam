@@ -1,0 +1,37 @@
+// A name that a C header marks as `unavailable`, or a function that it marks with
+// `error`, cannot be used, and the error has the text of the header. The rest of
+// the header can be used.
+module old = #include "old.h";
+
+module type Before { int before(int n); }
+
+module sealed : Before = old;
+
+module type Wide { int wide(int n); }
+
+module by_width(by : Wide) {}
+
+module widened = by_width(old);
+
+int main() {
+    old::before(1);
+    old::silent(1);
+    old::wrong_size(1);
+    old::wide(1);
+    old::late(1);
+    old::count = 1;
+    old::old_int n = 1;
+    struct old::old_pair* pair = nullptr;
+    int green = old::GREEN;
+    int red = old::RED;
+    struct old::half half;
+    struct old::half*? to_half = nullptr;
+    auto function = old::before;
+    old::ALIAS(1);
+    old::AGAIN(1);
+    int from_macros = old::NEXT_RED
+        + old::GREEN_TWICE
+        + old::AREA
+        + old::NARROW;
+    return old::fine(1);
+}

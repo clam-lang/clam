@@ -107,6 +107,8 @@ module Types (F : Ctypes.TYPE) = struct
   let anonymous_tag_locations =
     int_constant "CXPrintingPolicy_AnonymousTagLocations"
 
+  let without_bodies = int_constant "CXPrintingPolicy_TerseOutput"
+  let not_available = int_constant "CXAvailability_NotAvailable"
   let storage_static = int_constant "CX_SC_Static"
   let storage_extern = int_constant "CX_SC_Extern"
   let non_null = int_constant "CXTypeNullability_NonNull"

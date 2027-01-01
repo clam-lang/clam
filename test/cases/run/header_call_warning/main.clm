@@ -1,0 +1,22 @@
+// A call of a function that a C header marks with `warning` is a warning with the
+// text of the header, also in a functor. A pointer to the function is none.
+module old = #include "old.h";
+module stdio = #include "<stdio.h>";
+
+module type Careful { int careful(int n); }
+
+module twice(by : Careful) {
+    int call(int n) { return by::careful(by::careful(n)); }
+}
+
+module by_header = twice(old);
+
+int main() {
+    defer old::modern(1);
+    auto pointer = old::careful;
+    stdio::printf(c"%d %d\n", pointer(1), by_header::call(1));
+    for (int i = old::modern(0); i < 3; i++) {
+        old::careful(i);
+    }
+    return old::early(1) + old::replaced(1) - 2;
+}

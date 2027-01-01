@@ -361,7 +361,7 @@ and body_of_argument types ~cyclic ~incomplete arguments id =
       |> Option.and_then (fun name -> Modules.find name declared)
     with
     | Some (Known entity) -> Some entity
-    | Some (Unknown | Not_implemented _) | None -> None
+    | Some (Unknown | Unusable _) | None -> None
   in
   let real_body other ({ kind; symbol; _ } : Modules.entity) =
     match (kind, Modules.symbol_in other symbol) with
@@ -709,7 +709,7 @@ let declared_symbol module_ (token : Token.t option) =
   | Some name -> (
       match Modules.find name module_ with
       | Some (Known entity) -> Some (entity, name)
-      | Some (Unknown | Not_implemented _) | None -> None)
+      | Some (Unknown | Unusable _) | None -> None)
 
 (* Constants *)
 

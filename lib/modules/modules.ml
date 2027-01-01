@@ -282,8 +282,8 @@ let declare name declared st =
       in
       match found with
       | Some (Known entity) -> note_declared_name declared entity.symbol st
-      | Some (Unknown | Not_implemented _) | None -> st)
-  | _, Some (Unknown | Not_implemented _) -> st
+      | Some (Unknown | Unusable _) | None -> st)
+  | _, Some (Unknown | Unusable _) -> st
   | None, Some (Known entity) ->
       st |> implement name declared entity |> record name declared entity.symbol
   | Some earlier, Some (Known entity) ->
@@ -488,9 +488,9 @@ let can_declare name span ~declared_by ~declared ~bound ~used =
   | Some earlier, _, _
   | ( None,
       (Some Unknown | None),
-      Some { entry = Known _ | Not_implemented _; span = earlier; _ } ) ->
+      Some { entry = Known _ | Unusable _; span = earlier; _ } ) ->
       Error (declared_twice name span ~earlier)
-  | None, Some (Known _ | Not_implemented _), _ ->
+  | None, Some (Known _ | Unusable _), _ ->
       Error (already_defined ~declared_by name span)
   | None, (Some Unknown | None), (Some { entry = Unknown; _ } | None) -> Ok ()
 
@@ -510,7 +510,7 @@ let note_module_name ~naming name span st =
       note
         (Declares_module { span; name; module_; owner = st.owner; naming })
         st
-  | Some (Known (Functor _) | Unknown | Not_implemented _) | None -> st
+  | Some (Known (Functor _) | Unknown | Unusable _) | None -> st
 
 (* Notes that the name [name] at [span] declares the module type [entry], if
    that is known. *)
@@ -520,7 +520,7 @@ let note_module_type_name ~naming name span (entry : t entry) st =
       note
         (Declares_module_type { span; name; declares; owner = st.owner; naming })
         st
-  | Unknown | Not_implemented _ -> st
+  | Unknown | Unusable _ -> st
 
 let add_module token entry ~completeness ~naming st =
   let ({ modules; undefined_modules; used; _ } as module_) = st.module_ in
@@ -592,7 +592,7 @@ let from_header module_id entry =
   match entry with
   | Known ({ symbol; _ } as entity : entity) ->
       Known { entity with symbol = Symbol.include_by symbol module_id }
-  | Unknown | Not_implemented _ -> entry
+  | Unknown | Unusable _ -> entry
 
 let included_here st (m : t) =
   if Module_id.equal m.id Module_id.c then
@@ -701,7 +701,7 @@ let without_functor expr (entry, st) =
           Ok (Some functor_) |> plain_module last |> known_or_report st)
   | Known (Functor _), (Me_macro _ | Me_apply _ | Me_switch _ | Me_error _) ->
       failwith "a functor that no path names"
-  | ((Unknown | Not_implemented _) as entry), _ -> (entry, st)
+  | ((Unknown | Unusable _) as entry), _ -> (entry, st)
 
 let write_down_at ({ start; _ } : Source.Span.t) written st =
   let module_ = st.module_ in
@@ -745,7 +745,7 @@ let rec definition_below { awaited_modules; first_named; outer; _ } id =
   in
   let is_or_has = function
     | Known (Plain declared) -> pair_with declared declared |> List.exists is_it
-    | Known (Functor _) | Unknown | Not_implemented _ -> false
+    | Known (Functor _) | Unknown | Unusable _ -> false
   in
   Names.bindings awaited_modules
   |> List.find_map (fun (name, { declared_as; _ }) ->
@@ -778,7 +778,7 @@ let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
         Instance_id.equal instance id
         || Names.exists (fun _ -> is_or_has) declared.modules
     | Known (Plain { bodies = Of_file | Written_in _; _ } | Functor _)
-    | Unknown | Not_implemented _ ->
+    | Unknown | Unusable _ ->
         false
   in
   undefined_modules
@@ -793,7 +793,7 @@ let argument_module path st =
       let found, st = look_up_and_note_module (Path.segments path) st in
       let found, st = plain_module last found |> known_or_report st in
       match (found, span path) with
-      | (Unknown | Not_implemented _), _ -> (Unknown, st)
+      | (Unknown | Unusable _), _ -> (Unknown, st)
       | Known named, _ -> (
           let module_ = Name_matching.follow st.definitions named in
           let is_by_mistake id =
@@ -827,7 +827,7 @@ let rec has_unknown_module ~(wanted : t) given =
           has_reported_parameter wanted
           || has_reported_parameter given
           || has_unknown_module ~wanted:wanted.makes given.makes
-      | Some (Known _), Some (Unknown | Not_implemented _) -> true
+      | Some (Known _), Some (Unknown | Unusable _) -> true
       | _, _ -> false)
 
 and has_reported_parameter { takes; _ } =
@@ -1087,7 +1087,7 @@ let taken_by_file st : Using_names.taken =
   let earlier name declared_at bound =
     match (declared_at, bound name st.module_) with
     | Some span, _ -> Some (Using_names.Declared_at span)
-    | None, Some (Known _ | Not_implemented _) ->
+    | None, Some (Known _ | Unusable _) ->
         Some (Using_names.Declared_in (declared_by st))
     | None, (Some Unknown | None) -> None
   in
@@ -1139,7 +1139,7 @@ type refined = {
 let note_refined base name span st =
   match find name base with
   | Some (Known { symbol; _ }) -> note (Refines { span; symbol }) st
-  | Some (Unknown | Not_implemented _) | None -> st
+  | Some (Unknown | Unusable _) | None -> st
 
 (* Takes one `N = T` of `S<N = T>`, where [base] is `S`. `N` must be an abstract
    type of `S` that has not been given yet, and is complete from here on. `T` is
@@ -1161,7 +1161,7 @@ let define_type base binding ({ result; given }, st) =
               given = Names.add name span given;
             },
             st )
-      | None, Some (Unknown | Not_implemented _) -> ({ result; given }, st)
+      | None, Some (Unknown | Unusable _) -> ({ result; given }, st)
       | None, (Some (Known { kind = Function | Variable | Constant; _ }) | None)
         ->
           rejected (no_type_to_define name span))
@@ -1185,7 +1185,7 @@ let refined node st =
              (fun refined binding -> define_type base binding refined)
       in
       (Known result, write_down node (Refined { base; result }) st)
-  | ((Unknown | Not_implemented _) as entry), st -> (entry, st)
+  | ((Unknown | Unusable _) as entry), st -> (entry, st)
 
 let compare_again comparison st =
   { st with comparisons = comparison :: st.comparisons }
@@ -1317,7 +1317,7 @@ let bound_to_path decl path (entry, st) =
       | In_file _ | Module _ | Parameter _ | Application _ ->
           failwith "a parameter that is named outside its functor")
   | Known (Plain module_), _, _ -> alias_in_scope module_ st
-  | (Known (Functor _) | Unknown | Not_implemented _), _, _ -> (entry, st)
+  | (Known (Functor _) | Unknown | Unusable _), _, _ -> (entry, st)
 
 (* A module that is only declared, by its module type. *)
 let declare_module decl ~name ~span base st =
@@ -1357,12 +1357,12 @@ let with_unknown_names ~found { declared_as; aliases } =
           |> Option.and_then (fun id -> Instance_id.Map.find_opt id found_for)
           |> Option.fold ~none:declared ~some:(fun found ->
               Unknown_names.add_from found declared)
-    | _, (Unknown | Not_implemented _) -> Unknown_names.with_any_name
-    | (Known (Functor _) | Unknown | Not_implemented _), Known _ -> Fun.id
+    | _, (Unknown | Unusable _) -> Unknown_names.with_any_name
+    | (Known (Functor _) | Unknown | Unusable _), Known _ -> Fun.id
   in
   let add = function
     | Known (Plain declared) -> Known (Plain (from_found declared))
-    | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
+    | (Known (Functor _) | Unknown | Unusable _) as entry -> entry
   in
   { declared_as = add declared_as; aliases = Names.map add aliases }
 
@@ -1798,7 +1798,7 @@ let define_functor { name; span; awaited } ~declared decl entry st =
       with
       | true, st -> bind st
       | false, st -> leave_undefined st)
-  | (Unknown | Not_implemented _), _, _ -> leave_undefined st
+  | (Unknown | Unusable _), _, _ -> leave_undefined st
 
 let write_down_definition
     { module_type; implementation; at; asked_by; defines; _ } st =
@@ -2089,7 +2089,7 @@ let completeness_of_module entry decl =
   | Known (Plain _), Some Module_declared
   | Known (Functor _), Some (Functor_declared _) ->
       Needs_definition
-  | (Known (Plain _ | Functor _) | Unknown | Not_implemented _), _ -> Complete
+  | (Known (Plain _ | Functor _) | Unknown | Unusable _), _ -> Complete
 
 let awaited_definition decl st =
   declared_name (Module_decl.name decl)
@@ -2126,7 +2126,7 @@ let define_awaited_module ({ name; span; _ } as definition) decl entry st =
   | Known (Functor _), _ ->
       st |> report (functor_not_applied name span) |> define ~at:None Unknown
   | Known (Plain _), _ -> failwith "a module that is bound to nothing"
-  | (Unknown | Not_implemented _), _ -> define ~at:None Unknown st
+  | (Unknown | Unusable _), _ -> define ~at:None Unknown st
 
 let add_or_define_module decl entry ~naming st =
   match awaited_definition decl st with
@@ -2141,7 +2141,7 @@ let add_or_define_module decl entry ~naming st =
       match awaited.declared_as with
       | Known (Functor declared) ->
           define_functor definition ~declared decl entry st
-      | Known (Plain _) | Unknown | Not_implemented _ ->
+      | Known (Plain _) | Unknown | Unusable _ ->
           define_awaited_module definition decl entry st
           |> note_module_name ~naming name span)
   | None ->
@@ -2280,8 +2280,7 @@ let definitions_owed st =
         let diagnostic =
           match declared_as with
           | Known (Functor _) -> functor_not_defined name
-          | Known (Plain _) | Unknown | Not_implemented _ ->
-              module_not_defined name
+          | Known (Plain _) | Unknown | Unusable _ -> module_not_defined name
         in
         report diagnostic st |> leave_undefined name awaited ~found:None)
       st.awaited_modules st
@@ -2293,7 +2292,7 @@ let definitions_owed st =
           match Names.find_opt name st.declared with
           | None -> report (interface_not_satisfied name kind) st
           | Some { span; _ } -> report (never_defined name span) st)
-      | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
+      | Known { completeness = Complete; _ } | Unknown | Unusable _ -> st)
     st.module_.entities st
 
 (* The modules and functors that [declared_in] only declares, each with its
@@ -2312,7 +2311,7 @@ let awaited_modules declared_in =
                 | Instance { instance; _ } ->
                     Instance_id.Map.add instance name names
                 | Of_file | Written_in _ | Module_body _ -> names)
-        | Known (Functor _) | Unknown | Not_implemented _ -> names)
+        | Known (Functor _) | Unknown | Unusable _ -> names)
       declared Instance_id.Map.empty
   in
   let names_of_functors =
@@ -2327,7 +2326,7 @@ let awaited_modules declared_in =
         match entry with
         | Known (Functor { functor_; _ }) -> Functor_map.add functor_ name names
         | Known (Plain module_) -> add_functors_in name module_ names
-        | Unknown | Not_implemented _ -> names)
+        | Unknown | Unusable _ -> names)
       declared Functor_map.empty
   in
   let alias_of = function
@@ -2335,7 +2334,7 @@ let awaited_modules declared_in =
         Instance_id.Map.find_opt instance names_of_instances
     | Known (Functor { functor_; _ }) ->
         Functor_map.find_opt functor_ names_of_functors
-    | Known (Plain _) | Unknown | Not_implemented _ -> None
+    | Known (Plain _) | Unknown | Unusable _ -> None
   in
   let add_alias alias entry awaited =
     match alias_of entry with
@@ -2372,7 +2371,7 @@ let with_modules_of declared_in st =
       (fun _ { declared_as; _ } definitions ->
         match declared_as with
         | Known (Plain declared) -> Name_matching.await declared definitions
-        | Known (Functor _) | Unknown | Not_implemented _ -> definitions)
+        | Known (Functor _) | Unknown | Unusable _ -> definitions)
       awaited_modules st.definitions
   in
   let modules =
@@ -2404,7 +2403,7 @@ let inherit_from inherited st =
     | Known { kind = Type; completeness; _ } ->
         completeness = Complete
         && not (String.Set.mem name inherited.given_types)
-    | Known { kind = Constant; _ } | Unknown | Not_implemented _ -> true
+    | Known { kind = Constant; _ } | Unknown | Unusable _ -> true
     | Known { kind = Function | Variable; _ } -> false
   in
   let with_inherited braces =
@@ -2448,7 +2447,7 @@ let without_undefined ?inherited body =
     Names.map
       (function
         | Known { kind = Type; completeness = Needs_definition; _ } -> Unknown
-        | (Known _ | Unknown | Not_implemented _) as entry -> entry)
+        | (Known _ | Unknown | Unusable _) as entry -> entry)
       body.entities
   in
   match inherited with
@@ -2620,8 +2619,7 @@ and module_with_body include_ decl ~ascription body st =
                 {
                   awaited =
                     {
-                      declared_as =
-                        Known (Functor _) | Unknown | Not_implemented _;
+                      declared_as = Known (Functor _) | Unknown | Unusable _;
                       _;
                     };
                   _;

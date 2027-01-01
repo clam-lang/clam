@@ -277,13 +277,13 @@ let entities m =
   Names.bindings m.entities
   |> List.filter_map (function
     | _, Known entity -> Some entity
-    | _, (Unknown | Not_implemented _) -> None)
+    | _, (Unknown | Unusable _) -> None)
 
 let known_module_types (m : t) =
   Names.bindings m.module_types
   |> List.filter_map (function
     | name, Known module_type -> Some (name, module_type)
-    | _, (Unknown | Not_implemented _) -> None)
+    | _, (Unknown | Unusable _) -> None)
 
 (* The modules inside come in the order in which they are written. *)
 let rec nested_pairs path declared other =
@@ -510,7 +510,7 @@ let rec applications_around : around option -> application_around list =
 let symbol_in m symbol =
   match find (Symbol.name symbol) m with
   | Some (Known (entity : entity)) -> Some entity.symbol
-  | Some (Unknown | Not_implemented _) | None -> None
+  | Some (Unknown | Unusable _) | None -> None
 
 let counterpart pairs symbol =
   pairs
@@ -577,16 +577,15 @@ let same_entity a b =
       match (a.sameness, b.sameness) with
       | Same_c_type a, Same_c_type b -> Ty.slots_agree a b
       | Same_symbol, _ | _, Same_symbol -> false)
-  | Known { symbol; _ }, Not_implemented _
-  | Not_implemented _, Known { symbol; _ } ->
+  | Known { symbol; _ }, Unusable _ | Unusable _, Known { symbol; _ } ->
       Module_id.equal (Symbol.module_id symbol) Module_id.c
-  | Not_implemented _, Not_implemented _ | Unknown, _ | _, Unknown -> true
+  | Unusable _, Unusable _ | Unknown, _ | _, Unknown -> true
 
 let is_of_another_file module_id : entity entry -> bool = function
   | Known { symbol; _ } ->
       Symbol.included_by symbol
       |> Option.exists (fun file -> not (Module_id.equal file module_id))
-  | Unknown | Not_implemented _ -> false
+  | Unknown | Unusable _ -> false
 
 let entity_of_another_file module_id a b =
   if is_of_another_file module_id b then b else a
@@ -598,7 +597,7 @@ let module_of_another_file module_id a b =
            (fun _ entity -> is_of_another_file module_id entity)
            entities ->
       b
-  | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> a
+  | Known (Plain _ | Functor _) | Unknown | Unusable _ -> a
 
 (* `a::inner` and `b::inner` are two, also if `a` and `b` are made by `outer` with
    the same argument: each uses the variables of its own module. *)
@@ -630,7 +629,7 @@ let same_module a b =
   | Known (Functor a), Known (Functor b) -> same_functor a b
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
       false
-  | (Known _ | Unknown | Not_implemented _), _ -> true
+  | (Known _ | Unknown | Unusable _), _ -> true
 
 (* Each is made where it is declared, and shared by all who name it. *)
 let equal_module_types a b = aliased a == aliased b
@@ -711,4 +710,4 @@ end
 let same_module_type a b =
   match (a, b) with
   | Known a, Known b -> equal_module_types a b
-  | (Known _ | Unknown | Not_implemented _), _ -> true
+  | (Known _ | Unknown | Unusable _), _ -> true

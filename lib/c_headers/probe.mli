@@ -20,7 +20,14 @@ val value_probe : int -> string -> string
 (** [value_probe i name] asks for the type and the value of [name], and whether
     it is an expression at all:
 
-    {v void clam_value_0(void) { __auto_type clam_value = (LIMIT); } v} *)
+    {v
+    __attribute__((unavailable)) void clam_value_0(void)
+    { __auto_type clam_value = (LIMIT); }
+    v}
+
+    It is on one line. In a function that is `unavailable` itself, a use of such
+    a name is no error. So the probe of `#define LIMIT old_limit` is valid, and
+    what is in it says which name the header forbids. *)
 
 (** {1 What a macro expands to} *)
 

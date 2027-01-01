@@ -27,9 +27,8 @@ let add_named ~same ~either ~taken name ({ entry; span; source } as named) names
       let entry = either earlier.entry entry in
       Ok (Names.add name { earlier with entry; source } names)
   | Some earlier, _, _ -> twice earlier.span
-  | None, Some (Declared_at earlier), (Known _ | Not_implemented _) ->
-      twice earlier
-  | None, Some (Declared_in declared_by), (Known _ | Not_implemented _) ->
+  | None, Some (Declared_at earlier), (Known _ | Unusable _) -> twice earlier
+  | None, Some (Declared_in declared_by), (Known _ | Unusable _) ->
       Error (already_defined ~declared_by name span)
   | None, Some _, Unknown -> Ok names
   | None, None, _ -> Ok (Names.add name named names)

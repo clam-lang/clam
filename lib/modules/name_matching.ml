@@ -166,7 +166,7 @@ let match_entity ~asked_by span ~path implementation unmatched name entry =
   let found = find name implementation in
   let name = written_path path name in
   match (entry, found) with
-  | (Unknown | Not_implemented _), _ | _, Some Unknown -> unmatched
+  | (Unknown | Unusable _), _ | _, Some Unknown -> unmatched
   | Known (wanted : entity), Some (Known found) when wanted.kind = found.kind ->
       unmatched
   | Known wanted, Some (Known found) ->
@@ -175,8 +175,8 @@ let match_entity ~asked_by span ~path implementation unmatched name entry =
           ~found:found.kind
       in
       { unmatched with differing = diagnostic :: unmatched.differing }
-  | Known _, Some (Not_implemented what) ->
-      let diagnostic = Diagnostic.not_implemented span what in
+  | Known _, Some (Unusable reason) ->
+      let diagnostic = unusable reason span in
       { unmatched with differing = diagnostic :: unmatched.differing }
   | Known _, None -> { unmatched with missing = name :: unmatched.missing }
 
@@ -199,14 +199,14 @@ let same_binding
         Instance_id.Set.mem instance awaited.instances
     | Known (Functor { functor_; _ }) ->
         Functor_set.mem functor_ awaited.functors
-    | Known (Plain _) | Unknown | Not_implemented _ -> false
+    | Known (Plain _) | Unknown | Unusable _ -> false
   in
   let real = function
     | Known (Plain module_) ->
         Known (Plain (follow definitions (aliased module_)))
     | Known (Functor functor_) ->
         Known (Functor (follow_functor definitions functor_))
-    | (Unknown | Not_implemented _) as entry -> entry
+    | (Unknown | Unusable _) as entry -> entry
   in
   let same_module a b =
     let a = real a and b = real b in
@@ -241,7 +241,7 @@ let same_binding
       | None ->
           Option.is_some (functor_matched_with functor_ of_module_type)
           || same_module wanted found)
-  | Unknown | Not_implemented _ -> same_module wanted found
+  | Unknown | Unusable _ -> same_module wanted found
 
 (* Whether [wanted] is an alias by the name of another module in the module type,
    and [found] is of a parameter, where such an alias is a module of its own. *)
@@ -262,7 +262,7 @@ let is_own_in_parameter wanted found =
              _;
            }) ) ->
       is_in_module_type module_ || Option.exists is_in_module_type start
-  | (Known _ | Unknown | Not_implemented _), _ -> false
+  | (Known _ | Unknown | Unusable _), _ -> false
 
 let match_binding ~asked_by compared span ~path implementation unmatched name
     wanted =
@@ -278,7 +278,7 @@ let match_binding ~asked_by compared span ~path implementation unmatched name
         else
           match wanted with
           | Known (Functor _) -> functor_not_the_same ~asked_by name span
-          | Known (Plain _) | Unknown | Not_implemented _ ->
+          | Known (Plain _) | Unknown | Unusable _ ->
               module_not_the_same ~asked_by name span
       in
       { unmatched with differing = diagnostic :: unmatched.differing }
@@ -306,7 +306,7 @@ let entity_difference strictness path name (wanted : entity entry) found =
   | Known { kind = Type; completeness = wanted; _ }, Known { completeness; _ }
     when strictness = Exactly && wanted <> completeness ->
       Some (Abstract_in_one name)
-  | (Known _ | Unknown | Not_implemented _), _ -> None
+  | (Known _ | Unknown | Unusable _), _ -> None
 
 (* The first of the names in both that [difference] finds something for. *)
 let first_difference difference wanted found =
@@ -458,7 +458,7 @@ and pair_difference strictness compared
     | Known a, Known b ->
         module_type_difference Exactly compared a b
         |> Option.map (inside_module_type (written_path path name))
-    | (Known _ | Unknown | Not_implemented _), _ -> None
+    | (Known _ | Unknown | Unusable _), _ -> None
   in
   [
     (fun () -> name_difference strictness path wanted.entities found.entities);
@@ -492,7 +492,7 @@ let match_module_type ~asked_by compared span ~path implementation unmatched
             module_type_not_the_same ~asked_by name difference span
           in
           { unmatched with differing = diagnostic :: unmatched.differing })
-  | (Known _ | Unknown | Not_implemented _), Some _ -> unmatched
+  | (Known _ | Unknown | Unusable _), Some _ -> unmatched
 
 (* What the module type declares has to be a functor in the module too if it is
    one, and a module if it is that. What is in a module is compared by itself, as
@@ -512,7 +512,7 @@ let rec match_declared ~asked_by compared span ~path implementation unmatched
   | Known (Functor declared), Some (Known (Functor other)) ->
       match_functor ~asked_by compared span unmatched
         { path = path @ [ name ]; declared; other }
-  | (Known _ | Unknown | Not_implemented _), Some _ -> unmatched
+  | (Known _ | Unknown | Unusable _), Some _ -> unmatched
 
 (* What the functor asks of its parameters has to be declared, and it can ask for
    less. What it makes can have more than is declared. *)

@@ -1165,6 +1165,12 @@ Declarations in a header are imported after macro expansion. A macro definition 
 - If it is an object-like macro whose replacement is another expression, its name stands for that expression, evaluated at each use. It can be assigned to if the expression is an lvalue: `stdout`, `errno`.
 - A function-like macro, and a macro whose replacement is not an expression, is not imported.
 
+### Names that a header forbids
+
+- A use of a name that a header declares with `__attribute__((unavailable))`, or of a function with `__attribute__((error("...")))`, is an error, whether the function is called or not.
+- A struct with an `unavailable` member has no known size in Clam.
+- A call of a function with `__attribute__((warning("...")))` is a warning.
+
 ### `[[export]]`
 
 `[[export("name")]]` on a function definition gives the function the C symbol `name` and C's calling convention, so that C code can call it.

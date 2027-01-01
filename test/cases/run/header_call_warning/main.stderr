@@ -1,0 +1,35 @@
+warning: call of a function that its C header warns of
+    ┌─ main.clm:9:30
+  9 │      int call(int n) { return by::careful(by::careful(n)); }
+    │                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: the header says: say "no" { \ twice
+warning: call of a function that its C header warns of
+    ┌─ main.clm:9:42
+  9 │      int call(int n) { return by::careful(by::careful(n)); }
+    │                                           ^^^^^^^^^^^^^^ 
+    = note: the header says: say "no" { \ twice
+warning: call of a function that its C header warns of
+    ┌─ main.clm:15:11
+ 15 │      defer old::modern(1);
+    │            ^^^^^^^^^^^^^^ 
+    = note: the header says: new form
+warning: call of a function that its C header warns of
+    ┌─ main.clm:18:18
+ 18 │      for (int i = old::modern(0); i < 3; i++) {
+    │                   ^^^^^^^^^^^^^^ 
+    = note: the header says: new form
+warning: call of a function that its C header warns of
+    ┌─ main.clm:19:9
+ 19 │          old::careful(i);
+    │          ^^^^^^^^^^^^^^^ 
+    = note: the header says: say "no" { \ twice
+warning: call of a function that its C header warns of
+    ┌─ main.clm:21:12
+ 21 │      return old::early(1) + old::replaced(1) - 2;
+    │             ^^^^^^^^^^^^^ 
+    = note: the header says: ends "))) early
+warning: use of a deprecated name of a C header
+    ┌─ main.clm:21:28
+ 21 │      return old::early(1) + old::replaced(1) - 2;
+    │                             ^^^^^^^^^^^^^^^^ 
+    = note: clang says: 'replaced' is deprecated: was __attribute__((error("x"))) before

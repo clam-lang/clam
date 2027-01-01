@@ -209,13 +209,32 @@ let tokens unit_ cursor =
   F.dispose_tokens unit_ !@start !@count;
   spellings
 
-(* A type with no tag is not shown with the path of its file. *)
-let source cursor =
+let printed cursor ~with_ property =
   let policy = F.printing_policy cursor in
-  F.set_printing_property policy T.anonymous_tag_locations Unsigned.UInt.zero;
+  F.set_printing_property policy property with_;
   let text = taken (F.pretty_printed cursor policy) in
   F.dispose_printing_policy policy;
   text
+
+(* A type with no tag is not shown with the path of its file. *)
+let source cursor =
+  printed cursor ~with_:Unsigned.UInt.zero T.anonymous_tag_locations
+
+let head cursor = printed cursor ~with_:Unsigned.UInt.one T.without_bodies
+
+(* With no text in the attribute, or if it is for some systems only, the text is
+   empty. *)
+let unavailable cursor =
+  if F.availability cursor <> T.not_available then None
+  else
+    let flag () = allocate int 0 in
+    let text () = allocate_n T.cx_string ~count:1 in
+    let deprecated_text = text () and unavailable_text = text () in
+    ignore
+      (F.platform_availability cursor (flag ()) deprecated_text (flag ())
+         unavailable_text null 0);
+    ignore (taken !@deprecated_text);
+    Some (taken !@unavailable_text)
 
 let definition cursor =
   let found = F.definition cursor in
@@ -236,6 +255,11 @@ module Table = struct
 end
 
 let referenced = F.referenced
+
+let named_by cursor =
+  let named = F.referenced cursor in
+  if F.is_null named <> 0 then None else Some named
+
 let is_function_like cursor = is_set (F.is_function_like cursor)
 let is_anonymous cursor = is_set (F.is_anonymous cursor)
 let is_anonymous_member cursor = is_set (F.is_anonymous_member cursor)
