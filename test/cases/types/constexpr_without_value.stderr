@@ -8,9 +8,9 @@ error: a constant needs a value
   3 │  module type Config { constexpr int SIZE; }
     │                                     ^^^^ missing a value
     = help: give it its value here, as in `constexpr int N = 4;`
-error: `extern` constant
-    ┌─ constexpr_without_value.clm:5:1
+error: cannot combine `constexpr` with `extern`
+    ┌─ constexpr_without_value.clm:5:8
   5 │  extern constexpr int EXTERN = 1;
-    │  ^^^^^^ cannot be `extern`
-    = note: a `constexpr` constant has its value where it is declared
-    = help: remove `extern`
+    │  ------ ^^^^^^^^^ not allowed with `extern`
+    │  │
+    │  `extern` here

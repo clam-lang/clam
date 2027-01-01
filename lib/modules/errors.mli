@@ -154,15 +154,28 @@ val constant_without_value : Source.Span.t -> Diagnostic.t
     error: a constant needs a value
     v} *)
 
-val extern_constant : Source.Span.t -> Diagnostic.t
-(** [extern_constant span] is for the `extern` at [span] of a `constexpr`
-    constant, which C23 does not allow either.
+val repeated_specifier : Token.t -> first:Token.t -> Diagnostic.t
+(** [repeated_specifier token ~first] is for the storage class specifier [token]
+    in a declaration that already has it, at [first].
+
+    {v
+    constexpr constexpr int N = 4;
+
+    error: duplicate `constexpr` specifier
+    v} *)
+
+val contradicting_specifier : Token.t -> first:Token.t -> Diagnostic.t
+(** [contradicting_specifier token ~first] is for the storage class specifier
+    [token] in a declaration that has [first] before it, which C23 does not
+    allow together.
 
     {v
     extern constexpr int N = 4;
 
-    error: `extern` constant
-    v} *)
+    error: cannot combine `constexpr` with `extern`
+    v}
+
+    {!Storage_classes} has the pairs that are allowed. *)
 
 (** {1 The interface and its file} *)
 

@@ -1,0 +1,27 @@
+extern constexpr int OF_C = 1;
+static extern int counter;
+register static int fast = 1;
+thread_local constexpr int OF_THREAD = 1;
+static thread_local register int three = 1; // one error
+static extern int get();
+
+module type Config { constexpr extern int SIZE = 1; }
+
+void f() {
+    extern constexpr int N = 1;
+    constexpr thread_local int M = 1;
+    static register int kept = 1;
+    for (register extern int i = 0; i > 1;) {}
+    if (constexpr extern int C = 1) {}
+}
+
+// These pairs are C23's, so each specifier is reported alone.
+void g() {
+    static constexpr int N = 1;
+    constexpr static int M = 1;
+    constexpr register int R = 1;
+    static thread_local int t = 1;
+    static auto inferred = 1;
+}
+
+int main() { return 0; }

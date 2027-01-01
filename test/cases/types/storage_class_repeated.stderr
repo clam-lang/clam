@@ -1,0 +1,119 @@
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:1:11
+  1 │  constexpr constexpr int CONSTANT = 1;
+    │  --------- ^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: duplicate `static` specifier
+    ┌─ storage_class_repeated.clm:2:8
+  2 │  static static int counter = 1;
+    │  ------ ^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: duplicate `extern` specifier
+    ┌─ storage_class_repeated.clm:3:8
+  3 │  extern extern int errors;
+    │  ------ ^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: duplicate `thread_local` specifier
+    ┌─ storage_class_repeated.clm:4:14
+  4 │  thread_local thread_local int of_thread = 1;
+    │  ------------ ^^^^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:5:18
+  5 │  constexpr static constexpr int APART = 1;
+    │  ---------        ^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:7:11
+  7 │  constexpr constexpr int twice(int n) { return n * 2; }
+    │  --------- ^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:9:32
+  9 │  module type Config { constexpr constexpr int SIZE = 1; }
+    │                       --------- ^^^^^^^^^ written again here
+    │                       │
+    │                       first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:12:15
+ 12 │      constexpr constexpr int IN_FUNCTOR = 1;
+    │      --------- ^^^^^^^^^ written again here
+    │      │
+    │      first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:16:15
+ 16 │      constexpr constexpr int N = 1;
+    │      --------- ^^^^^^^^^ written again here
+    │      │
+    │      first written here
+    = help: remove one of them
+error: duplicate `auto` specifier
+    ┌─ storage_class_repeated.clm:17:10
+ 17 │      auto auto inferred = 1;
+    │      ---- ^^^^ written again here
+    │      │
+    │      first written here
+    = help: remove one of them
+error: duplicate `static` specifier
+    ┌─ storage_class_repeated.clm:18:12
+ 18 │      static static int kept = 1;
+    │      ------ ^^^^^^ written again here
+    │      │
+    │      first written here
+    = help: remove one of them
+error: duplicate `register` specifier
+    ┌─ storage_class_repeated.clm:19:14
+ 19 │      register register int fast = 1;
+    │      -------- ^^^^^^^^ written again here
+    │      │
+    │      first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:20:15
+ 20 │      constexpr constexpr constexpr int MORE = 1; // one error
+    │      --------- ^^^^^^^^^ written again here
+    │      │
+    │      first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:21:20
+ 21 │      for (constexpr constexpr int I = 0; I > 1;) {}
+    │           --------- ^^^^^^^^^ written again here
+    │           │
+    │           first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:22:19
+ 22 │      if (constexpr constexpr int C = 1) {}
+    │          --------- ^^^^^^^^^ written again here
+    │          │
+    │          first written here
+    = help: remove one of them
+error: duplicate `auto` specifier
+    ┌─ storage_class_repeated.clm:23:17
+ 23 │      while (auto auto w = 0) {}
+    │             ---- ^^^^ written again here
+    │             │
+    │             first written here
+    = help: remove one of them
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_repeated.clm:24:23
+ 24 │      switch (constexpr constexpr int S = 1) {
+    │              --------- ^^^^^^^^^ written again here
+    │              │
+    │              first written here
+    = help: remove one of them

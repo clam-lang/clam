@@ -1,0 +1,30 @@
+constexpr constexpr int CONSTANT = 1;
+static static int counter = 1;
+extern extern int errors;
+thread_local thread_local int of_thread = 1;
+constexpr static constexpr int APART = 1;
+
+constexpr constexpr int twice(int n) { return n * 2; }
+
+module type Config { constexpr constexpr int SIZE = 1; }
+
+module holds(elem : Config) {
+    constexpr constexpr int IN_FUNCTOR = 1;
+}
+
+void f() {
+    constexpr constexpr int N = 1;
+    auto auto inferred = 1;
+    static static int kept = 1;
+    register register int fast = 1;
+    constexpr constexpr constexpr int MORE = 1; // one error
+    for (constexpr constexpr int I = 0; I > 1;) {}
+    if (constexpr constexpr int C = 1) {}
+    while (auto auto w = 0) {}
+    switch (constexpr constexpr int S = 1) {
+        default: break;
+    }
+    const const int valid = N; // fine: C23 lets a qualifier repeat
+}
+
+int main() { return 0; }

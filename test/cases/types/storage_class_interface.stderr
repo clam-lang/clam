@@ -1,0 +1,26 @@
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_interface.clmi:1:11
+  1 │  constexpr constexpr int N = 1;
+    │  --------- ^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: cannot combine `constexpr` with `extern`
+    ┌─ storage_class_interface.clmi:2:8
+  2 │  extern constexpr int M = 1;
+    │  ------ ^^^^^^^^^ not allowed with `extern`
+    │  │
+    │  `extern` here
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_interface.clmi:3:11
+  3 │  constexpr constexpr int twice(int n) { return n * 2; }
+    │  --------- ^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: cannot combine `static` with `extern`
+    ┌─ storage_class_interface.clmi:4:8
+  4 │  extern static int get();
+    │  ------ ^^^^^^ not allowed with `extern`
+    │  │
+    │  `extern` here

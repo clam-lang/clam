@@ -313,9 +313,19 @@ let expr_opt st scope = Option.iter (expr st scope)
 (* Statements *)
 
 let local_specifier st (token : Token.t) =
-  report st
-    (Diagnostic.not_implemented token.span
-       (Format.asprintf "`%a` in a function is" Token.pp_kind token.kind))
+  match token.kind with
+  | Auto | Constexpr -> ()
+  | kind ->
+      report st
+        (Diagnostic.not_implemented token.span
+           (Format.asprintf "`%a` in a function is" Token.pp_kind kind))
+
+(* Those that cannot be together are one mistake, so nothing more is said about
+   each of them. *)
+let local_specifiers st tokens =
+  match Modules.wrong_local_specifier tokens with
+  | Some error -> report st error
+  | None -> List.iter (local_specifier st) tokens
 
 (* As in C23, a variable is in scope in its own initializer, unless its type is
    inferred from it. *)
@@ -330,12 +340,7 @@ let variable st scope v =
 
 let local_variables st scope decl =
   let scope = type_opt st scope (Var_decl.ty decl) in
-  let is_implemented (token : Token.t) =
-    match token.kind with Auto | Constexpr -> true | _ -> false
-  in
-  Var_decl.storage_specifiers decl
-  |> List.filter (fun token -> not (is_implemented token))
-  |> List.iter (local_specifier st);
+  local_specifiers st (Var_decl.storage_specifiers decl);
   let variable =
     match Var_decl.ty decl with Some _ -> variable | None -> inferred_variable
   in

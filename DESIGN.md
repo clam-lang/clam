@@ -4522,6 +4522,20 @@ outer: for (size_t i = 0; i < n; i++) {
 - Operands and arguments are evaluated from left to right. C leaves the order open, so the same program can behave differently with another compiler.
 - Control must not be able to reach the end of a function that must return a value. The rule looks only at the shape of the body, and at whether a loop's condition is a constant that is true, as in `while (true)` with no `break`. This includes `main`: C returns 0 at its end, but that would be a special case for one name, and leaving out the `return` is an error here rather than another meaning.
 - `int x; int x;` at module level is an error, though C allows it as a tentative definition. So is declaring a name `extern` and also defining it in the same module, whether apart or at once, as in `extern int f() { ... }`.
+- Storage class specifiers combine as in C23 (6.7.2). `auto` goes with all others, `thread_local` with `static` and `extern`, and `constexpr` with `static` and `register`. Nothing else does, and none can be written twice. A qualifier can, as in `const const int n = 1;`, and so can `inline`. Both are C23's rules:
+
+  ```c
+  constexpr constexpr int A = 1; // error: duplicate `constexpr` specifier
+  extern constexpr int B = 1;    // error: cannot combine `constexpr` with `extern`
+
+  int main() {
+      constexpr auto C = 1;      // fine
+      const const int n = C;     // fine
+      return n - C;
+  }
+  ```
+
+  A `constexpr` function is C++'s and not C23's, and there `constexpr` is not a storage class. So `extern constexpr int f();` is not this error, but one that says that it is not implemented.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.
 - `while` takes a declaration the same way: `while (int c = next(); c != end)` and `while (T*? p = next())`. Assignment is a statement, so the value that C assigns inside the condition needs somewhere to go. The declaration is evaluated before each iteration, as the condition is, and the variable is a new one each time. `do ... while (e);` does not take one: its condition comes after the body, where the variable would not be in scope.

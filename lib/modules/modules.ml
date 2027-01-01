@@ -16,6 +16,10 @@ module Body_id = Symbol.Body_id
 
 let abstract_type_in_module = Errors.abstract_type_in_module
 let constant_without_value = Errors.constant_without_value
+
+let wrong_local_specifier tokens =
+  Storage_classes.first_error tokens ~declares:Variable
+
 let defined_as_itself = Errors.defined_as_itself
 
 module Applied_in_own_body = Applied_in_own_body
@@ -322,7 +326,7 @@ type constexpr =
   | Not_implemented_yet of string
   | Rejected of (Source.Span.t -> Diagnostic.t)
 
-let specifiers tokens ~constexpr st =
+let each_specifier tokens ~constexpr st =
   tokens
   |> List.fold ~init:st (fun st (token : Token.t) ->
       match (token.kind, constexpr) with
@@ -334,6 +338,13 @@ let specifiers tokens ~constexpr st =
           not_implemented token.span
             (Format.asprintf "`%a` at module level is" Token.pp_kind kind)
             st)
+
+(* Those that cannot be together are one mistake, so nothing more is said about
+   each of them. *)
+let specifiers tokens ~declares ~constexpr st =
+  match Storage_classes.first_error tokens ~declares with
+  | Some error -> report error st
+  | None -> each_specifier tokens ~constexpr st
 
 (* A function runs at compile time where it is defined, in a `.clm` or in a
    `.clmi`. The module type of a functor's parameter is not decided
@@ -416,6 +427,7 @@ let function_ decl st =
       st
       |> specifiers
            (Fn_decl.storage_specifiers decl)
+           ~declares:Function
            ~constexpr:(function_constexpr decl ~extern st)
       |> misplaced_body decl ~extern
       |> extern_in_functor decl ~extern
@@ -442,25 +454,17 @@ let variable variable ~extern ~role st =
   |> misplaced_initializer variable ~extern
   |> declare_token (Variable.name variable) ~kind:Variable ~role
 
-let extern_constant decl st =
-  match
-    List.find_opt
-      (fun (token : Token.t) -> token.kind = Extern)
-      (Var_decl.storage_specifiers decl)
-  with
-  | Some token -> report (extern_constant token.span) st
-  | None -> st
-
 let variables decl st =
   let extern = Var_decl.is_extern decl in
   let st =
     st
-    |> specifiers (Var_decl.storage_specifiers decl) ~constexpr:Makes_a_constant
+    |> specifiers
+         (Var_decl.storage_specifiers decl)
+         ~declares:Variable ~constexpr:Makes_a_constant
     |> enumerators (Var_decl.ty decl)
   in
   if Var_decl.is_constexpr decl then
-    Var_decl.variables decl
-    |> List.fold ~init:(extern_constant decl st) (fun st v -> constant v st)
+    Var_decl.variables decl |> List.fold ~init:st (fun st v -> constant v st)
   else
     let role = variable_role st ~extern in
     Var_decl.variables decl
