@@ -1,0 +1,8 @@
+(library
+ (name test_fixture_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source test_fixture)
+ (preprocess
+  (pps ppx_expect)))
