@@ -443,8 +443,12 @@ and brackets env ~(kind : Cst.kind) ~opening ~inner ~closing =
     | MtBody, ([] | [ _ ]) | MemberList, _ ->
         braced_items env (One_line_if_it_fits Doc.line) ~opening ~inner ~closing
     | MtBody, _ -> braced_items env Always_broken ~opening ~inner ~closing
-    | (EParen | CondHeader), [ Tree ({ kind = EBinary; _ } as tree) ] ->
-        let body = binary env ~continued:Fun.id tree in
+    | ( (EParen | CondHeader),
+        [ (Tree ({ kind = EBinary; _ } as tree) as inside) ] ) ->
+        let body =
+          with_comments_first env (first_token inside) (fun env ->
+              binary env ~continued:Fun.id tree)
+        in
         Doc.group (enclosed env ~line:Doc.softline ~opening ~body ~closing)
     | (EBraced | EnumeratorList), _ ->
         list env ~kind ~line:Doc.line ~opening ~inner ~closing

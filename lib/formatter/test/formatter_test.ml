@@ -371,6 +371,28 @@ let%expect_test "a comment after an else, and in a chain" =
     }
     |}]
 
+let%expect_test "a comment before the first operand in parentheses" =
+  format_twice {|int x = (/* in */ 5 ^ (
+// own
+3));|};
+  [%expect
+    {|
+    int x = (
+        /* in */ 5
+        ^ (
+            // own
+            3
+        )
+    );
+    int x = (
+        /* in */ 5
+        ^ (
+            // own
+            3
+        )
+    );
+    |}]
+
 let%expect_test "a comment of several lines does not break what it follows" =
   format_twice {|void f(int n) { if (n) return; /* a
  b */ }|};
