@@ -5389,21 +5389,18 @@ void g() {
               '#m'
               MacroArgs
                 '('
-                Type
-                  TyName
-                    Path 'a'
-                    TypeArgs
-                      '<'
-                      Type
-                        TyName
-                          Path 'b'
-                      '>'
-                  FnSuffix
+                EBinary
+                  EBinary
+                    EPath
+                      Path 'a'
+                    '<'
+                    EPath
+                      Path 'b'
+                  '>'
+                  EParen
                     '('
-                    Param
-                      Type
-                        TyName
-                          Path 'c'
+                    EPath
+                      Path 'c'
                     ')'
                 ')'
             ';'
@@ -5414,21 +5411,18 @@ void g() {
             ESizeof
               'sizeof'
               '('
-              Type
-                TyName
-                  Path 'a'
-                  TypeArgs
-                    '<'
-                    Type
-                      TyName
-                        Path 'b'
-                    '>'
-                FnSuffix
+              EBinary
+                EBinary
+                  EPath
+                    Path 'a'
+                  '<'
+                  EPath
+                    Path 'b'
+                '>'
+                EParen
                   '('
-                  Param
-                    Type
-                      TyName
-                        Path 'c'
+                  EPath
+                    Path 'c'
                   ')'
               ')'
             ';'

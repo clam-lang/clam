@@ -12,6 +12,7 @@ let%expect_test "200 levels of nesting parse cleanly" =
   List.iter errors
     [
       Format.asprintf "int a = %s;" (nest n ~before:"(" ~after:")" "x");
+      Format.asprintf "int a = %s;" (nest n ~before:"(x * " ~after:")" "x");
       Format.asprintf "int a = %s;" (nest n ~before:"xs[" ~after:"]" "0");
       Format.asprintf "int a = %s;" (nest n ~before:"(xs[" ~after:"])" "0");
       Format.asprintf "int a = %s;" (nest n ~before:"(xs[1.." ~after:"])" "0");

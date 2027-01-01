@@ -1,15 +1,26 @@
 open Machinery
 
-type shape = Type_only | Name_like | Call_like
+type shape = Type_only | Name_like | Call_like | Operator_like
 type scanned = { stop : int; shape : shape }
+
+(* What a part of a type could be as an expression. After `a *` or `a < b >` it is
+   none yet, and a `(b)` makes it one. *)
+type reading = Shape of shape | Awaits_operand
+type part = { stop : int; reading : reading }
+
+(* With nothing after it, `a *` is no expression. *)
+let shape_at_end = function Shape shape -> shape | Awaits_operand -> Type_only
 
 (* The shape of a type made of two parts, as `f(x)` of `f` and `x`. If one part
    can only be a type, so can the whole: `f(int)` is no call. *)
 let join a b =
   match (a, b) with
-  | Type_only, (Type_only | Name_like | Call_like)
-  | (Name_like | Call_like), Type_only ->
+  | Type_only, (Type_only | Name_like | Call_like | Operator_like)
+  | (Name_like | Call_like | Operator_like), Type_only ->
       Type_only
+  | Operator_like, (Name_like | Call_like | Operator_like)
+  | (Name_like | Call_like), Operator_like ->
+      Operator_like
   | Call_like, (Name_like | Call_like) | Name_like, Call_like -> Call_like
   | Name_like, Name_like -> Name_like
 
@@ -17,7 +28,7 @@ let join a b =
    give the position after it, or [None] when what is there cannot be a part of
    a type. *)
 
-let only_a_type stop = { stop; shape = Type_only }
+let only_a_type stop = { stop; reading = Shape Type_only }
 
 let rec attributes_end st position =
   match (kind_at st position, kind_at st (position + 1)) with
@@ -67,7 +78,7 @@ let array_suffix st position =
       closing st position
       |> Option.and_then (fun close ->
           if holds_range st (position + 1) ~close then None
-          else Some { stop = close + 1; shape = Name_like })
+          else Some { stop = close + 1; reading = Shape Name_like })
 
 (* A run of arithmetic type keywords, as `unsigned long`. *)
 let rec basic st position =
@@ -85,12 +96,12 @@ let rec type_at st ~depth position =
     let start = qualifiers_end st position in
     match specifier st ~depth start with
     | None -> None
-    | Some { stop; shape } ->
+    | Some { stop; reading } ->
         let after = qualifiers_end st stop in
-        let shape =
-          if start > position || after > stop then Type_only else shape
+        let reading =
+          if start > position || after > stop then Shape Type_only else reading
         in
-        suffixes st ~depth { stop = after; shape }
+        suffixes st ~depth { stop = after; reading }
 
 and specifier st ~depth position =
   match kind_at st position with
@@ -107,8 +118,8 @@ and specifier st ~depth position =
 and name st ~depth position =
   let stop = path_end st (position + 1) in
   match kind_at st stop with
-  | Token.Lt -> type_args st ~depth (stop + 1) |> Option.map only_a_type
-  | _ -> Some { stop; shape = Name_like }
+  | Token.Lt -> type_args st ~depth (stop + 1) Name_like
+  | _ -> Some { stop; reading = Shape Name_like }
 
 and enum st ~depth position =
   match kind_at st position with
@@ -128,28 +139,34 @@ and tagged st ~depth position ~base =
     match (base, kind_at st tag) with
     | true, Token.Colon ->
         type_at st ~depth:(depth + 1) (tag + 1)
-        |> Option.map (fun { stop; shape = _ } -> stop)
+        |> Option.map (fun { stop; reading = _ } -> stop)
     | (true | false), _ -> Some tag
   in
   based
   |> Option.and_then (optional_group st ~opening:Token.LBrace)
   |> Option.map only_a_type
 
-(* After a `<` or a comma. *)
-and type_args st ~depth position =
+(* After a `<` or a comma. [shape] is that of what comes before. `a < b > (c)` can
+   be two comparisons. *)
+and type_args st ~depth position shape =
   let arg =
     match kind_at st position with
-    | Token.Auto -> Some (position + 1)
-    | _ ->
-        type_at st ~depth:(depth + 1) position
-        |> Option.map (fun { stop; shape = _ } -> stop)
+    | Token.Auto -> Some (only_a_type (position + 1))
+    | _ -> type_at st ~depth:(depth + 1) position
   in
   match arg with
   | None -> None
-  | Some stop -> (
+  | Some { stop; reading } -> (
+      let shape = join shape (shape_at_end reading) in
       match kind_at st stop with
-      | Token.Gt -> Some (stop + 1)
-      | Token.Comma -> type_args st ~depth (stop + 1)
+      | Token.Gt ->
+          let reading =
+            match shape with
+            | Type_only -> Shape Type_only
+            | Name_like | Call_like | Operator_like -> Awaits_operand
+          in
+          Some { stop = stop + 1; reading }
+      | Token.Comma -> type_args st ~depth (stop + 1) shape
       | _ -> None)
 
 (* What follows a type and makes another of it, one suffix at a time. For
@@ -158,75 +175,103 @@ and type_args st ~depth position =
      T           stop 1   Name_like
      T(a)        stop 4   Call_like
      T(a)[2]     stop 7   Call_like
-     T(a)[2]*    stop 8   Type_only
+     T(a)[2]*    stop 8   Awaits_operand
      `x` is no suffix, so this is the type
+
+   A `(b)` after that `*` is a parameter, and also the operand that it waits for:
+
+     a           stop 1   Name_like
+     a *         stop 2   Awaits_operand
+     a * (b)     stop 5   Operator_like
 
    A suffix that starts and goes wrong, as the `(1)` of `f(1)`, makes the whole
    no type, and not a shorter one. *)
-and suffixes st ~depth ({ stop; shape } as scanned) =
+and suffixes st ~depth ({ stop; reading } as part) =
   match (kind_at st stop, kind_at st (stop + 1)) with
-  | (Token.Star | Token.Question), _ ->
-      suffixes st ~depth (only_a_type (stop + 1))
+  | Token.Star, _ ->
+      let reading =
+        match reading with
+        | Shape Type_only -> Shape Type_only
+        | Shape (Name_like | Call_like | Operator_like) | Awaits_operand ->
+            Awaits_operand
+      in
+      suffixes st ~depth { stop = stop + 1; reading }
+  | Token.Question, _ -> suffixes st ~depth (only_a_type (stop + 1))
   (* `T*??` cannot go on as an expression, as `p ?? q` does. *)
-  | Token.QuestionQuestion, _ when shape = Type_only ->
+  | Token.QuestionQuestion, _ when shape_at_end reading = Type_only ->
       suffixes st ~depth (only_a_type (stop + 1))
-  | Token.LBracket, _ -> suffix st ~depth ~shape (array_suffix st stop)
-  | Token.LParen, Token.Star -> Some scanned
-  | Token.LParen, _ ->
+  | Token.LBracket, _ ->
+      array_suffix st stop |> suffix st ~depth (shape_at_end reading)
+  | Token.LParen, Token.Star -> Some part
+  | Token.LParen, next ->
+      let before =
+        match reading with
+        | Shape shape -> shape
+        | Awaits_operand when next = Token.RParen -> Type_only
+        | Awaits_operand -> Operator_like
+      in
       params st ~depth stop
       |> Option.and_then (application_member st ~depth)
-      |> suffix st ~depth ~shape
+      |> suffix st ~depth before
   | _ when at_qualifier st stop ->
       suffixes st ~depth (only_a_type (qualifiers_end st stop))
-  | _ -> Some scanned
+  | _ -> Some part
 
 (* `f(a)::T` after a function suffix is a member of a functor application,
    which only a type could be. The parser reports it. *)
-and application_member st ~depth ({ stop; shape = _ } as params) =
+and application_member st ~depth ({ stop; reading = _ } as params) =
   match (kind_at st stop, kind_at st (stop + 1)) with
   | Token.ColonColon, Token.Ident _ ->
       name st ~depth (stop + 1)
-      |> Option.map (fun { stop; shape = _ } -> only_a_type stop)
+      |> Option.map (fun { stop; reading = _ } -> only_a_type stop)
   | Token.ColonColon, _ -> Some (only_a_type (stop + 1))
   | _ -> Some params
 
-and suffix st ~depth ~shape = function
+(* [before] is the shape of what the suffix comes after. *)
+and suffix st ~depth before = function
   | None -> None
-  | Some { stop; shape = added } ->
-      suffixes st ~depth { stop; shape = join shape added }
+  | Some { stop; reading } ->
+      let reading = Shape (join before (shape_at_end reading)) in
+      suffixes st ~depth { stop; reading }
 
 (* At a `(`: parameters, up to and with the `)`. *)
 and params st ~depth position =
   match kind_at st (position + 1) with
-  | Token.RParen -> Some { stop = position + 2; shape = Call_like }
+  | Token.RParen -> Some { stop = position + 2; reading = Shape Call_like }
   | _ -> params_from st ~depth (position + 1) Call_like
 
 (* At a parameter. `...` comes last, after a parameter. *)
 and params_from st ~depth position shape =
   match param st ~depth position with
   | None -> None
-  | Some { stop; shape = added } -> (
-      let shape = join shape added in
+  | Some { stop; reading } -> (
+      let shape = join shape (shape_at_end reading) in
       match (kind_at st stop, kind_at st (stop + 1), kind_at st (stop + 2)) with
-      | Token.RParen, _, _ -> Some { stop = stop + 1; shape }
+      | Token.RParen, _, _ -> Some { stop = stop + 1; reading = Shape shape }
       | Token.Comma, Token.Ellipsis, Token.RParen ->
           Some (only_a_type (stop + 3))
       | Token.Comma, _, _ -> params_from st ~depth (stop + 1) shape
       | _ -> None)
 
 (* A parameter that is a bare type keeps the type's shape, as it could be an
-   argument of a call. *)
+   argument of a call. So could `b * c`, which as a parameter has the name `c`. *)
 and param st ~depth position =
   match attributes_end st position with
   | None -> None
   | Some start ->
       type_at st ~depth:(depth + 1) start
-      |> Option.map (fun { stop; shape } ->
-          match kind_at st stop with
-          | Token.Ident _ -> only_a_type (stop + 1)
-          | _ -> if start > position then only_a_type stop else { stop; shape })
+      |> Option.map (fun ({ stop; reading } as part) ->
+          let has_attributes = start > position in
+          match (kind_at st stop, reading) with
+          | Token.Ident _, Awaits_operand when not has_attributes ->
+              { stop = stop + 1; reading = Shape Operator_like }
+          | Token.Ident _, _ -> only_a_type (stop + 1)
+          | _ -> if has_attributes then only_a_type stop else part)
 
-let type_ st position = type_at st ~depth:0 position
+let type_ st position : scanned option =
+  type_at st ~depth:0 position
+  |> Option.map (fun { stop; reading } : scanned ->
+      { stop; shape = shape_at_end reading })
 
 let type_before st position ~stop =
   match type_ st position with
@@ -238,7 +283,7 @@ let defines_function st position =
   match kind_at st position with
   | Token.LParen ->
       params st ~depth:0 position
-      |> Option.fold ~none:false ~some:(fun { stop; shape = _ } ->
+      |> Option.fold ~none:false ~some:(fun { stop; reading = _ } ->
           kind_at st stop = Token.LBrace)
   | _ -> false
 
@@ -255,8 +300,9 @@ let begins_declaration st position =
       | Token.Ident _, Token.LBracket -> is_ident (kind_at st (stop - 1))
       | Token.Ident _, Token.LParen -> defines_function st (stop + 1)
       | Token.Ident _, Token.Lt ->
-          type_args st ~depth:0 (stop + 2)
-          |> Option.fold ~none:false ~some:(defines_function st)
+          type_args st ~depth:0 (stop + 2) Name_like
+          |> Option.fold ~none:false ~some:(fun { stop; reading = _ } ->
+              defines_function st stop)
       | _ -> false)
 
 (* Storage classes, `alignas` and qualifiers can come in any order around it. *)

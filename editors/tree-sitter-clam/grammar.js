@@ -25,7 +25,7 @@ const PREC = {
 
 // Dynamic precedence picks between readings that both parse (SPEC.md section 3
 // and docs/internals/parser.md, "Type or expression").
-const DYN = { declaration: 1, type_operand: 1, type_or_expr: 2, cast: -5 };
+const DYN = { declaration: 100, type_or_expr: 2, function_type: -1, cast: -5 };
 
 const commaSep1 = (rule) => seq(rule, repeat(seq(',', rule)));
 const commaSep = (rule) => optional(commaSep1(rule));
@@ -204,7 +204,8 @@ module.exports = grammar({
     pointer_suffix: (_) => '*',
     optional_suffix: (_) => '?',
     array_suffix: ($) => seq('[', optional(choice(field('length', $._expression), '*')), ']'),
-    fn_suffix: ($) => $._params,
+    // `sizeof(a * (b))` and `sizeof(a < b > (c))` are expressions, and not function types.
+    fn_suffix: ($) => prec.dynamic(DYN.function_type, $._params),
 
     _params: ($) =>
       seq('(', optional(choice($.variadic, seq(commaSep1($.param), optional(seq(',', $.variadic))))), ')'),
@@ -219,7 +220,7 @@ module.exports = grammar({
     neutral_args: ($) => seq('(', commaSep($.type_or_expr), ')'),
 
     _type_operand: ($) => choice($.type, $.type_or_expr),
-    _operand: ($) => choice(prec.dynamic(DYN.type_operand, $.type), $.type_or_expr, $._expression),
+    _operand: ($) => choice($.type, $.type_or_expr, $._expression),
 
     // 3. Declarations
 

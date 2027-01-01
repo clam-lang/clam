@@ -225,6 +225,22 @@ The grammar is context free: the parser never needs to know whether a name is a 
 - One declaration can declare several variables, and all of them have the written type: `int* a, b;` is two `int*`, unlike C.
 - A declared name is never in parentheses. `T (x);` is always a call.
 - A cast is C's, `(T)x`. The parser does not know whether `T` is a type, so it goes by what is around the name, as C# does. `(int)x` and `(T*)x` can only be casts, and so can a name in parentheses with only an operand after it, as in `(T)x` and `(T)1`. `(T)(x)` has the tree of a call, and is a cast if `T` turns out to be a type. `(T)-x`, `(T)+x`, `(T)*x` and `(T)&x` are always binary operators. If `T` is a type that is an error, and the cast is written `(T)(-x)`. So is `(T)(x).y`, where C casts `(x).y`. Accepting these as C does would mean applying precedence after names are resolved, which is not worth it for a pair of parentheses. An earlier draft had a macro, `#cast(T, x)`, instead.
+- A product in parentheses is a product. `a * (b)` could also be a type, that of a function that takes a `b` and returns an `a*`, but C means the product wherever `a` is a variable:
+
+  ```c
+  int cube(int x) {
+      return (x * (x * x));   // a product, and not the type `x*(x* x)`
+  }
+
+  type Find = int*(int);      // a function type: nothing but a type can be here
+
+  int main() {
+      Find*? find = nullptr;
+      return cube(2) - 8;     // 0
+  }
+  ```
+
+  Nothing can be cast to a function type, and it has no size, so the type would only ever be an error there. The same goes for `f(a * b)` and `a < b > (c)`. With something in it that only a type has, as in `a*(int)`, it is a type. The alternative was to keep both readings for name resolution, as for `f(x)`. It would only matter for `typeof(a * (b))` with two types, which can be written with a name as `typeof(Find)`.
 - Type suffixes stay postfix, `T*`, `T*?`, `T[]`. Prefix forms (`*T`, `?*T`, `[]T`) would be easier to parse, but declarations would no longer read as C, and with `type name` order that matters more.
 - The operand of `sizeof` is parsed as type-or-expression and resolved during name resolution.
 - `<` opens a type argument list only where a type is expected, or after `::`. In `Vec<Vec<int>>` the `>>` closes two lists.

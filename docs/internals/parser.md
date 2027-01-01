@@ -199,6 +199,7 @@ An expression statement and an index report it too. After a comma that was repor
 | `(T)-1` | subtraction | it could be one, and so with `+`, `*` and `&` |
 | `(p)!` | postfix `!` | no operand follows the `!` |
 | `(T){ 1 }` | compound literal | a `{` follows |
+| `(a * (b))` | product | as a type it would be a function type, and nothing can be cast to one |
 | `(T*)` alone | error | a type is no expression |
 
 What cannot go on from an operand is a name, a literal, `~`, `sizeof`, `alignof`, `_Generic`, a macro, or `!` before one of these. `Expr.shows_type` looks for it, also past parentheses that could be a cast too.
@@ -690,9 +691,10 @@ Some of them need a few more words:
 
 In `sizeof(x)` the parser cannot know whether `x` is a type or a variable. `Lookahead.type_` says how much of the text could also be an expression, as a `shape`. `lookahead.mli` has a table of them:
 
-- `Type_only` has something that no expression has: a qualifier, a keyword, type arguments, `*`, `?`, `[]`, `[*]` or a parameter with a name.
+- `Type_only` has something that no expression has: a qualifier, a keyword, type arguments, `*` with no operand after it, `?`, `[]`, `[*]` or a parameter such as `T x`.
 - `Name_like` is a path, then `[e]` any number of times.
 - `Call_like` is the same with `(a, b)` somewhere.
+- `Operator_like` has an operator that waits for an operand, and gets one in parentheses: `a * (b)`, `a < b > (c)`. An argument can be one too: `f(a * b)`, which as a type has a parameter with the name `b`.
 
 `type_or_expr` reads the operand by its shape:
 
@@ -700,6 +702,7 @@ In `sizeof(x)` the parser cannot know whether `x` is a type or a variable. `Look
 |---|---|---|
 | `Type_only` | a `Type` | `f(int)`, `f(T x)`, `f(T*)` |
 | `Name_like` or `Call_like` | a `TypeOrExpr` | `x`, `f(x)` |
+| `Operator_like` | an expression | `a * (b)`, `f(a * b)` |
 | no type, or not up to the end of the operand | an expression | `f(1)`, `f(a + 1)` |
 
 ### The tree carries both readings
@@ -729,9 +732,15 @@ ESizeof
 
 The AST gives it as `Operand_type_or_expr`. `Type_or_expr.as_type` reads it as the one and `Type_or_expr.as_expr` as the other. Name resolution picks one, as `DESIGN.md` says under "Parsing".
 
-### Where both fit but no node has both, the type wins
+### Where both fit but no node has both, the expression wins
 
-`sizeof(a < b > (c))` could be two comparisons, or the function type `a<b>(c)`. A `TypeOrExpr` has no type arguments, so this is read as the type. It is the same in a macro argument.
+`sizeof(a * (b))` could be the size of a product, or of the function type `a*(b)`. `sizeof(a < b > (c))` could be two comparisons, or the type `a<b>(c)`. A `TypeOrExpr` has no operators, so one of the two has to be chosen without the names.
+
+- It is the expression. All of these would be function types, which have no size and which nothing can be cast to.
+- In C, `a * (b)` is a product where `a` is a variable, and C keeps its meaning.
+- It is the same in parentheses and in a macro argument.
+
+The type used to win. Then `return (x * (x * x));` was a type in parentheses, and an error. `lib/parser/test/parentheses_test.ml` writes random expressions with and without more parentheses than they need, and both have to give one tree.
 
 A scan does not check the length of an array. So `sizeof(xs[0 0])` is a `TypeOrExpr` with the error inside it.
 
@@ -1095,7 +1104,7 @@ Each is a choice that the documents do not make, to confirm with the language ow
 | `int f(void);` | `void` is the type of one parameter with no name | |
 | `a ? b : c = d;`, `a + b = c;` | assignment statements. Whether the left side can be assigned to is for a later phase | |
 | `x = (T)-1;`, and the same with `(T)(x)`, `(T)*p` and `(T)&y` | they keep their meaning as C expressions: a subtraction, a call, a multiplication and a bitwise and | |
-| `#f(a < b > (c));` | where an operand of `sizeof` or a macro argument reads as both and no node has both, the type is kept | |
+| `#f(a < b > (c));`, `sizeof(a * (b))` | where an operand of `sizeof` or a macro argument reads as both and no node has both, the expression is kept: the type would be a function type | `run/parentheses_around_a_product` |
 | `sizeof(f(x))` | both readings are kept. An early list of the forms had `R(P)` as only a type, but `SPEC.md` says that names settle whether an operand is a type or an expression, and `AGENTS.md` that the tree then carries both | |
 | `int() const k;` | a qualifier may follow any suffix | |
 | `Vec<auto> v;` | where `auto` may be a type argument is for a later phase | |

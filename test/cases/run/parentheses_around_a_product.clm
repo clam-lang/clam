@@ -1,0 +1,20 @@
+int cube(int x) { return (x * (x * x)); }
+
+type Find = int*(int);
+
+type Row = struct { int[4] cells; };
+
+int product(Row row, int a, size_t i) {
+    return (a * (row.cells[i])) * 2 + (row.cells[0] * (a));
+}
+
+int main() {
+    Find*? find = nullptr;
+    int a = 3;
+    int nine = (a * (a));
+    Row row = { .cells = { 1, 2, 3, 4 } };
+    if (find != nullptr || nine != 9) {
+        return 1;
+    }
+    return cube(2) - 8 + product(row, a, 1) - 15;
+}
