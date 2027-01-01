@@ -1,0 +1,304 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+
+int main() {
+    c::printf(c"L0_0 %d %d\n", local0_0(), m1::g0(37, 18));
+    c::printf(c"L0_1 %d %d\n", local0_1(), m1::g0(49, -8));
+    c::printf(c"E0 %d %d\n", (int)m1::E0_B, (m1::f0(-35, 2)) + 1);
+    c::printf(c"A1 %d %d\n", (int)m1::A1[..].len, ((m1::f0(34, -30)) % 5 + 5) % 5 + 1);
+    c::printf(c"L1_0 %d %d\n", local1_0(), m1::g1(-42, 27));
+    c::printf(c"L1_1 %d %d\n", local1_1(), m1::g1(-48, -12));
+    c::printf(c"E2 %d %d\n", (int)m1::E2_B, (m1::f1(-3, -44)) + 1);
+    c::printf(c"L2_0 %d %d\n", local2_0(), m1::m2::g2(3, -44));
+    c::printf(c"L2_1 %d %d\n", local2_1(), m1::m2::g2(-34, 27));
+    c::printf(c"T3 %d %d\n", (int)m1::T3, (int)(m1::m2::f2(-32, -7) > 0));
+    c::printf(c"Bm4 %d %d\n", (int)m1::m2::b4.m[..].len, ((m1::m2::f2(5, -8)) % 5 + 5) % 5 + 1);
+    c::printf(c"Bw4 %d %d\n", width_of_b4(), ((m1::m2::f2(5, -8)) % 5 + 5) % 5 + 1);
+    return 0;
+}
+
+module m3 {
+
+}
+
+module m1 {
+    type E0 = enum { E0_A = m1::f0(-35, 2), E0_B };
+    int g1(int a, int b) {
+        int L6 = ((((-8 * 4) % 1009) / (((3 * ((int)(((long)35 * 1000003L + (long)-11) % 997L) % 1009)) % 1009) % 7 + 8)) % 1009);
+        long L7 = (int)L6;
+        const int L8 = ((39 - (((-37 > 3 && ((int)(short)((int)L6 * 77) % 1009) < 9) || -37 == ((int)(short)((int)L6 * 77) % 1009) ? 1 : -2) % 1009)) % 1009);
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 4, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((int)(unsigned char)(a - ((int)(((long)((-36 % (b % 7 + 8)) % 1009) * 1000003L + (long)((b + -25) % 1009)) % 997L) % 1009)) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        int L9 = m1::f0(((int)(unsigned char)(((((((int)L7 ^ (int)L6) % 1009) & 65535) >> ((((int)L6 * 37) % 1009) & 7)) % 1009) - ((int)(unsigned char)(((22 + (int)L8) % 1009) - ((10 % ((int)L8 % 7 + 8)) % 1009)) % 1009)) % 1009) % 50, 27);
+        arr[((((int)((unsigned long)((int)(((unsigned)((int)((unsigned long)6 * 6364136223846793005uL >> 56) % 1009) * 2654435761u) >> 22) % 1009) * 6364136223846793005uL >> 56) % 1009)) % 5 + 5) % 5] = ((((int)((unsigned long)((v0 & 31) % 1009) * 6364136223846793005uL >> 56) % 1009) / (((int)(signed char)(v0 * 3) % 1009) % 7 + 8)) % 1009);
+        v0 = (arr[((((int)(((unsigned)-29 * 2654435761u) >> 22) % 1009)) % 5 + 5) % 5] + v0) % 1009;
+        for (int i0 = 0; i0 < 5; i0++) {
+            int L10 = (((int)L8 < ((int)(signed char)(((25 - (int)L9) % 1009) * 3) % 1009) ? (int)L8 : ((int)(signed char)(((25 - (int)L9) % 1009) * 3) % 1009)) % 1009);
+            arr[((((((((int)(short)(-33 * 77) % 1009) - 40) % 1009) & ((((b | -33) % 1009) * v2) % 1009)) % 1009)) % 5 + 5) % 5] = ((((int)(((unsigned)(((v1 & 65535) >> (18 & 7)) % 1009) * 2654435761u) >> 22) % 1009) & ((((-1 - 38) % 1009) - i0) % 1009)) % 1009);
+            v0 = ((((((-32 * -17) % 1009) + v2) % 1009) ^ ((int)((unsigned long)((int)(signed char)(-21 * 3) % 1009) * 6364136223846793005uL >> 56) % 1009)) % 1009);
+            for (int i1 = 0; i1 < 4; i1++) {
+                v0 = (v0 + 1) % 1009;
+                v0 = (v0 + 1) % 1009;
+                v2 = ((((int)((unsigned long)(int)L8 * 6364136223846793005uL >> 56) % 1009) | (((((-26 & 15) << (-9 & 3)) % 1009) + ((i0 < v1 ? i0 : v1) % 1009)) % 1009)) % 1009);
+                v2 = ((((((int)((unsigned long)34 * 6364136223846793005uL >> 56) % 1009) | ((int)(short)(32 * 77) % 1009)) % 1009) + (((((int)(short)(25 * 77) % 1009) > 3 && ((int)(((long)-3 * 1000003L + (long)v2) % 997L) % 1009) < 9) || ((int)(short)(25 * 77) % 1009) == ((int)(((long)-3 * 1000003L + (long)v2) % 997L) % 1009) ? 1 : -2) % 1009)) % 1009);
+                switch (v0 % 3) {
+                case 0:
+                    const int L11 = (((((int)L8 % ((((5 > 3 && 3 < 9) || 5 == 3 ? 1 : -2) % 1009) % 7 + 8)) % 1009) / (((-11 < (((-21 > 3 && -34 < 9) || -21 == -34 ? 1 : -2) % 1009) ? -11 : (((-21 > 3 && -34 < 9) || -21 == -34 ? 1 : -2) % 1009)) % 1009) % 7 + 8)) % 1009);
+                    v2 = (v2 + (int)L11 + (int)L10) % 1009;
+                    break;
+                default:
+                    v2 = (v2 - (int)L10) % 1009;
+                    break;
+                }
+                if (int H = (int)L9 % 2) {
+                    v0 = (v0 + H) % 1009;
+                }
+            }
+            v0 = ((int)((unsigned long)v2 * 6364136223846793005uL >> 56) % 1009);
+            switch (v1 % 3) {
+            case 0:
+                long L12 = m1::f0((((((int)L8 + ((-5 | 16) % 1009)) % 1009) % (((int)(unsigned char)(((int)((unsigned long)-13 * 6364136223846793005uL >> 56) % 1009) - (((int)L7 ^ 26) % 1009)) % 1009) % 7 + 8)) % 1009) % 50, 38);
+                v2 = (v2 + (int)L12 + (int)L6) % 1009;
+                break;
+            default:
+                v2 = (v2 - (int)L6) % 1009;
+                break;
+            }
+        }
+        switch (v1 % 3) {
+        case 0:
+            int L13 = m1::f0((int)L6 % 50, -12);
+            v2 = (v2 + (int)L13 + (int)L9) % 1009;
+            break;
+        default:
+            v2 = (v2 - (int)L9) % 1009;
+            break;
+        }
+        if (int H = (int)L9 % 2) {
+            v0 = (v0 + H) % 1009;
+        }
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    int g0(int a, int b) {
+        auto L0 = ((((((int)(((long)25 * 1000003L + (long)-33) % 997L) % 1009) % (((int)((unsigned long)20 * 6364136223846793005uL >> 56) % 1009) % 7 + 8)) % 1009) & ((((-15 < -15 ? -15 : -15) % 1009) / (27 % 7 + 8)) % 1009)) % 1009);
+        const int L1 = (int)L0;
+        int L2 = (((int)L1 * -2) % 1009);
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 5, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((((-3 & ((b < a ? b : a) % 1009)) % 1009) | ((b - b) % 1009)) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        long L3 = (int)L2;
+        int L4 = (((((int)(unsigned char)(((39 ^ (int)L1) % 1009) - ((int)(unsigned char)(7 - (int)L1) % 1009)) % 1009) > 3 && (int)L0 < 9) || ((int)(unsigned char)(((39 ^ (int)L1) % 1009) - ((int)(unsigned char)(7 - (int)L1) % 1009)) % 1009) == (int)L0 ? 1 : -2) % 1009);
+        p.a = ((((13 & 15) << (((((((int)L0 & 65535) >> ((int)L0 & 7)) % 1009) % (-14 % 7 + 8)) % 1009) & 3)) % 1009) + p.b[1]) % 1009;
+        p.b[((v2) % 3 + 3) % 3] = (int)k + p.a;
+        switch (v1 % 3) {
+        case 0:
+            int L5 = 37;
+            v2 = (v2 + (int)L5 + (int)L3) % 1009;
+            break;
+        default:
+            v2 = (v2 - (int)L3) % 1009;
+            break;
+        }
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    constexpr int f0(int a, int b) {
+        constexpr auto L0 = ((((((int)(((long)25 * 1000003L + (long)-33) % 997L) % 1009) % (((int)((unsigned long)20 * 6364136223846793005uL >> 56) % 1009) % 7 + 8)) % 1009) & ((((-15 < -15 ? -15 : -15) % 1009) / (27 % 7 + 8)) % 1009)) % 1009);
+        constexpr const int L1 = (int)L0;
+        constexpr int L2 = (((int)L1 * -2) % 1009);
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 5, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((((-3 & ((b < a ? b : a) % 1009)) % 1009) | ((b - b) % 1009)) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        constexpr long L3 = (int)L2;
+        constexpr int L4 = (((((int)(unsigned char)(((39 ^ (int)L1) % 1009) - ((int)(unsigned char)(7 - (int)L1) % 1009)) % 1009) > 3 && (int)L0 < 9) || ((int)(unsigned char)(((39 ^ (int)L1) % 1009) - ((int)(unsigned char)(7 - (int)L1) % 1009)) % 1009) == (int)L0 ? 1 : -2) % 1009);
+        p.a = ((((13 & 15) << (((((((int)L0 & 65535) >> ((int)L0 & 7)) % 1009) % (-14 % 7 + 8)) % 1009) & 3)) % 1009) + p.b[1]) % 1009;
+        p.b[((v2) % 3 + 3) % 3] = (int)k + p.a;
+        switch (v1 % 3) {
+        case 0:
+            constexpr int L5 = 37;
+            v2 = (v2 + (int)L5 + (int)L3) % 1009;
+            break;
+        default:
+            v2 = (v2 - (int)L3) % 1009;
+            break;
+        }
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    type E2 = enum { E2_A = m1::f1(-3, -44), E2_B };
+    constexpr int f1(int a, int b) {
+        constexpr int L6 = ((((-8 * 4) % 1009) / (((3 * ((int)(((long)35 * 1000003L + (long)-11) % 997L) % 1009)) % 1009) % 7 + 8)) % 1009);
+        constexpr long L7 = (int)L6;
+        constexpr const int L8 = ((39 - (((-37 > 3 && ((int)(short)((int)L6 * 77) % 1009) < 9) || -37 == ((int)(short)((int)L6 * 77) % 1009) ? 1 : -2) % 1009)) % 1009);
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 4, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((int)(unsigned char)(a - ((int)(((long)((-36 % (b % 7 + 8)) % 1009) * 1000003L + (long)((b + -25) % 1009)) % 997L) % 1009)) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        constexpr int L9 = m1::f0(((int)(unsigned char)(((((((int)L7 ^ (int)L6) % 1009) & 65535) >> ((((int)L6 * 37) % 1009) & 7)) % 1009) - ((int)(unsigned char)(((22 + (int)L8) % 1009) - ((10 % ((int)L8 % 7 + 8)) % 1009)) % 1009)) % 1009) % 50, 27);
+        arr[((((int)((unsigned long)((int)(((unsigned)((int)((unsigned long)6 * 6364136223846793005uL >> 56) % 1009) * 2654435761u) >> 22) % 1009) * 6364136223846793005uL >> 56) % 1009)) % 5 + 5) % 5] = ((((int)((unsigned long)((v0 & 31) % 1009) * 6364136223846793005uL >> 56) % 1009) / (((int)(signed char)(v0 * 3) % 1009) % 7 + 8)) % 1009);
+        v0 = (arr[((((int)(((unsigned)-29 * 2654435761u) >> 22) % 1009)) % 5 + 5) % 5] + v0) % 1009;
+        for (int i0 = 0; i0 < 5; i0++) {
+            constexpr int L10 = (((int)L8 < ((int)(signed char)(((25 - (int)L9) % 1009) * 3) % 1009) ? (int)L8 : ((int)(signed char)(((25 - (int)L9) % 1009) * 3) % 1009)) % 1009);
+            arr[((((((((int)(short)(-33 * 77) % 1009) - 40) % 1009) & ((((b | -33) % 1009) * v2) % 1009)) % 1009)) % 5 + 5) % 5] = ((((int)(((unsigned)(((v1 & 65535) >> (18 & 7)) % 1009) * 2654435761u) >> 22) % 1009) & ((((-1 - 38) % 1009) - i0) % 1009)) % 1009);
+            v0 = ((((((-32 * -17) % 1009) + v2) % 1009) ^ ((int)((unsigned long)((int)(signed char)(-21 * 3) % 1009) * 6364136223846793005uL >> 56) % 1009)) % 1009);
+            for (int i1 = 0; i1 < 4; i1++) {
+                v0 = (v0 + 1) % 1009;
+                v0 = (v0 + 1) % 1009;
+                v2 = ((((int)((unsigned long)(int)L8 * 6364136223846793005uL >> 56) % 1009) | (((((-26 & 15) << (-9 & 3)) % 1009) + ((i0 < v1 ? i0 : v1) % 1009)) % 1009)) % 1009);
+                v2 = ((((((int)((unsigned long)34 * 6364136223846793005uL >> 56) % 1009) | ((int)(short)(32 * 77) % 1009)) % 1009) + (((((int)(short)(25 * 77) % 1009) > 3 && ((int)(((long)-3 * 1000003L + (long)v2) % 997L) % 1009) < 9) || ((int)(short)(25 * 77) % 1009) == ((int)(((long)-3 * 1000003L + (long)v2) % 997L) % 1009) ? 1 : -2) % 1009)) % 1009);
+                switch (v0 % 3) {
+                case 0:
+                    constexpr const int L11 = (((((int)L8 % ((((5 > 3 && 3 < 9) || 5 == 3 ? 1 : -2) % 1009) % 7 + 8)) % 1009) / (((-11 < (((-21 > 3 && -34 < 9) || -21 == -34 ? 1 : -2) % 1009) ? -11 : (((-21 > 3 && -34 < 9) || -21 == -34 ? 1 : -2) % 1009)) % 1009) % 7 + 8)) % 1009);
+                    v2 = (v2 + (int)L11 + (int)L10) % 1009;
+                    break;
+                default:
+                    v2 = (v2 - (int)L10) % 1009;
+                    break;
+                }
+                if (constexpr int H = (int)L9 % 2) {
+                    v0 = (v0 + H) % 1009;
+                }
+            }
+            v0 = ((int)((unsigned long)v2 * 6364136223846793005uL >> 56) % 1009);
+            switch (v1 % 3) {
+            case 0:
+                constexpr long L12 = m1::f0((((((int)L8 + ((-5 | 16) % 1009)) % 1009) % (((int)(unsigned char)(((int)((unsigned long)-13 * 6364136223846793005uL >> 56) % 1009) - (((int)L7 ^ 26) % 1009)) % 1009) % 7 + 8)) % 1009) % 50, 38);
+                v2 = (v2 + (int)L12 + (int)L6) % 1009;
+                break;
+            default:
+                v2 = (v2 - (int)L6) % 1009;
+                break;
+            }
+        }
+        switch (v1 % 3) {
+        case 0:
+            constexpr int L13 = m1::f0((int)L6 % 50, -12);
+            v2 = (v2 + (int)L13 + (int)L9) % 1009;
+            break;
+        default:
+            v2 = (v2 - (int)L9) % 1009;
+            break;
+        }
+        if (constexpr int H = (int)L9 % 2) {
+            v0 = (v0 + H) % 1009;
+        }
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    int[((m1::f0(34, -30)) % 5 + 5) % 5 + 1] A1 = {};
+    constexpr bool T3 = m1::m2::f2(-32, -7) > 0;
+    module m2 {
+         B4 b4 = {};
+        type B4 = struct { unsigned w : ((m1::m2::f2(5, -8)) % 5 + 5) % 5 + 1; int[((m1::m2::f2(5, -8)) % 5 + 5) % 5 + 1] m; };
+        constexpr int f2(int a, int b) {
+            constexpr long L14 = m1::f0(-21 % 50, 14);
+            constexpr int L15 = ((int)(unsigned char)((((int)L14 | ((int)(short)((int)L14 * 77) % 1009)) % 1009) - ((int)(((long)(((37 & 65535) >> ((int)L14 & 7)) % 1009) * 1000003L + (long)((int)(((unsigned)-23 * 2654435761u) >> 22) % 1009)) % 997L) % 1009)) % 1009);
+            type P = struct { int a; int[3] b; };
+            type K = enum { X = 1, Y };
+            P p = { a % 1009, { 1, 2, 3 } };
+            K k = Y;
+            int v0 = a % 1009;
+            int v1 = b % 1009;
+            int v2 = ((((int)(signed char)(((36 & b) % 1009) * 3) % 1009) + b) % 1009);
+            int[(int)L14 % 1 + 5] arr = { 1, 2, 3, 4, 5 };
+            constexpr const int L16 = (int)L15;
+            v2 = (((((int)(((unsigned)((int)((unsigned long)34 * 6364136223846793005uL >> 56) % 1009) * 2654435761u) >> 22) % 1009) & 65535) >> (v0 & 7)) % 1009);
+            v0 = ((((((int)(short)(19 * 77) % 1009) - ((22 % (-10 % 7 + 8)) % 1009)) % 1009) & (((((v2 / (v1 % 7 + 8)) % 1009) > 3 && ((a ^ v1) % 1009) < 9) || ((v2 / (v1 % 7 + 8)) % 1009) == ((a ^ v1) % 1009) ? 1 : -2) % 1009)) % 1009);
+            if (constexpr int H = (int)L14 % 2) {
+                v0 = (v0 + H) % 1009;
+            }
+            return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+        }
+        int g2(int a, int b) {
+            long L14 = m1::f0(-21 % 50, 14);
+            int L15 = ((int)(unsigned char)((((int)L14 | ((int)(short)((int)L14 * 77) % 1009)) % 1009) - ((int)(((long)(((37 & 65535) >> ((int)L14 & 7)) % 1009) * 1000003L + (long)((int)(((unsigned)-23 * 2654435761u) >> 22) % 1009)) % 997L) % 1009)) % 1009);
+            type P = struct { int a; int[3] b; };
+            type K = enum { X = 1, Y };
+            P p = { a % 1009, { 1, 2, 3 } };
+            K k = Y;
+            int v0 = a % 1009;
+            int v1 = b % 1009;
+            int v2 = ((((int)(signed char)(((36 & b) % 1009) * 3) % 1009) + b) % 1009);
+            int[(m1::f0(1, 7) % 1 + 5)] arr = { 1, 2, 3, 4, 5 };
+            const int L16 = (int)L15;
+            v2 = (((((int)(((unsigned)((int)((unsigned long)34 * 6364136223846793005uL >> 56) % 1009) * 2654435761u) >> 22) % 1009) & 65535) >> (v0 & 7)) % 1009);
+            v0 = ((((((int)(short)(19 * 77) % 1009) - ((22 % (-10 % 7 + 8)) % 1009)) % 1009) & (((((v2 / (v1 % 7 + 8)) % 1009) > 3 && ((a ^ v1) % 1009) < 9) || ((v2 / (v1 % 7 + 8)) % 1009) == ((a ^ v1) % 1009) ? 1 : -2) % 1009)) % 1009);
+            if (int H = (int)L14 % 2) {
+                v0 = (v0 + H) % 1009;
+            }
+            return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+        }
+    }
+}
+
+int local0_1() {
+    constexpr int N = m1::f0(49, -8);
+    constexpr int LEN = (N % 5 + 5) % 5 + 1;
+    int[LEN] xs = {};
+    enum { Q = N + 2000 } q = Q;
+    return (int)q - 2000 + (int)xs[..].len - LEN;
+}
+
+int local2_0() {
+    constexpr int N = m1::m2::f2(3, -44);
+    constexpr int LEN = (N % 5 + 5) % 5 + 1;
+    int[LEN] xs = {};
+    enum { Q = N + 2000 } q = Q;
+    return (int)q - 2000 + (int)xs[..].len - LEN;
+}
+
+int local0_0() {
+    constexpr int N = m1::f0(37, 18);
+    constexpr int LEN = (N % 5 + 5) % 5 + 1;
+    int[LEN] xs = {};
+    enum { Q = N + 2000 } q = Q;
+    return (int)q - 2000 + (int)xs[..].len - LEN;
+}
+
+int local1_0() {
+    constexpr int N = m1::f1(-42, 27);
+    constexpr int LEN = (N % 5 + 5) % 5 + 1;
+    int[LEN] xs = {};
+    enum { Q = N + 2000 } q = Q;
+    return (int)q - 2000 + (int)xs[..].len - LEN;
+}
+
+int local2_1() {
+    constexpr int N = m1::m2::f2(-34, 27);
+    constexpr int LEN = (N % 5 + 5) % 5 + 1;
+    int[LEN] xs = {};
+    enum { Q = N + 2000 } q = Q;
+    return (int)q - 2000 + (int)xs[..].len - LEN;
+}
+
+int width_of_b4() {
+    m1::m2::B4 x = {};
+    int n = ((m1::m2::f2(5, -8)) % 5 + 5) % 5 + 1;
+    x.w = (1u << (unsigned)n) - 1u;
+    return x.w == (1u << (unsigned)n) - 1u ? n : -1;
+}
+
+int local1_1() {
+    constexpr int N = m1::f1(-48, -12);
+    constexpr int LEN = (N % 5 + 5) % 5 + 1;
+    int[LEN] xs = {};
+    enum { Q = N + 2000 } q = Q;
+    return (int)q - 2000 + (int)xs[..].len - LEN;
+}
