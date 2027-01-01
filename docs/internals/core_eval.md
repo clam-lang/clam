@@ -99,7 +99,16 @@ int later() {
 | `Writes_const` | `*(int*)(&i) = 8` of a `const int i`: a write through a pointer to what is declared `const`, after a cast |
 | `Not_constant` | `alignof(T)` as a number, the order of pointers to two objects, `==` of a pointer one past the end of an object and one that may start there, or any comparison, also `==`, of a pointer into a string literal or of the address of an empty slice |
 
-Each is reported at the statement where it happened, in the innermost function.
+A failure has the place of the statement that was running in each function, from the one that was called first to the innermost, where it happened (`places`):
+
+```c
+constexpr int divide(int a, int b) { return a / b; }
+constexpr int ratio(int n) { return divide(n, 0); }
+
+int none = ratio(1); // in `ratio`: `divide(n, 0)`, in `divide`: `a / b`
+```
+
+`Check` reports the error at the innermost one.
 
 An evaluation also stops when it takes more steps than it may (`Too_many_steps`), so that a loop that never ends stops the compiler, and when it nests more calls than it may (`Too_deep`), so that a recursion that never ends stops before the stack of the compiler is full. If the stack is full first, with a limit that was raised, that is `Stack_full`. And it stops where it calls a function that the caller cannot give it (`Stopped`), as one with an error.
 

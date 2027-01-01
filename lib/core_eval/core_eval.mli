@@ -186,11 +186,25 @@ type problem =
           `counter::get` after `module viewed : Getter = counter;`, and only
           [Mono] finds that out. *)
 
+type place = { function_ : Symbol.t; at : Source.Span.t }
+(** A statement of the body of [function_], whose span is [at]. *)
+
 (** Why an evaluation stops. ['stop] is what [find] gives for a function that
     cannot be run. *)
 type 'stop failure =
-  | Failed of { problem : problem; at : Source.Span.t }
-      (** at the statement whose span is [at], in the innermost function *)
+  | Failed of { problem : problem; places : place list }
+      (** at a statement of the function that was called, or of one that this
+          calls. [places] has the statement that runs in each function then,
+          that of the function that was called first. In the last one is the
+          [problem], so [places] is never empty:
+
+          {v
+          constexpr int ratio(int n) { return divide(n, 0); }
+          constexpr int divide(int a, int b) { return a / b; }
+
+          ratio(1)    [ in ratio:  divide(n, 0)
+                        in divide: a / b ]
+          v} *)
   | Too_many_steps
   | Too_deep  (** more calls are nested than [depth] lets *)
   | Stack_full of { nested : int }
