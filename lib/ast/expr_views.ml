@@ -80,15 +80,15 @@ module Expr_postfix = struct
 end
 
 module Expr_binary = struct
-  let lhs = nth_expr 0
+  let lhs = first_expr
   let op n = binary_op (operator n)
-  let rhs = nth_expr 1
+  let rhs = second_expr
 end
 
 module Expr_cond = struct
-  let condition = nth_expr 0
-  let then_ = nth_expr 1
-  let else_ = nth_expr 2
+  let condition = first_expr
+  let then_ = second_expr
+  let else_ = third_expr
 end
 
 module Expr_call = struct
@@ -97,8 +97,8 @@ module Expr_call = struct
 end
 
 module Expr_index = struct
-  let base = nth_expr 0
-  let index = nth_expr 1
+  let base = first_expr
+  let index = second_expr
 end
 
 module Expr_member = struct

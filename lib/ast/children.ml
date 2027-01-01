@@ -45,7 +45,15 @@ let child kind n = first_child_view (of_kind kind) n
 let children kind n = child_views (of_kind kind) n
 let within kind list n = child kind n |> Option.fold ~none:[] ~some:list
 let attributes n = children Cst.AttrSpec n
-let nth_expr i n = List.nth_opt (child_views expr n) i
+
+let first_expr n =
+  match child_views expr n with first :: _ -> Some first | [] -> None
+
+let second_expr n =
+  match child_views expr n with _ :: second :: _ -> Some second | _ -> None
+
+let third_expr n =
+  match child_views expr n with _ :: _ :: third :: _ -> Some third | _ -> None
 
 let keyword_class k =
   match Token.classify k with
