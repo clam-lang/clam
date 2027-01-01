@@ -49,6 +49,9 @@ type interface = {
   file : file;  (** the one that they read *)
   types : Interface.t;  (** its own *)
   externs : Externs.seen;
+  fingerprint : Interface_artifact.Fingerprint.t option;
+      (** of its artifact. The `.clm` of the module that is compiled has none,
+          so a file that includes it is not kept. *)
 }
 (** A module as those that include it see it. *)
 
@@ -93,6 +96,8 @@ type state = {
   mutable cycle_of_root : Module_id.t list option;
       (** found below an `#include` of the root, and not yet reported there *)
   headers : C_headers.t;
+  store : Interface_artifact.Store.t option;
+      (** the artifacts of the checks before, and where this one puts its own *)
 }
 
 (* The only one so far. *)
@@ -130,8 +135,8 @@ let reach_of st ~path modules : Known_types.reach =
 let types_for_file st ~path modules =
   Known_types.of_file st.known (reach_of st ~path modules)
 
-let add_interface st id ~(file : file) ~includes ~types ~externs =
-  let interface = { file; types; externs } in
+let add_interface st id ~(file : file) ~includes ~types ~externs ~fingerprint =
+  let interface = { file; types; externs; fingerprint } in
   st.interfaces <- Ids.add id interface st.interfaces;
   Known_types.add_module st.known id types
     (reach_of st ~path:file.path includes);
@@ -149,8 +154,7 @@ let exists st path = Option.is_some (open_text st path) || Fs.exists path
 let read st path =
   match open_text st path with Some text -> text | None -> Fs.read path
 
-let parse_file st path =
-  let text = read st path in
+let parse_text path text =
   let lexed = Lexer.run text in
   let tree, diagnostics = Parser.parse_file lexed.tokens in
   match Ast.file (Cst.Node.root tree) with
@@ -158,12 +162,15 @@ let parse_file st path =
   | Some file ->
       { path; text; file; parse_diagnostics = lexed.diagnostics @ diagnostics }
 
+let parse_file st path = parse_text path (read st path)
+
 (* A file is read twice if its module has two ids, as when its [.clmi] is a
    symbolic link. What the last reading finds counts. *)
-let record_diagnostics st { path; text; parse_diagnostics; _ } diagnostics =
-  let diagnostics =
-    Source.Diagnostic.sort_by_position (parse_diagnostics @ diagnostics)
-  in
+let with_parse_diagnostics { parse_diagnostics; _ } diagnostics =
+  Source.Diagnostic.sort_by_position (parse_diagnostics @ diagnostics)
+
+let record_diagnostics st ({ path; text; _ } as parsed) diagnostics =
+  let diagnostics = with_parse_diagnostics parsed diagnostics in
   st.read <- Sources.record { path; text; diagnostics } st.read
 
 let record_applications st path applications =
@@ -182,6 +189,11 @@ let origin_of path : Symbol.Body_id.origin =
 
 (* [noted] is what the phases noted of the names of the file, beside
    [declared_names]. *)
+let with_declared_names ~declared_names noted =
+  List.fold_left
+    (fun names declared -> Named.declared_outside_functions declared :: names)
+    (Lazy.force noted) declared_names
+
 let file_of ({ path; text; file; _ } : parsed) names ~declared_names noted =
   {
     path;
@@ -189,13 +201,7 @@ let file_of ({ path; text; file; _ } : parsed) names ~declared_names noted =
     tree = file;
     origin = origin_of path;
     names;
-    named =
-      lazy
-        (Named.of_names
-           (List.fold_left
-              (fun names declared ->
-                Named.declared_outside_functions declared :: names)
-              (Lazy.force noted) declared_names));
+    named = lazy (Named.of_names (with_declared_names ~declared_names noted));
   }
 
 (* The module of a file, by the path without the extension. It is from the
@@ -302,15 +308,19 @@ let importer st path : C_headers.importer =
   if Module_id.equal (id_of st path) (id_of st st.compiled) then Compiled_module
   else Other_module
 
-let include_headers st ~from names =
-  match
+let import_headers st ~from names =
+  let imported =
     C_headers.import st.headers (header_configuration st) (importer st from)
       ~directory:(directory_of from) names
-  with
-  | Ok ({ names; _ } as import) ->
-      record_header_import st from import;
-      Modules.Included names
-  | Error errors -> Modules.Headers_failed errors
+  in
+  Result.iter (record_header_import st from) imported;
+  imported
+
+let included_headers :
+    (C_headers.header_module, string list) result -> Modules.t Modules.included
+    = function
+  | Ok { names; _ } -> Included names
+  | Error errors -> Headers_failed errors
 
 (* What those that include a module read, if it is there: its [.clmi], or its
    [.clm] when it has none. *)
@@ -335,15 +345,19 @@ let included_module st ~from (name : Modules.module_name) =
 
 type include_ = { at : Source.Span.t; module_id : Module_id.t }
 
-(* What a file includes, which was read before, but for what was not found, or is
-   a cycle. *)
-let includes_of st ({ path; file; _ } : parsed) =
+(* What a file includes, without what was not found, or is a cycle. [followed]
+   is the modules that the includes of this file gave ([following_includes]). An
+   include that [Modules] does not follow, as one in the body of a functor in a
+   `.clmi`, which is an error, is left out also if another file read that
+   module. *)
+let includes_of st ({ path; file; _ } : parsed) ~followed =
   let found ({ name; at } : Modules.included_module) =
     included_module st ~from:path name
     |> Option.and_then (interface_file st)
     |> Option.map (id_of st)
     |> Option.and_then (fun module_id ->
-        if Ids.mem module_id st.interfaces then Some { at; module_id } else None)
+        if Module_id.Set.mem module_id followed then Some { at; module_id }
+        else None)
   in
   Ast.File.decls file
   |> List.concat_map Modules.included_modules
@@ -367,15 +381,163 @@ let extern_sources st ~(interface : interface option) ~own includes :
     included = List.map externs_of includes;
   }
 
+module Artifact = Interface_artifact
+
+(* What an `#include` found, as the artifact of the file that has it notes it.
+   [None] for what does not only depend on the file and what it reaches, as a
+   cycle depends on where the check started, or for a module that has no
+   artifact. A file with such an include is not kept. *)
+let found_module st : Modules.t Modules.included -> Artifact.found option =
+  function
+  | Included names ->
+      let module_id = Modules.id names in
+      (Ids.find module_id st.interfaces).fingerprint
+      |> Option.map (fun fingerprint : Artifact.found ->
+          Module { module_id; fingerprint })
+  | Not_found -> Some No_module
+  | Cycle _ | Leads_to_root | Headers_failed _ -> None
+
+type followed = {
+  included : Modules.t Modules.included;
+  found : Artifact.found option;
+}
+(** What following an `#include` gave, for the phases and for the artifact. *)
+
+let artifact_options st : Artifact.options =
+  {
+    project_root = st.project_root;
+    include_paths = st.options.include_paths;
+    defines = st.options.defines;
+  }
+
+let same_written (a : Modules.file) (b : Modules.file) =
+  match (a, b) with
+  | Module (Beside a), Module (Beside b)
+  | Module (In_include_paths a), Module (In_include_paths b) ->
+      String.equal a b
+  | Headers a, Headers b -> List.equal String.equal a b
+  | Module (Beside _ | In_include_paths _), _ | Headers _, _ -> false
+
+type followed_includes = {
+  modules : Module_id.Set.t;  (** those of Clam that were found *)
+  noted : Artifact.include_ list option;
+      (** each include with what it found, in order, or [None] if one found
+          something that cannot be kept *)
+}
+(** What all the includes of a file gave. *)
+
+(* [following_includes ~earlier follow read] is what [read] gives when it
+   follows each `#include` with [follow], and what these gave. [earlier] is what
+   a look at the artifact before found for the first includes of the same text.
+   Those are not followed again, as a cycle to the root is reported once
+   only. *)
+let following_includes ~earlier follow read =
+  let earlier = ref earlier in
+  let modules = ref Module_id.Set.empty in
+  let noted = ref (Some []) in
+  let include_ written =
+    let { included; found } =
+      match !earlier with
+      | [] -> follow written
+      | (before, followed) :: rest ->
+          if not (same_written before written) then
+            failwith "a file follows other includes than its artifact notes";
+          earlier := rest;
+          followed
+    in
+    (match (written, included) with
+    | Module _, Modules.Included names ->
+        modules := Module_id.Set.add (Modules.id names) !modules
+    | Module _, (Not_found | Cycle _ | Leads_to_root | Headers_failed _)
+    | Headers _, _ ->
+        ());
+    (noted :=
+       match (!noted, found) with
+       | Some so_far, Some found -> Some ({ Artifact.written; found } :: so_far)
+       | None, _ | _, None -> None);
+    included
+  in
+  let result = read include_ in
+  (result, { modules = !modules; noted = Option.map List.rev !noted })
+
+(* What the store has for a file that is still what its artifact was made
+   from, or the includes that were followed to find that it is not, in order. *)
+type looked_up =
+  | Usable of Artifact.Store.entry
+  | Not_usable of (Modules.file * followed) list
+
+(* The inputs of the artifact of the file at [path], which those that include the
+   module [id] read, or [None] if there is no store, or an include found what
+   cannot be kept. *)
+let artifact_inputs st id path ~text includes : Artifact.inputs option =
+  match (st.store, includes) with
+  | Some _, Some includes ->
+      Some
+        {
+          text = Artifact.text_fingerprint text;
+          options = artifact_options st;
+          module_id = id;
+          origin = origin_of path;
+          includes;
+        }
+  | None, _ | Some _, None -> None
+
+(* Puts the artifact made from [inputs] of the file at [path] in the store, with
+   the [tree] of the file, if [inputs] are not [None]. Only then are the
+   [contents] worked out, as a build has no use for the names in them. *)
+let keep_artifact st path inputs ~tree contents =
+  match (st.store, inputs) with
+  | Some store, Some inputs ->
+      Artifact.Store.add store
+        (Fs.canonicalize_file path)
+        { artifact = Artifact.make inputs (contents ()); tree }
+  | None, _ | Some _, None -> ()
+
+(* Notes a file that was read for an `#include`, with its diagnostics, the
+   functors that it applies, and its tree. *)
+let record_file st (file : file) ~diagnostics ~applications =
+  st.read <-
+    Sources.record { path = file.path; text = file.text; diagnostics } st.read;
+  record_applications st file.path applications;
+  st.trees <- file :: st.trees
+
+(* [use_artifact st id path ~text entry] notes the module of the artifact of
+   [entry], as if the file at [path] had just been read. *)
+let use_artifact st id path ~text ({ artifact; tree } : Artifact.Store.entry) =
+  let {
+    Artifact.names;
+    types;
+    names_outside_functions;
+    applications;
+    included_modules;
+    externs;
+    diagnostics;
+  } =
+    artifact.contents
+  in
+  let file =
+    {
+      path;
+      text;
+      tree;
+      origin = origin_of path;
+      names;
+      named = lazy (Named.of_names names_outside_functions);
+    }
+  in
+  record_file st file ~diagnostics ~applications;
+  add_interface st id ~file ~includes:included_modules ~types ~externs
+    ~fingerprint:(Some artifact.fingerprint)
+
 (* The module that an `#include` in the file [from] stands for. [including] is
    the modules that are being read, the innermost first.
 
    These three functions call each other for as long as there is something to
    include:
 
-     include_ --> include_module --> read_interface
-        ^                                  |
-        +---- for each #include in it -----+
+     follow_include --> include_module --> read_interface
+        ^                                        |
+        +------- for each #include in it --------+
 
    [st.interfaces] ends this for a module that was read before, and [including]
    for one that is still being read, which is a cycle.
@@ -389,10 +551,16 @@ let extern_sources st ~(interface : interface option) ~own includes :
 
    Each module is compiled by itself, and then only has its own errors. So an
    error of `lib` that is in `a.clmi` would never be shown. *)
-let rec include_ st ~including ~from :
-    Modules.file -> Modules.t Modules.included = function
-  | Module name -> include_module st ~including ~from name
-  | Headers names -> include_headers st ~from names
+let rec follow_include st ~including ~from : Modules.file -> followed = function
+  | Module name ->
+      let included = include_module st ~including ~from name in
+      { included; found = found_module st included }
+  | Headers names ->
+      let imported = import_headers st ~from names in
+      {
+        included = included_headers imported;
+        found = Some (Headers (Artifact.Fingerprint.of_headers imported));
+      }
 
 and include_module st ~including ~from name =
   match
@@ -413,20 +581,56 @@ and include_module st ~including ~from name =
           | [ _ ] -> cycle_or_included st file.names
           | [] | _ :: _ :: _ -> Modules.Included file.names))
 
-(* A module as others see it, from its {!interface_file}. *)
+(* A module as others see it, from its {!interface_file}: from its artifact in
+   the store if the file is still what that was made from, or from its text. *)
 and read_interface st ~including id path =
-  let parsed = parse_file st path in
-  let include_ =
-    include_ st ~including:(Including.add id including) ~from:path
+  let text = read st path in
+  let including = Including.add id including in
+  match stored_artifact st ~including id path ~text with
+  | Usable entry -> use_artifact st id path ~text entry
+  | Not_usable earlier -> make_artifact st ~including ~earlier id path ~text
+
+(* The entry of the file at [path] in the store, if the file is still what its
+   artifact was made from. Each include of it is followed to see that, and what
+   was followed is given back when it is not the same, for [make_artifact]. *)
+and stored_artifact st ~including id path ~text =
+  let stored =
+    Option.and_then
+      (fun store -> Artifact.Store.find store (Fs.canonicalize_file path))
+      st.store
   in
-  let ({ module_ = names; declared_names; diagnostics = name_diagnostics }
-        : Modules.read) =
+  match stored with
+  | Some ({ artifact; _ } as entry)
+    when Artifact.made_from artifact (artifact_options st) id (origin_of path)
+           ~text ->
+      let rec follow_all followed = function
+        | [] -> Usable entry
+        | ({ written; found } : Artifact.include_) :: rest -> (
+            let now = follow_include st ~including ~from:path written in
+            let followed = (written, now) :: followed in
+            match now.found with
+            | Some now when Artifact.found_equal now found ->
+                follow_all followed rest
+            | Some _ | None -> Not_usable (List.rev followed))
+      in
+      follow_all [] artifact.inputs.includes
+  | Some _ | None -> Not_usable []
+
+(* Parses the file at [path] from its [text], reads what it declares as those
+   that include it see it, and keeps that in the store as its artifact. *)
+and make_artifact st ~including ~earlier id path ~text =
+  let parsed = parse_text path text in
+  let ( ({ module_ = names; declared_names; diagnostics = name_diagnostics } :
+          Modules.read),
+        { modules = followed; noted = found } ) =
+    following_includes ~earlier (follow_include st ~including ~from:path)
+    @@ fun include_ ->
     match origin_of path with
     | Interface -> Modules.of_interface id ~include_ parsed.file
     | Implementation ->
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
-  let includes = includes_of st parsed in
+  let includes = includes_of st parsed ~followed in
   let known_by_others = types_for_file st ~path (module_ids includes) in
   let ( { Interface.own = types; included = _; externs; applications; noted },
         type_diagnostics ) =
@@ -434,21 +638,34 @@ and read_interface st ~including id path =
       ~included:known_by_others ~constant:(Check.constant target)
       ~eval_const:(Check.eval_const target) parsed.file
   in
+  let inputs = artifact_inputs st id path ~text found in
   let sources = extern_sources st ~interface:None ~own:externs includes in
   let file = file_of parsed names ~declared_names noted in
   let interface =
     add_interface st id ~file ~includes:(module_ids includes) ~types
       ~externs:(Externs.seen sources)
+      ~fingerprint:(Option.map Artifact.fingerprint inputs)
   in
   let extern_diagnostics =
     Externs.check
       ~known:(Known_types.of_module st.known id)
       ~known_by_others sources
   in
-  record_diagnostics st parsed
-    (name_diagnostics @ type_diagnostics @ extern_diagnostics);
-  record_applications st path applications;
-  st.trees <- file :: st.trees;
+  let diagnostics =
+    with_parse_diagnostics parsed
+      (name_diagnostics @ type_diagnostics @ extern_diagnostics)
+  in
+  record_file st file ~diagnostics ~applications;
+  keep_artifact st path inputs ~tree:parsed.file (fun () ->
+      {
+        names;
+        types;
+        names_outside_functions = with_declared_names ~declared_names noted;
+        applications;
+        included_modules = module_ids includes;
+        externs = interface.externs;
+        diagnostics;
+      });
   interface
 
 (* The interface of the module that is compiled, if it has a `.clmi`. *)
@@ -486,14 +703,16 @@ let read_implementation st id path ~(interface : interface option) : declared =
     if Option.is_some interface then Including.empty
     else Including.add id Including.empty
   in
-  let include_ = include_ st ~including ~from:path in
-  let ({ module_ = names; declared_names; diagnostics = name_diagnostics }
-        : Modules.read) =
+  let ( ({ module_ = names; declared_names; diagnostics = name_diagnostics } :
+          Modules.read),
+        { modules = followed; noted = _ } ) =
+    following_includes ~earlier:[] (follow_include st ~including ~from:path)
+    @@ fun include_ ->
     Modules.of_implementation id
       ~interface:(Option.map (fun (i : interface) -> i.file.names) interface)
       ~include_ parsed.file
   in
-  let includes = includes_of st parsed in
+  let includes = includes_of st parsed ~followed in
   let own_interface, known_by_others =
     match interface with
     | None -> (None, types_for_file st ~path (module_ids includes))
@@ -554,7 +773,7 @@ let resolve_module st path =
     ignore
       (add_interface st id
          ~file:(file_of parsed names ~declared_names noted)
-         ~includes ~types:own ~externs:(Externs.seen externs)
+         ~includes ~types:own ~externs:(Externs.seen externs) ~fingerprint:None
         : interface);
   {
     parsed;
@@ -614,7 +833,8 @@ let catching f =
   | exception Unix.Unix_error (error, _, file) ->
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let with_state ?header_cache (options : options) ~open_files ~compiled f =
+let with_state ?header_cache ?interface_store (options : options) ~open_files
+    ~compiled f =
   catching @@ fun () ->
   let project_root = Fs.canonicalize options.project_root in
   let st =
@@ -632,6 +852,7 @@ let with_state ?header_cache (options : options) ~open_files ~compiled f =
       applications_read = [];
       cycle_of_root = None;
       headers = C_headers.create ?cache:header_cache ~project_root ();
+      store = interface_store;
     }
   in
   f st
@@ -696,14 +917,15 @@ let analyse_interface st path =
         headers_read = C_headers.files st.headers;
       }
 
-let analyse ?header_cache options ~open_files path =
+let analyse ?header_cache ?interface_store options ~open_files path =
   let open_files =
     open_files |> List.to_seq
     |> Seq.filter_map (fun (path, text) ->
         Fs.canonicalize_file_opt path |> Option.map (fun path -> (path, text)))
     |> Path.Map.of_seq
   in
-  with_state ?header_cache options ~open_files ~compiled:path @@ fun st ->
+  with_state ?header_cache ?interface_store options ~open_files ~compiled:path
+  @@ fun st ->
   match origin_of path with
   | Interface -> analyse_interface st path
   | Implementation -> analyse_implementation st path

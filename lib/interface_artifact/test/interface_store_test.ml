@@ -1,0 +1,670 @@
+(* Checks of `main.clm` one after the other with one store, as the language
+   server makes them: what each check reports, and which files it parsed and
+   which it took from the store. *)
+
+let options : Driver.options =
+  {
+    project_root = Path.here;
+    include_paths = [];
+    defines = [];
+    verify = false;
+    constexpr_steps = Core_eval.default_steps;
+    constexpr_depth = Core_eval.default_depth;
+    line_directives = false;
+  }
+
+type checks = {
+  header_cache : C_headers.Cache.t;
+  interface_store : Interface_artifact.Store.t;
+  mutable trees : (Path.t * Ast.file) list;  (** of the check before *)
+}
+
+let start () =
+  {
+    header_cache = C_headers.Cache.create ();
+    interface_store = Interface_artifact.Store.create ();
+    trees = [];
+  }
+
+(* A file whose tree is the one of the check before was not parsed again. *)
+let was_kept checks (file : Driver.file) =
+  List.exists
+    (fun (path, tree) -> Path.equal path file.path && tree == file.tree)
+    checks.trees
+
+let analyse ~root ~header_cache ~interface_store files =
+  let open_files =
+    List.map (fun (name, text) -> (Path.of_string name, text)) files
+  in
+  Driver.analyse ~header_cache ~interface_store options ~open_files
+    (Path.of_string root)
+
+let same_file (a : Driver.file) (b : Driver.file) =
+  Path.equal a.path b.path
+  && compare
+       (a.text, a.names, Lazy.force a.named)
+       (b.text, b.names, Lazy.force b.named)
+     = 0
+
+(* The artifact that the store has for a file is the one that a new check makes
+   of it, if that keeps one. *)
+let same_artifact ~store ~new_store (file : Driver.file) =
+  let artifact_in store =
+    Interface_artifact.Store.find store (Fs.canonicalize_file file.path)
+    |> Option.map (fun ({ artifact; _ } : Interface_artifact.Store.entry) ->
+        artifact)
+  in
+  match (artifact_in new_store, artifact_in store) with
+  | None, _ -> true
+  | Some _, None -> false
+  | Some made, Some kept -> compare made kept = 0
+
+(* Checks [root], prints what was found and which files were parsed, and then
+   checks it from nothing, which must find the same. *)
+let check ?(root = "main.clm") checks files =
+  let found =
+    analyse ~root ~header_cache:checks.header_cache
+      ~interface_store:checks.interface_store files
+  in
+  let new_store = Interface_artifact.Store.create () in
+  let found_anew =
+    analyse ~root
+      ~header_cache:(C_headers.Cache.create ())
+      ~interface_store:new_store files
+  in
+  match (found, found_anew) with
+  | Error failure, _ | _, Error failure -> print_endline failure
+  | Ok found, Ok anew ->
+      List.iter
+        (fun (diagnostic : Source.Diagnostic.t) ->
+          Format.printf "%a@." Source.Diagnostic.pp diagnostic)
+        found.diagnostics;
+      List.rev found.files
+      |> List.iter (fun (file : Driver.file) ->
+          Format.printf "%a %s@." Path.pp file.path
+            (if was_kept checks file then "kept" else "parsed"));
+      checks.trees <-
+        List.map
+          (fun (file : Driver.file) -> (file.path, file.tree))
+          found.files;
+      if
+        not
+          (compare
+             (found.diagnostics, found.types, found.structs)
+             (anew.diagnostics, anew.types, anew.structs)
+           = 0
+          && List.equal same_file found.files anew.files
+          && List.for_all
+               (same_artifact ~store:checks.interface_store ~new_store)
+               anew.files)
+      then print_endline "a new check finds something else"
+
+let point = ("point.clmi", {|type Point = struct { int x; int y; };
+|})
+
+let shape =
+  ( "shape.clmi",
+    {|module point = #include "point";
+
+type Box = struct { point::Point low; point::Point high; };
+|}
+  )
+
+let main =
+  ( "main.clm",
+    {|module shape = #include "shape";
+
+int width(shape::Box b) {
+    return b.high.x - b.low.x;
+}
+|}
+  )
+
+let edited_main =
+  ( "main.clm",
+    {|module shape = #include "shape";
+
+int width(shape::Box b) {
+    return b.high.y - b.low.y;
+}
+|}
+  )
+
+let%expect_test "an edit of main reads the interfaces from the store" =
+  let checks = start () in
+  check checks [ point; shape; main ];
+  [%expect
+    {|
+    point.clmi parsed
+    shape.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ point; shape; edited_main ];
+  [%expect
+    {|
+    point.clmi kept
+    shape.clmi kept
+    main.clm parsed
+    |}]
+
+let%expect_test "an edit of an interface is seen by the next check" =
+  let checks = start () in
+  check checks [ point; shape; edited_main ];
+  [%expect
+    {|
+    point.clmi parsed
+    shape.clmi parsed
+    main.clm parsed
+    |}];
+  let point = ("point.clmi", {|type Point = struct { int x; };
+|}) in
+  check checks [ point; shape; edited_main ];
+  [%expect
+    {|
+    error 78..79: no member `y` on type `Point`
+    error 88..89: no member `y` on type `Point`
+    point.clmi parsed
+    shape.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ point; shape; edited_main ];
+  [%expect
+    {|
+    error 78..79: no member `y` on type `Point`
+    error 88..89: no member `y` on type `Point`
+    point.clmi kept
+    shape.clmi kept
+    main.clm parsed
+    |}]
+
+let%expect_test "a module that was not found is looked for again" =
+  let checks = start () in
+  check checks [ shape; main ];
+  [%expect {|
+    shape.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ point; shape; main ];
+  [%expect
+    {|
+    point.clmi parsed
+    shape.clmi parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "a cycle to the root is reported at each check" =
+  let checks = start () in
+  let cycle = ("cycle.clmi", {|module main = #include "main";
+|}) in
+  let main = ("main.clm", {|module cycle = #include "cycle";
+|}) in
+  check checks [ cycle; main ];
+  [%expect
+    {|
+    error 15..31: cycle detected when including a module
+    cycle.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ cycle; main ];
+  [%expect
+    {|
+    error 15..31: cycle detected when including a module
+    cycle.clmi parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "an interface that imports C headers is kept as well" =
+  let checks = start () in
+  let limits =
+    ( "limits.clmi",
+      {|module c = #include "<stdlib.h>";
+
+c::div_t halves(int n);
+|} )
+  in
+  let main =
+    ( "main.clm",
+      {|module limits = #include "limits";
+
+int half(int n) {
+    return limits::halves(n).quot;
+}
+|}
+    )
+  in
+  check checks [ limits; main ];
+  [%expect {|
+    limits.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ limits; main ];
+  [%expect {|
+    limits.clmi kept
+    main.clm parsed
+    |}]
+
+(* `strict.h` declares `first` and `both` with a `restrict`, and `plain.h`
+   declares `first` without one. *)
+let strict = ("strict.clmi", {|module h = #include "strict.h";
+|})
+
+let plain = ("plain.clmi", {|module h = #include "plain.h";
+|})
+
+let%expect_test
+    "a function that two imports declare with another restrict is as a new \
+     check has it" =
+  let main =
+    ( "main.clm",
+      {|module strict = #include "strict";
+module plain = #include "plain";
+
+int(int*?)* from_strict = &strict::h::first;
+int(int*?)* both = &strict::h::both;
+|}
+    )
+  in
+  let edited_main =
+    ( "main.clm",
+      {|module strict = #include "strict";
+module plain = #include "plain";
+
+int(int*?)* from_plain = &plain::h::first;
+int(int*?)* both = &plain::h::both;
+|}
+    )
+  in
+  let checks = start () in
+  check checks [ strict; plain; main ];
+  [%expect
+    {|
+    error 133..149: mismatched types
+    strict.clmi parsed
+    plain.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ strict; plain; edited_main ];
+  [%expect
+    {|
+    error 131..146: mismatched types
+    strict.clmi kept
+    plain.clmi kept
+    main.clm parsed
+    |}];
+  check (start ()) [ strict; plain; edited_main ];
+  [%expect
+    {|
+    error 131..146: mismatched types
+    strict.clmi parsed
+    plain.clmi parsed
+    main.clm parsed
+    |}]
+
+let%expect_test
+    "an interface is kept when an import that it does not reach drops a \
+     restrict" =
+  let checked =
+    ( "checked.clmi",
+      {|module strict = #include "strict";
+
+module type Plain { int first(int*? out); }
+
+module loose : Plain = strict::h;
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module strict = #include "strict";
+module checked = #include "checked";
+|}
+    )
+  in
+  let with_plain =
+    ( "main.clm",
+      {|module strict = #include "strict";
+module plain = #include "plain";
+module checked = #include "checked";
+|}
+    )
+  in
+  let checks = start () in
+  check checks [ strict; plain; checked; main ];
+  [%expect
+    {|
+    strict.clmi parsed
+    checked.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ strict; plain; checked; with_plain ];
+  [%expect
+    {|
+    strict.clmi kept
+    plain.clmi parsed
+    checked.clmi kept
+    main.clm parsed
+    |}];
+  check checks [ strict; plain; checked; with_plain ];
+  [%expect
+    {|
+    strict.clmi kept
+    plain.clmi kept
+    checked.clmi kept
+    main.clm parsed
+    |}]
+
+let%expect_test "a module gets a .clmi with the text of its .clm" =
+  let text = {|type Point = struct { int x; int y; };
+|} in
+  let user =
+    ( "user.clmi",
+      {|module geo = #include "geo";
+
+type Box = struct { geo::Point low; };
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module user = #include "user";
+module geo = #include "geo";
+
+int f(user::Box b, geo::Point p) {
+    b.low = p;
+    return b.low.x;
+}
+|}
+    )
+  in
+  let checks = start () in
+  check checks [ ("geo.clm", text); user; main ];
+  [%expect
+    {|
+    geo.clm parsed
+    user.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ ("geo.clm", text); ("geo.clmi", text); user; main ];
+  [%expect
+    {|
+    geo.clmi parsed
+    user.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ ("geo.clm", text); user; main ];
+  [%expect
+    {|
+    geo.clm parsed
+    user.clmi parsed
+    main.clm parsed
+    |}]
+
+let%expect_test
+    "an include that is not followed does not count when a sibling reads the \
+     module" =
+  let odd =
+    ( "odd.clmi",
+      {|module type Any { type Key; }
+
+module holds(elem : Any) {
+    module point = #include "point";
+}
+|}
+    )
+  in
+  let sibling = ("sibling.clmi", {|module point = #include "point";
+|}) in
+  let with_sibling =
+    ( "main.clm",
+      {|module sibling = #include "sibling";
+module odd = #include "odd";
+|} )
+  in
+  let without = ("main.clm", {|module odd = #include "odd";
+|}) in
+  let checks = start () in
+  check checks [ point; odd; sibling; with_sibling ];
+  [%expect
+    {|
+    point.clmi parsed
+    sibling.clmi parsed
+    odd.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ point; odd; sibling; without ];
+  [%expect {|
+    odd.clmi kept
+    main.clm parsed
+    |}];
+  check checks [ point; odd; sibling; with_sibling ];
+  [%expect
+    {|
+    point.clmi parsed
+    sibling.clmi parsed
+    odd.clmi kept
+    main.clm parsed
+    |}]
+
+(* `partial.h` declares what `whole.h` does too, and gives `struct pair` no
+   body. *)
+let%expect_test "an import is another one after the import of a sibling" =
+  let whole = ("whole.clmi", {|module h = #include "whole.h";
+|}) in
+  let partial =
+    ( "partial.clmi",
+      {|module h = #include "partial.h";
+
+type Holder = struct { h::pair* p; };
+
+int(int*?)* function = &h::shared;
+|}
+    )
+  in
+  let alone = ("main.clm", {|module partial = #include "partial";
+|}) in
+  let after =
+    ( "main.clm",
+      {|module whole = #include "whole";
+module partial = #include "partial";
+|}
+    )
+  in
+  let before =
+    ( "main.clm",
+      {|module partial = #include "partial";
+module whole = #include "whole";
+|}
+    )
+  in
+  let checks = start () in
+  check checks [ whole; partial; alone ];
+  [%expect {|
+    partial.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ whole; partial; after ];
+  [%expect
+    {|
+    whole.clmi parsed
+    partial.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ whole; partial; before ];
+  [%expect
+    {|
+    partial.clmi parsed
+    whole.clmi parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "a cycle below the root is found from either side" =
+  let x = ("x.clmi", {|module y = #include "y";
+
+type X = int;
+|}) in
+  let y = ("y.clmi", {|module x = #include "x";
+
+type Y = int;
+|}) in
+  let without_cycle = ("y.clmi", {|type Y = int;
+|}) in
+  let from_x =
+    ("main.clm", {|module x = #include "x";
+module y = #include "y";
+|})
+  in
+  let from_y =
+    ("main.clm", {|module y = #include "y";
+module x = #include "x";
+|})
+  in
+  let checks = start () in
+  check checks [ x; y; from_x ];
+  [%expect {|
+    y.clmi parsed
+    x.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ x; y; from_y ];
+  [%expect {|
+    x.clmi parsed
+    y.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ x; without_cycle; from_x ];
+  [%expect {|
+    y.clmi parsed
+    x.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ x; y; from_y ];
+  [%expect {|
+    x.clmi parsed
+    y.clmi parsed
+    main.clm parsed
+    |}]
+
+(* `shape` is kept while `main.clmi` ends the cycle. Without it, the look at the
+   artifact of `shape` finds the cycle to the root, which is reported once. *)
+let%expect_test "a cycle that the look at an artifact finds is reported" =
+  let shape =
+    ( "shape.clmi",
+      {|module point = #include "point";
+module main = #include "main";
+
+type Box = struct { point::Point low; };
+|}
+    )
+  in
+  let interface = ("main.clmi", {|type Id = int;
+|}) in
+  let main = ("main.clm", {|module shape = #include "shape";
+|}) in
+  let checks = start () in
+  check checks [ point; shape; interface; main ];
+  [%expect
+    {|
+    main.clmi parsed
+    point.clmi parsed
+    shape.clmi parsed
+    main.clm parsed
+    |}];
+  check ~root:"shape.clmi" checks [ point; shape; interface; main ];
+  [%expect {|
+    point.clmi kept
+    main.clmi kept
+    shape.clmi kept
+    |}];
+  check checks [ point; shape; main ];
+  [%expect
+    {|
+    error 15..31: cycle detected when including a module
+    point.clmi kept
+    shape.clmi parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "a header that changes on disk is seen by the next check" =
+  let uses = ("uses.clmi", {|module h = #include "edited.h";
+
+h::T value;
+|}) in
+  let main =
+    ( "main.clm",
+      {|module uses = #include "uses";
+
+int f() {
+    return uses::value.x;
+}
+|}
+    )
+  in
+  let header = Path.of_string "edited.h" in
+  let checks = start () in
+  Fs.write header {|typedef struct { int x; } T;
+|};
+  check checks [ uses; main ];
+  [%expect {|
+    uses.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ uses; main ];
+  [%expect {|
+    uses.clmi kept
+    main.clm parsed
+    |}];
+  Fs.write header {|typedef struct { int other; } T;
+|};
+  check checks [ uses; main ];
+  [%expect
+    {|
+    error 65..66: no member `x` on type `T`
+    uses.clmi parsed
+    main.clm parsed
+    |}];
+  Fs.remove header;
+  check checks [ uses; main ];
+  [%expect {|
+    uses.clmi parsed
+    main.clm parsed
+    |}]
+
+(* An artifact is to be written to a file, so it has no function and no lazy
+   value in it. *)
+let%expect_test "an artifact can be marshalled" =
+  let holds =
+    ( "holds.clmi",
+      {|module c = #include "<stdlib.h>";
+
+module type Any { type Key; }
+
+module holds(elem : Any) : { type Box = struct { elem::Key key; }; };
+
+module ints { type Key = int; }
+
+module a = holds(ints);
+
+c::div_t halves(int n);
+|}
+    )
+  in
+  let main = ("main.clm", {|module holds = #include "holds";
+|}) in
+  let checks = start () in
+  check checks [ holds; main ];
+  [%expect {|
+    holds.clmi parsed
+    main.clm parsed
+    |}];
+  (match
+     Interface_artifact.Store.find checks.interface_store
+       (Fs.canonicalize_file (Path.of_string "holds.clmi"))
+   with
+  | None -> print_endline "not kept"
+  | Some { artifact; _ } ->
+      let read : Interface_artifact.t =
+        Marshal.from_string (Marshal.to_string artifact []) 0
+      in
+      print_endline
+        (if compare read artifact = 0 then "the same" else "another"));
+  [%expect {| the same |}]

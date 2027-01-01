@@ -155,6 +155,11 @@ type header_module = {
           {!Modules.t} only has the names. *)
   without_body : Symbol.Body_id.Set.t;
       (** the structs and unions that the headers name and give no body *)
+  digest : Digest.t;
+      (** a hash of the fields above. Two modules with the same one are the
+          same, so a module of Clam that imports these headers can be kept as
+          long as its import gives one with the same [digest]. It is made once,
+          when the headers are read. *)
 }
 (** The module of an `#include` of C headers.
 

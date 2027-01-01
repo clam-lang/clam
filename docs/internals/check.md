@@ -798,7 +798,7 @@ int main() {
 }
 ```
 
-A type of Clam is found by its symbol. A file has a symbol only from a module that it reaches, and the symbols of a module are its own, so the rest of the table is never looked at. What a file reads of modules of Clam is then the same wherever it is included from, and does not depend on a module that only its sibling includes (test case `types/interface_sees_what_its_includes_reach`). OCaml does the same: it keeps one table of the interfaces that were loaded, and finds one by the name of its module.
+A type of Clam is found by its symbol. A file has a symbol only from a module that it reaches, and the symbols of a module are its own, so the rest of the table is never looked at. What a file reads of modules of Clam is then the same wherever it is included from, and does not depend on a module that only its sibling includes (test case `types/interface_sees_what_its_includes_reach`). OCaml does the same: it keeps one table of the interfaces that were loaded, and finds one by the name of its module. That is also why the language server can keep what it read of an interface for the next check ([interface_artifacts.md](interface_artifacts.md)).
 
 A table for each file, of only what it reaches, was the alternative. Each module kept what it reached, joined from what its includes reached. A file that includes many modules then joins many tables that are mostly the same one. In a chain, where each module includes the one before it and `main` includes them all, that is quadratic: 0.7 M words more for 200 modules (`scaling/modules`).
 

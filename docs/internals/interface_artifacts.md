@@ -1,0 +1,101 @@
+# Interface artifacts
+
+A check of `main.clm` reads each interface that it includes, and each that those include. An editor checks `main.clm` again at each change to it, and the interfaces have not changed. So the driver can keep what it made of each one, an artifact, in a store, and the next check takes it from there instead of parsing the file and reading its types again. An artifact is to a `.clmi` what a `.cmi` is to an `.mli` in OCaml.
+
+For now the store is in memory only. `clamc` and `clam build` have none, and read every interface from its text, as before.
+
+## One check after an edit
+
+```c
+// point.clmi
+type Point = struct { int x; int y; };
+```
+
+```c
+// shape.clmi
+module point = #include "point";
+
+type Box = struct { point::Point low; point::Point high; };
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+int width(shape::Box b) {
+    return b.high.x - b.low.x; // edited to `b.high.y - b.low.y`
+}
+```
+
+The first check reads `point.clmi`, then `shape.clmi`, and puts an artifact of each in the store. The artifact of `shape` notes that its `#include "point"` found the module `point`, and the fingerprint of the artifact of `point` at that time.
+
+The check after the edit reads the text of each file again, as the text is a part of what an artifact is made from. It parses neither:
+
+```
+main.clm            parsed and checked, as it always is
+  #include "shape"
+    shape.clmi      the text is the one of the artifact
+      #include "point"
+        point.clmi  the text is the one of the artifact, and it includes nothing
+                    --> the artifact of point is used
+      found point, with the fingerprint that the artifact of shape notes
+    --> the artifact of shape is used
+```
+
+"Used" means that the driver goes on as if it had just read the file: it notes its diagnostics, the functors that it applies, its tree, and its types. The types go into the table of all that the check read (`Known_types`), with the modules that the file includes and the imports of C headers that it reaches, as for a file that was parsed. What `Known_types` works out from these, such as the structs of C that the file knows without a body, is worked out again, and not kept. This is the test `an edit of main reads the interfaces from the store` in `lib/interface_artifact/test`.
+
+## An artifact is made from its text, the options and its includes
+
+What the driver makes of a file depends on nothing else. A file finds a type only in what it reaches, so what a sibling read does not count ([check.md](check.md), "A file finds only the types of what it reaches"). So each artifact keeps what it was made from:
+
+| Input | Compared as |
+|---|---|
+| the text | its hash |
+| `--project-root`, `-I`, `-D` | as they are |
+| the module id | as it is |
+| whether the file is the `.clmi` or the `.clm` | as it is |
+| each `#include`, in the order that the driver followed it | what it finds now: the same module, and the same fingerprint of its artifact, or no module, or C headers that give a module with the same hash |
+
+The fingerprint of an artifact is a hash of all of these, made from each field in turn, so equal inputs give equal fingerprints. It changes when a file that the artifact reaches changes, though its own text does not.
+
+The `.clmi` and the `.clm` of a module have one module id, but a struct of the one is not a struct of the other. So if a module had only a `geo.clm`, and gets a `geo.clmi` with the same text, each file that includes `geo` is read again. This is the test `a module gets a .clmi with the text of its .clm`.
+
+The modules that a file includes are those that its own includes found (`following_includes`). One that the compiler does not follow, as in the body of a functor in a `.clmi`, which is an error, does not count, also if a sibling read that module. Otherwise the artifact would name a module that the next check may not have read. This is the test `an include that is not followed does not count when a sibling reads the module`.
+
+## An edit of an interface makes the artifacts that reach it again
+
+If `point.clmi` loses its `y`, its artifact is made again, with another fingerprint. `shape.clmi` has the same text, but its include of `point` finds another fingerprint now, so it is made again too. `main.clm` then gets the new `Point`:
+
+```
+error: no member `y` on type `Point`
+```
+
+This is the test `an edit of an interface is seen by the next check`. An open file is read from the editor's text, so this holds before the file is saved.
+
+## A file is looked for again at each check
+
+An artifact notes that an include found no module. If the module is there at the next check, the include finds it, which is not what the artifact notes, and the file is read again.
+
+## A cycle is never kept
+
+What a cycle gives depends on where the check started. It is reported in the module that is checked when it leads there, and where it closes otherwise (`include_module` in `driver.ml`). So a file in which an include found a cycle, or found the `.clm` of the module that is checked, which has no artifact, is not kept. Nor is anything that includes it.
+
+To see if an artifact can be used, the driver follows its includes. If it cannot, the file is parsed, and its includes would be followed again. A cycle to the root is reported once only (`cycle_of_root`), so the second time would find none. What the look at the artifact followed is given to the reading of the file instead (`following_includes`).
+
+## The headers of C are compared by what they give
+
+What an import of C headers gives depends on the imports that the same check read before it ([c_headers.md](c_headers.md), "A language server reads a header once"). So it is not enough that the file imports the same headers. Each `header_module` has a hash of what it gives, made once when clang reads the headers (`digest`). The artifact notes that hash for each import, and when it is looked at, the imports are read again, which the cache of C headers makes cheap, and the hashes compared.
+
+Reading the imports again also keeps what the driver knows of the C headers as it was: the order in which they are included, how the compiled module wrote them, what conflicts, and the table of all types, where each import is joined to those before it (`Known_types.add_import`).
+
+## The tree is kept beside the artifact
+
+The queries of `lib/semantic` need the tree of each file that a check read, to find the names in it (`Driver.file`). The store keeps the tree beside each artifact. An artifact holds no tree, so that it can be written to a file later.
+
+When artifacts are read from files, no tree will be there. Then the file will be parsed again when a query needs it.
+
+## Where to look
+
+1. `Interface_artifact` in `lib/interface_artifact`: the artifact, its inputs, its fingerprint, and the store.
+2. `read_interface` in `lib/driver/driver.ml`: the artifact of the store if it can be used, or a new one.
+3. `stored_artifact`, then `make_artifact` and `use_artifact`, beside it.

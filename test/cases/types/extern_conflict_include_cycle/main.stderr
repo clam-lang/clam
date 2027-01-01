@@ -1,0 +1,5 @@
+error: cycle detected when including a module
+    ┌─ main.clm:3:12
+  3 │  module a = #include "a"; // error: a cycle
+    │             ^^^^^^^^^^^^ part of the cycle
+    = note: main includes a includes b includes main

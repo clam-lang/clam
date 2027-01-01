@@ -28,6 +28,7 @@ type header_module = {
   names : Modules.t;
   types : Interface.t;
   without_body : Body_id.Set.t;
+  digest : Digest.t;
 }
 
 type imported = {
@@ -1414,12 +1415,16 @@ let module_of shared configuration ~path headers ~included unit_ =
           ~unusable_macros:(unusable_macros import macros)
           entries
       in
+      let types = import.types and without_body = import.without_body in
       Ok
         {
           headers;
           names;
-          types = import.types;
-          without_body = import.without_body;
+          types;
+          without_body;
+          digest =
+            Digest.string
+              (Marshal.to_string (headers, names, types, without_body) []);
         }
   | conflicts -> Error conflicts
 
