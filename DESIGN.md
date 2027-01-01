@@ -4239,6 +4239,75 @@ Alternatives not taken:
 
 - C's type, without the `restrict`, as before. Then the typedef `printer` takes only a function without the `restrict`, so `c::say` needs a cast, and the cast hides every other mistake.
 
+#### A pointer keeps the alignment that a typedef of a C header gives
+
+A typedef in C can give a type more or less alignment than it has by itself. It is kept, and it is a property of a place, as `const` is, and not of a value:
+
+```c
+// virtio.h
+struct desc { unsigned long addr; unsigned int len; unsigned int flags; };    // 16 bytes, aligned to 8
+typedef struct desc desc_t __attribute__((aligned(16)));
+typedef unsigned int packed_uint __attribute__((aligned(1)));
+
+struct ring { unsigned int count; desc_t *first; };
+
+unsigned int length(const packed_uint *at);    // `at` can be an odd address
+```
+
+```c
+// main.clm
+module virtio = #include "virtio.h";
+
+int main() {
+    virtio::desc_t desc = {};               // a place with the alignment 16
+    struct virtio::desc plain = {};         // one with its own alignment, 8
+
+    struct virtio::ring ring = { 1, &desc }; // fine: `&desc` is a `virtio::desc_t*`
+    ring.first = &plain;                    // error: `plain` is only aligned to 8
+
+    plain = desc;                           // fine: a value has no alignment
+    struct virtio::desc* any = &desc;       // fine: 16 is more than the 8 that it asks for
+
+    unsigned int n = 3;
+    return (int)virtio::length(&n);         // fine: 4 is more than 1
+}
+```
+
+```
+error: mismatched types
+    ┌─ main.clm:8:18
+  8 │      ring.first = &plain;
+    │                   ^^^^^^ expected `alignas(16) struct virtio::desc*?`, found `struct virtio::desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `virtio::desc_t`
+```
+
+C has no error here, and the program is undefined: `length` and every user of `ring.first` may take for granted what the header says.
+
+**Where it is.** With `const`, in the two same places: of a variable, a member or an element, and of what a pointer or a slice points to. `&` takes it from the place to the pointer, and `*` back. What is read from the place does not have it, and neither does a parameter or a result in the type of a function. `type D = virtio::desc_t;` passes it on.
+
+**A part of a place** has the alignment that it is declared with:
+
+| the place | its alignment | why |
+|---|---|---|
+| `desc.addr` | 8, its own | also if it is the first member, which happens to be at a multiple of 16: otherwise `auto p = &desc.addr;` could not point to another `long` later |
+| `descs[1]` of `virtio::desc_t[4] descs` | 16 | the size, 16, is a multiple of 16 |
+| `p->len` of a pointer to a struct with the alignment 1 | 1 | nothing in it can be relied on to have more |
+
+**Conversion.** A pointer converts to one that asks for the same alignment or for less. To more is an error, and so is any difference behind a second pointer, as for `const`. An explicit cast is allowed, and the program then says that the address is right. A `void*` asks for none.
+
+**Less than its own.** A read or a write through a `virtio::packed_uint*` is right at every address. The C that is generated reads it through such a typedef.
+
+**In a functor**, `elem::Key` can be `virtio::desc_t`. Each `Key` in the body is then a place with the alignment 16, and each `Key*` points to one. A type whose size is not a multiple of its alignment, as `typedef int wide __attribute__((aligned(16)));`, is rejected there: the body can have a `Key[2]`, and C does not allow that array either ("alignment of array elements is greater than element size").
+
+**Two types** are one only if the alignments are the same, as for `const`. So a `.clm` that defines `void fill(struct virtio::desc* to)` does not match a `.clmi` that declares `void fill(virtio::desc_t* to);`, though a call would be right.
+
+A struct with no tag that has its alignment from its only name keeps it as its own: `typedef struct { long at; } Block __attribute__((aligned(16)));`.
+
+Not taken: an alignment in the type of a value, as it would make `desc_t` and `struct desc` two types where C has one. And an error for every such typedef, as the headers that have them, as `linux/virtio_ring.h`, could then not be used in full.
+
+`alignas` in Clam, when it is there, is the same property. `&` of a member of a packed struct stays an error for now.
+
 ### Slices and strings
 
 - `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
