@@ -53,6 +53,24 @@ constexpr int VALUE_%d = next_%d(VALUE_%d);|}
   Format.asprintf {|constexpr int VALUE_0 = 1;
 %s|} (repeat n call)
 
+(* Each length calls a function that uses a struct which is declared below it, and
+   whose own length calls the next function. *)
+let constexpr_structs n =
+  let call i =
+    Format.asprintf
+      {|constexpr int size_%d() {
+    Row%d row = {};
+    return row.value + 1;
+}
+type Row%d = struct { int value; int[size_%d()] cells; };|}
+      i i i (i + 1)
+  in
+  Format.asprintf
+    {|int[size_0()] cells = {};
+%s
+constexpr int size_%d() { return 1; }|}
+    (repeat n call) n
+
 let enum_values n =
   Format.asprintf {|type Code = enum : int {
 %s
@@ -429,6 +447,11 @@ let constructs =
       name = "constexpr-calls";
       sizes = [ 250; 500; 1000 ];
       program = (fun n -> compiles (main (constexpr_calls n)));
+    };
+    {
+      name = "constexpr-structs";
+      sizes = [ 250; 500; 1000 ];
+      program = (fun n -> compiles (main (constexpr_structs n)));
     };
     {
       name = "enum-values";
