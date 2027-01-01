@@ -42,8 +42,10 @@ let inferred_local (st : State.t) decl v =
 type declared =
   | Local of Typed.local
   | Constant of Typed.expr
-      (** `constexpr int N = 3;`. Each use of `N` is its value, so nothing is
-          left to do when the program runs. *)
+      (** `constexpr int N = 3;`, with the `3` as a literal. Each use of `N` is
+          its value, so nothing is left to do when the program runs. *)
+  | Reported of Source.Span.t
+      (** a constant here that has no value, as what is wrong was reported *)
 
 (* Nothing for one with no name, which has been reported. So has one with no
    value that is a condition, as in `if (constexpr int N)`. *)
@@ -62,10 +64,9 @@ let constant st ~is_condition (type_ : Constant_expression.type_of_local) v =
                 set_constant st symbol (Evaluated None);
                 None
           in
-          Constant
-            (Option.fold ~none:(invalid name.span)
-               ~some:(Expression.literal_of name.span)
-               value))
+          match value with
+          | Some value -> Constant (Expression.literal_of name.span value)
+          | None -> Reported name.span)
 
 let constants st ~is_condition decl =
   let variables = Var_decl.variables decl in
@@ -117,14 +118,15 @@ let of_node node kinds : Typed.stmt list =
   | None -> []
 
 let locals =
-  List.filter_map (function Local local -> Some local | Constant _ -> None)
+  List.filter_map (function
+    | Local local -> Some local
+    | Constant _ | Reported _ -> None)
 
 let statements declared : Typed.stmt list =
   declared
   |> List.filter_map (function
     | Local l -> Some { Typed.kind = Local l; span = l.span }
-    | Constant { kind = Invalid; span; _ } ->
-        Some { Typed.kind = Invalid_stmt; span }
+    | Reported span -> Some { kind = Invalid_stmt; span }
     | Constant _ -> None)
 
 let load_variable ({ symbol; slot; span; _ } : Typed.local) =
@@ -165,6 +167,9 @@ let header st h : Typed.header * Expression.outcomes =
     match (Cond_header.condition h, List.rev declared) with
     | None, Local last :: _ -> variable_condition st h last
     | None, Constant value :: _ -> (value, Expression.simple_outcomes st value)
+    | None, Reported span :: _ ->
+        let condition = invalid span in
+        (condition, Expression.simple_outcomes st condition)
     | e, _ -> Expression.condition st ~within:(node_span h) e
   in
   ({ declared = locals declared; condition }, outcomes)
@@ -452,6 +457,7 @@ let selection st h : Typed.local list * Cases.operand =
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
     | None, Constant value :: _ -> { value; place = None }
+    | None, Reported span :: _ -> { value = invalid span; place = None }
     | None, Local ({ slot; initializer_ = Some _; _ } as variable) :: _ ->
         { value = load_variable variable; place = Some slot }
     | None, Local { symbol; slot; initializer_ = None; _ } :: _ ->
