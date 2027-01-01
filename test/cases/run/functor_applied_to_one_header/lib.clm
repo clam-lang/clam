@@ -1,0 +1,11 @@
+module h = #include "h.h";
+
+module type Thing { int thing(); }
+
+module make(by : Thing) {
+    type T = struct { int value; };
+
+    T get() { return (T){ by::thing() }; }
+}
+
+module made = make(h);

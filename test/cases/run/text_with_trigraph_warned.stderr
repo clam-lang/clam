@@ -1,0 +1,9 @@
+warning: comparison always has the same result
+    ┌─ text_with_trigraph_warned.clm:6:28
+  6 │      stdio::printf(c"%s\n", n == n ? c"yes?" : c"no??/");
+    │                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+warning: suspicious format string
+    ┌─ text_with_trigraph_warned.clm:8:9
+  8 │          stdio::printf(c"what??/ %d\n", c"text??/");
+    │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: format specifies type 'int' but the argument has type 'const char *'
