@@ -1,0 +1,12 @@
+error: `shift` redeclared with a different type
+    ┌─ function_restrict_interface.clm:6:5
+  6 │  int shift(int* restrict out, int n) { // error: not `restrict` in the `.clmi`
+    │      ^^^^^ previously declared as `int(int*, int)`
+error: `twice` redeclared with a different type
+    ┌─ function_restrict_interface.clm:13:5
+ 13 │  int twice(int* restrict out, int n) { // error: not `restrict` in the first declaration in this file
+    │      ^^^^^ previously declared as `int(int*, int)`
+error: `again` redeclared with a different type
+    ┌─ function_restrict_interface.clm:20:5
+ 20 │  int again(int* out, int n) { // error: `restrict` in the first declaration in this file
+    │      ^^^^^ previously declared as `int(int* restrict, int)`

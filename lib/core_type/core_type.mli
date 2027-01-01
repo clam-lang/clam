@@ -72,6 +72,19 @@ val qualifiers : Core.slot -> Qualifier.qualifiers
     `restrict` for `int* const restrict p`. Only the `const` is in the access of
     the slot, as the `restrict` is in the type of the pointer. *)
 
+val signature_converts : from:Core.signature -> into:Core.signature -> bool
+(** [signature_converts ~from ~into] is whether a function of type [from] can be
+    used as one of type [into]: the two are the same, but [into] can have a
+    `restrict` on a parameter itself where [from] has none. So it is in Clam
+    ([Ty.signature_converts]), where a function of a module stands for the
+    member of its module type, which can add one:
+
+    {v
+    from                  into                          converts
+    int(int*, int)        int(int* restrict, int)       true
+    int(int* restrict)    int(int* q)                   false
+    v} *)
+
 val imported : Core.import -> Core.global
 (** [imported import] is the function or the variable that [import] declares. *)
 

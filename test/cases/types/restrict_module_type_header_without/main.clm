@@ -1,0 +1,21 @@
+module type Copier {
+    void*? memcpy(void*? restrict dst, const void*? restrict src, size_t n);
+}
+
+module type Plain { void*? memmove(void*? dst, const void*? src, size_t n); }
+
+module string : Copier = #include "libc_string.h"; // fine: `memcpy` has no `restrict` here, as in Apple's Libc
+module moving : Plain = #include "libc_string.h"; // error: `memmove` has the `restrict`, which `Plain` does not give it
+
+module header = #include "libc_string.h";
+
+module twice(c : Copier) {
+    void copy(char* to, const char* from) { c::memcpy(to, from, 2); }
+}
+
+module plain_twice(p : Plain) {
+    void move(char* to, const char* from) { p::memmove(to, from, 2); }
+}
+
+module a = twice(header); // fine: as `string`
+module b = plain_twice(header); // error: as `moving`

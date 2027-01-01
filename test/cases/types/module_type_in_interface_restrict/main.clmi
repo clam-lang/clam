@@ -1,3 +1,6 @@
 module type Getter { int get(int* restrict out, int n); }
 
+module type Plain { int get(int* out, int n); }
+
 module counter : Getter;
+module strict : Plain;

@@ -1,4 +1,0 @@
-error: `get` does not have the type that the module type gives it
-    ┌─ main.clm:1:8
-  1 │  module counter { // error: `restrict` in the module type of the `.clmi`
-    │         ^^^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`

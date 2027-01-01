@@ -1,26 +1,63 @@
 module type Getter { int get(int* restrict out, int n); }
 
+module type Plain { int get(int* out, int n); }
+
 module loose {
     int get(int* out, int n) { return *out + n; }
 }
 
-module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module, which only a pointer could add
+module strict {
+    int get(int* restrict out, int n) { return *out + n; }
+}
+
+module viewed : Getter = loose; // fine: a caller keeps the promise of `Getter`, which `loose` does not need
+module exact : Getter = strict; // fine: the same type
+module dropped : Plain = strict; // error: `restrict` in the module, and not in the module type
 
 module own : Getter {
-    int get(int* out, int n) { // error: as above
+    int get(int* out, int n) { // fine: as `viewed`
         return *out + n;
     }
 }
 
-module type Plain { int get(int* out, int n); }
-
-module strict {
-    int get(int* restrict out, int n) { return *out + n; }
+module own_strict : Plain {
+    int get(int* restrict out, int n) { // error: as `dropped`
+        return *out + n;
+    }
 }
 
 module wrap(p : Plain) {
     int once(int* out) { return p::get(out, 1); }
 }
 
+module keep(g : Getter) {
+    int once(int* out) { return g::get(out, 1); }
+}
+
 module applied = wrap(strict); // error: `restrict` in the module, and not in the module type
 module also = wrap(loose);
+module kept = keep(loose); // fine: as `viewed`
+module kept_strict = keep(strict);
+
+module type Outer { module type In { int get(int* restrict out, int n); } }
+
+module inner {
+    module type In { int get(int* out, int n); }
+}
+
+module nested : Outer = inner; // error: a module type in a module type must be the same
+
+module type Callback { int apply(int(int* restrict out, int n)* f); }
+
+module type Deep { int first(int* restrict* p); }
+
+module callback {
+    int apply(int(int* out, int n)* f) { return 0; }
+}
+
+module deep {
+    int first(int** p) { return **p; }
+}
+
+module called : Callback = callback; // error: only the parameters themselves can leave out a `restrict`
+module deeper : Deep = deep; // error: as above, behind a second pointer

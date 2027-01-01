@@ -265,14 +265,32 @@ let match_constant st (wanted : constant) (found : constant) : Mismatch.t option
       else None
 
 (* The member of the module type is the first declaration of the function, as a
-   `.clmi` is of its `.clm`, so the two agree as [Function_declarations] says. *)
+   `.clmi` is of its `.clm`, so the two agree as [Function_declarations] says.
+   The function can leave out a `restrict` on a parameter that the member has, as
+   a caller keeps the promise that the member makes:
+
+     module type Copier { void copy(char* restrict to, const char* restrict from); }
+
+     module plain {
+         void copy(char* to, const char* from) { *to = *from; }     fine: matches `Copier`
+     }
+
+   Two module types that must be the same, as one inside each of the two
+   compared ([Exactly]), have the same types. *)
 let match_function st (wanted : function_) (found : function_) :
     Mismatch.t option =
-  if
-    Ty.signatures_agree_with ~same_body:(same_body st)
-      (Ty.substitute_signature (of_wanted st) wanted.signature)
-      (Ty.substitute_signature (of_found st) found.signature)
-  then
+  let same_body = same_body st
+  and wanted_signature = Ty.substitute_signature (of_wanted st) wanted.signature
+  and found_signature = Ty.substitute_signature (of_found st) found.signature in
+  let matches =
+    match st.strictness with
+    | At_least ->
+        Ty.signature_converts_with ~same_body ~from:found_signature
+          ~into:wanted_signature
+    | Exactly ->
+        Ty.signatures_agree_with ~same_body wanted_signature found_signature
+  in
+  if matches then
     Function_declarations.first_name_difference ~earlier:wanted ~later:found
     |> Option.map (fun difference -> Mismatch.Param_name difference)
   else Some (Signature { wanted = wanted.signature; found = found.signature })

@@ -241,15 +241,43 @@ let keeps_aliasing ~from ~into =
    other way, a caller could break one that it needs. Only the parameters
    themselves can differ: a parameter that is a pointer to a function, or to a
    pointer, is compared exactly. *)
-let signature_converts ~(from : signature) ~(into : signature) =
+let signature_converts_with ~same_body ~(from : signature) ~(into : signature) =
+  let agrees ~from ~into = agrees_with ~same_body into from in
   let param_converts from into =
     keeps_aliasing ~from ~into
-    && agrees (drop_outer_restrict from) (drop_outer_restrict into)
+    && agrees ~from:(drop_outer_restrict from) ~into:(drop_outer_restrict into)
   in
-  List.compare_lengths from.params into.params = 0
-  && from.is_variadic = into.is_variadic
-  && List.for_all2 param_converts from.params into.params
-  && agrees from.result into.result
+  has_unknown_params from || has_unknown_params into
+  || List.compare_lengths from.params into.params = 0
+     && from.is_variadic = into.is_variadic
+     && List.for_all2 param_converts from.params into.params
+     && agrees ~from:from.result ~into:into.result
+
+let signature_converts = signature_converts_with ~same_body:Body_id.equal
+
+(* The parameters of the function that a pointer of type [ty] points to. *)
+let params_pointed_to = function
+  | Pointer { pointee = Function { params; _ }; _ }
+  | Optional (Pointer { pointee = Function { params; _ }; _ }) ->
+      Some params
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ | Error ->
+      None
+
+let first_dropped_restrict ~from ~into =
+  match (params_pointed_to from, params_pointed_to into) with
+  | Some from, Some into ->
+      let rec first position from into =
+        match (from, into) with
+        | from_param :: from, into_param :: into ->
+            if keeps_aliasing ~from:from_param ~into:into_param then
+              first (position + 1) from into
+            else Some position
+        | [], _ | _, [] -> None
+      in
+      first 1 from into
+  | None, _ | _, None -> None
 
 (* Whether what a pointer points to, of type [from], can be seen as an [into],
    leaving out its qualifiers, which [sees] compares. A function can gain a

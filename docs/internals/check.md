@@ -309,7 +309,7 @@ int plain(int* a, int* b) { return *a + *b; }
 Sum* strict() { return &plain; } // fine: the caller keeps a promise that `plain` does not need
 ```
 
-It is one more case of `Ty.coerces`, so it holds wherever a coercion does, and `?:` takes the type of the operand that the other converts to (`common_type` in `expression.ml`). What is pointed to is compared by `pointee_converts` in `lib/ty/ty.ml`, which lets a function type through `signature_converts`, and compares any other type as before. So a second pointer, as `int(int*)**` to `int(int* restrict)**`, gets no such conversion, and neither does a parameter that is itself a pointer to a function. A redeclaration and `Matching` use `Ty.signatures_agree`, which stays exact.
+It is one more case of `Ty.coerces`, so it holds wherever a coercion does, and `?:` takes the type of the operand that the other converts to (`common_type` in `expression.ml`). What is pointed to is compared by `pointee_converts` in `lib/ty/ty.ml`, which lets a function type through `signature_converts`, and compares any other type as before. So a second pointer, as `int(int*)**` to `int(int* restrict)**`, gets no such conversion, and neither does a parameter that is itself a pointer to a function. A redeclaration uses `Ty.signatures_agree`, which stays exact. The matching of a module against its module type uses `Ty.signature_converts` too (see "A module's function can leave out a `restrict` that its module type has").
 
 `Check` wraps the value in a `Coerce`, which Core writes as a cast, and `Core_check` accepts as any cast between pointers. The C is a cast between two function pointer types that C finds compatible, as it drops the `restrict` (`test/cases/codegen/restrict_added_to_function_pointer.clm`):
 
@@ -603,6 +603,69 @@ error: `get` does not name its parameters as in the module type
 ```
 
 It is the same for a functor's argument, a module with its own module type, as `module m : Getter { ... }`, and a module that a `.clmi` declares with one. Only the values of the two modules are compared, which have the `params`, and never the bodies. A module type in another file, as `getters::Getter`, is read from that file's `.clmi` with its `params`. The error is at the place where the module is given the module type, as the other errors of `Matching` are (`Mismatch.Param_name`), since an entity of a module has no span. One difference is shown for each function.
+
+### A module's function can leave out a `restrict` that its module type has
+
+A function of a module matches a member of its module type whose type it converts to, as a pointer to the function would (`DESIGN.md`, "A module's function can leave out a `restrict` that its module type has"):
+
+```c
+module type Getter { int get(int* restrict out, int n); }
+
+module type Plain { int get(int* out, int n); }
+
+module loose {
+    int get(int* out, int n) { return *out + n; }
+}
+
+module strict {
+    int get(int* restrict out, int n) { return *out + n; }
+}
+
+module viewed : Getter = loose; // fine
+module dropped : Plain = strict; // error
+```
+
+```
+error: `get` does not have the type that the module type gives it
+    ┌─ main.clm:14:26
+ 14 │  module dropped : Plain = strict; // error
+    │                           ^^^^^^ expected `int(int*, int)`, found `int(int* restrict, int)`
+```
+
+There are two places that compare a function with its module type, and both ask `Ty.signature_converts`, with the function as `~from` and the member as `~into`:
+
+| Where | What is compared |
+|---|---|
+| `Matching.match_function` | a module against a module type: an ascription, a functor's argument, `module m : S;` of a `.clmi` |
+| `implement` in `lib/interface/interface.ml` | a declaration of the `.clm` against the one of its `.clmi`, which is in the file's values from the start |
+
+`Matching` asks `Ty.signature_converts_with`, which takes its idea of which structs are the same (`same_body`). In its `Exactly` mode, for the members of two module types that must be the same, it still asks `Ty.signatures_agree_with`.
+
+A `.clm` can declare a function of its `.clmi` more than once, and those declarations agree exactly with each other, as in any file. So `implement` keeps the first of them in `first_in_implementation`, and compares each later one with it by `agree`, as well as with the `.clmi` by `implements`:
+
+```c
+// lib.clmi
+int twice(int* restrict out, int n);
+```
+
+```c
+// lib.clm
+int twice(int* out, int n); // converts to the `.clmi`: kept as the first here
+
+int twice(int* restrict out, int n) { // converts to the `.clmi`, but does not agree with the first here
+    *out = 2 * n;
+    return n;
+}
+```
+
+```
+error: `twice` redeclared with a different type
+    ┌─ lib.clm:3:5
+  3 │  int twice(int* restrict out, int n) { // converts to the `.clmi`, but does not agree with the first here
+    │      ^^^^^ previously declared as `int(int*, int)`
+```
+
+The value in the file's values stays the one of the `.clmi`, so a use of `twice` in the `.clm` has the type that every other caller sees.
 
 ### A qualifier that no caller or body can see is a warning
 

@@ -998,6 +998,9 @@ type state = {
   params_at : Source.Span.t option list Symbol.Map.t ref;
       (** where the parameters of each name that this file declares first are,
           in the whole file. A variable has none. *)
+  first_in_implementation : value Symbol.Map.t ref;
+      (** the first declaration in this `.clm` of each name that its `.clmi`
+          declares, which a later one in this `.clm` agrees with exactly *)
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -1045,20 +1048,72 @@ let declarations_agree st symbol span ~earlier ~later ~params_at =
       |> report_all st
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> ()
 
-let add_symbol st symbol span value ~params_at =
-  let set value = st.values := Symbol.Map.add symbol value !(st.values) in
-  match Symbol.Map.find_opt symbol !(st.values) with
-  | None ->
-      set value;
-      st.params_at := Symbol.Map.add symbol params_at !(st.params_at)
-  | Some earlier when agree earlier.kind value.kind ->
-      declarations_agree st symbol span ~earlier:earlier.kind ~later:value.kind
-        ~params_at
-  | Some earlier ->
+(* Whether [later], a declaration in a `.clm`, has the type that [interface]
+   gives it in the `.clmi`. The `.clmi` is the module type of the `.clm`, so a
+   function can leave out a `restrict` on a parameter, as a caller keeps the
+   promise of the `.clmi`:
+
+     int fill(int* restrict out, int n);          the `.clmi`
+     int fill(int* out, int n) { ... }            fine in the `.clm` *)
+let implements ~interface ~later =
+  match (interface, later) with
+  | Function interface, Function later ->
+      Ty.signature_converts ~from:later.signature ~into:interface.signature
+  | (Function _ | Variable _ | Constant _ | Expression _), _ ->
+      agree interface later
+
+let set_value st symbol value =
+  st.values := Symbol.Map.add symbol value !(st.values)
+
+(* A declaration after one that differs stands for both, as [reconcile] says. *)
+let differs st symbol span ~(earlier : value) ~(later : value) =
+  report st
+    (type_differs (Symbol.name symbol) span ~earlier:earlier.kind
+       ~later:later.kind);
+  set_value st symbol { earlier with kind = reconcile earlier.kind later.kind }
+
+(* [later] declares again a name that this file declared first, as [earlier]. *)
+let redeclare st symbol span ~(earlier : value) ~(later : value) ~params_at =
+  if agree earlier.kind later.kind then
+    declarations_agree st symbol span ~earlier:earlier.kind ~later:later.kind
+      ~params_at
+  else differs st symbol span ~earlier ~later
+
+(* [later] declares in a `.clm` a name that its `.clmi` declares as [interface].
+   It has the type of the `.clmi`, by [implements], and the one of the first
+   declaration in the `.clm`, exactly:
+
+     int fill(int* restrict out, int n);          the `.clmi`
+
+     int fill(int* out, int n);                   fine in the `.clm`
+     int fill(int* restrict out, int n) { ... }   error: redeclared with a different type *)
+let implement st symbol span ~(interface : value) ~(later : value) ~params_at =
+  match Symbol.Map.find_opt symbol !(st.first_in_implementation) with
+  | Some earlier when not (agree earlier.kind later.kind) ->
       report st
         (type_differs (Symbol.name symbol) span ~earlier:earlier.kind
-           ~later:value.kind);
-      set { earlier with kind = reconcile earlier.kind value.kind }
+           ~later:later.kind)
+  | Some _ | None ->
+      st.first_in_implementation :=
+        Symbol.Map.update symbol
+          (fun first -> Some (Option.value first ~default:later))
+          !(st.first_in_implementation);
+      if implements ~interface:interface.kind ~later:later.kind then
+        declarations_agree st symbol span ~earlier:interface.kind
+          ~later:later.kind ~params_at
+      else differs st symbol span ~earlier:interface ~later
+
+let add_symbol st symbol span value ~params_at =
+  match Symbol.Map.find_opt symbol !(st.values) with
+  | None ->
+      set_value st symbol value;
+      st.params_at := Symbol.Map.add symbol params_at !(st.params_at)
+  | Some earlier -> (
+      match first_declared st symbol with
+      | In_this_file _ ->
+          redeclare st symbol span ~earlier ~later:value ~params_at
+      | In_the_interface ->
+          implement st symbol span ~interface:earlier ~later:value ~params_at)
 
 let is_in_module_type symbol =
   match Symbol.owner symbol with
@@ -2723,7 +2778,8 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
               passed_by = Some (passed_in_interface declaration symbol);
             }))
   in
-  let params_at = ref Symbol.Map.empty in
+  let params_at = ref Symbol.Map.empty
+  and first_in_implementation = ref Symbol.Map.empty in
   let inherited = Symbol.Map.map (Value.substitute real) declared.values in
   values := Symbol.Map.union (fun _ value _ -> Some value) inherited !values;
   let is_defined_later =
@@ -2744,6 +2800,7 @@ let read target module_ origin ~interface ~included ~constant ~eval_const file =
             shared = [];
             externs = [];
             params_at;
+            first_in_implementation;
           }
         in
         List.iter (declaration st) decls;
