@@ -68,7 +68,6 @@ type call_failure =
   | Points_into_evaluation
       (** the result points to a local of the evaluation, which does not exist
           after it *)
-  | Unset_in_result  (** the result has a part that was never set *)
   | Not_constant_result
       (** the result is only known when the program runs, as the address of an
           empty slice outside of a slice *)

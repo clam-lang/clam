@@ -2,3 +2,11 @@ error: `constexpr` declaration of `first` follows a non-`constexpr` declaration
     ┌─ constexpr_declarations_differ.clm:3:15
   3 │  constexpr int first(int n) { // error: the first declaration is not `constexpr`
     │                ^^^^^ the first declaration is not `constexpr`
+error: a `constexpr` function declared without a body is not implemented yet
+    ┌─ constexpr_declarations_differ.clm:9:1
+  9 │  constexpr int second(int n); // not implemented: a `constexpr` declaration without a body
+    │  ^^^^^^^^^ 
+error: non-`constexpr` declaration of `second` follows a `constexpr` declaration
+    ┌─ constexpr_declarations_differ.clm:11:5
+ 11 │  int second(int n) { // error: the first declaration is `constexpr`
+    │      ^^^^^^ the first declaration is `constexpr`

@@ -40,8 +40,6 @@ let problem = function
       | Shift_count | Shift_of_negative | Does_not_fit | No_enumerator
       | Outside _ ->
           "another check")
-  | No_case -> "no case"
-  | Unset_value -> "unset value"
   | Freed -> "freed"
   | Reinterpreted -> "reinterpreted"
   | Called_as_another_type -> "called as another type"

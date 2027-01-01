@@ -20,7 +20,6 @@ type call_failure =
   | Too_deep of int
   | Stack_full of int
   | Points_into_evaluation
-  | Unset_in_result
   | Not_constant_result
   | C_function_result
   | Variable_argument

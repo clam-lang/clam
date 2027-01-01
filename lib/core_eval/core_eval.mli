@@ -39,6 +39,11 @@
     and which checks there are. A check that fails is an error here, as it would
     stop the program.
 
+    An enum always has one of its values here: each comes from a constant or a
+    checked conversion, and a cast of a pointer to another type stops the
+    evaluation. So a `switch` on an enum that has a case for each value, and its
+    `#fail "no case"`, raises if it is reached, as a mistake of the compiler.
+
     {1 Memory}
 
     Each local is a block of memory of its own: a parameter, a variable, or a
@@ -63,7 +68,9 @@ module Parts : Map.S with type key = int
 (** What a part of a value is before anything is put there. *)
 type fill =
   | Zero  (** as in [int[4] values = {};] *)
-  | Unset  (** as in `int x;`, which is an error to read *)
+  | Unset
+      (** as in `int x;`. [Check] rejects a read of a variable that may not be
+          set, so the evaluator raises if it reads one. *)
 
 type block
 (** A block of the memory of an evaluation. *)
@@ -129,8 +136,6 @@ type function_ = {
 type problem =
   | Undefined of Arithmetic.undefined
       (** a check that fails, as `1 / 0`, or `xs[4]` of an `int[4]` *)
-  | No_case  (** a `switch` on an enum with a value that no `case` has *)
-  | Unset_value  (** a read of a part that was never given a value *)
   | Freed  (** a pointer to a local whose block has ended *)
   | Reinterpreted
       (** a cast of a pointer to an integer or to a pointer to another type, as

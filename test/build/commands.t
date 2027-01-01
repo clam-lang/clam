@@ -254,3 +254,23 @@ The limits of an evaluation at compile time reach `clamc` through `clam`:
       │              ^^^^^^^^ it takes more than 3 steps
       = help: raise the limit with `-fconstexpr-steps=N`
   $ rm -r deep.clm target
+
+A feature with a number needs one that is not negative, and one without takes
+none:
+
+  $ clamc -fconstexpr-depth f.clm
+  Usage: clamc [--help] [OPTION]… [FILE]
+  clamc: option '-f': `-fconstexpr-depth` needs `=N`
+  [124]
+  $ clamc -fconstexpr-steps=-1 f.clm
+  Usage: clamc [--help] [OPTION]… [FILE]
+  clamc: option '-f': `-fconstexpr-steps` needs a number that is not negative
+  [124]
+  $ clam check -fconstexpr-depth=many f.clm
+  Usage: clam check [--help] [OPTION]… [FILE]
+  clam: option '-f': `-fconstexpr-depth` needs a number that is not negative
+  [124]
+  $ clamc -fsyntax-only=3 f.clm
+  Usage: clamc [--help] [OPTION]… [FILE]
+  clamc: option '-f': `-fsyntax-only` takes no value
+  [124]
