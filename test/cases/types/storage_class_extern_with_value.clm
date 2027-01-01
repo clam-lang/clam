@@ -1,0 +1,21 @@
+// The value and the body are wrong only if the `extern` is meant, so there is one
+// error for each.
+static extern int a = 1;
+extern static int b() { return 1; }
+
+module type Config { static extern int SIZE = 1; }
+
+module holds(elem : Config) {
+    static extern int in_functor = 1;
+    extern static int function_in_functor() { return 1; }
+}
+
+void f() {
+    static extern int in_function = 1;
+}
+
+// Here it is meant.
+extern int c = 1;
+extern int d() { return 1; }
+
+int main() { return 0; }

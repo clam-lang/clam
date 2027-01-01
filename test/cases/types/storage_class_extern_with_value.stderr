@@ -1,0 +1,48 @@
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_extern_with_value.clm:3:8
+  3 │  static extern int a = 1;
+    │  ------ ^^^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+error: cannot combine `static` with `extern`
+    ┌─ storage_class_extern_with_value.clm:4:8
+  4 │  extern static int b() { return 1; }
+    │  ------ ^^^^^^ not allowed with `extern`
+    │  │
+    │  `extern` here
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_extern_with_value.clm:6:29
+  6 │  module type Config { static extern int SIZE = 1; }
+    │                       ------ ^^^^^^ not allowed with `static`
+    │                       │
+    │                       `static` here
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_extern_with_value.clm:9:12
+  9 │      static extern int in_functor = 1;
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: cannot combine `static` with `extern`
+    ┌─ storage_class_extern_with_value.clm:10:12
+ 10 │      extern static int function_in_functor() { return 1; }
+    │      ------ ^^^^^^ not allowed with `extern`
+    │      │
+    │      `extern` here
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_extern_with_value.clm:14:12
+ 14 │      static extern int in_function = 1;
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: `extern` variable with an initializer
+    ┌─ storage_class_extern_with_value.clm:18:16
+ 18 │  extern int c = 1;
+    │                 ^ cannot have an initializer
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it
+error: `extern` function with a body
+    ┌─ storage_class_extern_with_value.clm:19:16
+ 19 │  extern int d() { return 1; }
+    │                 ^^^^^^^^^^^^^ cannot have a body
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it
