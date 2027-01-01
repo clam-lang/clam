@@ -152,10 +152,9 @@ let rec is_bit_field = function
   | [ Member { member = { is_bit_field; _ }; _ } ] -> is_bit_field
   | _ :: rest -> is_bit_field rest
 
-let nth list index =
-  match List.nth_opt list index with
-  | Some found -> found
-  | None -> disagrees "there is no member %d" index
+let nth members index =
+  if index < Iarray.length members then Iarray.get members index
+  else disagrees "there is no member %d" index
 
 (* [found] is the type of a value for the member, or of the member as a
    projection has it. A bit-field can be laid out as another integer type than
@@ -212,17 +211,18 @@ let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 (* The members that a struct has a value for. *)
 let members env ty =
   match body_of env ty with
-  | Struct members -> List.filter is_member members
+  | Struct members ->
+      Iarray.to_list members |> List.filter is_member |> Iarray.of_list
   | Union _ | Enum_union _ -> expect_kind "a struct" ty
 
 let expect_same_length ~what expected found =
-  if List.compare_lengths expected found <> 0 then
-    disagrees "expected %d %s, found %d" (List.length expected) what
-      (List.length found)
+  if Iarray.length expected <> Iarray.length found then
+    disagrees "expected %d %s, found %d" (Iarray.length expected) what
+      (Iarray.length found)
 
 let iter_pairs ~what f expected found =
   expect_same_length ~what expected found;
-  List.iter2 f expected found
+  Iarray.iter2 f expected found
 
 (* Globals *)
 
@@ -388,7 +388,7 @@ let constant env = function
 
 let aggregate env part = function
   | Make_struct (ty, values) ->
-      let values = List.map part values in
+      let values = Iarray.of_list (List.map part values) in
       iter_pairs ~what:"members" expect_in_member (members env ty) values
   | Make_union { id; member; value } ->
       expect_member_of (expect_union env id) member (part value)
@@ -396,7 +396,7 @@ let aggregate env part = function
       expect_case env (Adt id) case ~tag ~payload ~check:(fun ty value ->
           expect ty (part value))
   | Make_array { element; values } ->
-      List.iter (fun value -> expect element (part value)) values
+      Iarray.iter (fun value -> expect element (part value)) values
 
 let cast ~from ~into =
   if not (is_castable ~from ~into) then
@@ -583,9 +583,9 @@ let expect_result env ty =
 let called env = function
   | Constant (Function { global = Header_macro _; signature }) -> (
       match signature with
-      | { params = []; is_variadic = false; _ } -> Function_pointer signature
-      | { params = _ :: _; _ } | { is_variadic = true; _ } ->
-          disagrees "a macro with parameters")
+      | { params; is_variadic = false; _ } when Iarray.length params = 0 ->
+          Function_pointer signature
+      | _ -> disagrees "a macro with parameters")
   | (Constant _ | Load _) as pointer -> operand env pointer
 
 let call env result callee args =
@@ -594,7 +594,7 @@ let call env result callee args =
   match called env callee with
   | Function_pointer { params; result = gives; is_variadic } ->
       let extra = if is_variadic then Allowed else Not_allowed in
-      arguments params args ~extra;
+      arguments (Iarray.to_list params) args ~extra;
       Option.iter (expect gives) result
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
     | Array _ | Slice _ ) as ty ->
@@ -774,7 +774,7 @@ let function_ env ({ symbol; params; result; body; _ } : fn) =
   let types = List.map (parameter env) params in
   (match Symbol.Map.find_opt symbol env.imports.native with
   | Some (Import_function (_, signature)) ->
-      arguments signature.params types ~extra:Not_allowed;
+      arguments (Iarray.to_list signature.params) types ~extra:Not_allowed;
       expect signature.result result
   | Some (Import_variable _) | None -> ());
   let env = List.fold ~init:{ env with result } declare params in

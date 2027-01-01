@@ -38,7 +38,7 @@ type ty =
 
 and text =
   | Bytes of string
-  | Units of { prefix : string; units : int list }
+  | Units of { prefix : string; units : int iarray }
       (** of 16 or 32 bits, with the prefix `u` or `U` *)
 
 and unary = Address | Deref | Negate | Bit_not | Not

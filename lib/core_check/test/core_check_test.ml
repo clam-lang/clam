@@ -102,7 +102,11 @@ let%expect_test "what is stored, returned and passed" =
   with_body "int f() { return 1; }" (fun _ -> [ Return (Constant (Zero Void)) ]);
   [%expect {| f#0: expected `int`, found `void` in `return;` |}];
   let takes_int =
-    { params = [ Integer int ]; result = Void; is_variadic = false }
+    {
+      params = Iarray.of_list [ Integer int ];
+      result = Void;
+      is_variadic = false;
+    }
   in
   let call args ({ symbol; _ } : fn) =
     [ Call { result = None; callee = named symbol takes_int; args } ]
@@ -145,12 +149,10 @@ let%expect_test "only the innermost part is shown" =
 (* The module with another value for its last variable. *)
 let with_value src value =
   let ({ variables; _ } as core) = lowered src in
-  let last = List.length variables - 1 in
   let variables =
-    List.mapi
-      (fun index (v : variable) ->
-        if index = last then { v with value = value v } else v)
-      variables
+    match List.rev variables with
+    | last :: before -> List.rev ({ last with value = value last } :: before)
+    | [] -> []
   in
   show { core with variables }
 
@@ -158,7 +160,8 @@ let%expect_test "the value of a variable" =
   let src = "int[2] xs = { 1, 2 };" in
   let array values _ : static =
     let values = List.map (fun value : static -> Constant value) values in
-    Aggregate (Make_array { element = Integer int; values })
+    Aggregate
+      (Make_array { element = Integer int; values = Iarray.of_list values })
   in
   with_value src (array [ integer int 1 ]);
   [%expect {| xs#0: expected `int[2]`, found `int[1]` |}];
@@ -258,7 +261,8 @@ let%expect_test "the payload of an enum union" =
   with_body src (payload 2 (Integer int));
   [%expect {| f#2: there is no member 2 in `e%0.a` |}];
   let union nth ({ params; _ } : fn) =
-    match (List.nth params nth).slot.ty with
+    (* The parameters of one function in a test. *)
+    match ((List.nth [@alert "-slow_search"]) params nth).slot.ty with
     | Adt id as ty ->
         let value = number int 1 in
         [
@@ -331,10 +335,18 @@ let%expect_test "a call through a pointer to a function" =
   let ({ functions; _ } : t) = lowered src in
   let ({ symbol; _ } : fn) = List.hd functions in
   let g : signature =
-    { params = [ Integer int ]; result = Integer int; is_variadic = false }
+    {
+      params = Iarray.of_list [ Integer int ];
+      result = Integer int;
+      is_variadic = false;
+    }
   in
   let other : signature =
-    { params = [ Bool ]; result = Floating Double; is_variadic = false }
+    {
+      params = Iarray.of_list [ Bool ];
+      result = Floating Double;
+      is_variadic = false;
+    }
   in
   let call pointer arg ty _ =
     let result = nine (unqualified ty) in
@@ -355,14 +367,17 @@ let%expect_test "a call through a pointer to a function" =
     {| g#0: expected a pointer to a function, found `int` in `int %9 = 1(1);` |}]
 
 let%expect_test "a call of a function from a header" =
-  let abs = Header_function { name = "abs"; param_types_in_c = [ "int" ] } in
+  let abs =
+    Header_function
+      { name = "abs"; param_types_in_c = Iarray.of_list [ "int" ] }
+  in
   let call ?(is_variadic = false) params args ty _ =
     let signature = { params; result = Integer int; is_variadic } in
     let callee = function_constant abs signature in
     [ Call { result = Some (nine (unqualified ty)); callee; args } ]
   in
   let src = "void f() {}" and one = number int 1 in
-  let takes_int = [ Integer int ] in
+  let takes_int = Iarray.of_list [ Integer int ] in
   with_body src (call takes_int [ one ] (Integer int));
   [%expect {| ok |}];
   with_body src (call takes_int [ one ] (Integer long));
@@ -372,12 +387,14 @@ let%expect_test "a call of a function from a header" =
   [%expect {| f#0: too many arguments in `int %9 = header::abs(1, 1);` |}];
   with_body src (call ~is_variadic:true takes_int [ one; one ] (Integer int));
   [%expect {| ok |}];
-  with_body src (call [] [] (Integer int));
+  with_body src (call (Iarray.of_list []) [] (Integer int));
   [%expect {| f#0: expected 0 parameters, found 1 in `&header::abs` |}]
 
 let%expect_test "a macro from a header" =
   let next ?(is_variadic = false) params =
-    let signature = { params; result = Integer int; is_variadic } in
+    let signature =
+      { params = Iarray.of_list params; result = Integer int; is_variadic }
+    in
     function_constant (Header_macro "NEXT") signature
   in
   let call ?(ty = Integer int) callee args _ =
@@ -410,7 +427,9 @@ let%expect_test "a call that gives a `void`" =
   let ({ symbol; _ } : fn) = List.hd functions in
   let result = nine (unqualified Void) in
   let called result _ =
-    let signature = { params = []; result = Void; is_variadic = false } in
+    let signature =
+      { params = Iarray.of_list []; result = Void; is_variadic = false }
+    in
     [ Call { result; callee = named symbol signature; args = [] } ]
   in
   with_body src (called None);
@@ -682,9 +701,11 @@ let parameter_key () =
   let ({ imports; _ } : t) = functor_body () in
   List.find_map
     (function
-      | Import_function (_, { params = (Abstract _ as key) :: _; _ }) ->
-          Some key
-      | Import_function _ | Import_variable _ -> None)
+      | Import_function (_, { params; _ }) -> (
+          match Iarray.to_list params with
+          | (Abstract _ as key) :: _ -> Some key
+          | _ -> None)
+      | Import_variable _ -> None)
     imports
   |> Option.get
 

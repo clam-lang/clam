@@ -158,7 +158,7 @@ and slot = { ty : ty; access : Qualifier.access }
     The value in a slot has the type without a `restrict` of its own, as a copy
     of what is `restrict` is not. *)
 
-and signature = { params : ty list; result : ty; is_variadic : bool }
+and signature = { params : ty iarray; result : ty; is_variadic : bool }
 
 (** {1 Names} *)
 
@@ -192,7 +192,7 @@ type global =
       (** a function or variable of that name in C, which the program declares
           itself: `extern int putchar(int c);`. Its text is `extern::putchar`.
       *)
-  | Header_function of { name : string; param_types_in_c : string list }
+  | Header_function of { name : string; param_types_in_c : string iarray }
       (** a function that a C header declares, with the types of its parameters
           as C writes them, such as `struct point`. Its text is `header::abs`.
       *)
@@ -324,7 +324,8 @@ type 'part aggregate =
     }
       (** an enum union that holds the case: [(Shape){.side = n}]. Its tag has
           this type, and the index of the [case] as its value. *)
-  | Make_array of { element : ty; values : 'part list }  (** [(int[2]){n, 1}] *)
+  | Make_array of { element : ty; values : 'part iarray }
+      (** [(int[2]){n, 1}] *)
 
 (** What a module's variable starts as. Nothing computes it, so it is the one
     kind of value that is inside others:
@@ -601,9 +602,9 @@ type adt = {
     [type Point = struct { int; int; };]. *)
 
 and body =
-  | Struct of member_decl list
-  | Union of member_decl list
-  | Enum_union of { tag : Integer.t; payloads : slot list }
+  | Struct of member_decl iarray
+  | Union of member_decl iarray
+  | Enum_union of { tag : Integer.t; payloads : slot iarray }
       (** laid out as a struct of the tag and an unnamed union of the payloads.
           For [enum union { int side; long area; void none; }]:
 

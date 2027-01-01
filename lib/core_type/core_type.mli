@@ -114,7 +114,7 @@ val slice_element : Core.ty -> Core.slot
 (** [slice_element ty] is the place of an element of a slice of type [ty]: a
     `const int` for `const int[]`. It raises if [ty] is not a slice. *)
 
-val slice_members : Core.slot -> Core.member_decl list
+val slice_members : Core.slot -> Core.member_decl iarray
 (** [slice_members element] is the two members of a slice of such elements: the
     pointer `ptr` and the `size_t` `len`. So a slice can be handled as a struct,
     although it has no declaration. *)
@@ -147,6 +147,10 @@ val of_place : Core.place -> Core.slot
 *)
 
 (** {1 Values} *)
+
+val of_aggregate : _ Core.aggregate -> Core.ty
+(** [of_aggregate aggregate] is the type of what [aggregate] makes: for
+    [(int[2]){n, 1}] it is [int[2]], with a length for each value. *)
 
 val of_static : Core.static -> Core.ty
 (** [of_static static] is the type of a value that a module's variable starts

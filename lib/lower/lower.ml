@@ -60,12 +60,12 @@ let adt_body (body : Ty.body) : Core.body * int option =
   let (body, packing) : Core.body * int option =
     match body with
     | Members { members; packing } ->
-        (Struct (List.map member_decl members), packing)
+        (Struct (Iarray.map member_decl members), packing)
     | Alternatives { members; packing } ->
-        (Union (List.map member_decl members), packing)
+        (Union (Iarray.map member_decl members), packing)
     | Cases { tag; cases } ->
         let payloads =
-          List.map (fun (case : Ty.member) -> slot case.slot) cases
+          Iarray.map (fun (case : Ty.member) -> slot case.slot) cases
         in
         (Enum_union { tag; payloads }, None)
   in

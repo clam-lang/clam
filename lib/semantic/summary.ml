@@ -95,7 +95,7 @@ let module_named name module_ =
 let member_named (analysis : Driver.analysis)
     ({ body_id; index } : Named.member) =
   if Ty.Body_id.Map.mem body_id analysis.structs then
-    List.nth_opt (Ty.all_members analysis.structs body_id) index
+    Ty.member_at analysis.structs body_id index
     |> Option.and_then (fun ({ name; slot; _ } : Ty.member) ->
         name
         |> Option.map (fun name -> Format.asprintf "%a %s" Ty.pp_slot slot name))

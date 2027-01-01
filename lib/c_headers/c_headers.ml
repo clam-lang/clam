@@ -384,14 +384,13 @@ let record_header ({ shared; _ } as import) id definition =
 let same_bits (a : Ty.bits) (b : Ty.bits) =
   a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
 
-let same_member_list (a : Ty.member list) (b : Ty.member list) =
-  List.compare_lengths a b = 0
-  && List.for_all2
-       (fun (a : Ty.member) (b : Ty.member) ->
-         Option.equal String.equal a.name b.name
-         && Ty.slots_agree a.slot b.slot
-         && Option.equal same_bits a.bits b.bits)
-       a b
+let same_member_list (a : Ty.member iarray) (b : Ty.member iarray) =
+  Iarray.equal
+    (fun (a : Ty.member) (b : Ty.member) ->
+      Option.equal String.equal a.name b.name
+      && Ty.slots_agree a.slot b.slot
+      && Option.equal same_bits a.bits b.bits)
+    a b
 
 let same_members (a : Ty.members) (b : Ty.members) =
   Option.equal Int.equal a.packing b.packing
@@ -513,7 +512,7 @@ and define import id kind { members; packing } =
       is_unaligned = alignment_in ~packing ty < Clang.alignment ty;
     }
   in
-  let members = List.map member members in
+  let members = Iarray.of_list (List.map member members) in
   let body : Ty.body =
     match kind with
     | Clang.Union -> Alternatives { members; packing }
@@ -776,7 +775,9 @@ let constant_key name : Interface.constant -> C_key.t = function
       Constant
         { name; ty; value = Format.asprintf "%a" Floating.pp_value value }
   | C_string { units; _ } ->
-      let value = units |> List.map string_of_int |> String.concat " " in
+      let value =
+        Iarray.to_list units |> List.map string_of_int |> String.concat " "
+      in
       Constant { name; ty = "string"; value }
   | Null -> Constant { name; ty = "nullptr"; value = "" }
   | Enumerator _ -> failwith "an enumerator of C's with a type of its own"
@@ -1018,7 +1019,11 @@ let c_string cursor : Interface.constant option =
       | Integer (Plain_char _ as element) ->
           Some
             (C_string
-               { element; units = Probe.units_written (Clang.name cursor) })
+               {
+                 element;
+                 units =
+                   Iarray.of_list (Probe.units_written (Clang.name cursor));
+               })
       | _ -> None)
   | _ -> None
 

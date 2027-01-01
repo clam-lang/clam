@@ -46,12 +46,12 @@ let rec add_members structs (seen, found) (ty : Ty.t) =
     when not
            (Body_id.Set.mem id seen
            || Module_id.equal (Body_id.module_id id) Module_id.c) ->
-      List.fold
-        ~init:(Body_id.Set.add id seen, found)
+      Iarray.fold_left
         (fun (seen, found) (member : Ty.member) ->
           add_members structs
             (seen, { struct_ = ty; struct_id = id; member } :: found)
             member.slot.ty)
+        (Body_id.Set.add id seen, found)
         (Ty.all_members structs id)
   | Struct _ | Union _ | Enum_union _ | Pointer _ | Slice _ | Optional _
   | Array _ | Function _ | Integer _ | Floating _ | Bool | Void | Nullptr

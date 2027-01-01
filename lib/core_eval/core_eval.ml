@@ -88,9 +88,6 @@ type 'stop run = {
   mutable depth_left : int;  (** how many more calls can be nested *)
   find : Core.global -> (function_, 'stop) result;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
-  mutable members : Core.slot option array Body_id.Map.t;
-      (** of each struct, union and enum union that [is_const] has looked into
-      *)
   mutable empty : bool Body_id.Map.t;
       (** whether each struct, union and enum union takes no room *)
   mutable first_sized : int option Body_id.Map.t;
@@ -412,43 +409,27 @@ and location_value run = function
 and load run frame place =
   location_value run (locate run frame ~use:Access place)
 
-(* The slots of the members of a struct or a union, by their index, so that
-   one is found at once. A padding is none. *)
-let member_slots (decls : Core.member_decl list) =
-  decls
-  |> List.map (fun (decl : Core.member_decl) ->
-      match decl with
-      | Whole slot | Bits { slot; _ } -> Some slot
-      | Padding _ -> None)
-  |> Array.of_list
+(* The slot of the member at index [i] of a struct or a union. It raises on a
+   padding, which has none. *)
+let member_slot (decls : Core.member_decl iarray) i : Core.slot =
+  match Iarray.get decls i with
+  | Whole slot | Bits { slot; _ } -> slot
+  | Padding _ -> failwith "a path into padding"
 
 (* The slot of the part at [step] of what is in [outer]. A member of a struct
    or a union has the access of its declaration, and an element that of its
    array. *)
-let step_slot run adts (outer : Core.slot) step : Core.slot =
-  let members id =
-    match Body_id.Map.find_opt id run.members with
-    | Some slots -> slots
-    | None ->
-        let slots =
-          match Body_id.Map.find_opt id adts with
-          | Some (Core.Struct decls | Union decls) -> member_slots decls
-          | Some (Enum_union { payloads; _ }) ->
-              Array.of_list (List.map Option.some payloads)
-          | None -> failwith "a struct that the function does not name"
-        in
-        run.members <- Body_id.Map.add id slots run.members;
-        slots
-  in
-  let member slots i =
-    match slots.(i) with
-    | Some slot -> slot
-    | None -> failwith "a path into padding"
+let step_slot adts (outer : Core.slot) step : Core.slot =
+  let member id i : Core.slot =
+    match Body_id.Map.find_opt id adts with
+    | Some (Core.Struct decls | Union decls) -> member_slot decls i
+    | Some (Enum_union { payloads; _ }) -> Iarray.get payloads i
+    | None -> failwith "a struct that the function does not name"
   in
   match (outer.ty, step) with
-  | Adt id, (Field i | Alternative i | Payload i) -> member (members id) i
+  | Adt id, (Field i | Alternative i | Payload i) -> member id i
   | Slice { element; access }, Field i ->
-      member (member_slots (Core_type.slice_members { ty = element; access })) i
+      member_slot (Core_type.slice_members { ty = element; access }) i
   | Array { element; _ }, Element _ -> { outer with ty = element }
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
       | Abstract _ | Array _ | Slice _ | Adt _ ),
@@ -456,12 +437,12 @@ let step_slot run adts (outer : Core.slot) step : Core.slot =
       failwith "a path into a value of another type"
 
 (* Whether the part at [path] of [cell] is `const`, or is in what is. *)
-let is_const run (cell : cell) path =
+let is_const (cell : cell) path =
   let rec go (slot : Core.slot) path =
     match (slot.access.constness, path) with
     | Const, _ -> true
     | Mutable, [] -> false
-    | Mutable, step :: path -> go (step_slot run cell.adts slot step) path
+    | Mutable, step :: path -> go (step_slot cell.adts slot step) path
   in
   go cell.declared path
 
@@ -481,7 +462,7 @@ let write run frame (place : Core.place) value =
   match locate run frame ~use:Access place with
   | Part { target = Local block; path; _ } ->
       let cell = live_cell run block in
-      if through_pointer && is_const run cell path then stop Writes_const;
+      if through_pointer && is_const cell path then stop Writes_const;
       cell.value <- with_value cell.value path value
   | Part { target = Text _; _ } -> stop Writes_text
   | Part { target = Nowhere; _ } -> undefined Out_of_bounds
@@ -522,7 +503,7 @@ let rec is_empty run adts (ty : Core.ty) =
           let empty =
             match body_of adts id with
             | Core.Struct decls | Union decls ->
-                List.for_all (is_empty_member run adts) decls
+                Iarray.for_all (is_empty_member run adts) decls
             | Enum_union _ -> false
           in
           run.empty <- Body_id.Map.add id empty run.empty;
@@ -545,7 +526,7 @@ let member_offset run adts id index =
         let first =
           match body_of adts id with
           | Core.Struct decls ->
-              List.find_index
+              Iarray.find_index
                 (fun decl -> not (is_empty_member run adts decl))
                 decls
           | Union _ | Enum_union _ ->
@@ -585,7 +566,7 @@ let path_offset run adts slot path =
         | At_start, At_start -> At_start
         | After_start, _ | _, After_start -> After_start
       in
-      (offset, step_slot run adts slot step))
+      (offset, step_slot adts slot step))
     (At_start, slot) path
 
 (* Whether the address at [path] of [cell] can be that of another object, or of
@@ -621,7 +602,7 @@ let order_in_block run (cell : cell) ~whole_p ~whole_q =
         match offset slot rest with
         | At_start -> Ordered 0
         | After_start -> Unequal)
-    | a :: p, b :: q when a = b -> go (step_slot run cell.adts slot a) p q
+    | a :: p, b :: q when a = b -> go (step_slot cell.adts slot a) p q
     | Element { index = i; _ } :: p, Element { index = j; _ } :: q -> (
         match (slot.ty, p, q) with
         | Array { element; _ }, _, _ when is_empty run cell.adts element ->
@@ -633,8 +614,8 @@ let order_in_block run (cell : cell) ~whole_p ~whole_q =
         if touches () then stop Not_constant else Unequal
     | (Alternative _ as a) :: p, (Alternative _ as b) :: q
     | (Payload _ as a) :: p, (Payload _ as b) :: q -> (
-        let at_a = offset (step_slot run cell.adts slot a) p in
-        let at_b = offset (step_slot run cell.adts slot b) q in
+        let at_a = offset (step_slot cell.adts slot a) p in
+        let at_b = offset (step_slot cell.adts slot b) q in
         match (at_a, at_b) with
         | At_start, At_start -> Ordered 0
         | At_start, After_start | After_start, At_start -> Unequal
@@ -734,7 +715,7 @@ let struct_members frame (ty : Core.ty) =
   | Adt id -> (
       match adt frame id with
       | Struct decls ->
-          decls
+          Iarray.to_list decls
           |> List.mapi (fun i (decl : Core.member_decl) ->
               match decl with Whole _ | Bits _ -> Some i | Padding _ -> None)
           |> List.filter_map Fun.id
@@ -744,7 +725,9 @@ let struct_members frame (ty : Core.ty) =
       failwith "a struct of another type"
 
 let parts values =
-  let set = List.mapi (fun i value -> (i, value)) values |> Parts.of_list in
+  let set =
+    Iarray.to_seq values |> Seq.mapi (fun i value -> (i, value)) |> Parts.of_seq
+  in
   Parts { set; rest = Zero }
 
 let aggregate frame (values : value Core.aggregate) =
@@ -764,7 +747,7 @@ let map_aggregate f : Core.operand Core.aggregate -> value Core.aggregate =
   | Make_union union -> Make_union { union with value = f union.value }
   | Make_case case -> Make_case { case with payload = f case.payload }
   | Make_array array ->
-      Make_array { array with values = List.map f array.values }
+      Make_array { array with values = Iarray.map f array.values }
 
 let rvalue run frame (rvalue : Core.rvalue) =
   let operand = operand run frame in
@@ -809,7 +792,9 @@ let rvalue run frame (rvalue : Core.rvalue) =
 (* The type of [fn], as the constant `&fn` has it. *)
 let signature_of (fn : Core.fn) : Core.signature =
   {
-    params = List.map (fun (local : Core.local) -> local.slot.ty) fn.params;
+    params =
+      Iarray.of_list
+        (List.map (fun (local : Core.local) -> local.slot.ty) fn.params);
     result = fn.result;
     is_variadic = false;
   }
@@ -948,7 +933,6 @@ let call ~steps ~depth ~find f args =
       depth_left = depth;
       find;
       stopped = None;
-      members = Body_id.Map.empty;
       empty = Body_id.Map.empty;
       first_sized = Body_id.Map.empty;
     }

@@ -14,7 +14,7 @@ let signatures_compatible (a : signature) (b : signature) =
   let without_own_restricts ({ params; result; is_variadic } : signature) :
       signature =
     {
-      params = List.map drop_outer_restrict params;
+      params = Iarray.map drop_outer_restrict params;
       result = drop_outer_restrict result;
       is_variadic;
     }
@@ -39,10 +39,9 @@ let signature_converts ~(from : signature) ~(into : signature) =
     || aliasing from = May_alias
        && drop_outer_restrict from = drop_outer_restrict into
   in
-  List.compare_lengths from.params into.params = 0
-  && from.is_variadic = into.is_variadic
+  from.is_variadic = into.is_variadic
   && from.result = into.result
-  && List.for_all2 param_converts from.params into.params
+  && Iarray.equal param_converts from.params into.params
 
 let imported = function
   | Import_function (global, _) | Import_variable (global, _) -> global
@@ -71,10 +70,11 @@ let slice_element : ty -> slot = function
       failwith "the elements of what is not a slice"
 
 let slice_members element =
-  [
-    Whole (unqualified (pointer_to element));
-    Whole (unqualified (Integer Integer.size));
-  ]
+  Iarray.of_list
+    [
+      Whole (unqualified (pointer_to element));
+      Whole (unqualified (Integer Integer.size));
+    ]
 
 let signature = function
   | Function_pointer signature -> signature
@@ -116,7 +116,7 @@ let of_aggregate = function
   | Make_struct (ty, _) -> ty
   | Make_union { id; _ } | Make_case { id; _ } -> Adt id
   | Make_array { element; values } ->
-      Array { element; length = List.length values }
+      Array { element; length = Iarray.length values }
 
 let rec of_static : static -> ty = function
   | Constant constant -> of_constant constant
@@ -150,11 +150,11 @@ let of_rvalue = function
 (* What a value of the type has in it. Padding is no member. *)
 let slots_of = function
   | Struct members | Union members ->
-      List.filter_map
-        (function
-          | Whole slot | Bits { slot; _ } -> Some slot | Padding _ -> None)
-        members
-  | Enum_union { payloads; _ } -> payloads
+      Iarray.to_list members
+      |> List.filter_map (function
+        | Whole slot | Bits { slot; _ } -> Some slot
+        | Padding _ -> None)
+  | Enum_union { payloads; _ } -> Iarray.to_list payloads
 
 let rec is_assignable adts ({ ty; access } : slot) =
   match (access.constness, ty) with

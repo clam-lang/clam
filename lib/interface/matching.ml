@@ -135,6 +135,7 @@ and difference st wanted found : Mismatch.body option =
       | _ -> Some Kinds)
 
 and members_difference st wanted found =
+  let wanted = Iarray.to_list wanted and found = Iarray.to_list found in
   let names = List.map (fun (member : Ty.member) -> member.name) in
   if List.equal (Option.equal String.equal) (names wanted) (names found) then
     List.combine wanted found

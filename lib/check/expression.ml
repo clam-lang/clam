@@ -83,7 +83,7 @@ let units_of width strings =
       Result.bind units (fun units ->
           Text.units width text
           |> Result.map (fun more -> List.rev_append more units)))
-  |> Result.map List.rev
+  |> Result.map (fun units -> Iarray.of_list (List.rev units))
 
 let string_of_prefix st e prefix strings =
   let element = unit_type st prefix in
@@ -216,7 +216,7 @@ type found = {
 
 let rec find_member st id name =
   Ty.all_members (structs st) id
-  |> List.find_mapi (fun index ({ slot; _ } as member : Ty.member) ->
+  |> Iarray.find_mapi (fun index ({ slot; _ } as member : Ty.member) ->
       match (member.name, slot.ty) with
       | Some other, _ when String.equal other name ->
           Some
@@ -1395,7 +1395,7 @@ and braced_slice st b span ty element =
       match missing_elements st elements ~length ~within:[] with
       | [] ->
           let values = List.rev values in
-          let elements = element_layouts st elements in
+          let elements = Iarray.of_list (element_layouts st elements) in
           typed span (Slice_literal { values; elements }) ty
       | missing -> without_all st b span ty filled missing)
 

@@ -22,9 +22,9 @@ let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
   | Make_struct (ty, values) -> ty :: List.concat_map of_part values
   | Make_union { value; _ } -> of_part value
   | Make_case { payload; _ } -> of_part payload
-  | Make_array { element; values } ->
-      Array { element; length = List.length values }
-      :: List.concat_map of_part values
+  | Make_array { values; _ } as array ->
+      Core_type.of_aggregate array
+      :: List.concat_map of_part (Iarray.to_list values)
 
 let rec of_static : static -> ty list = function
   | Constant constant -> of_constant constant
@@ -54,7 +54,8 @@ let of_rvalue = function
   | Compare (_, a, b) ->
       of_operand a @ of_operand b
 
-let of_signature { params; result; is_variadic = _ } = result :: params
+let of_signature { params; result; is_variadic = _ } =
+  result :: Iarray.to_list params
 
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with
@@ -92,9 +93,10 @@ let ty_of_member = function
 
 let members_of { body; _ } =
   match body with
-  | Struct members | Union members -> List.map ty_of_member members
+  | Struct members | Union members ->
+      Iarray.to_list members |> List.map ty_of_member
   | Enum_union { tag; payloads } ->
-      Integer tag :: List.map (fun { ty; _ } -> ty) payloads
+      Integer tag :: (Iarray.to_list payloads |> List.map (fun { ty; _ } -> ty))
 
 let written { adts; imports; variables; functions; file = _; headers = _ } =
   let members =

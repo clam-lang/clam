@@ -148,10 +148,10 @@ let rec pp_tag tags ppf = function
   | Bool -> Format.pp_print_string ppf "bool"
   | Void -> Format.pp_print_string ppf "void"
   | Function_pointer { params; result; is_variadic } ->
-      Format.fprintf ppf "function%d%s_%a" (List.length params)
+      Format.fprintf ppf "function%d%s_%a" (Iarray.length params)
         (if is_variadic then "v" else "")
         (pp_tag tags) result;
-      List.iter (Format.fprintf ppf "_%a" (pp_tag tags)) params
+      Iarray.iter (Format.fprintf ppf "_%a" (pp_tag tags)) params
   | Pointer _ as ty ->
       Format.fprintf ppf "to_%a" (pp_slot_tag tags) (Core_type.pointee ty)
   | Adt id ->
@@ -258,10 +258,12 @@ let failure_text = function
   | No_case -> "the `switch` has no case for the value of its enum"
 
 let text element units =
-  let units = Iarray.to_list units in
   let text : C_ast.text =
     match Integer.width element with
-    | 8 -> Bytes (units |> List.map Char.chr |> List.to_seq |> String.of_seq)
+    | 8 ->
+        Bytes
+          (String.init (Iarray.length units) (fun index ->
+               Char.chr (Iarray.get units index)))
     | 16 -> Units { prefix = "u"; units }
     | 32 -> Units { prefix = "U"; units }
     | _ -> failwith "a character of another width"
@@ -448,9 +450,10 @@ let aggregate tags part : _ aggregate -> C_ast.expr =
       Compound (c_adt tags id, [ designated member (Value (part value)) ])
   | Make_case { id; case; tag; payload } ->
       Compound (c_adt tags id, case_items case tag (Value (part payload)))
-  | Make_array { element; values } ->
-      let ty = Array { element; length = List.length values } in
-      Compound (c_ty tags ty, [ init_item (Braces (values_of values)) ])
+  | Make_array { values; _ } as array ->
+      Compound
+        ( c_ty tags (Core_type.of_aggregate array),
+          [ init_item (Braces (values_of (Iarray.to_list values))) ] )
 
 let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
@@ -538,7 +541,9 @@ let pp_place tags ppf at = C_print.pp_expr ppf (place tags at)
 
 let pp_params tags ppf { params; is_variadic; result = _ } =
   let rest = if is_variadic then ", ..." else "" in
-  Format.fprintf ppf "(%a%s)" (C_print.pp_commas (pp_ty tags)) params rest
+  Format.fprintf ppf "(%a%s)"
+    (C_print.pp_commas (pp_ty tags))
+    (Iarray.to_list params) rest
 
 let pp_declaration tags ppf (local : local) =
   Format.fprintf ppf "%a %a" (pp_slot tags) local.slot pp_local local
@@ -599,7 +604,7 @@ let called tags callee args : C_ast.expr =
            global = Header_function { param_types_in_c; _ } as f;
            signature = { params; _ } as signature;
          }) ->
-      let params = List.combine params param_types_in_c in
+      let params = Iarray.combine params param_types_in_c |> Iarray.to_list in
       Call
         ( function_ tags f signature,
           List.map (header_argument tags) (with_types params args) )
@@ -615,7 +620,7 @@ let called tags callee args : C_ast.expr =
         Pointer_to_function
           {
             result = c_result tags result;
-            params = List.map (c_ty tags) params;
+            params = Iarray.to_list params |> List.map (c_ty tags);
             is_variadic;
           }
       in
@@ -803,16 +808,16 @@ let pp_member_decl tags ppf index = function
 let pp_members tags ppf : Aggregates.t -> unit = function
   | Incomplete _ -> ()
   | Adt { body = Struct members | Union members; _ } ->
-      List.iteri (pp_member_decl tags ppf) members
+      Iarray.iteri (pp_member_decl tags ppf) members
   | Adt { body = Enum_union { tag; payloads }; _ } ->
       Format.fprintf ppf " %a clam_tag;" Integer.pp tag;
       Format.fprintf ppf " union {%a };"
-        (fun ppf -> List.iteri (pp_numbered tags ppf))
+        (fun ppf -> Iarray.iteri (pp_numbered tags ppf))
         payloads
   | Array { element; length } ->
       Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
   | Slice element ->
-      List.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
+      Iarray.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
 
 (* The attribute aligns each member to one byte. Only the pragma can give another
    limit where there are bit-fields. *)

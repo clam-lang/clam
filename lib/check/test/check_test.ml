@@ -22,7 +22,7 @@ let rec pp_constant ppf : Typed.constant -> unit = function
         payload
   | Zero_value -> Format.pp_print_string ppf "{}"
   | Slice_value { elements = Unnamed values; length; _ } ->
-      Format.fprintf ppf "%a (%d)" pp_braced values length
+      Format.fprintf ppf "%a (%d)" pp_braced (Iarray.to_list values) length
   | Slice_value { elements = Starting_at address; length; _ } ->
       Format.fprintf ppf "%a (%d)" pp_address address length
   | Slice_value { elements = Text_units units; length; _ } ->
@@ -32,7 +32,7 @@ and pp_units ppf units =
   let pp_sep ppf () = Format.pp_print_string ppf " " in
   Format.fprintf ppf "text[%a]"
     (Format.pp_print_list ~pp_sep Format.pp_print_int)
-    units
+    (Iarray.to_list units)
 
 and pp_braced ppf values =
   let pp_sep ppf () = Format.pp_print_string ppf ", " in
