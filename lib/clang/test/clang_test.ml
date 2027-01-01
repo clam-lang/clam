@@ -83,7 +83,11 @@ typedef int other_takes(int (*)(int)) __attribute__((preserve_most));
 typedef int takes_other(other *);
 typedef int (*returns_other(int))(int) __attribute__((preserve_most));
 typedef other *returns_other_too(int);
-typedef int plain();|}
+typedef int plain();
+typedef void borrows(__attribute__((noescape)) int *);
+typedef void borrows_second(int, __attribute__((noescape)) int *);
+typedef void borrows_and_leaves(__attribute__((noescape)) int *) __attribute__((noreturn));
+typedef void takes_borrowing(borrows *);|}
   in
   with_unit text @@ fun unit_ ->
   Clang.declarations unit_
@@ -113,4 +117,8 @@ typedef int plain();|}
     returns_other: called differently
     returns_other_too: none
     plain: none
+    borrows: none
+    borrows_second: none
+    borrows_and_leaves: never returns
+    takes_borrowing: none
     |}]
