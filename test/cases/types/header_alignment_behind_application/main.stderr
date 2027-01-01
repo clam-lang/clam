@@ -1,0 +1,20 @@
+error: mismatched types
+    ┌─ main.clm:40:12
+ 40 │      return desc; // error: a `struct desc` can be anywhere
+    │             ^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:44:12
+ 44 │      return descs; // error
+    │             ^^^^^ expected `alignas(16) struct desc[]`, found `struct desc[]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:48:12
+ 48 │      return box; // error: another argument, so another struct
+    │             ^^^ expected `main::holds(main::same(main::aligned))::Box*`, found `main::holds(main::same(main::plain))::Box*`
+error: mismatched types
+    ┌─ main.clm:53:12
+ 53 │      return f; // error
+    │             ^ expected `alignas(16) struct desc*(alignas(16) struct desc*)*`, found `struct desc*(struct desc*)*`

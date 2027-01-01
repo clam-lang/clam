@@ -1,0 +1,54 @@
+// The same struct behind two applications, once with an alignment and once without.
+module virtio = #include "virtio.h";
+
+module type Any { type Key; }
+
+module same(elem : Any) {
+    type Key = elem::Key;
+}
+
+module holds(elem : Any) {
+    type Pointer = elem::Key*;
+    type Keys = elem::Key[];
+    type Box = struct { elem::Key* key; };
+}
+
+module aligned {
+    type Key = virtio::desc_t;
+}
+
+module plain {
+    type Key = struct virtio::desc;
+}
+
+module same_aligned = same(aligned);
+module again = same(aligned);
+module same_plain = same(plain);
+
+module a = holds(same_aligned);
+module b = holds(again);
+module p = holds(same_plain);
+
+a::Pointer keep(b::Pointer desc) { return desc; }
+
+struct virtio::desc* keep_plain(p::Pointer desc) { return desc; }
+
+unsigned int sum(a::Keys descs) {
+    unsigned int total = 0;
+    for (size_t i = 0; i < descs.len; i++) {
+        total += descs[i].len * (unsigned int)virtio::is_aligned(&descs[i]);
+    }
+    return total;
+}
+
+int main() {
+    virtio::desc_t desc = { 1, 2, 3 };
+    struct virtio::desc plain_desc = { 4, 5, 6 };
+    a::Box box = { &desc };
+    b::Box copy = box; // `same_aligned` and `again` are made in the same way
+    p::Box other = { copy.key }; // without the alignment
+    other.key = keep_plain(&plain_desc);
+    a::Pointer(b::Pointer)* f = keep;
+    virtio::desc_t[2] row = { desc, *f(copy.key) };
+    return (int)(sum(row[..]) + other.key.len) - 9;
+}

@@ -273,6 +273,20 @@ let%expect_test "an address that promises more than its place has" =
   [%expect
     {| f#1: expected a place for `int`, found one for `alignas(1) int`, which is less aligned in `&pairs%9[1].b` |}]
 
+let%expect_test "pointers that differ only in the alignment behind them" =
+  let aligned = { (unqualified (Integer int)) with alignment = More 16 } in
+  let copied_to ty f = [ computed ty (Use (Load (first f))) ] in
+  with_body "void f(int* p) {}" (copied_to (pointer_to aligned));
+  [%expect
+    {| f#0: expected `alignas(16) int*`, found `int*` in `alignas(16) int* %9 = p%0;` |}];
+  with_body "void f(int[] p) {}" (copied_to (slice_of aligned));
+  [%expect
+    {| f#0: expected `alignas(16) int[]`, found `int[]` in `alignas(16) int[] %9 = p%0;` |}];
+  with_body "void f(int** p) {}"
+    (copied_to (pointer_to (unqualified (pointer_to aligned))));
+  [%expect
+    {| f#0: expected `alignas(16) int**`, found `int**` in `alignas(16) int** %9 = p%0;` |}]
+
 let%expect_test "a slice is a struct" =
   let src = "void f(int[] a) {}" in
   let int_slot = unqualified (Integer int) in
