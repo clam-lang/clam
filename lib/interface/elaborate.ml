@@ -318,11 +318,35 @@ let incomplete t (ty : Ty.t) =
 
 (* Types *)
 
+(* How many times each keyword of an integer type is written. *)
+type integer_keywords = {
+  char : int;
+  short : int;
+  long : int;
+  int : int;
+  signed : int;
+  unsigned : int;
+}
+
+let count_integer_keywords keywords =
+  let add counts : Token.kind -> integer_keywords = function
+    | Char -> { counts with char = counts.char + 1 }
+    | Short -> { counts with short = counts.short + 1 }
+    | Long -> { counts with long = counts.long + 1 }
+    | Int -> { counts with int = counts.int + 1 }
+    | Signed -> { counts with signed = counts.signed + 1 }
+    | Unsigned -> { counts with unsigned = counts.unsigned + 1 }
+    | _ -> counts
+  in
+  List.fold
+    ~init:{ char = 0; short = 0; long = 0; int = 0; signed = 0; unsigned = 0 }
+    add keywords
+
 (* As in C, the keywords of an integer type can be in any order. *)
 let integer t keywords : Integer.t option =
-  let count keyword = List.length (List.filter (( = ) keyword) keywords) in
+  let count = count_integer_keywords keywords in
   let rank : Integer.rank option =
-    match (count Token.Char, count Short, count Long, count Int) with
+    match (count.char, count.short, count.long, count.int) with
     | 1, 0, 0, 0 -> Some Char
     | 0, 1, 0, (0 | 1) -> Some Short
     | 0, 0, 0, (0 | 1) -> Some Int
@@ -330,7 +354,7 @@ let integer t keywords : Integer.t option =
     | 0, 0, 2, (0 | 1) -> Some Long_long
     | _ -> None
   in
-  match (rank, count Signed, count Unsigned) with
+  match (rank, count.signed, count.unsigned) with
   | Some Char, 0, 0 -> Some (Plain_char t.target.char)
   | Some rank, (0 | 1), 0 -> Some (Ranked (rank, Signed))
   | Some rank, 0, 1 -> Some (Ranked (rank, Unsigned))
