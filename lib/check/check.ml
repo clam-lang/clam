@@ -386,8 +386,9 @@ let set_progress ctx symbol progress =
   ctx.progress <- Symbols.add symbol progress ctx.progress
 
 (* A `constexpr` function is checked aside from what is being checked, which
-   can be another function, as for `case twice(2):` in it. What its check
-   reports decides whether it can be lowered: one with an error cannot. *)
+   can be another function, as for `case twice(2):` in it. One with an error
+   cannot be lowered, nor one with a part that was reported before, as a syntax
+   error, which is not in what its check reports. *)
 let check_constexpr ctx (st : State.t) symbol { names; owner; decl } =
   match Symbols.find_opt symbol ctx.progress with
   | Some (Checked { fn; _ }) -> fn
@@ -399,18 +400,23 @@ let check_constexpr ctx (st : State.t) symbol { names; owner; decl } =
         owned_by st owner @@ fun () ->
         Flow.aside st.flow @@ fun () -> function_ st names decl
       in
+      let body = Option.map (Constexpr_body.check st.interface.values) fn in
       let diagnostics =
         diagnostics
         @ Option.fold ~none:[]
-            ~some:(Constexpr_body.errors st.interface.values)
-            fn
+            ~some:(fun ({ errors; _ } : Constexpr_body.t) -> errors)
+            body
       in
       report_all st diagnostics;
       let run =
-        match fn with
-        | Some fn when not (List.exists Diagnostic.is_error diagnostics) ->
+        match (fn, body) with
+        | Some fn, Some { body = Complete; _ }
+          when not (List.exists Diagnostic.is_error diagnostics) ->
             Not_lowered fn
-        | Some _ | None -> Has_errors
+        | Some _, Some { body = Complete | Has_reported_part; _ }
+        | Some _, None
+        | None, _ ->
+            Has_errors
       in
       set_progress ctx symbol (Checked { fn; run });
       fn

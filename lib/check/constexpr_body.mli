@@ -20,9 +20,21 @@
     compile time if the function that it points to then is `constexpr`, as in
     C++. *)
 
-val errors :
-  Interface.value Symbol.Map.t -> Typed.fn -> Source.Diagnostic.t list
-(** [errors values fn] is what is wrong with the body of [fn], a `constexpr`
+(** Whether the body has a part that was reported, as a syntax error. Such a
+    body is checked, to find more errors, but it cannot run.
+
+    {v
+    constexpr int twice(int n) {
+        return n * ;             error: expected an expression, found `;`
+    }
+    v} *)
+type body = Complete | Has_reported_part
+
+type t = { errors : Source.Diagnostic.t list; body : body }
+
+val check : Interface.value Symbol.Map.t -> Typed.fn -> t
+(** [check values fn] is what is wrong with the body of [fn], a `constexpr`
     function, where [values] are the declarations of the names outside of
-    functions. A deferred statement, which is in the body once for each way out
-    of its block, is reported once. *)
+    functions, and whether the body has a part that was reported. A deferred
+    statement, which is in the body once for each way out of its block, is
+    reported once. *)
