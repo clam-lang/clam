@@ -1,0 +1,42 @@
+// clam-fmt: off, as it has syntax errors
+
+// Each function would give 2, and the length that calls it would divide by
+// zero. None is run, as its header has a syntax error.
+constexpr int variable_in_if(int n) {
+    if (int k = ; n > 2) { return 1; }
+    return n;
+}
+int[1 / (variable_in_if(2) - 2)] of_if = {};
+
+constexpr int variable_in_while(int n) {
+    while (int k = 1 +; n > 2) { return 1; }
+    return n;
+}
+int[1 / (variable_in_while(2) - 2)] of_while = {};
+
+constexpr int variable_in_switch(int n) {
+    switch (int k = ; n) { default: return n; }
+}
+int[1 / (variable_in_switch(2) - 2)] of_switch = {};
+
+constexpr int constant_in_for(int n) {
+    for (constexpr int K = 1 +; n > 2;) { return 1; }
+    return n;
+}
+int[1 / (constant_in_for(2) - 2)] of_for = {};
+
+constexpr int condition(int n) {
+    if (constexpr int K = 1; n > ) { return 1; }
+    return n;
+}
+int[1 / (condition(2) - 2)] of_condition = {};
+
+constexpr int nested(int n) {
+    loop {
+        if (constexpr int K = ; n > 0) { break; }
+    }
+    return n;
+}
+int[1 / (nested(2) - 2)] of_nested = {};
+
+int main() { return 0; }
