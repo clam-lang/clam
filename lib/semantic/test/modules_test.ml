@@ -660,6 +660,24 @@ module m = a::m;
 |};
   [%expect {| |}]
 
+let%expect_test "another name for a module that the interface declares" =
+  (* `inner` is `t` by another name, so it is defined where `t` is *)
+  check [ Definition ]
+    {|//- /one.clm
+type T = int;
+| // def:t
+//- /lib.clmi
+module type Shape { type T; }
+module t : Shape;
+//     ^ t
+module type Holds { module inner = t; }
+//                         ^^^^^ t
+//- /lib.clm
+module one = #include "one";
+module t = one;
+|};
+  [%expect {| |}]
+
 let%expect_test "through several modules to the code" =
   check
     [ Declaration; Definition ]
