@@ -252,10 +252,12 @@ let operator_and_sides (tree : Cst.t) =
 
 (* How tightly the operator that [tokens] make binds. *)
 let level (tokens : Token.t list) =
-  let joined n kind =
-    match List.nth_opt tokens n with
-    | Some token -> token.kind = kind && token.spacing = Joined
-    | None -> false
+  let joined =
+    let tokens = Array.of_list tokens in
+    fun n kind ->
+      n < Array.length tokens
+      && tokens.(n).kind = kind
+      && tokens.(n).spacing = Joined
   in
   match tokens with
   | [] -> invalid_arg "Layout: a binary operator without a token"

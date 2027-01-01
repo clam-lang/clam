@@ -13,8 +13,9 @@ let rec pp_value ppf = function
         | Text _ -> "a string literal"
         | Nowhere -> "nothing"
       in
+      (* Counted once, to be printed. *)
       Format.fprintf ppf "a pointer into %s, %d steps in" target
-        (List.length path)
+        ((List.length [@alert "-slow_search"]) path)
   | Alignment _ -> Format.pp_print_string ppf "alignof"
   | Parts { set; rest } ->
       Format.fprintf ppf "{%a, the rest %s}"

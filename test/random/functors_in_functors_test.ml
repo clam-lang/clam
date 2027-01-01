@@ -394,7 +394,7 @@ let program seed =
   let structs = paths sees is_struct in
   let has_mistakes = happens random ~percent:50 in
   let is_one (a, b) = place_of sees a = place_of sees b in
-  let last path = List.nth path (List.length path - 1) in
+  let last path = List.hd (List.rev path) in
   let several =
     List.filter
       (fun a ->
@@ -419,7 +419,10 @@ let program seed =
     has_interface;
     main;
     same;
-    different = List.length (List.filter (fun pair -> not (is_one pair)) same);
+    (* Counted once, to compare with what is reported. *)
+    different =
+      (List.length [@alert "-slow_search"])
+        (List.filter (fun pair -> not (is_one pair)) same);
     module_;
   }
 
@@ -566,7 +569,7 @@ let check ({ different; module_; _ } as program) =
   | Ok _, Ok _ -> wrong "two structs are taken for one"
   | Ok _, Error (Rejected { messages; _ })
     when List.for_all (String.equal "mismatched types") messages
-         && List.length messages = different ->
+         && List.compare_length_with messages different = 0 ->
       ()
   | Error verdict, _ | _, Error verdict -> (
       match verdict with

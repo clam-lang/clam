@@ -102,7 +102,7 @@ let rec module_ random path around =
     if choice < 5 then
       let name = one_of random names in
       if has body name then items else Has_function name :: items
-    else if choice < 8 && List.length path < 4 then
+    else if choice < 8 && List.compare_length_with path 4 < 0 then
       let name = Format.asprintf "%s%d" (List.rev path |> List.hd) i in
       Has_module (module_ random (path @ [ name ]) around) :: items
     else

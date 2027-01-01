@@ -299,8 +299,15 @@ let app random ~module_types ~libraries ~apps file =
   in
   let deepest =
     let paths = List.map fst inside in
-    let depth = List.fold ~init:0 (fun n at -> max n (List.length at)) paths in
-    List.filter (fun at -> List.length at = depth) paths
+    (* A random program has a few modules. *)
+    let depth =
+      List.fold ~init:0
+        (fun n at -> max n ((List.length [@alert "-slow_search"]) at))
+        paths
+    in
+    List.filter
+      (fun at -> (List.length [@alert "-slow_search"]) at = depth)
+      paths
   in
   let type_of_one () = [ fst (one_of random modules); "T" ] in
   let declaration =
@@ -415,7 +422,9 @@ let make random =
   (* Two modules with one name in their functor often have the same types. *)
   let into =
     let last_two path =
-      List.filteri (fun i _ -> i >= List.length path - 2) path
+      match List.rev path with
+      | last :: before :: _ -> [ before; last ]
+      | [] | [ _ ] -> path
     in
     let alike =
       List.filter
