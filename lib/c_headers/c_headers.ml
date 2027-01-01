@@ -1,44 +1,6 @@
 module Body_id = Symbol.Body_id
 module Structs = Body_id.Map
-
-(* What makes a declaration the same one in two imports. Each key has one index,
-   so equal keys are one symbol.
-
-   `int puts(const char* s);` is [Linked "puts"] in every import, as the linker
-   has one `puts`. If two headers declare it differently, that is a conflict.
-
-   A constant and an enumerator are no more than what they stand for. So
-   `#define SIZE 4` in one header and `#define SIZE 8` in another have two keys,
-   and no conflict.
-
-   A typedef, as `typedef int Id;`, or a tag is a name of a type, and each import
-   has its own, as for a macro. A type has no typedef in it, so the symbol is
-   only for the name. Where two imports are opened, [Modules.same_entity] takes
-   two with the same type as one name, as C does. *)
-module Key = struct
-  type t =
-    | Linked of string  (** a function or a variable *)
-    | Evaluated of { name : string; headers : C_include.t }
-        (** a macro, or what is not the same in every C file *)
-    | Typedef of { name : string; headers : C_include.t }
-    | Constant of { name : string; ty : string; value : string }
-    | Tag of string
-    | Untagged of {
-        file : Path.t option;
-        offset : Source.Offset.t;
-        name : string option;
-      }
-        (** a struct with no tag, by where it is written. The name is what a
-            typedef gives it, as `Size` in [typedef struct { int w; } Size;]. It
-            is a part of the key as a macro can declare several in one place. *)
-    | Inside of { parent : t; index : int }
-        (** a struct with no tag that is written inside [parent], by which of
-            the nodes there it is *)
-
-  let compare = Stdlib.compare
-end
-
-module Keys = Map.Make (Key)
+module C_key = Symbol.C_key
 
 type places = { declared : C_include.place; defined : C_include.place option }
 
@@ -55,6 +17,12 @@ module Header_lists = Map.Make (struct
   let compare = List.compare Symbol.Header_id.compare
 end)
 
+module Entities = Map.Make (struct
+  type t = C_include.entity
+
+  let compare = Stdlib.compare
+end)
+
 type imported = {
   headers : C_include.t;
       (** as the first import of these files wrote them, which the names of the
@@ -66,9 +34,11 @@ type imported = {
    headers, so one value of it is what a check knows after some readings, and
    [Header_cache] can give it back to the next check. *)
 type readings = {
-  indexes : int Keys.t;  (** of the symbol with each key *)
-  next_index : int;
   interface : Interface.t;
+  read_order : int Entities.t;
+      (** of each entity that the C of a module can include, by when it was
+          first read *)
+  entities_read : int;
   files : Path.t list;
   places : places Symbol.Map.t;
   struct_headers : Symbol.Header_id.t Body_id.Map.t;
@@ -111,9 +81,9 @@ let create ?cache ~project_root () =
   {
     readings =
       {
-        indexes = Keys.empty;
-        next_index = 0;
         interface = Interface.empty;
+        read_order = Entities.empty;
+        entities_read = 0;
         files = [];
         places = Symbol.Map.empty;
         struct_headers = Body_id.Map.empty;
@@ -142,22 +112,6 @@ type 'probes import = {
   mutable conflicts : string list;  (** the last one first *)
   own_copies : Own_copies.t;
 }
-
-let index import key =
-  let { indexes; next_index; _ } = import.shared.readings in
-  match Keys.find_opt key indexes with
-  | Some index -> index
-  | None ->
-      update import.shared (fun readings ->
-          {
-            readings with
-            indexes = Keys.add key next_index indexes;
-            next_index = next_index + 1;
-          });
-      next_index
-
-let symbol import key name =
-  Symbol.make Symbol.Module_id.c ~index:(index import key) name
 
 let conflict import name =
   let message =
@@ -378,14 +332,8 @@ let header_id shared headers path =
   |> Symbol.Header_id.make ~project_root:shared.project_root
        ~found:(found headers path)
 
-(* For the structs of
-
-     struct shape { struct { int x; } corner; };
-     typedef struct { int w; } Size;
-
-   `struct shape` is [Tag "shape"], the one of `corner` is [Inside] that, and
-   `Size` is [Untagged], by its place in the file. *)
-let rec record_key import cursor : Key.t =
+(* The key of the struct at [cursor], as [C_key.record] says. *)
+let rec record_key import cursor : C_key.record =
   let parent = Clang.parent cursor in
   match Clang.kind parent with
   | _ when has_tag cursor -> Tag (Clang.name cursor)
@@ -518,16 +466,9 @@ and parameter import ty : Ty.t =
    has no body, unless another import gives it one. *)
 and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
-  (* The module of C has no text, so the index stands for the offset: no other
-     body of the module has it. *)
-  let start =
-    Source.Offset.of_int (index import (record_key import definition))
-  in
   let name = written_name definition in
   let header = naming_header import definition in
-  let id =
-    Body_id.make ?header Symbol.Module_id.c (Top_level Interface) ~start ~name
-  in
+  let id = Body_id.of_c ?header (record_key import definition) ~name in
   if not (Body_id.Set.mem id import.structs) then
     complete cursor
     |> Option.iter (fun members ->
@@ -673,6 +614,17 @@ let combine (earlier : Interface.kind) (later : Interface.kind) :
       if_ (a.gives = b.gives && Ty.slots_agree a.slot b.slot)
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> None
 
+let record_read_order import : Interface.linkage -> unit = function
+  | C_header entity ->
+      update import.shared (fun readings ->
+          {
+            readings with
+            read_order =
+              Entities.add entity readings.entities_read readings.read_order;
+            entities_read = readings.entities_read + 1;
+          })
+  | Native | C_symbol -> ()
+
 let add_value import symbol kind linkage =
   let add (value : Interface.value) =
     update_interface import (fun interface ->
@@ -683,7 +635,9 @@ let add_value import symbol kind linkage =
       match combine earlier.kind kind with
       | Some kind -> add { earlier with kind }
       | None -> conflict import (Symbol.name symbol))
-  | None -> add { kind; linkage }
+  | None ->
+      add { kind; linkage };
+      record_read_order import linkage
 
 (* The first declaration counts, and a definition from any import. *)
 let record_place import symbol cursor =
@@ -706,12 +660,12 @@ let record_place import symbol cursor =
 (* Functions and variables. The C that uses one includes its headers. *)
 
 let from_header import cursor name ~params ~static kind =
-  let key : Key.t =
+  let key : C_key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
     else Linked name
   in
-  let symbol = symbol import key name in
+  let symbol = Symbol.of_c key name in
   add_value import symbol kind
     (C_header { headers = import.headers; name; params; static });
   record_place import symbol cursor;
@@ -767,7 +721,7 @@ let type_entry import cursor name ty : entry =
   | None ->
       let slot = slot import ty in
       let symbol =
-        symbol import (Typedef { name; headers = import.headers }) name
+        Symbol.of_c (Typedef { name; headers = import.headers }) name
       in
       update_interface import (fun interface ->
           { interface with types = Symbol.Map.add symbol slot interface.types });
@@ -783,7 +737,7 @@ let type_entry import cursor name ty : entry =
 let typedef import cursor name =
   type_entry import cursor name (Clang.underlying cursor)
 
-let constant_key name : Interface.constant -> Key.t = function
+let constant_key name : Interface.constant -> C_key.t = function
   | Integer_constant { ty; value } ->
       let ty = Format.asprintf "%a" Integer.pp ty in
       Constant { name; ty; value = Z.to_string value }
@@ -800,7 +754,7 @@ let constant_key name : Interface.constant -> Key.t = function
   | Bool_constant _ -> failwith "a macro of C's that is a `bool`"
 
 let constant import cursor name constant =
-  let symbol = symbol import (constant_key name constant) name in
+  let symbol = Symbol.of_c (constant_key name constant) name in
   add_value import symbol (Constant constant) C_symbol;
   record_place import symbol cursor;
   known Constant symbol
@@ -1096,7 +1050,7 @@ let macro_expression import i cursor name probe =
     | Some text -> uses_type name text
     | None ->
         let symbol =
-          symbol import (Evaluated { name; headers = import.headers }) name
+          Symbol.of_c (Evaluated { name; headers = import.headers }) name
         in
         let static = Own_copies.of_macro import.own_copies probe in
         Expression { slot = slot import ty; gives }
@@ -1331,6 +1285,14 @@ let import shared configuration importer ~directory names =
         C_include.Map.add first headers shared.compiled_wrote
   | Compiled_module | Other_module -> ());
   result
+
+let in_reading_order shared entities =
+  let rank entity =
+    match Entities.find_opt entity shared.readings.read_order with
+    | Some rank -> rank
+    | None -> failwith "an entity of C that no reading made"
+  in
+  List.stable_sort (fun a b -> Int.compare (rank a) (rank b)) entities
 
 let as_compiled_module_wrote shared (entity : C_include.entity) =
   C_include.Map.find_opt entity.headers shared.compiled_wrote

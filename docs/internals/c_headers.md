@@ -114,7 +114,7 @@ The C includes `point.h` and calls `distance`. "The C that we generate", below, 
 
 In a C program, `printf` is one function, however many files include `<stdio.h>`. So every declaration is in one module, `Module_id.c`, whichever import it came from.
 
-A `C_headers.t` has what the imports of one compiled module share. It gives each declaration a number, by what makes it the same one in two imports:
+A `C_headers.t` has what the imports of one compiled module share. A declaration is known by what makes it the same one in two imports, its key (`Symbol.C_key`), and not by a number. So its symbol is the same in every check, whichever headers were read before it, and what an import declares depends only on its headers:
 
 | Declaration | It is the same one if it has the same |
 |---|---|
@@ -161,7 +161,7 @@ They are `#define` lines before the first header, both in what clang reads and i
 
 Clang takes about 40 ms for `<stdio.h>`, and the Clam of a small file takes less than one. A language server checks the open files at each change, so it keeps what was read (`C_headers.Cache`), and `clamc` keeps nothing.
 
-What a reading finds depends on the readings before it in the same check. The numbers of the symbols are given in order, and a header can conflict with one before it. So the cache does not keep a reading alone: it keeps what a check knows after each list of readings, in the order in which they were done (`Header_cache`).
+What a reading finds depends on the readings before it in the same check: a header can conflict with one before it, and can complete a struct that one before it only declares. The symbols do not depend on them, as each is known by its key. So the cache does not keep a reading alone: it keeps what a check knows after each list of readings, in the order in which they were done (`Header_cache`).
 
 ```
 start
@@ -500,6 +500,23 @@ Each import is read alone, but the code of a module becomes one C file, where al
 
 - an error that clang finds there
 - a name that then means something else
+
+### The C includes the headers in the order in which they were read
+
+Whether headers conflict depends on their order. In `test/cases/types/header_conflict_static_body`, `size.h` defines `SIZE` and `room.h` uses it only if it is not defined:
+
+```
+main.clm    module size = #include "size.h";     read first
+            module room = #include "room.h";     then this one
+
+main.c      #include "size.h"                    so room.h sees SIZE of size.h
+            #include "room.h"
+```
+
+In the other order `room.h` would be read first and mean what it means alone, and there would be no conflict. So the order is fixed: the imports in the order in which the check read them, and in each, the declarations in the order in which clang read them. `C_headers.in_reading_order` puts what a module uses in that order, before both the check and the C.
+
+- A symbol of C is known by its key and has no order of its own. So the order of the headers is not the order of a map of symbols, which would put them in the order of their names.
+- `C_headers` notes the order when a declaration is first read (`read_order`). It is a part of what `Header_cache` keeps.
 
 The functors that a module applies are together in another C file, so their headers meet there. The module names none of them itself, so the error is about the applications (`check_headers_of_instances` in the driver). This is `test/cases/types/functor_c_headers_conflict`:
 

@@ -29,12 +29,18 @@ let pp_arguments ppf ({ arguments; _ } : Symbol.Application.t) =
        (Symbol.Application.argument_text ~file_name:Symbol.Named_file.name)
   |> String.concat "," |> Format.fprintf ppf "<%s>"
 
-(* The number is where the body is in its file. If that is in a functor, the
-   arguments are needed too. *)
+(* The number is where the body is in its file, or its key for one of C. If that
+   is in a functor, the arguments are needed too. *)
+let pp_position ppf : Symbol.Body_id.position -> unit = function
+  | Written { start; place = _ } -> Source.Offset.pp ppf start
+  | C_declaration record ->
+      Format.fprintf ppf "(%a)" Symbol.C_key.pp_record record
+
 let pp_numbered_adt ppf id =
   Format.fprintf ppf "%s@%a%a"
     (Symbol.Body_id.name id |> Option.value ~default:"struct")
-    Source.Offset.pp (Symbol.Body_id.start id)
+    pp_position
+    (Symbol.Body_id.position id)
     (Format.pp_print_option pp_arguments)
     (Symbol.Body_id.application id)
 
@@ -148,9 +154,12 @@ let pp_symbol_name ppf symbol =
 
 let symbol_name = Format.asprintf "%a" pp_symbol_name
 
-(* The number is that in the module, so another module can have the same one. *)
+(* The number is that in the module, so another module can have the same one. A
+   declaration of C has none, as it is known by its key. *)
 let pp_numbered_symbol ppf symbol =
-  Format.fprintf ppf "%a#%d" pp_symbol_name symbol (Symbol.index symbol)
+  match Symbol.index symbol with
+  | Some index -> Format.fprintf ppf "%a#%d" pp_symbol_name symbol index
+  | None -> pp_symbol_name ppf symbol
 
 let pp_symbol naming ppf symbol =
   match naming with

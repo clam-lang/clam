@@ -38,6 +38,10 @@
     the other locals are numbered after the top level, so no two definitions of
     a module have one index.
 
+    A declaration of a C header has no index. It is in the one module of C, and
+    is known by a {!C_key}, as [Linked "printf"]: which imports there are, and
+    in which order they are read, does not change it.
+
     {1 The other ids}
 
     Four kinds of thing have an id here, and each answers another question:
@@ -74,6 +78,7 @@ module Owner = Owner
 module Header_id = Header_id
 module Named_file = Named_file
 module Application = Application
+module C_key = C_key
 
 type t
 
@@ -82,6 +87,11 @@ val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
     [module_id]. No other definition of [module_id] can have the same index,
     also if it has another [owner], as neither [owner] nor [name] is looked at
     when two symbols are compared. [owner] is [In_file []] if it is left out. *)
+
+val of_c : C_key.t -> string -> t
+(** [of_c key name] is the declaration of a C header with this [key], in
+    {!Module_id.c}. It is the same in every check that reads it, whatever was
+    read before it, and it is equal to the one of an equal [key] only. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** [instantiate t instance ~owner] is what [t], a function or a variable that
@@ -120,9 +130,10 @@ val owner : t -> Owner.t
 (** [owner t] is what the definition is in, inside its module. For the [Key] of
     [module type Ord { type Key; }] it is [Module_type]. *)
 
-val index : t -> int
+val index : t -> int option
 (** [index t] is its index in the module, for text that tells two definitions
-    with one name apart. *)
+    with one name apart. It is [None] for a declaration of a C header, which
+    {!of_c} makes with a key instead. *)
 
 val name : t -> string
 (** [name t] is the name as it was written, for messages. *)
@@ -131,8 +142,8 @@ val equal : t -> t -> bool
 val compare : t -> t -> int
 
 val pp : Format.formatter -> t -> unit
-(** [pp ppf t] writes the name and the index, as [add#0]. The module is left
-    out. *)
+(** [pp ppf t] writes the name and the index, as [add#0], or only the name for a
+    declaration of a C header. The module is left out. *)
 
 type symbol := t
 

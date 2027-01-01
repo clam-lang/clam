@@ -1,10 +1,11 @@
 type origin = Origin.t = Interface | Implementation
 type place = Top_level of origin | In_function
+type written = { place : place; start : Source.Offset.t }
+type position = Written of written | C_declaration of C_key.record
 
 type t = {
   module_id : Module_id.t;
-  place : place;
-  start : Source.Offset.t;
+  position : position;
   name : string option;
   instance : Instance_id.t option;
   owner : Owner.t;
@@ -12,7 +13,24 @@ type t = {
 }
 
 let make ?(owner = Owner.In_file []) ?header module_id place ~start ~name =
-  { module_id; place; start; name; instance = None; owner; header }
+  {
+    module_id;
+    position = Written { place; start };
+    name;
+    instance = None;
+    owner;
+    header;
+  }
+
+let of_c ?header record ~name =
+  {
+    module_id = Module_id.c;
+    position = C_declaration record;
+    name;
+    instance = None;
+    owner = In_file [];
+    header;
+  }
 
 let instantiate t instance ~owner =
   {
@@ -30,10 +48,9 @@ let unapply t =
   |> Option.map (fun (application, owner) -> (application, { t with owner }))
 
 let module_id t = t.module_id
-let place t = t.place
 let owner t = t.owner
 let instance t = t.instance
-let start t = t.start
+let position t = t.position
 
 let file t =
   match t.header with
@@ -47,20 +64,24 @@ let place_rank = function
   | Top_level Implementation -> 1
   | In_function -> 2
 
+let compare_position a b =
+  match (a, b) with
+  | Written a, Written b -> (
+      match Int.compare (place_rank a.place) (place_rank b.place) with
+      | 0 -> Source.Offset.compare a.start b.start
+      | order -> order)
+  | C_declaration a, C_declaration b -> C_key.compare_record a b
+  | Written _, C_declaration _ -> -1
+  | C_declaration _, Written _ -> 1
+
 let compare a b =
   match Module_id.compare a.module_id b.module_id with
   | 0 -> (
-      match Int.compare (place_rank a.place) (place_rank b.place) with
+      match compare_position a.position b.position with
       | 0 -> (
-          match Source.Offset.compare a.start b.start with
-          | 0 -> (
-              match
-                Option.compare Instance_id.compare a.instance b.instance
-              with
-              | 0 ->
-                  Option.compare Application.compare (application a)
-                    (application b)
-              | order -> order)
+          match Option.compare Instance_id.compare a.instance b.instance with
+          | 0 ->
+              Option.compare Application.compare (application a) (application b)
           | order -> order)
       | order -> order)
   | order -> order

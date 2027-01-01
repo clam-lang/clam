@@ -4,10 +4,10 @@
 #include "clam.h"
 static const char* clam_file = "main.clm";
 
-struct clam__C__typedef_struct_point;
 struct clam__C__struct_point;
-struct clam__C__typedef_struct_point { long clam_0; };
+struct clam__C__typedef_struct_point;
 struct clam__C__struct_point { int clam_0; };
+struct clam__C__typedef_struct_point { long clam_0; };
 extern long clam_main_f(struct clam__C__struct_point*, struct clam__C__typedef_struct_point*);
 
 long clam_main_f(struct clam__C__struct_point* clam_0_tagged, struct clam__C__typedef_struct_point* clam_1_named)

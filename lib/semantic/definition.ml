@@ -321,8 +321,8 @@ let of_member workspace (analysis : Driver.analysis)
     | Some (_, in_functor) -> in_functor
     | None -> body_id
   in
-  let is_of_place (file : Driver.file) =
-    match Ty.Body_id.place written with
+  let is_of_place (place : Ty.Body_id.place) (file : Driver.file) =
+    match place with
     | Top_level origin -> file.origin = origin
     | In_function -> file.origin = Implementation
   in
@@ -332,11 +332,12 @@ let of_member workspace (analysis : Driver.analysis)
       (Member { body_id = written; index })
     |> Option.map (in_source file)
   in
-  match (Ty.Body_id.file written, Ty.Body_id.instance written) with
-  | Module module_id, None ->
-      Check_index.files_of_module checked module_id
-      |> List.find_opt is_of_place |> Option.and_then in_file
-  | Module _, Some _ | Header _, _ -> None
+  match (Ty.Body_id.position written, Ty.Body_id.instance written) with
+  | Written { place; start = _ }, None ->
+      Check_index.files_of_module checked (Ty.Body_id.module_id written)
+      |> List.find_opt (is_of_place place)
+      |> Option.and_then in_file
+  | Written _, Some _ | C_declaration _, _ -> None
 
 let of_referent goal workspace analysis : Named.referent -> target list =
   function
