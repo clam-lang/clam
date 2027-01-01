@@ -5,6 +5,12 @@ static auto int counter = 1;
 extern auto int of_c;
 constexpr auto int twice(int n) { return n * 2; }
 
+// One error for three specifiers.
+static auto constexpr int F = 1;
+auto static constexpr int G = 1;
+static constexpr auto int H = 1;
+static constexpr auto INFERRED = 1; // fine in C23, and not implemented yet
+
 module type Config { constexpr auto int SIZE = 1; }
 
 void f() {
