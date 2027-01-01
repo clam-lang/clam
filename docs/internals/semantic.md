@@ -647,6 +647,34 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 `elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count. The table of the file says that its name there is written `In_module_type`. There, two names are the same only if they stand for one symbol, module, functor or module type (`Named.same`). The same holds for a name that the search finds no place for.
 
+### Another name in a module type is what it names, also in a parameter
+
+A parameter has a module of its own for each module that its module type declares, also for one that is another name there. So `e::again` and `e::order` are two modules to the checker, and `e::again::rank` and `e::order::rank` two symbols:
+
+```c
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+    module again = order; // another name for `order`
+}
+
+module cell(e : Holds) {
+    int difference(e::order::Key key) {
+        return e::again::rank(key) - e::order::rank(key); // one `rank`, and one local for `e::again` and `e::order`
+    }
+}
+```
+
+Both are defined only in a module type, so they are compared by what they are, and would be two. But `again` is `order` in `Holds`, so the names of both stand for the `order` of `e`. `Identity.through_aliases` turns a referent of `e::again`, or of what is in it, into that of `e::order` before it is compared. `Instances` finds this where it pairs the module type with the parameter: the pair of `again` and `e::again` goes to the module that is paired with `order`, which `again` is another name for (`Instances.module_in_alias_target`).
+
+The checker could put this on the module of the parameter itself, as the alias `again` has it in `Holds`. But then `Modules.same_module` would say that `e::again` and `e::order` are one, and that changes what the checker accepts. So only the editor follows it.
+
+`module kept : Any = e::again;` in `cell` would still be a module of its own, as `Any` makes an instance for it.
+
 ### Only names spelled alike are looked at
 
 Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the offset are looked at (`Name.spelled`). The definition of what each stands for is searched for once for each referent, and kept in a `Named.Referent_map`, so 20,000 calls of `shape::sum` cost one search and 20,000 lookups in the map. Each search is a few lookups (see "Each step of a search is a lookup").
@@ -713,7 +741,7 @@ The first `shape` uses the module that `shape.clm` defines, as its declaration h
 
 ### What a referent is, is found once
 
-The identity and the moniker of a referent are the same for each of its names. So `Occurrences` finds them for the first name that stands for it, with one search, and keeps them in a `Named.Referent_map`, the map that `Named.places` has the declarations in. Each later name of it costs a lookup in the map. The role of a name needs no search either (see below), so a file with 20,000 calls of `shape::sum` costs one search for `sum`, and not one to three for each call.
+The identity and the moniker of a referent are the same for each of its names. So `Occurrences` finds them for the first name that stands for it, with one search, and keeps them in a `Named.Referent_map`, the map that `Named.places` has the declarations in. Its key is the referent that `Identity.through_aliases` gives, so `e::again` and `e::order` of "Another name in a module type is what it names, also in a parameter" are one local. Each later name of it costs a lookup in the map. The role of a name needs no search either (see below), so a file with 20,000 calls of `shape::sum` costs one search for `sum`, and not one to three for each call.
 
 The search costs a few lookups (see "Each step of a search is a lookup"). What else the first name of a referent costs is bounded by the declarations of that referent: whether it is a local of a function, and whether the root declares it in the braces of a module type, are both read from `Named.places`.
 

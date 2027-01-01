@@ -34,11 +34,31 @@ type t =
           above, with the places there that {!Definition.of_referent} finds, or
           what is defined nowhere that a search found, with none *)
 
+val through_aliases :
+  Workspace.t -> Driver.analysis -> Named.referent -> Named.referent
+(** [through_aliases workspace analysis referent] is what [referent] stands for
+    where an instance has two modules for one, as {!Instances} finds in the root
+    of [analysis]:
+
+    {v
+    module type Holds {
+        module order : Any;
+        module again = order;
+    }
+    module cell(e : Holds) {
+        int twice(e::order::Key key) { return e::again::rank(key); }
+    }
+    v}
+
+    It is `e::order` for `e::again`, and the `rank` of `e::order` for
+    `e::again::rank`. It is [referent] itself for anything else. *)
+
 val of_referent : Workspace.t -> Driver.analysis -> Named.referent -> t
 (** [of_referent workspace analysis referent] is the places where [referent],
     which a name in the root of [analysis] stands for, is defined, as
     {!Definition.of_referent} finds them. It is [Declared_only] if it is defined
-    only in a module type, or has no place. *)
+    only in a module type, or has no place, with the referent that
+    {!through_aliases} gives. *)
 
 val same : t -> t -> bool
 (** [same a b] is whether [a] and [b] are one thing: two that are defined in the

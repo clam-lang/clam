@@ -19,7 +19,26 @@ let in_module_type ({ span; written_in; _ } : Definition.target) =
 let place_of workspace ({ path; span; _ } : Definition.target) =
   { path = Workspace.canonical workspace path; start = span.start }
 
+let through_aliases workspace analysis : Named.referent -> Named.referent =
+  let instances = Check_index.instances (Workspace.index workspace analysis) in
+  let followed find value =
+    Option.value (find instances value) ~default:value
+  in
+  function
+  | Symbol symbol -> Symbol (followed Instances.symbol_in_alias_target symbol)
+  | Module { name; module_ } ->
+      Module
+        {
+          name;
+          module_ =
+            followed Instances.module_in_alias_target (Modules.aliased module_);
+        }
+  | Functor functor_ ->
+      Functor (followed Instances.functor_in_alias_target functor_)
+  | (Module_type _ | Member _) as referent -> referent
+
 let of_referent workspace analysis referent =
+  let referent = through_aliases workspace analysis referent in
   match Definition.of_referent Definition workspace analysis referent with
   | targets when List.exists in_module_type targets ->
       Declared_only
