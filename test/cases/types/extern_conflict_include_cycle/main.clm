@@ -1,0 +1,5 @@
+// The include is an error, so `a` is not compared with this file: there is no
+// second error for `counter`, which `a` declares as `int`.
+module a = #include "a"; // error: a cycle
+
+extern long counter;

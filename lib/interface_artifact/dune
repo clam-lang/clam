@@ -1,0 +1,15 @@
+(library
+ (name interface_artifact)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  fs
+  source
+  symbol
+  ast
+  modules
+  named
+  interface
+  externs
+  c_headers))

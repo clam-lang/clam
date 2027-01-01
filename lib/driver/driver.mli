@@ -193,13 +193,14 @@ type analysis = {
 
 val analyse :
   ?header_cache:C_headers.Cache.t ->
+  ?interface_store:Interface_artifact.Store.t ->
   options ->
   open_files:(Path.t * string) list ->
   Path.t ->
   (analysis, failure) result
-(** [analyse ?header_cache options ~open_files path] takes the [.clm] or [.clmi]
-    at [path] through the phases down to the check, and gives all that they
-    found.
+(** [analyse ?header_cache ?interface_store options ~open_files path] takes the
+    [.clm] or [.clmi] at [path] through the phases down to the check, and gives
+    all that they found.
 
     [open_files] has the path and the text of each file that is open in the
     editor. Such a file is read from there, so it need not be saved, or exist.
@@ -207,7 +208,13 @@ val analyse :
     read from the disk.
 
     With a [header_cache], C headers that an earlier call read in the same order
-    are not read again, unless they changed. *)
+    are not read again, unless they changed.
+
+    With an [interface_store], a file that is read for an `#include` is not
+    parsed again if its text and what it includes are the same as when an
+    earlier call read it: its {!Interface_artifact} is taken from the store.
+    Each file that is read still is in [files], with its tree, and its
+    diagnostics are as if it had been read again. *)
 
 (** {1 Compiling one module}
 

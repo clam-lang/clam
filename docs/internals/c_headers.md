@@ -176,6 +176,7 @@ Each module keeps that last column, made from those of the modules that it inclu
 - A function or a variable that an earlier import declared too is as that import has it, with its headers, which the C of a module includes for it. Only the `restrict` on a parameter of a function is each import's own, and a file gets the join of those that it reaches (see "A function has the `restrict` on a parameter that all its declarations have").
 - `C_headers.t` still keeps what all imports together declare (`readings.interface`), only to find the conflicts. It has the types of imports that failed, so a check never sees it.
 - `Header_cache` keeps the types of each import with the rest of a reading, so a check that takes a reading from the cache gets them too.
+- Each import has a hash of what it gives (`header_module.digest`), made when clang reads the headers. An artifact of an interface that imports them is kept only while the import gives the same hash ([interface_artifacts.md](interface_artifacts.md)).
 
 ### Every import has the same `-D` macros
 

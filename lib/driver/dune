@@ -25,6 +25,7 @@
   c_include
   resolve
   interface
+  interface_artifact
   type_places
   externs
   typed
