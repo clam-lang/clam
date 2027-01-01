@@ -10,7 +10,7 @@
              of_interface, for a .clmi
              of_implementation, for a .clm
                   /        |          \
-          Modules.t   declared_names   diagnostics
+          Modules.t    noted_names     diagnostics
           /        \        |
      Resolve  Interface   an editor (Named)
 ```
@@ -128,7 +128,7 @@ So `shape.clm` and the modules that include it agree on what `area` is, though t
 
 ## Each name that declares a symbol is noted beside the module
 
-A `Modules.t` knows what a module declares, but not where, as the modules that include it only need the symbols. An editor needs the places, to go to a declaration. So `declare` notes each name that it declares (through `record` and `note_declared_name`), with the symbol that the name has once it is declared, in a list beside the module (`Modules.read.declared_names`):
+A `Modules.t` knows what a module declares, but not where, as the modules that include it only need the symbols. An editor needs the places, to go to a declaration. So `declare` notes each name that it declares (through `record` and `note_declared_name`), with the symbol that the name has once it is declared, in a list beside the module (`Modules.read.noted_names`, as a `Declares`):
 
 ```c
 // shape.clmi
@@ -147,7 +147,9 @@ The names in a module type in braces, in the body of a module or a functor, and 
 
 A name that clashes with one above, which is reported, declares the symbol of the one above. A generic function or type, or an abstract type in a `.clm`, has no symbol, and its name is not noted.
 
-A compile pays a cons and a record of two fields for each. The driver turns them into entries of the table of the file only when an editor asks for it (`Named.declared_outside_functions`, [semantic.md](semantic.md)). A declaration is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has.
+A compile pays a cons and a block of two fields for each. The driver turns them into entries of the table of the file only when an editor asks for it (`Named.add_noted_by_modules`, [semantic.md](semantic.md)). A declaration is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has.
+
+The same list has the names of each path that the phase looks up itself, as the next section says.
 
 ## What is declared must be defined
 
@@ -280,6 +282,24 @@ To say this, the phase first collects where the file gives each name that a modu
 Everything else is looked up in the finished `Modules.t`, by `lookup`. So a function can use an alias that is declared below it.
 
 `lookup` gives, with what the last name of the path stands for, the token of that name and each module that the path went through (`Modules.looked_up`). For `draw::shape::Point` that is `Point#0` of `shape`, the token `Point`, and the modules of `shape` and of `draw`, the last first, each with its token. Nothing needs them in the order of the text, so they are not turned around. `Resolve` and `Interface` note these for an editor ([semantic.md](semantic.md), "A path is noted by the phase that looks it up"). The modules are found on the way anyway, so each lookup costs a record of four words and an option of two for the last token, and each module a cons and a pair.
+
+The paths that this phase reads give the same, and it notes them in `noted_names` with the names that it declares:
+
+```c
+module coll = #include "coll";
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module b = coll::cell(int_ord); // `coll::cell` and `int_ord`: two Module_path
+using module int_ord;           // `int_ord`: a Module_path
+module s : coll::Ord<Key = int> = int_ord; // `coll::Ord`: a Module_type_path,
+                                           // `Key`: Refines, `int_ord`: a Module_path
+```
+
+`Refines` has the symbol of the `Key` of `coll::Ord` itself, and not that of the instance that the refinement makes. A path that finds no name, as `missing` in `module a = missing;`, is not noted, and a path that is not looked up is not either: the arguments of an application that is rejected before they are compared, as `f(ints, ints)` for a functor of one parameter, and the paths in a declaration that is skipped, as a functor with a body in a `.clmi`. A `using` gives the path of the module it reads from (`Using_names.brought_in.module_path`), and not the names that it brings in: `Point` in `using shape::Point;` can be a type, a module and a module type at once.
 
 ## An alias is the module itself
 

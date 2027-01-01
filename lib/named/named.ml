@@ -47,14 +47,6 @@ let body_written_in body_id =
 type site = Declares_here of written_in | Uses_here
 type place = { span : Source.Span.t; written_in : written_in }
 type name = { span : Source.Span.t; referent : referent; site : site }
-
-let declared_outside_functions ({ span; symbol } : Modules.declared_name) =
-  {
-    span;
-    referent = Symbol symbol;
-    site = Declares_here (written_in_by_owner (Symbol.owner symbol));
-  }
-
 type path_looked_up = Modules.entity Modules.looked_up
 
 let note_path (looked_up : path_looked_up) paths =
@@ -75,12 +67,43 @@ let add_module names ((token : Token.t), module_) =
       :: names
   | None -> names
 
-let add_path ({ found; last; modules } : path_looked_up) names =
+(* The names of a path, where [referent_of_last name found] is what its last
+   name [name] stands for when the lookup found [found]. *)
+let add_looked_up referent_of_last
+    ({ found; last; modules } : _ Modules.looked_up) names =
   let names = List.fold_left add_module names modules in
   match (found, last) with
-  | Ok (Some { symbol; _ }), Some last ->
-      { span = last.span; referent = Symbol symbol; site = Uses_here } :: names
+  | Ok (Some found), Some (last : Token.t) -> (
+      match Token.name last with
+      | Some name ->
+          {
+            span = last.span;
+            referent = referent_of_last name found;
+            site = Uses_here;
+          }
+          :: names
+      | None -> names)
   | (Ok _ | Error _), _ -> names
+
+let add_path =
+  add_looked_up (fun _ ({ symbol; _ } : Modules.entity) -> Symbol symbol)
+
+let add_noted_by_modules (noted : Modules.noted_name) names =
+  match noted with
+  | Declares { span; symbol } ->
+      {
+        span;
+        referent = Symbol symbol;
+        site = Declares_here (written_in_by_owner (Symbol.owner symbol));
+      }
+      :: names
+  | Refines { span; symbol } ->
+      { span; referent = Symbol symbol; site = Uses_here } :: names
+  | Module_path looked_up -> add_looked_up referent_of_module looked_up names
+  | Module_type_path looked_up ->
+      add_looked_up
+        (fun name declares -> Module_type { name; declares })
+        looked_up names
 
 type declarations = {
   symbols : place list Symbol.Map.t;

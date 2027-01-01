@@ -164,22 +164,50 @@ module type S = sig
   (** The module that an `#include` denotes in the file being read. The driver
       gives this function, as it is what reads files. *)
 
-  type declared_name = { span : Source.Span.t; symbol : Symbol.t }
-  (** A name in a declaration outside of functions, and the symbol that it
-      declares: the `area` of `int area(Point corner);`. *)
+  (** A name outside of functions that `Modules` notes, for an editor, with what
+      it stands for:
+
+      {v
+      int area(Point corner);          area    Declares
+      module a = coll::cell(ints);     coll, cell and ints   Module_path
+      using module shape;              shape   Module_path
+      module s : Ord<Key = int>;       Ord     Module_type_path
+                                       Key     Refines
+      v} *)
+  type noted_name =
+    | Declares of { span : Source.Span.t; symbol : Symbol.t }
+        (** a name that declares a function, a variable, a type or an
+            enumerator, as the `area` of `int area(Point corner);` *)
+    | Refines of { span : Source.Span.t; symbol : Symbol.t }
+        (** the `Key` of `Ord<Key = int>`, with what `Key` is in `Ord`: the
+            abstract type that it gives a definition, or what a wrong refinement
+            names, as the function of `Ord<compare = int>` *)
+    | Module_path of module_ looked_up
+        (** the path of a module or a functor: `coll::cell` and `ints` in
+            `module a = coll::cell(ints);`, `b` in `module c = b;`, and `shape`
+            in `using module shape;` and in `using shape::Point;` *)
+    | Module_type_path of t looked_up
+        (** the path of a module type, with what it declares: `Ord` in `module s
+            : Ord;`, in [module cell(elem : Ord) { }] and in `module type Ints =
+            Ord<Key = int>;` *)
 
   type read = {
     module_ : t;
-    declared_names : declared_name list;
-        (** each name that declares a function, a variable, a type or an
-            enumerator, in no order. Those in the braces of a module type, in
+    noted_names : noted_name list;
+        (** in no order. Each name that declares a function, a variable, a type
+            or an enumerator is there. Those in the braces of a module type, in
             the body of a module or a functor, and in the module type of a
             parameter are there too. A function that is declared and then
             defined is there twice, with one symbol, and so is a name of the
             [.clmi] that the [.clm] declares again, with the symbol of the
             [.clmi]. A name that is declared twice wrongly, which is reported,
-            declares the symbol of the first. A compile pays a cons and a record
-            of two fields for each; only an editor reads them. *)
+            declares the symbol of the first. Each path of a module or a module
+            type is there as it was looked up, if a name in it was found, and
+            each name that a refinement gives, if its module type has it. A path
+            in a declaration that is rejected before its paths are looked up is
+            not. A compile pays a cons and a block of two fields for each name,
+            and a cons and a block of one field for each path, around the lookup
+            that it made anyway. Only an editor reads them. *)
     diagnostics : Source.Diagnostic.t list;
   }
   (** What a file declares, where it declares it, and what there is to report.
@@ -197,7 +225,7 @@ module type S = sig
     read
   (** [of_implementation id ~interface ~include_ file] is what [file], the
       `.clm` of the module [id], declares, together with what its [interface]
-      does. Function bodies are not read. The names in [declared_names] are only
+      does. Function bodies are not read. The names in [noted_names] are only
       those of [file].
 
       It reports what the interface declares and nothing defines:

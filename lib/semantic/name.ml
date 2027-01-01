@@ -100,61 +100,18 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
 (* What the phases noted that the token stands for: so far, the member of `x`
    in `copy.x`, `.x = 1` and `struct { int x; }`, the variable of `copy` in
    `auto copy = *p;` and `copy.x`, the function of `sum` in
-   `int sum(Point* p);`, and the module of `shape` and the function of `sum` in
-   `shape::sum(p)`, in a function and in a type. *)
+   `int sum(Point* p);`, the module of `shape` and the function of `sum` in
+   `shape::sum(p)`, in a function and in a type, and the functor of `cell` in
+   `module a = cell(ints);`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
       Some referent
   | Some _ | None -> None
 
-(* Whether [path] names a module or a functor, as each of the three in
-   `module b = coll::cell(int_ord);` and `module c = b;` does. *)
-let is_of_module path =
-  match List.find_map Ast.module_expr (Cst.Node.ancestors path) with
-  | Some (Me_path _ | Me_apply _) -> true
-  | Some (Me_macro _ | Me_switch _ | Me_error _) | None -> false
-
-(* The module type that a path names, as `Ord` in `module s : Ord<Key = int>;`,
-   if the path is one of a module type. *)
-let module_type_at names (path : Cst.Node.t) =
-  let of_path path =
-    let declares = Modules.lookup_module_type path names in
-    match (List.rev (Path.segments path), declares) with
-    | last :: _, Some declares ->
-        Token.name last
-        |> Option.map (fun name -> Named.Module_type { name; declares })
-    | [], _ | _, None -> None
-  in
-  match Cst.Node.parent path |> Option.and_then Ast.module_type with
-  | Some (Mt_path node) -> Mt_path.path node |> Option.and_then of_path
-  | Some (Mt_with node) -> Mt_with.path node |> Option.and_then of_path
-  | Some (Mt_body _ | Mt_error _) | None -> None
-
-let referent_of_module (token : Token.t) module_ =
-  Token.name token
-  |> Option.map (fun name -> Named.referent_of_module name module_)
-
-(* A name in a path that the phases did not note. Every name in a path but the
-   last is a module, and in a module expression the last is one too. The last
-   can also be a module type. *)
-let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
-  let is_at_token ((name : Token.t), _) =
-    Source.Span.equal name.span at.token.span
-  in
-  let names = names_at analysis at in
-  let is_last =
-    match List.rev (Path.segments path) with
-    | last :: _ -> Source.Span.equal last.span at.token.span
-    | [] -> false
-  in
-  match Modules.modules_along path names |> List.find_opt is_at_token with
-  | Some (_, module_) when (not is_last) || is_of_module at.owner ->
-      referent_of_module at.token module_
-  | Some _ | None -> if is_last then module_type_at names at.owner else None
-
-(* The name in `module type Ord { ... }`, and the `Key` of `Ord<Key = int>`. *)
-let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
+(* The name in `module type Ord { ... }`. *)
+let in_module_type_declaration (analysis : Driver.analysis)
+    (at : Cst.Node.token) =
   let names = names_at analysis at in
   let is_at_token (name : Token.t) =
     Source.Span.equal name.span at.token.span
@@ -169,27 +126,12 @@ let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =
             |> Option.map (fun declares -> Named.Module_type { name; declares }))
     | Some _ | None -> None
   in
-  let given node =
-    let is_binding binding =
-      Type_binding.name binding |> Option.exists is_at_token
-    in
-    if List.exists is_binding (Mt_with.bindings node) then
-      Mt_with.path node
-      |> Option.and_then (fun path -> Modules.lookup_module_type path names)
-      |> Option.and_then (fun declares ->
-          Token.name at.token
-          |> Option.and_then (fun name -> Modules.find name declares |> known))
-      |> Option.map (fun ({ symbol; _ } : Modules.entity) ->
-          Named.Symbol symbol)
-    else None
-  in
   let ancestors = Cst.Node.token_ancestors at in
   match
     (List.find_map Ast.decl ancestors, List.find_map Ast.module_type ancestors)
   with
   | Some (Decl_module_type decl), None -> declared decl
-  | _, Some (Mt_with node) -> given node
-  | _, (Some (Mt_path _ | Mt_body _ | Mt_error _) | None) -> None
+  | _, (Some (Mt_path _ | Mt_with _ | Mt_body _ | Mt_error _) | None) -> None
 
 let is_in_body decl token =
   match Module_decl.form decl with
@@ -198,11 +140,16 @@ let is_in_body decl token =
   | Some (Functor_declared _ | Module_bound _ | Module_declared) | None -> false
 
 (* The module that a declaration names, with the token anywhere in it but in the
-   braces of a body or in its module type. *)
-let in_module_declaration (analysis : Driver.analysis) at =
+   braces of a body, in its module type, or in a path. A name in a path, as `b`
+   in `module c = b;`, stands for what `Modules` noted that it names, or for
+   nothing. *)
+let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
   | Some (Decl_module decl)
-    when not (is_in_body decl at.token || is_in_ascription decl at.token) ->
+    when not
+           (is_in_body decl at.token
+           || is_in_ascription decl at.token
+           || Option.is_some (Ast.path at.owner)) ->
       Module_decl.name decl
       |> Option.and_then (fun name -> find_module name (names_at analysis at))
   | Some
@@ -216,8 +163,7 @@ let referent analysis (at : Cst.Node.token) =
   let ways =
     [
       (fun () -> noted analysis at.token);
-      (fun () -> Ast.path at.owner |> Option.and_then (in_path analysis at));
-      (fun () -> in_module_type analysis at);
+      (fun () -> in_module_type_declaration analysis at);
       (fun () -> in_module_declaration analysis at);
     ]
   in

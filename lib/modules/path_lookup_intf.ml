@@ -37,21 +37,6 @@ module type Public = sig
 
       {v error: cannot find `hidden` in module `shape` v} *)
 
-  val modules_along : Ast.path -> t -> (Token.t * module_) list
-  (** [modules_along path m] is each name in [path] that stands for a module,
-      with that module, looked up as [lookup] does. For `draw::shape::Point` it
-      is `draw` and `shape`, and also `Point` if `shape` has a module with that
-      name. Only the caller knows whether the last name is one of a module, as
-      it is in `cell(draw::shape)`. It stops at a name that is not found, and at
-      a functor. The language server uses it for the name at the cursor in the
-      paths that [lookup] does not see: those of modules, in `using`s, and of
-      module types. *)
-
-  val lookup_module_type : Ast.path -> t -> t option
-  (** [lookup_module_type path m] is what the module type at [path] declares, as
-      [lookup] finds an entity. It is [None] if that was reported. The language
-      server uses it for the name at the cursor. *)
-
   val lookup_tag : Ast.ty_tag -> t -> entity looked_up
   (** [lookup_tag node m] is what `struct m::name` stands for, as [lookup] is
       for a path. The last name is looked for among the tags of the C header,
@@ -71,12 +56,9 @@ module type S = sig
       As above, the result is [Ok None] when what is wrong has been reported. *)
 
   val module_of_path :
-    first_named:First_named.t ->
-    Token.t list ->
-    t ->
-    (module_ option, Source.Diagnostic.t) result
+    first_named:First_named.t -> Token.t list -> t -> module_ looked_up
   (** [module_of_path ~first_named segments m] is the module or functor that the
-      path [segments] stands for in [m]. *)
+      path [segments] stands for in [m], with the modules before it. *)
 
   val start : Token.t list -> t -> t option
   (** [start segments m] is the module that the first name of the path
@@ -110,12 +92,9 @@ module type S = sig
       only a module can be. [last] is the last name of the path to it. *)
 
   val module_type_of_path :
-    first_named:First_named.t ->
-    Token.t list ->
-    t ->
-    (t option, Source.Diagnostic.t) result
+    first_named:First_named.t -> Token.t list -> t -> t looked_up
   (** [module_type_of_path ~first_named segments m] is the module type that the
-      path [segments] stands for in [m]. *)
+      path [segments] stands for in [m], with the modules before it. *)
 
   (** {1 A name in one module} *)
 

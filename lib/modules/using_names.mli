@@ -29,12 +29,22 @@ type taken = {
     int area(int side);      error: the name `area` is declared multiple times
     v} *)
 
+type brought_in = {
+  used : Module_contents.used;
+      (** what the `using`s of the module bring in, with this one *)
+  diagnostics : Source.Diagnostic.t list;  (** what is wrong with this one *)
+  module_path : Module_contents.module_ Path_lookup.looked_up option;
+      (** the path of the module that it brings names in from, as it was looked
+          up: `shape` in `using shape::Point;` and in `using module shape;`. It
+          is [None] if the `using` has no such path. *)
+}
+
 val bring_in :
   taken:taken ->
   first_named:First_named.t ->
   Ast.using_decl ->
   Module_contents.t ->
-  Module_contents.used * Source.Diagnostic.t list
+  brought_in
 (** [bring_in ~taken ~first_named decl m] is what the `using`s of [m] bring in,
     with [decl] added, and what is wrong with [decl].
 

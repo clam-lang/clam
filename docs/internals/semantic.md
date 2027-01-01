@@ -180,7 +180,7 @@ Before, the `::` stood for the whole path, here `Point`. That came from finding 
 
 ## The kind of name decides where its referent is found
 
-`Name.at` answers from what the check found. Where it looks depends on the kind of name. For most names the phases note what the name stands for while they resolve it, and `Name.at` only looks that up. For the names in the paths of modules and module types it finds the referent again from the syntax:
+`Name.at` answers from what the check found. Where it looks depends on the kind of name. For most names the phases note what the name stands for while they resolve it, and `Name.at` only looks that up. For the name that a module or a module type declares it finds the referent again from the syntax:
 
 | The name is | Example | Found in |
 |---|---|---|
@@ -189,13 +189,15 @@ Before, the `::` stood for the whole path, here `Point`. That came from finding 
 | a name that is declared outside of a function | `area` | what `Modules` noted (`Named.at`) |
 | a name in a path in a function or an initializer | `shape` and `sum` in `shape::sum` | what `Resolve` noted (`Named.at`) |
 | a name in a path in a type or a constant outside of functions | `shape` and `Point` in `int area(shape::Point* p);` | what `Interface` noted (`Named.at`) |
-| a name in the path of a module, or in a `using` | `coll` and `cell` in `module a = coll::cell(ints);` | `Modules.modules_along` |
-| a module type | `Ord` in `module s : Ord = a;` | `Modules.lookup_module_type` |
-| what is given a type in one | `Key` in `Ord<Key = int>` | `Modules.find` in what `Ord` declares |
+| a name in the path of a module, or in a `using` | `coll` and `cell` in `module a = coll::cell(ints);` | what `Modules` noted (`Named.at`) |
+| a name in the path of a module type | `Ord` in `module s : Ord = a;` | what `Modules` noted (`Named.at`) |
+| what is given a type in one | `Key` in `Ord<Key = int>` | what `Modules` noted (`Named.at`) |
+| the name that a module declares | `a` in `module a = coll::cell(ints);` | `Modules.find_module` in the body around it |
+| the name that a module type declares | `Ord` in `module type Ord { type Key; }` | `Modules.find_module_type` in the body around it |
 | a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | what the check noted (`Named.at`) |
 | a member or a case that is declared | `x` in `struct { int x; }` | what `Interface`, or the check for a body in a function, noted (`Named.at`) |
 
-In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`, but not what is in its module type. A functor is a referent of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for `m`, but not what is in its module type. A functor is a referent of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
 ## A name is looked up from the innermost body around it
 
@@ -219,7 +221,7 @@ module outer {
 }
 ```
 
-The phases look each path up where they read it, so they have that body at hand. For the paths that `Name` finds again from the syntax, those of modules and module types, it finds the body (`names_at` in `name.ml`). The bodies that the name is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long, and a highlight asks this for many names.
+The phases look each path up where they read it, so they have that body at hand. For the names that `Name` finds again from the syntax, those that modules and module types declare, it finds the body (`names_at` in `name.ml`). The bodies that the name is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long, and a highlight asks this for many names.
 
 ## A member is what the check found from the type
 
@@ -335,7 +337,64 @@ A declaration that the compiler rejects, and skips, has its paths looked up by n
 
 A name that answers now, and did not before, can be a local of the file, as `SIZE` in `type Four = int[s::SIZE * 2];` in a functor with a parameter `s`. It then gets a number (see "What only one file can name is numbered in that file"), so the locals after it in the file get other numbers than before.
 
-The paths of modules, as in `module a = coll::cell(ints);`, in a `using`, and of module types are read by `Modules` as it builds the modules. Their names are still found from the syntax (`Modules.modules_along`, `Modules.lookup_module_type`).
+### `Modules` notes the paths of modules and module types
+
+`Modules` reads the paths of modules, as in `module a = coll::cell(ints);`, the path of the module of a `using`, and the paths of module types, as it builds the modules. It notes each as it looks it up, in the list where it notes what it declares (`Modules.noted_name`, and [modules.md](modules.md), "Modules and `using`s are read in order, and the rest is not"):
+
+```c
+// coll.clmi
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) : { type Cell = struct { elem::Key key; }; };
+```
+
+```c
+// main.clm
+module coll = #include "coll";
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module b = coll::cell(int_ord);
+using module int_ord;
+module s : coll::Ord<Key = int> = int_ord;
+```
+
+| the name | what it is noted as |
+|---|---|
+| `coll` in `coll::cell` | uses the module `coll` |
+| `cell` | uses the functor `cell` |
+| `int_ord` in `cell(int_ord)`, and in the `using` | uses the module `int_ord` |
+| `coll` in `coll::Ord` | uses the module `coll` |
+| `Ord` | uses the module type `Ord`, with what it declares |
+| `Key` in `<Key = int>` | uses the `Key` of `Ord`, and not that of the instance that the refinement makes |
+| `int_ord` after `=` | uses the module `int_ord` |
+
+This is what the test "the paths of modules and module types" in `basics_test.ml` asks. `Named.add_noted_by_modules` makes the names when an editor asks, as `Named.add_path` does for the others.
+
+These paths see only what is above them. So a name now answers as the compiler reads it, where `Name` used to look it up again in the finished body:
+
+| the Clam | before | now |
+|---|---|---|
+| `module limit = limit;` in a functor whose parameter is `limit` | the module, declared at the alias itself | the parameter, declared there |
+| `module base = sorted(e);` in a functor `sorted` in the body of a module that has another `sorted` | the functor that the path is in | the `sorted` of the module, which the compiler applies |
+| `module v = vec;` above `module vec = #include "vec";` | the module `vec` | nothing: the error is `` `vec` is used before it is defined `` |
+| `module inside = cell;` in the body of the functor `cell` | the functor | nothing: the error is ``cannot find module `cell` in this scope`` |
+
+A path that is not looked up has no names that answer. These were answered from the syntax before:
+
+- the arguments of an application that is rejected before they are compared: `f(ints, ints)` for a functor of one parameter, an application in a `.clmi` or in a module type, in the body of the functor itself, of a module, or of a functor that is not found. The path of the functor still answers;
+- the module types of the parameters of a functor that is rejected: one with a body in a `.clmi` or in a module type, or one without a body in a `.clm`;
+- the paths in a `switch` of modules, and in `sizeof(m::T)` in a function, as neither is implemented.
+
+A name in the path of a module that is not found used to stand for the module that the declaration declares, as `missing` did for `a` in `module a = missing;`. Now a name in a path stands for what `Modules` noted, or for nothing. The first byte of such a name still gets `m`, from the `(` or the `=` just before it, as every word of the declaration but its paths stands for `m` (see "The kind of name decides where its referent is found").
+
+A name that answers now, and did not before, is the module of a `using module shape;` and of `using shape::{Point};`.
 
 ## Two referents are compared only within one check
 
