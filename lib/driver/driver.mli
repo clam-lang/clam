@@ -149,10 +149,12 @@ type file = {
   tree : Ast.file;
   origin : Symbol.Body_id.origin;  (** whether it is a [.clmi] or a [.clm] *)
   names : Modules.t;  (** what it declares, with its interface if it has one *)
-  named : Named.t;
+  named : Named.t Lazy.t;
       (** what its names stand for, as far as the phases note it: the names of
           the members that it declares, and in the root also those that its
-          functions use *)
+          functions use. The phases only keep a list of these, and the table is
+          made the first time that it is forced, so a compile pays for no more
+          than the list. *)
 }
 (** A file that was read, with what is known of it after `Modules`. *)
 

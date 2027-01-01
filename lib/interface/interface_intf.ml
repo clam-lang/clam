@@ -248,10 +248,6 @@ module Types = struct
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
-    member_names : Source.Span.t Named.Member_map.t;
-        (** where the name of each member of a body that the module writes is,
-            for an editor. Those of the modules that it includes come through
-            their interfaces. *)
     realized : realized;  (** for `Mono` *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
@@ -266,13 +262,11 @@ module Types = struct
       it has this:
 
       {v
-      types         Point -> Struct id
-                    Pixel -> Struct id, the same one
-      values        area  -> Function int(Struct id), Native
-      structs       id    -> x: int, y: int
+      types      Point -> Struct id
+                 Pixel -> Struct id, the same one
+      values     area  -> Function int(Struct id), Native
+      structs    id    -> x: int, y: int
       enums
-      member_names  the member 0 of id -> 26..27, the `x`
-                    the member 1 of id -> 33..34, the `y`
       v} *)
 
   type file = {
@@ -286,6 +280,11 @@ module Types = struct
     externs : (Symbol.t * Source.Span.t) list;
         (** the names that the file itself declares `extern`, and where. Those
             in a module type are left out, as they declare nothing of C's. *)
+    member_declarations : Named.name list;
+        (** the name of each member of a body that the file writes, where it
+            declares the member, for an editor: for
+            [type Point = struct { int x; int y; };] the `x` at 26..27 declares
+            the member 0 of the body at 13. Nothing reads it in a compile. *)
   }
   (** What {!S.read} finds. *)
 end

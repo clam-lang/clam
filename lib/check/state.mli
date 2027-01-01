@@ -42,9 +42,9 @@ type t = {
           [enum { A = 1, B = A * 2 }] is an `int`, and not yet in [constants].
       *)
   mutable next_label : int;
-  names : Named.name Dynarray.t;
-      (** what each name of a member or a case in a function stands for, in the
-          order in which the check met them. Only {!name_member} adds to it. *)
+  mutable names : Named.name list;
+      (** what each name of a member or a case in a function stands for, the
+          last that the check met first. Only {!name_member} changes it. *)
   flow : Flow.t;  (** what is known at the point the check has reached *)
   addressed : Symbol.Set.t;
       (** the variables whose address is taken, so that what they hold can
@@ -203,7 +203,8 @@ type found = {
   diagnostics : Source.Diagnostic.t list;
   names : Named.name list;
       (** each name that {!name_member} noted, and the name of each member of a
-          body that is written in a function, where it is declared *)
+          body that is written in a function, where it is declared. They are in
+          no order: {!Named.of_names} sorts them. *)
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with
     each step, so they are read once, when all the steps are done. *)

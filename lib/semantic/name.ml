@@ -121,7 +121,7 @@ let declared analysis once (token : Token.t) =
 (* What the phases noted that the token stands for: so far, the member of `x`
    in `copy.x`, `.x = 1` and `struct { int x; }`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
-  match Named.at analysis.root.named token.span.start with
+  match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
       Some referent
   | Some _ | None -> None

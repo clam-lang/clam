@@ -15,18 +15,24 @@
 
     `Interface` notes where each member of a body that it reads is declared, and
     `Check` which member each name in a function stands for, as only it knows
-    the type of `p`. The driver makes one {!t} for each file from what the
-    phases noted there ({!of_names}). So far only members and the cases of enum
+    the type of `p`. Each conses a {!name} onto a list as it meets it. The
+    driver keeps the list of each file, and makes a {!t} of it only when an
+    editor asks for it ({!of_names}). So far only members and the cases of enum
     unions are noted.
 
-    {1 Why an array}
+    {1 Why a sorted array}
 
-    The phases note the names as they meet them, which is mostly in the order of
-    the text, into a growable array. {!of_names} sorts them once, if they are
-    not in order already, and {!at} is then a binary search. This costs less in
-    every compile than a map by offset, which allocates a node for each name,
-    and most compiles never ask {!at}. Only the declarations are in a map, by
-    what they declare, as {!member_declaration} asks by that. *)
+    The list costs a cons and a {!name} for each name, in every compile. Nothing
+    else is done unless an editor asks. Then {!of_names} copies the list into an
+    array, sorts it by where each name starts, and {!at} is a binary search: O(n
+    log n) once, and O(log n) for each question. The list is not in the order of
+    the text: the uses are consed in the order in which the check meets them, so
+    the last one first, and the declarations as each body is finished. So it is
+    sorted once, and not checked first.
+
+    A map by offset would do the same, with a node for each name, also where
+    nobody asks. Only the declarations are in a map too, by what they declare,
+    as {!member_declaration} asks by that. *)
 
 (** {1 Referents} *)
 
@@ -77,17 +83,13 @@ type site =
 type name = { span : Source.Span.t; referent : referent; site : site }
 (** A name in the text, what it stands for, and whether it declares that. *)
 
-val declaring_members : Source.Span.t Member_map.t -> name list
-(** [declaring_members member_names] is a name that declares each member of
-    [member_names], at its span there: the `x` of [struct { int x; }]. *)
-
 type t
 (** The names of one file that the phases noted. *)
 
 val of_names : name list -> t
-(** [of_names names] is the names [names] of one file, in any order. A name that
-    is noted twice, as where the check looks at an expression twice, is kept
-    once.
+(** [of_names names] is the names [names] of one file, in any order. It costs
+    O(n log n) for n names. A name that is noted twice, as where the check looks
+    at an expression twice, is kept once.
 
     It raises [Invalid_argument] if two names start at one offset and stand for
     different things, or if a name declares something that is not a member: the

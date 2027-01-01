@@ -330,7 +330,8 @@ let of_member workspace (analysis : Driver.analysis)
   in
   let checked = Workspace.index workspace analysis in
   let in_file (file : Driver.file) =
-    Named.member_declaration file.named { body_id = written; index }
+    Named.member_declaration (Lazy.force file.named)
+      { body_id = written; index }
     |> Option.map (in_source file)
   in
   match (Ty.Body_id.file written, Ty.Body_id.instance written) with
