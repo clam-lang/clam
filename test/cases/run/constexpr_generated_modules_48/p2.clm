@@ -1,0 +1,9 @@
+// clam-fmt: off, as it is generated
+module p0 = #include "p0";
+module p1 = #include "p1";
+
+int[((p1::pick0({ .all = p1::mk0(9) })) % 5 + 5) % 5 + 1] A1000 = {};
+
+constexpr int C1001 = p1::sum0(p1::mk0(2));
+
+constexpr bool T4 = p1::f1(-34, -33) > 0;

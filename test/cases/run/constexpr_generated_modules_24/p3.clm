@@ -1,0 +1,92 @@
+// clam-fmt: off, as it is generated
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+
+int G5 = f2(-11, p2::C2 % 50);
+
+constexpr int f4(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 5, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = (((a & 65535) >> ((((b > 3 && a < 9) || b == a ? 1 : -2) % 1009) & 7)) % 1009);
+    int[(p1::f0(-3, -4) % 1 + 5)] arr = { 1, 2, 3, 4, 5 };
+    p.a = (((int)(unsigned char)(((1 & v1) % 1009) - v0) % 1009) + p.b[1]) % 1009;
+    p.b[((v2) % 3 + 3) % 3] = (int)k + p.a;
+    p.a = (((((int)(short)(((v2 % (v0 % 7 + 8)) % 1009) * 77) % 1009) | ((-7 + (((b & 65535) >> (-24 & 7)) % 1009)) % 1009)) % 1009) + p.b[1]) % 1009;
+    p.b[((v1) % 3 + 3) % 3] = (int)k + p.a;
+    p1::S0 q0 = p1::mk0(v0 % 50);
+    p1::bump0(&q0, v1 % 9);
+    p1::S0[2] two0 = { q0, p1::mk0(a % 9) };
+    p1::S0[] all0 = two0;
+    v1 = (v1 + p1::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + p1::pick0({ .all = q0 })) % 1009;
+    p1::S0*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+constexpr int C6 = f3(1, -1);
+
+constexpr int f3(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 2, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = ((((int)(((unsigned)b * 2654435761u) >> 22) % 1009) < (((((-2 > 3 && -28 < 9) || -2 == -28 ? 1 : -2) % 1009) + -22) % 1009) ? ((int)(((unsigned)b * 2654435761u) >> 22) % 1009) : (((((-2 > 3 && -28 < 9) || -2 == -28 ? 1 : -2) % 1009) + -22) % 1009)) % 1009);
+    int[(p1::f0(3, -2) % 1 + 5)] arr = { 1, 2, 3, 4, 5 };
+    p.a = ((((((int)(unsigned char)(((a / ((p2::C2 % 1009) % 7 + 8)) % 1009) - ((int)((unsigned long)1 * 6364136223846793005uL >> 56) % 1009)) % 1009) & 15) << (((int)(((unsigned)((v2 % (b % 7 + 8)) % 1009) * 2654435761u) >> 22) % 1009) & 3)) % 1009) + p.b[1]) % 1009;
+    p.b[((v0) % 3 + 3) % 3] = (int)k + p.a;
+    p1::S0 q0 = p1::mk0(v0 % 50);
+    p1::bump0(&q0, v1 % 9);
+    p1::S0[2] two0 = { q0, p1::mk0(a % 9) };
+    p1::S0[] all0 = two0;
+    v1 = (v1 + p1::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + p1::pick0({ .all = q0 })) % 1009;
+    p1::S0 q1 = p1::mk0(v0 % 50);
+    p1::bump0(&q1, v1 % 9);
+    p1::S0[2] two1 = { q1, p1::mk0(a % 9) };
+    p1::S0[] all1 = two1;
+    v1 = (v1 + p1::sum0(all1[(size_t)((a % 2 + 2) % 2)]) + p1::pick0({ .all = q1 })) % 1009;
+    p1::S0*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+constexpr int C1 = p1::f0(-36, -26);
+
+constexpr int f2(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 5, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = a;
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    v2 = (arr[((((((((((-4 & 65535) >> (-20 & 7)) % 1009) > 3 && ((v2 ^ a) % 1009) < 9) || (((-4 & 65535) >> (-20 & 7)) % 1009) == ((v2 ^ a) % 1009) ? 1 : -2) % 1009) / (((int)(unsigned char)(22 - (C1 % 1009)) % 1009) % 7 + 8)) % 1009)) % 5 + 5) % 5] + v2) % 1009;
+    for (int i0 = 0; i0 < 1; i0++) {
+        for (int i1 = 0; i1 < 5; i1++) {
+            v0 = (v0 + 1) % 1009;
+            v2 = ((((int)((unsigned long)((int)((unsigned long)(p2::C2 % 1009) * 6364136223846793005uL >> 56) % 1009) * 6364136223846793005uL >> 56) % 1009) - (((((-23 < (C1 % 1009) ? -23 : (C1 % 1009)) % 1009) > 3 && ((int)(unsigned char)(33 - a) % 1009) < 9) || ((-23 < (C1 % 1009) ? -23 : (C1 % 1009)) % 1009) == ((int)(unsigned char)(33 - a) % 1009) ? 1 : -2) % 1009)) % 1009);
+        }
+        v0 = ((int)(((long)((int)(((unsigned)(((-25 & 65535) >> (v2 & 7)) % 1009) * 2654435761u) >> 22) % 1009) * 1000003L + (long)(C1 % 1009)) % 997L) % 1009);
+        v0 = ((12 & i0) % 1009);
+    }
+    p1::S0 q0 = p1::mk0(v0 % 50);
+    p1::bump0(&q0, v1 % 9);
+    p1::S0[2] two0 = { q0, p1::mk0(a % 9) };
+    p1::S0[] all0 = two0;
+    v1 = (v1 + p1::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + p1::pick0({ .all = q0 })) % 1009;
+    p1::S0 q1 = p1::mk0(v0 % 50);
+    p1::bump0(&q1, v1 % 9);
+    p1::S0[2] two1 = { q1, p1::mk0(a % 9) };
+    p1::S0[] all1 = two1;
+    v1 = (v1 + p1::sum0(all1[(size_t)((a % 2 + 2) % 2)]) + p1::pick0({ .all = q1 })) % 1009;
+    p1::S0*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}

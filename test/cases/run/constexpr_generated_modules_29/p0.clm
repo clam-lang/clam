@@ -1,0 +1,73 @@
+// clam-fmt: off, as it is generated
+
+constexpr S0 mk0(int a) {
+    S0 s = {};
+    s.a = a % 1009;
+    s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+    s.k = a > 0 ? Y0 : X0;
+    s.w = 1u;
+    s.u.whole = a % 31;
+    return s;
+}
+
+constexpr int f0(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 4, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = ((((((((int)(((unsigned)17 * 2654435761u) >> 22) % 1009) & 65535) >> (((int)(((unsigned)32 * 2654435761u) >> 22) % 1009) & 7)) % 1009) & 15) << ((((((20 & 65535) >> (-1 & 7)) % 1009) % (((int)(unsigned char)(10 - -28) % 1009) % 7 + 8)) % 1009) & 3)) % 1009);
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    for (int i0 = 0; i0 < 5; i0++) {
+        v2 = ((int)(((long)((int)(((unsigned)(((1 & 15) << (-14 & 3)) % 1009) * 2654435761u) >> 22) % 1009) * 1000003L + (long)((a + ((-35 / (-1 % 7 + 8)) % 1009)) % 1009)) % 997L) % 1009);
+        v0 = (v0 + 1) % 1009;
+        v0 = (arr[((7) % 5 + 5) % 5] + v0) % 1009;
+        v0 = ((((i0 ^ v1) % 1009) ^ 28) % 1009);
+    }
+    p.a = (((((((((int)(((unsigned)33 * 2654435761u) >> 22) % 1009) & 65535) >> (((v0 & v2) % 1009) & 7)) % 1009) > 3 && ((int)(unsigned char)(v1 - ((1 & b) % 1009)) % 1009) < 9) || (((((int)(((unsigned)33 * 2654435761u) >> 22) % 1009) & 65535) >> (((v0 & v2) % 1009) & 7)) % 1009) == ((int)(unsigned char)(v1 - ((1 & b) % 1009)) % 1009) ? 1 : -2) % 1009) + p.b[1]) % 1009;
+    p.b[((v0) % 3 + 3) % 3] = (int)k + p.a;
+    S0 q0 = mk0(v0 % 50);
+    bump0(&q0, v1 % 9);
+    S0[2] two0 = { q0, mk0(a % 9) };
+    S0[] all0 = two0;
+    v1 = (v1 + sum0(all0[(size_t)((a % 2 + 2) % 2)]) + pick0({ .all = q0 })) % 1009;
+    S0 q1 = mk0(v0 % 50);
+    bump0(&q1, v1 % 9);
+    S0[2] two1 = { q1, mk0(a % 9) };
+    S0[] all1 = two1;
+    v1 = (v1 + sum0(all1[(size_t)((a % 2 + 2) % 2)]) + pick0({ .all = q1 })) % 1009;
+    S0*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+constexpr int pick0(V0 v) {
+    switch (v) {
+        case .one(n): return n;
+        case .all(s): return sum0(s);
+        case .none: return 7;
+    }
+}
+
+constexpr int sum0(S0 s) {
+    int total = s.a + (s.k == Y0 ? 2 : 1) + (int)s.w + s.u.whole;
+    for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+    return total % 1009;
+}
+
+type S0 = struct {
+    S0*? next;
+    int[3] b;
+    int a;
+    unsigned w : 5;
+    enum { X0, Y0 = 4 } k;
+    union { int whole; long wide; } u;
+};
+
+constexpr void bump0(S0* s, int by) {
+    s.a = (s.a + by) % 1009;
+    s.b[0] += (int)s.b[..].len;
+}
+
+type V0 = enum union { int one; S0 all; void none; };

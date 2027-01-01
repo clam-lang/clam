@@ -1,0 +1,31 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+module p3 = #include "p3";
+
+int main() {
+    c::printf(c"C1000 %d %d\n", p1::C1000, p1::sum0(p1::mk0(17)));
+    c::printf(c"C1001 %d %d\n", p2::C1001, p1::sum0(p1::mk0(-19)));
+    c::printf(c"E0 %d %d\n", (int)E0_B, (p1::f0(-43, -26)) + 1);
+    c::printf(c"C1 %d %d\n", p3::C1, p1::f0(-36, -26));
+    c::printf(c"C2 %d %d\n", p2::C2, p1::f0(15, 48));
+    c::printf(c"A3 %d %d\n", (int)A3[..].len, ((p2::f1(35, -3)) % 5 + 5) % 5 + 1);
+    c::printf(c"T4 %d %d\n", (int)T4, (int)(p3::f2(-16, -23) > 0));
+    c::printf(c"G5 %d %d\n", p3::G5, p3::f2(-11, p2::C2 % 50));
+    c::printf(c"C6 %d %d\n", p3::C6, p3::f3(1, -1));
+    c::printf(c"E7 %d %d\n", (int)E7_B, (p3::f3(p2::C2 % 50, 31)) + 1);
+    c::printf(c"T8 %d %d\n", (int)T8, (int)(p3::f4(31, p2::C2 % 50) > 0));
+    return 0;
+}
+
+int[((p2::f1(35, -3)) % 5 + 5) % 5 + 1] A3 = {};
+
+constexpr bool T4 = p3::f2(-16, -23) > 0;
+
+type E0 = enum { E0_A = p1::f0(-43, -26), E0_B };
+
+constexpr bool T8 = p3::f4(31, p2::C2 % 50) > 0;
+
+type E7 = enum { E7_A = p3::f3(p2::C2 % 50, 31), E7_B };

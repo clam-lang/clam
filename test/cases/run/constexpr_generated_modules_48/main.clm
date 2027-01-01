@@ -1,0 +1,31 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+module p3 = #include "p3";
+
+constexpr bool T0 = p1::f0(24, 5) > 0;
+
+int width_of_b5() {
+    p1::B5 x = {};
+    int n = ((p1::f1(-37, 48)) % 5 + 5) % 5 + 1;
+    x.w = (1u << (unsigned)n) - 1u;
+    return x.w == (1u << (unsigned)n) - 1u ? n : -1;
+}
+
+int main() {
+    c::printf(c"A1000 %d %d\n", (int)p2::A1000[..].len, ((p1::pick0({ .all = p1::mk0(9) })) % 5 + 5) % 5 + 1);
+    c::printf(c"C1001 %d %d\n", p2::C1001, p1::sum0(p1::mk0(2)));
+    c::printf(c"T0 %d %d\n", (int)T0, (int)(p1::f0(24, 5) > 0));
+    c::printf(c"E1 %d %d\n", (int)p1::E1_B, (p1::f0(9, 18)) + 1);
+    c::printf(c"C2 %d %d\n", p1::C2, p1::f0(32, -37));
+    c::printf(c"G3 %d %d\n", p1::G3, p1::f1(45, -14));
+    c::printf(c"T4 %d %d\n", (int)p2::T4, (int)(p1::f1(-34, -33) > 0));
+    c::printf(c"Bm5 %d %d\n", (int)p1::b5.m[..].len, ((p1::f1(-37, 48)) % 5 + 5) % 5 + 1);
+    c::printf(c"Bw5 %d %d\n", width_of_b5(), ((p1::f1(-37, 48)) % 5 + 5) % 5 + 1);
+    c::printf(c"C1009 %d %d\n", p3::C1009, p3::pick1({ .all = p3::mk1(-18) }));
+    c::printf(c"C1010 %d %d\n", p3::C1010, p3::sum1(p3::mk1(-17)));
+    c::printf(c"T6 %d %d\n", (int)p3::T6, (int)(p3::f2(p1::C2 % 50, -41) > 0));
+    return 0;
+}
