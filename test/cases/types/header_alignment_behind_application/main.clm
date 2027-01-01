@@ -1,0 +1,54 @@
+module virtio = #include "virtio.h";
+
+module type Any { type Key; }
+
+module same(elem : Any) {
+    type Key = elem::Key;
+}
+
+module holds(elem : Any) {
+    type Pointer = elem::Key*;
+    type Keys = elem::Key[];
+    type Box = struct { elem::Key* key; };
+}
+
+module aligned {
+    type Key = virtio::desc_t;
+}
+
+module plain {
+    type Key = struct virtio::desc;
+}
+
+module same_aligned = same(aligned);
+module again = same(aligned);
+module same_plain = same(plain);
+
+module a = holds(same_aligned);
+module b = holds(again);
+module p = holds(same_plain);
+
+a::Pointer one_way(b::Pointer desc) {
+    return desc; // fine: both are `holds(same(aligned))::Pointer`
+}
+
+p::Pointer forget(a::Pointer desc) {
+    return desc; // fine: what is aligned to 16 is aligned to 8
+}
+
+a::Pointer promise(p::Pointer desc) {
+    return desc; // error: a `struct desc` can be anywhere
+}
+
+a::Keys promise_all(p::Keys descs) {
+    return descs; // error
+}
+
+a::Box* other_struct(p::Box* box) {
+    return box; // error: another argument, so another struct
+}
+
+// The functions are of two types, as what they point to has two alignments.
+a::Pointer(a::Pointer)* function(p::Pointer(p::Pointer)* f) {
+    return f; // error
+}
