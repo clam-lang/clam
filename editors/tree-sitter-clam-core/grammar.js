@@ -11,29 +11,37 @@ const clam = require('../tree-sitter-clam/grammar.js');
 module.exports = grammar(clam, {
   name: 'clam_core',
 
+  // A member of a C struct can have a keyword of Clam for its name.
+  reserved: { member: (_) => [] },
+
   rules: {
     // `%4` is a local that the compiler made. A name that several things have is
     // followed by a number: `x%1`, `f#0`, `Pair@46`. No space is before it. For a type
     // in a functor the arguments follow, as `Cell@30<ints,<stdio.h>>`. A struct of a C
     // header has in parentheses where it is: `struct@(tag shape.0)`, `Size@(item.h:120)`.
+    // An argument can be an application too, `Set@284<main::map(main::ints)::down>`, and
+    // the name of a file can have spaces and brackets in it.
     identifier: (_) =>
-      /[A-Za-z_][A-Za-z0-9_]*([%#][0-9]+|@[0-9]+(<([^<>(){}*; ]|<[^<>]*>)*>)?|@\([^()\n]*\))?|%[0-9]+/,
+      /[A-Za-z_][A-Za-z0-9_]*([%#][0-9]+|@[0-9]+(<([^<>\n]|<[^<>\n]*>)*>)?|@\(([^()\n]|\([^()\n]*\))*\))?|%[0-9]+/,
 
     _declaration: ($, original) => choice(original, $.import_decl),
 
     import_decl: ($) =>
       seq('import', $.type, field('name', $.path), optional($.param_list), ';'),
 
-    // `extern::f` is a C symbol, and `header::f` is from a C header.
-    _path: ($, original) => choice(original, seq(alias('extern', $.identifier), '::', $.identifier)),
+    // `extern::f` is a C symbol, `header::f` is from a C header, and so is the type
+    // `<C>::Point@(h.h:8)`.
+    _path: ($, original) =>
+      choice(original, seq(alias('extern', $.identifier), '::', $.identifier), $._c_type_path),
+    _c_type_path: ($) => seq(alias('<C>', $.identifier), '::', $.identifier),
 
     // The definition of a type can be of one from another module, or from C. One
     // that is hidden there has no members here: `type Total = struct;`.
     type_def: ($, original) =>
       choice(
         original,
-        seq('type', choice(alias($._qualified_path, $.path), $.ty_tag), '=', $.type, ';'),
-        seq('type', choice(field('name', $.identifier), alias($._qualified_path, $.path), $.ty_tag), '=', $._kind, ';'),
+        seq('type', choice(alias($._qualified_path, $.path), alias($._c_type_path, $.path), $.ty_tag), '=', $.type, ';'),
+        seq('type', choice(field('name', $.identifier), alias($._qualified_path, $.path), alias($._c_type_path, $.path), $.ty_tag), '=', $._kind, ';'),
       ),
     _kind: (_) => choice('struct', 'union', seq('enum', 'union')),
 
@@ -56,8 +64,8 @@ module.exports = grammar(clam, {
       seq(choice(prefix, 'cu8"', 'cu"', 'cU"', 'cL"'), ...rest),
 
     // `p->a` is exactly `(*p).a`.
-    e_member: ($, original) =>
-      choice(original, seq($._postfix_operand, '->', field('member', $.identifier))),
+    e_member: ($) =>
+      seq($._postfix_operand, choice('.', '->'), field('member', reserved('member', $.identifier))),
 
     // A block can have a label, for the `break` that leaves it.
     labeled_stmt: ($, original) =>

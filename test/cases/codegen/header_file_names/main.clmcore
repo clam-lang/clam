@@ -1,0 +1,55 @@
+// main.clmcore
+type main::Box@384<main::spaced_sizes> = struct { Size1; int; };
+type main::Box@384<main::parens_sizes> = struct { Size2; int; };
+type struct shape1 = struct { struct@(tag shape1.0); struct@(tag shape1.2); };
+type struct shape2 = struct { struct@(tag shape2.0); struct@(tag shape2.2); };
+type Size1 = struct { int; };
+type Size3 = struct { int; };
+type Size4 = struct { int; };
+type Size5 = struct { int; };
+type Size2 = struct { int; };
+type struct@(tag shape1.0) = struct { float; struct@(tag shape1.0.1); };
+type struct@(tag shape1.2) = union { int; float; };
+type struct@(tag shape2.0) = struct { float; struct@(tag shape2.0.1); };
+type struct@(tag shape2.2) = union { int; float; };
+type struct@(tag shape1.0.1) = struct { int; };
+type struct@(tag shape2.0.1) = struct { int; };
+
+import main::Box@384<main::spaced_sizes> spaced_boxes::make(Size1);
+import main::Box@384<main::parens_sizes> parens_boxes::make(Size2);
+
+int sum(Size1 a, Size2 b, Size3 c, Size4 d, Size5 e) {
+  int %5 = a.w + b.w;
+  int %6 = %5 + c.w;
+  int %7 = %6 + d.w;
+  int %8 = %7 + e.w;
+  return %8;
+}
+
+int inner(struct shape1 shape, struct shape2 other) {
+  int %11 = shape.corner.inner.deep + other.either.a;
+  return %11;
+}
+
+int in_boxes(Size1 a, Size2 b) {
+  main::Box@384<main::spaced_sizes> %14 = spaced_boxes::make(a);
+  main::Box@384<main::parens_sizes> %15 = parens_boxes::make(b);
+  int %16 = %14.count + %15.size.w;
+  return %16;
+}
+
+// main.functors.clmcore
+type main::Box@384<main::spaced_sizes> = struct { Size1; int; };
+type main::Box@384<main::parens_sizes> = struct { Size2; int; };
+type Size1 = struct { int; };
+type Size2 = struct { int; };
+
+main::Box@384<main::spaced_sizes> spaced_boxes::make(Size1 size) {
+  main::Box@384<main::spaced_sizes> %1 = (main::Box@384<main::spaced_sizes>){size, 1};
+  return %1;
+}
+
+main::Box@384<main::parens_sizes> parens_boxes::make(Size2 size) {
+  main::Box@384<main::parens_sizes> %1 = (main::Box@384<main::parens_sizes>){size, 1};
+  return %1;
+}

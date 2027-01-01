@@ -1,0 +1,43 @@
+// Structs with no tag from headers whose file names have a space, parentheses, a quote, `;` and `<>` in them
+module spaced = #include "my header.h";
+module parens = #include "we(ird).h";
+module quoted = #include "quo'te.h";
+module semi = #include "semi;colon<x>.h";
+module deep = #include "sys/stat2.h";
+
+module type Sized = { type Size; };
+
+module boxed(s : Sized) {
+    type Box = struct { s::Size size; int count; };
+
+    Box make(s::Size size) { return { size, 1 }; }
+}
+
+module spaced_sizes {
+    type Size = spaced::Size1;
+}
+
+module parens_sizes {
+    type Size = parens::Size2;
+}
+
+module spaced_boxes = boxed(spaced_sizes);
+module parens_boxes = boxed(parens_sizes);
+
+int sum(
+    spaced::Size1 a,
+    parens::Size2 b,
+    quoted::Size3 c,
+    semi::Size4 d,
+    deep::Size5 e
+) {
+    return a.w + b.w + c.w + d.w + e.w;
+}
+
+int inner(struct spaced::shape1 shape, struct parens::shape2 other) {
+    return shape.corner.inner.deep + other.either.a;
+}
+
+int in_boxes(spaced::Size1 a, parens::Size2 b) {
+    return spaced_boxes::make(a).count + parens_boxes::make(b).size.w;
+}
