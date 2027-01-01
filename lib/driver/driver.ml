@@ -913,20 +913,21 @@ let resolve_module st path =
     diagnostics;
   }
 
-type checked = { module_ : resolved; typed : Typed.t }
+type checked = { module_ : resolved; checked : Check.checked_module }
 
 let source_of ({ path; text; _ } : parsed) : Check.source = { path; text }
 
 let check_module st path =
   let module_ = resolve_module st path in
-  let typed, diagnostics =
-    let { Artifact.uses; checked } = module_.constexpr in
+  let { Artifact.uses; checked = constexpr } = module_.constexpr in
+  let checked =
     Check.run target module_.names ~resolved:uses ~interface:module_.types
-      ~real:module_.real ~constexpr:checked ~of_modules:(of_modules st)
+      ~real:module_.real ~constexpr ~of_modules:(of_modules st)
       (source_of module_.parsed) module_.parsed.file
   in
-  record_diagnostics st module_.parsed (module_.diagnostics @ diagnostics);
-  { module_; typed }
+  record_diagnostics st module_.parsed
+    (module_.diagnostics @ checked.diagnostics);
+  { module_; checked }
 
 let has_errors st = Sources.have_errors st.read
 
@@ -994,7 +995,7 @@ let analyse_implementation st path =
   let {
     module_ =
       { parsed; names; noted_names; noted; constexpr = { uses; _ }; types; _ };
-    typed;
+    checked = { typed; constants; diagnostics = _ };
   } =
     check_module st path
   in
@@ -1008,7 +1009,7 @@ let analyse_implementation st path =
     diagnostics = diagnostics_of st path;
     types;
     locals = typed.locals;
-    constants = typed.constants;
+    constants;
     structs = typed.structs;
     header_places = C_headers.places st.headers;
     headers_read = C_headers.files st.headers;
@@ -1687,7 +1688,7 @@ let check_functors_of st id =
          let resolved, name_diagnostics =
            Resolve.functors names tree ~after:uses
          in
-         let typed, diagnostics =
+         let { Check.typed; diagnostics; constants = _ } =
            Check.functors_of target names ~resolved ~interface:types ~real
              ~constexpr:checked ~of_modules:(of_modules st) { path; text } tree
          in
@@ -1710,7 +1711,7 @@ let path_of_functor ({ application_id; _ } : Mono.made) =
 
 (* Gives the Core of the bodies of the functors in any module, or [None] if it has
    errors. Another module is only checked once it is asked for. *)
-let bodies_of_functors st { module_; typed } =
+let bodies_of_functors st { module_; checked = { typed; _ } } =
   let own = Modules.id module_.names in
   let checked module_id =
     if Module_id.equal module_id own then
@@ -1946,7 +1947,7 @@ let generate st goal path =
   in
   if has_errors st then None
   else
-    let { typed; _ } : checked = checked in
+    let ({ checked = { typed; _ }; _ } : checked) = checked in
     let symbols =
       Symbol.Supply.create typed.module_id ~next_index:typed.next_index
     in

@@ -906,7 +906,7 @@ int get() { return a::eight; }
     |> Option.get
   in
   let resolved, _ = Resolve.functors names tree ~after:constexpr.uses in
-  let typed, diagnostics =
+  let { Check.typed; diagnostics; constants = _ } =
     Check.functors_of Target.host names ~resolved ~interface:types ~real:None
       ~constexpr:constexpr.checked
       ~of_modules:(fun _ -> failwith "the file includes nothing")

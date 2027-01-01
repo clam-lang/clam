@@ -120,6 +120,12 @@ let functors constexpr st module_ decls =
           let variables, functions = definitions constexpr st bodies in
           Some ({ functor_id; functions; variables } : Typed.functor_))
 
+type checked_module = {
+  typed : Typed.t;
+  constants : Interface.constant Symbol.Map.t;
+  diagnostics : Diagnostic.t list;
+}
+
 (* [definitions] is for what is outside of the functors. *)
 let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
     ~real ~(constexpr : Constexpr_functions.checked) ~of_modules source file =
@@ -152,11 +158,10 @@ let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
       functors;
       structs;
       locals;
-      constants;
       names;
     }
   in
-  (typed, diagnostics)
+  { typed; constants; diagnostics }
 
 let run = check_with ~definitions
 let functors_of = check_with ~definitions:(fun _ _ _ -> ([], []))
