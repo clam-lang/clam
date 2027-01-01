@@ -1,0 +1,4 @@
+module rows = #include "rows";
+module bad = #include "bad"; // the same errors as if it came first
+
+int[rows::ROWS] numbers = { 1, 2, 3, 4, 5 }; // error: an `int[4]`

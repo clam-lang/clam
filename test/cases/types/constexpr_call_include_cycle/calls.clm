@@ -1,0 +1,9 @@
+module back = #include "back";
+
+// `Box` has a member that is not known, as `back` leads to `main`.
+constexpr int takes(back::Box*? box) { return 1; }
+constexpr int size() {
+    back::Box box = {};
+    return takes(&box);
+}
+int[size()] cells = {};

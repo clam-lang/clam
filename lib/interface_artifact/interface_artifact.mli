@@ -52,7 +52,8 @@
     what each of its [#include]s gives: the artifact of a module of Clam, or the
     module of C headers. A file finds a type only in what it reaches, so what a
     sibling read does not count (`docs/internals/check.md`, "A file finds only
-    the types of what it reaches").
+    the types of what it reaches"). Nor does an error in a sibling, which would
+    otherwise stop the calls of `constexpr` functions in the file.
 
     So an artifact is kept with its {!inputs}, and its {!fingerprint} is a hash
     of them. It is made again when one of them is not as it was.

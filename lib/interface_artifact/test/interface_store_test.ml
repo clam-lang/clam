@@ -777,6 +777,83 @@ int[rows::ROWS] numbers = { 1, 2, 3, 4, 5 };
     main.clm parsed
     |}]
 
+let bad text = ("bad.clm", text)
+
+(* `main.clm` has too many numbers if it knows `ROWS`, which `bad.clm` has
+   nothing to do with. *)
+let uses_rows_after_bad =
+  ( "main.clm",
+    {|module bad = #include "bad";
+module rows = #include "rows";
+
+int[rows::ROWS] numbers = { 1, 2, 3, 4, 5 };
+|}
+  )
+
+let%expect_test
+    "an error of a sibling does not stop the calls of a constexpr function" =
+  let checks = start () in
+  let with_error = bad {|type Bad = struct { int[0] none; };
+|} in
+  let without = bad {|type Bad = struct { int[1] one; };
+|} in
+  check checks [ with_error; rows_of "n / 2"; uses_rows_after_bad ];
+  [%expect
+    {|
+    error 101..102: too many values for `int[4]`
+    bad.clm parsed
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check checks [ without; rows_of "n / 2"; uses_rows_after_bad ];
+  [%expect
+    {|
+    error 101..102: too many values for `int[4]`
+    bad.clm parsed
+    rows.clm kept
+    main.clm parsed
+    |}]
+
+(* `calls.clm` reaches the mistake, so its own calls do not run either. *)
+let%expect_test
+    "a file calls its constexpr functions again once what it includes is right"
+    =
+  let calls_own =
+    ( "calls.clm",
+      {|module bad = #include "bad";
+
+constexpr int two() { return 2; }
+constexpr int TWO = two();
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module calls = #include "calls";
+
+int[calls::TWO] numbers = { 1, 2, 3 };
+|}
+    )
+  in
+  let checks = start () in
+  check checks [ bad {|type Bad = struct { int[0] none; };
+|}; calls_own; main ];
+  [%expect
+    {|
+    bad.clm parsed
+    calls.clm parsed
+    main.clm parsed
+    |}];
+  check checks [ bad {|type Bad = struct { int[1] one; };
+|}; calls_own; main ];
+  [%expect
+    {|
+    error 68..69: too many values for `int[2]`
+    bad.clm parsed
+    calls.clm parsed
+    main.clm parsed
+    |}]
+
 (* The functors of a module are checked when its code is needed for an
    application. That is here the code of `cells`, with the functions that the
    artifact has after it was written and read. *)

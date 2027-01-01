@@ -1,0 +1,5 @@
+error: cycle detected when including a module
+    ┌─ main.clm:1:16
+  1 │  module calls = #include "calls"; // error: a cycle, which only this file reports
+    │                 ^^^^^^^^^^^^^^^^ part of the cycle
+    = note: main includes calls includes back includes main

@@ -1,0 +1,2 @@
+constexpr int rows(int n) { return n / 2; }
+constexpr int ROWS = rows(8);

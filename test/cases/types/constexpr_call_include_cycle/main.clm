@@ -1,0 +1,3 @@
+module calls = #include "calls"; // error: a cycle, which only this file reports
+
+type Id = int;
