@@ -1,0 +1,190 @@
+// The order of evaluation: each scenario writes the order in which its operands ran as the digits of a number.
+// The same at compile time and at run time, and from left to right.
+module stdio = #include "<stdio.h>";
+
+type Pair = struct { int first; int second; };
+
+type Wide = struct { int a; int b; int c; Pair pair; int[2] xs; };
+
+type Bits = struct { int low : 4; unsigned int high : 4; };
+
+// Notes that operand `n` ran, and is `n`.
+constexpr int t(long* log, int n) {
+    *log = *log * 10 + n;
+    return n;
+}
+
+constexpr int* at(long* log, int n, int* p) {
+    *log = *log * 10 + n;
+    return p;
+}
+
+// Stores `value` in `*target`, and is `value`.
+constexpr int set(int* target, int value) {
+    *target = value;
+    return value;
+}
+
+constexpr int set_bits(Bits* target, int value) {
+    target.low = value;
+    return value;
+}
+
+constexpr int three(int a, int b, int c) { return a * 100 + b * 10 + c; }
+
+constexpr Pair pair_of(long* log, int n) {
+    *log = *log * 10 + n;
+    return { n, n };
+}
+
+constexpr int sum(int[] xs) {
+    int total = 0;
+    for (size_t i = 0; i < xs.len; i++) {
+        total = total * 10 + xs[i];
+    }
+    return total;
+}
+
+constexpr int(int, int, int)* chosen(long* log, int n) {
+    *log = *log * 10 + n;
+    return three;
+}
+
+constexpr long order(int which) {
+    long log = 0;
+    long* l = &log;
+    int[4] xs = { 0, 0, 0, 0 };
+    int x = 1;
+    Bits bits = { 1, 1 };
+    switch (which) {
+        case 0: // arguments
+            three(t(l, 1), t(l, 2), t(l, 3));
+            break;
+        case 1: // the function, then its arguments
+            chosen(l, 1)(t(l, 2), t(l, 3), t(l, 4));
+            break;
+        case 2: // operands of arithmetic
+            x = t(l, 1) + t(l, 2) * t(l, 3) - t(l, 4) / t(l, 5);
+            break;
+        case 3: // an index, then the value assigned
+            xs[t(l, 1)] = t(l, 2);
+            break;
+        case 4: // a compound assignment
+            xs[t(l, 1)] += t(l, 2);
+            break;
+        case 5: // the target is a pointer from a call
+            *at(l, 1, &x) = t(l, 2);
+            break;
+        case 6:
+            *at(l, 1, &x) += t(l, 2);
+            break;
+        case 7: { // members in the order of the initializer, not of the struct
+            Wide w = {
+                .c = t(l, 1),
+                .a = t(l, 2),
+                .pair = { .second = t(l, 3), .first = t(l, 4) },
+                .xs = { [1] = t(l, 5), [0] = t(l, 6) },
+                .b = t(l, 7)
+            };
+            x = w.a;
+            break;
+        }
+        case 8: { // elements of an array and of a slice
+            int[3] ys = { t(l, 1), t(l, 2), t(l, 3) };
+            int[] zs = { t(l, 4), t(l, 5) };
+            x = ys[0] + zs[0];
+            break;
+        }
+        case 9: // bounds of a slice
+            x = sum(xs[t(l, 1)..t(l, 3)]);
+            break;
+        case 10: // comparisons and a conditional
+            x = t(l, 1) < t(l, 2) ? t(l, 3) : t(l, 4);
+            break;
+        case 11: // nested calls
+            three(t(l, 1), three(t(l, 2), t(l, 3), t(l, 4)), t(l, 5));
+            break;
+        case 12: // a bit-field
+            bits.low = t(l, 1) + t(l, 2);
+            bits.high += (unsigned int)t(l, 3);
+            break;
+        case 13: { // struct values from calls, compared by member
+            x = pair_of(l, 1).first + pair_of(l, 2).second;
+            break;
+        }
+        case 14: // a compound assignment reads its target before its right side
+            x = 1;
+            x += set(&x, 5) + 10; // 11, and not 15
+            xs[0] = 1;
+            xs[set(&xs[0], 0)] += set(&xs[0], 7) + 10; // `xs[0]` is read as 0
+            log = log * 100 + xs[0];
+            bits.low = 1;
+            bits.low += set_bits(&bits, 2) + 3; // 1 + 2 + 3
+            log = log * 100 + bits.low;
+            log = log * 100 + x;
+            break;
+        case 15: // index of index
+            xs[t(l, 1)] = xs[t(l, 2)] + xs[t(l, 3)];
+            break;
+        case 16: { // a two-dimensional index
+            int[2][2] grid = { { 0, 0 }, { 0, 0 } };
+            grid[t(l, 1)][t(l, 0)] = grid[t(l, 0)][t(l, 1)] + t(l, 2);
+            break;
+        }
+        case 17: // shifts, checked
+            x = t(l, 1) << t(l, 2) >> t(l, 1);
+            break;
+        case 18: // && and || with calls on both sides
+            x = (t(l, 1) > 0 && t(l, 0) > 0) || t(l, 3) > 0 ? t(l, 4) : t(l, 5);
+            break;
+        case 19: // ++ on an element chosen by a call
+            xs[t(l, 1)]++;
+            xs[t(l, 2)] -= xs[t(l, 1)]++;
+            log = log * 10 + xs[1];
+            break;
+        default: return -1;
+    }
+    return log;
+}
+
+constexpr int SCENARIOS = 20;
+long[20] at_compile_time = {
+    order(0),
+    order(1),
+    order(2),
+    order(3),
+    order(4),
+    order(5),
+    order(6),
+    order(7),
+    order(8),
+    order(9),
+    order(10),
+    order(11),
+    order(12),
+    order(13),
+    order(14),
+    order(15),
+    order(16),
+    order(17),
+    order(18),
+    order(19),
+};
+
+int main() {
+    int bad = 0;
+    for (int i = 0; i < SCENARIOS; i++) {
+        long now = order(i);
+        stdio::printf(
+            c"%d: %ld%s\n",
+            i,
+            now,
+            now == at_compile_time[i] ? c"" : c" DIFFERS from compile time"
+        );
+        if (now != at_compile_time[i]) {
+            stdio::printf(c"    at compile time: %ld\n", at_compile_time[i]);
+            bad++;
+        }
+    }
+    return bad;
+}

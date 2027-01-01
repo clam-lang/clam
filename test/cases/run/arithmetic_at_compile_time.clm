@@ -1,0 +1,257 @@
+// Random arithmetic has the same result at compile time as at run time
+module stdio = #include "<stdio.h>";
+
+// 1 if the bytes of a result at run time are not those of the one at compile time.
+int differs(void* run, void* compile, size_t size) {
+    unsigned char* a = (unsigned char*)run;
+    unsigned char* b = (unsigned char*)compile;
+    for (size_t i = 0; i < size; i++) {
+        if (a[i] != b[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+constexpr char f0(unsigned char p0, unsigned int p1) {
+    unsigned long v2 = (unsigned long)p0;
+    return (char)p0;
+}
+
+unsigned char a0_0 = (unsigned char)1;
+unsigned int a0_1 = 2147483648u;
+char c0 = f0((unsigned char)1, 2147483648u);
+
+constexpr int f1(char p0, long double p1) {
+    unsigned long long v2 = (unsigned long long)(((int)p0 ^ (int)p0) / 3);
+    return (int)v2;
+}
+
+char a1_0 = (char)(-127);
+long double a1_1 = 18446744073709551615.5L;
+int c1 = f1((char)(-127), 18446744073709551615.5L);
+
+constexpr long f2(long p0) {
+    long v1 = (p0 % p0);
+    for (int i = 0; i < 3; i++) {
+        v1 = (v1 | v1);
+    }
+    unsigned long long v2 = (unsigned long long)v1;
+    int v3 = (~(int)v1);
+    return ((v1 & p0) % (long)(long double)v3);
+}
+
+long a2_0 = 3074457345618258602L;
+long c2 = f2(3074457345618258602L);
+
+constexpr unsigned long long f4(unsigned char p0, signed char p1) {
+    signed char v2 = (signed char)p0;
+    return (unsigned long long)((long)p1 - 64L);
+}
+
+unsigned char a4_0 = (unsigned char)1;
+signed char a4_1 = (signed char)(-1);
+unsigned long long c4 = f4((unsigned char)1, (signed char)(-1));
+
+constexpr double f6(long p0) {
+    unsigned long long v1 = (unsigned long long)(double)p0;
+    return (((double)p0 / (double)p0) - (double)p0);
+}
+
+long a6_0 = 65535L;
+double c6 = f6(65535L);
+
+constexpr char f7(double p0, unsigned long long p1) {
+    long long v2 = (long long)(((-2.5) - p0) - p0);
+    if (((unsigned int)p1 != (unsigned int)2147483647u)) {
+        v2 = v2;
+    }
+    return (char)(unsigned int)(unsigned char)p1;
+}
+
+double a7_0 = (-2.5);
+unsigned long long a7_1 = 9007199254740993uLL;
+char c7 = f7((-2.5), 9007199254740993uLL);
+
+constexpr unsigned char f9(float p0) {
+    long v1 = (long)p0;
+    return (unsigned char)(p0 * (float)v1);
+}
+
+float a9_0 = (-0.75f);
+unsigned char c9 = f9((-0.75f));
+
+constexpr double f10(char p0, unsigned int p1, int p2) {
+    signed char v3 = (signed char)2;
+    char v4 = (char)(((unsigned int)p0 | (unsigned int)p2) >> (unsigned int)5);
+    return (1.5 * 1.5);
+}
+
+char a10_0 = (char)3;
+unsigned int a10_1 = 3u;
+int a10_2 = 64;
+double c10 = f10((char)3, 3u, 64);
+
+constexpr long f12(long double p0, signed char p1) {
+    char v2 = (char)(
+        ((bool)p1 ? (long)p0 : (long)p1) ^ (long)(unsigned char)p1
+    );
+    if ((!(bool)v2 && (bool)v2)) {
+        v2 = (char)((int)p0 + (int)v2);
+    }
+    return ((long)(long double)v2 - ((long)v2 | (long)v2));
+}
+
+long double a12_0 = (-0.75L);
+signed char a12_1 = (signed char)1;
+long c12 = f12((-0.75L), (signed char)1);
+
+constexpr signed char f16(int p0) {
+    int v1 = (-((p0 + p0) >> (int)1));
+    return (signed char)(~0u);
+}
+
+int a16_0 = (-2);
+signed char c16 = f16((-2));
+
+constexpr double f17(unsigned int p0) {
+    long v1 = (long)p0;
+    for (int i = 0; i < 1; i++) {
+        v1 = (long)p0;
+    }
+    for (int i = 0; i < 1; i++) {
+        v1 = (v1 * (long)p0);
+    }
+    for (int i = 0; i < 4; i++) {
+        v1 = ((long)p0 - (long)p0);
+    }
+    return ((5e-324 / (double)p0) + (-(double)p0));
+}
+
+unsigned int a17_0 = 32u;
+double c17 = f17(32u);
+
+constexpr unsigned long f18(bool p0, unsigned long long p1) {
+    short v2 = (short)(long)p1;
+    if ((((bool)p1 ? 0.1L : (-2.5L)) <= ((-0.0L) / (long double)p0))) {
+        v2 = (short)(double)p1;
+    }
+    char v3 = (char)(
+        (bool)v2
+            ? (true ? (unsigned int)p0 : (unsigned int)v2)
+            : ((unsigned int)p0 >> (unsigned int)5)
+    );
+    unsigned short v4 = (unsigned short)p0;
+    return (((unsigned long)v3 + (unsigned long)p1) << (unsigned long)5);
+}
+
+bool a18_0 = false;
+unsigned long long a18_1 = 255uLL;
+unsigned long c18 = f18(false, 255uLL);
+
+constexpr short f20(unsigned int p0) {
+    unsigned long long v1 = (unsigned long long)p0;
+    if ((((long)v1 & (long)p0) == (long)v1)) {
+        v1 = (unsigned long long)((float)v1 + (float)v1);
+    }
+    return (short)p0;
+}
+
+unsigned int a20_0 = 2u;
+short c20 = f20(2u);
+
+constexpr unsigned int f21(unsigned long p0, long double p1) {
+    unsigned short v2 = (unsigned short)(
+        ((double)p1 * (double)p0) * (double)p0
+    );
+    if (((255.5f + (float)p1) != ((float)p0 / (float)p1))) {
+        v2 = (unsigned short)(double)(unsigned short)p1;
+    }
+    return (unsigned int)((double)p0 + (double)p0);
+}
+
+unsigned long a21_0 = 65536uL;
+long double a21_1 = (-0.0L);
+unsigned int c21 = f21(65536uL, (-0.0L));
+
+constexpr unsigned char f22(unsigned int p0) {
+    unsigned char v1 = (unsigned char)p0;
+    v1++;
+    v1++;
+    return (unsigned char)(unsigned int)(signed char)p0;
+}
+
+unsigned int a22_0 = 100u;
+unsigned char c22 = f22(100u);
+
+constexpr bool f24(char p0) {
+    unsigned char v1 = (unsigned char)0;
+    unsigned long v2 = (
+        ((~(unsigned long)v1) == (unsigned long)v1)
+            ? (16777217uL + 16777217uL)
+            : (unsigned long)(unsigned int)v1
+    );
+    double v3 = ((double)p0 * ((double)v1 - (double)v2));
+    if (false) {
+        v1 = (unsigned char)((bool)v2 ? (unsigned int)v2 : (unsigned int)v2);
+    }
+    return (((float)v1 * (float)v1) <= ((float)v2 / (float)v2));
+}
+
+char a24_0 = (char)(-2);
+bool c24 = f24((char)(-2));
+
+int main() {
+    int differ = 0;
+
+    char r0 = f0(a0_0, a0_1);
+    differ += differs(&r0, &c0, 1);
+
+    int r1 = f1(a1_0, a1_1);
+    differ += differs(&r1, &c1, 4);
+
+    long r2 = f2(a2_0);
+    differ += differs(&r2, &c2, 8);
+
+    unsigned long long r4 = f4(a4_0, a4_1);
+    differ += differs(&r4, &c4, 8);
+
+    double r6 = f6(a6_0);
+    differ += differs(&r6, &c6, 8);
+
+    char r7 = f7(a7_0, a7_1);
+    differ += differs(&r7, &c7, 1);
+
+    unsigned char r9 = f9(a9_0);
+    differ += differs(&r9, &c9, 1);
+
+    double r10 = f10(a10_0, a10_1, a10_2);
+    differ += differs(&r10, &c10, 8);
+
+    long r12 = f12(a12_0, a12_1);
+    differ += differs(&r12, &c12, 8);
+
+    signed char r16 = f16(a16_0);
+    differ += differs(&r16, &c16, 1);
+
+    double r17 = f17(a17_0);
+    differ += differs(&r17, &c17, 8);
+
+    unsigned long r18 = f18(a18_0, a18_1);
+    differ += differs(&r18, &c18, 8);
+
+    short r20 = f20(a20_0);
+    differ += differs(&r20, &c20, 2);
+
+    unsigned int r21 = f21(a21_0, a21_1);
+    differ += differs(&r21, &c21, 4);
+
+    unsigned char r22 = f22(a22_0);
+    differ += differs(&r22, &c22, 1);
+
+    bool r24 = f24(a24_0);
+    differ += differs(&r24, &c24, 1);
+
+    stdio::printf(c"%d differ\n", differ);
+    return 0;
+}

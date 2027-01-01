@@ -1,0 +1,63 @@
+// pointer comparisons at compile time against the same at run time
+module stdio = #include "<stdio.h>";
+
+type Pair = struct { int first; int second; };
+
+type Either = union { int i; float f; Pair pair; };
+
+constexpr int compare(int which) {
+    Pair pair = { 1, 2 };
+    Either either = { .i = 1 };
+    int[4] values = { 1, 2, 3, 4 };
+    int[2][2] grid = { { 1, 2 }, { 3, 4 } };
+    Pair[2] pairs = { { 1, 2 }, { 3, 4 } };
+    switch (which) {
+        case 0: return (void*)&pair == (void*)&pair.first ? 1 : 0;
+        case 1: return (void*)&either.i == (void*)&either.f ? 1 : 0;
+        case 2: return (void*)&either == (void*)&either.pair.first ? 1 : 0;
+        case 3: return (void*)&values == (void*)&values[0] ? 1 : 0;
+        case 4: return &values[1] == &values[2] ? 1 : 0;
+        case 5: return (void*)&grid[1] == (void*)&grid[1][0] ? 1 : 0;
+        case 6: return (void*)&grid[0][1] == (void*)&grid[1][0] ? 1 : 0;
+        case 7: return (void*)&pairs[1] == (void*)&pairs[1].first ? 1 : 0;
+        case 8: return (void*)&pair.second == (void*)&pairs[0].second ? 1 : 0;
+        case 9: return (void*)&values[1..][0] == (void*)&values[1] ? 1 : 0;
+        case 10: return (void*)values[2..].ptr == (void*)&values[2] ? 1 : 0;
+        case 11: return (void*)&pairs[0] == (void*)&pairs ? 1 : 0;
+        case 12: return (void*)&pairs[1] == (void*)&pairs[0].second ? 1 : 0;
+        default: return -1;
+    }
+}
+
+int[13] at_compile_time = {
+    compare(0),
+    compare(1),
+    compare(2),
+    compare(3),
+    compare(4),
+    compare(5),
+    compare(6),
+    compare(7),
+    compare(8),
+    compare(9),
+    compare(10),
+    compare(11),
+    compare(12),
+};
+
+int main() {
+    int bad = 0;
+    for (int i = 0; i < 13; i++) {
+        int now = compare(i);
+        if (now != at_compile_time[i]) {
+            stdio::printf(
+                c"%d: %d at compile time, %d at run time\n",
+                i,
+                at_compile_time[i],
+                now
+            );
+            bad++;
+        }
+    }
+    return bad;
+}

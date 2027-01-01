@@ -1,0 +1,37 @@
+// reading a union's other member, a float's bytes through a char pointer, and a cast of a pointer to an integer
+type Either = union { int i; float f; unsigned char[4] bytes; };
+
+constexpr int other_member() {
+    Either e = { .f = 1.0f };
+    return e.i;
+}
+
+constexpr int bytes_of() {
+    Either e = { .i = 258 };
+    return (int)e.bytes[0];
+}
+
+constexpr int through_char() {
+    int value = 258;
+    unsigned char* p = (unsigned char*)&value;
+    return (int)p[1];
+}
+
+constexpr long as_integer() {
+    int value = 1;
+    return (long)&value;
+}
+
+constexpr int reinterpreted() {
+    float f = 1.0f;
+    int* p = (int*)&f;
+    return *p;
+}
+
+int a = other_member();
+int b = bytes_of();
+int c = through_char();
+long d = as_integer();
+int e = reinterpreted();
+
+int main() { return 0; }

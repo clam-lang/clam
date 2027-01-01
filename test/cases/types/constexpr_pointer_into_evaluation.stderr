@@ -1,0 +1,12 @@
+error: a constant cannot point to memory of its evaluation
+    ┌─ constexpr_pointer_into_evaluation.clm:21:17
+ 21 │  Holder holder = leaked();
+    │                  ^^^^^^^^ the result points to a local of the call
+error: a constant cannot point to memory of its evaluation
+    ┌─ constexpr_pointer_into_evaluation.clm:22:15
+ 22 │  int[] slice = leaked_slice();
+    │                ^^^^^^^^^^^^^^ the result points to a local of the call
+error: a constant cannot point to memory of its evaluation
+    ┌─ constexpr_pointer_into_evaluation.clm:23:17
+ 23 │  Either either = leaked_union();
+    │                  ^^^^^^^^^^^^^^ the result points to a local of the call

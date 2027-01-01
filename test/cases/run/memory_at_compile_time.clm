@@ -1,0 +1,527 @@
+// Random code that uses memory has the same result at compile time as at run time
+module stdio = #include "<stdio.h>";
+
+type Inner = struct {
+    long wide;
+    bool flag;
+    int low : 5;
+    unsigned int high : 3;
+};
+
+type Outer = struct {
+    int a;
+    short b;
+    unsigned char c;
+    int[3] xs;
+    Inner inner;
+};
+
+type Number = union { int i; unsigned int u; Outer whole; long[2] pair; };
+
+type Shape = enum union {
+    int circle;
+    Outer box;
+    long[2] line;
+};
+
+type Colour = enum { RED, GREEN = 4, BLUE };
+
+constexpr long mix(long total, long value) {
+    return (total % 1000003) * 31 + value % 1000003;
+}
+
+constexpr long sum(int[] values) {
+    long total = 0;
+    for (size_t i = 0; i < values.len; i++) {
+        total = mix(total, values[i]);
+    }
+    return total;
+}
+
+constexpr void fill(int[] values, int with) {
+    for (size_t i = 0; i < values.len; i++) {
+        values[i] = with + (int)i;
+    }
+}
+
+constexpr long outer_sum(Outer o) {
+    long total = mix(o.a, o.b);
+    total = mix(total, o.c);
+    total = mix(total, sum(o.xs[..]));
+    total = mix(total, o.inner.wide);
+    total = mix(total, o.inner.flag ? 1 : 0);
+    total = mix(total, o.inner.low);
+    return mix(total, (long)o.inner.high);
+}
+
+constexpr Outer make(int a, int b) {
+    return {
+        a,
+        (short)(b % 100),
+        (unsigned char)((a % 50 + 50) % 256),
+        { a, b, a + b },
+        { (long)a * b, a > b, b % 16, (unsigned int)((a % 8 + 8) % 8) }
+    };
+}
+
+constexpr void bump(Outer* o, int by) {
+    o.a += by;
+    o.xs[1] -= by;
+    o.inner.wide *= 2;
+}
+
+constexpr Outer bumped(Outer o, int by) {
+    bump(&o, by); // the copy of the caller does not change
+    return o;
+}
+
+constexpr int twice(int n) { return 2 * n; }
+
+constexpr int negated(int n) { return -n; }
+
+constexpr int squared(int n) { return n * n; }
+
+constexpr long depth(int n, int by) {
+    if (n <= 0) {
+        return by;
+    }
+    return mix(depth(n - 1, by + n), n);
+}
+
+// arrays
+constexpr long f1(int a, int b, int c) {
+    int[3] first = { -8, 8, -5 };
+    int[3] second = first; // a copy
+    second[2] = a;
+    first[2] += second[((a % 3 + 3) % 3)] * -6;
+    int[3] third = second;
+    second = first;
+    third[((c % 3 + 3) % 3)] -= b;
+    return mix(mix(sum(first[..]), sum(second[..])), sum(third[..]));
+}
+
+int[3] a1 = { -3, -14, 19 };
+long c1 = f1(-3, -14, 19);
+
+// bits
+constexpr long f2(int a, int b, int c) {
+    Inner inner = { a, b > 0, -1, 2u };
+    inner.low = a;
+    inner.high = (unsigned int)b;
+    inner.low -= 2;
+    inner.high--;
+    Inner copy = inner;
+    copy.low = 2;
+    return mix(
+        mix(mix(inner.low, (long)inner.high), copy.low),
+        inner.wide + (inner.flag ? 1 : 0)
+    );
+}
+
+int[3] a2 = { -6, 1, 4 };
+long c2 = f2(-6, 1, 4);
+
+// matrix
+constexpr long f3(int a, int b, int c) {
+    int[2][3] grid = { { 2, 6, a }, { b, 9, 5 } };
+    int[3] row = grid[1]; // a copy of a row
+    row[1] = c;
+    grid[0] = row;
+    grid[((c % 2 + 2) % 2)][2] += 0;
+    int[2][3] copy = grid;
+    copy[1][((c % 3 + 3) % 3)] = 5;
+    int[] rows = a > b ? grid[0][..] : copy[1][1..];
+    rows[0] = a + b;
+    return mix(
+        mix(sum(grid[0][..]), sum(grid[1][..])),
+        mix(sum(copy[1][..]), sum(rows))
+    );
+}
+
+int[3] a3 = { 0, 5, -8 };
+long c3 = f3(0, 5, -8);
+
+// matrix
+constexpr long f4(int a, int b, int c) {
+    int[2][3] grid = { { -2, 3, a }, { b, 3, 6 } };
+    int[3] row = grid[1]; // a copy of a row
+    row[1] = c;
+    grid[0] = row;
+    grid[((a % 2 + 2) % 2)][((c % 3 + 3) % 3)] += -1;
+    int[2][3] copy = grid;
+    copy[1][((b % 3 + 3) % 3)] = 3;
+    int[] rows = a > b ? grid[0][..] : copy[1][1..];
+    rows[0] = a + b;
+    return mix(
+        mix(sum(grid[0][..]), sum(grid[1][..])),
+        mix(sum(copy[1][..]), sum(rows))
+    );
+}
+
+int[3] a4 = { -5, -2, -22 };
+long c4 = f4(-5, -2, -22);
+
+// text
+constexpr long f5(int a, int b, int c) {
+    const char* text = c"";
+    long total = 0;
+    for (int i = 0; i <= 0; i++) {
+        total = mix(total, (long)text[i]);
+    }
+    total = mix(total, (long)text[0]); // a pointer has no check of its index: always in bounds here
+    const char* second = &text[0];
+    return mix(total, (long)second[0]);
+}
+
+int[3] a5 = { -34, 11, -6 };
+long c5 = f5(-34, 11, -6);
+
+// union
+constexpr long f6(int a, int b, int c) {
+    Number number = { .i = a };
+    long total = number.i;
+    number.u = (unsigned int)(b + 1) * 3u;
+    total = mix(total, (long)number.u);
+    number.whole = make(c, -3);
+    number.whole.xs[1] = a;
+    total = mix(total, outer_sum(number.whole));
+    number.pair = { a, -8 };
+    number.pair[0] += b;
+    Number copy = number;
+    copy.pair[0] = 8;
+    return mix(mix(total, number.pair[0]), mix(copy.pair[0], copy.pair[1]));
+}
+
+int[3] a6 = { -6, 1, -26 };
+long c6 = f6(-6, 1, -26);
+
+// calls
+constexpr long f7(int a, int b, int c) {
+    int(int)*[3] table = { twice, negated, squared };
+    int(int)* chosen = table[((b % 3 + 3) % 3)];
+    long total = chosen(a % 1000);
+    total = mix(total, table[2](chosen(b % 100)));
+    total = mix(total, depth((c % 12 + 12) % 12, 1));
+    int(int)*? maybe = a > b ? chosen : nullptr;
+    if (maybe != nullptr) {
+        total = mix(total, maybe!(3));
+    }
+    return total;
+}
+
+int[3] a7 = { -1, -3, 5 };
+long c7 = f7(-1, -3, 5);
+
+// text
+constexpr long f8(int a, int b, int c) {
+    const char* text = c"";
+    long total = 0;
+    for (int i = 0; i <= 0; i++) {
+        total = mix(total, (long)text[i]);
+    }
+    total = mix(total, (long)text[0]); // a pointer has no check of its index: always in bounds here
+    const char* second = &text[0];
+    return mix(total, (long)second[0]);
+}
+
+int[3] a8 = { 4, -3, -3 };
+long c8 = f8(4, -3, -3);
+
+// order
+constexpr long f10(int a, int b, int c) {
+    int[5] values = { 3, 5, 3, -7, -4 };
+    int i = (a % 5 + 5) % 5;
+    int j = 0;
+    values[j++] += j * -4;
+    values[i] = i++ + -5;
+    int k = j + 2;
+    bool both = j++ < 0 && k++ > -5 || k-- > b;
+    int chosen = both ? j++ : k++;
+    return mix(mix(mix(sum(values[..]), i), mix(j, k)), chosen);
+}
+
+int[3] a10 = { -22, -5, -9 };
+long c10 = f10(-22, -5, -9);
+
+// loops
+constexpr long f11(int a, int b, int c) {
+    long total = 0;
+    int steps = 0;
+    outer: for (int i = 0; i < 3; i++) {
+        defer total = mix(total, i);
+        for (int j = 0; j < 3; j++) {
+            defer steps++;
+            if (i == (a % 3 + 3) % 3 && j == 0) {
+                continue outer;
+            }
+            if (i + j == (b % 7 + 7) % 7 + 2) {
+                break outer;
+            }
+            if (j == 0) {
+                continue;
+            }
+            total = mix(total, (long)i * 10 + j);
+        }
+    }
+    int left = c % 5;
+    while (left > 0) {
+        defer left--;
+        if (left == 2) {
+            continue;
+        }
+        total = mix(total, left);
+    }
+    return mix(total, steps);
+}
+
+int[3] a11 = { 1, -1, 34 };
+long c11 = f11(1, -1, 34);
+
+// small
+constexpr long f12(int a, int b, int c) {
+    unsigned char small = (unsigned char)(66 + (a % 3 + 3) % 3);
+    signed char signed_small = (signed char)(-51);
+    small++;
+    small = (unsigned char)(small + 200);
+    signed_small--;
+    short wide = (short)(signed_small * 7);
+    wide++;
+    unsigned short unsigned_wide = (unsigned short)(wide - 8);
+    unsigned_wide--;
+    bool flag = small > unsigned_wide;
+    long long big = ((long long)c << 1) + wide;
+    return mix(
+        mix(mix(small, signed_small), mix(wide, unsigned_wide)),
+        mix(flag ? 1 : 0, (long)(big % 1000))
+    );
+}
+
+int[3] a12 = { -4, -4, 26 };
+long c12 = f12(-4, -4, 26);
+
+// order
+constexpr long f13(int a, int b, int c) {
+    int[3] values = { 8, -8, -2 };
+    int i = (a % 3 + 3) % 3;
+    int j = 0;
+    values[j++] += j * -3;
+    values[i] = i++ + -1;
+    int k = j + 2;
+    bool both = j++ < 0 && k++ > -6 || k-- > b;
+    int chosen = both ? j++ : k++;
+    return mix(mix(mix(sum(values[..]), i), mix(j, k)), chosen);
+}
+
+int[3] a13 = { 7, 1, 28 };
+long c13 = f13(7, 1, 28);
+
+// text
+constexpr long f14(int a, int b, int c) {
+    const char* text = c"a b\tc";
+    long total = 0;
+    for (int i = 0; i <= 5; i++) {
+        total = mix(total, (long)text[i]);
+    }
+    total = mix(total, (long)text[5]); // a pointer has no check of its index: always in bounds here
+    const char* second = &text[0];
+    return mix(total, (long)second[0]);
+}
+
+int[3] a14 = { -15, 10, -10 };
+long c14 = f14(-15, 10, -10);
+
+// struct
+constexpr long f15(int a, int b, int c) {
+    Outer s = make(a, -3);
+    Outer t = s; // a copy
+    Outer* p = &t;
+    p.xs[((a % 3 + 3) % 3)] = b;
+    int* q = &s.xs[0];
+    *q = c + 2;
+    bump(p, -5);
+    Outer u = bumped(s, -1);
+    Inner* inner = &p.inner;
+    inner.wide += u.a;
+    inner.flag = a > -5;
+    return mix(mix(outer_sum(s), outer_sum(t)), outer_sum(u));
+}
+
+int[3] a15 = { -28, -4, 3 };
+long c15 = f15(-28, -4, 3);
+
+// union
+constexpr long f16(int a, int b, int c) {
+    Number number = { .i = a };
+    long total = number.i;
+    number.u = (unsigned int)(b + 5) * 3u;
+    total = mix(total, (long)number.u);
+    number.whole = make(c, 1);
+    number.whole.xs[0] = a;
+    total = mix(total, outer_sum(number.whole));
+    number.pair = { a, 1 };
+    number.pair[((b % 2 + 2) % 2)] += b;
+    Number copy = number;
+    copy.pair[0] = -9;
+    return mix(mix(total, number.pair[0]), mix(copy.pair[0], copy.pair[1]));
+}
+
+int[3] a16 = { 4, 7, -1 };
+long c16 = f16(4, 7, -1);
+
+// shape
+constexpr long f17(int a, int b, int c) {
+    Shape[3] shapes = {
+        { .line = { a, 4 } },
+        { .circle = b },
+        { .line = { c, -1 } }
+    };
+    shapes[2] = { .box = make(c, 9) };
+    long total = 0;
+    for (int i = 0; i < 3; i++) {
+        switch (shapes[i]) {
+            case .circle(r):
+                total = mix(total, 3L * r);
+                break;
+            case .box(box):
+                total = mix(total, outer_sum(box));
+                break;
+            case .line(line):
+                total = mix(total, line[0] - line[1]);
+                break;
+        }
+    }
+    return total;
+}
+
+int[3] a17 = { 6, -4, -1 };
+long c17 = f17(6, -4, -1);
+
+// struct
+constexpr long f18(int a, int b, int c) {
+    Outer s = make(a, -1);
+    Outer t = s; // a copy
+    Outer* p = &t;
+    p.xs[((b % 3 + 3) % 3)] = b;
+    int* q = &s.xs[0];
+    *q = c + 1;
+    bump(p, 8);
+    Outer u = bumped(s, 4);
+    Inner* inner = &p.inner;
+    inner.wide += u.a;
+    inner.flag = a > -1;
+    return mix(mix(outer_sum(s), outer_sum(t)), outer_sum(u));
+}
+
+int[3] a18 = { -5, -1, 4 };
+long c18 = f18(-5, -1, 4);
+
+// calls
+constexpr long f19(int a, int b, int c) {
+    int(int)*[3] table = { twice, negated, squared };
+    int(int)* chosen = table[((a % 3 + 3) % 3)];
+    long total = chosen(a % 1000);
+    total = mix(total, table[1](chosen(b % 100)));
+    total = mix(total, depth((c % 12 + 12) % 12, -8));
+    int(int)*? maybe = a > b ? chosen : nullptr;
+    if (maybe != nullptr) {
+        total = mix(total, maybe!(3));
+    }
+    return total;
+}
+
+int[3] a19 = { -9, 7, 4 };
+long c19 = f19(-9, 7, 4);
+
+// matrix
+constexpr long f20(int a, int b, int c) {
+    int[2][3] grid = { { -3, -2, a }, { b, 1, -3 } };
+    int[3] row = grid[1]; // a copy of a row
+    row[((c % 3 + 3) % 3)] = c;
+    grid[0] = row;
+    grid[((a % 2 + 2) % 2)][0] += -5;
+    int[2][3] copy = grid;
+    copy[1][2] = -1;
+    int[] rows = a > b ? grid[0][..] : copy[1][1..];
+    rows[0] = a + b;
+    return mix(
+        mix(sum(grid[0][..]), sum(grid[1][..])),
+        mix(sum(copy[1][..]), sum(rows))
+    );
+}
+
+int[3] a20 = { -30, 4, 1 };
+long c20 = f20(-30, 4, 1);
+
+// text
+constexpr long f22(int a, int b, int c) {
+    const char* text = c"clam";
+    long total = 0;
+    for (int i = 0; i <= 4; i++) {
+        total = mix(total, (long)text[i]);
+    }
+    total = mix(total, (long)text[0]); // a pointer has no check of its index: always in bounds here
+    const char* second = &text[0];
+    return mix(total, (long)second[0]);
+}
+
+int[3] a22 = { -1, -9, -21 };
+long c22 = f22(-1, -9, -21);
+
+// order
+constexpr long f23(int a, int b, int c) {
+    int[4] values = { 6, -5, 0, -5 };
+    int i = (a % 4 + 4) % 4;
+    int j = 0;
+    values[j++] += j * -8;
+    values[i] = i++ + 7;
+    int k = j + 2;
+    bool both = j++ < 3 && k++ > 7 || k-- > b;
+    int chosen = both ? j++ : k++;
+    return mix(mix(mix(sum(values[..]), i), mix(j, k)), chosen);
+}
+
+int[3] a23 = { -5, 9, 8 };
+long c23 = f23(-5, 9, 8);
+
+// text
+constexpr long f24(int a, int b, int c) {
+    const char* text = c"clam";
+    long total = 0;
+    for (int i = 0; i <= 4; i++) {
+        total = mix(total, (long)text[i]);
+    }
+    total = mix(total, (long)text[0]); // a pointer has no check of its index: always in bounds here
+    const char* second = &text[0];
+    return mix(total, (long)second[0]);
+}
+
+int[3] a24 = { 8, 5, 5 };
+long c24 = f24(8, 5, 5);
+
+int main() {
+    int differ = 0;
+    differ += f1(a1[0], a1[1], a1[2]) != c1 ? 1 : 0;
+    differ += f2(a2[0], a2[1], a2[2]) != c2 ? 1 : 0;
+    differ += f3(a3[0], a3[1], a3[2]) != c3 ? 1 : 0;
+    differ += f4(a4[0], a4[1], a4[2]) != c4 ? 1 : 0;
+    differ += f5(a5[0], a5[1], a5[2]) != c5 ? 1 : 0;
+    differ += f6(a6[0], a6[1], a6[2]) != c6 ? 1 : 0;
+    differ += f7(a7[0], a7[1], a7[2]) != c7 ? 1 : 0;
+    differ += f8(a8[0], a8[1], a8[2]) != c8 ? 1 : 0;
+    differ += f10(a10[0], a10[1], a10[2]) != c10 ? 1 : 0;
+    differ += f11(a11[0], a11[1], a11[2]) != c11 ? 1 : 0;
+    differ += f12(a12[0], a12[1], a12[2]) != c12 ? 1 : 0;
+    differ += f13(a13[0], a13[1], a13[2]) != c13 ? 1 : 0;
+    differ += f14(a14[0], a14[1], a14[2]) != c14 ? 1 : 0;
+    differ += f15(a15[0], a15[1], a15[2]) != c15 ? 1 : 0;
+    differ += f16(a16[0], a16[1], a16[2]) != c16 ? 1 : 0;
+    differ += f17(a17[0], a17[1], a17[2]) != c17 ? 1 : 0;
+    differ += f18(a18[0], a18[1], a18[2]) != c18 ? 1 : 0;
+    differ += f19(a19[0], a19[1], a19[2]) != c19 ? 1 : 0;
+    differ += f20(a20[0], a20[1], a20[2]) != c20 ? 1 : 0;
+    differ += f22(a22[0], a22[1], a22[2]) != c22 ? 1 : 0;
+    differ += f23(a23[0], a23[1], a23[2]) != c23 ? 1 : 0;
+    differ += f24(a24[0], a24[1], a24[2]) != c24 ? 1 : 0;
+    stdio::printf(c"%d differ\n", differ);
+    return 0;
+}
