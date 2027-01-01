@@ -1,0 +1,16 @@
+constexpr int at(long i) {
+    int[4] values = { 1, 2, 3, 4 };
+    int* p = &values[3];
+    return p[i]; // out of bounds unless `i` is -3 to 0
+}
+
+constexpr int at_size(size_t i) {
+    int[4] values = { 1, 2, 3, 4 };
+    int* p = &values[0];
+    return p[i]; // out of bounds unless `i` is 0 to 3
+}
+
+int first = at(-3); // fine: 1
+int least = at(-0x7FFFFFFFFFFFFFFF - 1); // error: far out of bounds
+int most = at_size(0x7FFFFFFFFFFFFFFF); // error: far out of bounds
+int largest = at_size(0xFFFFFFFFFFFFFFFF); // error: far out of bounds

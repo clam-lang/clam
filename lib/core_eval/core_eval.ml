@@ -277,11 +277,15 @@ and of_constant : Core.constant -> value = function
   | Zero _ -> Filled Zero
   | Align_of ty -> Alignment ty
 
-and index_of run frame : Core.index -> int = function
-  | Index_constant { value; _ } -> Z.to_int value
-  | Index_local local ->
-      Z.to_int
-        (int_of (load run frame { root = Local local; projections = [] }))
+(* An index that does not fit an OCaml [int] is out of bounds of any array. *)
+and index_of run frame (index : Core.index) =
+  let value =
+    match index with
+    | Index_constant { value; _ } -> value
+    | Index_local local ->
+        int_of (load run frame { root = Local local; projections = [] })
+  in
+  if Z.fits_int value then Z.to_int value else undefined Out_of_bounds
 
 and locate run frame ~use ({ root; projections } : Core.place) =
   let start =

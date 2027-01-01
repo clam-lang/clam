@@ -1,0 +1,21 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_index_out_of_range.clm:4:5
+  4 │      return p[i]; // out of bounds unless `i` is -3 to 0
+    │      ^^^^^^^^^^^^ this is out of bounds
+    ·  
+ 14 │  int least = at(-0x7FFFFFFFFFFFFFFF - 1); // error: far out of bounds
+    │              --------------------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_index_out_of_range.clm:10:5
+ 10 │      return p[i]; // out of bounds unless `i` is 0 to 3
+    │      ^^^^^^^^^^^^ this is out of bounds
+    ·  
+ 15 │  int most = at_size(0x7FFFFFFFFFFFFFFF); // error: far out of bounds
+    │             --------------------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_index_out_of_range.clm:10:5
+ 10 │      return p[i]; // out of bounds unless `i` is 0 to 3
+    │      ^^^^^^^^^^^^ this is out of bounds
+    ·  
+ 16 │  int largest = at_size(0xFFFFFFFFFFFFFFFF); // error: far out of bounds
+    │                --------------------------- in this call
