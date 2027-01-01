@@ -1,0 +1,20 @@
+type Callback = void(const int); // warning: `const` on a parameter of a function type
+
+void noop(int n) {}
+
+int twice(int n) { return 2 * n; }
+
+int read(const int* p) { return *p; }
+
+int call(void(volatile int)* cb, const int(int)* f, int(const int*)* reader) { // warnings for `volatile` and the result's `const`, none for `reader`
+    cb(1);
+    int n = 3;
+    return f(2) + reader(&n);
+}
+
+int main() {
+    Callback* again = &noop;
+    again(2);
+    void(const int[2])*? arrays = nullptr; // warning: the `const` of the elements is one of the array
+    return call(&noop, &twice, &read);
+}

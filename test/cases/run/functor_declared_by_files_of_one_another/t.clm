@@ -1,4 +1,4 @@
 type Token = struct { int n; };
 type Mark = struct { int m; };
 
-module type Step { Mark mark(Token t); }
+module type Step { Mark mark(Token tok); }

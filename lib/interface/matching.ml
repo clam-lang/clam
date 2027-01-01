@@ -264,6 +264,19 @@ let match_constant st (wanted : constant) (found : constant) : Mismatch.t option
       else if not same_value then Some (Constant_value { wanted; found })
       else None
 
+(* The member of the module type is the first declaration of the function, as a
+   `.clmi` is of its `.clm`, so the two agree as [Function_declarations] says. *)
+let match_function st (wanted : function_) (found : function_) :
+    Mismatch.t option =
+  if
+    Ty.signatures_agree_with ~same_body:(same_body st)
+      (Ty.substitute_signature (of_wanted st) wanted.signature)
+      (Ty.substitute_signature (of_found st) found.signature)
+  then
+    Function_declarations.first_param_difference ~earlier:wanted ~later:found
+    |> Option.map (fun difference -> Mismatch.Param difference)
+  else Some (Signature { wanted = wanted.signature; found = found.signature })
+
 let match_value st wanted found : Mismatch.t option =
   let is_native = function Native -> true | C_symbol | C_header _ -> false in
   match (st.known.wanted.value wanted, st.known.found.value found) with
@@ -273,14 +286,8 @@ let match_value st wanted found : Mismatch.t option =
   | Some { linkage; _ }, Some { linkage = C_symbol; _ }
     when is_native linkage && st.strictness = Exactly ->
       Some Only_extern_in_module
-  | ( Some { kind = Function { signature = wanted; _ }; _ },
-      Some { kind = Function { signature = found; _ }; _ } ) ->
-      if
-        Ty.signatures_agree_with ~same_body:(same_body st)
-          (Ty.substitute_signature (of_wanted st) wanted)
-          (Ty.substitute_signature (of_found st) found)
-      then None
-      else Some (Signature { wanted; found })
+  | Some { kind = Function wanted; _ }, Some { kind = Function found; _ } ->
+      match_function st wanted found
   | ( Some { kind = Variable wanted; _ },
       Some
         {

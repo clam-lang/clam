@@ -33,7 +33,7 @@ module type Ord {
 //          ^^^ Ord def
     type Key;
 //       ^^^ Key def def:elem::Key
-    int compare(Key a, Key b);
+    int compare(Key m, Key n);
 //      ^^^^^^^ compare def def:elem::compare
 //              ^^^ Key
 //                     ^^^ Key

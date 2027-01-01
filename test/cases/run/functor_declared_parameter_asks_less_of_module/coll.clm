@@ -6,8 +6,8 @@ module type Other {
 module best(b : Other, h : HashOf<Key = b::left::Key>) {
     type Key = h::Key;
 
-    Key best(Key a, Key other) {
-        return b::left::compare(a, other) > 0 ? b::pick(a, other) : other;
+    Key best(Key a, Key b) {
+        return b::left::compare(a, b) > 0 ? b::pick(a, b) : b;
     }
 
     int slot(b::left::Key key) { return h::hash(key); }

@@ -1,0 +1,4 @@
+error: `get` does not have the `restrict` of the module type
+    ┌─ main.clm:1:8
+  1 │  module counter { // error: `restrict` in the module type of the `.clmi`
+    │         ^^^^^^^ parameter 1 is `restrict` in the module type, and not in the module

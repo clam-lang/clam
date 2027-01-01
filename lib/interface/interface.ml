@@ -1123,9 +1123,10 @@ let share st linkage node ty use =
 (* A parameter whose type is reported is left alone, as is what it says. *)
 let param st decl p : Ty.t * declared_param =
   let ty = Elaborate.param st.elaborate p in
-  (match (Fn_decl.body decl, Param.ty p) with
+  (match (Fn_decl.body decl, Option.bind (Param.ty p) Type.structure) with
   | None, Some written when not (Ty.is_error ty) ->
-      report_all st (Function_declarations.param_without_effect written)
+      report_all st
+        (Qualifiers_without_effect.param Declaration_without_body written)
   | Some _, (Some _ | None) | None, (Some _ | None) -> ());
   ( ty,
     { name = Option.bind (Param.name p) Token.name; aliasing = Ty.aliasing ty }
@@ -1136,9 +1137,9 @@ let result st decl =
   let result =
     Option.fold written ~none:Ty.Error ~some:(Elaborate.result st.elaborate)
   in
-  (match written with
+  (match Option.bind written Type.structure with
   | Some written when not (Ty.is_error result) ->
-      report_all st (Function_declarations.result_without_effect written)
+      report_all st (Qualifiers_without_effect.result written)
   | Some _ | None -> ());
   result
 

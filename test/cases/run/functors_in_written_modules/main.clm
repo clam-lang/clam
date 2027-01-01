@@ -30,7 +30,7 @@ module small : {
             type Key = q::Key;
             type Set = s::base::Set;
             Set* only() { return s::base::only(); }
-            int add(Set* a, Key k) { return s::base::add(a, k); }
+            int add(Set* set, Key key) { return s::base::add(set, key); }
         }
     }
 }

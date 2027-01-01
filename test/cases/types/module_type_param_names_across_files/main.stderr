@@ -1,0 +1,4 @@
+error: `get` does not name its parameters as in the module type
+    ┌─ main.clm:7:35
+  7 │  module viewed : getters::Getter = counter; // error: the module type in `getters.clmi` names it `n`
+    │                                    ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module

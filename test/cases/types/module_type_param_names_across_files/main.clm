@@ -1,0 +1,7 @@
+module getters = #include "getters";
+
+module counter {
+    int get(int* restrict out, int count) { return *out + count; }
+}
+
+module viewed : getters::Getter = counter; // error: the module type in `getters.clmi` names it `n`

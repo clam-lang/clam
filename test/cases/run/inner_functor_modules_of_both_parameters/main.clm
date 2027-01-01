@@ -1,7 +1,7 @@
 // The body of `inner` applies `cell` to modules in either parameter.
 module type Any {
     type Key;
-    int num(Key k);
+    int num(Key a);
 }
 
 module type Two {

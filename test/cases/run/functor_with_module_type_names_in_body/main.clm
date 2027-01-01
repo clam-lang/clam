@@ -33,10 +33,12 @@ module hides(elem : Ord) : S<Key = elem::Key, T = int> {
 
     int hidden_by_parameters(int LOW, int one) { return LOW + one; }
 
-    int one(Pair* Pair) {
+    int hidden_by_a_parameter(Pair* Pair) { return *Pair.second; }
+
+    int one(Pair* pair) {
         return hidden_by_locals()
             + hidden_by_parameters(300, 40)
-            + *Pair.second;
+            + hidden_by_a_parameter(pair);
     }
 }
 
