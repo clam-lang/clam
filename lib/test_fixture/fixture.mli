@@ -47,8 +47,8 @@
     {1 Marks}
 
     A line whose text is [//], spaces, and a run of [^], and then a space and a
-    label, is a mark. It points at the bytes under its [^], in the closest line
-    above it that is no mark. So several marks can point at one line:
+    label, is a mark. It points at the characters under its [^], in the closest
+    line above it that is no mark. So several marks can point at one line:
 
     {v
     int sum(Point* p) { return p.x + p.y; }
@@ -56,9 +56,11 @@
     //                           ^ x
     v}
 
-    A [|] in the place of the [^] points between two bytes: at the place before
-    the byte under it, with an empty span. A name of a module goes to the start
-    of its file, which is such a place.
+    A [|] in the place of the [^] points between two characters: at the place
+    before the character under it, with an empty span. One column past the end
+    of its line, it points after the newline: at the end of the file, if the
+    line is the last. A name of a module goes to the start of its file, which is
+    such a place.
 
     The [//] takes two columns. So a mark at the first two columns of a line is
     written with the [^] or the [|] first, and [//] after it:
