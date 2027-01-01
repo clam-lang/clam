@@ -9,50 +9,43 @@ module Names = String.Map
 (* A name of what a function declares, for an editor. *)
 type noted = Declares of Span.t * Symbol.t | Uses of Span.t * Symbol.t
 
+(* What [run] finds. It is filled in while one file is resolved, and does not
+   change after [finish]: the type is abstract, and only [define],
+   [record_use], [record_local_use] and [next_symbol] change it. A field that
+   changes in place costs nothing at each name, where an immutable record was
+   copied at each. *)
 type t = {
-  definitions : Symbol.t Source.Offset.Map.t;
-  uses : Symbol.t Source.Offset.Map.t;
-  noted : noted list;  (** the last that was met first *)
-  next_index : int;
+  mutable definitions : Symbol.t Source.Offset.Map.t;
+  mutable uses : Symbol.t Source.Offset.Map.t;
+  mutable noted : noted list;  (** the last that was met first *)
+  mutable next_index : int;
 }
 
-let empty =
+let resolving ~next_index =
   {
     definitions = Source.Offset.Map.empty;
     uses = Source.Offset.Map.empty;
     noted = [];
-    next_index = 0;
+    next_index;
   }
 
+let empty = resolving ~next_index:0
 let next_index t = t.next_index
 
 type state = {
   module_ : Modules.t;
-  resolved : t ref;  (** of the whole file, but for [noted] *)
-  noted : noted list ref;
-      (** kept apart from [resolved], which is copied at each name, so that a
-          name that is noted costs a cons and a [noted], and the others nothing
-      *)
+  resolved : t;  (** of the whole file *)
   diagnostics : Diagnostics.t;
 }
 
-(* [start module_ resolved] begins with [resolved], which has the next index
-   that a symbol gets. *)
-let start module_ resolved =
+let start module_ ~next_index =
   {
     module_;
-    resolved = ref resolved;
-    noted = ref [];
+    resolved = resolving ~next_index;
     diagnostics = Diagnostics.create ();
   }
 
-let finish st =
-  let resolved =
-    match !(st.noted) with
-    | [] -> !(st.resolved)
-    | noted -> { !(st.resolved) with noted }
-  in
-  (resolved, Diagnostics.to_list st.diagnostics)
+let finish st = (st.resolved, Diagnostics.to_list st.diagnostics)
 
 type scope = {
   locals : Symbol.t Names.t;
@@ -104,25 +97,23 @@ let declared_in_another_case name span ~earlier =
 (* Definitions and uses *)
 
 let next_symbol st name =
-  let index = !(st.resolved).next_index in
-  st.resolved := { !(st.resolved) with next_index = index + 1 };
+  let index = st.resolved.next_index in
+  st.resolved.next_index <- index + 1;
   Symbol.make (Modules.id st.module_) ~index name
 
 let define st (span : Span.t) symbol =
-  let definitions =
-    Source.Offset.Map.add span.start symbol !(st.resolved).definitions
-  in
-  st.resolved := { !(st.resolved) with definitions };
-  st.noted := Declares (span, symbol) :: !(st.noted)
+  let resolved = st.resolved in
+  resolved.definitions <-
+    Source.Offset.Map.add span.start symbol resolved.definitions;
+  resolved.noted <- Declares (span, symbol) :: resolved.noted
 
 let record_use st (span : Span.t) symbol =
-  let uses = Source.Offset.Map.add span.start symbol !(st.resolved).uses in
-  st.resolved := { !(st.resolved) with uses }
+  st.resolved.uses <- Source.Offset.Map.add span.start symbol st.resolved.uses
 
 (* A use of what a function declares, which an editor looks up by its name. *)
 let record_local_use st span symbol =
   record_use st span symbol;
-  st.noted := Uses (span, symbol) :: !(st.noted)
+  st.resolved.noted <- Uses (span, symbol) :: st.resolved.noted
 
 (* The scope after a declaration of [name], which gets a new symbol. *)
 let bind_name st scope name span =
@@ -495,7 +486,7 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 (* One expression at the top level *)
 
 let in_initializer module_ e =
-  let st = start module_ empty in
+  let st = start module_ ~next_index:0 in
   expr st outside_functions e;
   finish st
 
@@ -569,7 +560,7 @@ let functors st decls =
       Modules.bodies_of_functor functor_ st.module_ |> List.iter (body st))
 
 let start_in_file module_ =
-  start module_ { empty with next_index = Modules.next_index module_ }
+  start module_ ~next_index:(Modules.next_index module_)
 
 let run module_ file =
   let st = start_in_file module_ in
