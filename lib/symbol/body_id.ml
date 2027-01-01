@@ -1,5 +1,5 @@
 type origin = Origin.t = Interface | Implementation
-type place = Top_level of origin | In_function
+type place = Top_level of origin | In_function of origin
 type written = { place : place; start : Source.Offset.t }
 type position = Written of written | C_declaration of C_key.record
 
@@ -59,15 +59,17 @@ let file t =
 
 let name t = t.name
 
-let place_rank = function
-  | Top_level Interface -> 0
-  | Top_level Implementation -> 1
-  | In_function -> 2
+let compare_place a b =
+  match (a, b) with
+  | Top_level a, Top_level b | In_function a, In_function b ->
+      Origin.compare a b
+  | Top_level _, In_function _ -> -1
+  | In_function _, Top_level _ -> 1
 
 let compare_position a b =
   match (a, b) with
   | Written a, Written b -> (
-      match Int.compare (place_rank a.place) (place_rank b.place) with
+      match compare_place a.place b.place with
       | 0 -> Source.Offset.compare a.start b.start
       | order -> order)
   | C_declaration a, C_declaration b -> C_key.compare_record a b

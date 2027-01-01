@@ -1,4 +1,7 @@
-(** Which file of a module something is written in: the `.clmi` or the `.clm`.
-    An offset alone does not say which, as each file has its own. *)
-
 type t = Interface | Implementation
+
+let compare a b =
+  match (a, b) with
+  | Interface, Interface | Implementation, Implementation -> 0
+  | Interface, Implementation -> -1
+  | Implementation, Interface -> 1

@@ -15,6 +15,7 @@ type noted = Declares of Span.t * Symbol.t | Uses of Span.t * Symbol.t
    field that changes in place costs nothing at each name, where an immutable
    record was copied at each. *)
 type t = {
+  origin : Symbol.Body_id.origin;  (** of the file *)
   mutable definitions : Symbol.t Source.Offset.Map.t;
   mutable uses : Symbol.t Source.Offset.Map.t;
   mutable noted : noted list;  (** the last that was met first *)
@@ -23,8 +24,9 @@ type t = {
   mutable next_index : int;
 }
 
-let resolving ~next_index =
+let resolving origin ~next_index =
   {
+    origin;
     definitions = Source.Offset.Map.empty;
     uses = Source.Offset.Map.empty;
     noted = [];
@@ -33,6 +35,7 @@ let resolving ~next_index =
   }
 
 let next_index t = t.next_index
+let origin t = t.origin
 
 type state = {
   module_ : Modules.t;
@@ -40,10 +43,10 @@ type state = {
   diagnostics : Diagnostics.t;
 }
 
-let start module_ ~next_index =
+let start module_ origin ~next_index =
   {
     module_;
-    resolved = resolving ~next_index;
+    resolved = resolving origin ~next_index;
     diagnostics = Diagnostics.create ();
   }
 
@@ -101,7 +104,7 @@ let declared_in_another_case name span ~earlier =
 let next_symbol st name =
   let index = st.resolved.next_index in
   st.resolved.next_index <- index + 1;
-  Symbol.make (Modules.id st.module_) ~index name
+  Symbol.in_function (Modules.id st.module_) st.resolved.origin ~index name
 
 let define st (span : Span.t) symbol =
   let resolved = st.resolved in
@@ -492,8 +495,8 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
 (* One expression at the top level *)
 
-let in_initializer module_ e =
-  let st = start module_ ~next_index:0 in
+let in_initializer module_ origin e =
+  let st = start module_ origin ~next_index:0 in
   expr st outside_functions e;
   finish st
 
@@ -566,18 +569,18 @@ let functors st decls =
   |> List.iter (fun functor_ ->
       Modules.bodies_of_functor functor_ st.module_ |> List.iter (body st))
 
-let start_in_file module_ =
-  start module_ ~next_index:(Modules.next_index module_)
+let start_in_file module_ origin =
+  start module_ origin ~next_index:(Modules.next_index module_)
 
 let run module_ file =
-  let st = start_in_file module_ in
+  let st = start_in_file module_ Implementation in
   let decls = File.decls file in
   Modules.bodies_of_file decls module_ |> List.iter (body st);
   functors st decls;
   finish st
 
-let constexpr_functions module_ file =
-  let st = start_in_file module_ in
+let constexpr_functions module_ origin file =
+  let st = start_in_file module_ origin in
   Modules.bodies_of_file (File.decls file) module_
   |> List.iter (fun ({ names; decls; owner = _ } : Modules.body) ->
       decls

@@ -109,7 +109,9 @@ let create target module_id ~resolved ~declarations ~bodies ~constant ~call
         module_id;
         diagnostics;
         elaborate =
-          Elaborate.create target module_id In_function ~diagnostics ~bodies
+          Elaborate.create target module_id
+            (In_function (Resolve.origin resolved))
+            ~diagnostics ~bodies
             ~constant:(fun purpose e -> constant (Lazy.force st) purpose e)
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path)

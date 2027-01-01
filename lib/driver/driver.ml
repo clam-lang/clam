@@ -711,7 +711,9 @@ and make_artifact st ~including ~earlier id path ~text =
     leads_to_root || is_error_reached st (module_ids includes) diagnostics
   in
   let known_by_others = types_for_file st ~path (module_ids includes) in
-  let uses, use_diagnostics = Resolve.constexpr_functions names parsed.file in
+  let uses, use_diagnostics =
+    Resolve.constexpr_functions names (origin_of path) parsed.file
+  in
   let name_diagnostics = name_diagnostics @ use_diagnostics in
   let ( {
           Interface.own = types;
@@ -1440,8 +1442,8 @@ let implementation_behind st id =
   | None, Some path when exists st path ->
       let interface = Ids.find_opt id st.interfaces in
       let ({ parsed; diagnostics; _ } as implementation : declared) =
-        read_implementation st id path ~interface
-          ~resolve:Resolve.constexpr_functions
+        read_implementation st id path ~interface ~resolve:(fun names file ->
+            Resolve.constexpr_functions names Implementation file)
       in
       record_diagnostics st parsed diagnostics;
       st.implementations <- Ids.add id implementation st.implementations;

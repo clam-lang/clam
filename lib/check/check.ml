@@ -137,6 +137,7 @@ let name_in_function (st : State.t) symbol ~used_at : Interface.name_in_constant
 
 (* What a constant needs of what is around it, beside the names in it. *)
 type around = {
+  origin : Symbol.Body_id.origin;  (** of the file *)
   call : Constant.call;
   bodies : Interface.Elaborate.bodies;
   aligned_typedef : Ty.slot -> string option;
@@ -163,8 +164,8 @@ let rec checked_alone :
     Ast.expr ->
     (State.t -> 'a option) ->
     'a option * Diagnostic.t list =
- fun target module_id { call; bodies; aligned_typedef } ~resolved ~named
-     ~not_constant e check ->
+ fun target module_id { origin = _; call; bodies; aligned_typedef } ~resolved
+     ~named ~not_constant e check ->
   let names =
     find_all Ast.path (expr_syntax e)
     |> List.map (fun path -> (path, (named path : Interface.name_in_constant)))
@@ -225,6 +226,7 @@ and constant_in_function target (outer : State.t) purpose e :
     checked_alone target
       (Symbol.Module_id.built_in "<constant>")
       {
+        origin = Resolve.origin outer.resolved;
         call = outer.call;
         bodies = bodies outer;
         aligned_typedef = outer.declarations.aligned_typedef;
@@ -237,8 +239,9 @@ and constant_in_function target (outer : State.t) purpose e :
   { found; diagnostics }
 
 (* A constant at module level, whose names are resolved in [scope] here. *)
-let at_module_level target around scope ~named ~not_constant e check =
-  let resolved, resolve_diagnostics = Resolve.in_initializer scope e in
+let at_module_level target ({ origin; _ } as around) scope ~named ~not_constant
+    e check =
+  let resolved, resolve_diagnostics = Resolve.in_initializer scope origin e in
   let found, diagnostics =
     checked_alone target (Modules.id scope) around ~resolved ~named
       ~not_constant e check
@@ -281,7 +284,12 @@ let constexpr target module_ ~resolved ~calls ~of_modules source file
       ~kept:nothing_kept
   in
   let around =
-    { call = st.call; bodies; aligned_typedef = declarations.aligned_typedef }
+    {
+      origin = Resolve.origin resolved;
+      call = st.call;
+      bodies;
+      aligned_typedef = declarations.aligned_typedef;
+    }
   in
   {
     constant = constant target around;

@@ -365,8 +365,7 @@ let of_member workspace (analysis : Driver.analysis)
   in
   let is_of_place (place : Ty.Body_id.place) (file : Driver.file) =
     match place with
-    | Top_level origin -> file.origin = origin
-    | In_function -> file.origin = Implementation
+    | Top_level origin | In_function origin -> file.origin = origin
   in
   let checked = Workspace.index workspace analysis in
   let in_file (file : Driver.file) =

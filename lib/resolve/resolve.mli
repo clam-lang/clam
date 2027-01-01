@@ -81,10 +81,12 @@ val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
     for what `Interface` reports. [m] is as {!Modules.of_implementation} gives
     it for the same [file]. *)
 
-val constexpr_functions : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
-(** [constexpr_functions m file] is what {!run} gives, but only for the
-    `constexpr` functions of [file] outside of its functors. It is for a module
-    that is included, as a constant that it declares can call one of them:
+val constexpr_functions :
+  Modules.t -> Symbol.Body_id.origin -> Ast.file -> t * Source.Diagnostic.t list
+(** [constexpr_functions m origin file] is what {!run} gives, but only for the
+    `constexpr` functions of [file], the [origin] file of [m], outside of its
+    functors. It is for a module that is included, as a constant that it
+    declares can call one of them:
 
     {v
     constexpr int twice(int n) { return 2 * n; }    looked up
@@ -102,9 +104,10 @@ val functors : Modules.t -> Ast.file -> after:t -> t * Source.Diagnostic.t list
     numbers of the symbols go on after the ones in it. In the example above,
     `twice(2)` is looked up now. *)
 
-val in_initializer : Modules.t -> Ast.expr -> t * Source.Diagnostic.t list
-(** [in_initializer m e] looks up the names in [e], an expression at the top
-    level of the module [m], as the [LIMIT / 2] of
+val in_initializer :
+  Modules.t -> Symbol.Body_id.origin -> Ast.expr -> t * Source.Diagnostic.t list
+(** [in_initializer m origin e] looks up the names in [e], an expression at the
+    top level of the [origin] file of the module [m], as the [LIMIT / 2] of
     [constexpr int HALF = LIMIT / 2;], or the length of an array in a type
     there. It finds what {!run} would find there. *)
 
@@ -131,6 +134,9 @@ val names : t -> Named.name list
 val next_index : t -> int
 (** [next_index t] is the first index that no symbol of the module has, at its
     top level or in a function. *)
+
+val origin : t -> Symbol.Body_id.origin
+(** [origin t] is which file of the module the names are in. *)
 
 val pp : Format.formatter -> t -> unit
 (** [pp ppf t] writes every definition and use, by position, for tests:
