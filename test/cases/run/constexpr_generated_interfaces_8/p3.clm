@@ -1,0 +1,50 @@
+// clam-fmt: off, as it is generated
+
+constexpr int again_A1000() { return ((p0::sum0(p0::mk0(15))) % 5 + 5) % 5 + 1; }
+int[again_A1000() == (((p0::sum0(p0::mk0(15))) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1000 = {};
+
+constexpr int again_A1001() { return ((p0::sum0(p0::mk0(9))) % 5 + 5) % 5 + 1; }
+int[again_A1001() == (((p0::sum0(p0::mk0(9))) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1001 = {};
+
+constexpr int again_C1002() { return p0::pick1({ .all = p0::mk1(20) }); }
+int[again_C1002() == (p0::pick1({ .all = p0::mk1(20) })) ? 1 : 2] one_C1002 = {};
+
+constexpr int again_A1003() { return ((p0::sum1(p0::mk1(-19))) % 5 + 5) % 5 + 1; }
+int[again_A1003() == (((p0::sum1(p0::mk1(-19))) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1003 = {};
+
+constexpr int again_D0() { return (p0::f0(9, 44)) * 0 + 2; }
+int[again_D0() == ((p0::f0(9, 44)) * 0 + 2) ? 1 : 2] one_D0 = {};
+
+constexpr int again_A1005() { return ((p1::pick2({ .all = p1::mk2(10) })) % 5 + 5) % 5 + 1; }
+int[again_A1005() == (((p1::pick2({ .all = p1::mk2(10) })) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1005 = {};
+
+constexpr int again_C1006() { return p1::pick2({ .all = p1::mk2(8) }); }
+int[again_C1006() == (p1::pick2({ .all = p1::mk2(8) })) ? 1 : 2] one_C1006 = {};
+
+constexpr int again_C1007() { return p1::pick3({ .all = p1::mk3(9) }); }
+int[again_C1007() == (p1::pick3({ .all = p1::mk3(9) })) ? 1 : 2] one_C1007 = {};
+
+constexpr int again_C1008() { return p1::sum3(p1::mk3(-13)); }
+int[again_C1008() == (p1::sum3(p1::mk3(-13))) ? 1 : 2] one_C1008 = {};
+
+constexpr int again_C1() { return p1::f1(-13, 42); }
+int[again_C1() == (p1::f1(-13, 42)) ? 1 : 2] one_C1 = {};
+
+constexpr int again_C2() { return f2(6, 7); }
+int[again_C2() == (f2(6, 7)) ? 1 : 2] one_C2 = {};
+
+int wrong_p3() {
+    int total = 0;
+    total += (int)one_A1000[..].len - 1 + ((((p0::sum0(p0::mk0(15))) % 5 + 5) % 5 + 1) == again_A1000() ? 0 : 1);
+    total += (int)one_A1001[..].len - 1 + ((((p0::sum0(p0::mk0(9))) % 5 + 5) % 5 + 1) == again_A1001() ? 0 : 1);
+    total += (int)one_C1002[..].len - 1 + ((p0::pick1({ .all = p0::mk1(20) })) == again_C1002() ? 0 : 1);
+    total += (int)one_A1003[..].len - 1 + ((((p0::sum1(p0::mk1(-19))) % 5 + 5) % 5 + 1) == again_A1003() ? 0 : 1);
+    total += (int)one_D0[..].len - 1 + (((p0::f0(9, 44)) * 0 + 2) == again_D0() ? 0 : 1);
+    total += (int)one_A1005[..].len - 1 + ((((p1::pick2({ .all = p1::mk2(10) })) % 5 + 5) % 5 + 1) == again_A1005() ? 0 : 1);
+    total += (int)one_C1006[..].len - 1 + ((p1::pick2({ .all = p1::mk2(8) })) == again_C1006() ? 0 : 1);
+    total += (int)one_C1007[..].len - 1 + ((p1::pick3({ .all = p1::mk3(9) })) == again_C1007() ? 0 : 1);
+    total += (int)one_C1008[..].len - 1 + ((p1::sum3(p1::mk3(-13))) == again_C1008() ? 0 : 1);
+    total += (int)one_C1[..].len - 1 + ((p1::f1(-13, 42)) == again_C1() ? 0 : 1);
+    total += (int)one_C2[..].len - 1 + ((f2(6, 7)) == again_C2() ? 0 : 1);
+    return total;
+}

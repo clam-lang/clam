@@ -1,0 +1,30 @@
+// clam-fmt: off, as it is generated
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+
+constexpr int C1006 = p1::pick2({ .all = p1::mk2(8) });
+
+constexpr int f2(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 3, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = 22;
+    int[(p0::f0(7, 7) % 1 + 5)] arr = { 1, 2, 3, 4, 5 };
+    p.a = (3 + p.b[1]) % 1009;
+    p.b[((v0) % 3 + 3) % 3] = (int)k + p.a;
+    arr[((v0) % 5 + 5) % 5] = ((-14 & 34) % 1009);
+    p1::S3 q0 = p1::mk3(v0 % 50);
+    p1::bump3(&q0, v1 % 9);
+    p1::S3[2] two0 = { q0, p1::mk3(a % 9) };
+    p1::S3[] all0 = two0;
+    v1 = (v1 + p1::sum3(all0[(size_t)((a % 2 + 2) % 2)]) + p1::pick3({ .all = q0 })) % 1009;
+    p1::S3*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+int wrong_p3();

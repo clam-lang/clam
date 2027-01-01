@@ -1,0 +1,10 @@
+// clam-fmt: off, as it is generated
+
+constexpr int again_A1001() { return ((sum0(mk0(17))) % 5 + 5) % 5 + 1; }
+int[again_A1001() == (((sum0(mk0(17))) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1001 = {};
+
+int wrong_p0() {
+    int total = 0;
+    total += (int)one_A1001[..].len - 1 + ((((sum0(mk0(17))) % 5 + 5) % 5 + 1) == again_A1001() ? 0 : 1);
+    return total;
+}

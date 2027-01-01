@@ -1,0 +1,38 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+module p3 = #include "p3";
+
+int[((p0::pick0({ .all = p0::mk0(-11) })) % 5 + 5) % 5 + 1] A1000 = {};
+
+constexpr bool T0 = p0::f0(46, -2) > 0;
+
+constexpr int C2 = p1::f1(-21, -28);
+
+int[((p3::pick3({ .all = p3::mk3(-2) })) % 5 + 5) % 5 + 1] A1011 = {};
+
+int[((p3::sum4(p3::mk4(19))) % 5 + 5) % 5 + 1] A1013 = {};
+
+int main() {
+    c::printf(c"A1000 %d %d\n", (int)A1000[..].len, ((p0::pick0({ .all = p0::mk0(-11) })) % 5 + 5) % 5 + 1);
+    c::printf(c"C1001 %d %d\n", p1::C1001, p0::sum0(p0::mk0(6)));
+    c::printf(c"C1002 %d %d\n", p0::C1002, p0::pick1({ .all = p0::mk1(-12) }));
+    c::printf(c"A1003 %d %d\n", (int)p1::A1003[..].len, ((p0::pick1({ .all = p0::mk1(-13) })) % 5 + 5) % 5 + 1);
+    c::printf(c"T0 %d %d\n", (int)T0, (int)(p0::f0(46, -2) > 0));
+    c::printf(c"C1005 %d %d\n", p1::C1005, p1::pick2({ .all = p1::mk2(15) }));
+    c::printf(c"C1006 %d %d\n", p1::C1006, p1::pick2({ .all = p1::mk2(-11) }));
+    c::printf(c"C1 %d %d\n", p2::C1, p1::f1(31, 42));
+    c::printf(c"C2 %d %d\n", C2, p1::f1(-21, -28));
+    c::printf(c"A3 %d %d\n", (int)p2::A3[..].len, ((p1::f1(-35, -9)) % 5 + 5) % 5 + 1);
+    c::printf(c"C1010 %d %d\n", p3::C1010, p3::pick3({ .all = p3::mk3(5) }));
+    c::printf(c"A1011 %d %d\n", (int)A1011[..].len, ((p3::pick3({ .all = p3::mk3(-2) })) % 5 + 5) % 5 + 1);
+    c::printf(c"C1012 %d %d\n", p3::C1012, p3::pick4({ .all = p3::mk4(4) }));
+    c::printf(c"A1013 %d %d\n", (int)A1013[..].len, ((p3::sum4(p3::mk4(19))) % 5 + 5) % 5 + 1);
+    c::printf(c"T4 %d %d\n", (int)p3::T4, (int)(p3::f2(-39, -9) > 0));
+    c::printf(c"wrong_p0 0 %d\n", p0::wrong_p0());
+    c::printf(c"wrong_p1 0 %d\n", p1::wrong_p1());
+    c::printf(c"wrong_p3 0 %d\n", p3::wrong_p3());
+    return 0;
+}
