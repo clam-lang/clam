@@ -1,0 +1,12 @@
+error: cycle detected when computing the members of `Direct`
+    ┌─ constexpr_locals_struct_cycle.clm:4:5
+  4 │      Direct d = {}; // needs the members of `Direct`
+    │      ^^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `InHeader`
+    ┌─ constexpr_locals_struct_cycle.clm:16:5
+ 16 │      InHeader h = {};
+    │      ^^^^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `OfLength`
+    ┌─ constexpr_locals_struct_cycle.clm:34:12
+ 34 │      return p.xs[0];
+    │             ^ this needs the members that it is a part of

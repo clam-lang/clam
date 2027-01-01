@@ -1,0 +1,58 @@
+type Direct = struct { int[size()] xs; };
+
+constexpr int count() {
+    Direct d = {}; // needs the members of `Direct`
+    return 1;
+}
+
+constexpr int size() {
+    constexpr int K = count(); // and so does this constant
+    return K;
+}
+
+type InHeader = struct { int[header_size()] xs; };
+
+constexpr int header_count() {
+    InHeader h = {};
+    return 1;
+}
+
+constexpr int header_size() {
+    if (constexpr int K = header_count(); K > 0) {
+        return K;
+    }
+    return 1;
+}
+
+// The length in the local type needs `OfLength`, and not the constant itself.
+type OfLength = struct { int[length_size()] xs; };
+
+constexpr int length_count(OfLength*? p) {
+    if (p == nullptr) {
+        return 1;
+    }
+    return p.xs[0];
+}
+
+constexpr int length_size() {
+    constexpr int ONE = 1;
+    type Row = struct { int[ONE + length_count(nullptr)] xs; };
+    Row row = {};
+    return ONE;
+}
+
+// A pointer to the struct does not need its members.
+type Node = struct { int[node_size()] xs; };
+
+constexpr int is_null(Node*? node) { return node == nullptr ? 2 : 1; }
+
+constexpr int node_size() {
+    constexpr int K = is_null(nullptr); // fine
+    return K;
+}
+
+int main() {
+    constexpr int K = size(); // no second error
+    Node node = {};
+    return (int)node.xs[..].len - 2;
+}
