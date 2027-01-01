@@ -50,7 +50,7 @@ module Types = struct
   (** Whether a function can be called where a constant is needed, and then run
       at compile time. *)
   type constexpr =
-    | Constexpr  (** `constexpr int twice(int n) { return n * 2; }` *)
+    | Constexpr  (** [constexpr int twice(int n) { return n * 2; }] *)
     | Not_constexpr  (** any other function, and every function of C *)
 
   (** Who declares the parameters of a function, which decides whether the
