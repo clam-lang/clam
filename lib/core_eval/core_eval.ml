@@ -189,7 +189,16 @@ let rec value_in value path =
   | Payload 0 :: path, Filled Zero -> value_in (Filled Zero) path
   | Payload _ :: _, Filled Zero -> stop Inactive_member
   | Payload _ :: _, Filled Unset -> never_set ()
-  | _ :: _, _ -> failwith "a path into a value of another kind"
+  | ( (Field _ | Element _) :: _,
+      ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Union _ | Case _ ) )
+  | ( Alternative _ :: _,
+      ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Parts _ | Case _ ) )
+  | ( Payload _ :: _,
+      ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Parts _ | Union _ ) ) ->
+      failwith "a path into a value of another kind"
 
 (* [value] with [new_value] at the end of [path]. A whole member of a union can
    be set whatever member it held, but not a part of one that it does not hold:
@@ -222,7 +231,16 @@ let rec with_value value path new_value =
       Case { case = 0; payload = with_value (Filled Zero) path new_value }
   | Payload _ :: _, Filled Zero -> stop Inactive_member
   | Payload _ :: _, Filled Unset -> never_set ()
-  | _ :: _, _ -> failwith "a path into a value of another kind"
+  | ( (Field _ | Element _) :: _,
+      ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Union _ | Case _ ) )
+  | ( Alternative _ :: _,
+      ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Parts _ | Case _ ) )
+  | ( Payload _ :: _,
+      ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Parts _ | Union _ ) ) ->
+      failwith "a path into a value of another kind"
 
 let value_at run target path =
   match (target, path) with
@@ -361,7 +379,9 @@ and project run frame location (projection : Core.projection) ~use =
           let length =
             match slot.ty with
             | Array { length; _ } -> length
-            | _ -> failwith "an element of what is not an array"
+            | Integer _ | Floating _ | Bool | Void | Pointer _
+            | Function_pointer _ | Adt _ | Abstract _ | Slice _ ->
+                failwith "an element of what is not an array"
           in
           let index = index_of run frame index in
           let limit =
@@ -495,7 +515,13 @@ let pointer_order a b =
   | _, Pointer { target = Text _ | Nowhere; _ } ->
       stop Not_constant
   | (Null | Function _ | Pointer _), (Null | Function _ | Pointer _) -> Unequal
-  | _ -> failwith "a comparison of a pointer with another value"
+  | ( ( Integer _ | Floating _ | Bool _ | Alignment _ | Parts _ | Union _
+      | Case _ | Filled _ ),
+      _ )
+  | ( (Null | Function _ | Pointer _),
+      ( Integer _ | Floating _ | Bool _ | Alignment _ | Parts _ | Union _
+      | Case _ | Filled _ ) ) ->
+      failwith "a comparison of a pointer with another value"
 
 let compare (op : Operator.compare) a b =
   match (a, b) with
@@ -504,12 +530,16 @@ let compare (op : Operator.compare) a b =
       Operator.holds op (Z.compare (int_of a) (int_of b))
   | Floating { value = x; _ }, Floating { value = y; _ } ->
       Floating.compare op x y
-  | _ -> (
+  | (Null | Function _ | Pointer _), (Null | Function _ | Pointer _) -> (
       match (pointer_order a b, op) with
       | Ordered order, _ -> Operator.holds op order
       | Unequal, Eq -> false
       | Unequal, Ne -> true
       | Unequal, (Lt | Gt | Le | Ge) -> stop Not_constant)
+  | ( ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Parts _ | Union _ | Case _ | Filled _ ),
+      _ ) ->
+      failwith "a comparison of values of two kinds"
 
 (* A cast of [value] to the type [into]. A pointer can be seen as
    one to the type of what it points to, or to `void`, and nothing else. *)
@@ -652,7 +682,10 @@ let matches value (constant : Core.constant) =
   | Integer { value; _ }, Integer_value { value = case; _ } ->
       Z.equal value case
   | Bool b, Bool_value case -> Bool.equal b case
-  | _ -> failwith "a case of another type"
+  | ( ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
+      | Alignment _ | Parts _ | Union _ | Case _ | Filled _ ),
+      _ ) ->
+      failwith "a case of another type"
 
 let rec stmts run frame list =
   let declared = ref [] in

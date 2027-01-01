@@ -381,7 +381,10 @@ let constexpr_definitions bodies =
           ->
             defined_symbol names decl
             |> Option.map (fun symbol -> (symbol, { names; owner; decl }))
-        | _ -> None))
+        | Decl_fn _ | Decl_type _ | Decl_var _ | Decl_static_assert _
+        | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
+        | Decl_using _ | Decl_error _ ->
+            None))
   |> Symbols.of_list
 
 let set_progress ctx symbol progress =

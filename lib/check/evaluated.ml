@@ -154,7 +154,8 @@ and part set rest i =
 
 and text_index = function
   | [ Element { index; _ } ] -> index
-  | _ -> failwith "a path into a string literal that is not an index"
+  | [] | (Field _ | Alternative _ | Payload _) :: _ | Element _ :: _ :: _ ->
+      failwith "a path into a string literal that is not an index"
 
 (* A slice of length 0 needs no pointer, which is then only an [Alignment]. *)
 and slice_result slice ~set ~rest =
@@ -172,4 +173,8 @@ and slice_result slice ~set ~rest =
   | Filled Unset, _ | Integer _, Filled Unset ->
       failwith "a slice with a part that was never set"
   | Integer _, _ -> Error Not_constant_result
-  | _ -> failwith "a slice of another value"
+  | ( ( Floating _ | Bool _ | Null | Function _ | Pointer _ | Alignment _
+      | Parts _ | Union _ | Case _
+      | Filled Zero ),
+      _ ) ->
+      failwith "a slice of another value"
