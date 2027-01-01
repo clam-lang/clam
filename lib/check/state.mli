@@ -207,6 +207,9 @@ type found = {
       (** the members of each struct, union and enum union of the interface and
           of every function *)
   diagnostics : Source.Diagnostic.t list;
+  locals : Ty.slot Symbols.t;
+      (** the type of each parameter, variable and name that a `case` binds, in
+          every function, as {!bind} gave it *)
   names : Named.name list;
       (** each name that {!name_member} noted, and the name of each member of a
           body that is written in a function, where it is declared. They are in

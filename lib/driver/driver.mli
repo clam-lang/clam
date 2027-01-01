@@ -158,10 +158,12 @@ type file = {
   names : Modules.t;  (** what it declares, with its interface if it has one *)
   named : Named.t Lazy.t;
       (** what its names stand for, as far as the phases note it: the names of
-          the members that it declares, and in the root also those that its
-          functions use. The phases only keep a list of these, and the table is
-          made the first time that it is forced, so a compile pays for no more
-          than the list. *)
+          the members that it declares, and in the root also the members that
+          its functions use, and the parameters, variables, types and
+          enumerators that they declare, with the names of one word that use
+          them. The phases only keep a list of these, and the table is made the
+          first time that it is forced, so a compile pays for no more than the
+          list. *)
 }
 (** A file that was read, with what is known of it after `Modules`. *)
 
@@ -174,7 +176,9 @@ type analysis = {
   uses : Resolve.t;
       (** what the names in its functions stand for, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
-  functions : Typed.fn list;  (** those of the root, checked *)
+  locals : Ty.slot Symbol.Map.t;
+      (** the type of each parameter and variable that the functions of the root
+          declare, and of each name that a `case` there binds *)
   structs : Ty.structs;
       (** the members of each struct, union and enum union that the root can
           name, also those in its functions *)

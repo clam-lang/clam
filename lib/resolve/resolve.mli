@@ -104,10 +104,13 @@ val use : Ast.path -> t -> Symbol.t option
 (** [use path t] is what [path] in a function body or an initializer stands for.
     It is [None] when what is wrong has been reported. *)
 
-val definition_starts : t -> Source.Offset.t Symbol.Map.t
-(** [definition_starts t] is the offset of the name that declares each symbol in
-    a function. It goes through all the definitions, so [Semantic.Check_index]
-    makes it once for each check. *)
+val names : t -> Named.name list
+(** [names t] is each name that declares a variable, a parameter, a type or an
+    enumerator in a function, and each path of one name that uses one, with its
+    symbol, in no order. It is for an editor ([Named.of_names]). A compile keeps
+    only a cons and the span and the symbol for each such name, and the
+    [Named.name]s are made when this is called. The paths to what is declared at
+    the top level are not in it. *)
 
 val use_at : Source.Offset.t -> t -> Symbol.t option
 (** [use_at start t] is what the path that starts at the offset [start] stands

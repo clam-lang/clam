@@ -159,13 +159,14 @@ The `|` after `copy` is where an editor has the cursor behind a word that was ju
 
 ## The kind of name decides where its referent is found
 
-`Name.at` answers from what the check found. Where it looks depends on the kind of name. For a member, the phases note what it stands for while they resolve it, and `Name.at` only looks that up. For the others it finds the referent again from the syntax:
+`Name.at` answers from what the check found. Where it looks depends on the kind of name. For a member, and for what a function declares, the phases note what the name stands for while they resolve it, and `Name.at` only looks that up. For the others it finds the referent again from the syntax:
 
 | The name is | Example | Found in |
 |---|---|---|
-| a name that a function declares | `copy` in `auto copy` | `Resolve.definition` |
+| a name that a function declares | `copy` in `auto copy` | what `Resolve` noted (`Named.at`) |
+| a name of one word that uses one | `copy` in `copy.x` | what `Resolve` noted (`Named.at`) |
 | a name that is declared outside of a function | `area` | `Declarations` |
-| a path in a function or an initializer | `shape::sum` | `Resolve.use_at` |
+| another path in a function or an initializer | `shape::sum` | `Resolve.use_at` |
 | a type in a declaration outside of a function | `shape::Point` | `Modules.lookup`, or `Modules.lookup_tag` for a tag of C |
 | a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
 | a module type | `Ord` in `module s : Ord = a;` | `Modules.lookup_module_type` |
@@ -227,6 +228,23 @@ Each phase conses what it notes onto a list. The driver keeps the list of each f
 
 A member of an anonymous struct is one of that struct, as `depth` above, so its name is found in the inner body. A name in a function that the check stopped in before it reached the name stands for nothing.
 
+## What a function declares is noted where `Resolve` declares it
+
+`Resolve` gives a symbol to each parameter, variable, type and enumerator that a function declares, and finds it again at each name of one word that uses it. It notes both, with the symbol, on a list of its own (`Resolve.names`):
+
+```c
+type Point = struct { int x; int y; };
+
+int sum(Point p) {       // `p` declares the parameter
+    auto copy = p;       // `copy` declares the variable, and `p` uses the parameter
+    return copy.x;       // `copy` uses the variable
+}
+```
+
+The driver joins that list to those of the check and of `Interface` for the root, so the table of the root has these names too. Going to the declaration of `copy` in `copy.x` is then two lookups in it: `Named.at` at the offset gives the variable, and `Named.declaration` gives the name that declares it. A symbol that the table of the root declares is a local of the file, for `Occurrences`.
+
+The type of such a name, for a summary, is in the map that the check keeps of them as it goes (`Driver.analysis.locals`). Nothing is found again from the syntax or the typed tree.
+
 ## Two referents are compared only within one check
 
 `Named.same` says whether two referents are one symbol, module, functor, module type or member. Two symbols are compared by their ids, and two members by their body and index. Two modules are compared as `Modules.same_module` does, which compares some of them by the value itself. Two checks of one file make two such values, so `Named.same` is no equality across checks.
@@ -249,7 +267,7 @@ What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` g
 
 ### A member goes to its name in the body
 
-A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds the file of the module that the body is in, and asks its table where the member is declared (`Named.member_declaration`). Its declaration and its definition are the same place.
+A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds the file of the module that the body is in, and asks its table where the member is declared (`Named.declaration`). Its declaration and its definition are the same place.
 
 ```c
 // shape.clmi
@@ -454,8 +472,8 @@ Finding the definition of every name in the file would be wasted on names that c
 
 | file | names spelled alike | time |
 |---|---|---|
-| 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
-| 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
+| 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.02 s |
+| 90,000 lines, the same with 10,000 functions | 50,000 | 0.12 s |
 | 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
 | 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.16 s |
 
@@ -626,7 +644,7 @@ The documents say `UTF8CodeUnitOffsetFromLineStart`: a character is a byte, as a
 
 ### A summary finds the type of a local in a map
 
-A summary of a local looks up its type in a map of all the locals of the file, which `Check_index` makes once. Making it for each summary cost as much as the file had locals, for each local: 2.65 s for one function of 4,000 locals, against 0.05 s now, and 0.19 s for 16,000.
+A summary of a local looks up its type in the map that the check keeps of the locals of the file (`Driver.analysis.locals`). Finding the type again for each summary cost as much as the file had locals, for each local: the index of one function of 4,000 locals took 2.65 s. With the map it takes 0.07 s of the processor, and 0.22 s for 16,000.
 
 ### The encoding is made by ocaml-protoc
 

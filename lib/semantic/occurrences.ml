@@ -7,9 +7,10 @@ type t = {
   defined_by : Moniker.t option;
 }
 
-let is_declared_in_function index : Named.referent -> bool = function
-  | Symbol symbol ->
-      Option.is_some (Check_index.declared_in_function index symbol)
+let is_declared_in_function (analysis : Driver.analysis) :
+    Named.referent -> bool = function
+  | Symbol _ as symbol ->
+      Option.is_some (Named.declaration (Lazy.force analysis.root.named) symbol)
   | Module _ | Functor _ | Module_type _ | Member _ -> false
 
 (* Whether a name of the root at one of [places] stands for [referent]: the
@@ -31,8 +32,7 @@ let monikers workspace analysis ~declared numbers referent =
     let number, numbers = Local_numbers.number numbers referent in
     ({ moniker = Local number; defined_by }, numbers)
   in
-  if is_declared_in_function (Workspace.index workspace analysis) referent then
-    local None
+  if is_declared_in_function analysis referent then local None
   else
     match Identity.of_referent workspace analysis referent with
     | Defined_at places ->

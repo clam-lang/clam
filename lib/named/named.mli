@@ -8,17 +8,24 @@
                                                 declared here
     // main.clm
     module shape = #include "shape";
-    int first(shape::Point p) {
-        return p.x;                           x: Member 0 of the body at 13
-    }                                            of shape.clmi, used here
+    int first(shape::Point p) {              p: Symbol of the parameter,
+                                                declared here
+        auto copy = p;                       copy: Symbol of the variable,
+                                                declared here
+                                             p: the parameter, used here
+        return copy.x;                       copy: the variable, used here
+    }                                        x: Member 0 of the body at 13
+                                                of shape.clmi, used here
     v}
 
-    `Interface` notes where each member of a body that it reads is declared, and
-    `Check` which member each name in a function stands for, as only it knows
-    the type of `p`. Each conses a {!name} onto a list as it meets it. The
-    driver keeps the list of each file, and makes a {!t} of it only when an
-    editor asks for it ({!of_names}). So far only members and the cases of enum
-    unions are noted.
+    `Interface` notes where each member of a body that it reads is declared.
+    `Resolve` notes where each parameter, variable, type and enumerator in a
+    function is declared, and the names of one word that use them. `Check` notes
+    which member each name in a function stands for, as only it knows the type
+    of `copy`. Each conses a {!name} onto a list as it meets it. The driver
+    keeps the list of each file, and makes a {!t} of it only when an editor asks
+    for it ({!of_names}). So far only these are noted: what is declared at the
+    top level, and the paths to it, are not.
 
     {1 Why a sorted array}
 
@@ -26,13 +33,14 @@
     else is done unless an editor asks. Then {!of_names} copies the list into an
     array, sorts it by where each name starts, and {!at} is a binary search: O(n
     log n) once, and O(log n) for each question. The list is not in the order of
-    the text: the uses are consed in the order in which the check meets them, so
-    the last one first, and the declarations as each body is finished. So it is
-    sorted once, and not checked first.
+    the text: each phase conses the names in the order in which it meets them,
+    so the last one first, the lists of the phases are joined, and the members
+    are declared as each body is finished. So it is sorted once, and not checked
+    first.
 
     A map by offset would do the same, with a node for each name, also where
-    nobody asks. Only the declarations are in a map too, by what they declare,
-    as {!member_declaration} asks by that. *)
+    nobody asks. Only the declarations are in maps too, by what they declare, as
+    {!declaration} asks by that. *)
 
 (** {1 Referents} *)
 
@@ -92,16 +100,21 @@ val of_names : name list -> t
     at an expression twice, is kept once.
 
     It raises [Invalid_argument] if two names start at one offset and stand for
-    different things, or if a name declares something that is not a member: the
-    phases note only those so far. *)
+    different things, or if a name declares something that is not a symbol or a
+    member: the phases note only those so far. *)
 
 val at : t -> Source.Offset.t -> name option
 (** [at t offset] is the name whose span has the byte at [offset] in it. It is
     [None] where no name was noted: on a space, on a keyword, and on a name that
     the phases do not note yet. *)
 
-val member_declaration : t -> member -> Source.Span.t option
-(** [member_declaration t member] is the name that declares [member] in the
-    file, as the `x` of [struct { int x; }]. It is [None] if the body of
-    [member] is written in another file, or is made by an instance of a module
-    type or read from a C header, which no name declares. *)
+val declaration : t -> referent -> Source.Span.t option
+(** [declaration t referent] is the name that declares [referent] in the file:
+    the `x` of [struct { int x; }] for a member, and the `copy` of `auto copy =
+    p;` for a variable.
+
+    It is [None] if [referent] is declared in another file, and for what the
+    phases do not note yet: a symbol, a module, a functor or a module type that
+    is declared outside of functions. It is [None] too for a member of a body
+    that an instance of a module type makes, or that is read from a C header,
+    which no name declares. *)

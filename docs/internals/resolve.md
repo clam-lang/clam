@@ -61,6 +61,12 @@ int scale(int n%0) {
 
 The result has two maps, one for definitions and one for uses. Both go from an offset in the file to a symbol. The text `n` would not do as a key, as it stands for two things above. The offset that a name starts at is unique in a file.
 
+## An editor gets the names of what a function declares
+
+Beside the maps, the result has a list for an editor (`Resolve.names`): each name that declares a parameter, a variable, a type or an enumerator, and each name of one word that uses one, with its span and its symbol, as a `Named.name`. In `scale` above these are the two `int n`, `int doubled`, and the `n` and `doubled` that use them. The driver makes a table of the file from it, with what the check notes ([semantic.md](semantic.md), "What a function declares is noted where `Resolve` declares it").
+
+Every compile keeps these names, as it does not know whether an editor will ask. It costs a cons and a block of the span and the symbol for each such name, and nothing else: they are kept beside the result while it is built, and not in it, as the result is copied at each name. The `Named.name`s are made only when an editor asks for them. A path to what is declared at the top level, as `shape::sum` or a function of the file, is not on it: the editor finds that in the map of uses, from the syntax.
+
 ## A scope never changes
 
 A scope is an immutable value. Going through a statement gives the scope after it, and only a declaration makes that a different one. At the end of a block nothing has to be undone: what follows the block goes on with the scope from before it.
@@ -152,7 +158,7 @@ error: cannot use `x` from another case of the `switch`
 | Name | Found by | Why |
 |---|---|---|
 | the types in declarations at the top level, with the names in their lengths | `Interface` | it reads those declarations, and asks `Resolve.in_initializer` for the names in a constant |
-| what is wrong with a name in the initializer of a `constexpr` constant, or in an index that the length of a `T[*]` is counted from | `Interface` | it evaluates them with `Resolve.in_initializer`, also in a `.clmi`, which never comes here. `Resolve.run` still finds those names, for the language server, but does not report them again |
+| what is wrong with a name in the initializer of a `constexpr` constant, or in an index that the length of a `T[*]` is counted from | `Interface` | it evaluates them with `Resolve.in_initializer`, also in a `.clmi`, which never comes here. `Resolve.run` still finds those names, for an editor, but does not report them again |
 | `width` in `size.width`, and methods | `Check` | the type of `size` has to be known |
 | `.circle` in `case .circle(r):` | `Check` | it is a case of the type of the operand. The `r` is declared here, in the body of the clause |
 | `outer` in `break outer;` | `Check` | a label is not an ordinary name |

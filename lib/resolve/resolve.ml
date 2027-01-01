@@ -6,9 +6,13 @@ module Names = String.Map
 
 (* Within one file, where a name starts identifies it. *)
 
+(* A name of what a function declares, for an editor. *)
+type noted = Declares of Span.t * Symbol.t | Uses of Span.t * Symbol.t
+
 type t = {
   definitions : Symbol.t Source.Offset.Map.t;
   uses : Symbol.t Source.Offset.Map.t;
+  noted : noted list;  (** the last that was met first *)
   next_index : int;
 }
 
@@ -16,6 +20,7 @@ let empty =
   {
     definitions = Source.Offset.Map.empty;
     uses = Source.Offset.Map.empty;
+    noted = [];
     next_index = 0;
   }
 
@@ -23,9 +28,31 @@ let next_index t = t.next_index
 
 type state = {
   module_ : Modules.t;
-  resolved : t ref;  (** of the whole file *)
+  resolved : t ref;  (** of the whole file, but for [noted] *)
+  noted : noted list ref;
+      (** kept apart from [resolved], which is copied at each name, so that a
+          name that is noted costs a cons and a [noted], and the others nothing
+      *)
   diagnostics : Diagnostics.t;
 }
+
+(* [start module_ resolved] begins with [resolved], which has the next index
+   that a symbol gets. *)
+let start module_ resolved =
+  {
+    module_;
+    resolved = ref resolved;
+    noted = ref [];
+    diagnostics = Diagnostics.create ();
+  }
+
+let finish st =
+  let resolved =
+    match !(st.noted) with
+    | [] -> !(st.resolved)
+    | noted -> { !(st.resolved) with noted }
+  in
+  (resolved, Diagnostics.to_list st.diagnostics)
 
 type scope = {
   locals : Symbol.t Names.t;
@@ -85,11 +112,17 @@ let define st (span : Span.t) symbol =
   let definitions =
     Source.Offset.Map.add span.start symbol !(st.resolved).definitions
   in
-  st.resolved := { !(st.resolved) with definitions }
+  st.resolved := { !(st.resolved) with definitions };
+  st.noted := Declares (span, symbol) :: !(st.noted)
 
 let record_use st (span : Span.t) symbol =
   let uses = Source.Offset.Map.add span.start symbol !(st.resolved).uses in
   st.resolved := { !(st.resolved) with uses }
+
+(* A use of what a function declares, which an editor looks up by its name. *)
+let record_local_use st span symbol =
+  record_use st span symbol;
+  st.noted := Uses (span, symbol) :: !(st.noted)
 
 (* The scope after a declaration of [name], which gets a new symbol. *)
 let bind_name st scope name span =
@@ -138,7 +171,7 @@ let path st scope p =
   match (name, find scope.other_cases, find scope.locals, span p) with
   | Some name, Some earlier, _, Some span ->
       report st (declared_in_another_case name span ~earlier)
-  | _, _, Some symbol, Some span -> record_use st span symbol
+  | _, _, Some symbol, Some span -> record_local_use st span symbol
   | _ -> in_module st p
 
 (* Types: the names in them, also in their lengths, the widths of their
@@ -462,11 +495,9 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 (* One expression at the top level *)
 
 let in_initializer module_ e =
-  let st =
-    { module_; resolved = ref empty; diagnostics = Diagnostics.create () }
-  in
+  let st = start module_ empty in
   expr st outside_functions e;
-  (!(st.resolved), Diagnostics.to_list st.diagnostics)
+  finish st
 
 (* Declarations *)
 
@@ -537,34 +568,32 @@ let functors st decls =
   |> List.iter (fun functor_ ->
       Modules.bodies_of_functor functor_ st.module_ |> List.iter (body st))
 
-let start module_ =
-  {
-    module_;
-    resolved = ref { empty with next_index = Modules.next_index module_ };
-    diagnostics = Diagnostics.create ();
-  }
-
-let finish st = (!(st.resolved), Diagnostics.to_list st.diagnostics)
+let start_in_file module_ =
+  start module_ { empty with next_index = Modules.next_index module_ }
 
 let run module_ file =
-  let st = start module_ in
+  let st = start_in_file module_ in
   let decls = File.decls file in
   Modules.bodies_of_file decls module_ |> List.iter (body st);
   functors st decls;
   finish st
 
 let in_functors module_ file =
-  let st = start module_ in
+  let st = start_in_file module_ in
   functors st (File.decls file);
   finish st
 
 let definition (token : Token.t) t =
   Source.Offset.Map.find_opt token.span.start t.definitions
 
-let definition_starts t =
-  Source.Offset.Map.fold
-    (fun start defined starts -> Symbol.Map.add defined start starts)
-    t.definitions Symbol.Map.empty
+let names (t : t) =
+  let name : noted -> Named.name = function
+    | Declares (span, symbol) ->
+        { span; referent = Symbol symbol; site = Declares_here }
+    | Uses (span, symbol) ->
+        { span; referent = Symbol symbol; site = Uses_here }
+  in
+  List.map name t.noted
 
 let use_at start t = Source.Offset.Map.find_opt start t.uses
 let use p t = Option.bind (span p) (fun span -> use_at span.start t)

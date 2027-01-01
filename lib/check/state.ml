@@ -189,6 +189,7 @@ let name_member st (name : Token.t) member =
 type found = {
   structs : Ty.structs;
   diagnostics : Source.Diagnostic.t list;
+  locals : Ty.slot Symbols.t;
   names : Named.name list;
 }
 
@@ -196,6 +197,7 @@ let finish st =
   {
     structs = structs st;
     diagnostics = Diagnostics.to_list st.diagnostics;
+    locals = st.locals;
     names =
       List.rev_append (Elaborate.member_declarations st.elaborate) st.names;
   }

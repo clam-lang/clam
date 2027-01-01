@@ -35,15 +35,6 @@ val written_functors : t -> Symbol.Application.functor_ -> Functors.t list
 (** [written_functors t functor_] is each place where [functor_] is written, as
     {!Functors.in_files} finds them. *)
 
-val declared_in_function : t -> Symbol.t -> Source.Offset.t option
-(** [declared_in_function t symbol] is where the root of the check declares
-    [symbol] in a function, as a variable or a parameter. *)
-
-val token_starting_at :
-  t -> Driver.file -> Source.Offset.t -> Cst.Node.token option
-(** [token_starting_at t file offset] is the token of [file] that starts at
-    [offset], which is one of the files of the check. *)
-
 val beside_interface : t -> Instances.beside
 (** [beside_interface t] is what the root of the check, a [.clm], defines the
     modules and the functors of its interface as. *)
@@ -51,9 +42,3 @@ val beside_interface : t -> Instances.beside
 val in_module_type : t -> Driver.file -> Source.Offset.t -> bool
 (** [in_module_type t file offset] is whether [offset] is in the braces of a
     module type in [file], as {!Module_type_bodies.holds} says. *)
-
-val local_type : t -> Symbol.t -> Ty.t option
-(** [local_type t symbol] is the type of [symbol], a parameter or a variable
-    that the root of the check declares in a function, as {!Locals.types} gives
-    it. The types of all of them are found once, the first time that one is
-    asked for. *)

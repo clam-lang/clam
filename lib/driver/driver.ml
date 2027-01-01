@@ -37,7 +37,7 @@ type analysis = {
   diagnostics : Source.Diagnostic.t list;
   uses : Resolve.t;
   types : Interface.t;
-  functions : Typed.fn list;
+  locals : Ty.slot Symbol.Map.t;
   structs : Ty.structs;
   header_places : C_headers.places Symbol.Map.t;
   headers_read : Path.t list;
@@ -627,16 +627,17 @@ let analyse_implementation st path =
   } =
     check_module st path
   in
-  let root = file_of parsed names (lazy (member_declarations @ typed.names)) in
+  let root =
+    file_of parsed names
+      (lazy (member_declarations @ typed.names @ Resolve.names uses))
+  in
   {
     root;
     files = root :: st.trees;
     diagnostics = diagnostics_of st path;
     uses;
     types;
-    functions =
-      typed.functions
-      @ List.concat_map (fun (f : Typed.functor_) -> f.functions) typed.functors;
+    locals = typed.locals;
     structs = typed.structs;
     header_places = C_headers.places st.headers;
     headers_read = C_headers.files st.headers;
@@ -655,7 +656,7 @@ let analyse_interface st path =
         diagnostics = diagnostics_of st path;
         uses = Resolve.empty;
         types;
-        functions = [];
+        locals = Symbol.Map.empty;
         structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;
