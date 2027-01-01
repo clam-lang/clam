@@ -418,7 +418,11 @@ let typed_pointer tags ty e =
 
 let local at : C_ast.expr = Name (local_name at)
 
+(* A `char` is no mistake here, but C compilers warn of one as a subscript, as it
+   can be negative. Its value fits in an `int`. *)
 let index : index -> C_ast.expr = function
+  | Index_local ({ slot = { ty = Integer (Plain_char _); _ }; _ } as at) ->
+      cast (Integer Integer.int) (local at)
   | Index_local at -> local at
   | Index_constant { ty; value } -> Integer_literal (ty, value)
 

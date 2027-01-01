@@ -1,0 +1,19 @@
+module stdio = #include "<stdio.h>";
+
+int main() {
+    int[4] numbers = { 10, 20, 30, 40 };
+    int* first = &numbers[0];
+    char c = 2;
+    stdio::printf(c"%d\n", numbers[c]); // an array: fine
+    stdio::printf(c"%d\n", first[c]); // a pointer
+    first[c] = 31;
+    first['\1']++;
+    int[] slice = numbers[..];
+    stdio::printf(
+        c"%d %d %d\n",
+        slice[c],
+        first[(unsigned char)1],
+        first[(signed char)0]
+    );
+    return 0;
+}
