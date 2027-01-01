@@ -9,6 +9,7 @@ module Hash_input = struct
     Buffer.add_char t ':';
     Buffer.add_string t text
 
+  let add_int t n = add_string t (string_of_int n)
   let add_tag t tag = Buffer.add_char t tag
 
   let add_list t add items =
@@ -40,6 +41,8 @@ type options = {
   project_root : Path.t;
   include_paths : Path.t list;
   defines : string list;
+  constexpr_steps : int;
+  constexpr_depth : int;
 }
 
 type found =
@@ -74,10 +77,13 @@ type t = { inputs : inputs; fingerprint : Fingerprint.t; contents : contents }
 
 let add_path hash path = Hash_input.add_string hash (Path.to_string path)
 
-let add_options hash { project_root; include_paths; defines } =
+let add_options hash
+    { project_root; include_paths; defines; constexpr_steps; constexpr_depth } =
   add_path hash project_root;
   Hash_input.add_list hash add_path include_paths;
-  Hash_input.add_list hash Hash_input.add_string defines
+  Hash_input.add_list hash Hash_input.add_string defines;
+  Hash_input.add_int hash constexpr_steps;
+  Hash_input.add_int hash constexpr_depth
 
 let add_written hash : Modules.file -> unit = function
   | Module (Beside name) ->
@@ -135,6 +141,8 @@ let options_equal a b =
   Path.equal a.project_root b.project_root
   && List.equal Path.equal a.include_paths b.include_paths
   && List.equal String.equal a.defines b.defines
+  && Int.equal a.constexpr_steps b.constexpr_steps
+  && Int.equal a.constexpr_depth b.constexpr_depth
 
 let origin_equal (a : Symbol.Body_id.origin) (b : Symbol.Body_id.origin) =
   match (a, b) with

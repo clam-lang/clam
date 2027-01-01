@@ -52,6 +52,7 @@ What the driver makes of a file depends on nothing else. A file finds a type onl
 |---|---|
 | the text | its hash |
 | `--project-root`, `-I`, `-D` | as they are |
+| `-fconstexpr-steps`, `-fconstexpr-depth` | as they are: a call of a `constexpr` function in a length can stop at one limit and not at another |
 | the module id | as it is |
 | whether the file is the `.clmi` or the `.clm` | as it is |
 | each `#include`, in the order that the driver followed it | what it finds now: the same module, and the same fingerprint of its artifact, or no module, or C headers that give a module with the same hash |
