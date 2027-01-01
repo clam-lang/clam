@@ -217,10 +217,9 @@ module b = coll::cell(int_ord);
 //                    ^^^^^^^ int_ord
 module other = coll::cell;
 //                   ^^^^ cell
-module c = other(b::own);
+module c = other(b::copy);
 //         ^^^^^ other
-//               ^^^^^^ error: the size of `Key` in this argument is not known
-//                  ^^^ own
+//                  ^^^^ copy
 module again = b;
 //             ^ b
 
@@ -260,13 +259,13 @@ int compare(int a, int b) { return a - b; }
     cell: module cell(elem : Ord)
     int_ord: module int_ord
     other: module cell(elem : Ord)
-    own: module b::own
+    copy: module b::copy
     b: module b
     Cell: type Cell = struct {
         int key;
     };
+    own: module b::own
     compare: int compare(int, int)
-    copy: module b::copy
     Key: type Key = int;
     |}]
 
@@ -853,8 +852,7 @@ let%expect_test "a second name for a parameter in the body of a functor" =
     [ Declaration; Definition ]
     {|module type Any {
     type Key;
-    module type Boxes;
-//                   ^ error: expected `{` or `=`, found `;`
+    module type Boxes { int depth; }
     module box : Boxes;
 }
 

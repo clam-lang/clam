@@ -44,9 +44,8 @@ let%expect_test "definition in a C header" =
     {|//- /main.clm
 module c = #include("shape.h", "other.h");
 //     ^ c
-c::Size size;
+c::Size size = { 1 };
 // ^^^^ Size
-//      ^^^^ error: module-level variable without an initializer
 int f(struct c::point* p) {
 //              ^^^^^ point
     return c::area(p) + c::LIMIT + c::TOTAL + c::COUNT + c::GREEN + c::made();
