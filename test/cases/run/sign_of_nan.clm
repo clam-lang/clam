@@ -1,0 +1,35 @@
+// `-x` changes the sign of a NaN, at compile time as at run time.
+module stdio = #include "<stdio.h>";
+module string = #include "<string.h>";
+
+constexpr double negated_if(bool is_negated, double zero) {
+    double nan = zero / zero;
+    return is_negated ? -nan : nan;
+}
+
+constexpr float negated_twice(float zero) { return - -(zero / zero); }
+
+constexpr float once(float zero) { return -(zero / zero); }
+
+double constant = negated_if(false, 0.0);
+double negated_constant = negated_if(true, 0.0);
+float twice_constant = negated_twice(0.0f);
+float once_constant = once(0.0f);
+double zero = 0.0;
+
+bool is_negative(double x) {
+    unsigned long bits = 0;
+    string::memcpy((void*)&bits, (void*)&x, 8);
+    return bits >> 63 == 1;
+}
+
+int main() {
+    // whether the two signs differ: that of `zero / zero` is not specified
+    bool now = is_negative(negated_if(false, zero))
+        != is_negative(negated_if(true, zero));
+    bool before = is_negative(constant) != is_negative(negated_constant);
+    bool of_float = is_negative((double)twice_constant)
+        != is_negative((double)once_constant);
+    stdio::printf(c"%d %d %d\n", (int)now, (int)before, (int)of_float);
+    return 0;
+}

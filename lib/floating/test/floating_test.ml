@@ -182,6 +182,8 @@ let%expect_test "arithmetic rounds once" =
   show Double Div "-1" "1e999";
   show Double Mul "1e-200" "1e-200";
   show Double Mul "1e200" "-1e200";
+  let nan = Floating.(apply Double Div zero zero) in
+  Format.printf "-(0.0 / 0.0) = %a@." Floating.pp_value (Floating.negate nan);
   [%expect
     {|
     1 / 3 = 0x1.5555555555555556p-2
@@ -198,4 +200,5 @@ let%expect_test "arithmetic rounds once" =
     -1 / 1e999 = -0x0p+0
     1e-200 * 1e-200 = 0x0p+0
     1e200 * -1e200 = -infinity
+    -(0.0 / 0.0) = -nan
     |}]

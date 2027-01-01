@@ -10,7 +10,10 @@ type sign = Positive | Negative
    [3 * 2 ^ -2]. *)
 type finite = { significand : Z.t; exponent : int }
 type magnitude = Zero | Finite of finite | Infinite
-type value = Number of { sign : sign; magnitude : magnitude } | Not_a_number
+
+type value =
+  | Number of { sign : sign; magnitude : magnitude }
+  | Not_a_number of sign
 
 (* The bits of a significand, the exponent of the smallest number, and the one
    of the smallest power of two that is too large.
@@ -41,13 +44,19 @@ let one =
       magnitude = Finite { significand = Z.one; exponent = 0 };
     }
 
+(* What `0.0 / 0.0` is. IEC 60559 leaves its sign open. *)
+let not_a_number = Not_a_number Positive
+
 let is_finite = function
   | Number { magnitude = Zero | Finite _; _ } -> true
-  | Number { magnitude = Infinite; _ } | Not_a_number -> false
+  | Number { magnitude = Infinite; _ } | Not_a_number _ -> false
+
+let is_negative = function
+  | Number { sign; _ } | Not_a_number sign -> sign = Negative
 
 let negate = function
   | Number { sign; magnitude } -> Number { sign = opposite sign; magnitude }
-  | Not_a_number -> Not_a_number
+  | Not_a_number sign -> Not_a_number (opposite sign)
 
 let normal significand exponent =
   if Z.equal significand Z.zero then Zero
@@ -107,7 +116,8 @@ let nearest_scaled ty significand exponent =
 let round ty = function
   | Number { sign; magnitude = Finite { significand; exponent } } ->
       Number { sign; magnitude = nearest_scaled ty significand exponent }
-  | (Number { magnitude = Zero | Infinite; _ } | Not_a_number) as value -> value
+  | (Number { magnitude = Zero | Infinite; _ } | Not_a_number _) as value ->
+      value
 
 let exact_integer value =
   Number
@@ -118,7 +128,7 @@ let has ty value = of_integer ty value = exact_integer value
 
 let of_float value =
   match Float.classify_float value with
-  | FP_nan -> Not_a_number
+  | FP_nan -> Not_a_number (sign_of (Float.sign_bit value))
   | FP_infinite -> Number { sign = sign_of (value < 0.); magnitude = Infinite }
   | FP_zero | FP_normal | FP_subnormal ->
       let fraction, exponent = Float.frexp (Float.abs value) in
@@ -232,12 +242,12 @@ let truncate integer = function
         in
         let whole = signed sign whole in
         if Integer.fits integer whole then Some whole else None
-  | Number { magnitude = Infinite; _ } | Not_a_number -> None
+  | Number { magnitude = Infinite; _ } | Not_a_number _ -> None
 
 let is_whole = function
   | Number { magnitude = Zero; _ } -> true
   | Number { magnitude = Finite { exponent; _ }; _ } -> exponent >= 0
-  | Number { magnitude = Infinite; _ } | Not_a_number -> false
+  | Number { magnitude = Infinite; _ } | Not_a_number _ -> false
 
 let to_integer integer value =
   if is_whole value then truncate integer value else None
@@ -285,11 +295,11 @@ let aligned (a_sign, (a : finite)) (b_sign, (b : finite)) =
 
 let add ty a b =
   match (a, b) with
-  | Not_a_number, _ | _, Not_a_number -> Not_a_number
+  | (Not_a_number _ as nan), _ | _, (Not_a_number _ as nan) -> nan
   | ( Number { sign = a; magnitude = Infinite },
       Number { sign = b; magnitude = Infinite } )
     when a <> b ->
-      Not_a_number
+      not_a_number
   | (Number { magnitude = Infinite; _ } as infinite), _
   | _, (Number { magnitude = Infinite; _ } as infinite) ->
       infinite
@@ -311,11 +321,11 @@ let add ty a b =
 
 let multiply ty a b =
   match (a, b) with
-  | Not_a_number, _ | _, Not_a_number -> Not_a_number
+  | (Not_a_number _ as nan), _ | _, (Not_a_number _ as nan) -> nan
   | Number a, Number b -> (
       let result magnitude = Number { sign = times a.sign b.sign; magnitude } in
       match (a.magnitude, b.magnitude) with
-      | Infinite, Zero | Zero, Infinite -> Not_a_number
+      | Infinite, Zero | Zero, Infinite -> not_a_number
       | Infinite, _ | _, Infinite -> result Infinite
       | Zero, _ | _, Zero -> result Zero
       | Finite a, Finite b ->
@@ -324,11 +334,11 @@ let multiply ty a b =
 
 let divide ty a b =
   match (a, b) with
-  | Not_a_number, _ | _, Not_a_number -> Not_a_number
+  | (Not_a_number _ as nan), _ | _, (Not_a_number _ as nan) -> nan
   | Number a, Number b -> (
       let result magnitude = Number { sign = times a.sign b.sign; magnitude } in
       match (a.magnitude, b.magnitude) with
-      | Infinite, Infinite | Zero, Zero -> Not_a_number
+      | Infinite, Infinite | Zero, Zero -> not_a_number
       | Infinite, _ | _, Zero -> result Infinite
       | Zero, _ | _, Infinite -> result Zero
       | Finite a, Finite b ->
@@ -338,9 +348,13 @@ let divide ty a b =
                (shifted a.significand exponent)
                (shifted b.significand (-exponent))))
 
+(* `a - b` is not `a + -b` for a NaN: only `-` with one operand changes its sign. *)
+let subtract ty a b =
+  match b with Not_a_number _ -> add ty a b | Number _ -> add ty a (negate b)
+
 let apply ty = function
   | Add -> add ty
-  | Sub -> fun a b -> add ty a (negate b)
+  | Sub -> subtract ty
   | Mul -> multiply ty
   | Div -> divide ty
 
@@ -348,7 +362,7 @@ let apply ty = function
 let order a b =
   let rank sign = match sign with Positive -> 1 | Negative -> -1 in
   match (a, b) with
-  | Not_a_number, _ | _, Not_a_number -> None
+  | Not_a_number _, _ | _, Not_a_number _ -> None
   | Number { magnitude = Zero; _ }, Number { magnitude = Zero; _ } -> Some 0
   | ( Number { sign = a_sign; magnitude = Finite a },
       Number { sign = b_sign; magnitude = Finite b } ) ->
@@ -398,7 +412,8 @@ let pp_finite ppf { significand; exponent } =
   Format.fprintf ppf "0x1%ap%+d" pp_fraction () (exponent + after)
 
 let pp_value ppf = function
-  | Not_a_number -> Format.pp_print_string ppf "nan"
+  | Not_a_number Positive -> Format.pp_print_string ppf "nan"
+  | Not_a_number Negative -> Format.pp_print_string ppf "-nan"
   | Number { sign; magnitude } -> (
       if sign = Negative then Format.pp_print_char ppf '-';
       match magnitude with
