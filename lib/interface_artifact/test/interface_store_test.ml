@@ -1479,3 +1479,177 @@ constexpr int more() {
     hidden.clmi parsed
     hidden.clm parsed
     |}]
+
+let%expect_test "a constexpr function of another file gives a length" =
+  let checks = start () in
+  (* `main` reaches `low` only through `table`. *)
+  let low ?(helper = "n + OFFSET") ?(offset = 0) ?(plain = 1) () =
+    ( "low.clm",
+      Format.asprintf
+        {|constexpr int OFFSET = %d;
+constexpr int helper(int n) { return %s; }
+constexpr int cells(int n) { return helper(n); }
+int plain() { return %d; }
+|}
+        offset helper plain )
+  in
+  let table ?(body = "low::cells(n)") () =
+    ( "table.clm",
+      Format.asprintf
+        {|module low = #include "low";
+constexpr int cells(int n) { return %s; }
+|}
+        body )
+  in
+  let main =
+    ( "main.clm",
+      {|module table = #include "table";
+int[table::cells(2)] numbers = { 1, 2 };
+|}
+    )
+  in
+  let check_with ?(low = low ()) ?(table = table ()) () =
+    check checks [ low; table; main ]
+  in
+  check_with ();
+  check_with ();
+  print_endline "-- the body of the function that main calls";
+  check_with ~table:(table ~body:"low::cells(n) - 1" ()) ();
+  check_with ();
+  print_endline "-- a private function of a file that main does not include";
+  check_with ~low:(low ~helper:"n - 1" ()) ();
+  check_with ();
+  print_endline "-- a constant there";
+  check_with ~low:(low ~offset:(-1) ()) ();
+  check_with ();
+  print_endline "-- a function that no constant calls";
+  check_with ~low:(low ~plain:2 ()) ();
+  check_with ();
+  print_endline "-- a body that stops";
+  check_with ~low:(low ~helper:"n / OFFSET" ()) ();
+  check_with ();
+  print_endline "-- a body with an error";
+  check_with ~low:(low ~helper:"missing" ()) ();
+  check_with ~low:(low ~helper:"missing" ()) ();
+  check_with ~table:(table ~body:"nullptr" ()) ();
+  check_with ~table:(table ~body:"1 +" ()) ();
+  check_with ();
+  [%expect
+    {|
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm kept
+    table.clm kept
+    main.clm parsed
+    -- the body of the function that main calls
+    error 69..70: too many values for `int[1]`
+    low.clm kept
+    table.clm parsed
+    main.clm parsed
+    low.clm kept
+    table.clm parsed
+    main.clm parsed
+    -- a private function of a file that main does not include
+    error 69..70: too many values for `int[1]`
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    -- a constant there
+    error 69..70: too many values for `int[1]`
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    -- a function that no constant calls
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    -- a body that stops
+    error 37..52: evaluation of the length of an array failed
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    -- a body with an error
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm kept
+    table.clm kept
+    main.clm parsed
+    low.clm parsed
+    table.clm parsed
+    main.clm parsed
+    low.clm kept
+    table.clm parsed
+    main.clm parsed
+    low.clm kept
+    table.clm parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "files with other contents call the functions of one file" =
+  let checks = start () in
+  let low = ("low.clm", {|constexpr int divide(int n) { return 8 / n; }
+|}) in
+  let caller name n =
+    ( name,
+      Format.asprintf
+        {|module low = #include "low";
+int[low::divide(%d)] numbers = { 1, 2 };
+|}
+        n )
+  in
+  let main =
+    ( "main.clm",
+      {|module left = #include "left";
+module right = #include "right";
+int first() { return left::numbers[0] + right::numbers[0]; }
+|}
+    )
+  in
+  let check_with ?(root = "main.clm") ~left ~right () =
+    check ~root checks
+      [ low; caller "left.clm" left; caller "right.clm" right; main ]
+  in
+  check_with ~left:4 ~right:4 ();
+  check_with ~left:4 ~right:0 ();
+  check_with ~root:"right.clm" ~left:4 ~right:0 ();
+  check_with ~root:"left.clm" ~left:4 ~right:0 ();
+  check_with ~left:8 ~right:4 ();
+  check_with ~left:4 ~right:4 ();
+  [%expect
+    {|
+    low.clm parsed
+    left.clm parsed
+    right.clm parsed
+    main.clm parsed
+    low.clm kept
+    left.clm kept
+    right.clm parsed
+    main.clm parsed
+    error 33..47: evaluation of the length of an array failed
+    low.clm kept
+    right.clm parsed
+    low.clm kept
+    left.clm parsed
+    low.clm kept
+    left.clm parsed
+    right.clm parsed
+    main.clm parsed
+    low.clm kept
+    left.clm parsed
+    right.clm kept
+    main.clm parsed
+    |}]
