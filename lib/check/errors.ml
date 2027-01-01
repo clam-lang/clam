@@ -734,7 +734,7 @@ let evaluation_stopped ~failed ~at ~call (problem : Core_eval.problem) =
   | Reinterpreted -> stopped "this sees a value as one of another type"
   | Called_as_another_type ->
       stopped "this calls a function as one of another type"
-  | Inactive_member -> stopped "this reads a member that is not the one set"
+  | Inactive_member -> stopped "this uses a member that is not the one set"
   | Volatile -> stopped "this reads or writes a `volatile` place"
   | Writes_text -> stopped "this writes to a string literal"
   | Writes_const -> stopped "this writes to a `const` object"
@@ -748,9 +748,9 @@ let not_constexpr_call span name =
     (Format.asprintf
        "cannot call non-`constexpr` function `%s` in a constant expression" name)
 
-let constexpr_call_not_implemented span =
+let call_in_type_not_implemented span =
   Diagnostic.not_implemented span
-    "calling a `constexpr` function in a type or a `constexpr` constant is"
+    "calling a function in a type or a `constexpr` constant is"
 
 let call_failed what call (failure : Constant.call_failure) =
   let failed = Format.asprintf "evaluation of %s failed" what in

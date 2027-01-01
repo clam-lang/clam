@@ -1087,16 +1087,24 @@ val not_constexpr_call : Source.Span.t -> string -> Diagnostic.t
     error: cannot call non-`constexpr` function `one` in a constant expression
     v} *)
 
-val constexpr_call_not_implemented : Source.Span.t -> Diagnostic.t
-(** [constexpr_call_not_implemented span] is for a call of a `constexpr`
-    function in a type or in the initializer of a `constexpr` constant, which
-    needs the body while the interface is read:
+val call_in_type_not_implemented : Source.Span.t -> Diagnostic.t
+(** [call_in_type_not_implemented span] is for a call of a `constexpr` function
+    in a type or in the initializer of a `constexpr` constant, which needs the
+    body while the interface is read. It is also for a call of a function whose
+    declaration is read later, as one of a module, which is not known to be
+    `constexpr` or not then:
 
     {v
+    module inner {
+        int two() { return 2; }
+    }
+
     constexpr int twice(int n) { return n * 2; }
     int[twice(2)] cells = {};
+    int[inner::two()] more = {};
 
-    error: calling a `constexpr` function in a type or a `constexpr` constant is not implemented yet
+    error: calling a function in a type or a `constexpr` constant is not implemented yet
+      at `twice`, and again at `inner::two`
     v} *)
 
 val non_constexpr_in_constexpr : Source.Span.t -> string -> Diagnostic.t

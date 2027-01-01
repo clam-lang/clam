@@ -93,7 +93,7 @@ int later() {
 | `Freed` | `return *local();`, where `local` returns the address of its own variable |
 | `Reinterpreted` | `(long*)(&i)` of an `int i`, or a pointer as an integer |
 | `Called_as_another_type` | `((long(int)*)f)(1)` of an `int f(int n)`: a call through a pointer to a function of another type, which C leaves undefined |
-| `Inactive_member` | `n.i` of a union that holds `n.f` |
+| `Inactive_member` | `n.i` of a union that holds `n.f`, or a write to `n.p.x`, a part of a member that it does not hold |
 | `Volatile` | any read or write of what is `volatile` |
 | `Writes_text` | a write to a string literal, through a cast |
 | `Writes_const` | `*(int*)(&i) = 8` of a `const int i`: a write through a pointer to what is declared `const`, after a cast |

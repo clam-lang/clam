@@ -1,4 +1,6 @@
 type Number = union { int i; float f; };
+type Pair = struct { int x; int y; };
+type Mixed = union { float f; Pair p; };
 
 constexpr int next(int n) {
     return n + 1; // overflows for `INT_MAX`
@@ -40,6 +42,12 @@ constexpr int as_int() {
     return n.i; // `f` is the member that was set
 }
 
+constexpr int writes_inactive() {
+    Mixed m = { .f = 1.0 };
+    m.p.x = 1; // `f` is the member that was set, and `x` is a part of `p`
+    return 0;
+}
+
 constexpr int forever() {
     while (true) {}
     return 0;
@@ -52,5 +60,6 @@ int freed = reads_dangling();
 int* points_into = local();
 int*? nowhere = empty();
 int inactive = as_int();
+int written = writes_inactive();
 int too_long = forever();
 int fine = next(1);

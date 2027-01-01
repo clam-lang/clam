@@ -1,8 +1,16 @@
+module inner {
+    constexpr int two() { return 2; }
+    int plain() { return 2; }
+}
+
 constexpr int twice(int n) { return 2 * n; }
 
 int[twice(2)] in_type = {}; // not implemented: in a type
 constexpr int CONSTANT = twice(3); // not implemented: in a `constexpr` constant
 int[twice] not_called = {}; // error: the function is no constant
+int[inner::two()] qualified = {}; // not implemented: the same as `twice(2)`
+int[inner::plain()] not_read = {}; // not implemented: `plain` is read later
+constexpr int QUALIFIED = inner::two(); // not implemented: in a `constexpr` constant
 
 int main() {
     int[twice(2)] cells = {}; // not implemented: in a type in a function

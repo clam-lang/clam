@@ -80,10 +80,10 @@ error: module-level variable without an initializer
     ┌─ array_types.clm:13:14
  13 │  int[good[0]] element;
     │               ^^^^^^^ missing an initializer
-error: attempt to use a non-constant value in the length of an array
+error: calling a function in a type or a `constexpr` constant is not implemented yet
     ┌─ array_types.clm:14:5
  14 │  int[f()] called;
-    │      ^ non-constant value
+    │      ^ 
 error: module-level variable without an initializer
     ┌─ array_types.clm:14:10
  14 │  int[f()] called;

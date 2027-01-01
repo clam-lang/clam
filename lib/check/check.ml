@@ -249,12 +249,12 @@ let rec checked_alone :
   let rejected (path, (named : Interface.name_in_constant)) =
     match (named, span path) with
     | Type_name, Some span -> Some (type_in_constant span)
-    | Function_name Not_constexpr, Some span when is_called span ->
+    | Function_name (Some Not_constexpr), Some span when is_called span ->
         Resolve.use path resolved
         |> Option.map (fun symbol ->
             Errors.not_constexpr_call span (Symbol.name symbol))
-    | Function_name Constexpr, Some span when is_called span ->
-        Some (Errors.constexpr_call_not_implemented span)
+    | Function_name (Some Constexpr | None), Some span when is_called span ->
+        Some (Errors.call_in_type_not_implemented span)
     | (Not_constant | Function_name _), Some span -> not_constant span
     | (Type_name | Not_constant | Function_name _), None
     | (Has_value _ | Reported), _ ->

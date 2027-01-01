@@ -74,9 +74,12 @@ module Types = struct
     | Not_constant
         (** a variable, as `n` in `int[n]`, or a macro of a C header that is not
             a constant *)
-    | Function_name of constexpr
+    | Function_name of constexpr option
         (** `twice` in `twice(2)`, which a constant can call if it is
-            `constexpr` *)
+            `constexpr`. It is [None] if the declaration of the function is read
+            later, as that of `inner::two` is for `int[inner::two()]` after
+            [module inner { constexpr int two() { return 2; } }]: the functions
+            of a module are read after the types around it. *)
     | Type_name  (** `Colour` in `(Colour)1` *)
     | Reported  (** what is wrong with it has been reported *)
 
