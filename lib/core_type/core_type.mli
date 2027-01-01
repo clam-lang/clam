@@ -216,7 +216,9 @@ val slots_of : Core.body -> Core.slot list
 val is_assignable : Core.adt Symbol.Body_id.Map.t -> Core.slot -> bool
 (** [is_assignable adts slot] is whether nothing in [slot] is `const`, neither
     the place itself nor a member of a struct in it, at any depth. A pointer to
-    something `const` does not count.
+    something `const` does not count. [is_assignable adts] goes through each
+    struct once, however many slots it is asked about: apply it to [adts] once
+    and keep the function.
 
     {v
     type Named = struct { const int id; int uses; };
