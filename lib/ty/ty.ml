@@ -571,45 +571,6 @@ and needed_behind ty =
   | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _ | Error ->
       bodies_needed_first ty
 
-(* Whether a [ty] has no byte that is not in one of the structs in it. *)
-let rec is_only_structs = function
-  | Struct _ | Union _ | Void -> true
-  | Array { element; _ } -> is_only_structs element
-  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Slice _ | Nullptr
-  | Function _ | Enum _ | Enum_union _ | Abstract _ | Error ->
-      false
-
-(* Each struct is looked at once, however many of it there are. *)
-let has_size_zero structs ty =
-  let member_has_none { slot; bits; _ } =
-    match bits with
-    | Some { width; _ } -> width = 0
-    | None -> is_only_structs slot.ty
-  in
-  let body_has_none id =
-    match Body_id.Map.find_opt id structs with
-    | Some body -> members_of body |> Iarray.for_all member_has_none
-    | None -> false
-  in
-  is_only_structs ty
-  && held_by_value structs ty |> Body_id.Set.for_all body_has_none
-
-(* [holds] is asked of the value, and of each member of what it has in it. For a
-   [Line] with `type Point = struct { int x; int y; };` and
-   `type Line = struct { Point[2] ends; };` that is the [Line], the [Point[2]],
-   and the two [int]. A [Point] is asked about once, however many there are. *)
-let for_all_parts structs (slot : slot) ~holds =
-  holds slot
-  && held_by_value structs slot.ty
-     |> Body_id.Set.for_all (fun id ->
-         members structs id |> List.for_all (fun (_, { slot; _ }) -> holds slot))
-
-let is_assignable structs slot =
-  let holds ({ access; _ } : slot) =
-    match access.constness with Const -> false | Mutable -> true
-  in
-  for_all_parts structs slot ~holds
-
 type bracket = Fixed of int | Unknown_length
 
 (* The brackets after an element, the outermost first, as they are written:
@@ -769,32 +730,13 @@ let pp_with pp_named =
   in
   { pp; pp_slot; pp_signature }
 
-(* A struct or a union has a zero here, as [for_all_parts] asks about its
-   members one by one. *)
-let has_zero structs enums ty =
-  let rec holds ({ ty; _ } : slot) =
-    match ty with
-    | Integer _ | Floating _ | Bool | Optional _ | Struct _ | Union _ | Error ->
-        true
-    | Array { element; _ } -> holds (mutable_ element)
-    | Enum { id; _ } ->
-        Body_id.Map.find_opt id enums
-        |> Option.exists
-             (List.exists (fun { value; _ } -> Z.equal value Z.zero))
-    | Void | Pointer _ | Nullptr | Function _ | Enum_union _ | Abstract _
-    | Slice _ ->
-        false
-  in
-  for_all_parts structs (mutable_ ty) ~holds
-
-let rec member_without_zero structs enums id =
+let rec member_without_zero structs ~has_zero id =
   members structs id
-  |> List.find_opt (fun (_, { slot; _ }) ->
-      not (has_zero structs enums slot.ty))
+  |> List.find_opt (fun (_, { slot; _ }) -> not (has_zero slot.ty))
   |> Option.map (fun (_, member) ->
       match member with
       | { name = None; slot = { ty = Struct inner | Union inner; _ }; _ } ->
-          member_without_zero structs enums inner
+          member_without_zero structs ~has_zero inner
           |> Option.value ~default:member
       | { name = Some _ | None; _ } -> member)
 

@@ -1076,7 +1076,7 @@ A statement has as its span the innermost expression or statement of the program
 
 ## A function can be lowered alone
 
-`Check` runs a `constexpr` function where a constant is needed, which can be while the types of the module are still being read, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function, and gives it with the members of the structs that it names, and of those that these have in them. It asks only what a name of the module is declared as, as `Lower.run` does for each function:
+`Check` runs a `constexpr` function where a constant is needed, which can be while the types of the module are still being read, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function. It asks only what a name of the module is declared as, as `Lower.run` does for each function:
 
 ```c
 type Point = struct { int x; int y; };
@@ -1095,7 +1095,11 @@ int width(Line line) {
 }
 ```
 
-`Unused` is left out. Only the members of `Point` and `Line` come with the function, and not their whole declarations: each has a number among the structs of its name in the module (see [Struct_numbers](../../lib/lower/struct_numbers.mli)), which needs every struct to be counted. To count them for each function would take as long as there are structs, for each one, and the evaluator does not need the numbers. The structs that a function names are converted one by one, as `Used_adts.bodies_in_core` reaches them, and `Unused` is not converted at all.
+The declarations of `Point` and `Line` do not come with the function. They are shown to make the text complete. The evaluator asks for the members of a struct when it goes into a value of one, which `Lower.body_alone` converts. So `Unused` is never converted, and each other struct once for the file (`Core_eval.bodies`).
+
+Before, each function had a map of the structs that it names and of all that these lead to, also through pointers. That is quadratic for structs that point to each other: of 4000, each with a pointer to the one before, the last function had all 4000. These took 5.7 s, and now take 0.36 s.
+
+What is converted is only the members, and not the whole declaration. That has a number among the structs of its name in the module (see [Struct_numbers](../../lib/lower/struct_numbers.mli)), which needs every struct to be counted, and the evaluator does not need it.
 
 A function makes no variable of its module: the array of a slice literal in it is a local. So nothing else comes with it, except the list of its locals that the program declares `const` (`declared_const`). They are not `const` in Core, as they get their first value by an assignment, but the evaluator must stop at a write through a pointer to one (see [core_eval.md](core_eval.md)).
 

@@ -137,9 +137,17 @@ val structs : t -> Ty.structs
     the interface and those met in functions so far. It is for looking one up
     during the check. What the check found in all is in {!finish}. *)
 
-val enums : t -> Ty.enums
-(** [enums st] has the enumerators of each enum: those of the interface and
-    those met in functions so far. *)
+val is_assignable : t -> Ty.slot -> bool
+(** [is_assignable st slot] is whether nothing in [slot] is `const`, as
+    [Value_facts.is_assignable] has it. *)
+
+val has_zero : t -> Ty.t -> bool
+(** [has_zero st ty] is whether `{}` can stand for a [ty], as
+    [Value_facts.has_zero] has it. *)
+
+val has_size_zero : t -> Ty.t -> bool
+(** [has_size_zero st ty] is whether a value of [ty] takes no room, as
+    [Value_facts.has_size_zero] has it. *)
 
 val layout_of : t -> Ty.t -> Layout.t
 (** [layout_of st ty] is the size and the alignment of a [ty] whose members are

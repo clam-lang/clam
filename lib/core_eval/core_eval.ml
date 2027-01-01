@@ -30,11 +30,32 @@ and step =
   | Payload of int
   | Element of { index : int; length : int }
 
-type function_ = {
-  fn : Core.fn;
-  adts : Core.body Body_id.Map.t;
-  declared_const : Core.local list;
+type function_ = { fn : Core.fn; declared_const : Core.local list }
+
+type bodies = {
+  body_of : Body_id.t -> Core.body;
+  mutable converted : Core.body Body_id.Map.t;
+  mutable empty : bool Body_id.Map.t;
+      (** whether each struct, union and enum union takes no room *)
+  mutable first_sized : int option Body_id.Map.t;
+      (** the first member of each struct that takes room *)
 }
+
+let bodies body_of =
+  {
+    body_of;
+    converted = Body_id.Map.empty;
+    empty = Body_id.Map.empty;
+    first_sized = Body_id.Map.empty;
+  }
+
+let body_of bodies id =
+  match Body_id.Map.find_opt id bodies.converted with
+  | Some body -> body
+  | None ->
+      let body = bodies.body_of id in
+      bodies.converted <- Body_id.Map.add id body bodies.converted;
+      body
 
 type problem =
   | Undefined of Arithmetic.undefined
@@ -77,7 +98,6 @@ type cell = {
   declared : Core.slot;
       (** of the local, `const` if the program declares it so, as in `const int
           i = 7;` *)
-  adts : Core.body Body_id.Map.t;  (** of the function that declares it *)
 }
 (** What a block holds, and what it was declared as. *)
 
@@ -88,17 +108,13 @@ type 'stop run = {
   mutable depth_left : int;  (** how many more calls can be nested *)
   find : Core.global -> (function_, 'stop) result;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
-  mutable empty : bool Body_id.Map.t;
-      (** whether each struct, union and enum union takes no room *)
-  mutable first_sized : int option Body_id.Map.t;
-      (** the first member of each struct that takes room *)
+  bodies : bodies;
 }
 
 module Indexes = Set.Make (Int)
 
 type frame = {
   locals : (int, block) Hashtbl.t;  (** by the index of the local *)
-  adts : Core.body Body_id.Map.t;
   declared_const : Indexes.t;  (** the indexes of the locals *)
 }
 
@@ -126,7 +142,7 @@ let new_block run frame (local : Core.local) value =
       { local.slot with access = { local.slot.access with constness = Const } }
     else local.slot
   in
-  Hashtbl.replace run.memory block { value; declared; adts = frame.adts };
+  Hashtbl.replace run.memory block { value; declared };
   Hashtbl.replace frame.locals local.index block;
   block
 
@@ -279,16 +295,11 @@ let read (ty : Core.ty) value =
 
 (* {1 Places} *)
 
-let adt frame id =
-  match Body_id.Map.find_opt id frame.adts with
-  | Some body -> body
-  | None -> failwith "a struct that the function does not name"
-
 (* The step to a member of what has the type [outer]. *)
-let member_step frame (outer : Core.ty) index =
+let member_step bodies (outer : Core.ty) index =
   match outer with
   | Adt id -> (
-      match adt frame id with
+      match body_of bodies id with
       | Struct _ -> Field index
       | Union _ -> Alternative index
       | Enum_union _ -> Payload index)
@@ -380,7 +391,7 @@ and project run frame location (projection : Core.projection) ~use =
           let { target; path; _ } = pointer_of (location_value run location) in
           Part { target; path; slot = next }
       | Member { member; _ } ->
-          at (path @ [ member_step frame slot.ty member.index ])
+          at (path @ [ member_step run.bodies slot.ty member.index ])
       | Tag ty -> Tag_of { target; path; ty }
       | Element index ->
           let length =
@@ -425,12 +436,11 @@ let member_slot (decls : Core.member_decl iarray) i : Core.slot =
 (* The slot of the part at [step] of what is in [outer]. A member of a struct
    or a union has the access of its declaration, and an element that of its
    array. *)
-let step_slot adts (outer : Core.slot) step : Core.slot =
+let step_slot bodies (outer : Core.slot) step : Core.slot =
   let member id i : Core.slot =
-    match Body_id.Map.find_opt id adts with
-    | Some (Core.Struct decls | Union decls) -> member_slot decls i
-    | Some (Enum_union { payloads; _ }) -> Iarray.get payloads i
-    | None -> failwith "a struct that the function does not name"
+    match body_of bodies id with
+    | Struct decls | Union decls -> member_slot decls i
+    | Enum_union { payloads; _ } -> Iarray.get payloads i
   in
   match (outer.ty, step) with
   | Adt id, (Field i | Alternative i | Payload i) -> member id i
@@ -443,12 +453,12 @@ let step_slot adts (outer : Core.slot) step : Core.slot =
       failwith "a path into a value of another type"
 
 (* Whether the part at [path] of [cell] is `const`, or is in what is. *)
-let is_const (cell : cell) path =
+let is_const bodies (cell : cell) path =
   let rec go (slot : Core.slot) path =
     match (slot.access.constness, path) with
     | Const, _ -> true
     | Mutable, [] -> false
-    | Mutable, step :: path -> go (step_slot cell.adts slot step) path
+    | Mutable, step :: path -> go (step_slot bodies slot step) path
   in
   go cell.declared path
 
@@ -468,7 +478,7 @@ let write run frame (place : Core.place) value =
   match locate run frame ~use:Access place with
   | Part { target = Local block; path; _ } ->
       let cell = live_cell run block in
-      if through_pointer && is_const cell path then stop Writes_const;
+      if through_pointer && is_const run.bodies cell path then stop Writes_const;
       cell.value <- with_value cell.value path value
   | Part { target = Text _; _ } -> stop Writes_text
   | Part { target = Nowhere; _ } -> undefined Out_of_bounds
@@ -491,54 +501,49 @@ type order = Ordered of int | Unequal
 (* Where a part of an object starts: where the object does, or after that. *)
 type offset = At_start | After_start
 
-let body_of adts id =
-  match Body_id.Map.find_opt id adts with
-  | Some body -> body
-  | None -> failwith "a struct that the function does not name"
-
 (* Whether a value of [ty] takes no room, as `Void` and `int[0]` do. Then its
    address can be that of what follows it. *)
-let rec is_empty run adts (ty : Core.ty) =
+let rec is_empty bodies (ty : Core.ty) =
   match ty with
   | Void -> true
-  | Array { element; length } -> length = 0 || is_empty run adts element
+  | Array { element; length } -> length = 0 || is_empty bodies element
   | Adt id -> (
-      match Body_id.Map.find_opt id run.empty with
+      match Body_id.Map.find_opt id bodies.empty with
       | Some empty -> empty
       | None ->
           let empty =
-            match body_of adts id with
+            match body_of bodies id with
             | Core.Struct decls | Union decls ->
-                Iarray.for_all (is_empty_member run adts) decls
+                Iarray.for_all (is_empty_member bodies) decls
             | Enum_union _ -> false
           in
-          run.empty <- Body_id.Map.add id empty run.empty;
+          bodies.empty <- Body_id.Map.add id empty bodies.empty;
           empty)
   | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Slice _ ->
       false
   | Abstract _ -> failwith "a value of an abstract type"
 
-and is_empty_member run adts : Core.member_decl -> bool = function
-  | Whole slot -> is_empty run adts slot.ty
+and is_empty_member bodies : Core.member_decl -> bool = function
+  | Whole slot -> is_empty bodies slot.ty
   | Bits { width; _ } | Padding { width; _ } -> width = 0
 
 (* Where the member [index] of the struct [id] starts: after the start if a
    member before it takes room. *)
-let member_offset run adts id index =
+let member_offset bodies id index =
   let first_sized =
-    match Body_id.Map.find_opt id run.first_sized with
+    match Body_id.Map.find_opt id bodies.first_sized with
     | Some first -> first
     | None ->
         let first =
-          match body_of adts id with
+          match body_of bodies id with
           | Core.Struct decls ->
               Iarray.find_index
-                (fun decl -> not (is_empty_member run adts decl))
+                (fun decl -> not (is_empty_member bodies decl))
                 decls
           | Union _ | Enum_union _ ->
               failwith "a member of what is not a struct"
         in
-        run.first_sized <- Body_id.Map.add id first run.first_sized;
+        bodies.first_sized <- Body_id.Map.add id first bodies.first_sized;
         first
   in
   match first_sized with
@@ -548,15 +553,15 @@ let member_offset run adts id index =
 (* Where the part at [step] of what is in [outer] starts. A member of a union
    starts where the union does, and a payload after the tag of its enum
    union. *)
-let step_offset run adts (outer : Core.slot) step =
+let step_offset bodies (outer : Core.slot) step =
   match (outer.ty, step) with
-  | Adt id, Field index -> member_offset run adts id index
+  | Adt id, Field index -> member_offset bodies id index
   | Slice _, Field 0 -> At_start
   | Slice _, Field _ -> After_start
   | Adt _, Alternative _ -> At_start
   | Adt _, Payload _ -> After_start
   | Array { element; _ }, Element { index; _ } ->
-      if index = 0 || is_empty run adts element then At_start else After_start
+      if index = 0 || is_empty bodies element then At_start else After_start
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
       | Abstract _ | Array _ | Slice _ | Adt _ ),
       (Field _ | Alternative _ | Payload _ | Element _) ) ->
@@ -564,15 +569,15 @@ let step_offset run adts (outer : Core.slot) step =
 
 (* Where the end of [path] starts in what has the slot [slot], and the slot
    there. It is after the start if one step is: no step goes back. *)
-let path_offset run adts slot path =
+let path_offset bodies slot path =
   List.fold_left
     (fun (offset, slot) step ->
       let offset =
-        match (offset, step_offset run adts slot step) with
+        match (offset, step_offset bodies slot step) with
         | At_start, At_start -> At_start
         | After_start, _ | _, After_start -> After_start
       in
-      (offset, step_slot adts slot step))
+      (offset, step_slot bodies slot step))
     (At_start, slot) path
 
 (* Whether the address at [path] of [cell] can be that of another object, or of
@@ -584,8 +589,8 @@ let can_touch_another run (cell : cell) path =
     | Element { index; length } :: _ -> index = length
     | [] | (Field _ | Alternative _ | Payload _) :: _ -> false
   in
-  let _, slot = path_offset run cell.adts cell.declared path in
-  past_the_end || is_empty run cell.adts slot.ty
+  let _, slot = path_offset run.bodies cell.declared path in
+  past_the_end || is_empty run.bodies slot.ty
 
 (* How the addresses at the paths [p] and [q] of [cell] compare. Each part of a
    struct has its own address, but a struct and its first member share one, as
@@ -597,7 +602,7 @@ let can_touch_another run (cell : cell) path =
      &s.a[2] == &s.b      not known: one past the end of `a`
                           may be where `b` starts *)
 let order_in_block run (cell : cell) ~whole_p ~whole_q =
-  let offset slot path = fst (path_offset run cell.adts slot path) in
+  let offset slot path = fst (path_offset run.bodies slot path) in
   let touches () =
     can_touch_another run cell whole_p || can_touch_another run cell whole_q
   in
@@ -608,10 +613,10 @@ let order_in_block run (cell : cell) ~whole_p ~whole_q =
         match offset slot rest with
         | At_start -> Ordered 0
         | After_start -> Unequal)
-    | a :: p, b :: q when a = b -> go (step_slot cell.adts slot a) p q
+    | a :: p, b :: q when a = b -> go (step_slot run.bodies slot a) p q
     | Element { index = i; _ } :: p, Element { index = j; _ } :: q -> (
         match (slot.ty, p, q) with
-        | Array { element; _ }, _, _ when is_empty run cell.adts element ->
+        | Array { element; _ }, _, _ when is_empty run.bodies element ->
             stop Not_constant
         | _, [], [] -> Ordered (Int.compare i j)
         | _, _, _ ->
@@ -620,8 +625,8 @@ let order_in_block run (cell : cell) ~whole_p ~whole_q =
         if touches () then stop Not_constant else Unequal
     | (Alternative _ as a) :: p, (Alternative _ as b) :: q
     | (Payload _ as a) :: p, (Payload _ as b) :: q -> (
-        let at_a = offset (step_slot cell.adts slot a) p in
-        let at_b = offset (step_slot cell.adts slot b) q in
+        let at_a = offset (step_slot run.bodies slot a) p in
+        let at_b = offset (step_slot run.bodies slot b) q in
         match (at_a, at_b) with
         | At_start, At_start -> Ordered 0
         | At_start, After_start | After_start, At_start -> Unequal
@@ -716,11 +721,11 @@ let check_bound (kind : Core.bound_kind) value limit =
 
 (* The indexes of the members of a struct that are not padding, which is what a
    [Make_struct] has a value for. *)
-let struct_members frame (ty : Core.ty) =
+let struct_members bodies (ty : Core.ty) =
   match ty with
   | Slice _ -> [ 0; 1 ]
   | Adt id -> (
-      match adt frame id with
+      match body_of bodies id with
       | Struct decls ->
           Iarray.to_list decls
           |> List.mapi (fun i (decl : Core.member_decl) ->
@@ -737,11 +742,11 @@ let parts values =
   in
   Parts { set; rest = Zero }
 
-let aggregate frame (values : value Core.aggregate) =
+let aggregate bodies (values : value Core.aggregate) =
   match values with
   | Make_struct (ty, values) ->
       let set =
-        List.combine (struct_members frame ty) values |> Parts.of_list
+        List.combine (struct_members bodies ty) values |> Parts.of_list
       in
       Parts { set; rest = Zero }
   | Make_union { member; value; _ } -> Union { member = member.index; value }
@@ -762,7 +767,7 @@ let rvalue run frame (rvalue : Core.rvalue) =
   match rvalue with
   | Use o -> operand o
   | Address_of { place; slot = _ } -> address run frame place
-  | Aggregate values -> aggregate frame (map_aggregate operand values)
+  | Aggregate values -> aggregate run.bodies (map_aggregate operand values)
   | Check_bound { kind; value; limit; _ } ->
       check_bound kind (int_operand value) (int_operand limit)
   | Cast (ty, o) -> cast ty (operand o)
@@ -912,13 +917,13 @@ and invoke run f args =
   run.depth_left <- run.depth_left + 1;
   value
 
-and invoke_body run { fn; adts; declared_const } args =
+and invoke_body run { fn; declared_const } args =
   let declared_const =
     declared_const
     |> List.map (fun (local : Core.local) -> local.index)
     |> Indexes.of_list
   in
-  let frame = { locals = Hashtbl.create 16; adts; declared_const } in
+  let frame = { locals = Hashtbl.create 16; declared_const } in
   let params = List.map2 (new_block run frame) fn.params args in
   let control = stmts run frame fn.body in
   List.iter (free run) params;
@@ -930,7 +935,7 @@ and invoke_body run { fn; adts; declared_const } args =
 let default_steps = 1048576
 let default_depth = 512
 
-let call ~steps ~depth ~find f args =
+let call ~steps ~depth ~bodies ~find f args =
   let run =
     {
       memory = Hashtbl.create 16;
@@ -939,8 +944,7 @@ let call ~steps ~depth ~find f args =
       depth_left = depth;
       find;
       stopped = None;
-      empty = Body_id.Map.empty;
-      first_sized = Body_id.Map.empty;
+      bodies;
     }
   in
   match invoke run f args with

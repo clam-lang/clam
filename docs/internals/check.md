@@ -570,7 +570,7 @@ error: cycle detected when computing the members of `Buf`
 C++ has the same rule: a class is incomplete until its `}`, and a pointer to it is fine before that. In C++ a class that comes later in the file is incomplete too. Here the order does not matter.
 
 - If something asks for `size` before `Buf`, as `int[size()] cells;` does, the circle is closed at the other end: ``cycle detected when checking `size` ``, at the call in `Buf`.
-- A function is lowered with the members of the structs that it has values of. A struct that is not known then can only be behind a pointer, and is left out (`Elaborate.is_usable`).
+- A function is lowered without the members of its structs. The evaluator asks for them when it goes into a value (`Elaborate.known_body`). It never goes into a struct that is not known then, as the function can only have a pointer to one.
 - A struct of the module's own interface has to be read as well, as the types that the interface leaves abstract are put in its members (`Elaborate.wait_for_given`). The same goes for a struct that an application of a functor makes, which has the members of another.
 - An array in a function can have elements of a struct that is being read, as `Buf[2]*`. Whether it is too large is found at the end of the file.
 
@@ -1116,7 +1116,7 @@ error: C cannot take or return a value of size 0
     = help: use a pointer: `Empty*`
 ```
 
-This has to wait for the members, as an `Empty` has size 0 only if nothing in it takes space (`Ty.has_size_zero`).
+This has to wait for the members, as an `Empty` has size 0 only if nothing in it takes space (`Value_facts.has_size_zero`).
 
 An argument for the `...` of a C function is checked at the call (`variable_argument`). A struct in the body of a functor can get size 0 when the functor is applied, and that is found after `Mono`: see [mono.md](mono.md), "An application can pass a value of size 0 to `...`".
 
@@ -1545,7 +1545,7 @@ A `long` is required of the first `n` and of the last `big`. For `n * 2` the typ
 | assign to it | the place, with nothing `const` in it | an error |
 | take its address | `Address_of` the place | an error |
 
-What is assigned to must have nothing `const` in it, also not in a member (`Ty.is_assignable`):
+What is assigned to must have nothing `const` in it, also not in a member (`Value_facts.is_assignable`):
 
 ```c
 type Size = struct {
@@ -1777,7 +1777,7 @@ int main() {
 `Constant.eval_with` evaluates `triangle(4)` as any expression, with a function `call` for the calls in it (`State.call`). For `triangle`, that function (`Constexpr_functions.call`) does this:
 
 1. It checks the body of `triangle`, if that was not done yet (`check` in `constexpr_functions.ml`). That happens only while the interface is read: here `ten` is checked after it, and the body was checked at its end. The body is checked as any other, and then for what a `constexpr` body must not do (`Constexpr_body`): call a function that is not `constexpr`, or name a variable of the module.
-2. It lowers that one function to Core (`Lower.function_alone`), with the structs that it names.
+2. It lowers that one function to Core (`Lower.function_alone`). `Core_eval.bodies` has the structs, in one table for all the functions of the file.
 3. It turns the arguments, `4` as a `Typed.constant`, into values of the evaluator (`Evaluated.argument`).
 4. `Core_eval.call` runs the Core, which gives an `int` of 10 (see [core_eval.md](core_eval.md)).
 5. `Evaluated.result` turns that into a `Typed.constant` by the type of the call, and `Check` puts it in the place of the call, as it does for any constant.
@@ -1904,7 +1904,7 @@ error: missing elements in initializer of `int[10]`
     = help: use `{}` to make every element zero
 ```
 
-`{}` for an array, a struct or a union that has a zero (`Ty.has_zero`) becomes `Zeroes`.
+`{}` for an array, a struct or a union that has a zero (`Value_facts.has_zero`) becomes `Zeroes`.
 
 ### Braces for a slice make an array
 

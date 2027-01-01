@@ -17,6 +17,7 @@
   prelude
   ty
   layout
+  value_facts
   size_errors
   modules
   named

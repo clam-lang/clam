@@ -800,9 +800,9 @@ val assigned_const : Source.Span.t -> Ty.slot -> Diagnostic.t
     error: cannot assign to a `const` value
     v}
 
-    [slot] is what the place holds, and is one that [Ty.is_assignable] rejects.
-    The label is ``has type `const int` ``, or `` `P` has a `const` member ``.
-*)
+    [slot] is what the place holds, and is one that [Value_facts.is_assignable]
+    rejects. The label is ``has type `const int` ``, or `` `P` has a `const`
+    member ``. *)
 
 (** {1 `return` and `auto`} *)
 

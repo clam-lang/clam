@@ -29,6 +29,7 @@ type t = {
   mutable progress : progress Symbols.t;
   mutable lowered : Core_eval.function_ Symbols.t;
       (** each that a constant has called *)
+  bodies : Core_eval.bodies;  (** of the structs that the functions use *)
 }
 
 type checked = {
@@ -117,14 +118,14 @@ let check ctx (st : State.t) symbol { names; owner; decl } =
 
 let lowered ctx (st : State.t) fn : Core_eval.function_ =
   let { module_id; next_index; calls = _ } = ctx.file in
-  let { Lower.fn; bodies = adts; declared_const } =
+  let { Lower.fn; declared_const } =
     Lower.function_alone
       ~symbols:(Symbol.Supply.create module_id ~next_index)
       ~value:(value_for st fn) ~structs:(structs st)
-      ~is_usable:(Interface.Elaborate.is_usable (bodies st))
-      ~file:ctx.path ~lines:(Lazy.force ctx.lines) fn
+      ~is_assignable:(is_assignable st) ~file:ctx.path
+      ~lines:(Lazy.force ctx.lines) fn
   in
-  { fn; adts; declared_const }
+  { fn; declared_const }
 
 let lowered_once ctx st symbol fn =
   match Symbols.find_opt symbol ctx.lowered with
@@ -210,7 +211,7 @@ let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
   | Error error -> Error error
   | Ok (f, args) -> (
       let find = callee ctx st ~call:at.span in
-      match Core_eval.call ~steps ~depth ~find f args with
+      match Core_eval.call ~steps ~depth ~bodies:ctx.bodies ~find f args with
       | Ok value -> (
           match Evaluated.result (structs st) at.ty value with
           | Ok value -> Ok value
@@ -236,7 +237,16 @@ let call ctx (st : State.t) symbol args ~(at : Typed.expr) =
   | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
       Error Not_constant
 
-let with_source { path; text } file ~definitions ~progress =
+(* The body of each struct is converted once for the file. One that is still being
+   read is only behind pointers in a function that runs, so nothing asks for
+   it. *)
+let bodies_in_core bodies =
+  Core_eval.bodies (fun id ->
+      match Interface.Elaborate.known_body bodies id with
+      | Some body -> Lower.body_alone body
+      | None -> failwith "a value of a struct that is only declared")
+
+let with_source { path; text } file ~bodies ~definitions ~progress =
   {
     file;
     path;
@@ -244,16 +254,17 @@ let with_source { path; text } file ~definitions ~progress =
     definitions;
     progress;
     lowered = Symbols.empty;
+    bodies = bodies_in_core bodies;
   }
 
-let create calls source module_ ~resolved bodies =
+let create calls source module_ ~resolved ~bodies written =
   with_source source
     {
       calls;
       module_id = Modules.id module_;
       next_index = Resolve.next_index resolved;
     }
-    ~definitions:(definitions_in bodies) ~progress:Symbols.empty
+    ~bodies ~definitions:(definitions_in written) ~progress:Symbols.empty
 
 let check_all ctx st =
   Symbols.iter
@@ -268,8 +279,8 @@ let check_all ctx st =
   in
   { in_file = ctx.file; functions; kept = State.kept st }
 
-let after { in_file; functions; kept = _ } source =
-  with_source source in_file ~definitions:Symbols.empty
+let after { in_file; functions; kept = _ } source ~bodies =
+  with_source source in_file ~bodies ~definitions:Symbols.empty
     ~progress:(Symbols.map (fun function_ -> Checked function_) functions)
 
 let kept { kept; _ } = kept

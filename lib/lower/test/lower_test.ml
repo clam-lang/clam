@@ -759,22 +759,18 @@ let show_alone src name =
       (fun (f : Typed.fn) -> Symbol.name f.symbol = name)
       typed.functions
   in
-  let { Lower.fn; bodies; declared_const = _ } =
+  let find id = Symbol.Body_id.Map.find_opt id typed.structs in
+  let { Lower.fn; declared_const = _ } =
     Lower.function_alone ~symbols:(Front_end.symbols typed)
       ~value:(fun symbol -> Symbol.Map.find_opt symbol interface.values)
       ~structs:typed.structs
-      ~is_usable:(fun _ -> true)
+      ~is_assignable:(Value_facts.is_assignable find)
       ~file ~lines:(Source.Lines.of_text src) fn
   in
-  (* The declarations of the structs whose bodies it has, from the module. *)
+  (* The declarations of the structs, from the module. *)
   let { Core.adts; _ } =
     Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
       typed
-  in
-  let adts =
-    Symbol.Body_id.Map.filter
-      (fun id _ -> Symbol.Body_id.Map.mem id bodies)
-      adts
   in
   Format.printf "%a" Core_text.pp
     {
@@ -787,14 +783,12 @@ let show_alone src name =
       functions = [ fn ];
     }
 
-let%expect_test "a function lowered alone has the structs that it names" =
+let%expect_test "a function is lowered alone" =
   show_alone
     {|
     type Point = struct { int x; int y; };
     type Line = struct { Point from; Point to; };
-    type Unused = struct { long z; };
     int width(Line line) { return line.to.x - line.from.x; }
-    int other(Unused u) { return 0; }
     |}
     "width";
   [%expect

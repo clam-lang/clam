@@ -144,10 +144,11 @@ val bodies : structs:Ty.structs -> enums:Ty.enums -> bodies
 (** [bodies ~structs ~enums] has those that are known from the start, as those
     of the modules that the file includes. *)
 
-val is_usable : bodies -> Symbol.Body_id.t -> bool
-(** [is_usable bodies id] is whether the members of [id] are known, with those
-    of all that it holds, and nothing was reported about them. Such a struct can
-    be lowered and used in a call that runs. *)
+val known_body : bodies -> Symbol.Body_id.t -> Ty.body option
+(** [known_body bodies id] is the body of [id]. It is [None] for a struct that a
+    C header only declares. It raises if the members are still to be read, or
+    those of something that a value of [id] holds: {!without_size} reads them.
+*)
 
 val has_reported_part : bodies -> Ty.t -> bool
 (** [has_reported_part bodies ty] is whether something was reported about [ty]
@@ -442,6 +443,19 @@ val layout_of : t -> Ty.t -> Layout.t
 val enums : t -> Ty.enums
 (** [enums t] is the enumerators of every enum that is known. They are there as
     soon as the enum is read. *)
+
+val is_assignable : t -> Ty.slot -> bool
+(** [is_assignable t slot] is [Value_facts.is_assignable] for the bodies of [t].
+    As for the two below, each body is gone through once for all the uses of [t]
+    and of the others that share its {!bodies}, and {!without_size} must have
+    given [None] for the type. *)
+
+val has_zero : t -> Ty.t -> bool
+(** [has_zero t ty] is [Value_facts.has_zero] for the bodies of [t]. *)
+
+val has_size_zero : t -> Ty.t -> bool
+(** [has_size_zero t ty] is [Value_facts.has_size_zero] for the bodies of [t].
+*)
 
 val member_declarations : t -> Named.name list
 (** [member_declarations t] is the name of each member and case in the bodies

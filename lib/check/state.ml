@@ -34,8 +34,10 @@ let report_all st = Diagnostics.report_all st.diagnostics
 let report_at st = Diagnostics.report_at st.diagnostics
 let bodies st = Elaborate.known_bodies st.elaborate
 let structs st = Elaborate.structs st.elaborate
-let enums st = Elaborate.enums st.elaborate
 let layout_of st = Elaborate.layout_of st.elaborate
+let is_assignable st = Elaborate.is_assignable st.elaborate
+let has_zero st = Elaborate.has_zero st.elaborate
+let has_size_zero st = Elaborate.has_size_zero st.elaborate
 let without_size st ty = Elaborate.without_size st.elaborate ty
 
 let enumerators st ({ id; _ } : Ty.enum) =

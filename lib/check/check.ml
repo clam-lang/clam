@@ -264,7 +264,7 @@ let constexpr target module_ ~resolved ~calls source file
     Constexpr_functions.checked Interface.checks =
   let functions =
     Modules.bodies_of_file (File.decls file) module_
-    |> Constexpr_functions.create calls source module_ ~resolved
+    |> Constexpr_functions.create calls source module_ ~resolved ~bodies
   in
   let st =
     create target (Modules.id module_) ~resolved ~declarations ~bodies
@@ -330,13 +330,14 @@ let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
   let decls = File.decls file in
   let bodies = Modules.bodies_of_file decls module_ in
   let kept = Constexpr_functions.kept constexpr in
-  let constexpr = Constexpr_functions.after constexpr source in
+  let known =
+    Interface.Elaborate.bodies ~structs:interface.structs ~enums:interface.enums
+  in
+  let constexpr = Constexpr_functions.after constexpr source ~bodies:known in
   let st =
     create target (Modules.id module_) ~resolved
       ~declarations:(Interface.declarations interface)
-      ~bodies:
-        (Interface.Elaborate.bodies ~structs:interface.structs
-           ~enums:interface.enums)
+      ~bodies:known
       ~constant:(constant_in_function target)
       ~call:(Constexpr_functions.call constexpr)
       ~addressed:(lazy (Uses.addressed resolved (syntax file)))

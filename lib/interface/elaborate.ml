@@ -92,6 +92,9 @@ and bodies = {
   mutable with_reported_part : Body_id.Set.t;
       (** those with a member that was reported, or that are too large *)
   layout_of : Ty.t -> Layout.t;  (** of a type whose bodies are known *)
+  is_assignable : Ty.slot -> bool;
+  has_zero : Ty.t -> bool;
+  has_size_zero : Ty.t -> bool;
   mutable arrays_left : array list;
       (** those in functions, of elements that were not known when the function
           was checked *)
@@ -127,16 +130,32 @@ and body_origin =
   | Instance_of of { from : Body_id.t; sizes : checked_in; asked_by : t }
   | Given_body
 
+let known_body { structs; progress; _ } id =
+  if Body_progress.is_known progress id then Body_id.Map.find_opt id !structs
+  else failwith "the members of a struct that are still being read"
+
 let bodies ~structs ~enums =
-  let structs = ref structs in
-  {
-    structs;
-    enums;
-    progress = Body_progress.create ();
-    with_reported_part = Body_id.Set.empty;
-    layout_of = Layout.of_type (fun id -> Body_id.Map.find id !structs);
-    arrays_left = [];
-  }
+  let rec bodies =
+    lazy
+      (let structs = ref structs in
+       let body_of id = known_body (Lazy.force bodies) id in
+       let enumerators id =
+         Body_id.Map.find_opt id (Lazy.force bodies).enums
+         |> Option.value ~default:[]
+       in
+       {
+         structs;
+         enums;
+         progress = Body_progress.create ();
+         with_reported_part = Body_id.Set.empty;
+         layout_of = Layout.of_type (fun id -> Body_id.Map.find id !structs);
+         is_assignable = Value_facts.is_assignable body_of;
+         has_zero = Value_facts.has_zero body_of ~enumerators;
+         has_size_zero = Value_facts.has_size_zero body_of;
+         arrays_left = [];
+       })
+  in
+  Lazy.force bodies
 
 let store bodies =
   {
@@ -174,6 +193,9 @@ let known_bodies t = t.store.bodies
 let structs t = !(t.store.bodies.structs)
 let enums t = t.store.bodies.enums
 let layout_of t = t.store.bodies.layout_of
+let is_assignable t = t.store.bodies.is_assignable
+let has_zero t = t.store.bodies.has_zero
+let has_size_zero t = t.store.bodies.has_size_zero
 let member_declarations t = t.store.member_declarations
 
 let enumerators_of t id =
@@ -1730,10 +1752,6 @@ let check_array_sizes t =
 let finish t =
   read_met t;
   check_array_sizes t
-
-let is_usable bodies id =
-  Body_progress.is_known bodies.progress id
-  && not (Body_id.Set.mem id bodies.with_reported_part)
 
 type about_param = { qualifiers : Ty.qualifiers; alignment : Ty.alignment }
 

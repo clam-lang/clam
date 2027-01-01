@@ -241,14 +241,19 @@ let core shared ~file { variables; functions; adts } : Core.t =
     functions;
   }
 
+let is_assignable_among structs =
+  Value_facts.is_assignable (fun id -> Body_id.Map.find_opt id structs)
+
 let value_in ({ values; _ } : Interface.t) symbol =
   Symbols.find_opt symbol values
 
 let run ~symbols ~interface ~file ~text
     ({ functions; variables; structs; _ } : Typed.t) =
   let lines = Source.Lines.of_text text in
+  let is_assignable = is_assignable_among structs in
   let shared =
-    State.create ~symbols ~value:(value_in interface) ~structs ~file ~lines
+    State.create ~symbols ~value:(value_in interface) ~structs ~is_assignable
+      ~file ~lines
   in
   core shared ~file { variables; functions; adts = adts_of_module structs }
 
@@ -258,9 +263,11 @@ let functors ~symbols ~interface ~file ~text
     ({ structs; functors; _ } : Typed.t) =
   let lines = Source.Lines.of_text text in
   let adts = adts_without is_of_module_type structs in
+  let is_assignable = is_assignable_among structs in
   let body ({ variables; functions; _ } : Typed.functor_) =
     let shared =
-      State.create ~symbols ~value:(value_in interface) ~structs ~file ~lines
+      State.create ~symbols ~value:(value_in interface) ~structs ~is_assignable
+        ~file ~lines
     in
     let body = core shared ~file { variables; functions; adts } in
     { body with adts = Aggregates.used_in_core body }
@@ -269,37 +276,16 @@ let functors ~symbols ~interface ~file ~text
   |> List.map (fun (functor_ : Typed.functor_) ->
       (functor_.functor_id, lazy (body functor_)))
 
-type alone = {
-  fn : Core.fn;
-  bodies : Core.body Body_id.Map.t;
-  declared_const : Core.local list;
-}
+type alone = { fn : Core.fn; declared_const : Core.local list }
 
-let function_alone ~symbols ~value ~structs ~is_usable ~file ~lines
+let function_alone ~symbols ~value ~structs ~is_assignable ~file ~lines
     (fn : Typed.fn) =
-  let shared = State.create ~symbols ~value ~structs ~file ~lines in
+  let shared =
+    State.create ~symbols ~value ~structs ~is_assignable ~file ~lines
+  in
   let fn = function_ (start shared fn.span) fn in
-  let find id =
-    if is_of_module_type id || not (is_usable id) then None
-    else
-      Body_id.Map.find_opt id structs
-      |> Option.map (fun held ->
-          let body, _layout = adt_body held in
-          body)
-  in
-  let core : Core.t =
-    {
-      file;
-      adts = Body_id.Map.empty;
-      declared = Body_id.Map.empty;
-      imports = [];
-      headers = [];
-      variables = [];
-      functions = [ fn ];
-    }
-  in
-  {
-    fn;
-    bodies = Used_adts.bodies_in_core ~find core;
-    declared_const = State.declared_const shared;
-  }
+  { fn; declared_const = State.declared_const shared }
+
+let body_alone held =
+  let body, _layout = adt_body held in
+  body

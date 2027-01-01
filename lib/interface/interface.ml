@@ -2266,12 +2266,12 @@ let match_all (types : types) known matched =
    parameter is one that the body of the functor holds and assigns by value. With
    `module again = order;` in the module type, `again::Key` is `order::Key`, and
    is reported once. *)
-let check_arguments (types : types) (known : Matching.known) ~incomplete
-    ~compared_with ~path arguments =
+let check_arguments (types : types) (known : Matching.known) ~is_assignable
+    ~incomplete ~compared_with ~path arguments =
   let given_type at (({ kind; symbol; _ } : Modules.entity), real) =
     match kind with
     | Type when stays_abstract symbol (settled types symbol) ->
-        Argument_type.check known.structs ~incomplete ~at
+        Argument_type.check known.structs ~is_assignable ~incomplete ~at
           ~name:(Symbol.name symbol) (known.found.type_of real)
     | Type | Function | Variable | Constant -> None
   in
@@ -2308,7 +2308,7 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
 
    A functor that `cell` declares in what it makes is compared after it, with what
    is known now. *)
-let check_functor (types : types) all_known ~incomplete
+let check_functor (types : types) all_known ~is_assignable ~incomplete
     {
       functor_ = { definition; functor_id; given_functors = _ };
       inherited;
@@ -2318,7 +2318,7 @@ let check_functor (types : types) all_known ~incomplete
     } =
   let known : Matching.known = known_within within all_known in
   let parameters =
-    check_arguments types known ~incomplete
+    check_arguments types known ~is_assignable ~incomplete
       ~compared_with:(Parameter_declared_in (declared_in functor_id))
       ~path definition.arguments
   in
@@ -2517,7 +2517,7 @@ let compared_with_parameters :
    `impl::keep` is compared for the `Id` of `impl`. But what `impl::keep(elem)`
    has stays in terms of the `Id` of `c`, as it is the same in every `use(m)`
    where `m::keep` is `impl::keep`. *)
-let rec applied types known ?in_parameters ~incomplete
+let rec applied types known ?in_parameters ~is_assignable ~incomplete
     {
       application =
         { application_id; result; pairs; shown; at; arguments = given; _ } as
@@ -2532,7 +2532,8 @@ let rec applied types known ?in_parameters ~incomplete
   in
   let compared_with = compared_with_parameters applied_by in
   let names =
-    check_arguments types known ~incomplete ~compared_with ~path given
+    check_arguments types known ~is_assignable ~incomplete ~compared_with ~path
+      given
   in
   let arguments =
     match in_parameters with
@@ -2546,7 +2547,7 @@ let rec applied types known ?in_parameters ~incomplete
     Modules.given_functors application
     |> functors_given types
          (Matching.known_with names known)
-         ~in_parameters ~incomplete ~elaborate
+         ~in_parameters ~is_assignable ~incomplete ~elaborate
   in
   match Modules.instance_id result with
   | None -> failwith "an application that makes no instance"
@@ -2568,7 +2569,8 @@ let rec applied types known ?in_parameters ~incomplete
         functors;
       }
 
-and functors_given types known ~in_parameters ~incomplete ~elaborate functors =
+and functors_given types known ~in_parameters ~is_assignable ~incomplete
+    ~elaborate functors =
   let only known = { known; inside = Symbol.Instance_id.Map.empty } in
   let given, _, _ =
     List.fold
@@ -2577,8 +2579,8 @@ and functors_given types known ~in_parameters ~incomplete ~elaborate functors =
       (fun (given, known, in_parameters)
            ({ functor_id; _ } as definition : Modules.defined_by_another) ->
         let functor_, known, in_parameters =
-          given_functor types known ~in_parameters ~incomplete ~elaborate
-            definition
+          given_functor types known ~in_parameters ~is_assignable ~incomplete
+            ~elaborate definition
         in
         ( Symbol.Application.Functor_map.add functor_id functor_ given,
           known,
@@ -2589,7 +2591,8 @@ and functors_given types known ~in_parameters ~incomplete ~elaborate functors =
 
 (* It also gives [known] and [in_parameters] with what a functor can use that is in
    what this one makes. *)
-and given_functor types all_known ~in_parameters ~incomplete ~elaborate
+and given_functor types all_known ~in_parameters ~is_assignable ~incomplete
+    ~elaborate
     ({ functor_id; path; definition; application; within; is_sealed = _ } :
       Modules.defined_by_another) =
   let known = known_within within all_known
@@ -2607,7 +2610,7 @@ and given_functor types all_known ~in_parameters ~incomplete ~elaborate
   let application =
     applied types
       { known; inside = Symbol.Instance_id.Map.empty }
-      ~in_parameters:known_in_parameters ~incomplete
+      ~in_parameters:known_in_parameters ~is_assignable ~incomplete
       {
         application;
         applied_by = Some (Definition_of functor_id);
@@ -3052,23 +3055,29 @@ let read target module_ origin ~interface ~included ~checks file =
        (Elaborate.structs elaborate)
        ~module_id:(Modules.id module_)
   |> Diagnostics.report_all diagnostics;
+  let incomplete = Elaborate.incomplete elaborate
+  and is_assignable =
+    let { Matching.structs; _ } = known () in
+    Value_facts.is_assignable (fun id -> Symbol.Body_id.Map.find_opt id structs)
+  in
   let names, known =
-    let known = known () and incomplete = Elaborate.incomplete elaborate in
+    let known = known () in
     let names, inside = match_all types known (defined @ matched) in
     defined_functors
     |> List.fold ~init:(names, inside) (fun (names, inside) functor_ ->
-        let found, inside = check_functor types inside ~incomplete functor_ in
+        let found, inside =
+          check_functor types inside ~is_assignable ~incomplete functor_
+        in
         (union_names found names, inside))
   in
   let applied, functors =
-    let incomplete = Elaborate.incomplete elaborate in
-    ( List.map (applied types known ~incomplete) applications,
+    ( List.map (applied types known ~is_assignable ~incomplete) applications,
       List.concat_map
         (fun { functor_ = { given_functors; _ }; _ } -> given_functors)
         defined_functors
       |> functors_given types
            (Matching.known_with names known.known)
-           ~in_parameters:known.known ~incomplete ~elaborate )
+           ~in_parameters:known.known ~is_assignable ~incomplete ~elaborate )
   in
   let argument_of =
     match origin with

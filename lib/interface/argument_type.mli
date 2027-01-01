@@ -38,12 +38,15 @@ val has_size :
 
 val check :
   Ty.structs ->
+  is_assignable:(Ty.slot -> bool) ->
   incomplete:(Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option) ->
   at:Source.Span.t ->
   name:string ->
   Ty.slot ->
   Source.Diagnostic.t option
-(** [check structs ~incomplete ~at ~name slot] is the error at [at], where the
-    argument is written, if its type [name] cannot be [slot]. [incomplete] is
-    [Elaborate.incomplete], which tells whether the size of a type is known. It
-    is [None] for a type that has been reported. *)
+(** [check structs ~is_assignable ~incomplete ~at ~name slot] is the error at
+    [at], where the argument is written, if its type [name] cannot be [slot].
+    [incomplete] is [Elaborate.incomplete], which tells whether the size of a
+    type is known, and [is_assignable] is [Value_facts.is_assignable]. [structs]
+    has the members of the structs in [slot], for the size of an element. It is
+    [None] for a type that has been reported. *)

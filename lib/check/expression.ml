@@ -666,7 +666,8 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
       _ ) ->
       false
 
-let without_zero st id = Ty.member_without_zero (structs st) (enums st) id
+let without_zero st id =
+  Ty.member_without_zero (structs st) ~has_zero:(has_zero st) id
 
 (* Braced initializers of structs, unions and arrays *)
 
@@ -1328,7 +1329,7 @@ and target st e =
         place st e ~otherwise:Errors.not_a_variable
   in
   match found with
-  | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
+  | Some (_, slot) when not (is_assignable st slot) ->
       report_expr st e (fun span -> Errors.assigned_const span slot);
       None
   | Some (place, slot) ->
@@ -1440,13 +1441,8 @@ and cast st e into (value : Typed.expr) ~at =
 
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
-  | (Struct id | Union id), Some span
-    when List.is_empty (Expr_braced.items b)
-         && Option.is_none (without_zero st id) ->
-      typed span Zeroes expected
-  | Array { element; _ }, Some span
-    when List.is_empty (Expr_braced.items b)
-         && Ty.has_zero (structs st) (enums st) element ->
+  | (Struct _ | Union _ | Array _), Some span
+    when List.is_empty (Expr_braced.items b) && has_zero st expected ->
       typed span Zeroes expected
   | (Struct _ | Union _ | Array _), Some span -> braced_whole st b span expected
   | Enum_union id, Some span -> braced_case st b span id
@@ -1517,7 +1513,7 @@ and without_all st b span ty { is_reported; count; _ } missing =
           Errors.missing_members span ty missing ~is_empty
             ~without_zero:(without_zero st id)
       | Array { element; length } ->
-          let has_zero = Ty.has_zero (structs st) (enums st) element in
+          let has_zero = has_zero st element in
           if List.exists is_designated items then
             Errors.missing_elements span ty missing ~has_zero
           else Errors.too_few_elements span ty ~given:count ~length ~has_zero
@@ -2140,7 +2136,7 @@ and arguments st params args =
 and variable_argument st e =
   let found = infer_non_void st ~within:(expr_span e) (Some e) in
   match found.ty with
-  | (Struct _ | Union _) as ty when Ty.has_size_zero (structs st) ty ->
+  | (Struct _ | Union _) as ty when has_size_zero st ty ->
       reject st e (Size_errors.zero_for_dots Ty.pp ty)
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Error ->
