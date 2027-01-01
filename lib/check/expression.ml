@@ -309,7 +309,8 @@ let whole_array st e (array : Typed.expr) ~into =
       let base = Typed.In_array { place; length } in
       let at = expr_span e in
       let ty =
-        Parts.element (layout_of st) ~array:whole element |> Ty.slice_of
+        Parts.element (layout_of_complete st) ~array:whole element
+        |> Ty.slice_of
       in
       let part = Typed.Part { base; low = None; high = None; at } in
       let slice = typed array.span part ty in
@@ -323,7 +324,7 @@ let source st (value : Typed.expr) : Ty.slot =
   match (value.kind, value.ty) with
   | Load { slot; _ }, Array { element; _ } ->
       let { alignment; _ } : Ty.slot =
-        Parts.element (layout_of st) ~array:slot element
+        Parts.element (layout_of_complete st) ~array:slot element
       in
       Ty.aligned alignment slot
   | _ -> Ty.mutable_ value.ty
@@ -1160,7 +1161,9 @@ and member_of st base token located ty ~span =
 and step_into st ~span located (member, (slot : Ty.slot)) =
   match located with
   | In_place (place, outer) ->
-      In_place (Member (place, member), Parts.member (layout_of st) ~outer slot)
+      In_place
+        ( Member (place, member),
+          Parts.member (layout_of_complete st) ~outer slot )
   | Value value ->
       Value
         (typed span
@@ -1215,7 +1218,7 @@ and sequence st e ~otherwise =
   in
   match (ty, located) with
   | _, In_place (place, ({ ty = Array { element; length }; _ } as array)) ->
-      let element = Parts.element (layout_of st) ~array element in
+      let element = Parts.element (layout_of_complete st) ~array element in
       Some (Sequence (In_array { place; length }, element))
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
   | Array _, (In_place _ | Function_at _) ->
@@ -1228,7 +1231,7 @@ and sequence st e ~otherwise =
       rejected (fun span -> Errors.no_elements_of_function span ty)
   | Pointer pointer, _ ->
       elements pointer.pointee (fun () ->
-          let element = Parts.element_behind (layout_of st) pointer in
+          let element = Parts.element_behind (layout_of_complete st) pointer in
           (At_pointer (load e located), element))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _

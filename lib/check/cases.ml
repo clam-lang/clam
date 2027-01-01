@@ -162,7 +162,7 @@ let bound_type st { place; _ } binding ~case (payload : Ty.slot) ~is_alone :
   | _, Void, _ -> rejected (fun span -> Errors.binds_nothing span case)
   | Copy _, ty, _ -> Ty.drop_outer_restrict ty
   | Pointer_to _, _, Some outer ->
-      Parts.member (layout_of st) ~outer payload |> Ty.pointer_to
+      Parts.member (layout_of_complete st) ~outer payload |> Ty.pointer_to
   | Pointer_to _, _, None -> rejected Errors.pointer_into_value
 
 let bound st operand cases =

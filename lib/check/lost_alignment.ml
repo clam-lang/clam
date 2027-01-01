@@ -1,4 +1,5 @@
-type t = { asked : int; promised : int; typedef : string option }
+type alignment = Bytes of int | Of_unread_struct
+type t = { asked : alignment; promised : alignment; typedef : string option }
 
 (* The type of a pointer or a slice with [change] made to what it points to. *)
 let rec with_pointee change : Ty.t -> Ty.t option = function
@@ -18,11 +19,11 @@ let rec pointee : Ty.t -> Ty.slot option = function
   | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Error ->
       None
 
-let bytes st (slot : Ty.slot) =
-  let { Layout.alignment; _ } =
-    State.layout_of st slot.ty |> Layout.with_alignment slot.alignment
-  in
-  alignment
+let alignment st ({ ty; alignment; _ } : Ty.slot) =
+  match (alignment, State.layout_of st ty) with
+  | (Less bytes | More bytes), _ -> Bytes bytes
+  | Own, Some { alignment; size = _ } -> Bytes alignment
+  | Own, None -> Of_unread_struct
 
 (* A value that is read from an array converts to a slice of its elements, which
    have the alignment of [found]. *)
@@ -50,8 +51,8 @@ let between (st : State.t) ~expected ~(found : Ty.slot) =
       if would_convert then
         Some
           {
-            asked = bytes st into;
-            promised = bytes st from;
+            asked = alignment st into;
+            promised = alignment st from;
             typedef = st.declarations.aligned_typedef into;
           }
       else None

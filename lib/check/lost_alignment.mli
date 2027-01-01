@@ -10,9 +10,18 @@
     a [struct desc] that is called `plain` can be at any multiple of 8, and
     `first` has to point to a multiple of 16. *)
 
+(** What an address is a multiple of. *)
+type alignment =
+  | Bytes of int  (** 16, for a `virtio::desc_t` *)
+  | Of_unread_struct
+      (** That of a C struct or union with a member that is not implemented, as
+          [struct signal { int n; _Complex double z; }]. Its members are not
+          kept, so there is no number here. A typedef of it with an
+          `aligned(16)` has [Bytes 16]. *)
+
 type t = {
-  asked : int;  (** what the address has to be a multiple of: 16 *)
-  promised : int;  (** what it is known to be a multiple of: 8 *)
+  asked : alignment;  (** what the address has to be a multiple of: 16 *)
+  promised : alignment;  (** what it is known to be a multiple of: 8 *)
   typedef : string option;
       (** a name of a C header for the type with the alignment that is asked
           for, as `desc_t` *)

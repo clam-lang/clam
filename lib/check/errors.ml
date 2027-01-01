@@ -126,16 +126,22 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) ~is_null_constant :
 
 let about_alignment ({ asked; promised; typedef } : Lost_alignment.t) :
     Diagnostic.note list =
+  let multiple =
+    match asked with
+    | Bytes bytes -> Int.to_string bytes
+    | Of_unread_struct -> "its own alignment"
+  in
   let anywhere =
     match promised with
-    | 1 -> "address"
-    | _ -> Format.asprintf "multiple of %d" promised
+    | Bytes 1 -> "address"
+    | Bytes bytes -> Format.asprintf "multiple of %d" bytes
+    | Of_unread_struct -> "multiple of its own alignment, which is less"
   in
   let note =
     Format.asprintf
-      "what it points to has to be at a multiple of %d, and this can be at any \
+      "what it points to has to be at a multiple of %s, and this can be at any \
        %s"
-      asked anywhere
+      multiple anywhere
   in
   let help name = Format.asprintf "declare what it points to as a `%s`" name in
   Diagnostic.Note note

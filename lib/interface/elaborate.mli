@@ -438,10 +438,11 @@ val structs : t -> Ty.structs
     [create]. One that nothing has needed since the last [finish] is not in it.
 *)
 
-val layout_of : t -> Ty.t -> Layout.t
-(** [layout_of t ty] is the layout of [ty], where the members of each struct in
-    it were read, as {!without_size} does. The layout of a struct is worked out
-    once, for all the calls. *)
+val layout_of : t -> Ty.t -> Layout.t option
+(** [layout_of t ty] is the layout of [ty], or [None] if [ty] is {!incomplete},
+    as a C struct with a member that is not implemented. The members of any
+    other struct in it were read, as {!without_size} does. The layout of a
+    struct is worked out once, for all the calls. *)
 
 val enums : t -> Ty.enums
 (** [enums t] is the enumerators of every enum that is known. They are there as

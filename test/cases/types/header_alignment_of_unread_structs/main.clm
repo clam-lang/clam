@@ -1,0 +1,47 @@
+module signal = #include "signal.h";
+
+void more(
+    struct signal::packet*? packet,
+    struct signal::signal* plain,
+    struct signal::holder* holder
+) {
+    signal::wide_packet*? wide = packet;
+    signal::wide_signal* wide_signal = plain;
+    signal::wide_holder* wide_holder = holder; // a member of it is not read
+}
+
+void to_its_own(
+    signal::packed_packet* packed,
+    signal::odd_signal* odd,
+    signal::packed_sample* sample
+) {
+    struct signal::packet* packet = packed;
+    struct signal::signal* plain = odd;
+    union signal::sample* any = sample;
+}
+
+// Both numbers are in the header.
+void between_typedefs(signal::packed_packet* packed, signal::odd_signal* odd) {
+    signal::wide_packet* wide = packed;
+    signal::wide_signal* wide_signal = odd;
+}
+
+void fine(signal::wide_signal* wide, signal::odd_signal* odd) {
+    struct signal::signal* plain = wide;
+    odd = plain;
+    wide = (signal::wide_signal*)plain;
+}
+
+// The size is needed here, and this is an error before any alignment.
+void needs_a_size(signal::wide_signal* wide) {
+    signal::wide_signal* next = &wide[1];
+}
+
+constexpr int in_a_call(struct signal::signal*? plain) {
+    signal::wide_signal*? wide = plain;
+    return 1;
+}
+
+int[in_a_call(nullptr)] one = {};
+
+int main() { return 0; }
