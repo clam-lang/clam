@@ -1,0 +1,31 @@
+module stdio = #include "<stdio.h>";
+module string = #include "<string.h>";
+
+type Copy = void*?(void*? restrict, const void*? restrict, size_t);
+type Sum = int(int* restrict, int* restrict);
+
+int plain(int* a, int* b) { return *a + *b; }
+
+int call(Sum* f, int* a, int* b) { return f(a, b); }
+
+Sum* give() { return &plain; } // the `restrict` is added in a `return`
+
+int main() {
+    Copy* copy = string::memcpy; // glibc declares `memcpy` with `restrict`, and Apple's Libc without it
+    char*?(char*? restrict, const char*? restrict)* copy_text = string::strcpy;
+    int[3] from = { 1, 2, 3 };
+    int[3] into = {};
+    copy(&into[0], &from[0], 12);
+    char[8] text = {};
+    copy_text(&text[0], c"copied");
+    Sum* strict = give();
+    int a = 4;
+    int b = 5;
+    int total = call(&plain, &a, &b); // as an argument
+    Sum* added = &plain; // in an initializer
+    total = total + added(&a, &b);
+    strict = &plain; // in an assignment
+    total = total + strict(&a, &b);
+    stdio::printf(c"%d %s %d\n", into[2], &text[0], total);
+    return 0;
+}

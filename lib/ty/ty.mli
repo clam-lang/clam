@@ -481,7 +481,20 @@ val coerces : from:slot -> into:t -> bool
 
     [from] is a place because of an array: a slice of it points to the elements
     in that place, so their `const` matters. For another value it is copied, and
-    the qualifiers of the place do not count. *)
+    the qualifiers of the place do not count.
+
+    A pointer to a function converts to one that adds a `restrict` on a
+    parameter itself, as a caller through it then keeps a promise that the
+    function does not need. Nothing else of the function type can differ, and a
+    parameter that is a pointer to a function is compared as by {!agrees}:
+
+    {v
+    from                       into                        coerces
+    ------------------------   -------------------------   ----------------
+    int(int*, int)*            int(int* restrict, int)*    true
+    int(int* restrict, int)*   int(int*, int)*             false: drops it
+    int(int*, int)**           int(int* restrict, int)**   false: too deep
+    v} *)
 
 val is_arithmetic : t -> bool
 (** [is_arithmetic t] is whether [t] is a type of numbers or `bool`. A value of

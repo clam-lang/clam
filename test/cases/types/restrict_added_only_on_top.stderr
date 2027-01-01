@@ -1,0 +1,28 @@
+error: mismatched types
+    ┌─ restrict_added_only_on_top.clm:13:14
+ 13 │  Sum** deep = &loose; // error: mismatched types, through a second pointer `*deep = &sum` would put `sum` in `loose`
+    │               ^^^^^^ expected `int(int* restrict, int* restrict)**`, found `int(int*, int*)**`
+error: mismatched types
+    ┌─ restrict_added_only_on_top.clm:14:21
+ 14 │  Plain** also_deep = deep; // error: mismatched types, the other way too
+    │                      ^^^^ expected `int(int*, int*)**`, found `int(int* restrict, int* restrict)**`
+error: mismatched types
+    ┌─ restrict_added_only_on_top.clm:20:27
+ 20 │  int(int(Sum*)*)* nested = &apply; // error: mismatched types, `apply` could call the `Sum*` that it is given with one pointer twice
+    │                            ^^^^^^ expected `int(int(int(int* restrict, int* restrict)*)*)*`, found `int(int(int*, int*)*)*`
+error: mismatched types
+    ┌─ restrict_added_only_on_top.clm:21:35
+ 21 │  int(int(Plain*)*)* nested_plain = &apply_strict; // error: mismatched types, a parameter that is a function pointer is compared exactly, though this is safe
+    │                                    ^^^^^^^^^^^^^ expected `int(int(int(int*, int*)*)*)*`, found `int(int(int* restrict, int* restrict)*)*`
+error: mismatched types
+    ┌─ restrict_added_only_on_top.clm:23:19
+ 23 │  Second* swapped = &first; // error: mismatched types, the first parameter drops the `restrict`
+    │                    ^^^^^^ expected `int(int*, int* restrict)*`, found `int(int* restrict, int*)*`
+error: mismatched types
+    ┌─ restrict_added_only_on_top.clm:28:26
+ 28 │      Plain* dropped = b ? &sum : &plain; // error: mismatched types, on `&sum`, as each operand converts to `Plain*`
+    │                           ^^^^ expected `int(int*, int*)*`, found `int(int* restrict, int* restrict)*`
+error: cannot apply `?:` to `int(int* restrict, int*)*` and `int(int*, int* restrict)*`
+    ┌─ restrict_added_only_on_top.clm:29:20
+ 29 │      auto neither = b ? &first : (Second*)&plain; // error: `?:` operands differ, neither converts to the other
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the operands have different types

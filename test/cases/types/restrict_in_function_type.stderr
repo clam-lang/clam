@@ -3,30 +3,14 @@ error: mismatched types
  11 │  Plain* dropped = &sum; // error: mismatched types, C would drop the `restrict`
     │                   ^^^^ expected `int(int*, int*, int)*`, found `int(int* restrict, int* restrict, int)*`
 error: mismatched types
-    ┌─ restrict_in_function_type.clm:12:14
- 12 │  Sum* added = &plain; // error: mismatched types, also in this direction
-    │               ^^^^^^ expected `int(int* restrict, int* restrict, int)*`, found `int(int*, int*, int)*`
-error: mismatched types
     ┌─ restrict_in_function_type.clm:19:24
  19 │      int n = call_plain(&sum, p); // error: mismatched types, as an argument
     │                         ^^^^ expected `int(int*, int*, int)*`, found `int(int* restrict, int* restrict, int)*`
-error: mismatched types
-    ┌─ restrict_in_function_type.clm:20:22
- 20 │      n = n + call_sum(&plain, p, q); // error: as an argument, in the other direction
-    │                       ^^^^^^ expected `int(int* restrict, int* restrict, int)*`, found `int(int*, int*, int)*`
 error: mismatched types
     ┌─ restrict_in_function_type.clm:21:13
  21 │      loose = strict; // error: mismatched types, in an assignment
     │              ^^^^^^ expected `int(int*, int*, int)*`, found `int(int* restrict, int* restrict, int)*`
 error: mismatched types
-    ┌─ restrict_in_function_type.clm:22:14
- 22 │      strict = loose; // error: and in the other direction
-    │               ^^^^^ expected `int(int* restrict, int* restrict, int)*`, found `int(int*, int*, int)*`
-error: mismatched types
     ┌─ restrict_in_function_type.clm:26:30
  26 │  Plain* give_plain() { return &sum; } // error: mismatched types, in a `return`
     │                               ^^^^ expected `int(int*, int*, int)*`, found `int(int* restrict, int* restrict, int)*`
-error: mismatched types
-    ┌─ restrict_in_function_type.clm:28:26
- 28 │  Sum* give_sum() { return &plain; } // error: in the other direction
-    │                           ^^^^^^ expected `int(int* restrict, int* restrict, int)*`, found `int(int*, int*, int)*`

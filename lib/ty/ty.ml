@@ -230,6 +230,39 @@ let keeps_aliasing ~from ~into =
   | Restrict, May_alias -> false
   | Restrict, Restrict | May_alias, (Restrict | May_alias) -> true
 
+(* Whether a pointer to a function of type [from] converts to one of type
+   [into]: they are the same but for a `restrict` on a parameter itself, which
+   [into] can add and not drop.
+
+     void*?(void*?, const void*?, size_t)                  from
+     void*?(void*? restrict, const void*? restrict, size_t) into   yes
+
+   A caller through [into] keeps a promise that the function does not need. The
+   other way, a caller could break one that it needs. Only the parameters
+   themselves can differ: a parameter that is a pointer to a function, or to a
+   pointer, is compared exactly. *)
+let signature_converts ~(from : signature) ~(into : signature) =
+  let param_converts from into =
+    keeps_aliasing ~from ~into
+    && agrees (drop_outer_restrict from) (drop_outer_restrict into)
+  in
+  List.compare_lengths from.params into.params = 0
+  && from.is_variadic = into.is_variadic
+  && List.for_all2 param_converts from.params into.params
+  && agrees from.result into.result
+
+(* Whether what a pointer points to, of type [from], can be seen as an [into],
+   leaving out its qualifiers, which [sees] compares. A function can gain a
+   `restrict` on a parameter, and any other type must be the same. *)
+let pointee_converts ~from ~into =
+  match (from, into) with
+  | Function from, Function into -> signature_converts ~from ~into
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ),
+      _ ) ->
+      agrees (drop_outer_restrict from) (drop_outer_restrict into)
+
 (* Whether what is pointed to can be seen as [into]: a qualifier can be added,
    and not deeper than this, as in C.
 
@@ -243,7 +276,7 @@ let keeps_aliasing ~from ~into =
 let sees ~(from : slot) ~(into : slot) =
   both_access from.access into.access = into.access
   && keeps_aliasing ~from:from.ty ~into:into.ty
-  && agrees (drop_outer_restrict from.ty) (drop_outer_restrict into.ty)
+  && pointee_converts ~from:from.ty ~into:into.ty
 
 (* As `void*`, which can point to anything but a function. *)
 let sees_untyped ~(from : slot) ~(into : slot) =

@@ -1,0 +1,5 @@
+type Sum = int(int* restrict, int* restrict);
+
+int plain(int* a, int* b) { return *a + *b; }
+
+Sum* strict() { return &plain; } // a cast in Core, and in C, where the two types are compatible

@@ -297,6 +297,26 @@ It is about a pointer, so it is in the type of one (`aliasing`), also of one tha
 
 As in C, a copy of a `restrict` pointer is not `restrict`. `Ty.drop_outer_restrict` is the type of what is read from a place, and every `Typed.expr` has such a type. What is behind another pointer keeps it, as in `int* restrict*`.
 
+### A pointer to a function can gain a `restrict` on a parameter
+
+A pointer to a function converts to one whose function type adds a `restrict` on a parameter itself, and not to one that drops it (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"):
+
+```c
+type Sum = int(int* restrict, int* restrict);
+
+int plain(int* a, int* b) { return *a + *b; }
+
+Sum* strict() { return &plain; } // fine: the caller keeps a promise that `plain` does not need
+```
+
+It is one more case of `Ty.coerces`, so it holds wherever a coercion does, and `?:` takes the type of the operand that the other converts to (`common_type` in `expression.ml`). What is pointed to is compared by `pointee_converts` in `lib/ty/ty.ml`, which lets a function type through `signature_converts`, and compares any other type as before. So a second pointer, as `int(int*)**` to `int(int* restrict)**`, gets no such conversion, and neither does a parameter that is itself a pointer to a function. A redeclaration and `Matching` use `Ty.signatures_agree`, which stays exact.
+
+`Check` wraps the value in a `Coerce`, which Core writes as a cast, and `Core_check` accepts as any cast between pointers. The C is a cast between two function pointer types that C finds compatible, as it drops the `restrict` (`test/cases/codegen/restrict_added_to_function_pointer.clm`):
+
+```
+int(int* restrict, int* restrict)* %3 = (int(int* restrict, int* restrict)*)&plain;
+```
+
 ### Enumerators are constants beside the enum
 
 `Ty.enum` has the underlying type of the enum. The enumerators are in a map beside that of the structs.
