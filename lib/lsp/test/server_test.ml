@@ -123,7 +123,6 @@ int[table::cells(2)] numbers = { 1, 2 };
     table.clm:
     -- n / 0
     main.clm:
-      2:5-2:20 evaluation of the length of an array failed | the call of `cells` stops | note: in `cells`, at table.clm:1:37: this divides by zero
     table.clm:
       1:39-1:40 this operation will fail at run time | this divides by zero
     -- 2 / (n - 2)

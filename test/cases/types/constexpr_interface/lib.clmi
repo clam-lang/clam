@@ -1,0 +1,20 @@
+constexpr int nobody(int n);
+
+int plain(int n) { return n; }
+
+constexpr int later(int n) { return hidden(n); }
+
+int declared(int n);
+constexpr int calls_plain(int n) { return declared(n); }
+
+int variable;
+constexpr int reads() { return variable; }
+
+type Key;
+constexpr int by_value(Key key) { return 1; }
+
+constexpr int always(int n) { return n / 0; }
+
+constexpr int wrong() { return "a"; }
+
+module type Inside { constexpr int inside(int n) { return n; } }

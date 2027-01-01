@@ -1,0 +1,19 @@
+module type Shape {
+    type Point;
+
+    int sides();
+}
+module given : Shape;
+
+type Key = int;
+
+constexpr int doubled(int n) { return n * 2; }
+constexpr bool is_none(Key*? key) { return key == nullptr; }
+constexpr int of_given(given::Point*? point) {
+    type Held = struct { given::Point*? point; };
+    Held held = { point };
+    return held.point == nullptr ? 4 : 5;
+}
+constexpr int()* sides_of_given() { return given::sides; }
+
+int length();

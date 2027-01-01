@@ -1,0 +1,5 @@
+module right = #include "right"; // `right.clm` includes this module
+
+int[right::right(1) + left(1)] cells = {};
+
+int run_left() { return (int)cells[..].len + right::right(2); }

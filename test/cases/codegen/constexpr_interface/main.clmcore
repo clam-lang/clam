@@ -1,0 +1,17 @@
+type Key = struct { int; };
+
+int rows(int n) {
+  int %1 = n * 2;
+  return %1;
+}
+
+bool is_none(Key* key) {
+  bool %3 = key == nullptr;
+  return %3;
+}
+
+int columns(int n) {
+  int %1 = rows(n);
+  int %2 = %1 + 1;
+  return %2;
+}

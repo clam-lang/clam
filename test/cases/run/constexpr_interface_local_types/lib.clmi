@@ -1,0 +1,9 @@
+// The `S` of this function is not the one of `b`.
+constexpr int a(int n) {
+    type S = struct { int x; int y; };
+    S s = { n, 2 };
+    return s.x * s.y;
+}
+
+int b(int n);
+int lengths();

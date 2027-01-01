@@ -166,7 +166,8 @@ let add_entity name entry st =
 
 let completeness_of = function
   | Declares -> Needs_definition
-  | Defines | Declares_extern -> Complete
+  | Defines -> Defined
+  | Declares_extern -> Extern
 
 let new_symbol name st =
   Symbol.make ~owner:st.owner st.module_.id ~index:st.module_.next_index name
@@ -186,7 +187,7 @@ let add_new name symbol { role; kind; _ } st =
 (* The symbol stays the entity's, so that the module and those that include it
    agree on what the name is. *)
 let complete name (entity : entity) =
-  add_entity name (Known { entity with completeness = Complete })
+  add_entity name (Known { entity with completeness = Defined })
 
 (* What the names are from that are there before anything is read. *)
 let declared_by st : declared_by =
@@ -195,12 +196,6 @@ let declared_by st : declared_by =
   | Functor { path = _ :: _; _ } | In_file (_ :: _) -> Module_type_of_module
   | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
       Interface
-
-(* A function or a variable is complete in an interface only if it is
-   `extern`. *)
-let not_the_interface's ~declared_by name span = function
-  | Function | Variable -> extern_only_in_interface name span
-  | Type | Constant -> already_defined ~declared_by name span
 
 (* The first declaration in the `.clm` of a name that the interface has:
 
@@ -211,6 +206,9 @@ let not_the_interface's ~declared_by name span = function
      extern int f();        extern int f();          fine
      extern int f();        int f() { return 1; }    error, extern only there
      type T = int;          type T = int;            error, defined twice
+     constexpr int f() {    int f();                 error, also as a
+         return 1;                                   declaration
+     }
      int f();               type f = int;            error, another kind *)
 let implement name { role; kind; span } (entity : entity) st =
   let declared_by = declared_by st in
@@ -220,12 +218,14 @@ let implement name { role; kind; span } (entity : entity) st =
     |> complete name entity
   else
     match (entity.completeness, role) with
-    | Complete, (Declares | Defines) ->
-        report (not_the_interface's ~declared_by name span kind) st
+    | Defined, (Declares | Defines | Declares_extern) ->
+        report (already_defined ~declared_by name span) st
+    | Extern, (Declares | Defines) ->
+        report (extern_only_in_interface name span) st
     | Needs_definition, Declares_extern ->
         st |> report (extern_not_in_interface name span) |> complete name entity
     | Needs_definition, Defines -> complete name entity st
-    | Needs_definition, Declares | Complete, Declares_extern -> st
+    | Needs_definition, Declares | Extern, Declares_extern -> st
 
 (* Whether two declarations in one file cannot both be there. A function can be
    declared any number of times and defined once, with `extern` in all of its
@@ -319,7 +319,7 @@ type constexpr =
   | Makes_a_constant
   | Runs_at_compile_time
   | Not_implemented_yet of string
-  | Not_decided of string
+  | Rejected of (Source.Span.t -> Diagnostic.t)
 
 let specifiers tokens ~constexpr st =
   tokens
@@ -328,23 +328,25 @@ let specifiers tokens ~constexpr st =
       | Extern, _ | Constexpr, (Makes_a_constant | Runs_at_compile_time) -> st
       | Constexpr, Not_implemented_yet what ->
           not_implemented token.span what st
-      | Constexpr, Not_decided what ->
-          report (Diagnostic.not_decided token.span what) st
+      | Constexpr, Rejected diagnostic -> report (diagnostic token.span) st
       | kind, _ ->
           not_implemented token.span
             (Format.asprintf "`%a` at module level is" Token.pp_kind kind)
             st)
 
-(* A function runs at compile time where it is defined in a `.clm`. A `.clmi`
-   will define one too, and the module type of a functor's parameter is not
-   decided ([DESIGN.md], "`constexpr` functions"). *)
+(* A function runs at compile time where it is defined, in a `.clm` or in a
+   `.clmi`. The module type of a functor's parameter is not decided
+   ([DESIGN.md], "`constexpr` functions"). *)
 let function_constexpr decl ~extern st =
   match (extern, Fn_decl.body decl, st.place, st.owner) with
   | true, _, _, _ -> Not_implemented_yet "a `constexpr` function of C is"
   | false, _, Module_type, _ ->
-      Not_decided "a `constexpr` function in a module type is"
-  | false, _, Interface, _ ->
-      Not_implemented_yet "a `constexpr` function in an interface is"
+      Rejected
+        (fun span ->
+          Diagnostic.not_decided span
+            "a `constexpr` function in a module type is")
+  | false, None, Interface, _ -> Rejected constexpr_without_body_in_interface
+  | false, Some _, Interface, _ -> Runs_at_compile_time
   | false, None, Implementation, _ ->
       Not_implemented_yet "a `constexpr` function declared without a body is"
   | false, Some _, Implementation, (In_file _ | Module _) ->
@@ -356,16 +358,20 @@ let function_constexpr decl ~extern st =
       Not_implemented_yet "a `constexpr` function in a functor is"
 
 (* A body that cannot be there is reported, and the function is then taken to be
-   declared there. *)
+   declared there. A `constexpr` function of an interface is defined there, also
+   if its body is missing, which is reported. *)
 let function_role decl place ~extern =
-  match (extern, Fn_decl.body decl, place) with
+  match (extern, place, Fn_decl.body decl) with
   | true, _, _ -> Declares_extern
-  | false, Some _, Implementation -> Defines
-  | false, None, _ | false, Some _, (Interface | Module_type) -> Declares
+  | false, Implementation, Some _ -> Defines
+  | false, Implementation, None | false, Module_type, _ -> Declares
+  | false, Interface, _ ->
+      if Fn_decl.is_constexpr decl then Defines else Declares
 
 let misplaced_body decl ~extern st =
   match (Option.bind (Fn_decl.body decl) span, extern, st.place) with
   | Some span, true, _ -> report (extern_with_body span) st
+  | Some _, false, Interface when Fn_decl.is_constexpr decl -> st
   | Some span, false, Interface -> report (body_in_interface span) st
   | Some span, false, Module_type -> report (body_in_module_type span) st
   | Some _, false, Implementation | None, _, _ -> st
@@ -534,7 +540,7 @@ let add_module token entry ~completeness ~naming st =
       let undefined_modules =
         match completeness with
         | Needs_definition -> String.Set.add name undefined_modules
-        | Complete -> undefined_modules
+        | Defined | Extern -> undefined_modules
       in
       {
         st with
@@ -1153,7 +1159,7 @@ let define_type base binding ({ result; given }, st) =
       match (Names.find_opt name given, find name result) with
       | Some earlier, _ -> rejected (declared_twice name span ~earlier)
       | None, Some (Known ({ kind = Type; _ } as entity)) ->
-          let entry = Known { entity with completeness = Complete } in
+          let entry = Known { entity with completeness = Defined } in
           let entities = Names.add name entry result.entities in
           let given_types = String.Set.add name result.given_types in
           ( {
@@ -2089,7 +2095,7 @@ let completeness_of_module entry decl =
   | Known (Plain _), Some Module_declared
   | Known (Functor _), Some (Functor_declared _) ->
       Needs_definition
-  | (Known (Plain _ | Functor _) | Unknown | Unusable _), _ -> Complete
+  | (Known (Plain _ | Functor _) | Unknown | Unusable _), _ -> Defined
 
 let awaited_definition decl st =
   declared_name (Module_decl.name decl)
@@ -2294,7 +2300,8 @@ let definitions_owed st =
           match Names.find_opt name st.declared with
           | None -> report (interface_not_satisfied name kind) st
           | Some { span; _ } -> report (never_defined name span) st)
-      | Known { completeness = Complete; _ } | Unknown | Unusable _ -> st)
+      | Known { completeness = Defined | Extern; _ } | Unknown | Unusable _ ->
+          st)
     st.module_.entities st
 
 (* The modules and functors that [declared_in] only declares, each with its
@@ -2403,7 +2410,7 @@ let with_modules_of declared_in st =
 let inherit_from inherited st =
   let is_inherited name = function
     | Known { kind = Type; completeness; _ } ->
-        completeness = Complete
+        completeness = Defined
         && not (String.Set.mem name inherited.given_types)
     | Known { kind = Constant; _ } | Unknown | Unusable _ -> true
     | Known { kind = Function | Variable; _ } -> false
@@ -2941,11 +2948,11 @@ and parameter include_ (st, takes) param =
       let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
       ( write_down param (Parameter { before; base; result }) st
-        |> add_module token (Known (Plain result)) ~completeness:Complete
+        |> add_module token (Known (Plain result)) ~completeness:Defined
              ~naming:Made_here,
         Module_of { base; result } :: takes )
   | _ ->
-      ( add_module token Unknown ~completeness:Complete ~naming:Made_here st,
+      ( add_module token Unknown ~completeness:Defined ~naming:Made_here st,
         Reported :: takes )
 
 (* C headers *)

@@ -1,4 +1,5 @@
 type t = {
+  path : Path.t;
   lines : Source.Lines.t Lazy.t;
   functions : Core_eval.function_ Lazy.t Symbol.Map.t;
 }
@@ -17,13 +18,22 @@ let create ~path ~text ~symbols ({ values; structs; _ } : Interface.t) functions
     in
     { fn; declared_const }
   in
-  { lines; functions = Symbol.Map.map (fun fn -> lazy (lowered fn)) functions }
+  {
+    path;
+    lines;
+    functions = Symbol.Map.map (fun fn -> lazy (lowered fn)) functions;
+  }
 
 let find { functions; _ } symbol =
   match Symbol.Map.find_opt symbol functions with
   | Some function_ -> Lazy.force function_
   | None ->
       failwith "a `constexpr` function of another module that cannot be run"
+
+let extension { path; _ } =
+  match Path.extension path with
+  | Some extension -> extension
+  | None -> failwith "a file of Clam without an extension"
 
 let position { lines; _ } ({ start; _ } : Source.Span.t) =
   Source.Lines.position (Lazy.force lines) start

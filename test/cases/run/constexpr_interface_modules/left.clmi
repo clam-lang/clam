@@ -1,0 +1,5 @@
+module low = #include "low";
+
+constexpr int left(int n) { return low::ten_more(n) + 1; }
+
+int run_left();

@@ -12,6 +12,7 @@ int f(int int_, bool b) {
   let { Front_end.interface; typed } = Front_end.check src in
   let core =
     Lower.run ~symbols:(Front_end.symbols typed) ~interface
+      ~inherited:Lower.nothing_inherited
       ~file:(Path.of_string "a\\\"b.clm")
       ~text:src typed
   in
@@ -86,8 +87,8 @@ let emit ?source_lines ?entry_point src =
   let { Front_end.interface; typed } = Front_end.check src in
   let file = Path.of_string "main.clm" in
   let core =
-    Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
-      typed
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface
+      ~inherited:Lower.nothing_inherited ~file ~text:src typed
   in
   Core_check.run Module core |> Result.iter_error print_endline;
   C_backend.emit ?source_lines ?entry_point ~root:(Path.of_string "/")

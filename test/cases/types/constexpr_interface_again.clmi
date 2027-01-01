@@ -1,0 +1,7 @@
+constexpr int declared(int n) { return n; }
+constexpr int defined(int n) { return n; }
+constexpr int defined_as_constexpr(int n) { return n; }
+constexpr int of_c(int n) { return n; }
+constexpr int a_type(int n) { return n; }
+
+int not_constexpr(int n);

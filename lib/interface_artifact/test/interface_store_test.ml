@@ -1526,7 +1526,7 @@ int[table::cells(2)] numbers = { 1, 2 };
   check_with ~low:(low ~plain:2 ()) ();
   check_with ();
   print_endline "-- a body that stops";
-  check_with ~low:(low ~helper:"n / OFFSET" ()) ();
+  check_with ~low:(low ~helper:"n / (n - 2)" ()) ();
   check_with ();
   print_endline "-- a body with an error";
   check_with ~low:(low ~helper:"missing" ()) ();

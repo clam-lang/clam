@@ -696,7 +696,12 @@ and define import id kind { members; layout } =
 type entry = Modules.entity Modules.entry
 
 let known kind symbol : entry =
-  Known { symbol; kind; completeness = Complete; sameness = Same_symbol }
+  let completeness : Modules.completeness =
+    match (kind : Modules.entity_kind) with
+    | Function | Variable -> Extern
+    | Type | Constant -> Defined
+  in
+  Known { symbol; kind; completeness; sameness = Same_symbol }
 
 let not_implemented name reason : entry =
   Unusable (Not_implemented (Format.asprintf "`%s`, %s, is" name reason))
@@ -1030,7 +1035,7 @@ let type_entry import cursor name ty : entry =
         {
           symbol;
           kind = Type;
-          completeness = Complete;
+          completeness = Defined;
           sameness = Same_c_type slot;
         }
 

@@ -12,6 +12,7 @@ type constexpr_functions = Constexpr_functions.checked
 type lowered_functions = Lowered_functions.t
 type of_modules = Constexpr_functions.of_modules
 
+let functions_without_errors = Constexpr_functions.without_errors
 let for_others = Constexpr_functions.for_others
 
 let constant st span value =
@@ -318,6 +319,8 @@ let definitions_in constexpr st ({ names; owner; decls } : Modules.body) =
       | _ -> None)
   in
   functions
+  |> List.filter (fun ({ symbol; _ } : Typed.fn) ->
+      not (Constexpr_functions.is_of_file constexpr symbol))
   |> List.concat_map Failures.in_function
   |> List.iter (fun ({ at; undefined } : Failures.t) ->
       report st (Errors.always_fails at undefined));

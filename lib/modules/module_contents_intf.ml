@@ -46,17 +46,23 @@ module Types = struct
 
       {v
       shape.clmi    int area(Point p);         Needs_definition
-                    extern int putchar(int c); Complete: C has it
+                    extern int putchar(int c); Extern
                     type Canvas;               Needs_definition
-                    type Point = int[2];       Complete
+                    type Point = int[2];       Defined
+                    constexpr int twice(int n) {
+                        return 2 * n;
+                    }                          Defined
       shape.clm     int area(Point p) {
                         return p[0] * p[1];
-                    }                          area is Complete now
-                    type Canvas = int*;        Canvas is Complete now
+                    }                          area is Defined now
+                    type Canvas = int*;        Canvas is Defined now
       v}
 
       What is owed at the end of the `.clm` is an error. *)
-  type completeness = Complete | Needs_definition
+  type completeness =
+    | Defined
+    | Extern  (** C has it. So this is only for a function or a variable. *)
+    | Needs_definition
 
   (** When two entities of one name are one, where two modules that are opened
       both have it:

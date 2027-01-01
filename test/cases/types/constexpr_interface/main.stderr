@@ -1,0 +1,46 @@
+error: `constexpr` function declared without a body in an interface
+    ┌─ lib.clmi:1:1
+  1 │  constexpr int nobody(int n);
+    │  ^^^^^^^^^ missing a body
+    = help: define it here, as other modules run it at compile time
+error: function defined in an interface
+    ┌─ lib.clmi:3:18
+  3 │  int plain(int n) { return n; }
+    │                   ^^^^^^^^^^^^^ defined here
+    = help: define it in the `.clm` file
+error: cannot find `hidden` in this scope
+    ┌─ lib.clmi:5:37
+  5 │  constexpr int later(int n) { return hidden(n); }
+    │                                      ^^^^^^ not found in this scope
+error: cannot call non-`constexpr` function `declared` in a `constexpr` function
+    ┌─ lib.clmi:8:43
+  8 │  constexpr int calls_plain(int n) { return declared(n); }
+    │                                            ^^^^^^^^ not `constexpr`
+error: `constexpr` functions cannot refer to the variables of a module
+    ┌─ lib.clmi:11:32
+ 11 │  constexpr int reads() { return variable; }
+    │                                 ^^^^^^^^ a variable of a module
+error: the size of `Key` is not known
+    ┌─ lib.clmi:14:24
+ 14 │  constexpr int by_value(Key key) { return 1; }
+    │                         ^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Key*`
+error: this operation will fail at run time
+    ┌─ lib.clmi:16:40
+ 16 │  constexpr int always(int n) { return n / 0; }
+    │                                         ^ this divides by zero
+error: mismatched types
+    ┌─ lib.clmi:18:32
+ 18 │  constexpr int wrong() { return "a"; }
+    │                                 ^^^ expected `int`, found `const char[]`
+error: a `constexpr` function in a module type is not supported
+    ┌─ lib.clmi:20:22
+ 20 │  module type Inside { constexpr int inside(int n) { return n; } }
+    │                       ^^^^^^^^^ 
+    = note: the language has not decided this yet
+error: function defined in a module type
+    ┌─ lib.clmi:20:50
+ 20 │  module type Inside { constexpr int inside(int n) { return n; } }
+    │                                                   ^^^^^^^^^^^^^ defined here
+    = help: define it in the modules that have this type

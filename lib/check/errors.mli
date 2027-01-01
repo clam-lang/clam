@@ -1120,9 +1120,9 @@ val enumerator_not_constant :
       note: two names may be one function, which is known only when the program is linked
     v}
 
-    Not implemented yet are a call of a function of another module, an argument
-    that points to a variable of the module or is a slice that is not of a
-    string literal, and a result that is a function of C. *)
+    Not implemented yet are an argument that points to a variable of the module
+    or is a slice that is not of a string literal, and a result that is a
+    function of C. *)
 
 val only_called :
   Source.Span.t -> name:string -> type_in_c:string -> Diagnostic.t

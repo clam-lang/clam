@@ -148,6 +148,11 @@ let body_in_interface span =
     ~notes:[ Help "define it in the `.clm` file" ]
     "function defined in an interface"
 
+let constexpr_without_body_in_interface span =
+  Diagnostic.error span ~label:"missing a body"
+    ~notes:[ Help "define it here, as other modules run it at compile time" ]
+    "`constexpr` function declared without a body in an interface"
+
 let body_in_module_type span =
   Diagnostic.error span ~label:"defined here"
     ~notes:[ Help "define it in the modules that have this type" ]

@@ -1,0 +1,5 @@
+module left = #include "left";
+
+int[left::left(1) + right(1)] cells = {};
+
+int run_right() { return (int)cells[..].len + left::left(2); }

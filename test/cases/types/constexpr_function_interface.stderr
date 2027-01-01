@@ -1,4 +1,0 @@
-error: a `constexpr` function in an interface is not implemented yet
-    ┌─ constexpr_function_interface.clmi:1:1
-  1 │  constexpr int twice(int n); // not implemented: in an interface
-    │  ^^^^^^^^^ 

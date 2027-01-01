@@ -73,13 +73,19 @@ type lowered_functions
 
 type of_modules = Symbol.Module_id.t -> lowered_functions
 (** The `constexpr` functions of each module that a file reaches, which a
-    constant in the file can call. Only the modules that have no `.clmi` have
-    one, and it raises for the others. *)
+    constant in the file can call: those of the `.clmi`, or of the `.clm` if
+    there is none. For a `.clm`, its own module gives those of its `.clmi`. It
+    raises for a module that was not read. *)
+
+val functions_without_errors : constexpr_functions -> Typed.fn list
+(** [functions_without_errors functions] is those of [functions] that have no
+    error, in the order of the file. Those of a `.clmi` are defined in the C of
+    its `.clm`, which takes them from here. *)
 
 val for_others :
   constexpr_functions -> source -> Interface.t -> lowered_functions
 (** [for_others functions source types] is what a file that includes a module
-    gets of its [functions], with the types that the `.clm` of the module itself
+    gets of its [functions], with the types that the file with these functions
     knows. *)
 
 val constexpr :
@@ -96,7 +102,7 @@ val constexpr :
     [Interface.read] needs for [file], the file of [module_], as its [checks].
     [source] is the path and the text of [file]. [resolved] has what each name
     in the `constexpr` functions of [file] means, and [of_modules] the
-    `constexpr` functions of other modules.
+    `constexpr` functions of other files.
 
     {1 A constant in a type}
 

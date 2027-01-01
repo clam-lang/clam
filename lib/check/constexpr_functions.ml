@@ -81,6 +81,13 @@ let set_progress ctx symbol progress =
 let value_for (st : State.t) ({ span; _ } : Typed.fn) symbol =
   st.declarations.value symbol ~used_at:span
 
+(* This is a part of the check of the function, as nobody compiles the `.clmi` that
+   it can be in by itself. *)
+let always_fails fn =
+  Failures.in_function fn
+  |> List.map (fun ({ at; undefined } : Failures.t) ->
+      Errors.always_fails at undefined)
+
 (* A `constexpr` function is checked aside from what is being checked, which
    can be another function, as for `case twice(2):` in it. One with an error
    cannot be lowered, nor one with a part that was reported before, as a syntax
@@ -109,6 +116,7 @@ let check ctx (st : State.t) symbol { names; owner; decl } =
         @ Option.fold ~none:[]
             ~some:(fun ({ errors; _ } : Constexpr_body.t) -> errors)
             body
+        @ Option.fold ~none:[] ~some:always_fails fn
       in
       report_all st diagnostics;
       let function_ =
@@ -135,6 +143,11 @@ let lowered ctx (st : State.t) fn : Core_eval.function_ =
   in
   { fn; declared_const }
 
+(* The functions that an interface defines are of its module, but not of the
+   `.clm`, which takes them as it does those of another module. *)
+let is_of_file ctx symbol =
+  Symbols.mem symbol ctx.progress || Symbols.mem symbol ctx.definitions
+
 let lowered_once ctx st symbol fn =
   match Symbols.find_opt symbol ctx.lowered with
   | Some lowered -> lowered
@@ -143,11 +156,8 @@ let lowered_once ctx st symbol fn =
       ctx.lowered <- Symbols.add symbol lowered ctx.lowered;
       lowered
 
-let is_own ctx symbol =
-  Symbol.Module_id.equal (Symbol.module_id symbol) ctx.file.module_id
-
-(* The function [symbol] of the module, ready to run for the call at [call]. *)
-let rec own_runnable ctx st symbol ~call =
+(* The function [symbol] of the file, ready to run for the call at [call]. *)
+let rec runnable_of_file ctx st symbol ~call =
   match
     ( Symbols.find_opt symbol ctx.progress,
       Symbols.find_opt symbol ctx.definitions )
@@ -158,11 +168,10 @@ let rec own_runnable ctx st symbol ~call =
   | Some (Checked (Can_run fn)), _ -> Ok (lowered_once ctx st symbol fn)
   | None, Some definition ->
       ignore (check ctx st symbol definition);
-      own_runnable ctx st symbol ~call
-  (* [Modules] rejects a `constexpr` function without a body. *)
-  | None, None -> Error Already_reported
+      runnable_of_file ctx st symbol ~call
+  | None, None -> failwith "a `constexpr` function of another file"
 
-(* [f] of another module, as this file sees its types. That module knows only the
+(* [f] of another file, as this one sees its types. That file knows only the
    `.clmi` of this one:
 
      main.clmi    type Key;
@@ -175,20 +184,17 @@ let as_seen_here (st : State.t) ({ fn; declared_const } : Core_eval.function_)
   match st.declarations.real with
   | None -> { fn; declared_const }
   | Some real ->
-      let { Ty.abstract; body; whole = _ } = real ~used_at:call in
-      let real_type symbol =
-        match abstract symbol with
+      let real = real ~used_at:call in
+      let abstract symbol =
+        match real.abstract symbol with
         | { ty = Error; _ } -> raise Part_reported
-        | slot -> Lower.slot slot
+        | slot -> slot
       in
-      let mapper : Core_map.mapper =
-        { abstract = real_type; body; global = Fun.id; constant = Fun.id }
-      in
-      { fn = Core_map.fn mapper fn; declared_const }
+      { fn = Lower.with_types { real with abstract } fn; declared_const }
 
-(* A function of another module was checked there. If that module had an error,
-   the calls of this file would be [Skip]. *)
-let of_another_module ctx st symbol ~call =
+(* A function of another file was checked there. If that had an error, the calls of
+   this file would be [Skip]. *)
+let of_another_file ctx st symbol ~call =
   match Symbols.find_opt symbol ctx.lowered with
   | Some lowered -> lowered
   | None ->
@@ -200,8 +206,8 @@ let of_another_module ctx st symbol ~call =
       seen
 
 let runnable ctx st symbol ~call =
-  if is_own ctx symbol then own_runnable ctx st symbol ~call
-  else Ok (of_another_module ctx st symbol ~call)
+  if is_of_file ctx symbol then runnable_of_file ctx st symbol ~call
+  else Ok (of_another_file ctx st symbol ~call)
 
 let name_of_global : Core.global -> string = function
   | Native symbol -> Symbol.name symbol
@@ -250,7 +256,7 @@ let arguments st args =
 let stopped ctx problem places ~call : Constant.call_failure =
   let rec last_here at ~inside : Core_eval.place list -> _ = function
     | [] -> (at, inside)
-    | { function_; at } :: rest when is_own ctx function_ ->
+    | { function_; at } :: rest when is_of_file ctx function_ ->
         last_here at ~inside:rest rest
     | _ :: rest -> last_here at ~inside rest
   in
@@ -261,7 +267,8 @@ let stopped ctx problem places ~call : Constant.call_failure =
         List.fold ~init:called (fun _ innermost -> innermost) inside
       in
       let module_id = Symbol.module_id function_ in
-      Stopped_in_module
+      let functions = ctx.of_modules module_id in
+      Stopped_in_another_file
         {
           problem;
           at;
@@ -271,9 +278,10 @@ let stopped ctx problem places ~call : Constant.call_failure =
               function_ = Symbol.name function_;
               file =
                 Symbol.Module_id.path_from module_id
-                  ~includer:ctx.file.module_id;
-              position =
-                Lowered_functions.position (ctx.of_modules module_id) stopped_at;
+                  ~includer:ctx.file.module_id
+                |> File_path.with_extension
+                     (Lowered_functions.extension functions);
+              position = Lowered_functions.position functions stopped_at;
             };
         }
 
@@ -393,6 +401,12 @@ let for_others
        functions)
 
 let kept { kept; _ } = kept
+
+let without_errors { functions; _ } =
+  Symbols.bindings functions
+  |> List.filter_map (function
+    | _, Can_run fn -> Some fn
+    | _, Has_errors _ -> None)
 
 let function_ ctx st names decl =
   match

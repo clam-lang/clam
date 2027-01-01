@@ -3,6 +3,7 @@ open Core
 let lowered src =
   let { Front_end.interface; typed } = Front_end.check src in
   Lower.run ~symbols:(Front_end.symbols typed) ~interface
+    ~inherited:Lower.nothing_inherited
     ~file:(Path.of_string "main.clm")
     ~text:src typed
 

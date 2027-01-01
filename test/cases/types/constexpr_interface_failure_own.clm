@@ -1,0 +1,4 @@
+int own = share(0);
+
+constexpr int through(int n) { return share(n); }
+int led_to = through(0);

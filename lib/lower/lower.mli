@@ -69,20 +69,53 @@ val declaration : Symbol.t -> Interface.value -> Core.import
     or variable [symbol], declared as [value], says of it. It raises for a
     constant, which nothing declares. *)
 
+type inherited
+(** The functions that the `.clmi` of a module defines, in Core. *)
+
+val nothing_inherited : inherited
+(** [nothing_inherited] is for a module that has no `.clmi`. *)
+
+val inherited :
+  symbols:Symbol.Supply.t ->
+  interface:Interface.t ->
+  real:Ty.substitution ->
+  file:Path.t ->
+  text:string ->
+  Typed.fn list ->
+  inherited
+(** [inherited ~symbols ~interface ~real ~file ~text functions] is [functions],
+    the `constexpr` functions that the `.clmi` at [file] with this [text]
+    defines. [interface] has the types that the `.clmi` knows, and [real] what
+    the `.clm` puts for them, as in {!with_types}. [symbols] is as for {!run}.
+*)
+
 val run :
   symbols:Symbol.Supply.t ->
   interface:Interface.t ->
   file:Path.t ->
   text:string ->
+  inherited:inherited ->
   Typed.t ->
   Core.t
-(** [run ~symbols ~interface ~file ~text typed] is the module [typed] in Core,
-    without the bodies of its functors. [symbols] gives new symbols of the
-    module. [interface] has the declarations that the module sees, its own and
-    those it includes. A struct in a module type is not in the result, as no
-    value has it for a type: only a module of that module type has values.
-    [file] and [text] are the source, which the message of a failed check gives
-    a position in.
+(** [run ~symbols ~interface ~file ~text ~inherited typed] is the module [typed]
+    in Core, without the bodies of its functors. What its interface defines,
+    [inherited], is a part of it, as every other module only declares that:
+
+    {v
+    // table.clmi
+    constexpr int rows(int n) { return n * 2; }
+
+    // table.clm
+    int columns(int n) { return rows(n) + 1; }
+
+    the Core of `table` has `rows` and `columns`
+    v}
+
+    [symbols] gives new symbols of the module. [interface] has the declarations
+    that the module sees, its own and those it includes. A struct in a module
+    type is not in the result, as no value has it for a type: only a module of
+    that module type has values. [file] and [text] are the source, which the
+    message of a failed check gives a position in.
 
     The module must have no errors: this raises on [Typed.Invalid]. *)
 
@@ -137,8 +170,21 @@ val function_alone :
 
     [fn] must have no errors: this raises on [Typed.Invalid]. *)
 
-val slot : Ty.slot -> Core.slot
-(** [slot s] is the place [s] in Core. It raises on an [Error] in [s]. *)
+val with_types : Ty.substitution -> Core.fn -> Core.fn
+(** [with_types types f] is the function [f] with the types of [types] in the
+    place of the abstract ones and the structs in it. It is for a function that
+    was lowered for a file that knows less about them:
+
+    {v
+    // table.clmi
+    type Key;
+    constexpr bool is_none(Key*? key) { return key == nullptr; }
+
+    // table.clm
+    type Key = int;            here `is_none` has an `int*?`
+    v}
+
+    It raises on an [Error] in [types]. *)
 
 val body_alone : Ty.body -> Core.body
 (** [body_alone body] is the members of a struct, a union or an enum union in

@@ -1,0 +1,22 @@
+module virtio = #include "virtio.h";
+
+// Nothing says here that a `Key` is aligned.
+type Key;
+
+type Row = struct { char before; virtio::desc_t one; };
+
+constexpr Key* either(Key* first, Key* second, bool is_first) {
+    Key*[2] both = { first, second };
+    Key** at = &both[is_first ? 0 : 1];
+    return *at;
+}
+
+constexpr int flags(virtio::desc_t desc) {
+    Row row = { 'a', desc };
+    virtio::desc_t* at = &row.one;
+    virtio::desc_t[] empty = {};
+    return (int)(at.flags + empty.len);
+}
+
+Key* key(size_t index);
+bool is_aligned();

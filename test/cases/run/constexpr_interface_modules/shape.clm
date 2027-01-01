@@ -1,0 +1,18 @@
+module triangle {
+    type Point = struct { int[of_given(nullptr)] cells; };
+
+    int sides() { return 3; }
+}
+module given = triangle;
+
+constexpr int of_own() {
+    triangle::Point point = {};
+    return of_given(&point);
+}
+int[of_own()] cells = {};
+
+int length() { return (int)cells[..].len * 10 + (int)sizeof_point(); }
+size_t sizeof_point() {
+    triangle::Point point = {};
+    return point.cells[..].len;
+}

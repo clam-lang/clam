@@ -1,4 +1,4 @@
-(** The `constexpr` functions of a module, which run where a constant is needed.
+(** The `constexpr` functions of a file, which run where a constant is needed.
 
     {v
     constexpr int twice(int n) { return n * 2; }
@@ -36,11 +36,12 @@ type calls =
           lowered. Such a call has no value, and nothing is said about it. *)
 
 type source = { path : Path.t; text : string }
-(** The `.clm` of a module, which a position in Core is of. *)
+(** The `.clm` or the `.clmi` of a module, which a position in Core is of. *)
 
 type of_modules = Symbol.Module_id.t -> Lowered_functions.t
-(** The `constexpr` functions of each module that the file reaches and that has
-    no `.clmi`. *)
+(** The `constexpr` functions in the interface of each module that the file
+    reaches: its `.clmi`, or its `.clm` if it has none. For a `.clm` that has a
+    `.clmi`, its own module gives those of the `.clmi`. *)
 
 type t
 
@@ -56,9 +57,9 @@ val create :
 (** [create calls source module_ ~resolved ~of_modules ~bodies written] is for
     the `constexpr` functions that [written], the bodies of [module_] outside of
     its functors, define. [bodies] has the structs that they use. None of them
-    is checked yet. [of_modules] has the functions of other modules that they
-    and the constants of the file call. [resolved] has what each name in them
-    means, and [source] is the file that they are written in. *)
+    is checked yet. [of_modules] has the functions of other files that they and
+    the constants of the file call. [resolved] has what each name in them means,
+    and [source] is the file that they are written in. *)
 
 val call : t -> State.t -> Constant.call
 (** [call t st f args ~at] runs the call [at] of the function [f] with [args],
@@ -96,9 +97,17 @@ val for_others : checked -> source -> Interface.t -> Lowered_functions.t
     run, for the files that include the module. [source] is the file that they
     are written in, and [types] are those that it knows. *)
 
+val without_errors : checked -> Typed.fn list
+(** [without_errors checked] is the functions of [checked] that can run, in the
+    order of the file. *)
+
 val kept : checked -> State.kept
 (** [kept checked] is what the check of these functions leaves for that of the
     others. *)
+
+val is_of_file : t -> Symbol.t -> bool
+(** [is_of_file t symbol] is whether [symbol] is a `constexpr` function of the
+    file of [t]. One that the `.clmi` of a `.clm` defines is not. *)
 
 val function_ : t -> State.t -> Modules.t -> Ast.fn_decl -> Typed.fn option
 (** [function_ t st names decl] is {!Function.check}, but for a function that

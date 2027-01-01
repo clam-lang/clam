@@ -1,0 +1,3 @@
+constexpr int right(int n) { return n * 3; }
+
+int run_right();

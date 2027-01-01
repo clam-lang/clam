@@ -1,0 +1,31 @@
+module left = #include "left";
+module right = #include "right";
+module shape = #include "shape";
+module c = #include "<stdio.h>";
+
+module type Doubles { int doubled(int n); }
+module viewed : Doubles = shape;
+
+module type Keyed {
+    type Key;
+
+    bool is_none(Key*? key);
+}
+module uses(keyed : Keyed) {
+    int[shape::doubled(3)] cells = {};
+
+    bool none() { return keyed::is_none(nullptr); }
+}
+module used = uses(shape);
+
+module again = shape;
+int[again::doubled(4)] of_alias = {};
+int()* sides = shape::sides_of_given();
+
+int main() {
+    c::printf(c"%d %d\n", left::run_left(), right::run_right());
+    c::printf(c"%d %d\n", viewed::doubled(5), shape::doubled(5));
+    c::printf(c"%zu %d\n", used::cells[..].len, (int)used::none());
+    c::printf(c"%zu %d %d\n", of_alias[..].len, sides(), shape::length());
+    return 0;
+}

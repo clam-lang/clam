@@ -1,0 +1,14 @@
+// This `S` starts at the offset of the first in `lib.clmi`.
+int b(int n) {
+    type S = struct { double d; long z; };
+    S s = { 1.5, n };
+    return (int)s.z + a(1);
+}
+
+int[a(2)] held = {};
+constexpr int c(int n) {
+    int q = a(n);
+    return q + 1;
+}
+int[c(2)] also = {};
+int lengths() { return (int)held[..].len * 10 + (int)also[..].len; }

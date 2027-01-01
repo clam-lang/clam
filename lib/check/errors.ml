@@ -803,13 +803,13 @@ let stopped_at ~failed ~at ~call problem =
 
 (* A span is in the file of its diagnostic, so the place in the other file is in
    a note. *)
-let stopped_in_module ~failed ~at ~call ~called
-    ({ function_; file; position = { line; column } } :
-      Constant.place_in_module) problem =
+let stopped_in_another_file ~failed ~at ~call ~called
+    ({ function_; file; position = { line; column } } : Constant.place_in_file)
+    problem =
   let { message; label; notes } = stop ~failed problem in
   let place =
-    Format.asprintf "in `%s`, at %s.clm:%d:%d: %s" function_
-      (Path.to_string file) line column label
+    Format.asprintf "in `%s`, at %s:%d:%d: %s" function_ (Path.to_string file)
+      line column label
   in
   Diagnostic.error at
     ~label:(Format.asprintf "the call of `%s` stops" called)
@@ -838,8 +838,8 @@ let call_failed what call (failure : Constant.call_failure) =
         ~label:(Format.asprintf "the body of `%s` needs this value" name)
         (Format.asprintf "cycle detected when checking `%s`" name)
   | Stopped_at { problem; at } -> stopped_at ~failed ~at ~call problem
-  | Stopped_in_module { problem; at; called; inside } ->
-      stopped_in_module ~failed ~at ~call ~called inside problem
+  | Stopped_in_another_file { problem; at; called; inside } ->
+      stopped_in_another_file ~failed ~at ~call ~called inside problem
   | Too_many_steps limit ->
       Diagnostic.error call
         ~label:(Format.asprintf "it takes more than %d steps" limit)

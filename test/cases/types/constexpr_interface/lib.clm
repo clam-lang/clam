@@ -1,0 +1,9 @@
+type Key = int;
+
+constexpr int hidden(int n) { return n; }
+int plain(int n) { return n; }
+int declared(int n) { return n; }
+int variable = 1;
+
+// What is wrong in `wrong` is said where it is written, and not again here.
+int[wrong()] cells = {};

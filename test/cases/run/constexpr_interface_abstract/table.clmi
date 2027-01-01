@@ -1,0 +1,26 @@
+type Key;
+type Entry = struct { Key*? key; int count; };
+type Kind = enum { SMALL = 3, LARGE };
+constexpr int BASE = 2;
+
+constexpr bool is_none(Key*? key) { return key == nullptr; }
+
+constexpr Entry entry(Key*? key, int n) {
+    Entry made = { key, n + BASE };
+    return made;
+}
+
+// `Held` has a pointer to the type that only `table.clm` knows.
+constexpr int through(Key*? key) {
+    type Held = struct { Key*? key; int count; Kind kind; };
+    Held held = { key, 1, SMALL };
+    bool(Key*?)* f = is_none;
+    return f(held.key) ? (int)held.kind : held.count;
+}
+
+constexpr Key*? same(Key*? key) { return key; }
+
+Key* first();
+
+int own_length();
+int own_now();

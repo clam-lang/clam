@@ -1,0 +1,12 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_interface_failure_own.clm:1:11
+  1 │  int own = share(0);
+    │            ^^^^^^^^ the call of `share` stops
+    = note: in `share`, at constexpr_interface_failure_own.clmi:1:37: this divides by zero
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_interface_failure_own.clm:3:39
+  3 │  constexpr int through(int n) { return share(n); }
+    │                                        ^^^^^^^^ the call of `share` stops
+  4 │  int led_to = through(0);
+    │               ---------- in this call
+    = note: in `share`, at constexpr_interface_failure_own.clmi:1:37: this divides by zero

@@ -1,0 +1,5 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:3:12
+  3 │  int used = lib::share(0);
+    │             ^^^^^^^^^^^^^ the call of `share` stops
+    = note: in `share`, at lib.clmi:1:37: this divides by zero

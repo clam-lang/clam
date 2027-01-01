@@ -1,0 +1,2 @@
+constexpr int wrong() { return "a"; }
+constexpr int always(int n) { return n / 0; }
