@@ -103,6 +103,7 @@ error: expected a type
 | a parameter | the start of the body, in the same block as the body, as in C23 |
 | `int x = e;` | before `e`, as in C23 |
 | `auto x = e;` | after `e`, as the type of `x` is inferred from it |
+| `constexpr int N = e;` | as the variable above it, so `N` in `e` is this `N`, which `Check` reports as a cycle |
 | `type T = U;` | before `U`, so that `T` can have a pointer to itself |
 | an enumerator | the end of its own declaration in the body, as in C23, and then in the scope of the declaration that its type is written in: after the name that a `type` gives, and before the variables of the declaration |
 

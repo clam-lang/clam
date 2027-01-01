@@ -1,0 +1,14 @@
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_interface.clmi:4:23
+  4 │      constexpr int K = n;
+    │                        ^ non-constant value
+error: a `constexpr` constant in a function whose value changes in the conversion to `unsigned int` is not implemented yet
+    ┌─ constexpr_locals_interface.clmi:5:30
+  5 │      constexpr unsigned ALL = -1;
+    │                               ^^ 
+error: the size of `Key` is not known
+    ┌─ constexpr_locals_interface.clmi:12:15
+ 12 │      constexpr Key K = 1;
+    │                ^^^ abstract type
+    = note: only `constexpr_locals_interface.clm` knows its definition
+    = help: use it behind a pointer: `Key*`

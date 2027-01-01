@@ -1,0 +1,25 @@
+constexpr int N = 4;
+
+void f(int n) {
+    constexpr int N = N + 1; // this `N`, and not the one of the module
+    constexpr auto K = K + 1; // not in scope yet
+    constexpr int LATER = BELOW; // declared below it
+    constexpr int BELOW = 1;
+    constexpr int TWICE = 1;
+    constexpr int TWICE = 2;
+    constexpr int n = 3;
+    {
+        constexpr int INNER = 1;
+    }
+    int after = INNER;
+    switch (n) {
+        case 1:
+            constexpr int CLAUSE = 1;
+            break;
+        default:
+            after = CLAUSE;
+            break;
+    }
+}
+
+int main() { return 0; }

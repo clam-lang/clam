@@ -1,0 +1,87 @@
+extern int putchar(int c);
+
+constexpr int BASE = 4;
+
+bool check_uses_module_constant() {
+    constexpr int N = BASE * 2;
+    return N == 8;
+}
+bool check_uses_local_constant() {
+    constexpr int N = 5;
+    constexpr int M = N + 1;
+    return M - N == 1;
+}
+bool check_small_type_is_promoted() {
+    constexpr unsigned char SMALL = 200;
+    return SMALL + SMALL == 400;
+}
+bool check_unsigned_wraps() {
+    constexpr unsigned ZERO = 0;
+    return ZERO - 1 > 0;
+}
+bool check_float_is_exact() {
+    constexpr float HALF = 0.5;
+    return HALF == 0.5;
+}
+bool check_integer_as_double() {
+    constexpr double ONE = 1;
+    return ONE / 2 == 0.5;
+}
+bool check_inferred_type() {
+    constexpr auto BIG = 3000000000;
+    return BIG + BIG == 6000000000;
+}
+bool check_hides_outer() {
+    constexpr int N = 1;
+    int sum = N;
+    {
+        constexpr int N = 10;
+        sum += N;
+    }
+    return sum + N == 12;
+}
+bool check_in_loop() {
+    int sum = 0;
+    for (constexpr int STEP = 3; sum < 10;) {
+        constexpr int TWICE = STEP * 2;
+        sum += TWICE;
+    }
+    return sum == 12;
+}
+bool check_in_switch(int n) {
+    constexpr int THREE = 3;
+    switch (n) {
+        case THREE:
+            constexpr int K = 30;
+            return K == 30;
+        case THREE + 1: return true;
+        default: return false;
+    }
+}
+bool check_in_enumerator() {
+    constexpr int N = 7;
+    enum { FIRST = N, SECOND } last = SECOND;
+    return (int)last == 8;
+}
+bool check_const() {
+    constexpr const int N = 7;
+    return N == 7;
+}
+
+int main() {
+    putchar(check_uses_module_constant() ? 'y' : 'n');
+    putchar(check_uses_local_constant() ? 'y' : 'n');
+    putchar(check_small_type_is_promoted() ? 'y' : 'n');
+    putchar(check_unsigned_wraps() ? 'y' : 'n');
+    putchar(check_float_is_exact() ? 'y' : 'n');
+    putchar(check_integer_as_double() ? 'y' : 'n');
+    putchar(check_inferred_type() ? 'y' : 'n');
+    putchar(check_hides_outer() ? 'y' : 'n');
+    putchar(check_in_loop() ? 'y' : 'n');
+    putchar(check_in_switch(3) ? 'y' : 'n');
+    putchar(check_in_switch(4) ? 'y' : 'n');
+    putchar(check_in_enumerator() ? 'y' : 'n');
+    putchar(check_const() ? 'y' : 'n');
+    putchar('\n');
+    return 0;
+}

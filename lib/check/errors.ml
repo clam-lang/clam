@@ -306,6 +306,24 @@ let no_address span =
   Diagnostic.error span ~label:"has no address"
     "cannot take the address of this expression"
 
+let constexpr_local_changes span ~(from : Ty.t) ~(into : Ty.t) =
+  Diagnostic.not_implemented span
+    (match (from, into) with
+    | Floating _, (Integer _ | Bool) ->
+        Format.asprintf
+          "a `constexpr` constant of type `%a` in a function with a value of \
+           type `%a` is"
+          Ty.pp into Ty.pp from
+    | _ ->
+        Format.asprintf
+          "a `constexpr` constant in a function whose value changes in the \
+           conversion to `%a` is"
+          Ty.pp into)
+
+let volatile_constexpr span =
+  Diagnostic.not_implemented span
+    "a `volatile` `constexpr` constant in a function is"
+
 let address_of_constexpr span =
   Diagnostic.not_implemented span
     "taking the address of a `constexpr` constant is"

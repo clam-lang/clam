@@ -129,7 +129,11 @@ let kind_of (st : State.t) symbol ~used_at =
     (Symbols.find_opt symbol st.locals, Symbols.find_opt symbol st.constants)
   with
   | Some slot, _ -> Some (Local_or_global slot)
-  | None, Some constant -> Some (Constant_name constant)
+  | None, Some (Evaluated constant) ->
+      Option.map (fun constant -> Constant_name constant) constant
+  (* The initializer is checked with a state of its own. *)
+  | None, Some (Being_evaluated _) ->
+      failwith "a constant that is used while it is evaluated"
   | None, None when is_type st symbol -> Some Type_name
   | None, None -> st.declarations.value symbol ~used_at |> Option.map declared
 
@@ -166,6 +170,17 @@ let report_other_copy (st : State.t) e symbol name use =
   | None, (Local_or_global _ | Constant_name _ | Type_name), _ ->
       ()
 
+let literal_of span (constant : Interface.constant) =
+  match constant with
+  | Integer_constant { ty; value } -> typed span (Int value) (Integer ty)
+  | Floating_constant { ty; value } -> typed span (Floating value) (Floating ty)
+  | Bool_constant value -> typed span (Bool value) Bool
+  | Enumerator { enum; value } | Enum_constant { enum; value } ->
+      typed span (Int value) (Enum enum)
+  | C_string { element; units } ->
+      typed span (Text units) (Interface.c_string element)
+  | Null -> typed span Null Nullptr
+
 let without_parens = Uses.without_parens
 
 let takes ({ params; is_variadic; _ } : Ty.signature) args =
@@ -183,29 +198,29 @@ let named (st : State.t) e =
    other than an enumerator, is `constexpr`: C23 gives it an address, as it is
    an object. A macro of a C header has no address, as in C. *)
 let no_address_of (st : State.t) e =
-  match
-    Uses.named st.resolved e
-    |> Option.and_then (fun symbol ->
-        let used_at = expr_span (Uses.without_parens e) in
-        st.declarations.value symbol ~used_at)
-  with
-  | Some
-      {
-        kind =
-          Constant
-            ( Integer_constant _ | Floating_constant _ | Bool_constant _
-            | Enum_constant _ | C_string _ | Null );
-        linkage = Native;
-      } ->
-      Errors.address_of_constexpr
-  | Some { kind = Constant _; linkage = C_symbol | C_header _ }
-  | Some
-      {
-        kind = Constant (Enumerator _) | Function _ | Variable _ | Expression _;
-        _;
-      }
-  | None ->
-      Errors.no_address
+  let of_constant : Interface.constant -> _ = function
+    | Integer_constant _ | Floating_constant _ | Bool_constant _
+    | Enum_constant _ | C_string _ | Null ->
+        Errors.address_of_constexpr
+    | Enumerator _ -> Errors.no_address
+  in
+  let of_value : Interface.value option -> _ = function
+    | Some { kind = Constant constant; linkage = Native } ->
+        of_constant constant
+    | Some { kind = Constant _; linkage = C_symbol | C_header _ }
+    | Some { kind = Function _ | Variable _ | Expression _; _ }
+    | None ->
+        Errors.no_address
+  in
+  match Uses.named st.resolved e with
+  | None -> Errors.no_address
+  | Some symbol -> (
+      match Symbols.find_opt symbol st.constants with
+      | Some (Evaluated (Some constant)) -> of_constant constant
+      | Some (Evaluated None | Being_evaluated _) -> Errors.no_address
+      | None ->
+          let used_at = expr_span (Uses.without_parens e) in
+          of_value (st.declarations.value symbol ~used_at))
 
 (* Members *)
 
@@ -942,23 +957,32 @@ let misread_type st e =
       Some (base, Errors.cast_before_postfix)
   | None, _ -> None
 
+type converted = { found : Typed.expr; value : Typed.expr }
+
 (* An expression where a type is required. The required type is passed down only
    where it can matter:
 
      Point p = b ? { 1, 2 } : q;    to each branch, as braces need it
      double d = b ? 1 : 2.5;        not to the branches of a number, which first
                                     convert to one type *)
-let rec expr st ~(expected : Ty.t) e =
+let rec expr st ~expected e = (converted_expr st ~expected e).value
+
+and converted_expr st ~(expected : Ty.t) e =
+  let as_required value = { found = value; value } in
   match e with
-  | Expr_braced b -> braced st b ~expected
-  | Expr_paren _ when is_conditional e -> expr st ~expected (without_parens e)
+  | Expr_braced b -> as_required (braced st b ~expected)
+  | Expr_paren _ when is_conditional e ->
+      converted_expr st ~expected (without_parens e)
   (* The branches of one that is a number convert to one type first. *)
   | Expr_cond c when not (Ty.is_arithmetic expected) ->
       let condition, then_, else_ =
         each_branch st c ~check:(expr_opt st ~within:(expr_span e) ~expected)
       in
-      typed (expr_span e) (Conditional { condition; then_; else_ }) expected
-  | _ -> require st e ~expected (infer st e)
+      as_required
+        (typed (expr_span e) (Conditional { condition; then_; else_ }) expected)
+  | _ ->
+      let found = infer st e in
+      { found; value = require st e ~expected found }
 
 (* One that is missing has been reported, and has the span of what it is missing
    from. *)
@@ -1057,7 +1081,6 @@ and locate_as_read st e =
    - An optional that was found not to be null is a place that holds a `T*`, so
      `*p` is allowed after `if (p != nullptr)`. *)
 and locate_name st e use =
-  let constant kind ty = Value (typed (expr_span e) kind ty) in
   let found = named st e in
   Option.iter
     (fun (symbol, name) -> report_other_copy st e symbol name use)
@@ -1080,17 +1103,8 @@ and locate_name st e use =
   | Some (symbol, Function_name signature) ->
       let ty = Ty.mutable_ (Function signature) in
       Function_at (typed (expr_span e) (Function symbol) (Ty.pointer_to ty))
-  | Some (_, Constant_name (Integer_constant { ty; value })) ->
-      constant (Int value) (Integer ty)
-  | Some (_, Constant_name (Floating_constant { ty; value })) ->
-      constant (Floating value) (Floating ty)
-  | Some (_, Constant_name (Bool_constant value)) -> constant (Bool value) Bool
-  | Some (_, Constant_name (Enumerator { enum; value }))
-  | Some (_, Constant_name (Enum_constant { enum; value })) ->
-      constant (Int value) (Enum enum)
-  | Some (_, Constant_name (C_string { element; units })) ->
-      constant (Text units) (Interface.c_string element)
-  | Some (_, Constant_name Null) -> constant Null Nullptr
+  | Some (_, Constant_name constant) ->
+      Value (literal_of (expr_span e) constant)
   | Some (symbol, Expression_name { slot; gives }) ->
       evaluated e symbol slot gives
   | Some (_, Type_name) -> Value (reject st e Errors.type_as_value)

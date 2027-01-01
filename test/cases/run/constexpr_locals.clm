@@ -1,0 +1,154 @@
+module stdio = #include "<stdio.h>";
+
+constexpr int BASE = 4;
+
+constexpr int twice(int n) { return n * 2; }
+
+constexpr int factorial(int n) {
+    constexpr int ONE = 1;
+    int result = ONE;
+    for (int i = ONE + 1; i <= n; i++) {
+        constexpr int STEP = twice(ONE) - 1; // a call in a function that runs at compile time
+        result *= i * STEP;
+    }
+    return result;
+}
+
+constexpr int of_module = factorial(4);
+
+type Level = enum { LOW = 1, HIGH = 5 };
+
+int clause(int n) {
+    constexpr int THREE = 3;
+    switch (n) {
+        case THREE: return 30;
+        case THREE + 1:
+            constexpr int K = 41;
+            return K;
+        default:
+            constexpr int K = 9; // another `K`
+            return K;
+    }
+}
+
+void types_and_lengths() {
+    constexpr int N = twice(BASE) + of_module;
+    constexpr int M = N + 1, L = M + 1; // the second uses the first
+    type Row = struct { int[N] cells; unsigned flag : L - 30; };
+    Row row = {};
+    enum { Q = M * 2, R } last = R;
+    int[3] some = { [M - 33] = 1, [M - 32] = 2, [M - 31] = 7 };
+    row.flag = 15;
+    (void)stdio::printf(c"%d %d %d\n", N, M, L);
+    (void)stdio::printf(
+        c"%zu %u %d %d\n",
+        row.cells[..].len,
+        row.flag,
+        (int)last,
+        some[M - 31]
+    );
+}
+
+void each_type() {
+    constexpr auto inferred = 3L;
+    constexpr const unsigned char small = 200;
+    constexpr double whole = 1;
+    constexpr float half = 0.5;
+    constexpr bool more = whole > half;
+    constexpr Level level = HIGH;
+    constexpr auto none = nullptr;
+    int*? p = none;
+    (void)stdio::printf(c"%ld %d %g %g\n", inferred, small, whole, half);
+    (void)stdio::printf(
+        c"%d %d %d\n",
+        (int)more,
+        (int)level,
+        (int)(p == nullptr)
+    );
+}
+
+void scopes() {
+    constexpr int N = 5;
+    {
+        constexpr int N = 2; // hides the one outside
+        int[N] inner = {};
+        (void)stdio::printf(c"%zu ", inner[..].len);
+    }
+    int[N] outer = {};
+    (void)stdio::printf(c"%zu\n", outer[..].len);
+}
+
+int headers() {
+    int n = 0;
+    for (constexpr int STEP = 2; n < 6;) {
+        n += STEP;
+    }
+    if (constexpr int C = 3) { // `C` is the condition
+        n += C;
+    }
+    if (constexpr int C = 3; C > 4) {
+        n = 0;
+    } else {
+        n += C;
+    }
+    while (constexpr int C = 20; n < C) {
+        n += C;
+    }
+    switch (constexpr int C = 3) {
+        case 3:
+            n += C;
+            break;
+        default:
+            n = 0;
+            break;
+    }
+    return n;
+}
+
+int deferred() {
+    int n = 1;
+    {
+        defer {
+            constexpr int D = 6;
+            n += D;
+        }
+        n *= 2;
+    }
+    return n;
+}
+
+module type Any {
+    type Key;
+    constexpr int SIZE = 3;
+}
+
+module holds(elem : Any) {
+    size_t length(const elem::Key* key) {
+        constexpr int N = elem::SIZE + twice(2);
+        type Keys = struct { const elem::Key*[N] keys; };
+        Keys keys = { { key, key, key, key, key, key, key } };
+        return keys.keys[..].len;
+    }
+}
+
+module ints {
+    type Key = int;
+    constexpr int SIZE = 3;
+}
+
+module of_ints = holds(ints);
+
+int main() {
+    types_and_lengths();
+    each_type();
+    scopes();
+    int key = 1;
+    (void)stdio::printf(c"%d %d %d\n", clause(3), clause(4), clause(5));
+    (void)stdio::printf(
+        c"%d %d %zu\n",
+        headers(),
+        deferred(),
+        of_ints::length(&key)
+    );
+    return 0;
+}

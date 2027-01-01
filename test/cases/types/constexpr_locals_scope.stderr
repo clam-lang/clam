@@ -1,0 +1,38 @@
+error: cycle detected when evaluating `N`
+    ┌─ constexpr_locals_scope.clm:4:19
+  4 │      constexpr int N = N + 1; // this `N`, and not the one of the module
+    │                    ^ its value needs itself
+error: cannot find `K` in this scope
+    ┌─ constexpr_locals_scope.clm:5:24
+  5 │      constexpr auto K = K + 1; // not in scope yet
+    │                         ^ not found in this scope
+error: cannot find `BELOW` in this scope
+    ┌─ constexpr_locals_scope.clm:6:27
+  6 │      constexpr int LATER = BELOW; // declared below it
+    │                            ^^^^^ not found in this scope
+error: the name `TWICE` is declared multiple times
+    ┌─ constexpr_locals_scope.clm:9:19
+  8 │      constexpr int TWICE = 1;
+    │                    ----- previous declaration of `TWICE` here
+  9 │      constexpr int TWICE = 2;
+    │                    ^^^^^ `TWICE` redeclared here
+error: the name `n` is declared multiple times
+    ┌─ constexpr_locals_scope.clm:10:19
+  3 │  void f(int n) {
+    │             - previous declaration of `n` here
+    ·  
+ 10 │      constexpr int n = 3;
+    │                    ^ `n` redeclared here
+error: cannot find `INNER` in this scope
+    ┌─ constexpr_locals_scope.clm:14:17
+ 14 │      int after = INNER;
+    │                  ^^^^^ not found in this scope
+error: cannot use `CLAUSE` from another case of the `switch`
+    ┌─ constexpr_locals_scope.clm:20:21
+ 17 │              constexpr int CLAUSE = 1;
+    │                            ------ declared in this case
+    ·  
+ 20 │              after = CLAUSE;
+    │                      ^^^^^^ not in scope in this case
+    = note: each case of a `switch` is its own scope
+    = help: declare `CLAUSE` before the `switch` to share it

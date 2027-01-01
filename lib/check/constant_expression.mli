@@ -36,11 +36,40 @@ type around = {
 
 (** {1 In a function} *)
 
-val in_type : Target.t -> State.t -> Interface.Elaborate.constant
-(** [in_type target st purpose e] is the value of [e], a constant in a type that
-    is written in a function that [st] is checking, as the `N` of `int[N] xs`.
-    It is the [constant] that [State.create] asks for. [purpose] says what it is
+val in_type : State.t -> Interface.Elaborate.constant
+(** [in_type st purpose e] is the value of [e], a constant in a type that is
+    written in a function that [st] is checking, as the `N` of `int[N] xs`. It
+    is the [constant] that [State.create] asks for. [purpose] says what it is
     for, for the message if it is none. *)
+
+(** The type of a `constexpr` constant in a function. *)
+type type_of_local =
+  | Declared of Ty.slot  (** the `int` of `constexpr int N = 4;` *)
+  | Inferred_by of Ast.var_decl
+      (** `constexpr auto N = 4;`, which has the type of its value *)
+
+val local :
+  State.t ->
+  Symbol.t ->
+  name:Token.t ->
+  type_of_local ->
+  Ast.expr ->
+  Interface.constant option
+(** [local st symbol ~name type_ e] is the value of the constant [symbol] that
+    the function being checked declares at [name], with the initializer [e]. It
+    is kept in [st], so that what comes after can name it:
+
+    {v
+    void f(int n) {
+        constexpr int N = 4;        4
+        constexpr int M = N * 2;    8
+        constexpr int K = n;        error: attempt to use a non-constant value in a constant
+        constexpr int L = L + 1;    error: cycle detected when evaluating `L`
+    }
+    v}
+
+    It is [None] when it has no value, which is reported here. A use of it says
+    nothing more. *)
 
 (** {1 At module level}
 

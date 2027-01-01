@@ -190,6 +190,19 @@ let conversion value ~into =
     | Ok becomes -> Becomes becomes
     | Error _ -> Has_no_value
 
+let keeps_value value ~(into : Ty.t) =
+  match (into, value) with
+  | (Integer _ | Bool), Floating_value _ -> false
+  | Integer ty, (Int_value _ | Bool_value _) -> Integer.fits ty (int_of value)
+  | Bool, (Int_value _ | Bool_value _) ->
+      Z.equal (int_of value) Z.zero || Z.equal (int_of value) Z.one
+  | Floating ty, Floating_value { value; _ } ->
+      (* A NaN is not equal to itself, and stays one. *)
+      Floating.compare Ne value value
+      || Floating.compare Eq (Floating.round ty value) value
+  | Floating ty, (Int_value _ | Bool_value _) -> Floating.has ty (int_of value)
+  | _ -> true
+
 let is_enumerator (enumerators : Ty.enumerator list) value =
   let value = int_of value in
   enumerators

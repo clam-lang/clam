@@ -1,0 +1,15 @@
+error: declaration in a condition without an initializer
+    ┌─ constexpr_locals_header_without_value.clm:2:24
+  2 │      if (constexpr int A) {
+    │                         ^ missing an initializer
+    = note: `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`
+error: declaration in a condition without an initializer
+    ┌─ constexpr_locals_header_without_value.clm:4:27
+  4 │      while (constexpr int A) {
+    │                            ^ missing an initializer
+    = note: `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`
+error: declaration in a condition without an initializer
+    ┌─ constexpr_locals_header_without_value.clm:6:28
+  6 │      switch (constexpr int A) {
+    │                             ^ missing an initializer
+    = note: `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`

@@ -9,6 +9,11 @@ let typed_local v symbol slot initializer_ : Typed.local option =
   | Some symbol, Some span -> Some { symbol; slot; initializer_; span }
   | None, _ | _, None -> None
 
+(* An `auto` declares one variable. *)
+let report_second st = function
+  | _ :: second :: _ -> report_at st (span second) Errors.inferred_several
+  | [] | [ _ ] -> ()
+
 let local st (v, ({ ty; _ } as slot : Ty.slot)) =
   let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
@@ -33,14 +38,52 @@ let inferred_local (st : State.t) decl v =
       let slot = Interface.Elaborate.inferred st.elaborate decl ~from e.ty in
       typed_local v (bind st (Variable.name v) slot) slot (Some e)
 
+(* What a declaration in a function leaves for the code after it. *)
+type declared =
+  | Local of Typed.local
+  | Constant of Typed.expr
+      (** `constexpr int N = 3;`. Each use of `N` is its value, so nothing is
+          left to do when the program runs. *)
+
+(* Nothing for one with no name, which has been reported. So has one with no
+   value that is a condition, as in `if (constexpr int N)`. *)
+let constant st ~is_condition (type_ : Constant_expression.type_of_local) v =
+  match (Variable.name v, Variable.initializer_ v) with
+  | None, _ -> None
+  | Some name, initializer_ ->
+      Resolve.definition name st.resolved
+      |> Option.map (fun symbol ->
+          let value =
+            match initializer_ with
+            | Some e -> Constant_expression.local st symbol ~name type_ e
+            | None ->
+                if not is_condition then
+                  report_at st (span v) Modules.constant_without_value;
+                set_constant st symbol (Evaluated None);
+                None
+          in
+          Constant
+            (Option.fold ~none:(invalid name.span)
+               ~some:(Expression.literal_of name.span)
+               value))
+
+let constants st ~is_condition decl =
+  let variables = Var_decl.variables decl in
+  match Var_decl.ty decl with
+  | Some written ->
+      variable_types st written variables
+      |> List.filter_map (fun (v, slot) ->
+          constant st ~is_condition (Declared slot) v)
+  | None ->
+      report_second st variables;
+      List.filter_map (constant st ~is_condition (Inferred_by decl)) variables
+
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
   | Some written, variables ->
       variable_types st written variables |> List.filter_map (local st)
   | None, variables ->
-      (match variables with
-      | _ :: second :: _ -> report_at st (span second) Errors.inferred_several
-      | [] | [ _ ] -> ());
+      report_second st variables;
       List.filter_map (inferred_local st decl) variables
 
 let local_type st decl =
@@ -53,11 +96,12 @@ let local_type st decl =
   | Some symbol, Some written -> define_type st symbol written
   | _ -> ()
 
-let locals st = function
+let declaration st ~is_condition = function
   | Decl_var decl ->
       report_all st (Interface.Annotation.attributes (Var_decl.attributes decl));
       report_all st (Interface.Annotation.alignas (Var_decl.alignas decl));
-      variables st decl
+      if Var_decl.is_constexpr decl then constants st ~is_condition decl
+      else variables st decl |> List.map (fun local -> Local local)
   | Decl_type decl ->
       local_type st decl;
       []
@@ -72,10 +116,16 @@ let of_node node kinds : Typed.stmt list =
   | Some span -> List.map (fun kind : Typed.stmt -> { kind; span }) kinds
   | None -> []
 
-let declared locals : Typed.stmt list =
-  List.map
-    (fun (l : Typed.local) : Typed.stmt -> { kind = Local l; span = l.span })
-    locals
+let locals =
+  List.filter_map (function Local local -> Some local | Constant _ -> None)
+
+let statements declared : Typed.stmt list =
+  declared
+  |> List.filter_map (function
+    | Local l -> Some { Typed.kind = Local l; span = l.span }
+    | Constant { kind = Invalid; span; _ } ->
+        Some { Typed.kind = Invalid_stmt; span }
+    | Constant _ -> None)
 
 let load_variable ({ symbol; slot; span; _ } : Typed.local) =
   typed span
@@ -104,16 +154,20 @@ let variable_condition st h
   (condition, Expression.simple_outcomes st condition)
 
 (* With no condition written, the declared variable is the condition. *)
+let declared_in_header st h =
+  let is_condition = Option.is_none (Cond_header.condition h) in
+  Cond_header.declaration h
+  |> Option.fold ~none:[] ~some:(declaration st ~is_condition)
+
 let header st h : Typed.header * Expression.outcomes =
-  let declared =
-    Cond_header.declaration h |> Option.fold ~none:[] ~some:(locals st)
-  in
+  let declared = declared_in_header st h in
   let condition, outcomes =
     match (Cond_header.condition h, List.rev declared) with
-    | None, last :: _ -> variable_condition st h last
+    | None, Local last :: _ -> variable_condition st h last
+    | None, Constant value :: _ -> (value, Expression.simple_outcomes st value)
     | e, _ -> Expression.condition st ~within:(node_span h) e
   in
-  ({ declared; condition }, outcomes)
+  ({ declared = locals declared; condition }, outcomes)
 
 let header_opt st h ~within =
   match h with
@@ -191,7 +245,7 @@ let returned st s ~(result : Ty.t) : Typed.expr option =
       | Array _ | Slice _ | Error ) ) ->
       Some (Expression.expr st ~expected:result e)
 
-(* Those of a declaration are its own, which [locals] reports, and [defer]
+(* Those of a declaration are its own, which [declaration] reports, and [defer]
    reports those of a `defer`. *)
 let attributes_before = function
   | Stmt_decl _ | Stmt_defer _ -> []
@@ -394,14 +448,13 @@ let return (st : State.t) context s : Typed.stmt list =
 
 (* As in [header], with no expression the declared variable is the operand. *)
 let selection st h : Typed.local list * Cases.operand =
-  let declared =
-    Cond_header.declaration h |> Option.fold ~none:[] ~some:(locals st)
-  in
+  let declared = declared_in_header st h in
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
-    | None, ({ slot; initializer_ = Some _; _ } as variable) :: _ ->
+    | None, Constant value :: _ -> { value; place = None }
+    | None, Local ({ slot; initializer_ = Some _; _ } as variable) :: _ ->
         { value = load_variable variable; place = Some slot }
-    | None, { symbol; slot; initializer_ = None; _ } :: _ ->
+    | None, Local { symbol; slot; initializer_ = None; _ } :: _ ->
         report_at st (span h) (fun span ->
             Errors.unset span (Symbol.name symbol) slot.ty);
         { value = invalid (node_span h); place = None }
@@ -409,7 +462,7 @@ let selection st h : Typed.local list * Cases.operand =
         let value, place = Expression.selection st ~within:(node_span h) e in
         { value; place }
   in
-  (declared, operand)
+  (locals declared, operand)
 
 let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
   match value.ty with
@@ -472,7 +525,7 @@ and named_stmt st context ~name s : Typed.stmt list =
   report_all st (Interface.Annotation.attributes (attributes_before s));
   match s with
   | Stmt_decl (Decl_attr decl) -> attribute_declaration st context decl
-  | Stmt_decl decl -> declared (locals st decl)
+  | Stmt_decl decl -> statements (declaration st ~is_condition:false decl)
   | Stmt_block b -> of_node b [ Typed.Block (block st context b) ]
   | Stmt_return s -> return st context s
   | Stmt_expr s ->
@@ -568,7 +621,8 @@ and do_ st context ~name s : Typed.stmt_kind =
 and for_ st context ~name s : Typed.stmt_kind =
   let init : Typed.stmt list =
     match For_stmt.init s with
-    | Some (For_declaration decl) -> declared (locals st decl)
+    | Some (For_declaration decl) ->
+        statements (declaration st ~is_condition:false decl)
     | Some (For_items items) -> List.concat_map (for_item st) items
     | Some For_nothing | None -> []
   in

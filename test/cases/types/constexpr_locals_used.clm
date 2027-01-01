@@ -1,0 +1,24 @@
+type Level = enum { LOW, HIGH };
+
+int f(int n) {
+    constexpr int N = 4;
+    constexpr int BIG = 300;
+    constexpr Level LEVEL = HIGH;
+    enum { ENUMERATOR = 1 } e = ENUMERATOR;
+    N = 5;
+    N += 1;
+    N++;
+    int* p = &N;
+    int* q = &(N);
+    int* r = &ENUMERATOR; // an enumerator has no address
+    unsigned char c = BIG;
+    int[3] xs = {};
+    xs[N] = 1;
+    int[LEVEL] ys = {};
+    for (constexpr int I = 0; I < 1; I++) {}
+    if (constexpr bool T = true) {
+        return n / (N - 4);
+    }
+}
+
+int main() { return 0; }

@@ -1,0 +1,11 @@
+module table = #include "table";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    constexpr int TWO_ROWS = table::capacity(2);
+    constexpr int ALL = table::CAPACITY;
+    int[TWO_ROWS] xs = {};
+    (void)stdio::printf(c"%zu %d\n", xs[..].len, ALL);
+    (void)stdio::printf(c"%d\n", table::find(table::first()));
+    return 0;
+}

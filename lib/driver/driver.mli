@@ -179,6 +179,9 @@ type analysis = {
   locals : Ty.slot Symbol.Map.t;
       (** the type of each parameter and variable that the functions of the root
           declare, and of each name that a `case` there binds *)
+  constants : Interface.constant Symbol.Map.t;
+      (** the value of each enumerator and `constexpr` constant that the
+          functions of the root declare *)
   structs : Ty.structs;
       (** the members of each struct, union and enum union that the root can
           name, also those in its functions *)

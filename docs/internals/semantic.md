@@ -268,7 +268,7 @@ int sum(Point p) {       // `p` declares the parameter
 
 The driver joins that list to those of the check and of `Interface` for the root, so the table of the root has these names too. Going to the declaration of `copy` in `copy.x` is then two lookups in it: `Named.at` at the offset gives the variable, and `Named.places` gives the name that declares it, with where it is written: in a function. A symbol that the root declares in a function is a local of the file, for `Occurrences`. A `.clmi` has functions only if they are `constexpr`, and those are checked when it is read. So their names come from there, also if that was done before and the file is in the store (`names_in_constexpr` in `driver.ml`).
 
-The type of such a name, for a summary, is in the map that the check keeps of them as it goes (`Driver.analysis.locals`). Nothing is found again from the syntax or the typed tree.
+The type of such a name, for a summary, is in the map that the check keeps of them as it goes (`Driver.analysis.locals`), and the value of a `constexpr` constant or an enumerator in another (`Driver.analysis.constants`). Nothing is found again from the syntax or the typed tree.
 
 ## What is declared outside of functions is noted where `Modules` declares it
 
@@ -957,7 +957,7 @@ module cell(elem : Ord) {
 
 - A functor of a `.clmi` that the `.clm` defines by an alias, as `module again = cell;`, is noted there with the id of `cell`, so no name defines the `again` of the interface. A module of the `.clmi` defined by an alias is handled.
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
-- A summary of a type or an enumerator that is declared in a function.
+- A summary of a type that is declared in a function.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.

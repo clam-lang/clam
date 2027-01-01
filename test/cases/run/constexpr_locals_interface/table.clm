@@ -1,0 +1,10 @@
+type Key = int;
+
+Key[CAPACITY] keys = {};
+
+int find(const Key* key) {
+    constexpr Key MISSING = -1; // `Key` is an `int` here
+    return *key == 0 ? CAPACITY : MISSING;
+}
+
+Key* first() { return &keys[0]; }

@@ -1,0 +1,29 @@
+constexpr int self(int n) {
+    constexpr int K = self(1); // needs the body that it is in
+    return K + n;
+}
+
+constexpr int one(int n) {
+    constexpr int K = two(1);
+    return K + n;
+}
+constexpr int two(int n) {
+    int[one(2)] xs = {};
+    return n;
+}
+
+constexpr int through_constant() {
+    constexpr int K = NEEDS_ITSELF;
+    return K;
+}
+constexpr int NEEDS_ITSELF = through_constant();
+
+void f() {
+    constexpr int N = N + 1;
+    constexpr int M = twice_of(M);
+    int[N + M] xs = {}; // no second error
+}
+
+constexpr int twice_of(int n) { return n * 2; }
+
+int main() { return 0; }

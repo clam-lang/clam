@@ -123,6 +123,22 @@ val eval : Typed.expr -> (Typed.constant, error) result
     where no constant is needed, as in `bool big = f(1) > 0;` in a function, it
     runs when the program runs. *)
 
+val convert : Ty.t -> Typed.constant -> (Typed.constant, error) result
+(** [convert into value] is the number [value] as an [into], as in a [Convert].
+*)
+
+val keeps_value : Typed.constant -> into:Ty.t -> bool
+(** [keeps_value value ~into] is whether C23 lets [value] be that of a
+    `constexpr` constant of the type [into] (6.7.2): a number that [into] has
+    exactly, and no floating one for an integer type or `bool`.
+
+    {v
+    constexpr unsigned char small = 200;    true
+    constexpr unsigned all = -1;            false: it becomes 4294967295
+    constexpr float tenth = 0.1;            false: it is rounded
+    constexpr int two = 2.0;                false, though it becomes 2
+    v} *)
+
 val required : call:call -> Typed.expr -> (Typed.constant, error) result
 (** [required ~call e] is the value of [e], which must be a constant, as the
     initializer of a module's variable. It is [eval e], but a call of a function

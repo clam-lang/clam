@@ -36,6 +36,7 @@ type analysis = {
   diagnostics : Source.Diagnostic.t list;
   types : Interface.t;
   locals : Ty.slot Symbol.Map.t;
+  constants : Interface.constant Symbol.Map.t;
   structs : Ty.structs;
   header_places : C_headers.places Symbol.Map.t;
   headers_read : Path.t list;
@@ -1007,6 +1008,7 @@ let analyse_implementation st path =
     diagnostics = diagnostics_of st path;
     types;
     locals = typed.locals;
+    constants = typed.constants;
     structs = typed.structs;
     header_places = C_headers.places st.headers;
     headers_read = C_headers.files st.headers;
@@ -1027,6 +1029,7 @@ let analyse_interface st path =
         diagnostics = diagnostics_of st path;
         types;
         locals = Check.locals checked;
+        constants = Check.constants checked;
         structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;

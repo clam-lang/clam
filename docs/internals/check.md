@@ -659,7 +659,34 @@ int[(int)FIRST + 1] one = {};  // fine: the cast makes it an `int`
 int[FIRST] none = {};          // error: mismatched types, expected an integer, found `Colour`
 ```
 
-Taking the address of a constant, `&LIMIT`, is not implemented either, as the constant is only a value. C23 allows it, so the error says that it is not implemented, and not the "cannot take the address of this expression" that an enumerator and a macro of a C header get, as in C. `no_address_of` in `expression.ml` tells them apart without a new constructor: a constant that Clam declares (`linkage = Native`) and that is not an `Enumerator` is a `constexpr` one.
+Taking the address of a constant, `&LIMIT`, is not implemented either, as the constant is only a value. C23 allows it, so the error says that it is not implemented, and not the "cannot take the address of this expression" that an enumerator and a macro of a C header get, as in C. `no_address_of` in `expression.ml` tells them apart without a new constructor: a constant that Clam declares (`linkage = Native`, or in a function) and that is not an `Enumerator` is a `constexpr` one.
+
+### A `constexpr` constant in a function is evaluated where it is declared
+
+```c
+int main() {
+    constexpr int N = 3;
+    int[N * 2] xs = {};
+    return (int)xs[..].len - N;    // the C has `- 3`
+}
+```
+
+`Statement` reads the type, and `Constant_expression.local` gives the value. It checks the initializer as a length in a function is checked: in a state of its own that has only the values of the names in it. The value goes into `State.constants`, beside the enumerators of the function:
+
+```
+before `constexpr int N`     N is not there
+while `3` is checked         N -> Being_evaluated
+after it                     N -> Evaluated (Some 3)
+```
+
+- A name in an expression finds it there (`kind_of` in `expression.ml`) and becomes a literal. A name in a length, or in the next constant, finds it through `name_in_function`. So nothing of `N` is in the typed tree.
+- A constant that is asked for while it is `Being_evaluated` needs itself, and is reported as at module level. No other constant can be in between, as one can only name those before it.
+- A constant that was reported is `Evaluated None`. A use of it is `Invalid` and says nothing. An `Invalid_stmt` stands where it is declared, so its function does not run at compile time.
+- An error in the initializer of a constant of a `constexpr` function is found once, as the function is checked once. The constants that such functions declare are kept with the types of their variables (`State.kept`), for an editor.
+
+The value is evaluated before it is converted to the declared type, and then converted, so that `Constant.keeps_value` can compare the two. C23 wants them equal, and a module's constant does not, which is not settled (`DESIGN.md`, "What is not implemented").
+
+### The constant of a module is compared with its module type
 
 A module is compared with its module type by the type of each constant, and then by its value:
 

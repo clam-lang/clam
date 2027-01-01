@@ -96,6 +96,21 @@ val expr : State.t -> expected:Ty.t -> Ast.expr -> Typed.expr
     With an [expected] of [Error] every type is accepted. That is for checking
     what is in [e] where the type it needs is not known. *)
 
+type converted = {
+  found : Typed.expr;  (** as it is written *)
+  value : Typed.expr;  (** as the type that is required *)
+}
+
+val converted_expr : State.t -> expected:Ty.t -> Ast.expr -> converted
+(** [converted_expr st ~expected e] is [e] as [expr] gives it, and as it was
+    before it was converted to [expected]: for `float f = 0.1;` a `double` and a
+    `float`. The two are the same if [e] takes its type from [expected], as
+    braces do. *)
+
+val literal_of : Source.Span.t -> Interface.constant -> Typed.expr
+(** [literal_of span constant] is [constant] as the literal that a use of its
+    name at [span] stands for. *)
+
 val expr_opt :
   State.t ->
   within:Source.Span.t ->

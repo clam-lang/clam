@@ -1,0 +1,83 @@
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:10:34
+ 10 │      constexpr int OF_PARAMETER = n;
+    │                                   ^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:11:33
+ 11 │      constexpr int OF_VARIABLE = v;
+    │                                  ^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:12:30
+ 12 │      constexpr int OF_CONST = c + 1;
+    │                               ^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:13:31
+ 13 │      constexpr int OF_GLOBAL = global;
+    │                                ^^^^^^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:14:28
+ 14 │      constexpr int OF_TWO = n + v;
+    │                             ^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:14:32
+ 14 │      constexpr int OF_TWO = n + v;
+    │                                 ^ non-constant value
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ constexpr_locals_not_constant.clm:15:30
+ 15 │      constexpr int OF_PLAIN = plain(1);
+    │                               ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
+error: a constant needs a value
+    ┌─ constexpr_locals_not_constant.clm:16:19
+ 16 │      constexpr int OF_NOTHING;
+    │                    ^^^^^^^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`
+error: a constant needs a value
+    ┌─ constexpr_locals_not_constant.clm:17:20
+ 17 │      constexpr auto INFERRED_OF_NOTHING;
+    │                     ^^^^^^^^^^^^^^^^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`
+error: evaluation of a constant failed
+    ┌─ constexpr_locals_not_constant.clm:18:29
+ 18 │      constexpr int DIVIDES = 1 / 0;
+    │                              ^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_locals_not_constant.clm:19:31
+ 19 │      constexpr int OVERFLOWS = 2147483647 + 1;
+    │                                ^^^^^^^^^^^^^^ this overflows
+error: constant does not fit in `unsigned char`
+    ┌─ constexpr_locals_not_constant.clm:20:39
+ 20 │      constexpr unsigned char TOO_BIG = 300;
+    │                                        ^^^ would become `44`
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: constant does not fit in `int`
+    ┌─ constexpr_locals_not_constant.clm:21:25
+ 21 │      constexpr int CUT = 2.5;
+    │                          ^^^ would become `2`
+    = help: use `(int)(...)` to convert it anyway
+error: mismatched types
+    ┌─ constexpr_locals_not_constant.clm:22:31
+ 22 │      constexpr Colour NUMBER = 1;
+    │                                ^ expected `Colour`, found `int`
+    = help: use `#to_enum(Colour, ...)`, which checks that an enumerator has the value
+error: cannot find `missing` in this scope
+    ┌─ constexpr_locals_not_constant.clm:23:29
+ 23 │      constexpr int UNKNOWN = missing;
+    │                              ^^^^^^^ not found in this scope
+error: cannot find `Missing` in this scope
+    ┌─ constexpr_locals_not_constant.clm:24:15
+ 24 │      constexpr Missing OF_MISSING = 1;
+    │                ^^^^^^^ not found in this scope
+error: `auto` cannot declare more than one variable
+    ┌─ constexpr_locals_not_constant.clm:25:31
+ 25 │      constexpr auto FIRST = 1, SECOND = 2;
+    │                                ^^^^^^^^^^ second variable
+error: attempt to use a non-constant value in a constant
+    ┌─ constexpr_locals_not_constant.clm:30:25
+ 30 │      constexpr int BAD = n;
+    │                          ^ non-constant value
+error: a constant needs a value
+    ┌─ constexpr_locals_not_constant.clm:32:19
+ 32 │      constexpr int NONE;
+    │                    ^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`

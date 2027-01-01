@@ -1,0 +1,45 @@
+error: cannot assign to this expression
+    ┌─ constexpr_locals_used.clm:8:5
+  8 │      N = 5;
+    │      ^ not assignable
+error: cannot assign to this expression
+    ┌─ constexpr_locals_used.clm:9:5
+  9 │      N += 1;
+    │      ^ not assignable
+error: cannot assign to this expression
+    ┌─ constexpr_locals_used.clm:10:5
+ 10 │      N++;
+    │      ^ not assignable
+error: taking the address of a `constexpr` constant is not implemented yet
+    ┌─ constexpr_locals_used.clm:11:15
+ 11 │      int* p = &N;
+    │                ^ 
+error: taking the address of a `constexpr` constant is not implemented yet
+    ┌─ constexpr_locals_used.clm:12:15
+ 12 │      int* q = &(N);
+    │                ^^^ 
+error: cannot take the address of this expression
+    ┌─ constexpr_locals_used.clm:13:15
+ 13 │      int* r = &ENUMERATOR; // an enumerator has no address
+    │                ^^^^^^^^^^ has no address
+error: constant does not fit in `unsigned char`
+    ┌─ constexpr_locals_used.clm:14:23
+ 14 │      unsigned char c = BIG;
+    │                        ^^^ would become `44`
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: this operation will fail at run time
+    ┌─ constexpr_locals_used.clm:16:7
+ 16 │      xs[N] = 1;
+    │        ^ this is out of bounds
+error: mismatched types
+    ┌─ constexpr_locals_used.clm:17:9
+ 17 │      int[LEVEL] ys = {};
+    │          ^^^^^ expected an integer, found `Level`
+error: cannot assign to this expression
+    ┌─ constexpr_locals_used.clm:18:38
+ 18 │      for (constexpr int I = 0; I < 1; I++) {}
+    │                                       ^ not assignable
+error: this operation will fail at run time
+    ┌─ constexpr_locals_used.clm:20:18
+ 20 │          return n / (N - 4);
+    │                   ^ this divides by zero

@@ -14,6 +14,10 @@ type of_modules = Constexpr_functions.of_modules
 
 let names functions = (Constexpr_functions.kept functions).names
 let locals functions = (Constexpr_functions.kept functions).locals
+
+let constants functions =
+  State.values (Constexpr_functions.kept functions).constants
+
 let functions_without_errors = Constexpr_functions.without_errors
 let for_others = Constexpr_functions.for_others
 
@@ -53,7 +57,7 @@ let constexpr target module_ ~resolved ~calls ~of_modules source file
   in
   let st =
     create target (Modules.id module_) ~resolved ~declarations ~bodies
-      ~constant:(Constant_expression.in_type target)
+      ~constant:Constant_expression.in_type
       ~call:(Constexpr_functions.call functions)
       ~addressed:(lazy (Uses.addressed resolved (syntax file)))
       ~kept:nothing_kept
@@ -131,15 +135,14 @@ let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
   let st =
     create target (Modules.id module_) ~resolved
       ~declarations:(Interface.declarations ~real interface)
-      ~bodies:known
-      ~constant:(Constant_expression.in_type target)
+      ~bodies:known ~constant:Constant_expression.in_type
       ~call:(Constexpr_functions.call constexpr)
       ~addressed:(lazy (Uses.addressed resolved (syntax file)))
       ~kept
   in
   let variables, functions = definitions constexpr st bodies in
   let functors = functors constexpr st module_ decls in
-  let { structs; diagnostics; locals; names } = finish st in
+  let { structs; diagnostics; locals; constants; names } = finish st in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
@@ -149,6 +152,7 @@ let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
       functors;
       structs;
       locals;
+      constants;
       names;
     }
   in

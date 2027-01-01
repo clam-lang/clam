@@ -1,0 +1,23 @@
+// Constants in functions whose types a typedef of a C header aligns.
+module virtio = #include "virtio.h";
+
+constexpr int count() {
+    constexpr virtio::wide WIDE = 3;
+    constexpr virtio::packed_uint ODD = 2;
+    virtio::wide copy = WIDE;
+    virtio::wide* at = &copy;
+    type Cells = struct { char c; virtio::desc_t[WIDE] all; };
+    Cells cells = {};
+    cells.all[ODD].len = 4;
+    virtio::desc_t* last = &cells.all[ODD];
+    constexpr unsigned int SUM = ODD + 1;
+    return *at + (int)last.len + (int)SUM;
+}
+
+int[count()] ten = {};
+
+int main() {
+    constexpr int TEN = count();
+    int[TEN] same = ten;
+    return same[..].len == 10 && count() == 10 ? 0 : 1;
+}
