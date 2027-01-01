@@ -1,0 +1,25 @@
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+
+module ints {
+    type T = int;
+}
+
+module mid = #include "mid";
+
+module a = coll::cell(ints);
+module w = mid::wrap(ints);
+
+module again(elem : coll::Any) {
+    module c = coll::cell(elem);
+
+    int pick(int n) { return c::pick(n) + c::four; }
+}
+
+module g = again(mid::ints);
+
+int main() {
+    stdio::printf(c"%d %d %d\n", a::four, mid::made::four, mid::made::pick(4)); // 4 4 1
+    stdio::printf(c"%d %d %d\n", w::five(), w::c::pick(4), g::pick(4)); // 5 1 5
+    return 0;
+}

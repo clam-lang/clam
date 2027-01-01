@@ -1,0 +1,66 @@
+module type Any { type T; }
+
+type Point = struct { int x; int y; };
+
+constexpr int K = 3;
+
+constexpr int sum(int[] values) {
+    int total = 0;
+    for (size_t i = 0; i < values.len; i++) {
+        total += values[i];
+    }
+    return total;
+}
+
+constexpr int squares(int n) {
+    type Pair = struct { int a; int b; };
+    Pair pair = { n, K };
+    int[5] values = {};
+    for (int i = 0; i < 5; i++) {
+        values[i] = i * i;
+    }
+    return sum(values[..]) + pair.a + pair.b;
+}
+
+constexpr Point mirrored(Point p) {
+    Point q = { p.y, p.x };
+    return q;
+}
+
+constexpr int length(const char[] text) { return (int)text.len; }
+
+constexpr int deferred(int n) {
+    int total = n;
+    {
+        defer total += 10;
+        total *= 2;
+    }
+    return total;
+}
+
+module cell(elem : Any) {
+    int calls = 0;
+    int first = squares(1); // 30 + 1 + 3 = 34
+    Point flipped = mirrored({ 1, 2 });
+    int five = length("hello");
+    int d = deferred(3); // 16
+
+    int pick(int n) {
+        calls++;
+        switch (n) {
+            case squares(0): // 33
+                return calls;
+            case deferred(1): // 12
+                return -calls;
+            default: return 0;
+        }
+    }
+}
+
+module ownarg {
+    type T = int;
+}
+
+module own = cell(ownarg);
+
+int own_pick(int n) { return own::pick(n); }

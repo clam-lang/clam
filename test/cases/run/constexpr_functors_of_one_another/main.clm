@@ -1,0 +1,20 @@
+module stdio = #include "<stdio.h>";
+module left = #include "left";
+module right = #include "right";
+
+module a = left::cell(left::ints);
+module b = right::cell(left::ints);
+module d = right::inner::deep(left::ints);
+
+int main() {
+    stdio::printf(c"%d %d %d %d\n", a::four, a::pick(8), b::nine, b::pick(27)); // 4 1 9 1
+    stdio::printf(
+        c"%d %d %d %d\n",
+        d::nine,
+        d::pick(4),
+        d::pick(6),
+        d::pick(5)
+    ); // 9 1 2 0
+    stdio::printf(c"%d %d\n", left::from_right(), right::from_left()); // 10 5
+    return 0;
+}

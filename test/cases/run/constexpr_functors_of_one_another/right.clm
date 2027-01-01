@@ -1,0 +1,42 @@
+module left = #include "left";
+
+type Private = struct { int a; int b; };
+
+constexpr int thrice(int n) {
+    Private p = { n, 2 * n };
+    return p.a + p.b;
+}
+
+module cell(elem : Any) {
+    int nine = thrice(3); // 9
+
+    int pick(int n) {
+        switch (n) {
+            case thrice(9): // 27
+                return 1;
+            default: return 0;
+        }
+    }
+}
+
+module inner {
+    constexpr int more(int n) { return thrice(n) + 1; }
+
+    module deep(elem : Any) {
+        int nine = more(3) - 1; // 9
+
+        int pick(int n) {
+            switch (n) {
+                case more(1): // 4
+                    return 1;
+                case thrice(2): // 6
+                    return 2;
+                default: return 0;
+            }
+        }
+    }
+}
+
+module l = left::cell(left::ints);
+
+int from_left() { return l::four + l::pick(8); } // 5

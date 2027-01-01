@@ -1,0 +1,15 @@
+module type Any { type T; }
+
+module type Cell {
+    int nine;
+
+    int pick(int n);
+}
+
+module cell(elem : Any) : Cell;
+
+module type Inner { module deep(elem : Any) : Cell; }
+
+module inner : Inner;
+
+int from_left();
