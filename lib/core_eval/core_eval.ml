@@ -69,8 +69,10 @@ type problem =
   | Not_constant
   | Compares_functions
 
+type place = { function_ : Symbol.t; at : Source.Span.t }
+
 type 'stop failure =
-  | Failed of { problem : problem; at : Source.Span.t }
+  | Failed of { problem : problem; places : place list }
   | Too_many_steps
   | Too_deep
   | Stack_full of { nested : int }
@@ -83,9 +85,22 @@ let never_set () = failwith "a read of a part that was never set"
 
 (* An evaluation stops by raising one of these, and [call] catches them. A
    [Stop] gets the span of the statement that it is raised in when it leaves
-   that statement, which makes it a [Failed_at]. *)
+   that statement, which makes it a [Failed_at]. When that leaves the function,
+   it is a [Callee_failed] with the function in its [places], and the statement
+   with the call makes it a [Failed_at] again:
+
+     int ratio(int n) { return divide(n, 0); }     [ ratio; divide ]
+     int divide(int a, int b) { return a / b; }    [ divide ] *)
 exception Stop of problem
-exception Failed_at of problem * Source.Span.t
+
+exception
+  Failed_at of {
+    problem : problem;
+    at : Source.Span.t;
+    inside : place list;  (** the [places] of the function that it calls *)
+  }
+
+exception Callee_failed of { problem : problem; places : place list }
 exception Out_of_steps
 exception Out_of_depth
 exception Callee_stopped
@@ -832,8 +847,11 @@ let rec stmts run frame list =
     | (s : Core.stmt) :: rest -> (
         count_step run;
         let control =
-          try stmt run frame ~declare s.kind
-          with Stop problem -> raise (Failed_at (problem, s.span))
+          try stmt run frame ~declare s.kind with
+          | Stop problem ->
+              raise (Failed_at { problem; at = s.span; inside = [] })
+          | Callee_failed { problem; places } ->
+              raise (Failed_at { problem; at = s.span; inside = places })
         in
         match control with
         | Next -> go rest
@@ -925,7 +943,12 @@ and invoke_body run { fn; declared_const } args =
   in
   let frame = { locals = Hashtbl.create 16; declared_const } in
   let params = List.map2 (new_block run frame) fn.params args in
-  let control = stmts run frame fn.body in
+  let control =
+    try stmts run frame fn.body
+    with Failed_at { problem; at; inside } ->
+      let place = { function_ = fn.symbol; at } in
+      raise (Callee_failed { problem; places = place :: inside })
+  in
   List.iter (free run) params;
   match control with
   | Returning value -> value
@@ -949,7 +972,8 @@ let call ~steps ~depth ~bodies ~find f args =
   in
   match invoke run f args with
   | value -> Ok value
-  | exception Failed_at (problem, at) -> Error (Failed { problem; at })
+  | exception Callee_failed { problem; places } ->
+      Error (Failed { problem; places })
   | exception Out_of_steps -> Error Too_many_steps
   | exception Out_of_depth -> Error Too_deep
   | exception Stack_overflow ->

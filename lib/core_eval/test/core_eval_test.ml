@@ -84,8 +84,17 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
   in
   match call ~steps ~depth ~bodies ~find f args with
   | Ok value -> Format.printf "%a@." pp_value value
-  | Error (Failed { problem = p; at }) ->
-      Format.printf "%s at `%s`@." (problem p) (Source.Span.text src at)
+  | Error (Failed { problem = p; places }) -> (
+      let text { at; function_ = _ } = Source.Span.text src at in
+      let in_function place =
+        Format.asprintf "`%s` in %s" (text place) (Symbol.name place.function_)
+      in
+      match List.rev places with
+      | [ place ] -> Format.printf "%s at `%s`@." (problem p) (text place)
+      | innermost_first ->
+          Format.printf "%s at %s@." (problem p)
+            (List.map in_function innermost_first
+            |> String.concat "\n  called at "))
   | Error Too_many_steps -> print_endline "too many steps"
   | Error Too_deep -> print_endline "too deep"
   | Error (Stack_full { nested = _ }) ->
@@ -196,6 +205,31 @@ let%expect_test "an index out of bounds stops the evaluation" =
 let%expect_test "an overflow stops the evaluation" =
   run "int next(int n) { return n + 1; }" "next" [ int 2147483647 ];
   [%expect {| overflow at `n + 1` |}]
+
+let%expect_test "a failure says where each function was" =
+  run
+    {|
+    int divide(int a, int b) { return a / b; }
+    int down(int n) {
+        for (int i = 0; i < 2; i++) {
+            if (i == 1) {
+                int part = n == 0 ? divide(7, n) : down(n - 1);
+                return part;
+            }
+        }
+        return 0;
+    }
+    int ratio(int n) { return down(n); }
+    |}
+    "ratio"
+    [ int 1 ];
+  [%expect
+    {|
+    division by zero at `a / b` in divide
+      called at `divide(7, n)` in down
+      called at `down(n - 1)` in down
+      called at `down(n)` in ratio
+    |}]
 
 let%expect_test "a loop that does not end takes too many steps" =
   run "int forever() { while (true) {} }" "forever" [];

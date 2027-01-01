@@ -216,8 +216,11 @@ let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
           match Evaluated.result (structs st) at.ty value with
           | Ok value -> Ok value
           | Error failure -> failed failure)
-      | Error (Failed { problem; at = where }) ->
-          failed (Stopped_at { problem; at = where })
+      | Error (Failed { problem; places }) -> (
+          match List.rev places with
+          | { at = where; function_ = _ } :: _ ->
+              failed (Stopped_at { problem; at = where })
+          | [] -> failwith "a failure in no function")
       | Error Too_many_steps -> failed (Too_many_steps steps)
       | Error Too_deep -> failed (Too_deep depth)
       | Error (Stack_full { nested }) -> failed (Stack_full nested)
