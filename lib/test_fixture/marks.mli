@@ -103,10 +103,20 @@ val fail_with_answers :
     written, and then with the marks of [names] and [diagnostics] in the place
     of its own, and raises [Failure]. *)
 
-val print_summaries : Fixture.t -> (string * point * string option) list -> unit
+val print_summaries : Fixture.t -> (string * place * string option) list -> unit
 (** [print_summaries fixture summaries] prints what each tag stands for, from
     [summaries], which has a tag, a place of it, and its summary there, or
     [None] where it has none. A tag whose summaries are the same is printed as
-    [TAG: SUMMARY], in the order of its first place. A tag whose summaries
-    differ gets a line for each, as [TAG (main.clm:3): SUMMARY]. A summary of
-    several lines is printed as it is. *)
+    [TAG: SUMMARY], in the order of its first place, and a summary of several
+    lines as it is. A tag whose summaries differ is printed with the lines of
+    its places, and the summary of each under it as a mark, on one line:
+
+    {v
+    second, which differs:
+    int g() { return t::second::size() + tt::second::size(); }
+    //                  ^^^^^^ module t::second
+    //                                       ^^^^^^ module tt::second
+    v}
+
+    The lines have the path of their file before them if [fixture] has more than
+    one file. *)

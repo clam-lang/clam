@@ -6,7 +6,7 @@ let%expect_test "a module with a module type, and what is in it" =
     {|//- /main.clm
 module type Ord {
     type Key;
-//       ^^^ Key decl def decl:Key.2
+//       ^^^ Key decl def decl:s::Key
     int compare(Key a, Key b);
 //      ^^^^^^^ decl:compare
 }
@@ -19,7 +19,7 @@ module ints : Ord<Key = int> = int_ord;
 
 int f(s::Key* k) { return ints::compare(1, 2); }
 //    ^ s
-//       ^^^ Key.2
+//       ^^^ s::Key
 //                        ^^^^ ints
 //                              ^^^^^^^ compare
 
@@ -32,7 +32,7 @@ module cell(elem : Ord) {
 //- /int_ord.clm
 type Key = int;
 | // def:ints def:s
-//   ^^^ def:Key.2
+//   ^^^ def:s::Key
 int compare(int a, int b) { return a - b; }
 //  ^^^^^^^ def:compare
 |};
@@ -40,7 +40,7 @@ int compare(int a, int b) { return a - b; }
     {|
     Key: type Key;
     s: module s
-    Key.2: type Key;
+    s::Key: type Key;
     ints: module ints
     compare: int compare(int, int)
     elem: module elem
@@ -83,7 +83,7 @@ module one : Counter {
 //     ^^^ def:one
 //           ^^^^^^^ Counter
     type T = int;
-//       ^ def:T.2
+//       ^ def:one::T
 
     int next(T* t) { return *t; }
 }
@@ -94,7 +94,7 @@ module three : Counter<T = one::T> = one;
 //             ^^^^^^^ Counter
 //                     ^ T
 //                         ^^^ one
-//                              ^ T.2
+//                              ^ one::T
 
 module box(elem : ord::Ord, ints : Ints) {
 //         ^^^^ def:elem
@@ -141,7 +141,7 @@ module type Outer {
     Key: type Key;
     int: nothing
     one: module one
-    T.2: type T;
+    one::T: type T;
     Held: module type Held
     Item: type Item;
     elem: module elem
@@ -172,9 +172,13 @@ module cell(elem : Has) {
   [%expect
     {|
     module: module inner
-    inner (main.clm:4): module inner
-    inner (main.clm:6): module inner
-    inner (main.clm:10): module elem::inner
+    inner, which differs:
+        module inner : Any;
+    //         ^^^^^ module inner
+        inner::Key first();
+    //  ^^^^^ module inner
+        module copy = elem::inner;
+    //                      ^^^^^ module elem::inner
     both: module both
     deep: module deep
     |}]
@@ -185,35 +189,31 @@ let%expect_test "a second name of a module in what functors make" =
     {|module type Any {
     type Key;
     int size();
-//      ^^^^ decl:size
+//      ^^^^ decl:keys::size
 }
 
 module type Has {
     module inner : Any;
 //  ^^^^^^ module
-//         ^^^^^ decl:inner decl:inner.2 decl:module def:inner def:module
+//         ^^^^^ decl:elem::inner decl:i::whole::inner decl:module def:elem::inner def:module
     type Tag;
 }
 
 module keys {
-//     ^^^^ def:copy.3 def:copy.5 def:first
+//     ^^^^ def:w::in::copy def:s::copy def:t::first
     type Key = int;
-//       ^^^ decl:Key.2 def:Key.2
-    int size() {
-//      ^^^^ def:size
-        return 4;
-    }
+//       ^^^ decl:keys::Key def:keys::Key
+    int size() { return 4; }
+//      ^^^^ def:keys::size
 }
 
 module has {
-//     ^^^ def:whole.2
+//     ^^^ def:i::whole
     module inner {
-//         ^^^^^ def:copy.2 def:inner.2 def:second
+//         ^^^^^ def:i::copy def:i::whole::inner def:second
         type Key = long;
-//           ^^^ decl:Key def:Key
-        int size() {
-            return 8;
-        }
+//           ^^^ decl:has::inner::Key def:has::inner::Key
+        int size() { return 8; }
     }
     type Tag = char;
 //       ^^^ decl:Tag def:Tag
@@ -222,36 +222,34 @@ module has {
 module sealed(elem : Any) {
 //            ^^^^ def:copy
     module copy : Any = elem;
-//         ^^^^ copy decl decl:copy.5
+//         ^^^^ copy decl decl:s::copy
 }
 
 module of_inner(elem : Has) {
 //              ^^^^ def:whole
     module copy = elem::inner;
-//         ^^^^ decl:copy.2
-//                      ^^^^^ inner
+//         ^^^^ decl:i::copy
+//                      ^^^^^ elem::inner
     module whole = elem;
-//         ^^^^^ whole decl decl:whole.2
+//         ^^^^^ whole decl decl:i::whole
 }
 
 module wrap(elem : Any) {
     module in {
 //         ^^ decl:in def:in
         module copy = elem;
-//             ^^^^ decl:copy.3 decl:copy.4
+//             ^^^^ decl:w::in::copy decl:ww::in::copy
     }
     type Key = elem::Key;
-//       ^^^ decl:Key.3 def:Key.3
-    int size() {
-//      ^^^^ decl:size.2 def:size.2
-        return elem::size() + 1;
-    }
+//       ^^^ decl:wrap::Key def:wrap::Key
+    int size() { return elem::size() + 1; }
+//      ^^^^ decl:wrap::size def:wrap::size
 }
 
 module two(left : Any, right : Any) {
 //                     ^^^^^ decl:right def:right
     module first = left;
-//         ^^^^^ decl:first decl:first.2
+//         ^^^^^ decl:t::first decl:tt::first
     module second = right;
 //         ^^^^^^ decl:second
 //                  ^^^^^ right
@@ -260,73 +258,79 @@ module two(left : Any, right : Any) {
 module s = sealed(keys);
 module i = of_inner(has);
 module w = wrap(keys);
-//     ^ def:copy.4 def:first.2
+//     ^ def:ww::in::copy def:tt::first
 module ww = wrap(w);
 module t = two(keys, has::inner);
 module tt = two(w, i::copy);
 
 int main() {
     i::copy::Key a = 0;
-//     ^^^^ copy.2
-//           ^^^ Key
+//     ^^^^ i::copy
+//           ^^^ has::inner::Key
     i::whole::inner::Key b = 0;
-//     ^^^^^ whole.2
-//            ^^^^^ inner.2
-//                   ^^^ Key
+//     ^^^^^ i::whole
+//            ^^^^^ i::whole::inner
+//                   ^^^ has::inner::Key
     i::whole::Tag c = 0;
-//     ^^^^^ whole.2
+//     ^^^^^ i::whole
 //            ^^^ Tag
     w::in::copy::Key d = 0;
 //     ^^ in
-//         ^^^^ copy.3
-//               ^^^ Key.2
+//         ^^^^ w::in::copy
+//               ^^^ keys::Key
     ww::in::copy::Key e = 0;
-//          ^^^^ copy.4
-//                ^^^ Key.3
+//          ^^^^ ww::in::copy
+//                ^^^ wrap::Key
     ww::Key f = 0;
-//      ^^^ Key.3
+//      ^^^ wrap::Key
     t::first::Key m = 0;
-//     ^^^^^ first
-//            ^^^ Key.2
+//     ^^^^^ t::first
+//            ^^^ keys::Key
     t::second::Key n = 0;
 //     ^^^^^^ second
-//             ^^^ Key
+//             ^^^ has::inner::Key
     tt::first::Key o = 0;
-//      ^^^^^ first.2
-//             ^^^ Key.3
+//      ^^^^^ tt::first
+//             ^^^ wrap::Key
     tt::second::Key p = 0;
 //      ^^^^^^ second
-//              ^^^ Key
-    return (int)(a + b + c + d + e + f + m + n + o + p) + s::copy::size() + tt::first::size() + tt::second::size();
-//                                                           ^^^^ copy.5
-//                                                                 ^^^^ size
-//                                                                                     ^^^^ size.2
+//              ^^^ has::inner::Key
+    return (int)(a + b + c + d + e + f + m + n + o + p)
+        + s::copy::size()
+//           ^^^^ s::copy
+//                 ^^^^ keys::size
+        + tt::first::size()
+//                   ^^^^ wrap::size
+        + tt::second::size();
 }
 |};
   [%expect
     {|
     module: module inner
     copy: module copy
-    inner: module elem::inner
+    elem::inner: module elem::inner
     whole: module whole
     right: module right
-    copy.2: module i::copy
-    Key: type Key = long;
-    whole.2: module i::whole
-    inner.2: module i::whole::inner
+    i::copy: module i::copy
+    has::inner::Key: type Key = long;
+    i::whole: module i::whole
+    i::whole::inner: module i::whole::inner
     Tag: type Tag = char;
     in: module w::in
-    copy.3: module w::in::copy
-    Key.2: type Key = int;
-    copy.4: module ww::in::copy
-    Key.3: type Key = int;
-    first: module t::first
-    second (main.clm:67): module t::second
-    second (main.clm:69): module tt::second
-    first.2: module tt::first
-    copy.5: module s::copy
-    size: int size()
-    size.2: int size()
+    w::in::copy: module w::in::copy
+    keys::Key: type Key = int;
+    ww::in::copy: module ww::in::copy
+    wrap::Key: type Key = int;
+    t::first: module t::first
+    second, which differs:
+        t::second::Key n = 0;
+    //     ^^^^^^ module t::second
+        tt::second::Key p = 0;
+    //      ^^^^^^ module tt::second
+    tt::first: module tt::first
+    s::copy: module s::copy
+    keys::size: int size()
+    wrap::size: int size()
     |}]
 
 let%expect_test "what a module that is declared further down has" =
@@ -370,28 +374,22 @@ module x = top(ints);
   [%expect
     {|
     own: module inner::own
-    Cell (main.clm:15): type Cell = struct {
-        int key;
-    };
-    Cell (main.clm:15): type Cell = struct {
-        Key key;
-    };
-    Cell (main.clm:17): type Cell = struct {
-        Key key;
-    };
-    Cell (main.clm:18): type Cell = struct {
-        Key key;
-    };
+    Cell, which differs:
+            type Both = struct { own::Cell first; late::Cell second; };
+    //                                ^^^^ type Cell = struct { int key; };
+    //                                                  ^^^^ type Cell = struct { Key key; };
+            late::Cell* none(late::Cell* cell) {
+    //            ^^^^ type Cell = struct { Key key; };
+                late::Cell copy = *cell;
+    //                ^^^^ type Cell = struct { Key key; };
     late: module late
     |}]
 
 let%expect_test "in a module that is written in the file" =
   check [ Hover; Definition ]
     {|//- /main.clm
-module type Any {
-    type Key;
-//       ^^^ def:Key.2
-}
+module type Any { type Key; }
+//                     ^^^ def:arg::Key
 
 module elem = #include "a";
 
@@ -399,17 +397,17 @@ module outer {
 //     ^^^^^ outer def
     module elem {
 //  ^^^^^^ module
-//         ^^^^ elem def def:module
+//         ^^^^ outer::elem def def:module
         type Key = int;
-//           ^^^ def:Key
+//           ^^^ def:outer::elem::Key
 
         int three = 3;
     }
 
     type Pair = struct { elem::Key a; };
 //       ^^^^ Pair def
-//                       ^^^^ elem
-//                             ^^^ Key
+//                       ^^^^ outer::elem
+//                             ^^^ outer::elem::Key
 
     int count = 0;
 //      ^^^^^ count def
@@ -430,7 +428,7 @@ module outer {
 //         ^^^^ def:cell
         int go(arg::Key* key, Pair* pair) { return count; }
 //          ^^ def:go
-//                  ^^^ Key.2
+//                  ^^^ arg::Key
 //                            ^^^^ Pair
 //                                                 ^^^^^ count
     }
@@ -439,14 +437,14 @@ module outer {
 int f(outer::Pair pair, elem::Key* key) {
 //    ^^^^^ outer
 //           ^^^^ Pair
-//                      ^^^^ elem.2
-//                            ^^^ Key.3
+//                      ^^^^ elem
+//                            ^^^ elem::Key
     outer::count = 1;
 //         ^^^^^ count
     return outer::deep::first(pair) + outer::elem::three;
 //                ^^^^ deep
 //                      ^^^^^ first
-//                                           ^^^^ elem
+//                                           ^^^^ outer::elem
 }
 
 module made = outer::cell(elem);
@@ -455,25 +453,25 @@ int g(char* key, outer::Pair* pair) { return made::go(key, pair); }
 //                                                 ^^ go
 //- /a.clm
 type Key = char;
-| // def:elem.2
-//   ^^^ def:Key.3
+| // def:elem
+//   ^^^ def:elem::Key
 |};
   [%expect
     {|
     outer: module outer
     module: module outer::elem
-    elem: module outer::elem
+    outer::elem: module outer::elem
     Pair: type Pair = struct {
         int a;
     };
-    Key: type Key = int;
+    outer::elem::Key: type Key = int;
     count: int count
     deep: module outer::deep
     first: int first(Pair)
     brace: nothing
-    Key.2: type Key;
-    elem.2: module a
-    Key.3: type Key = char;
+    arg::Key: type Key;
+    elem: module a
+    elem::Key: type Key = char;
     cell: module cell(arg : Any)
     go: int go(char*, Pair*)
     |}]
@@ -483,32 +481,32 @@ let%expect_test "in a module with a body and a module type" =
     [ Hover; Declaration; Definition ]
     {|module type Stack {
     type Item;
-//       ^^^^ decl:Item.2 decl:Item.3 def:Item.3
+//       ^^^^ decl:stack::Item decl:elem::Item def:elem::Item
     Item* top();
-//        ^^^ top decl def decl:top.3 decl:top.4
+//        ^^^ Stack::top decl def decl:stack::top decl:a::shown::top
 }
 
 module stack : Stack {
 //     ^^^^^ stack decl def
     type Item = struct { int value; };
-//       ^^^^ decl:Item def:Item def:Item.2
+//       ^^^^ decl:Item def:Item def:stack::Item
 
     Item kept = { 0 };
 //  ^^^^ Item
 //       ^^^^ decl:kept def:kept
 
     Item* top() { return &kept; }
-//        ^^^ decl:top.2 def:top.2 def:top.3
+//        ^^^ decl:top def:top def:stack::top
 //                        ^^^^ kept
 
     Item* same() { return top(); }
-//                        ^^^ top.2
+//                        ^^^ top
 }
 
 int f(stack::Item* item) { return item == stack::top() ? 1 : 0; }
-//           ^^^^ Item.2
+//           ^^^^ stack::Item
 //                                        ^^^^^ stack
-//                                               ^^^ top.3
+//                                               ^^^ stack::top
 
 module holds(elem : Stack) {
     module inner {
@@ -520,12 +518,12 @@ module holds(elem : Stack) {
     module shown : Stack {
 //         ^^^^^ decl:shown def:shown
         type Item = elem::Item*?;
-//                        ^^^^ Item.3
+//                        ^^^^ elem::Item
 
         Item kept = nullptr;
 
         Item* top() { return &kept; }
-//            ^^^ def:top.4
+//            ^^^ def:a::shown::top
     }
 }
 
@@ -542,24 +540,24 @@ int g() { return a::inner::go(ints::top()) + (a::shown::top() ? 1 : 0); }
 //                  ^^^^^ inner
 //                         ^^ go
 //                                               ^^^^^ shown
-//                                                      ^^^ top.4
+//                                                      ^^^ a::shown::top
 |};
   [%expect
     {|
-    top: Item* top()
+    Stack::top: Item* top()
     stack: module stack
     Item: type Item = struct {
         int value;
     };
     kept: Item kept
-    top.2: Item* top()
-    Item.2: type Item;
-    top.3: Item* top()
-    Item.3: type Item;
+    top: Item* top()
+    stack::Item: type Item;
+    stack::top: Item* top()
+    elem::Item: type Item;
     inner: module a::inner
     go: int go(int*)
     shown: module a::shown
-    top.4: Item* top()
+    a::shown::top: Item* top()
     |}]
 
 let%expect_test "in a module that the interface declares" =
@@ -568,24 +566,24 @@ let%expect_test "in a module that the interface declares" =
     {|//- /main.clm
 module lib = #include "lib";
 int f(lib::counter::Step step) { return lib::counter::add(step); }
-//         ^^^^^^^ counter
+//         ^^^^^^^ lib::counter
 //                  ^^^^ Step
-//                                                    ^^^ add
+//                                                    ^^^ lib::counter::add
 //- /lib.clmi
 module counter : {
-//     ^^^^^^^ decl:counter
+//     ^^^^^^^ decl:lib::counter
     type Step = struct { int by; };
 //       ^^^^ decl:Step def:Step
     int add(Step step);
-//      ^^^ decl:add
+//      ^^^ decl:lib::counter::add
 };
 //- /lib.clm
 module counter {
-//     ^^^^^^^ counter.2 decl def def:counter
+//     ^^^^^^^ counter decl def def:lib::counter
     int count = 0;
 
     int add(Step step) {
-//      ^^^ decl:add.2 def:add def:add.2
+//      ^^^ decl:counter::add def:lib::counter::add def:counter::add
 //          ^^^^ Step
         count += step.by;
         return count;
@@ -593,18 +591,18 @@ module counter {
 }
 
 int seen() { return counter::count + counter::add({ 1 }); }
-//                                   ^^^^^^^ counter.2
-//                                            ^^^ add.2
+//                                   ^^^^^^^ counter
+//                                            ^^^ counter::add
 |};
   [%expect
     {|
-    counter: module counter
+    lib::counter: module counter
     Step: type Step = struct {
         int by;
     };
-    add: int add(Step)
-    counter.2: module counter
-    add.2: int add(Step)
+    lib::counter::add: int add(Step)
+    counter: module counter
+    counter::add: int add(Step)
     |}]
 
 let%expect_test "a module that an interface declares, defined elsewhere" =
@@ -615,15 +613,11 @@ int main() { return a::m::f(); }
 //                     ^ m
 //                        ^ f
 //- /a.clmi
-module type S {
-    int f();
-}
+module type S { int f(); }
 
 module m : S;
 //- /b.clmi
-module type S {
-    int f();
-}
+module type S { int f(); }
 
 module m : S;
 //- /a.clm
@@ -648,17 +642,13 @@ int main() { return a::m::f(); }
 //                     ^ m
 //                        ^ f
 //- /a.clmi
-module type S {
-    int f();
-}
+module type S { int f(); }
 
 module m : S;
 //     ^ def:m
 //- /b.clmi
-module type S {
-    int f();
-//      ^ def:f
-}
+module type S { int f(); }
+//                  ^ def:f
 
 module m : S;
 //- /a.clm
@@ -710,17 +700,17 @@ int main() {
         + outer::inner::next()
 //                      ^^^^ next
         + lib::counter::add(1)
-//                      ^^^ add
+//                      ^^^ counter::add
         + lib::far::add(1)
-//                  ^^^ add.2
+//                  ^^^ far::add
         + lib::made::add(1)
-//                   ^^^ add.3
+//                   ^^^ maker::add
         + mine::add(step);
-//              ^^^ add.3
+//              ^^^ maker::add
 }
 //- /lib.clmi
 module type Adder { int add(int n); }
-//                      ^^^ decl:add decl:add.2 decl:add.3
+//                      ^^^ decl:counter::add decl:far::add decl:maker::add
 
 module counter : Adder;
 
@@ -736,7 +726,7 @@ module counter {
     int count = 0;
 
     int add(int n) {
-//      ^^^ def:add
+//      ^^^ def:counter::add
         count += n;
         return count;
     }
@@ -746,7 +736,7 @@ module far = impl;
 
 module maker(e : Adder) : Adder {
     int add(int n) { return e::add(n) + 1; }
-//      ^^^ def:add.3
+//      ^^^ def:maker::add
 }
 
 module made = maker(counter);
@@ -754,7 +744,7 @@ module made = maker(counter);
 int count = 0;
 
 int add(int n) {
-//  ^^^ def:add.2
+//  ^^^ def:far::add
     count += n;
     return count;
 }

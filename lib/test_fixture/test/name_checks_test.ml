@@ -190,9 +190,12 @@ let%expect_test "the summaries, the same at each question of a tag, and not" =
   [%expect
     {|
     twice: int twice(int)
-    n (main.clm:1): int n
-    n (main.clm:2): nothing
-    n (main.clm:2): int n
+    n, which differs:
+    int twice(int n) {
+    //            ^ int n
+        return n + n;
+    //  ^^^^^^ nothing
+    //         ^ int n
     |}]
 
 let%expect_test "a diagnostic that the fixture has, and one that it has not" =

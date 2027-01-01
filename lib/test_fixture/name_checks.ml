@@ -286,9 +286,7 @@ let rewrite_tag queries tag answered labels =
 
 let print_summaries fixture summary asked =
   Marks.print_summaries fixture
-    (List.map
-       (fun { question; tag; _ } -> (tag, question, summary question))
-       asked)
+    (List.map (fun { question; tag; at } -> (tag, at, summary question)) asked)
 
 (* [label] without what only {!Occurrence_checks} checks. *)
 let name_label_of_mark path label =

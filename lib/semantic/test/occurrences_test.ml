@@ -16,17 +16,15 @@ int sum(Point* p);
 //  ^^^ sum decl
 //      ^^^^^ Point
 //- /shape.clm
-int sum(Point* p) {
+int sum(Point* p) { return p.x + p.y; }
 | // def:shape
 //  ^^^ sum def
 //      ^^^^^ Point
 //             ^ p local def
-    return p.x + p.y;
-//         ^ p
-//           ^ x
-//               ^ p
-//                 ^ y
-}
+//                         ^ p
+//                           ^ x
+//                               ^ p
+//                                 ^ y
 //- /main.clm
 module shape = #include "shape";
 //     ^^^^^ shape
@@ -159,11 +157,9 @@ int area(shape::Point* p) {
 
 let%expect_test "the example of docs/internals/semantic.md" =
   check_occurrences
-    {|module type Ord {
+    {|module type Ord { type Key; }
 //          ^^^ Ord def
-    type Key;
-//       ^^^ Key def def:elem::Key
-}
+//                     ^^^ Key def def:elem::Key
 
 module cell(elem : Ord) {
 //          | def:elem

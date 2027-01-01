@@ -63,12 +63,10 @@ int sum(Point* p);
 //  ^^^ sum decl
 //      ^^^^^ Point
 //- /shape.clm
-int sum(Point* p) {
+int sum(Point* p) { return p.x + p.y; }
 | // def:shape
 //  ^^^ sum def
 //      ^^^^^ Point
-    return p.x + p.y;
-}
 //- /main.clm
 module shape = #include "shape";
 //     ^^^^^ shape
@@ -148,10 +146,8 @@ type Point = struct { int x; int y; };
 int sum(Point* p);
 //  ^^^ sum decl
 //- /shape.clm
-int sum(Point* p) {
+int sum(Point* p) { return p.x + p.y; }
 //  ^^^ sum def
-    return p.x + p.y;
-}
 //- /main.clm
 module shape = #include "shape";
 
@@ -221,17 +217,13 @@ type Point = struct { int x; int y; };
 int sum(Point* p);
 //  ^^^ sum decl
 //- /shape.clm closed
-int sum(Point* p) {
+int sum(Point* p) { return p.x + p.y; }
 //  ^^^ sum def
-    return p.x + p.y;
-}
 //- /_build/shape.clmi closed
 type Point = struct { int x; int y; };
 int sum(Point* p);
 //- /_build/shape.clm closed
-int sum(Point* p) {
-    return p.x + p.y;
-}
+int sum(Point* p) { return p.x + p.y; }
 //- /main.clm
 module shape = #include "shape";
 
