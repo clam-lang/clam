@@ -48,6 +48,10 @@ let rec module_id = function
   | Written { module_id; _ } -> module_id
   | In_application { made; _ } -> module_id made
 
+let rec index = function
+  | Written { index; _ } -> index
+  | In_application { in_body; _ } -> index in_body
+
 let equal a b = compare a b = 0
 
 module Set = Set.Make (Ordered)

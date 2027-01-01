@@ -1099,7 +1099,7 @@ and apply_given ?made_as made { functor_; takes = _; makes; around } arguments
     ~at ~id ~owner =
   let ({ next_index; _ } : progress) = made in
   let application : Symbol.Application.t =
-    { functor_; arguments = List.map Argument.identity arguments }
+    Symbol.Application.make functor_ (List.map Argument.identity arguments)
   in
   let { result; applied_again; shown_functors; next_index } =
     apply ?made_as makes ~around ~arguments ~application ~at ~id ~owner

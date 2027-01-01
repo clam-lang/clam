@@ -70,12 +70,11 @@ let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
    A functor that is in a module has the names of both: `small::cell` is
    [5small4cell]. *)
-let pp_application ppf ({ functor_; _ } as application : Symbol.Application.t) =
+let pp_application ppf ({ functor_; text_digest; _ } : Symbol.Application.t) =
   Format.fprintf ppf "%a%a_"
     (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_inside)
     (Symbol.Application.path_in_body functor_)
-    pp_hash
-    (Symbol.Application.arguments_text application)
+    C_name.pp_digest text_digest
 
 let pp_segment ppf : Symbol.Application.segment -> unit = function
   | Name name -> pp_inside ppf name

@@ -1630,7 +1630,9 @@ module Too_large_at = Set.Make (struct
   type t = too_large_at
 
   let compare { path; at; ty } other =
-    Stdlib.compare (path, at, ty) (other.path, other.at, other.ty)
+    match Stdlib.compare (path, at) (other.path, other.at) with
+    | 0 -> Core_type.compare ty other.ty
+    | order -> order
 end)
 
 (* The types that are too large in the code of an application, or that an abstract

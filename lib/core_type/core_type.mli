@@ -40,6 +40,17 @@ val unqualified : Core.ty -> Core.slot
 (** [unqualified ty] is a place that holds a [ty], and is neither `const` nor
     `volatile`. *)
 
+val compare : Core.ty -> Core.ty -> int
+(** [compare a b] is an order for maps and sets. Two types are equal if they are
+    the same one, with the same qualifiers. It compares a struct by its id, as
+    [Symbol.Body_id.compare] does, and never looks at all that OCaml's generic
+    [compare] would: the id of a struct of an application has the whole
+    application in it. *)
+
+val compare_slots : Core.slot -> Core.slot -> int
+(** [compare_slots a b] is such an order for places: two are equal if they hold
+    the same type, as [compare] says, and have the same access. *)
+
 val drop_outer_restrict : Core.ty -> Core.ty
 (** [drop_outer_restrict ty] is the type of what is read from a place that holds
     a [ty]. As in C, a copy of a `restrict` pointer is not `restrict`. With the

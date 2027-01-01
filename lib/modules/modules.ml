@@ -900,7 +900,7 @@ let parameters_as_arguments ~(declared : applicable) ~(found : applicable) ~at =
 let rec make_application ~at ~owner
     { functor_; makes = contents; takes = _; around } arguments st =
   let application : Symbol.Application.t =
-    { functor_; arguments = List.map Argument.identity arguments }
+    Symbol.Application.make functor_ (List.map Argument.identity arguments)
   in
   let { id; next_index; _ } = st.module_ in
   let ({ result; applied_again; shown_functors; next_index } : Instance.applied)

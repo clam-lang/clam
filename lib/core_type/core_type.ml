@@ -1,5 +1,73 @@
 open Core
 
+let rank : ty -> int = function
+  | Bool -> 0
+  | Void -> 1
+  | Integer _ -> 2
+  | Floating _ -> 3
+  | Pointer _ -> 4
+  | Function_pointer _ -> 5
+  | Adt _ -> 6
+  | Abstract _ -> 7
+  | Array _ -> 8
+  | Slice _ -> 9
+
+let first_difference differences =
+  List.find_map
+    (fun difference ->
+      match difference () with 0 -> None | order -> Some order)
+    differences
+  |> Option.value ~default:0
+
+let compare_access (a : Qualifier.access) b = Stdlib.compare a b
+
+let rec compare (a : ty) (b : ty) =
+  match (a, b) with
+  | Integer a, Integer b -> Stdlib.compare a b
+  | Floating a, Floating b -> Stdlib.compare a b
+  | Pointer a, Pointer b ->
+      first_difference
+        [
+          (fun () -> compare a.pointee b.pointee);
+          (fun () -> compare_access a.access b.access);
+          (fun () -> Stdlib.compare a.aliasing b.aliasing);
+        ]
+  | Function_pointer a, Function_pointer b -> compare_signatures a b
+  | Adt a, Adt b -> Symbol.Body_id.compare a b
+  | Abstract a, Abstract b -> Symbol.compare a b
+  | Array a, Array b ->
+      first_difference
+        [
+          (fun () -> compare a.element b.element);
+          (fun () -> Int.compare a.length b.length);
+        ]
+  | Slice a, Slice b ->
+      first_difference
+        [
+          (fun () -> compare a.element b.element);
+          (fun () -> compare_access a.access b.access);
+        ]
+  | ( ( Bool | Void | Integer _ | Floating _ | Pointer _ | Function_pointer _
+      | Adt _ | Abstract _ | Array _ | Slice _ ),
+      _ ) ->
+      Int.compare (rank a) (rank b)
+
+and compare_signatures a b =
+  first_difference
+    [
+      (fun () -> compare a.result b.result);
+      (fun () ->
+        List.compare compare (Iarray.to_list a.params) (Iarray.to_list b.params));
+      (fun () -> Bool.compare a.is_variadic b.is_variadic);
+    ]
+
+let compare_slots (a : slot) (b : slot) =
+  first_difference
+    [
+      (fun () -> compare a.ty b.ty);
+      (fun () -> compare_access a.access b.access);
+    ]
+
 let unqualified ty : slot = { ty; access = Qualifier.full_access }
 
 let rec drop_outer_restrict = function

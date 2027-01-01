@@ -46,7 +46,7 @@ type t = {
     Symbol.Application.argument Symbol.Instance_id.Map.t;
   names_of_parameters : Symbol.t Symbol.Map.t;  (** the types in them *)
   functors_of_parameters : Modules.defined_by_another list;
-  applications : arguments Nested_applications.t Lazy.t;
+  applications : (Ty.slot, arguments) Nested_applications.t Lazy.t;
       (** read once a type needs one, as there can be thousands *)
   real_argument : Symbol.Application.argument -> Symbol.Application.argument;
   real_application : Symbol.Application.t -> Symbol.Application.t;
