@@ -1,0 +1,38 @@
+// a dangling pointer inside an evaluation: the object's block has ended, or the callee returned
+constexpr int* address() {
+    int local = 3;
+    return &local;
+}
+
+constexpr int after_return() {
+    int* p = address();
+    return *p;
+}
+
+constexpr int after_block() {
+    int*? p = nullptr;
+    {
+        int inner = 4;
+        p = &inner;
+    }
+    return *p!;
+}
+
+constexpr int after_iteration() {
+    int*? p = nullptr;
+    int total = 0;
+    for (int i = 0; i < 2; i++) {
+        int each = i;
+        if (p != nullptr) {
+            total += *p!; // the `each` of the iteration before
+        }
+        p = &each;
+    }
+    return total;
+}
+
+int a = after_return();
+int b = after_block();
+int c = after_iteration();
+
+int main() { return 0; }

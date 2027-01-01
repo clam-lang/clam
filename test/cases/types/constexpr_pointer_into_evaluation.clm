@@ -1,0 +1,25 @@
+// the value of a constant must not point into the objects of the evaluation: here inside a struct, a slice and a union
+type Holder = struct { int value; int*? pointer; };
+
+type Either = union { long number; int*? pointer; };
+
+constexpr Holder leaked() {
+    int local = 3;
+    return { 1, &local };
+}
+
+constexpr int[] leaked_slice() {
+    int[3] values = { 1, 2, 3 };
+    return values[1..];
+}
+
+constexpr Either leaked_union() {
+    int local = 3;
+    return { .pointer = &local };
+}
+
+Holder holder = leaked();
+int[] slice = leaked_slice();
+Either either = leaked_union();
+
+int main() { return 0; }

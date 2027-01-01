@@ -1,0 +1,228 @@
+// A value that is read before a later operand changes it: the read comes first.
+module stdio = #include "<stdio.h>";
+
+type Colour = enum { RED, GREEN, BLUE };
+
+type Bits = struct {
+    int low : 4;
+    unsigned int high : 4;
+    Colour colour : 2;
+    bool flag : 1;
+};
+
+type Pair = struct { int first; int second; };
+
+type Either = union { int i; unsigned int u; };
+
+type Shape = enum union {
+    int circle;
+    int square;
+};
+
+int global = 1;
+volatile int device = 1;
+Bits global_bits = { 1, 1, RED, false };
+
+constexpr int set(int* target, int value) {
+    *target = value;
+    return value;
+}
+
+constexpr int set_bits(Bits* target, int value) {
+    target.low = value;
+    target.high = (unsigned int)value;
+    target.colour = BLUE;
+    target.flag = true;
+    return value;
+}
+
+constexpr int set_pair(Pair* target, int value) {
+    *target = { value, value };
+    return value;
+}
+
+constexpr int set_slice(int[]* target, int[] value) {
+    *target = value;
+    return 5;
+}
+
+constexpr int set_shape(Shape* target, int value) {
+    *target = { .square = value };
+    return value;
+}
+
+int set_global(int value) {
+    global = value;
+    device = value;
+    global_bits.low = value;
+    return value;
+}
+
+constexpr int three(int a, int b, int c) { return a * 100 + b * 10 + c; }
+
+constexpr int first_of(Pair p, int other) { return p.first * 10 + other; }
+
+constexpr int low_of(Bits b, int other) { return b.low * 10 + other; }
+
+constexpr int len_of(int[] xs, int other) { return (int)xs.len * 10 + other; }
+
+constexpr int order(int which) {
+    int x = 1;
+    int[2] xs = { 1, 1 };
+    int[5] long_one = { 0, 0, 0, 0, 0 };
+    int[] slice = xs[..];
+    Bits bits = { 1, 1, RED, false };
+    Pair pair = { 1, 1 };
+    Pair* p = &pair;
+    Either either = { .i = 1 };
+    int* q = &x;
+    Shape shape = { .circle = 1 };
+    switch (which) {
+        case 0: return three(x, set(&x, 5), x); // 155
+        case 1: return x * 100 + set(&x, 5) * 10 + x;
+        case 2: return three(bits.low, set_bits(&bits, 5), bits.low);
+        case 3:
+            return (int)bits.high * 100
+                + set_bits(&bits, 5) * 10
+                + (int)bits.high;
+        case 4:
+            return three(
+                (int)bits.colour,
+                set_bits(&bits, 5),
+                (int)bits.colour
+            ); // 52
+        case 5:
+            return three(
+                bits.flag ? 1 : 0,
+                set_bits(&bits, 5),
+                bits.flag ? 1 : 0
+            ); // 51
+        case 6: return three(pair.first, set(&pair.first, 5), pair.first);
+        case 7: return three(p.second, set_pair(p, 5), p.second);
+        case 8: return three(xs[0], set(&xs[0], 5), xs[0]);
+        case 9: return three(*q, set(q, 5), *q);
+        case 10: return three(either.i, set(&either.i, 5), either.i);
+        case 11: return first_of(pair, set_pair(&pair, 5)); // 15
+        case 12: return low_of(bits, set_bits(&bits, 5));
+        case 13: return len_of(slice, set_slice(&slice, long_one[..])); // 25
+        case 14:
+            return three(
+                (int)slice.len,
+                set_slice(&slice, long_one[..]),
+                (int)slice.len
+            ); // 255
+        case 15: return three(slice[0], set(&xs[0], 5), slice[0]);
+        case 16: return three(-x, set(&x, 5), ~x); // -100 + 50 - 6
+        case 17: return three((int)(short)x, set(&x, 5), (int)(long)x);
+        case 18: return three(x > 0 ? x : 0, set(&x, 5), x);
+        case 19: {
+            int[3] made = { x, set(&x, 5), x };
+            return three(made[0], made[1], made[2]);
+        }
+        case 20: {
+            Pair made = { .second = x, .first = set(&x, 5) };
+            return made.second * 10 + made.first; // 15
+        }
+        case 21: return three((int)(x == 1), set(&x, 5), (int)(x == 1)); // 150
+        case 22: return three((int)(q == &x), set(&x, 5), (int)(*q == 5));
+        case 23:
+            switch (shape) {
+                case .circle(r): return three(r, set_shape(&shape, 5), r); // 151: `r` is a copy
+                case .square(side): return -1;
+            }
+        case 24: return three(xs[x], set(&x, 0), xs[x]); // the index is read first
+        case 25:
+            xs[x] = set(&x, 0) + 7; // `xs[1]` is assigned
+            return three(xs[0], xs[1], x);
+        case 26:
+            p.first = set_pair(p, 5) + 2; // 7, then the whole is not set again
+            return three(pair.first, pair.second, 0);
+        case 27:
+            bits.low += set_bits(&bits, 2); // 1 + 2
+            return bits.low;
+        default: return -1;
+    }
+}
+
+int at_run_time_only(int which) {
+    switch (which) {
+        case 0:
+            global = 1;
+            return three(global, set_global(5), global);
+        case 1:
+            device = 1;
+            return three(device, set_global(5), device);
+        case 2:
+            global_bits.low = 1;
+            return three(global_bits.low, set_global(5), global_bits.low);
+        case 3:
+            global = 1;
+            return global * 100 + set_global(5) * 10 + global;
+        case 4:
+            global = 1;
+            global += set_global(5);
+            return global; // 6
+        case 5:
+            device = 1;
+            device += set_global(5);
+            return device;
+        case 6:
+            global_bits.low = 1;
+            global_bits.low += set_global(2);
+            return global_bits.low; // 3
+        default: return -1;
+    }
+}
+
+constexpr int SCENARIOS = 28;
+int[28] at_compile_time = {
+    order(0),
+    order(1),
+    order(2),
+    order(3),
+    order(4),
+    order(5),
+    order(6),
+    order(7),
+    order(8),
+    order(9),
+    order(10),
+    order(11),
+    order(12),
+    order(13),
+    order(14),
+    order(15),
+    order(16),
+    order(17),
+    order(18),
+    order(19),
+    order(20),
+    order(21),
+    order(22),
+    order(23),
+    order(24),
+    order(25),
+    order(26),
+    order(27),
+};
+
+int main() {
+    int bad = 0;
+    for (int i = 0; i < SCENARIOS; i++) {
+        int now = order(i);
+        stdio::printf(
+            c"%d: %d%s\n",
+            i,
+            now,
+            now == at_compile_time[i] ? c"" : c" DIFFERS from compile time"
+        );
+        if (now != at_compile_time[i]) {
+            stdio::printf(c"    at compile time: %d\n", at_compile_time[i]);
+            bad++;
+        }
+    }
+    for (int i = 0; i < 7; i++) {
+        stdio::printf(c"run %d: %d\n", i, at_run_time_only(i));
+    }
+    return bad;
+}

@@ -1,0 +1,4 @@
+warning: assignment of a variable to itself
+    ┌─ arithmetic_at_compile_time.clm:67:9
+ 67 │          v2 = v2;
+    │          ^^^^^^^^ has no effect

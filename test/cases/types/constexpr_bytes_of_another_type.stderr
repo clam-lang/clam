@@ -1,0 +1,35 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_bytes_of_another_type.clm:6:5
+  6 │      return e.i;
+    │      ^^^^^^^^^^^ this uses a member that is not the one set
+    ·  
+ 31 │  int a = other_member();
+    │          -------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_bytes_of_another_type.clm:11:12
+ 11 │      return (int)e.bytes[0];
+    │             ^^^^^^^^^^^^^^^ this uses a member that is not the one set
+    ·  
+ 32 │  int b = bytes_of();
+    │          ---------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_bytes_of_another_type.clm:16:20
+ 16 │      unsigned char* p = (unsigned char*)&value;
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ this sees a value as one of another type
+    ·  
+ 33 │  int c = through_char();
+    │          -------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_bytes_of_another_type.clm:22:12
+ 22 │      return (long)&value;
+    │             ^^^^^^^^^^^^ this sees a value as one of another type
+    ·  
+ 34 │  long d = as_integer();
+    │           ------------ in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_bytes_of_another_type.clm:27:10
+ 27 │      int* p = (int*)&f;
+    │           ^^^^^^^^^^^^ this sees a value as one of another type
+    ·  
+ 35 │  int e = reinterpreted();
+    │          --------------- in this call

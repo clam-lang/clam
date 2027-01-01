@@ -1,0 +1,10 @@
+warning: unnecessary `!`
+    ┌─ memory_at_compile_time.clm:207:28
+207 │          total = mix(total, maybe!(3));
+    │                             ^^^^^ cannot be null here
+    = help: remove the `!`
+warning: unnecessary `!`
+    ┌─ memory_at_compile_time.clm:427:28
+427 │          total = mix(total, maybe!(3));
+    │                             ^^^^^ cannot be null here
+    = help: remove the `!`

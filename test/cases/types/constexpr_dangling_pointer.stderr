@@ -1,0 +1,26 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_dangling_pointer.clm:9:5
+  9 │      return *p;
+    │      ^^^^^^^^^^ this uses a pointer to a variable that no longer exists
+    ·  
+ 34 │  int a = after_return();
+    │          -------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_dangling_pointer.clm:18:5
+ 18 │      return *p!;
+    │      ^^^^^^^^^^^ this uses a pointer to a variable that no longer exists
+    ·  
+ 35 │  int b = after_block();
+    │          ------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_dangling_pointer.clm:27:13
+ 27 │              total += *p!; // the `each` of the iteration before
+    │              ^^^^^^^^^^^^^ this uses a pointer to a variable that no longer exists
+    ·  
+ 36 │  int c = after_iteration();
+    │          ----------------- in this call
+warning: unnecessary `!`
+    ┌─ constexpr_dangling_pointer.clm:27:23
+ 27 │              total += *p!; // the `each` of the iteration before
+    │                        ^ cannot be null here
+    = help: remove the `!`
