@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:6:20
+  6 │  int(int*?)* both = &a::h::both; // error: mismatched types, as both headers have the `restrict`
+    │                     ^^^^^^^^^^^ expected `int(int*?)*`, found `int(int*? restrict)*`

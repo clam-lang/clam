@@ -36,7 +36,7 @@ let create ~prelude =
 let add_import t (import : C_headers.header_module) =
   if not (C_include.Map.mem import.headers t.imports) then begin
     t.imports <- C_include.Map.add import.headers () t.imports;
-    t.types <- Interface.union t.types import.types
+    t.types <- C_headers.join_types t.types import.types
   end
 
 let module_of t id =
@@ -117,6 +117,18 @@ type walk = {
   found : Interface.t;
 }
 
+(* [types] with each value as all imports together declare it: a function of a
+   header has the `restrict` of all its declarations, also of those in imports
+   that are not reached ([C_headers.join_types]). *)
+let with_values_of_all t (types : Interface.t) =
+  {
+    types with
+    values =
+      Symbol.Map.mapi
+        (fun symbol _ -> Symbol.Map.find symbol t.types.values)
+        types.values;
+  }
+
 (* Each module and each import once, as one can be reached on many paths. *)
 let walk t ~from =
   let add_import walk (import : C_headers.header_module) =
@@ -125,7 +137,7 @@ let walk t ~from =
       {
         walk with
         imports_seen = C_include.Map.add import.headers () walk.imports_seen;
-        found = Interface.union walk.found import.types;
+        found = Interface.union walk.found (with_values_of_all t import.types);
       }
   in
   let rec add walk { imports; includes } =

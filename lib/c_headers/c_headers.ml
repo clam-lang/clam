@@ -645,8 +645,20 @@ let record_read_order import : Interface.linkage -> unit = function
 let with_value symbol value (interface : Interface.t) =
   { interface with values = Symbol.Map.add symbol value interface.values }
 
+let join_types (earlier : Interface.t) (later : Interface.t) =
+  let value _ (a : Interface.value) (b : Interface.value) =
+    match combine a.kind b.kind with
+    | Some kind -> Some { a with kind }
+    | None -> failwith "two imports that declare a value differently"
+  in
+  {
+    (Interface.union earlier { later with values = Symbol.Map.empty }) with
+    values = Symbol.Map.union value earlier.values later.values;
+  }
+
 (* A value that an earlier import has too stays as that one has it, with the
-   headers of that import, which the C of a module includes for it. *)
+   headers of that import, which the C of a module includes for it. A function
+   loses a `restrict` on a parameter that this declaration does not have. *)
 let add_value import symbol kind linkage =
   match Symbol.Map.find_opt symbol import.shared.readings.interface.values with
   | Some earlier -> (

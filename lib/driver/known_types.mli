@@ -48,7 +48,9 @@ val create : prelude:Interface.t -> t
 
 val add_import : t -> C_headers.header_module -> unit
 (** [add_import t import] adds the types of [import], if it was not added
-    before. *)
+    before. A function that an import added before declares too has a `restrict`
+    on a parameter only where both have it ([C_headers.join_types]), so it has
+    the `restrict` of all its declarations. *)
 
 val add_module : t -> Symbol.Module_id.t -> Interface.t -> reach -> unit
 (** [add_module t id own reach] adds the types [own] of the module [id], whose
@@ -71,7 +73,9 @@ val reached : t -> reach -> Interface.t
     through all the types that such a file is given.
 
     It has the body of a C struct only if an import in [reach] gives it, as
-    {!of_file} does. *)
+    {!of_file} does. A function of a C header has the `restrict` of all its
+    declarations that were added, as in {!of_file}, also those of imports that
+    [reach] does not reach. *)
 
 val reached_by_module : t -> Symbol.Module_id.t -> Interface.t
 (** [reached_by_module t id] is {!reached} for the file of the module [id],
