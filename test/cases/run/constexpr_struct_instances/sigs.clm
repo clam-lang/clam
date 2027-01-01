@@ -1,0 +1,12 @@
+module type Any { type Key; }
+
+module type Sized {
+    type Key = struct { int x; int y; };
+    type Cell = struct { Key key; int[3] more; };
+}
+
+module holds(elem : Any) {
+    type Box = struct { elem::Key key; int[SIZE] more; Box*? next; };
+    type Pair = struct { Box a; Box b; };
+    constexpr int SIZE = 2;
+}

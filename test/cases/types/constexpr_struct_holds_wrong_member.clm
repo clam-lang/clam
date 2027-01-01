@@ -1,0 +1,39 @@
+// Only `Bad` is reported, whatever holds it. A call runs if it has only a pointer.
+type Bad = struct { int[0 - 1] n; int ok; }; // error
+type Holds = struct { Bad[2] bad; };
+type Points = struct { Bad*? bad; Holds[2]*? many; };
+type Un = union { Holds h; int x; };
+type Eu = enum union {
+    Un u;
+    void none;
+};
+
+constexpr int held() {
+    Holds h = {};
+    return 1;
+}
+constexpr int pointed(Points points) { return 2; }
+constexpr int in_union(Un*? u) { return u == nullptr ? 3 : u.x; }
+constexpr int in_case(Eu eu) { return 4; }
+constexpr int local() {
+    type Mine = struct { Eu*? eu; Points points; };
+    Mine mine = { nullptr, { nullptr, nullptr } };
+    return 5;
+}
+constexpr int local_bad() {
+    type Mine = struct { Eu eu; };
+    Mine*? mine = nullptr;
+    return 6;
+}
+
+int[held()] a = {};
+int[pointed({ nullptr, nullptr })] b = {};
+int[in_union(nullptr)] c = {};
+int[in_case({ .u = { .x = 1 } })] d = {};
+int[local()] e = {};
+int[local_bad()] f = {};
+
+int[2]* b1 = &b;
+int[3]* c1 = &c;
+int[5]* e1 = &e;
+int[6]* f1 = &f;

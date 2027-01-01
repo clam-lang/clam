@@ -1,0 +1,40 @@
+module c = #include "<stdio.h>";
+
+// Enumerators in structs, each found before the whole struct is read.
+type Door = struct {
+    struct { enum { SHUT, OPEN = width2() } state; } in;
+    union { enum { RED = 2, GREEN } colour; int raw; };
+    enum { LOW, HIGH = (int)GREEN + 1 } a, b;
+    int[(int)OPEN] more;
+    int[width()] sizes;
+};
+constexpr int width() { return (int)OPEN + (int)HIGH; }
+constexpr int width2() { return (int)GREEN; }
+type Hall = enum union {
+    enum { NARROW = 1, WIDE = (int)HIGH } kind;
+    Door door;
+};
+int[(int)WIDE] first = {};
+constexpr int in_door() {
+    Door d = {
+        .in = { SHUT },
+        .colour = RED,
+        .a = LOW,
+        .b = HIGH,
+        .more = {},
+        .sizes = {}
+    };
+    return (int)d.sizes[..].len * 100 + (int)d.more[..].len * 10 + (int)d.b;
+}
+int[in_door()] second = {};
+
+int main() {
+    c::printf(
+        c"%d %d %d %d\n",
+        (int)second[..].len,
+        in_door(),
+        (int)first[..].len,
+        width()
+    );
+    return 0;
+}

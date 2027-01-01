@@ -1,0 +1,33 @@
+// What a call in a type cannot do with the structs of a C header.
+module own = #include "own.h";
+
+constexpr int opaque() {
+    struct own::opaque o = {}; // error
+    return 0;
+}
+int[opaque()] of_opaque = {}; // nothing more is said
+
+constexpr int of_pointer(struct own::opaque*? o) {
+    return o == nullptr ? 2 : 1;
+}
+int[of_pointer(nullptr)] two = {}; // fine
+
+constexpr int with_volatile() {
+    struct own::with_volatile w = { .v = 4, .n = 1 };
+    return w.n + w.v; // error: a `volatile` member
+}
+int[with_volatile()] of_volatile = {};
+
+constexpr int unaligned() {
+    struct own::packed_wide p = {};
+    int* value = &p.value; // error
+    return *value;
+}
+int[unaligned()] of_unaligned = {};
+
+// A struct of the file with one of the header in it.
+type Buf = struct { struct own::node node; int[size()] cells; };
+constexpr int size() {
+    Buf b = {}; // error
+    return b.node.value;
+}

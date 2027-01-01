@@ -59,6 +59,37 @@ let%expect_test "a change to an interface checks what includes it again" =
     shape.clmi:
     |}]
 
+let%expect_test "a struct that a call in a type uses gets a cycle, and loses it"
+    =
+  let main length =
+    Format.asprintf
+      {|int[size()] cells = { 1, 2 };
+type Row = struct { int[%s] cells; };
+constexpr int size() {
+    Row row = {};
+    return (int)row.cells[..].len;
+}
+|}
+      length
+  in
+  let files = [ ("main.clm", main "2") ] in
+  diagnostics files;
+  print_endline "-- with a cycle";
+  diagnostics files ~changes:[ ("main.clm", main "size()") ];
+  print_endline "-- with another length, after the cycle";
+  diagnostics files
+    ~changes:[ ("main.clm", main "size()"); ("main.clm", main "1") ];
+  [%expect
+    {|
+    main.clm:
+    -- with a cycle
+    main.clm:
+      2:25-2:31 cycle detected when checking `size` | the body of `size` needs this value
+    -- with another length, after the cycle
+    main.clm:
+      1:26-1:27 too many values for `int[1]` | no element left for this value
+    |}]
+
 let%expect_test "a module that is not there" =
   check []
     {|module m = #include "m";

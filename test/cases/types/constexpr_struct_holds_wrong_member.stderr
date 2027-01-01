@@ -1,0 +1,4 @@
+error: array length is not greater than zero
+    ┌─ constexpr_struct_holds_wrong_member.clm:2:25
+  2 │  type Bad = struct { int[0 - 1] n; int ok; }; // error
+    │                          ^^^^^ expected at least one element

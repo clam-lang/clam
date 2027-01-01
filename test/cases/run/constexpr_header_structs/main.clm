@@ -1,0 +1,126 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+// Each line that is printed has a value found by the compiler, and the one that the
+// program finds.
+
+int[packed(5)] of_packed = {};
+constexpr int packed(int n) {
+    struct own::packed p = { .tag = (char)1, .value = n, .tail = (short)2 };
+    struct own::packed q = p;
+    q.value += 1;
+    return p.value + q.value + (int)q.tag + (int)q.tail;
+}
+
+constexpr int packed_bits() {
+    struct own::packed_bits p = {};
+    p.a = 5u;
+    p.b = 4097u;
+    p.c = -3;
+    return (int)p.a + (int)p.b + p.c;
+}
+int[packed_bits()] of_pbits = {};
+
+constexpr int bits() {
+    struct own::bits b = {
+        .low = 15u,
+        .mid = -16,
+        .high = (unsigned char)3,
+        .on = true
+    };
+    b.mid += 1;
+    b.low -= 1u;
+    return (int)b.low * 2 + b.mid + (int)b.high + (b.on ? 10 : 0);
+}
+int[bits()] of_bits = {};
+
+constexpr int aligned() {
+    struct own::aligned a = { .x = 3, .y = (char)4 };
+    own::wide_t[2] w = {};
+    w[1].z = 5;
+    int* p = &w[1].z;
+    *p += a.x;
+    return w[1].z + w[0].z + (int)a.y;
+}
+int[aligned()] of_aligned = {};
+
+constexpr int anon() {
+    struct own::anon a = { .kind = 1, .whole = 7, .p = 2, .q = 3 };
+    int before = a.whole;
+    a.real = 1.5f;
+    a.whole = 2;
+    return before + a.p * a.q + a.kind;
+}
+int[anon()] of_anon = {};
+
+constexpr int word() {
+    union own::word w = { .all = 7u };
+    unsigned all = w.all;
+    w.bytes = { 1, 2, 3, 4 };
+    return (int)all + (int)w.bytes[3];
+}
+int[word()] of_word = {};
+
+constexpr int list() {
+    struct own::node a = { .value = 1, .next = nullptr };
+    struct own::node b = { .value = 2, .next = &a };
+    int total = 0;
+    struct own::node*? at = &b;
+    while (at != nullptr) {
+        total = total * 3 + at.value;
+        at = at.next;
+    }
+    return total;
+}
+int[list()] of_list = {};
+
+constexpr int nested() {
+    struct own::nested n = {};
+    n.inner[1].value = 6;
+    n.w.half = { .lo = 65535u, .hi = 1u };
+    return n.inner[1].value + n.inner[0].value + (int)n.w.half.hi;
+}
+int[nested()] of_nested = {};
+
+constexpr int holder(struct own::holder h) { return h.o == nullptr ? h.n : 1; }
+int[holder({ .o = nullptr, .n = 9 })] of_holder = {};
+
+constexpr int with_const() {
+    struct own::with_const w = { .id = 4, .n = 1 };
+    w.n = 2;
+    return w.id * w.n;
+}
+int[with_const()] of_const = {};
+
+type Mine = struct {
+    struct own::packed p;
+    int[packed(1)] more;
+    struct own::bits b;
+};
+
+constexpr int mine() {
+    Mine m = {};
+    m.p.value = 3;
+    m.b.low = 2u;
+    return (int)m.more[..].len + m.p.value + (int)m.b.low;
+}
+int[mine()] of_mine = {};
+
+int main() {
+    c::printf(c"%d %d\n", (int)of_packed[..].len, packed(5));
+    c::printf(c"%d %d\n", (int)of_pbits[..].len, packed_bits());
+    c::printf(c"%d %d\n", (int)of_bits[..].len, bits());
+    c::printf(c"%d %d\n", (int)of_aligned[..].len, aligned());
+    c::printf(c"%d %d\n", (int)of_anon[..].len, anon());
+    c::printf(c"%d %d\n", (int)of_word[..].len, word());
+    c::printf(c"%d %d\n", (int)of_list[..].len, list());
+    c::printf(c"%d %d\n", (int)of_nested[..].len, nested());
+    c::printf(
+        c"%d %d\n",
+        (int)of_holder[..].len,
+        holder({ .o = nullptr, .n = 9 })
+    );
+    c::printf(c"%d %d\n", (int)of_const[..].len, with_const());
+    c::printf(c"%d %d\n", (int)of_mine[..].len, mine());
+    return 0;
+}

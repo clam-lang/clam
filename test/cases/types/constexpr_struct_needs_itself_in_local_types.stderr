@@ -1,0 +1,12 @@
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_needs_itself_in_local_types.clm:4:27
+  4 │      type Un = union { Buf b; int x; }; // error
+    │                            ^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_needs_itself_in_local_types.clm:6:13
+  6 │          Buf b;
+    │              ^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_needs_itself_in_local_types.clm:10:33
+ 10 │      type InAlias = struct { Two two; }; // error
+    │                                  ^^^ this needs the members that it is a part of
