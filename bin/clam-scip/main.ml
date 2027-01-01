@@ -19,6 +19,7 @@ let write ~root ~output =
   let workspace =
     Semantic.Workspace.make
       ~header_cache:(C_headers.Cache.create ())
+      ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[ root ] ~analysed:[] []
   in
   let { index; outside_root; not_checked } : Scip_index.outcome =

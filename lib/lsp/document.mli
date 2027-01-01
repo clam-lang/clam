@@ -23,17 +23,21 @@ type t = {
       (** when it was checked, and those open now in a request about it *)
   header_cache : C_headers.Cache.t;
       (** of the server, for the files that are checked for this one later *)
+  interface_store : Interface_artifact.Store.t;  (** of the server, too *)
 }
 
 val analyse :
   Text_pos.encoding ->
   header_cache:C_headers.Cache.t ->
+  interface_store:Interface_artifact.Store.t ->
   open_files:open_file list ->
   open_file ->
   t
-(** [analyse encoding ~header_cache ~open_files file] checks [file]. The editor
-    counts the characters of a line by [encoding]. C headers that an earlier
-    check read in the same order come from [header_cache].
+(** [analyse encoding ~header_cache ~interface_store ~open_files file] checks
+    [file]. The editor counts the characters of a line by [encoding]. C headers
+    that an earlier check read in the same order come from [header_cache], and
+    the interfaces that it includes from [interface_store] if they have not
+    changed.
 
     This does not raise when the compiler has a mistake in it: the exception is
     logged and becomes the failure of this file, as {!Semantic.Workspace.check}

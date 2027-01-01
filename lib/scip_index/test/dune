@@ -3,6 +3,14 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs c_headers semantic scip_index scip_proto pbrt)
+ (libraries
+  stdx
+  fs
+  c_headers
+  interface_artifact
+  semantic
+  scip_index
+  scip_proto
+  pbrt)
  (preprocess
   (pps ppx_expect)))

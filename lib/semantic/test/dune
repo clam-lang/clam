@@ -11,6 +11,7 @@
   ty
   named
   c_headers
+  interface_artifact
   semantic
   driver
   test_fixture)

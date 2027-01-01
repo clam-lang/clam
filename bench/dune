@@ -13,6 +13,7 @@
   core_text
   driver
   c_headers
+  interface_artifact
   semantic
   bechamel
   cmdliner

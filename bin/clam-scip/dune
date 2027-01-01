@@ -4,4 +4,13 @@
  (package clam)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs cmdliner c_headers semantic scip_index logs unix))
+ (libraries
+  stdx
+  fs
+  cmdliner
+  c_headers
+  interface_artifact
+  semantic
+  scip_index
+  logs
+  unix))

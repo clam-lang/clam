@@ -1,6 +1,6 @@
 # Interface artifacts
 
-A check of `main.clm` reads each interface that it includes, and each that those include. An editor checks `main.clm` again at each change to it, and the interfaces have not changed. So the driver can keep what it made of each one, an artifact, in a store, and the next check takes it from there instead of parsing the file and reading its types again. An artifact is to a `.clmi` what a `.cmi` is to an `.mli` in OCaml.
+A check of `main.clm` reads each interface that it includes, and each that those include. The language server checks `main.clm` again at each change to it, and the interfaces have not changed. So the driver keeps what it made of each one, an artifact, in a store, and the next check takes it from there instead of parsing the file and reading its types again. An artifact is to a `.clmi` what a `.cmi` is to an `.mli` in OCaml.
 
 For now the store is in memory only. `clamc` and `clam build` have none, and read every interface from its text, as before.
 
@@ -94,8 +94,20 @@ The queries of `lib/semantic` need the tree of each file that a check read, to f
 
 When artifacts are read from files, no tree will be there. Then the file will be parsed again when a query needs it.
 
+## What it costs
+
+`bench.exe -- --only recheck`, the check of `main.clm` after an edit, when it includes 400 interfaces of 100 declarations each, from one run of `bench/against_base.sh` on a busy machine:
+
+| | time | allocated |
+|---|---|---|
+| without a store | 779 ms | 168.1 Mwords |
+| with a store | 21 ms | 6.4 Mwords |
+
+Each interface is still read from the disk and hashed at each check.
+
 ## Where to look
 
 1. `Interface_artifact` in `lib/interface_artifact`: the artifact, its inputs, its fingerprint, and the store.
 2. `read_interface` in `lib/driver/driver.ml`: the artifact of the store if it can be used, or a new one.
 3. `stored_artifact`, then `make_artifact` and `use_artifact`, beside it.
+4. `Document.analyse` in `lib/lsp` and `Semantic.Workspace.check`: the server has one store for as long as it runs.

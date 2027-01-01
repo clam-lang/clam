@@ -149,6 +149,7 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 | C headers that a module includes | [c_headers.md](c_headers.md) | [lib/c_headers](../../lib/c_headers/c_headers.mli) |
 | Running a `constexpr` function at compile time, on its Core | [core_eval.md](core_eval.md) | [lib/core_eval](../../lib/core_eval/core_eval.mli) |
 | The operators on numbers, which both evaluators of constants use | [core_eval.md](core_eval.md) | [lib/arithmetic](../../lib/arithmetic/arithmetic.mli) |
+| What a check made of each interface, kept for the next check | [interface_artifacts.md](interface_artifacts.md) | [lib/interface_artifact](../../lib/interface_artifact/interface_artifact.mli) |
 | `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
 | Running other programs, such as ninja and `cc` | | [lib/process](../../lib/process/process.mli) |
 | What the names of a file stand for, as the phases noted it while they resolved them: so far the members | [semantic.md](semantic.md) | [lib/named](../../lib/named/named.mli) |
@@ -359,5 +360,5 @@ This happens at most once in a run. It happens with `-fsyntax-only` too, and als
 Say `main.clm` includes `counter`. To compile it, the compiler parses `counter.clmi` from source and reads the types in it, and does the same for each interface that this one includes.
 
 - With no `counter.clmi`, the interface is `counter.clm`. The whole file is parsed and its declarations are used, but the bodies of its functions are not checked.
-- An interface is a plain value with no links to a syntax tree. So it can be kept in a file later, if builds turn out to be slow.
+- An interface is a plain value with no links to a syntax tree. The language server keeps what it made of each interface in memory, and does not parse it again while it and what it includes stay the same ([interface_artifacts.md](interface_artifacts.md)). Those artifacts can be written to files later.
 - A module that applies a functor reads its body too, in the `.clm` if the `.clmi` only declares it. That will be so for generic functions.

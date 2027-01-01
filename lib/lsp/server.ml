@@ -113,6 +113,7 @@ class server ~sw ~background =
       Hashtbl.create 8
 
     val header_cache = C_headers.Cache.create ()
+    val interface_store = Interface_artifact.Store.create ()
     val mutable client_watches_files = false
     val mutable folders : Path.t list = []
     val mutable last_edited : Types.DocumentUri.t option = None
@@ -309,8 +310,8 @@ class server ~sw ~background =
       let open_files = self#open_files in
       let analyse ({ uri; content; _ } : Rpc.doc_state) () =
         let document =
-          Document.analyse self#encoding ~header_cache ~open_files
-            { uri; text = content }
+          Document.analyse self#encoding ~header_cache ~interface_store
+            ~open_files { uri; text = content }
         in
         (document, Diagnostics.of_document document)
       in

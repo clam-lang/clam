@@ -68,7 +68,7 @@ Asking for an implementation gives the same as asking for the definition.
 
 ### A change checks again the open files that read it
 
-The server keeps a graph of which open file read which files in its last check (`Dependencies`). A change to a file makes these out of date: the file itself, and each open file whose check read it. The next sweep checks only those. Nothing of the Clam is kept from the check before.
+The server keeps a graph of which open file read which files in its last check (`Dependencies`). A change to a file makes these out of date: the file itself, and each open file whose check read it. The next sweep checks only those. What a check made of each interface that it read is kept, and the next check takes it if neither the interface nor what it includes has changed ([interface_artifacts.md](interface_artifacts.md)). The file that is checked is always parsed and checked again.
 
 ```c
 // shape.clmi, open
@@ -109,7 +109,7 @@ sweeps     [check 1 ..........]x  [check 3 ...........]  answered
 
 Twenty changes 20 ms apart, in a file of 22,000 lines that takes about 200 ms to check, give one sweep of the last text. The hover after them is answered about 200 ms after the last change. When each change was checked before the next message was read, it took 3.4 to 3.8 s.
 
-The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the index of libclang, and the lazy directories of `cc`.
+The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the store of interfaces, the index of libclang, and the lazy directories of `cc`.
 
 ### A request waits only for its own file
 

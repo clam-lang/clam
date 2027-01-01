@@ -25,6 +25,7 @@
   build_plan
   c_headers
   c_agreement
+  interface_artifact
   clam_lsp
   semantic
   linol)

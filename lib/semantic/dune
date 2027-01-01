@@ -17,6 +17,7 @@
   named
   c_include
   c_headers
+  interface_artifact
   interface
   resolve
   driver
