@@ -649,7 +649,7 @@ The evaluation is the `eval_const` of `Check.constexpr`, which works as `constan
 
 A constant that failed has no value, and a use of it is not reported again. A name of a type in the initializer, a constant of a struct, an array or a pointer, and `constexpr auto` are not implemented.
 
-A constant of an enum is an `Enum_constant`, which keeps the enum and the number, and not an `Enumerator`. `Constant.required` gives an `Int_value` of the enum's integer type, so `Check.constant_of_value` takes the declared type to tell the two apart. A use is a literal of the enum's type, as for an enumerator, so the enum stays strict:
+A constant of an enum is an `Enum_constant`, which keeps the enum and the number, and not an `Enumerator`. `Constant.required` gives an `Int_value` of the enum's integer type, so `constant_of_value` in `lib/check/constant_expression.ml` takes the declared type to tell the two apart. A use is a literal of the enum's type, as for an enumerator, so the enum stays strict:
 
 ```c
 type Colour = enum { RED, GREEN };
@@ -712,7 +712,7 @@ Each holds what one phase needs, so they are not merged. Their docs say more.
 | [`Core.constant`](../../lib/core/core.ml) | an operand of Core | the alignment of a type |
 | [`Integer.typed_value`](../../lib/integer/integer.mli) | an integer and its type: the payload of `Interface.Integer_constant`, and the value of a length, a width or an enumerator in a type | only an integer |
 
-`Check.constant_of_value` makes an `Interface.constant` of the `Typed.constant` of a `constexpr` initializer. A use of an `Interface.constant` becomes a literal of the typed tree (`locate_name` in `expression.ml`), which `Lower` makes a `Core.constant`. `lib/lower/constant.ml` makes a `Typed.constant` a `Core.static`, for a variable, or a `Core.constant`, for a `case`.
+`constant_of_value` in `lib/check/constant_expression.ml` makes an `Interface.constant` of the `Typed.constant` of a `constexpr` initializer. A use of an `Interface.constant` becomes a literal of the typed tree (`locate_name` in `expression.ml`), which `Lower` makes a `Core.constant`. `lib/lower/constant.ml` makes a `Typed.constant` a `Core.static`, for a variable, or a `Core.constant`, for a `case`.
 
 ### A type must be smaller than 2^60 bytes
 
@@ -2281,6 +2281,6 @@ For `Check`:
 2. `lib/check/check.mli`: the parts of the phase.
 3. `lib/check/expression.mli`: conversions, places and conditions.
 4. `lib/check/flow.mli`: what is known at each point, with drawings.
-5. `lib/check/deferred.mli`, `cases.mli`, `constant.mli` and `failures.mli`, each with a program.
+5. `lib/check/deferred.mli`, `cases.mli`, `constant.mli`, `constant_expression.mli` and `failures.mli`, each with a program.
 6. `lib/check/constexpr_functions.mli`: a call of a `constexpr` function where a constant is needed, with `check` and `runnable` in its `.ml` for the steps. `lib/check/lowered_functions.mli` has those of other modules. Then `lib/check/constexpr_body.mli` for what a body must not do, and `lib/check/evaluated.mli` for the values that go into the evaluator and come out.
 7. `lib/check/errors.mli`: every message, with a program that gives it.

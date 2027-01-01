@@ -319,9 +319,10 @@ and otherwise =
 
     Unlike an [Interface.constant], it can be an address or an aggregate, and it
     stays inside one module. It has no enum: a value of an enum is an
-    [Int_value] of the enum's integer type. [Check.constant_of_value] makes an
-    [Interface.constant] of a `constexpr` one, and `lib/lower/constant.ml` makes
-    a [Core.static] of a variable's, and a [Core.constant] of a case's. *)
+    [Int_value] of the enum's integer type. [constant_of_value] in
+    [Constant_expression] makes an [Interface.constant] of a `constexpr` one,
+    and `lib/lower/constant.ml` makes a [Core.static] of a variable's, and a
+    [Core.constant] of a case's. *)
 and constant =
   | Int_value of { ty : Integer.t; value : Z.t }
   | Floating_value of { ty : Floating.t; value : Floating.value }

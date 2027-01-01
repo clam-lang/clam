@@ -43,6 +43,8 @@
       {!Deferred} is a `defer` that waits for the end of its block.
     - {!Cases} reads the labels of a `switch`.
     - {!Constant} evaluates, and {!Failures} finds the checks that always fail.
+      {!Constant_expression} checks a constant in a type and the value of a
+      `constexpr` constant, which are needed before what is around them.
       {!Constexpr_functions} runs the calls in a constant, {!Evaluated} converts
       what a `constexpr` function takes and gives, and {!Constexpr_body} checks
       what its body does.

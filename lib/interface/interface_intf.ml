@@ -25,9 +25,10 @@ module Types = struct
       keep their enum, where a [Typed.Int_value] has only the integer type. The
       two differ in how [Matching] compares them: an enumerator is a part of its
       enum and is compared with it, and an [Enum_constant] is compared by its
-      value, as the other constants are. [Check.constant_of_value] makes one
-      from the value of a `constexpr` initializer, and [Expression.locate_name]
-      in `Check` puts it in place of each use, as a literal. *)
+      value, as the other constants are. [constant_of_value] in
+      [Constant_expression] makes one from the value of a `constexpr`
+      initializer, and [Expression.locate_name] in `Check` puts it in place of
+      each use, as a literal. *)
   type constant =
     | Integer_constant of Integer.typed_value
         (** `#define LIMIT 3`, or `constexpr int LIMIT = 3;` *)
