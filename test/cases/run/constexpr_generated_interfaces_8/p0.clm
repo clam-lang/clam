@@ -1,0 +1,24 @@
+// clam-fmt: off, as it is generated
+
+int[((sum0(mk0(15))) % 5 + 5) % 5 + 1] A1000 = {};
+
+constexpr int again_A1000() { return ((sum0(mk0(15))) % 5 + 5) % 5 + 1; }
+int[again_A1000() == (((sum0(mk0(15))) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1000 = {};
+
+constexpr int again_C1002() { return pick1({ .all = mk1(20) }); }
+int[again_C1002() == (pick1({ .all = mk1(20) })) ? 1 : 2] one_C1002 = {};
+
+constexpr int again_A1003() { return ((sum1(mk1(-19))) % 5 + 5) % 5 + 1; }
+int[again_A1003() == (((sum1(mk1(-19))) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1003 = {};
+
+constexpr int again_D0() { return (f0(9, 44)) * 0 + 2; }
+int[again_D0() == ((f0(9, 44)) * 0 + 2) ? 1 : 2] one_D0 = {};
+
+int wrong_p0() {
+    int total = 0;
+    total += (int)one_A1000[..].len - 1 + ((((sum0(mk0(15))) % 5 + 5) % 5 + 1) == again_A1000() ? 0 : 1);
+    total += (int)one_C1002[..].len - 1 + ((pick1({ .all = mk1(20) })) == again_C1002() ? 0 : 1);
+    total += (int)one_A1003[..].len - 1 + ((((sum1(mk1(-19))) % 5 + 5) % 5 + 1) == again_A1003() ? 0 : 1);
+    total += (int)one_D0[..].len - 1 + (((f0(9, 44)) * 0 + 2) == again_D0() ? 0 : 1);
+    return total;
+}

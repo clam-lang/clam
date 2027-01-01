@@ -1,0 +1,111 @@
+// clam-fmt: off, as it is generated
+
+type S0 = struct {
+    S1*? next;
+    int[2] b;
+    union { int whole; long wide; } u;
+    unsigned w : 1;
+    int a;
+    enum { X0, Y0 = 2 } k;
+};
+
+type V0 = enum union { int one; S0 all; void none; };
+
+constexpr int sum0(S0 s) {
+    int total = s.a + (s.k == Y0 ? 2 : 1) + (int)s.w + s.u.whole;
+    for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+    return total % 1009;
+}
+
+constexpr S0 mk0(int a) {
+    S0 s = {};
+    s.a = a % 1009;
+    s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+    s.k = a > 0 ? Y0 : X0;
+    s.w = 1u;
+    s.u.whole = a % 31;
+    return s;
+}
+
+constexpr void bump0(S0* s, int by) {
+    s.a = (s.a + by) % 1009;
+    s.b[0] += (int)s.b[..].len;
+}
+
+constexpr int pick0(V0 v) {
+    switch (v) {
+        case .one(n): return n;
+        case .all(s): return sum0(s);
+        case .none: return 7;
+    }
+}
+
+type S1 = struct {
+    S0 in;
+    enum { X1, Y1 = 2 } k;
+    int a;
+    int[1] b;
+    S0*? next;
+    union { int whole; long wide; } u;
+    unsigned w : 2;
+};
+
+type V1 = enum union { int one; S1 all; void none; };
+
+constexpr int sum1(S1 s) {
+    int total = s.a + (s.k == Y1 ? 2 : 1) + (int)s.w + s.u.whole + sum0(s.in);
+    for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+    return total % 1009;
+}
+
+constexpr S1 mk1(int a) {
+    S1 s = {};
+    s.a = a % 1009;
+    s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+    s.in = mk0(a + 1);
+    s.k = a > 0 ? Y1 : X1;
+    s.w = 1u;
+    s.u.whole = a % 31;
+    return s;
+}
+
+constexpr void bump1(S1* s, int by) {
+    s.a = (s.a + by) % 1009;
+    s.b[0] += (int)s.b[..].len;
+}
+
+constexpr int pick1(V1 v) {
+    switch (v) {
+        case .one(n): return n;
+        case .all(s): return sum1(s);
+        case .none: return 7;
+    }
+}
+
+constexpr int C1002 = pick1({ .all = mk1(20) });
+
+constexpr int f0(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 4, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = ((int)(short)((((((11 + a) % 1009) & 15) << (((20 / (8 % 7 + 8)) % 1009) & 3)) % 1009) * 77) % 1009);
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    for (int i0 = 0; i0 < 2; i0++) {
+        v2 = (arr[((((37 | 22) % 1009)) % 5 + 5) % 5] + v2) % 1009;
+    }
+    S1 q0 = mk1(v0 % 50);
+    bump1(&q0, v1 % 9);
+    S1[2] two0 = { q0, mk1(a % 9) };
+    S1[] all0 = two0;
+    v1 = (v1 + sum1(all0[(size_t)((a % 2 + 2) % 2)]) + pick1({ .all = q0 })) % 1009;
+    S0*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+int[((sum0(mk0(15))) % 5 + 5) % 5 + 1] A1000;
+
+int wrong_p0();

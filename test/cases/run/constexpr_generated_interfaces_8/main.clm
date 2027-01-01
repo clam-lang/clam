@@ -1,0 +1,33 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+module p3 = #include "p3";
+
+int[((p0::sum1(p0::mk1(-19))) % 5 + 5) % 5 + 1] A1003 = {};
+
+int[*] D0 = { [(p0::f0(9, 44)) * 0] = 1, 2 };
+
+int[((p1::pick2({ .all = p1::mk2(10) })) % 5 + 5) % 5 + 1] A1005 = {};
+
+constexpr int C1007 = p1::pick3({ .all = p1::mk3(9) });
+
+constexpr int C2 = p3::f2(6, 7);
+
+int main() {
+    c::printf(c"A1000 %d %d\n", (int)p0::A1000[..].len, ((p0::sum0(p0::mk0(15))) % 5 + 5) % 5 + 1);
+    c::printf(c"A1001 %d %d\n", (int)p2::A1001[..].len, ((p0::sum0(p0::mk0(9))) % 5 + 5) % 5 + 1);
+    c::printf(c"C1002 %d %d\n", p0::C1002, p0::pick1({ .all = p0::mk1(20) }));
+    c::printf(c"A1003 %d %d\n", (int)A1003[..].len, ((p0::sum1(p0::mk1(-19))) % 5 + 5) % 5 + 1);
+    c::printf(c"D0 %d %d\n", (int)D0[..].len, (p0::f0(9, 44)) * 0 + 2);
+    c::printf(c"A1005 %d %d\n", (int)A1005[..].len, ((p1::pick2({ .all = p1::mk2(10) })) % 5 + 5) % 5 + 1);
+    c::printf(c"C1006 %d %d\n", p3::C1006, p1::pick2({ .all = p1::mk2(8) }));
+    c::printf(c"C1007 %d %d\n", C1007, p1::pick3({ .all = p1::mk3(9) }));
+    c::printf(c"C1008 %d %d\n", p2::C1008, p1::sum3(p1::mk3(-13)));
+    c::printf(c"C1 %d %d\n", p1::C1, p1::f1(-13, 42));
+    c::printf(c"C2 %d %d\n", C2, p3::f2(6, 7));
+    c::printf(c"wrong_p0 0 %d\n", p0::wrong_p0());
+    c::printf(c"wrong_p3 0 %d\n", p3::wrong_p3());
+    return 0;
+}

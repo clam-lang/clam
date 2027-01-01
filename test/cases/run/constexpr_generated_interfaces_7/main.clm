@@ -1,0 +1,38 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+module p3 = #include "p3";
+
+int[((p0::sum0(p0::mk0(17))) % 5 + 5) % 5 + 1] A1001 = {};
+
+int width_of_b7() {
+    p2::B7 x = {};
+    int n = ((p1::f2(-24, 17)) % 5 + 5) % 5 + 1;
+    x.w = (1u << (unsigned)n) - 1u;
+    return x.w == (1u << (unsigned)n) - 1u ? n : -1;
+}
+
+constexpr bool T9 = p3::f4(-42, p3::C3 % 50) > 0;
+
+int main() {
+    c::printf(c"A1000 %d %d\n", (int)p3::A1000[..].len, ((p0::pick0({ .all = p0::mk0(11) })) % 5 + 5) % 5 + 1);
+    c::printf(c"A1001 %d %d\n", (int)A1001[..].len, ((p0::sum0(p0::mk0(17))) % 5 + 5) % 5 + 1);
+    c::printf(c"D0 %d %d\n", (int)p2::D0[..].len, (p0::f0(27, 14)) * 0 + 2);
+    c::printf(c"E1 %d %d\n", (int)p3::E1_B, (p0::f0(-41, -38)) + 1);
+    c::printf(c"C2 %d %d\n", p3::C2, p0::f0(40, 36));
+    c::printf(c"C3 %d %d\n", p3::C3, p0::f1(2, 1));
+    c::printf(c"C4 %d %d\n", p3::C4, p0::f1(32, 2));
+    c::printf(c"A1007 %d %d\n", (int)p1::A1007[..].len, ((p1::sum1(p1::mk1(6))) % 5 + 5) % 5 + 1);
+    c::printf(c"C1008 %d %d\n", p1::C1008, p1::pick1({ .all = p1::mk1(-6) }));
+    c::printf(c"T5 %d %d\n", (int)p2::T5, (int)(p1::f2(29, 48) > 0));
+    c::printf(c"G6 %d %d\n", p2::G6, p1::f2(-19, 2));
+    c::printf(c"Bm7 %d %d\n", (int)p2::b7.m[..].len, ((p1::f2(-24, 17)) % 5 + 5) % 5 + 1);
+    c::printf(c"Bw7 %d %d\n", width_of_b7(), ((p1::f2(-24, 17)) % 5 + 5) % 5 + 1);
+    c::printf(c"C8 %d %d\n", p3::C8, p3::f3(-36, p3::C3 % 50));
+    c::printf(c"T9 %d %d\n", (int)T9, (int)(p3::f4(-42, p3::C3 % 50) > 0));
+    c::printf(c"wrong_p0 0 %d\n", p0::wrong_p0());
+    c::printf(c"wrong_p3 0 %d\n", p3::wrong_p3());
+    return 0;
+}

@@ -1,0 +1,18 @@
+// clam-fmt: off, as it is generated
+
+constexpr int again_A1000() { return ((pick0({ .all = mk0(-11) })) % 5 + 5) % 5 + 1; }
+int[again_A1000() == (((pick0({ .all = mk0(-11) })) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1000 = {};
+
+constexpr int again_C1002() { return pick1({ .all = mk1(-12) }); }
+int[again_C1002() == (pick1({ .all = mk1(-12) })) ? 1 : 2] one_C1002 = {};
+
+constexpr int again_T0() { return (int)(f0(46, -2) > 0); }
+int[again_T0() == ((int)(f0(46, -2) > 0)) ? 1 : 2] one_T0 = {};
+
+int wrong_p0() {
+    int total = 0;
+    total += (int)one_A1000[..].len - 1 + ((((pick0({ .all = mk0(-11) })) % 5 + 5) % 5 + 1) == again_A1000() ? 0 : 1);
+    total += (int)one_C1002[..].len - 1 + ((pick1({ .all = mk1(-12) })) == again_C1002() ? 0 : 1);
+    total += (int)one_T0[..].len - 1 + (((int)(f0(46, -2) > 0)) == again_T0() ? 0 : 1);
+    return total;
+}

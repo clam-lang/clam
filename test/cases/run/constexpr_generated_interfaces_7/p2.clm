@@ -1,0 +1,13 @@
+// clam-fmt: off, as it is generated
+module p0 = #include "p0";
+module p1 = #include "p1";
+
+int[*] D0 = { [(p0::f0(27, 14)) * 0] = 1, 2 };
+
+constexpr bool T5 = p1::f2(29, 48) > 0;
+
+int G6 = p1::f2(-19, 2);
+
+type B7 = struct { unsigned w : ((p1::f2(-24, 17)) % 5 + 5) % 5 + 1; int[((p1::f2(-24, 17)) % 5 + 5) % 5 + 1] m; };
+
+ B7 b7 = {};

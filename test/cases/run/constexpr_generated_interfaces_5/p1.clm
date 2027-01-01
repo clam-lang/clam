@@ -1,0 +1,40 @@
+// clam-fmt: off, as it is generated
+
+int[((p0::pick1({ .all = p0::mk1(-13) })) % 5 + 5) % 5 + 1] A1003 = {};
+
+constexpr int again_A1000() { return ((p0::pick0({ .all = p0::mk0(-11) })) % 5 + 5) % 5 + 1; }
+int[again_A1000() == (((p0::pick0({ .all = p0::mk0(-11) })) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1000 = {};
+
+constexpr int again_C1001() { return p0::sum0(p0::mk0(6)); }
+int[again_C1001() == (p0::sum0(p0::mk0(6))) ? 1 : 2] one_C1001 = {};
+
+constexpr int again_C1002() { return p0::pick1({ .all = p0::mk1(-12) }); }
+int[again_C1002() == (p0::pick1({ .all = p0::mk1(-12) })) ? 1 : 2] one_C1002 = {};
+
+constexpr int again_A1003() { return ((p0::pick1({ .all = p0::mk1(-13) })) % 5 + 5) % 5 + 1; }
+int[again_A1003() == (((p0::pick1({ .all = p0::mk1(-13) })) % 5 + 5) % 5 + 1) ? 1 : 2] one_A1003 = {};
+
+constexpr int again_T0() { return (int)(p0::f0(46, -2) > 0); }
+int[again_T0() == ((int)(p0::f0(46, -2) > 0)) ? 1 : 2] one_T0 = {};
+
+constexpr int again_C1005() { return pick2({ .all = mk2(15) }); }
+int[again_C1005() == (pick2({ .all = mk2(15) })) ? 1 : 2] one_C1005 = {};
+
+constexpr int again_C1006() { return pick2({ .all = mk2(-11) }); }
+int[again_C1006() == (pick2({ .all = mk2(-11) })) ? 1 : 2] one_C1006 = {};
+
+constexpr int again_C2() { return f1(-21, -28); }
+int[again_C2() == (f1(-21, -28)) ? 1 : 2] one_C2 = {};
+
+int wrong_p1() {
+    int total = 0;
+    total += (int)one_A1000[..].len - 1 + ((((p0::pick0({ .all = p0::mk0(-11) })) % 5 + 5) % 5 + 1) == again_A1000() ? 0 : 1);
+    total += (int)one_C1001[..].len - 1 + ((p0::sum0(p0::mk0(6))) == again_C1001() ? 0 : 1);
+    total += (int)one_C1002[..].len - 1 + ((p0::pick1({ .all = p0::mk1(-12) })) == again_C1002() ? 0 : 1);
+    total += (int)one_A1003[..].len - 1 + ((((p0::pick1({ .all = p0::mk1(-13) })) % 5 + 5) % 5 + 1) == again_A1003() ? 0 : 1);
+    total += (int)one_T0[..].len - 1 + (((int)(p0::f0(46, -2) > 0)) == again_T0() ? 0 : 1);
+    total += (int)one_C1005[..].len - 1 + ((pick2({ .all = mk2(15) })) == again_C1005() ? 0 : 1);
+    total += (int)one_C1006[..].len - 1 + ((pick2({ .all = mk2(-11) })) == again_C1006() ? 0 : 1);
+    total += (int)one_C2[..].len - 1 + ((f1(-21, -28)) == again_C2() ? 0 : 1);
+    return total;
+}
