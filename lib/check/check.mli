@@ -172,6 +172,15 @@ val constexpr :
 
     [functions ()] checks the functions that no constant has called. *)
 
+type checked_module = {
+  typed : Typed.t;
+  constants : Interface.constant Symbol.Map.t;
+      (** the value of each enumerator and `constexpr` constant that a function
+          of the module declares, for an editor. [typed] has the value in place
+          of each use, and not the constants. *)
+  diagnostics : Source.Diagnostic.t list;
+}
+
 val run :
   Target.t ->
   Modules.t ->
@@ -182,7 +191,7 @@ val run :
   of_modules:of_modules ->
   source ->
   Ast.file ->
-  Typed.t * Source.Diagnostic.t list
+  checked_module
 (** [run target module_ ~resolved ~interface ~real ~constexpr ~of_modules source
      file] type checks [file], the [.clm] of [module_], as [Modules] read it.
     [resolved] has what each name in it means, and [interface] the types of its
@@ -216,7 +225,7 @@ val functors_of :
   of_modules:of_modules ->
   source ->
   Ast.file ->
-  Typed.t * Source.Diagnostic.t list
+  checked_module
 (** [functors_of target module_ ~resolved ~interface ~real ~constexpr
      ~of_modules source file] is what {!run} gives, without what is outside of
     the functors of [file]. Only their bodies are checked. It is for the code of
