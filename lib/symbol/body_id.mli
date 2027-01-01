@@ -12,6 +12,9 @@
     `Point` and `Size` have the same members and are two types, as they have two
     bodies. `Pixel` has no body. It is another name for the type at offset 13.
 
+    A struct of a C header is known by its {!C_key.record} instead, as `struct
+    stat` is one type in every import.
+
     The name is only for messages, and can be missing, as for a `struct` that is
     written in the declaration of a variable.
 
@@ -63,6 +66,16 @@ type origin = Origin.t = Interface | Implementation
     `struct` in one needs no file. *)
 type place = Top_level of origin | In_function
 
+type written = { place : place; start : Source.Offset.t }
+(** A body of Clam: the first token, such as `struct`, is at the offset [start]
+    of the file that [place] is in. *)
+
+(** Where the body is. *)
+type position =
+  | Written of written  (** in Clam *)
+  | C_declaration of C_key.record
+      (** in a C header, by what makes it the same in every import *)
+
 type t
 
 val make :
@@ -79,6 +92,11 @@ val make :
     [Module_type] for a body in a module type, and [In_file []] if it is left
     out. [header] is the C header that the body is in, if a message is to name
     it. *)
+
+val of_c : ?header:Header_id.t -> C_key.record -> name:string option -> t
+(** [of_c ?header record ~name] is the struct or union of a C header with this
+    key, in {!Module_id.c}. It is the same in every check that reads it,
+    whatever was read before it. [name] and [header] are as for {!make}. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** [instantiate t instance ~owner] is the type that [instance] has for [t], a
@@ -117,8 +135,8 @@ val file : t -> Named_file.t
     Two headers can each have an `Item`, and these are two types. A tag is one
     type for all headers. *)
 
-val place : t -> place
-(** [place t] is where the body is written. *)
+val position : t -> position
+(** [position t] is where the body is: where it is written, or its key in C. *)
 
 val owner : t -> Owner.t
 (** [owner t] is what the type belongs to, inside its module. For `Pair` above
@@ -129,22 +147,20 @@ val instance : t -> Instance_id.t option
 (** [instance t] is the instance that the type is from, or [None] if it is from
     none, as every type that [make] gives. *)
 
-val start : t -> Source.Offset.t
-(** [start t] is the offset of the body in its file. *)
-
 val name : t -> string option
 (** [name t] is the name that a `type` gives the body. It is for messages, and
     for `Matching`, which compares the types of two modules by name. *)
 
 val equal : t -> t -> bool
 (** [equal a b] is whether [a] and [b] are one type: whether their module,
-    place, offset, instance and application are the same. The name, the header
-    and the rest of the owner do not count. *)
+    position, instance and application are the same. The name, the header and
+    the rest of the owner do not count. *)
 
 val compare : t -> t -> int
 (** [compare a b] orders the types of one module by their place, as the
-    constructors of {!place} are, and then by their offset. So what another
-    module can see comes before what only the module itself knows. *)
+    constructors of {!place} are, and then by their offset. A struct of C comes
+    after those, in the order of {!C_key.compare_record}. So what another module
+    can see comes before what only the module itself knows. *)
 
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t

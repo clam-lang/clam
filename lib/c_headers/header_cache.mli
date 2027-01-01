@@ -3,11 +3,12 @@
     `<stdio.h>` with clang takes about 40 ms, while the rest of a small file
     takes less than one.
 
-    What a reading finds depends on the readings before it in the same check, as
-    their symbols are numbered in order and a header can conflict with one
-    before it. So a reading is remembered after the ones before it, in a tree of
-    all orders that were seen. This is a check of `main.clm` and then one of
-    `table.clm`:
+    What a reading finds depends on the readings before it in the same check: a
+    header can conflict with one before it, and can complete a struct that one
+    before it only declares. The symbols do not depend on them, as each is known
+    by its {!Symbol.C_key}. So a reading is remembered after the ones before it,
+    in a tree of all orders that were seen. This is a check of `main.clm` and
+    then one of `table.clm`:
 
     {v
     start

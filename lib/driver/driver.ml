@@ -685,9 +685,12 @@ let file_error ?notes st parsed message =
   add_diagnostics st parsed [ Source.Diagnostic.file_error ?notes message ];
   None
 
-let with_headers_as_written st (core : Core.t) =
+(* The headers in the order that the C includes them, each as the compiled
+   module wrote it. *)
+let with_headers_for_c st (core : Core.t) =
   let headers =
-    List.map (C_headers.as_compiled_module_wrote st.headers) core.headers
+    C_headers.in_reading_order st.headers core.headers
+    |> List.map (C_headers.as_compiled_module_wrote st.headers)
   in
   { core with headers }
 
@@ -1204,7 +1207,7 @@ let generate st path =
         None
     | Ok { program; made; known_abstract_types } ->
         let checked_as_written core =
-          checked_core st Module core |> with_headers_as_written st
+          checked_core st Module core |> with_headers_for_c st
         in
         let program = checked_as_written program in
         let codes =

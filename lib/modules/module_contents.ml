@@ -352,9 +352,11 @@ let with_hidden m = Option.value m.whole ~default:m
 
 let is_made_with m symbol =
   let { id; first_index; next_index; _ } = with_hidden m in
-  let index = Symbol.index symbol in
   Module_id.equal id (Symbol.module_id symbol)
-  && first_index <= index && index < next_index
+  &&
+  match Symbol.index symbol with
+  | Some index -> first_index <= index && index < next_index
+  | None -> false
 
 let is_made_by_functor_of_parameter m =
   match m.bodies with
@@ -526,9 +528,11 @@ let rec bodies_have ~module_id bodies id =
   | Of_file, _ -> true
   | ( ( Written_in { origin; span; inherited = _ }
       | Module_body { braces = { origin; span; inherited = _ }; _ } ),
-      None ) ->
-      Body_id.place id = Top_level origin
-      && Source.Span.contains span (Body_id.start id)
+      None ) -> (
+      match Body_id.position id with
+      | Written { place; start } ->
+          place = Top_level origin && Source.Span.contains span start
+      | C_declaration _ -> false)
   | ( ( Instance { instance; _ }
       | Written_in { inherited = Some instance; _ }
       | Module_body { braces = { inherited = Some instance; _ }; _ } ),

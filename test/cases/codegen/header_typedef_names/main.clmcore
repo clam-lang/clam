@@ -1,5 +1,5 @@
-type struct_point = struct { long; };
 type struct point = struct { int; };
+type struct_point = struct { long; };
 
 long f(struct point* tagged, struct_point* named) {
   long %2 = (long)tagged->x;

@@ -171,6 +171,24 @@ val import :
     also if another path leads to the same files. That is an [Error] if a header
     includes other files by the new path. *)
 
+val in_reading_order : t -> C_include.entity list -> C_include.entity list
+(** [in_reading_order t entities] is [entities] in the order in which their
+    declarations were first read in this check: the imports in the order in
+    which the check read them, and in each, the declarations in the order of the
+    text that clang read. The C of a module includes the headers in this order,
+    and {!check_compatible} reads them so:
+
+    {v
+    main.clm    module size = #include "size.h";     read first
+                module room = #include "room.h";     then this one
+
+    main.c      #include "size.h"
+                #include "room.h"
+    v}
+
+    Symbols of C have no order of their own, as each is known by its key. It
+    raises if an entity was not read in this check. *)
+
 val as_compiled_module_wrote : t -> C_include.entity -> C_include.entity
 (** [as_compiled_module_wrote t entity] is [entity] with its headers as the
     module that is compiled wrote them. If it includes them by two paths, that
