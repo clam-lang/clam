@@ -1,0 +1,408 @@
+error: mismatched types
+    ┌─ main.clm:20:31
+ 20 │      int run() { return report(&holder.plain); }
+    │                                ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:26:23
+ 26 │          return report(p);
+    │                        ^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:32:29
+ 32 │          virtio::desc_t* p = &holder.plain;
+    │                              ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:40:13
+ 40 │          p = &holder.plain;
+    │              ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:47:19
+ 47 │          Desc* p = &holder.plain;
+    │                    ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:54:34
+ 54 │          virtio::desc_pointer p = &holder.plain;
+    │                                   ^^^^^^^^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:61:41
+ 61 │          struct virtio::ring ring = { 1, &holder.plain };
+    │                                          ^^^^^^^^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:68:59
+ 68 │          struct virtio::ring ring = { .count = 1, .first = &holder.plain };
+    │                                                            ^^^^^^^^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:76:22
+ 76 │          ring.first = &holder.plain;
+    │                       ^^^^^^^^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:84:29
+ 84 │          virtio::desc_t* p = plain;
+    │                              ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:92:23
+ 92 │          return report(plain);
+    │                        ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:99:23
+ 99 │          return report(&array[0]) + report(&array[1]) + report(&array[2]);
+    │                        ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:99:43
+ 99 │          return report(&array[0]) + report(&array[1]) + report(&array[2]);
+    │                                            ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:99:63
+ 99 │          return report(&array[0]) + report(&array[1]) + report(&array[2]);
+    │                                                                ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:107:36
+107 │          virtio::desc_t[] aligned = slice;
+    │                                     ^^^^^ expected `alignas(16) struct desc[]`, found `struct desc[]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:116:23
+116 │          return report(&slice[0]);
+    │                        ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:124:23
+124 │          return report(slice.ptr);
+    │                        ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:131:36
+131 │          virtio::desc_t[] aligned = array[1..2];
+    │                                     ^^^^^^^^^^^ expected `alignas(16) struct desc[]`, found `struct desc[]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:141:21
+141 │          return take(array);
+    │                      ^^^^^ expected `alignas(16) struct desc[]`, found `struct desc[3]`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:148:53
+148 │          virtio::desc_t* p = first ? &holder.first : &holder.plain;
+    │                                                      ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:157:23
+157 │          return report(p);
+    │                        ^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:165:23
+165 │          return report(p);
+    │                        ^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:174:33
+174 │              virtio::desc_t* p = &array[i];
+    │                                  ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:185:48
+185 │          return report(&holder.plain == plain ? plain : plain);
+    │                                                 ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:185:56
+185 │          return report(&holder.plain == plain ? plain : plain);
+    │                                                         ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:190:37
+190 │      virtio::desc_t* give() { return &holder.plain; }
+    │                                      ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:199:32
+199 │          virtio::desc_t*()* f = give;
+    │                                 ^^^^ expected `alignas(16) struct desc*()*`, found `struct desc*()*`
+error: mismatched types
+    ┌─ main.clm:205:55
+205 │      int take(struct virtio::desc* at) { return report(at); }
+    │                                                        ^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:211:60
+211 │      int take(struct virtio::desc by_value) { return report(&by_value); }
+    │                                                             ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:220:23
+220 │          return report(&second);
+    │                        ^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:227:23
+227 │          return report(&copy);
+    │                        ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:235:35
+235 │          virtio::desc_callback f = take;
+    │                                    ^^^^ expected `int(alignas(16) struct desc*?)*?`, found `int(struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:244:40
+244 │          int(struct virtio::desc*)* f = aligned_only;
+    │                                         ^^^^^^^^^^^^ expected `int(struct desc*)*`, found `int(alignas(16) struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:252:37
+252 │      int run() { return virtio::call(aligned_only, &holder.plain); }
+    │                                      ^^^^^^^^^^^^ expected `int(alignas(16) struct desc*?)*?`, found `int(alignas(16) struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:258:31
+258 │          virtio::desc_t** pp = &plain;
+    │                                ^^^^^^ expected `alignas(16) struct desc**`, found `struct desc**`
+error: mismatched types
+    ┌─ main.clm:266:36
+266 │          struct virtio::desc** pp = &aligned;
+    │                                     ^^^^^^^^ expected `struct desc**`, found `alignas(16) struct desc**`
+error: mismatched types
+    ┌─ main.clm:275:29
+275 │          virtio::desc_t* p = v;
+    │                              ^ expected `alignas(16) struct desc*`, found `void*`
+error: mismatched types
+    ┌─ main.clm:283:30
+283 │          virtio::desc_t*? p = plain;
+    │                               ^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*?`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:291:35
+291 │          const virtio::desc_t* p = plain;
+    │                                    ^^^^^ expected `alignas(16) const struct desc*`, found `const struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:303:25
+303 │          Other other = { two.plain };
+    │                          ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:310:52
+310 │          virtio::desc_t*[2] both = { &holder.first, &holder.plain };
+    │                                                     ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:318:46
+318 │      int run() { return take({ &holder.first, &holder.plain }); }
+    │                                               ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:324:23
+324 │          return report(&*plain);
+    │                        ^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:333:23
+333 │          return report(&inner[0].d) + report(&inner[1].d);
+    │                        ^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:333:45
+333 │          return report(&inner[0].d) + report(&inner[1].d);
+    │                                              ^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:340:23
+340 │          return report(&h.plain);
+    │                        ^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:349:23
+349 │          return report(&local) + (int)(pad - pad2 + 1);
+    │                        ^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:359:21
+359 │          return read(odd);
+    │                      ^^^ expected `unsigned int*`, found `alignas(1) unsigned int*`
+    = note: what it points to has to be at a multiple of 4, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:370:27
+370 │          unsigned int* q = p;
+    │                            ^ expected `unsigned int*`, found `alignas(1) unsigned int*`
+    = note: what it points to has to be at a multiple of 4, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:381:21
+381 │          return read(&*odd);
+    │                      ^^^^^ expected `unsigned int*`, found `alignas(1) unsigned int*`
+    = note: what it points to has to be at a multiple of 4, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:390:21
+390 │          return read(&two[1]);
+    │                      ^^^^^^^ expected `unsigned int*`, found `alignas(1) unsigned int*`
+    = note: what it points to has to be at a multiple of 4, and this can be at any address
+error: mismatched types
+    ┌─ main.clm:398:33
+398 │          return virtio::off_wide(&p[1]);
+    │                                  ^^^^^ expected `alignas(16) int*?`, found `int*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 4
+    = help: declare what it points to as a `wide`
+error: `alignas(16) int` cannot be in an array or a slice
+    ┌─ main.clm:404:9
+404 │          virtio::wide[2] w = {};
+    │          ^^^^^^^^^^^^^^^ has size 4 and alignment 16
+    = note: the second one would not be at a multiple of 16
+error: mismatched types
+    ┌─ main.clm:413:38
+413 │          virtio::up_to_eight* wrong = &q[1];
+    │                                       ^^^^^ expected `alignas(8) unsigned int*`, found `unsigned int*`
+    = note: what it points to has to be at a multiple of 8, and this can be at any multiple of 4
+    = help: declare what it points to as a `up_to_eight`
+error: mismatched types
+    ┌─ main.clm:421:33
+421 │          return virtio::off_quad(&plain);
+    │                                  ^^^^^^ expected `alignas(16) unsigned int[4]*?`, found `unsigned int[4]*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 4
+    = help: declare what it points to as a `quad`
+error: mismatched types
+    ┌─ main.clm:430:33
+430 │          virtio::desc_again* p = &plain;
+    │                                  ^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:438:34
+438 │          return virtio::off_eight(&plain);
+    │                                   ^^^^^^ expected `alignas(8) unsigned int*?`, found `unsigned int*`
+    = note: what it points to has to be at a multiple of 8, and this can be at any multiple of 4
+    = help: declare what it points to as a `up_to_eight`
+error: mismatched types
+    ┌─ main.clm:446:23
+446 │          return report(&loose.inside);
+    │                        ^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `alignas(1) struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any address
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:455:29
+455 │          virtio::desc_t* p = inside;
+    │                              ^^^^^^ expected `alignas(16) struct desc*`, found `alignas(1) struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any address
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:461:31
+461 │      int run() { return report(&virtio::raw_table[1]); }
+    │                                ^^^^^^^^^^^^^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:467:27
+467 │          Desc*[] aligned = plain[..];
+    │                            ^^^^^^^^^ expected `alignas(16) struct desc*[]`, found `struct desc*[]`
+error: mismatched types
+    ┌─ main.clm:475:40
+475 │          struct virtio::desc*[] plain = aligned[..];
+    │                                         ^^^^^^^^^^^ expected `struct desc*[]`, found `alignas(16) struct desc*[]`
+error: mismatched types
+    ┌─ main.clm:484:22
+484 │          Desc[2]* p = &plain;
+    │                       ^^^^^^ expected `alignas(16) struct desc[2]*`, found `struct desc[2]*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+error: mismatched types
+    ┌─ main.clm:493:38
+493 │          return report(&got) + report(&inferred);
+    │                                       ^^^^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:501:23
+501 │          return report(&copy);
+    │                        ^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:512:19
+512 │          Desc* r = q;
+    │                    ^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:521:25
+521 │          int(Desc*)* f = plain_only;
+    │                          ^^^^^^^^^^ expected `int(alignas(16) struct desc*)*`, found `int(struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:530:37
+530 │          struct virtio::desc*()* f = give;
+    │                                      ^^^^ expected `struct desc*()*`, found `alignas(16) struct desc*()*`
+error: mismatched types
+    ┌─ main.clm:540:25
+540 │          const Desc* r = q;
+    │                          ^ expected `alignas(16) const struct desc*`, found `const struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:549:28
+549 │          volatile Desc* r = q;
+    │                             ^ expected `alignas(16) volatile struct desc*`, found `volatile struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+warning: comparison is always false
+    ┌─ main.clm:558:16
+558 │          return p == nullptr ? 0 : report(p);
+    │                 ^ cannot be null here
+error: mismatched types
+    ┌─ main.clm:558:42
+558 │          return p == nullptr ? 0 : report(p);
+    │                                           ^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:565:24
+565 │          Desc*? p = c ? &holder.plain : nullptr;
+    │                         ^^^^^^^^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
