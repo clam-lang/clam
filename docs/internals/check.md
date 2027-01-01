@@ -681,7 +681,7 @@ after it                     N -> Evaluated (Some 3)
 
 - A name in an expression finds it there (`kind_of` in `expression.ml`) and becomes a literal. A name in a length, or in the next constant, finds it through `name_in_function`. So nothing of `N` is in the typed tree.
 - A constant that is asked for while it is `Being_evaluated` needs itself, and is reported as at module level. No other constant can be in between, as one can only name those before it.
-- A constant that was reported is `Evaluated None`. A use of it is `Invalid` and says nothing. An `Invalid_stmt` stands where it is declared, so its function does not run at compile time.
+- A constant that was reported is `Evaluated None`. A use of it is `Invalid` and says nothing. An `Invalid_stmt` stands where it is declared, so its function does not run at compile time. One in the header of an `if`, a `while` or a `switch` has its `Invalid_stmt` before that statement, as a header has only variables and a condition (`reported_in` in `statement.ml`).
 - An error in the initializer of a constant of a `constexpr` function is found once, as the function is checked once. The constants that such functions declare are kept with the types of their variables (`State.kept`), for an editor.
 
 The value is evaluated before it is converted to the declared type, and then converted, so that `Constant.keeps_value` can compare the two. C23 wants them equal, and a module's constant does not, which is not settled (`DESIGN.md`, "What is not implemented").
