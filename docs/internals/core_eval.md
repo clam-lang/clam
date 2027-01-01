@@ -81,7 +81,8 @@ int later() {
 - `p[i]` moves the index at the end of the path. If that leaves the array, the evaluation stops, as C leaves it undefined.
 - A pointer knows the type of what it points to. A cast to a pointer of another type than that or `void` stops the evaluation.
 - A block is freed at the end of the list of statements that declares it, and a parameter when the call returns. `Lower` declares a variable where it has to live (see [lower.md](lower.md), "What a body of a `switch` declares lasts until its end"), so the end of the list is the end of its life.
-- A block knows the slot that its local was declared with, `const` if the program declares it so, and the structs of the function that declares it. A write through a pointer to it, or to a member declared `const`, stops the evaluation (`is_const`). A write without a pointer to what is `const` is its first value, as `Check` allows no other.
+- A block knows the slot that its local was declared with, `const` if the program declares it so. A write through a pointer to it, or to a member declared `const`, stops the evaluation (`is_const`). A write without a pointer to what is `const` is its first value, as `Check` allows no other.
+- The members of a struct are asked for when the evaluation first goes into one, or compares pointers into it. They are kept for all the evaluations of the file (`Core_eval.bodies`), and so is which structs take no room.
 - A string literal is memory of its own, which can be read and not written. The address of an empty slice is `alignof(T)` as a pointer, which points to nothing.
 
 ## What stops an evaluation

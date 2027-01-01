@@ -124,13 +124,33 @@ and step =
 
 type function_ = {
   fn : Core.fn;
-  adts : Core.body Symbol.Body_id.Map.t;
-      (** the members of the structs, unions and enum unions that [fn] names *)
   declared_const : Core.local list;
       (** the variables of [fn] that the program declares `const`, which are not
           `const` in Core *)
 }
 (** A function to run. [Lower.function_alone] makes one. *)
+
+type bodies
+(** The members of the structs, unions and enum unions of a program. All the
+    functions of a file share one, so that each struct is converted to Core once
+    for the file, and only if an evaluation goes into it. Comparing pointers
+    needs which structs take no room, which is found once too.
+
+    {v
+    type Node = struct { int value; Node*? next; };
+    type Far = struct { Node* node; };
+
+    constexpr int first(Far* far) {
+        Node n = { 1, nullptr };
+        return *(&n.value);      goes into `n`, and so needs the members of `Node`
+    }
+    v}
+
+    `first` names `Far`, but nothing goes into one, so nobody asks for it. *)
+
+val bodies : (Symbol.Body_id.t -> Core.body) -> bodies
+(** [bodies body_of] has what [body_of] gives for each id. It is asked once for
+    each, when that is first needed, so what it gives has to be final. *)
 
 (** Why an evaluation stops at a statement. *)
 type problem =
@@ -189,12 +209,15 @@ val default_depth : int
 val call :
   steps:int ->
   depth:int ->
+  bodies:bodies ->
   find:(Core.global -> (function_, 'stop) result) ->
   function_ ->
   value list ->
   (value, 'stop failure) result
-(** [call ~steps ~depth ~find f args] is the result of calling [f] with [args],
-    one for each parameter. A function that returns `void` gives [Filled Zero].
+(** [call ~steps ~depth ~bodies ~find f args] is the result of calling [f] with
+    [args], one for each parameter. [bodies] has the members of every struct
+    that a value in it can have. A function that returns `void` gives
+    [Filled Zero].
 
     [find] gives the functions that [f] calls. A call of one that it gives an
     [Error] for stops the evaluation with that. It is asked for every function

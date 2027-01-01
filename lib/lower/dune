@@ -21,4 +21,4 @@
   core_type
   mono
   aggregates
-  used_adts))
+  value_facts))

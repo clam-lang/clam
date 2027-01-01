@@ -71,6 +71,40 @@ type Row%d = struct { int value; int[size_%d()] cells; };|}
 constexpr int size_%d() { return 1; }|}
     (repeat n call) n
 
+(* Each struct points to the one before it, and each has a function that runs with
+   a value of it. *)
+let constexpr_struct_pointers n =
+  let call i =
+    Format.asprintf
+      {|type Node%d = struct { int value; Node%d*? before; };
+constexpr int size_%d() {
+    Node%d node = {};
+    return node.value + 1;
+}
+int[size_%d()] cells_%d = {};|}
+      (i + 1) i i (i + 1) i i
+  in
+  Format.asprintf {|type Node0 = struct { int value; };
+%s|} (repeat n call)
+
+(* Each struct holds the one before it, and the one that holds all of them is made
+   and assigned in each function. *)
+let nested_struct_uses n =
+  let struct_ i =
+    Format.asprintf "type Nested%d = struct { Nested%d inner; };" (i + 1) i
+  in
+  let function_ i =
+    Format.asprintf
+      {|void clear_%d(Nested%d* nested) {
+    *nested = {};
+}|}
+      i n
+  in
+  Format.asprintf {|type Nested0 = struct { int value; };
+%s
+%s|}
+    (repeat n struct_) (repeat n function_)
+
 let enum_values n =
   Format.asprintf {|type Code = enum : int {
 %s
@@ -452,6 +486,16 @@ let constructs =
       name = "constexpr-structs";
       sizes = [ 250; 500; 1000 ];
       program = (fun n -> compiles (main (constexpr_structs n)));
+    };
+    {
+      name = "constexpr-struct-pointers";
+      sizes = [ 250; 500; 1000 ];
+      program = (fun n -> compiles (main (constexpr_struct_pointers n)));
+    };
+    {
+      name = "nested-struct-uses";
+      sizes = [ 250; 500; 1000 ];
+      program = (fun n -> compiles (main (nested_struct_uses n)));
     };
     {
       name = "enum-values";

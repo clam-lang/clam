@@ -41,11 +41,18 @@ type source = { path : Path.t; text : string }
 type t
 
 val create :
-  calls -> source -> Modules.t -> resolved:Resolve.t -> Modules.body list -> t
-(** [create calls source module_ ~resolved bodies] is for the `constexpr`
-    functions that [bodies], those of [module_] outside of its functors, define.
-    None of them is checked yet. [resolved] has what each name in them means,
-    and [source] is the file that they are written in. *)
+  calls ->
+  source ->
+  Modules.t ->
+  resolved:Resolve.t ->
+  bodies:Interface.Elaborate.bodies ->
+  Modules.body list ->
+  t
+(** [create calls source module_ ~resolved ~bodies written] is for the
+    `constexpr` functions that [written], the bodies of [module_] outside of its
+    functors, define. [bodies] has the structs that they use. None of them is
+    checked yet. [resolved] has what each name in them means, and [source] is
+    the file that they are written in. *)
 
 val call : t -> State.t -> Constant.call
 (** [call t st f args ~at] runs the call [at] of the function [f] with [args],
@@ -67,10 +74,10 @@ val check_all : t -> State.t -> checked
 
 (** {1 When all of them are checked} *)
 
-val after : checked -> source -> t
-(** [after checked source] is for the calls in the other functions of the module
-    and in its variables. They run as {!create} was told. [source] is the file
-    again. *)
+val after : checked -> source -> bodies:Interface.Elaborate.bodies -> t
+(** [after checked source ~bodies] is for the calls in the other functions of
+    the module and in its variables. They run as {!create} was told. [source] is
+    the file again, and [bodies] has the structs of the whole module. *)
 
 val kept : checked -> State.kept
 (** [kept checked] is what the check of these functions leaves for that of the

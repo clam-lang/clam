@@ -1,0 +1,5 @@
+(library
+ (name value_facts)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol ty zarith))

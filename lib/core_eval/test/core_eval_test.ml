@@ -58,15 +58,19 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
   let file = Path.of_string "main.clm" in
   let lines = Source.Lines.of_text src in
   let symbols = Front_end.symbols typed in
+  let find_body id = Symbol.Body_id.Map.find_opt id typed.structs in
+  let bodies =
+    bodies (fun id -> Option.get (find_body id) |> Lower.body_alone)
+  in
   let alone (f : Typed.fn) =
-    let { Lower.fn; bodies = adts; declared_const } =
+    let { Lower.fn; declared_const } =
       Lower.function_alone ~symbols
         ~value:(fun symbol -> Symbol.Map.find_opt symbol interface.values)
         ~structs:typed.structs
-        ~is_usable:(fun _ -> true)
+        ~is_assignable:(Value_facts.is_assignable find_body)
         ~file ~lines f
     in
-    (f.symbol, { fn; adts; declared_const })
+    (f.symbol, { fn; declared_const })
   in
   let functions = List.map alone typed.functions in
   let by_symbol = Symbol.Map.of_list functions in
@@ -78,7 +82,7 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
   let f =
     snd (List.find (fun (s, _) -> String.equal (Symbol.name s) name) functions)
   in
-  match call ~steps ~depth ~find f args with
+  match call ~steps ~depth ~bodies ~find f args with
   | Ok value -> Format.printf "%a@." pp_value value
   | Error (Failed { problem = p; at }) ->
       Format.printf "%s at `%s`@." (problem p) (Source.Span.text src at)

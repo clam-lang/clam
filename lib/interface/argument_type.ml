@@ -75,12 +75,12 @@ let without_size ~incomplete (ty : Ty.t) =
 let has_size ~incomplete ty = Option.is_none (without_size ~incomplete ty)
 
 (* [Matching] reports a function type, which no abstract type can be. *)
-let check structs ~incomplete ~at ~name ({ ty; _ } as slot : Ty.slot) =
+let check structs ~is_assignable ~incomplete ~at ~name
+    ({ ty; _ } as slot : Ty.slot) =
   match (ty, without_size ~incomplete ty) with
   | Function _, _ -> None
   | _, Some error -> Some (error ~at ~name ty)
-  | _, None when not (Ty.is_assignable structs slot) ->
-      Some (not_assignable ~at ~name ty)
+  | _, None when not (is_assignable slot) -> Some (not_assignable ~at ~name ty)
   | _, None -> (
       match slot.alignment with
       | Own | Less _ -> None

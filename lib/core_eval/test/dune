@@ -16,6 +16,7 @@
   typed
   lower
   core_eval
-  front_end)
+  front_end
+  value_facts)
  (preprocess
   (pps ppx_expect)))

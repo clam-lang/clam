@@ -16,15 +16,18 @@ val create :
   symbols:Symbol.Supply.t ->
   value:(Symbol.t -> Interface.value option) ->
   structs:Ty.structs ->
+  is_assignable:(Ty.slot -> bool) ->
   file:Path.t ->
   lines:Source.Lines.t ->
   shared
-(** [create ~symbols ~value ~structs ~file ~lines] is for a module, or for the
-    body of a functor in it, before anything of it is lowered. [value] gives the
-    declaration of each name that it sees, and [structs] every struct, union and
-    enum union that its types name. [file] is the `.clm` of the module and
-    [lines] those of its text. [symbols] gives new symbols of the module, for
-    the arrays that {!new_array} makes. *)
+(** [create ~symbols ~value ~structs ~is_assignable ~file ~lines] is for a
+    module, or for the body of a functor in it, before anything of it is
+    lowered. [value] gives the declaration of each name that it sees, and
+    [structs] every struct, union and enum union that its types name.
+    [is_assignable] is [Value_facts.is_assignable] for them, which can be shared
+    with other modules. [file] is the `.clm` of the module and [lines] those of
+    its text. [symbols] gives new symbols of the module, for the arrays that
+    {!new_array} makes. *)
 
 val start : shared -> Source.Span.t -> t
 (** [start shared span] is the state for the function or variable at [span]. *)
@@ -132,8 +135,8 @@ val members : t -> Symbol.Body_id.t -> (int * Ty.member) list
     with its place among all of them. It is [Ty.members]. *)
 
 val is_assignable : t -> Ty.slot -> bool
-(** [is_assignable st slot] is [Ty.is_assignable] for the structs of [st]:
-    whether nothing in [slot] is `const`. *)
+(** [is_assignable st slot] is [Value_facts.is_assignable] for the structs of
+    [st]: whether nothing in [slot] is `const`. *)
 
 val adt_member_slot : t -> Symbol.Body_id.t -> Typed.member -> Core.slot
 (** [adt_member_slot st id m] is what the member [m] of the struct or union [id]

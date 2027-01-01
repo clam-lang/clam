@@ -7,6 +7,7 @@ type values = Interface.value Symbols.t
 type shared = {
   value : Symbol.t -> Interface.value option;
   structs : Ty.structs;
+  is_assignable : Ty.slot -> bool;
   file : Path.t;
   lines : Source.Lines.t;
   counter : Build.counter;
@@ -20,11 +21,12 @@ type shared = {
 
 type t = { shared : shared; supply : Build.supply }
 
-let create ~symbols ~value ~structs ~file ~lines =
+let create ~symbols ~value ~structs ~is_assignable ~file ~lines =
   {
     symbols;
     value;
     structs;
+    is_assignable;
     file;
     lines;
     counter = Build.counter ();
@@ -125,7 +127,7 @@ let new_array { shared; supply } slot value : Core.global =
   Native symbol
 
 let members st = Ty.members st.shared.structs
-let is_assignable st = Ty.is_assignable st.shared.structs
+let is_assignable st = st.shared.is_assignable
 
 let adt_member_slot st id ({ index; _ } : Typed.member) =
   match Ty.member_at st.shared.structs id index with

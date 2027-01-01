@@ -102,10 +102,6 @@ val functors :
 
 type alone = {
   fn : Core.fn;
-  bodies : Core.body Symbol.Body_id.Map.t;
-      (** the members of the structs, unions and enum unions that [fn] names,
-          and of those that these have in them. Their whole declarations would
-          need every struct of the module, to number those of one name. *)
   declared_const : Core.local list;
       (** the variables of [fn] that the program declares `const`, which are not
           `const` in Core, as they get their first value by an assignment *)
@@ -116,13 +112,13 @@ val function_alone :
   symbols:Symbol.Supply.t ->
   value:(Symbol.t -> Interface.value option) ->
   structs:Ty.structs ->
-  is_usable:(Ty.Body_id.t -> bool) ->
+  is_assignable:(Ty.slot -> bool) ->
   file:Path.t ->
   lines:Source.Lines.t ->
   Typed.fn ->
   alone
-(** [function_alone ~symbols ~value ~structs ~is_usable ~file ~lines fn] is the
-    function [fn] in Core, before the rest of its module is checked. `Check`
+(** [function_alone ~symbols ~value ~structs ~is_assignable ~file ~lines fn] is
+    the function [fn] in Core, before the rest of its module is checked. `Check`
     asks for it to run a `constexpr` function where a constant is needed:
 
     {v
@@ -132,10 +128,22 @@ val function_alone :
 
     [value] gives the declaration of each function, variable and constant that
     the module sees. [structs] has the struct, union and enum union of every
-    value in [fn]. One for which [is_usable] is [false] is left out of the
-    result. That is one whose members are not known yet, and [fn] can only have
-    a pointer to it. [lines] are those of the text of [file]. The other
-    arguments are as for {!run}. A function makes no variable of its module, as
-    a slice literal in it has a local array, so the result has none.
+    value in [fn], and [is_assignable] is [Value_facts.is_assignable] for them.
+    One that [fn] only has a pointer to can be left out. The result does not
+    have them: {!body_alone} gives one when it is needed. [lines] are those of
+    the text of [file]. The other arguments are as for {!run}. A function makes
+    no variable of its module, as a slice literal in it has a local array, so
+    the result has none.
 
     [fn] must have no errors: this raises on [Typed.Invalid]. *)
+
+val body_alone : Ty.body -> Core.body
+(** [body_alone body] is the members of a struct, a union or an enum union in
+    Core, for a function of {!function_alone}. It is not the whole declaration,
+    which needs every struct of the module, to number those of one name.
+
+    {v
+    type Line = struct { Point from; Point to; };      struct { Point; Point; }
+    v}
+
+    It raises on an [Error] in [body]. *)

@@ -227,6 +227,10 @@ val member_at : structs -> Body_id.t -> int -> member option
     [all_members structs id], or [None] if there are fewer members. It raises
     where [all_members] does. *)
 
+val is_padding : member -> bool
+(** [is_padding member] is whether [member] is a bit-field with no name, as in
+    [struct { int a : 3; int : 5; }], which has no value. *)
+
 val members : structs -> Body_id.t -> (int * member) list
 (** [members structs id] is those of [all_members structs id] that are not
     padding, each with its index there. For `Reading` above the indexes are 0, 1
@@ -479,26 +483,6 @@ val signatures_can_agree :
 (** [signatures_can_agree ~same_body a b] is whether [a] and [b] can take and
     return the same types, in the way of {!slots_can_agree}. *)
 
-val is_assignable : structs -> slot -> bool
-(** [is_assignable structs slot] is whether nothing in [slot] is `const`:
-    neither the place, nor a member however deep in it.
-
-    {v
-    type Item = struct { const int id; int count; };
-
-    void f(Item a, Item b) {
-        a = b;
-    }
-    v}
-
-    Here it is false for `a`, whose own access is [Mutable], as the assignment
-    would change `a.id`:
-
-    {v error: cannot assign to a `const` value v}
-
-    What is behind a pointer is not in the place, so a `const int* p` can be
-    assigned to. *)
-
 val coerces : from:slot -> into:t -> bool
 (** [coerces ~from ~into] is whether a value from the place [from] is accepted
     as an [into] with no cast. It is false where the types agree, as nothing has
@@ -644,42 +628,12 @@ val holds_by_value : structs -> Body_id.t -> t -> bool
 
     A struct that [structs] does not have yet counts as empty. *)
 
-val has_size_zero : structs -> t -> bool
-(** [has_size_zero structs t] is whether a value of [t] takes no room:
-
-    {v
-    struct {}                              yes
-    struct { struct {} a; struct {} b; }   yes
-    union { struct {} a; }                 yes
-    struct {}[4]                           yes
-    struct { unsigned int : 0; }           yes, the bit-field has no bits
-    struct { struct {} a; int b; }         no
-    enum union { void a; }                 no, it has a tag
-    v}
-
-    It is [false] for an abstract type, whose size is not known. *)
-
-val has_zero : structs -> enums -> t -> bool
-(** [has_zero structs enums t] is whether every part of a [t] can be zero,
-    `false` or null, so that empty braces can stand for one:
-
-    {v
-    int, bool, double             yes
-    int*?                         yes, null
-    int*                          no, it is never null
-    int[]                         no, it has a pointer to the first element
-    int[2]                        as its element
-    enum { A, B }                 yes, A is 0
-    enum { ONE = 1, TWO }         no
-    struct, union                 if every member has one
-    enum union                    no
-    v} *)
-
-val member_without_zero : structs -> enums -> Body_id.t -> member option
-(** [member_without_zero structs enums id] is the first member that keeps the
-    struct or union [id] from having a zero, for the message, or [None] if it
-    has one. If that member is an anonymous struct or union, it is the one
-    inside that is to blame. *)
+val member_without_zero :
+  structs -> has_zero:(t -> bool) -> Body_id.t -> member option
+(** [member_without_zero structs ~has_zero id] is the first member that keeps
+    the struct or union [id] from having a zero, for the message, or [None] if
+    it has one. [has_zero] is [Value_facts.has_zero]. If that member is an
+    anonymous struct or union, it is the one inside that is to blame. *)
 
 (** {1 Questions about one type} *)
 
