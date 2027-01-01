@@ -412,6 +412,8 @@ let artifact_options st : Artifact.options =
     project_root = st.project_root;
     include_paths = st.options.include_paths;
     defines = st.options.defines;
+    constexpr_steps = st.options.constexpr_steps;
+    constexpr_depth = st.options.constexpr_depth;
   }
 
 let same_written (a : Modules.file) (b : Modules.file) =

@@ -75,8 +75,12 @@ type options = {
   project_root : Path.t;  (** without symbolic links *)
   include_paths : Path.t list;  (** `-I` *)
   defines : string list;  (** `-D` *)
+  constexpr_steps : int;  (** `-fconstexpr-steps` *)
+  constexpr_depth : int;  (** `-fconstexpr-depth` *)
 }
-(** The options of the compiler that can change what a file is. *)
+(** The options of the compiler that can change what a file is. The two limits
+    decide whether a constant has a value, and so whether a length that calls a
+    `constexpr` function is known. *)
 
 (** What an [#include] of the file found. *)
 type found =

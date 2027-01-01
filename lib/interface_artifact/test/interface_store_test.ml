@@ -32,7 +32,7 @@ let was_kept checks (file : Driver.file) =
     (fun (path, tree) -> Path.equal path file.path && tree == file.tree)
     checks.trees
 
-let analyse ~root ~header_cache ~interface_store files =
+let analyse ~options ~root ~header_cache ~interface_store files =
   let open_files =
     List.map (fun (name, text) -> (Path.of_string name, text)) files
   in
@@ -66,14 +66,14 @@ let same_artifact ~store ~new_store (file : Driver.file) =
 
 (* Checks [root], prints what was found and which files were parsed, and then
    checks it from nothing, which must find the same. *)
-let check ?(root = "main.clm") checks files =
+let check ?(options = options) ?(root = "main.clm") checks files =
   let found =
-    analyse ~root ~header_cache:checks.header_cache
+    analyse ~options ~root ~header_cache:checks.header_cache
       ~interface_store:checks.interface_store files
   in
   let new_store = Interface_artifact.Store.create () in
   let found_anew =
-    analyse ~root
+    analyse ~options ~root
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:new_store files
   in
@@ -733,6 +733,46 @@ let%expect_test
     |}];
   check checks [ rows_of "n / 2"; uses_rows ];
   [%expect {|
+    rows.clm parsed
+    main.clm parsed
+    |}]
+
+(* With one step for each constant, `rows(8)` has no value, which is reported in
+   `rows.clm`. `main.clm` has too many numbers once it has one. *)
+let%expect_test "another limit for constexpr functions reads the file again" =
+  let main =
+    ( "main.clm",
+      {|module rows = #include "rows";
+
+int[rows::ROWS] numbers = { 1, 2, 3, 4, 5 };
+|}
+    )
+  in
+  let files = [ rows_of "n == 0 ? 4 : rows(n - 1)"; main ] in
+  let low_steps = { options with constexpr_steps = 1 } in
+  let low_depth = { options with constexpr_depth = 2 } in
+  let checks = start () in
+  check ~options:low_steps checks files;
+  [%expect {|
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check checks files;
+  [%expect
+    {|
+    error 72..73: too many values for `int[4]`
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check ~options:low_depth checks files;
+  [%expect {|
+    rows.clm parsed
+    main.clm parsed
+    |}];
+  check checks files;
+  [%expect
+    {|
+    error 72..73: too many values for `int[4]`
     rows.clm parsed
     main.clm parsed
     |}]
