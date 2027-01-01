@@ -61,6 +61,10 @@ type call_failure =
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
       (** the evaluation stopped at the statement [at] in the body *)
   | Too_many_steps of int  (** it needs more than that many steps *)
+  | Too_deep of int  (** it nests more calls than that *)
+  | Stack_full of int
+      (** the stack of the compiler is full with that many calls nested, fewer
+          than the limit *)
   | Points_into_evaluation
       (** the result points to a local of the evaluation, which does not exist
           after it *)

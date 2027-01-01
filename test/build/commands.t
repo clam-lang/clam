@@ -240,3 +240,17 @@ applies a functor:
   $ clamc applies.clm -o applies.c
   clamc: applies.functors.c: Is a directory
   [2]
+
+The limits of an evaluation at compile time reach `clamc` through `clam`:
+
+  $ cat > deep.clm <<EOF
+  > constexpr int depth(int n) { return n == 0 ? 0 : 1 + depth(n - 1); }
+  > int three = depth(3);
+  > EOF
+  $ clamc -fsyntax-only deep.clm
+  $ clam check -fconstexpr-depth=3 deep.clm 2>&1 | grep nests
+      │              ^^^^^^^^ it nests more than 3 calls
+  $ clam check -fconstexpr-steps=3 deep.clm 2>&1 | grep steps
+      │              ^^^^^^^^ it takes more than 3 steps
+      = help: raise the limit with `-fconstexpr-steps=N`
+  $ rm -r deep.clm target

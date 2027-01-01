@@ -334,7 +334,9 @@ let eval_const target scope ~named ~declared e : Interface.evaluated_constant =
 
 (* {1 Calls at compile time} *)
 
-type calls = Run of { steps : int; file : File_path.t; text : string } | Skip
+type calls =
+  | Run of { steps : int; depth : int; file : File_path.t; text : string }
+  | Skip
 
 (* How far a `constexpr` function of the module has got. It is checked once,
    where it is written or where a constant calls it first, whichever comes
@@ -491,7 +493,7 @@ let arguments st args =
           |> Result.map (fun value -> value :: rest)))
     args (Ok [])
 
-let run_call ctx st ~steps ~file symbol args ~(at : Typed.expr) =
+let run_call ctx st ~steps ~depth ~file symbol args ~(at : Typed.expr) =
   let failed failure =
     Error (Constant.Call_failed { call = at.span; failure })
   in
@@ -500,7 +502,7 @@ let run_call ctx st ~steps ~file symbol args ~(at : Typed.expr) =
   | _, Error error -> Error error
   | Ok args, Ok f -> (
       let find = callee ctx st ~file ~call:at.span in
-      match Core_eval.call ~steps ~find f args with
+      match Core_eval.call ~steps ~depth ~find f args with
       | Ok value -> (
           match Evaluated.result (structs st) at.ty value with
           | Ok value -> Ok value
@@ -508,6 +510,8 @@ let run_call ctx st ~steps ~file symbol args ~(at : Typed.expr) =
       | Error (Failed { problem; at = where }) ->
           failed (Stopped_at { problem; at = where })
       | Error Too_many_steps -> failed (Too_many_steps steps)
+      | Error Too_deep -> failed (Too_deep depth)
+      | Error (Stack_full { nested }) -> failed (Stack_full nested)
       | Error (Stopped error) -> Error error)
 
 (* A call of [symbol] where a constant is needed, as [Constant.call]. *)
@@ -520,7 +524,8 @@ let call_at_compile_time ctx (st : State.t) symbol args ~(at : Typed.expr) =
   | Some { kind = Function { constexpr = Constexpr; _ }; _ } -> (
       match ctx.calls with
       | Skip -> Error Already_reported
-      | Run { steps; file; _ } -> run_call ctx st ~steps ~file symbol args ~at)
+      | Run { steps; depth; file; _ } ->
+          run_call ctx st ~steps ~depth ~file symbol args ~at)
   | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
       Error Not_constant
 

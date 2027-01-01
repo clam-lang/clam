@@ -380,6 +380,7 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` fu
 - Every declaration of a function is `constexpr`, or none is: ``` `constexpr` declaration of `f` follows a non-`constexpr` declaration``` and ``` non-`constexpr` declaration of `f` follows a `constexpr` declaration```.
 - In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
 - An evaluation that takes more steps than the limit, 1048576 unless `-fconstexpr-steps=N` says otherwise, is an error.
+- An evaluation that nests more calls than the limit, 512 unless `-fconstexpr-depth=N` says otherwise, is an error.
 - The body must not refer to a variable of a module, and must not allocate. It may use pointers and slices into the objects of the evaluation. The value of a constant expression must not point into those objects.
 - A call evaluated at compile time that reaches what a check stops at run time is an error.
 

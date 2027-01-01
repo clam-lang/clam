@@ -1,0 +1,9 @@
+constexpr int depth(int n) {
+    if (n == 0) {
+        return 0;
+    }
+    return 1 + depth(n - 1);
+}
+
+int fine = depth(3); // fine: 4 calls nested, the last with `n` of 0
+int deep = depth(4); // error: it nests more than 4 calls

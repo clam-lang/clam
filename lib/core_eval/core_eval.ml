@@ -48,6 +48,8 @@ type problem =
 type 'stop failure =
   | Failed of { problem : problem; at : Source.Span.t }
   | Too_many_steps
+  | Too_deep
+  | Stack_full of { nested : int }
   | Stopped of 'stop
 
 (* An evaluation stops by raising one of these, and [call] catches them. A
@@ -56,6 +58,7 @@ type 'stop failure =
 exception Stop of problem
 exception Failed_at of problem * Source.Span.t
 exception Out_of_steps
+exception Out_of_depth
 exception Callee_stopped
 
 let stop problem = raise (Stop problem)
@@ -68,6 +71,7 @@ type 'stop run = {
   memory : (block, cell) Hashtbl.t;
   mutable next_block : block;
   mutable steps_left : int;
+  mutable depth_left : int;  (** how many more calls can be nested *)
   find : Core.global -> (function_, 'stop) result;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
 }
@@ -640,7 +644,14 @@ and call_value run callee args ~called_as =
   | Union _ | Case _ | Filled _ ->
       failwith "a call of what is not a function"
 
-and invoke run { fn; adts } args =
+and invoke run f args =
+  run.depth_left <- run.depth_left - 1;
+  if run.depth_left < 0 then raise Out_of_depth;
+  let value = invoke_body run f args in
+  run.depth_left <- run.depth_left + 1;
+  value
+
+and invoke_body run { fn; adts } args =
   let frame = { locals = Hashtbl.create 16; adts } in
   let param (local : Core.local) value =
     let block = new_block run value in
@@ -656,13 +667,15 @@ and invoke run { fn; adts } args =
   | Breaking _ -> failwith "a `break` out of a function"
 
 let default_steps = 1048576
+let default_depth = 512
 
-let call ~steps ~find f args =
+let call ~steps ~depth ~find f args =
   let run =
     {
       memory = Hashtbl.create 16;
       next_block = 0;
       steps_left = steps;
+      depth_left = depth;
       find;
       stopped = None;
     }
@@ -671,6 +684,9 @@ let call ~steps ~find f args =
   | value -> Ok value
   | exception Failed_at (problem, at) -> Error (Failed { problem; at })
   | exception Out_of_steps -> Error Too_many_steps
+  | exception Out_of_depth -> Error Too_deep
+  | exception Stack_overflow ->
+      Error (Stack_full { nested = depth - run.depth_left })
   | exception Callee_stopped -> (
       match run.stopped with
       | Some stopped -> Error (Stopped stopped)

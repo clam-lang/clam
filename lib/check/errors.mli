@@ -1052,6 +1052,8 @@ val enumerator_not_constant :
 
     A loop that never ends takes more steps than the limit, which the label
     gives, with the help ``raise the limit with `-fconstexpr-steps=N` ``. A
+    recursion that never ends nests more calls than the limit, which the label
+    gives, with the help ``raise the limit with `-fconstexpr-depth=N` ``. A
     result that points to a local of the call is ``a constant cannot point to
     memory of its evaluation``. A function that is not `constexpr` cannot run at
     all ({!not_constexpr_call}).

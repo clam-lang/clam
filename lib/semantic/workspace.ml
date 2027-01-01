@@ -19,6 +19,7 @@ let options : Driver.options =
     defines = [];
     verify = false;
     constexpr_steps = Core_eval.default_steps;
+    constexpr_depth = Core_eval.default_depth;
     line_directives = false;
   }
 

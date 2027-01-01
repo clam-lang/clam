@@ -156,20 +156,29 @@ type 'stop failure =
   | Failed of { problem : problem; at : Source.Span.t }
       (** at the statement whose span is [at], in the innermost function *)
   | Too_many_steps
+  | Too_deep  (** more calls are nested than [depth] lets *)
+  | Stack_full of { nested : int }
+      (** the stack of the compiler is full, with [nested] calls, fewer than
+          [depth] *)
   | Stopped of 'stop
 
 val default_steps : int
 (** [default_steps] is how many steps an evaluation can take if
     `-fconstexpr-steps=N` does not say: 1048576, as in clang. *)
 
+val default_depth : int
+(** [default_depth] is how many calls can be nested in an evaluation if
+    `-fconstexpr-depth=N` does not say: 512, as in clang. *)
+
 val call :
   steps:int ->
+  depth:int ->
   find:(Core.global -> (function_, 'stop) result) ->
   function_ ->
   value list ->
   (value, 'stop failure) result
-(** [call ~steps ~find f args] is the result of calling [f] with [args], one for
-    each parameter. A function that returns `void` gives [Filled Zero].
+(** [call ~steps ~depth ~find f args] is the result of calling [f] with [args],
+    one for each parameter. A function that returns `void` gives [Filled Zero].
 
     [find] gives the functions that [f] calls. A call of one that it gives an
     [Error] for stops the evaluation with that. It is asked for every function
@@ -181,4 +190,9 @@ val call :
 
     [steps] is how many steps the evaluation can take, in all the calls: each
     statement that is run is a step, and so is each turn of a loop. It is
-    [Too_many_steps] if it needs more, which stops a loop that never ends. *)
+    [Too_many_steps] if it needs more, which stops a loop that never ends.
+
+    [depth] is how many calls can be nested, [f] itself the first. It is
+    [Too_deep] if more are, which stops a recursion that never ends before the
+    stack of the compiler is full. If the stack is full before [depth] is
+    reached, as it can be for a [depth] of millions, that is [Stack_full]. *)

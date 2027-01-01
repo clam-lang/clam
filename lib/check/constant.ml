@@ -17,6 +17,8 @@ type call_failure =
   | Being_checked of Symbol.t
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
   | Too_many_steps of int
+  | Too_deep of int
+  | Stack_full of int
   | Points_into_evaluation
   | Unset_in_result
   | Not_constant_result

@@ -3,6 +3,7 @@ type options = {
   defines : string list;
   verify : bool;
   constexpr_steps : int option;
+  constexpr_depth : int option;
   library_paths : Path.t list;
   libraries : string list;
   c_flags : string list;
@@ -131,6 +132,10 @@ let compile_runtime t =
       compile_c t runtime;
     ]
 
+(* The flag [name] with [given], as `-fconstexpr-steps=100`, if it was given. *)
+let limit name given =
+  match given with None -> [] | Some n -> [ Format.asprintf "%s=%d" name n ]
+
 (* How `clamc` is run. It leaves a file as it is if the text would be the same.
    With `restat` ninja looks at the file again after the step, and skips the
    steps after it if it has not changed. *)
@@ -138,16 +143,15 @@ let clamc_rules
     {
       compiler;
       project_root;
-      options = { include_paths; defines; verify; constexpr_steps; _ };
+      options =
+        { include_paths; defines; verify; constexpr_steps; constexpr_depth; _ };
       _;
     } =
   let compiler = word (Path.to_string compiler) in
   let features =
     (if verify then [ Flags.verify ] else [])
-    @
-    match constexpr_steps with
-    | None -> []
-    | Some steps -> [ Format.asprintf "%s=%d" Flags.constexpr_steps steps ]
+    @ limit Flags.constexpr_steps constexpr_steps
+    @ limit Flags.constexpr_depth constexpr_depth
   in
   Format.asprintf
     {|rule clamc
