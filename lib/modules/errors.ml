@@ -176,14 +176,19 @@ let constant_without_value span =
     ~notes:[ Help "give it its value here, as in `constexpr int N = 4;`" ]
     "a constant needs a value"
 
-let extern_constant span =
-  Diagnostic.error span ~label:"cannot be `extern`"
-    ~notes:
-      [
-        Note "a `constexpr` constant has its value where it is declared";
-        Help "remove `extern`";
-      ]
-    "`extern` constant"
+let repeated_specifier (token : Token.t) ~(first : Token.t) =
+  Diagnostic.error token.span ~label:"written again here"
+    ~notes:[ Help "remove one of them" ]
+    ~related:[ (first.span, "first written here") ]
+    (Format.asprintf "duplicate `%a` specifier" Token.pp_kind token.kind)
+
+let contradicting_specifier (token : Token.t) ~(first : Token.t) =
+  Diagnostic.error token.span
+    ~label:(Format.asprintf "not allowed with `%a`" Token.pp_kind first.kind)
+    ~related:
+      [ (first.span, Format.asprintf "`%a` here" Token.pp_kind first.kind) ]
+    (Format.asprintf "cannot combine `%a` with `%a`" Token.pp_kind token.kind
+       Token.pp_kind first.kind)
 
 let extern_in_functor span =
   Diagnostic.error span ~label:"declared in the body of a functor"

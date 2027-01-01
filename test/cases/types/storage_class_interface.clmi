@@ -1,0 +1,4 @@
+constexpr constexpr int N = 1;
+extern constexpr int M = 1;
+constexpr constexpr int twice(int n) { return n * 2; }
+extern static int get();

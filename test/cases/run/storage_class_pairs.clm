@@ -1,0 +1,8 @@
+int main() {
+    constexpr auto N = 2;
+    auto constexpr M = 3; // the same the other way round
+    auto constexpr int K = 4; // C's `auto`, beside a type
+    auto int n = N;
+    const const int c = M; // a qualifier can repeat
+    return N + M + K + n + c - 14;
+}
