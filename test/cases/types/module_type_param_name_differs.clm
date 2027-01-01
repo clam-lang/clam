@@ -1,0 +1,26 @@
+module type Getter { int get(int* restrict out, int n); }
+
+module counter {
+    int get(int* restrict out, int count) { return *out + count; }
+}
+
+module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
+
+module unnamed : Getter {
+    int get(int* restrict out, int) { // error: unnamed here, `n` in the module type
+        return *out;
+    }
+}
+
+module same : Getter {
+    int get(int* restrict out, int n) { // fine: the names and `restrict` of the module type
+        return *out + n;
+    }
+}
+
+module wrap(g : Getter) {
+    int twice(int* restrict out) { return 2 * g::get(out, 1); }
+}
+
+module applied = wrap(counter); // error: parameter 2 is `n` in the module type
+module fine = wrap(same);

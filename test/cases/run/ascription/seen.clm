@@ -27,5 +27,5 @@ module again : {
     type Count;
     int made;
     Count* count();
-    void add(Count* c, int more);
+    void add(Count* count, int more);
 } = s;

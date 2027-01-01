@@ -562,7 +562,28 @@ error: `scale` redeclared with a different name for a parameter
     = note: the first declaration is in the `.clmi`
 ```
 
-A function of a C header is `Declared_in_c`, and only its type is compared, as in C. Whether a module is what its module type says compares only the types as well (`Matching`).
+A function of a C header is `Declared_in_c`, and only its type is compared, as in C.
+
+A member of a module type is the first declaration of the function of a module that is given the module type, as a `.clmi` is of its `.clm`. So `Matching.match_function` compares the two in the same way, once their types agree, with `Function_declarations.first_param_difference`:
+
+```c
+module type Getter { int get(int* restrict out, int n); }
+
+module counter {
+    int get(int* restrict out, int count) { return *out + count; }
+}
+
+module viewed : Getter = counter;
+```
+
+```
+error: `get` does not name its parameters as in the module type
+    ┌─ main.clm:7:26
+  7 │  module viewed : Getter = counter;
+    │                           ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module
+```
+
+It is the same for a functor's argument, a module with its own module type, as `module m : Getter { ... }`, and a module that a `.clmi` declares with one. Only the values of the two modules are compared, which have the `params`, and never the bodies. A module type in another file, as `getters::Getter`, is read from that file's `.clmi` with its `params`. The error is at the place where the module is given the module type, as the other errors of `Matching` are (`Mismatch.Param`), since an entity of a module has no span. One difference is shown for each function.
 
 ### A qualifier that no caller or body can see is a warning
 
@@ -582,7 +603,29 @@ warning: `const` on the result of a function has no effect
     │         ^^^^^ the result is a value, not a place
 ```
 
-The elaborated type has already lost these qualifiers, so `Interface.function_` looks at the written one, and points at the token to remove (`Function_declarations.param_without_effect` and `result_without_effect`). A qualifier that comes with a typedef of a C header is not written there, and is no warning. A type that is reported as wrong gets no warning as well, as for `int restrict wrong()`, where `int` cannot be `restrict`.
+The elaborated type has already lost these qualifiers, so `Interface.function_` looks at the written one, and points at the token to remove (`Qualifiers_without_effect.param` and `result`).
+
+A function type has no body, so the same holds for a parameter of one, with its own message, and for its result:
+
+```c
+int call(void(const int)* cb, const int(int)* f) {
+    cb(1);
+    return f(2);
+}
+```
+
+```
+warning: `const` on a parameter of a function type has no effect
+    ┌─ main.clm:1:15
+  1 │  int call(void(const int)* cb, const int(int)* f) {
+    │                ^^^^^ a function type has no body
+warning: `const` on the result of a function has no effect
+    ┌─ main.clm:1:31
+  1 │  int call(void(const int)* cb, const int(int)* f) {
+    │                                ^^^^^ the result is a value, not a place
+```
+
+`Elaborate.signature` asks for these, as it makes the type. A `restrict` on a parameter of a function type is no warning: what it means there is not decided. A qualifier that comes with a typedef of a C header is not written there, and is no warning. A type that is reported as wrong gets no warning as well, as for `int restrict wrong()`, where `int` cannot be `restrict`.
 
 ### An abstract type is only known to its own module
 
@@ -1801,7 +1844,7 @@ For `Interface`:
 5. `constant_named` in `lib/interface/interface.ml`: what a name in a constant is, found on demand. Then `lib/interface/constant_progress.mli` for the `constexpr` constants, and `enumerators` in `elaborate.ml` for the values of one body.
 6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
 7. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
-8. `lib/interface/function_declarations.mli`: what the declarations of one function must say the same, which `add_symbol` in `interface.ml` asks.
+8. `lib/interface/function_declarations.mli`: what the declarations of one function must say the same, which `add_symbol` in `interface.ml` and `match_function` in `matching.ml` ask. `lib/interface/qualifiers_without_effect.mli` has the warnings for what they say in vain.
 
 For `Check`:
 

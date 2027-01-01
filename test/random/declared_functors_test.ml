@@ -903,13 +903,13 @@ let argument ~key ~extra =
 type Key = %s;
 type Extra = %s;
 type Point = struct { int count; Key* m0; };
-int compare(Key* a, Key* b) { return 0; }
-int hash(Extra* a) { return 0; }
+int compare(Key* p0, Key* p1) { return 0; }
+int hash(Extra* p0) { return 0; }
 |}
     key extra
 
 let inner = {|type T = bool;
-int size(T* a) { return 0; }
+int size(T* p0) { return 0; }
 |}
 
 type counts = { right : int; wrong_definition : int; wrong_use : int }

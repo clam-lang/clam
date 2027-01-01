@@ -1,0 +1,12 @@
+error: `get` does not name its parameters as in the module type
+    ┌─ module_type_param_name_differs.clm:7:26
+  7 │  module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
+    │                           ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module
+error: `get` does not name its parameters as in the module type
+    ┌─ module_type_param_name_differs.clm:9:18
+  9 │  module unnamed : Getter {
+    │                   ^^^^^^ parameter 2 is `n` in the module type, and unnamed in the module
+error: `get` does not name its parameters as in the module type
+    ┌─ module_type_param_name_differs.clm:25:23
+ 25 │  module applied = wrap(counter); // error: parameter 2 is `n` in the module type
+    │                        ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module

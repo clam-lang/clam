@@ -61,17 +61,6 @@ let name_differs name span ~(earlier : string option) ~first_at =
     (Format.asprintf "`%s` redeclared with a different name for a parameter"
        name)
 
-let param_qualifier_without_effect (token : Token.t) =
-  Diagnostic.warning token.span ~label:"only the body can see this"
-    (Format.asprintf
-       "`%s` on a parameter has no effect in a declaration without a body"
-       (Token.to_string token.kind))
-
-let result_qualifier_without_effect (token : Token.t) =
-  Diagnostic.warning token.span ~label:"the result is a value, not a place"
-    (Format.asprintf "`%s` on the result of a function has no effect"
-       (Token.to_string token.kind))
-
 (* Declarations agree *)
 
 let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
@@ -80,19 +69,32 @@ let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
       [ constexpr_differs name span ~later ]
   | Constexpr, Constexpr | Not_constexpr, Not_constexpr -> []
 
-let param_agrees name ~(earlier : declared_param) ~(later : declared_param)
-    ~first_at ~at =
+type param_difference =
+  | Restrict_differs of { earlier : Ty.aliasing }
+  | Name_differs of { earlier : string option; later : string option }
+
+type numbered_difference = { position : int; difference : param_difference }
+
+let param_differences ~(earlier : declared_param) ~(later : declared_param) =
   let restrict =
     match (earlier.aliasing, later.aliasing) with
     | Restrict, May_alias | May_alias, Restrict ->
-        [ restrict_differs name at ~earlier:earlier.aliasing ~first_at ]
+        [ Restrict_differs { earlier = earlier.aliasing } ]
     | Restrict, Restrict | May_alias, May_alias -> []
   in
   let names =
     if Option.equal String.equal earlier.name later.name then []
-    else [ name_differs name at ~earlier:earlier.name ~first_at ]
+    else [ Name_differs { earlier = earlier.name; later = later.name } ]
   in
   restrict @ names
+
+let param_agrees name ~earlier ~later ~first_at ~at =
+  param_differences ~earlier ~later
+  |> List.map (function
+    | Restrict_differs { earlier } ->
+        restrict_differs name at ~earlier ~first_at
+    | Name_differs { earlier; later = _ } ->
+        name_differs name at ~earlier ~first_at)
 
 (* The types of the two declarations agree, so that they have as many
    parameters, unless one of them has a parameter whose type is reported:
@@ -131,27 +133,17 @@ let disagreements name span ~(earlier : function_) ~first ~(later : function_)
   constexpr_agrees name span ~earlier:earlier.constexpr ~later:later.constexpr
   @ params
 
-(* What has no effect *)
+let first_of = function first :: _ -> Some first | [] -> None
 
-(* The qualifiers written on the type [ty] itself, outermost first: the `const`
-   after the `*` in `const int* const p`, and the `const` of
-   `const int[4] a`. *)
-let rec own_qualifiers : ty -> Token.t list = function
-  | Ty_qualified { qualifiers; ty } -> qualifiers @ own_qualifiers ty
-  | Ty_array { elem; _ } -> own_qualifiers elem
-  | Ty_specifier _ | Ty_pointer _ | Ty_optional _ | Ty_slice _ | Ty_function _
+let first_param_difference ~(earlier : function_) ~(later : function_) =
+  match (earlier.params, later.params) with
+  | Declared_in_clam earlier, Declared_in_clam later
+    when List.compare_lengths earlier later = 0 ->
+      List.combine earlier later
+      |> List.mapi (fun index (earlier, later) ->
+          param_differences ~earlier ~later
+          |> List.map (fun difference -> { position = index + 1; difference }))
+      |> List.concat |> first_of
+  | Declared_in_clam _, Declared_in_clam _ | Declared_in_c, _ | _, Declared_in_c
     ->
-      []
-
-let written_qualifiers written =
-  Type.structure written |> Option.fold ~none:[] ~some:own_qualifiers
-
-let is_access (token : Token.t) =
-  match token.kind with Const | Volatile -> true | _ -> false
-
-let param_without_effect written =
-  written_qualifiers written |> List.filter is_access
-  |> List.map param_qualifier_without_effect
-
-let result_without_effect written =
-  written_qualifiers written |> List.map result_qualifier_without_effect
+      None

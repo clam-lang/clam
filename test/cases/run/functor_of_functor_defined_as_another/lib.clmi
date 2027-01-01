@@ -1,7 +1,7 @@
 module sigs = #include "sigs";
 
 module store(elem : sigs::Any) : {
-    void add(elem::Key* item);
+    void add(elem::Key* added);
     int count();
 
     module view(other : sigs::Any) : {

@@ -1,0 +1,26 @@
+module type Getter { int get(int* restrict out, int n); }
+
+module loose {
+    int get(int* out, int n) { return *out + n; }
+}
+
+module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module
+
+module own : Getter {
+    int get(int* out, int n) { // error: as above
+        return *out + n;
+    }
+}
+
+module type Plain { int get(int* out, int n); }
+
+module strict {
+    int get(int* restrict out, int n) { return *out + n; }
+}
+
+module wrap(p : Plain) {
+    int once(int* out) { return p::get(out, 1); }
+}
+
+module applied = wrap(strict); // error: `restrict` in the module, and not in the module type
+module also = wrap(loose);

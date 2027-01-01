@@ -1,0 +1,16 @@
+warning: `const` on a parameter of a function type has no effect
+    ┌─ function_type_qualifiers.clm:1:22
+  1 │  type Callback = void(const int); // warning: `const` on a parameter of a function type
+    │                       ^^^^^ a function type has no body
+warning: `volatile` on a parameter of a function type has no effect
+    ┌─ function_type_qualifiers.clm:9:15
+  9 │  int call(void(volatile int)* cb, const int(int)* f, int(const int*)* reader) { // warnings for `volatile` and the result's `const`, none for `reader`
+    │                ^^^^^^^^ a function type has no body
+warning: `const` on the result of a function has no effect
+    ┌─ function_type_qualifiers.clm:9:34
+  9 │  int call(void(volatile int)* cb, const int(int)* f, int(const int*)* reader) { // warnings for `volatile` and the result's `const`, none for `reader`
+    │                                   ^^^^^ the result is a value, not a place
+warning: `const` on a parameter of a function type has no effect
+    ┌─ function_type_qualifiers.clm:18:10
+ 18 │      void(const int[2])*? arrays = nullptr; // warning: the `const` of the elements is one of the array
+    │           ^^^^^ a function type has no body

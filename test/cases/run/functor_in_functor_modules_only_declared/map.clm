@@ -17,9 +17,9 @@ module pairs(k : sigs::Ord, v : sigs::Packed) {
     module shown = coll::sorted(k);
     module both = map(k);
 
-    int add(keys::Set* s, Key k1) {
-        return both::add(both::keys::fresh(), k1)
-            + shown::put(shown::fresh(), k1)
+    int add(keys::Set* s, Key k) {
+        return both::add(both::keys::fresh(), k)
+            + shown::put(shown::fresh(), k)
             + vs::puts
             + keys::puts;
     }

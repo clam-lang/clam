@@ -1,0 +1,1 @@
+module type Getter { int get(int* restrict out, int n); }

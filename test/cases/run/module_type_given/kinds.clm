@@ -6,7 +6,7 @@ module type S {
     };
     type Colour = enum { RED, GREEN = 5 };
     int corner(Kind* kind);
-    int number(Colour c);
+    int number(Colour colour);
 }
 module s : S<Kind = shape::Kind, Colour = shape::Colour> = shape;
 module t : S<Colour = shape::Colour> = shape;

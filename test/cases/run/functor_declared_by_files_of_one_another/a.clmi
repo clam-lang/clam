@@ -3,7 +3,7 @@ module t = #include "t";
 module type Runner {
     type State;
     State* state();
-    int run(t::Token t);
+    int run(t::Token tok);
 }
 
 module f(step : t::Step) : Runner;

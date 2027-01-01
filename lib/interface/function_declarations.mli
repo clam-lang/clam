@@ -1,7 +1,6 @@
-(** What the declarations of one function in Clam must say the same, and what a
-    declaration of a function says that has no effect. [Interface] uses it for
-    each function that a file declares, in a `.clm`, in a `.clmi` and in a
-    module type.
+(** What the declarations of one function in Clam must say the same. [Interface]
+    uses it for each function that a file declares, in a `.clm`, in a `.clmi`
+    and in a module type, and [Matching] for a module against its module type.
 
     Declarations agree on all that a caller can see, and only the definition
     says what only the body sees:
@@ -23,9 +22,8 @@
     [Ty.signatures_agree]. What a C header declares keeps C's rules, which
     compare only the types ([Declared_in_c]).
 
-    In a declaration without a body, a `const` or `volatile` on a parameter
-    itself has no effect, and neither has a qualifier on the result itself
-    anywhere. Each is a warning, as code that is legitimate but pointless is. *)
+    What a declaration says that has no effect, as the `const` of a parameter
+    without a body, is in {!Qualifiers_without_effect}. *)
 
 open Interface_intf.Types
 
@@ -79,32 +77,40 @@ val disagreements :
 
     Nothing is compared if either is declared by a C header. *)
 
-(** {1 What has no effect} *)
+(** {1 A module against its module type} *)
 
-val param_without_effect : Ast.type_ -> Source.Diagnostic.t list
-(** [param_without_effect written] is a warning for each `const` and `volatile`
-    on the parameter itself, whose type is [written], in a declaration without a
-    body. Only the body can see them:
+(** How a parameter of a later declaration differs from the same parameter of
+    the first, when the types agree. *)
+type param_difference =
+  | Restrict_differs of { earlier : Ty.aliasing }
+      (** `int* out` for `int* restrict out`, or the other way round *)
+  | Name_differs of { earlier : string option; later : string option }
+      (** `int count` for `int n`, or a parameter with a name for one without *)
+
+type numbered_difference = { position : int; difference : param_difference }
+(** The first parameter that differs, counted from 1. *)
+
+val first_param_difference :
+  earlier:function_ -> later:function_ -> numbered_difference option
+(** [first_param_difference ~earlier ~later] is the first parameter in which
+    [later] says otherwise than [earlier], by the rules of {!disagreements}.
+    [Matching] uses it for a function of a module against the member of its
+    module type, which is [earlier], as a `.clmi` is the first declaration of
+    its `.clm`:
 
     {v
-    int count(const int n);      warning: `const` on a parameter has no effect in a declaration without a body
-    int count(const int n) {     fine: the body cannot assign to `n`
-        return n;
+    module type Getter {
+        int get(int* restrict out, int n);
     }
+
+    module counter {
+        int get(int* restrict out, int count) {
+            return *out + count;
+        }
+    }
+
+    module viewed : Getter = counter;       error: parameter 2 is `n` in the module type, and `count` in the module
     v}
 
-    A qualifier of the elements of an array counts as one of the array, as it
-    does for a variable: it is in `const int[4] a`. One that is about what a
-    pointer points to, as in `const int* p`, is not about the parameter. A
-    `restrict` is, but a caller sees it, so it is no warning. *)
-
-val result_without_effect : Ast.type_ -> Source.Diagnostic.t list
-(** [result_without_effect written] is a warning for each `const`, `volatile`
-    and `restrict` on the result itself, whose type is [written]. The caller
-    gets a value, which is in no place:
-
-    {v
-    const int twice(int n);             warning: `const` on the result of a function has no effect
-    int* restrict first(int* p);        warning: `restrict` on the result of a function has no effect
-    const int* name(int n);             fine: about what the pointer points to
-    v} *)
+    It is [None] if the two have a different number of parameters, whose types
+    are reported, or if either is declared by a C header. *)

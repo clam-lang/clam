@@ -718,23 +718,35 @@ and element t node written =
   structure t node ~name:None written |> complete t node
 
 and signature t node suffix result : Ty.signature =
-  let result = structure t node ~name:None result |> not_function t node in
+  let result_ty = structure t node ~name:None result |> not_function t node in
+  if not (Ty.is_error result_ty.ty) then
+    report_all t (Qualifiers_without_effect.result result);
   {
-    result = Ty.drop_outer_restrict result.ty;
+    result = Ty.drop_outer_restrict result_ty.ty;
     params =
       List.map
-        (fun p -> Ty.drop_outer_restrict (param t p))
+        (fun p -> Ty.drop_outer_restrict (param_of_function_type t p))
         (Fn_suffix.params suffix);
     is_variadic = Option.is_some (Fn_suffix.variadic suffix);
   }
 
-and param t node =
+and param t node : Ty.t =
   report_all t (Annotation.attributes (Param.attributes node));
   match Param.ty node with
   | None -> Error
   | Some ty ->
       without_enum t ty;
       (any t ty ~name:None |> object_ t ty).ty
+
+(* What is about the parameter itself means nothing in a function type, which
+   has no body. *)
+and param_of_function_type t node =
+  let ty = param t node in
+  (match Option.bind (Param.ty node) Type.structure with
+  | Some written when not (Ty.is_error ty) ->
+      report_all t (Qualifiers_without_effect.param Function_type written)
+  | Some _ | None -> ());
+  ty
 
 and any t node ~name =
   Type.structure node

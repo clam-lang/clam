@@ -365,7 +365,7 @@ Two `extern` declarations of one name that a module sees must have the same type
 
 A module must not declare a variable twice in one file: `int x; int x;`, which C23 allows as tentative definitions (6.9.3), is an error. A function may be declared again and is defined once.
 
-The declarations of a function in Clam agree on all that a caller can see. This holds for those in one file, and for the declaration in a `.clmi` and the definition in its `.clm`, where the `.clmi` counts as the first. Each later declaration is compared with the first. What an imported header declares keeps C23's rules (6.2.7, 6.7.7.4).
+The declarations of a function in Clam agree on all that a caller can see. This holds for those in one file, for the declaration in a `.clmi` and the definition in its `.clm`, where the `.clmi` counts as the first, and for a member of a module type and the function of a module that is checked against it, where the member counts as the first (see Ascription). Each later declaration is compared with the first. What an imported header declares keeps C23's rules (6.2.7, 6.7.7.4).
 
 - The types agree, where C23 asks only that they be compatible: ``` `f` redeclared with a different type```.
 - `constexpr` and `extern` agree (see `constexpr` and `extern`).
@@ -373,6 +373,7 @@ The declarations of a function in Clam agree on all that a caller can see. This 
 - Each parameter has the same name in every declaration, or no name in any: ``` `f` redeclared with a different name for a parameter```.
 - `const` or `volatile` on a parameter itself only concerns the body, and need not agree. In a declaration without a body it is a warning: ``` `const` on a parameter has no effect in a declaration without a body```. A qualifier of the elements of an array parameter counts as one of the parameter.
 - `const`, `volatile` or `restrict` on the result itself is a warning, with or without a body: ``` `const` on the result of a function has no effect```.
+- The same holds for a parameter and the result of a function type, which has no body: `void(const int)*` is a warning, ``` `const` on a parameter of a function type has no effect```, and so is `const int(int)*`, ``` `const` on the result of a function has no effect```. `void(const int*)*` is not, as its `const` is about what the pointer points to.
 - `inline`, `_Noreturn` and attributes are to agree too, once they are implemented.
 
 ### Attributes
@@ -929,6 +930,7 @@ In a module type:
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type. An `extern` one satisfies a declaration with or without `extern`, and any other only one without. For a `.clmi` and its `.clm`, `extern` must be on both or on neither;
+  - for a function of Clam, also the same names of the parameters, or none in both, and `restrict` on the same parameters, as for a later declaration of the function (see Redeclaration): the member of `S` counts as the first. This holds wherever a module is checked against a module type: `module m : S = a;`, `module m : S { ... }`, a module that a `.clmi` declares as `module m : S;`, and the argument of a functor. The errors are ``` `f` does not name its parameters as in the module type``` and ``` `f` does not have the `restrict` of the module type```. A function of a C header is compared by its type alone;
   - for a functor, a functor with as many parameters whose result matches the declared module type. Each of its parameters must be one that the declared parameter in its place could be an argument for: it may ask for less than that, and not for more. The names of the parameters can differ;
   - for a nested module with a module type, a module that matches it;
   - for a module type, one that is the same: it declares the same names, each with the same kind and type, abstract in both or in neither, and `extern` in both or in neither. A type that `S` declares around it is the one that `m` has for it.

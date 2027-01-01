@@ -3862,7 +3862,7 @@ void put(Flags* f, int n) {
 
 ### The declarations of a function agree on what a caller sees
 
-The declarations of one function in Clam agree on everything that a caller can see. What only the body can see belongs to the definition alone. This holds for several declarations in one file, and for the declaration in a `.clmi` and the definition in its `.clm`. A C header keeps C's rules, so none of this applies to what it declares.
+The declarations of one function in Clam agree on everything that a caller can see. What only the body can see belongs to the definition alone. This holds for several declarations in one file, for the declaration in a `.clmi` and the definition in its `.clm`, and for a member of a module type and the function of a module that has the module type. A C header keeps C's rules, so none of this applies to what it declares.
 
 | What is written | Rule |
 |---|---|
@@ -3870,8 +3870,8 @@ The declarations of one function in Clam agree on everything that a caller can s
 | `constexpr` and `extern` | must agree, as before |
 | `restrict` on a parameter itself | must agree |
 | the name of a parameter | must agree, and be in every declaration or in none |
-| `const` or `volatile` on a parameter itself | only means something in the definition: a warning in a declaration without a body |
-| `const`, `volatile` or `restrict` on the result itself | a warning wherever it is written |
+| `const` or `volatile` on a parameter itself | only means something in the definition: a warning in a declaration without a body and in a function type |
+| `const`, `volatile` or `restrict` on the result itself | a warning wherever it is written, also in a function type |
 | `inline`, `_Noreturn` and attributes | must agree, once they are implemented |
 
 #### `restrict` and the names of the parameters agree
@@ -3940,6 +3940,53 @@ error: `scale` redeclared with a different name for a parameter
 
 The `.clmi` is the documentation, and what an editor shows. A parameter that is renamed in the `.clm` should show there too.
 
+#### A module type is the first declaration of its module's functions
+
+A `.clmi` is the module type of its `.clm`. So a member of any module type and the function of a module that is checked against it are the same case, and follow the same rule: the member counts as the first declaration.
+
+```c
+module type Getter {
+    int get(int* restrict out, int n); // what a caller of `viewed::get` sees
+}
+
+module counter {
+    int get(int* restrict out, int count) { // named `count`, where `Getter` has `n`
+        return *out + count;
+    }
+}
+
+module loose {
+    int get(int* out, int n) { // not `restrict`, where `Getter` has it
+        return *out + n;
+    }
+}
+
+module same {
+    int get(int* restrict out, const int n) { // fine: `const int n` is about the body only
+        return *out + n;
+    }
+}
+
+module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
+module strict : Getter = loose; // error: parameter 1 is `restrict` in the module type
+module fine : Getter = same;
+```
+
+```
+error: `get` does not name its parameters as in the module type
+    ┌─ getter.clm:23:26
+ 23 │  module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
+    │                           ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module
+error: `get` does not have the `restrict` of the module type
+    ┌─ getter.clm:24:26
+ 24 │  module strict : Getter = loose; // error: parameter 1 is `restrict` in the module type
+    │                           ^^^^^ parameter 1 is `restrict` in the module type, and not in the module
+```
+
+This holds wherever a module is checked against a module type: `module m : Getter = a;`, `module m : Getter { ... }`, `module m : Getter;` in a `.clmi`, and the argument of a functor whose parameter has the module type. The error is where the module is given the module type, as for a type that differs. A caller of `viewed::get` sees only `Getter`, as a caller of a `.clm` sees only its `.clmi`, and two rules for one case would be a trap. A module of a C header is compared by the types alone, as any of its declarations is.
+
+Only the interfaces are compared: the names and the `restrict` are in the interface of each function, so this needs no body of another module.
+
 #### `const` on a parameter belongs to the definition
 
 In the `.clm` above, `const int n` is accepted against `int n` in the `.clmi`. It says that the body does not assign to its copy of the argument, which is nothing that a caller can see. It is like `mut x` in Rust, where a trait's implementation may write `fn f(mut x: i32)` for `fn f(x: i32)`. Written in a declaration without a body, it is a warning:
@@ -3967,10 +4014,35 @@ This holds for a declaration in a `.clmi`, in a module type and with `extern`. A
 
 A qualifier on the result itself means nothing, as in C, where GCC warns of it with `-Wignored-qualifiers`: the caller gets a value, which is in no place. Both are legitimate but pointless, which is a warning ("Errors and warnings").
 
+A function type has no body, so the same holds for it, with a message of its own for a parameter:
+
+```c
+int call(void(const int)* cb, const int(int)* f) { // a warning for each `const`
+    cb(1);
+    return f(2);
+}
+
+int read(int(const int*)* reader, int n) { // fine: `const int*` is about what the pointer points to
+    return reader(&n);
+}
+```
+
+```
+warning: `const` on a parameter of a function type has no effect
+    ┌─ fn_types.clm:1:15
+  1 │  int call(void(const int)* cb, const int(int)* f) { // a warning for each `const`
+    │                ^^^^^ a function type has no body
+warning: `const` on the result of a function has no effect
+    ┌─ fn_types.clm:1:31
+  1 │  int call(void(const int)* cb, const int(int)* f) { // a warning for each `const`
+    │                                ^^^^^ the result is a value, not a place
+```
+
 #### Alternatives
 
 - Strict on every row, with `const int n` in every declaration. Then the `.clmi` has to say what the body does with its copy, and an edit to the body changes the interface.
 - C's rule: the declarations are "compatible", and the names and the qualifiers of a parameter itself do not count (C23 6.2.7, 6.7.7.4).
+- To compare a module with its module type by the types alone, as OCaml does for a parameter without a label. Then a `.clmi` and any other module type, which are one thing, would follow two rules.
 - To start strict and loosen later is the safe direction. The row for `const` on a parameter can still become "must agree", which only turns a warning into an error.
 
 ## Defer

@@ -1,6 +1,8 @@
 (** Whether a module has what the module type that it is given asks for. That it
     has the names, each for the right kind of thing, is known from {!Modules}.
-    This compares the types, which needs every type of the file.
+    This compares the types, which needs every type of the file. A function must
+    also have the names and the `restrict` of the parameters that the module
+    type gives it, as {!Function_declarations.first_param_difference} says.
 
     {v
     // main.clm                                     // ints.clm

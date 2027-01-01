@@ -1,0 +1,6 @@
+module type Scaler {
+    int scale(int n, int by);
+    int shift(int*? out, int);
+}
+
+module own : Scaler = #include "own.h"; // fine: C's rules, which compare the types only
