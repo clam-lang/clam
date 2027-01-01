@@ -256,6 +256,45 @@ module makers = #include "makers";|};
       Format.asprintf "module all = pass%d(makers, key);" (n - 1);
     ]
 
+(* Each `down` has the application around it in it, and so has the `e` beside it,
+   which is the `down` of the functor that applies this one. *)
+let functor_with_nested_arguments i =
+  if i = 0 then
+    {|module made0(e : Any, o : Any) {
+    type Set = struct {
+        e::Key k;
+        o::Key l;
+    };
+}|}
+  else
+    Format.asprintf
+      {|module made%d(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made%d(down, e);
+
+    type Set = below::Set;
+}|}
+      i (i - 1)
+
+let nested_arguments n =
+  String.concat "\n\n"
+    [
+      {|module key = #include "key";
+
+module type Any {
+    type Key;
+}
+
+module copy(e : Any) {
+    type Key = e::Key;
+}|};
+      repeat n functor_with_nested_arguments;
+      Format.asprintf "module all = made%d(key, key);" (n - 1);
+      {|all::Set* same(all::Set* set) {
+    return set;
+}|};
+    ]
+
 (* The interface of each module only declares its `s`, so its `.clm` is read too, to
    find out which module that is. *)
 let declaring_files i =
@@ -445,6 +484,13 @@ let constructs =
           functors_passed_on n
           |> main ~others:[ argument_file; makers_file ]
           |> compiles);
+    };
+    {
+      name = "nested-arguments";
+      sizes = [ 10; 20; 40 ];
+      program =
+        (fun n ->
+          nested_arguments n |> main ~others:[ argument_file ] |> compiles);
     };
     {
       name = "modules-declared";

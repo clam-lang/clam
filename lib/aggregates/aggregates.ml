@@ -187,7 +187,7 @@ let uses
 module Types = Map.Make (struct
   type t = ty
 
-  let compare = Stdlib.compare
+  let compare = Core_type.compare
 end)
 
 (* [whole] has a type from when its parts are looked at, and not only once it is
@@ -275,7 +275,7 @@ let walk uses { find; declaration; is_whole_behind_pointers } ~behind_pointers =
   in
   (* What is behind the pointers of these can lead to more. *)
   let rec define_named ({ named_last; _ } as progress) =
-    match List.sort Stdlib.compare named_last with
+    match List.sort Core_type.compare named_last with
     | [] -> progress
     | named ->
         let define progress ty =
@@ -419,7 +419,7 @@ let first_use is_wanted core =
 
 let having_member ty ({ adts; _ } : Core.t) =
   let is_the_type member =
-    Stdlib.compare (Core_type.drop_outer_restrict member) ty = 0
+    Core_type.compare (Core_type.drop_outer_restrict member) ty = 0
   in
   Body_id.Map.bindings adts
   |> List.filter_map (fun (id, adt) ->

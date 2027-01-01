@@ -83,13 +83,13 @@ type ('ty, 'written) language = {
 }
 (** What this module has to know of the types. *)
 
-type 'written t
+type ('ty, 'written) t
 (** The applications that are known. *)
 
-val create : unit -> 'written t
+val create : unit -> ('ty, 'written) t
 
 val add :
-  'written t ->
+  ('ty, 'written) t ->
   in_body_of:Application.functor_ option ->
   Application.t ->
   'written ->
@@ -100,7 +100,10 @@ val add :
     that. *)
 
 val inside :
-  ('ty, 'written) language -> 'written t -> outer:Application.t -> 'ty step
+  ('ty, 'written) language ->
+  ('ty, 'written) t ->
+  outer:Application.t ->
+  'ty step
 (** [inside language t ~outer] is what the body of the functor of [outer] names,
     as it is in [outer]. In the program above, with [map(int_ord)] as [outer]:
 
@@ -114,7 +117,7 @@ val inside :
 
 val argument_inside :
   ('ty, 'written) language ->
-  'written t ->
+  ('ty, 'written) t ->
   outer:Application.t ->
   Application.argument ->
   Application.argument
@@ -124,7 +127,7 @@ val argument_inside :
 
 val application_inside :
   ('ty, 'written) language ->
-  'written t ->
+  ('ty, 'written) t ->
   outer:Application.t ->
   Application.t ->
   Application.t

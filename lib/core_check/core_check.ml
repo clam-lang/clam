@@ -58,12 +58,12 @@ let is_in_functor : Symbol.Owner.t -> bool = function
   | In_file _ | Module _ | Module_type | Application _ -> false
 
 let expect expected found =
-  if found <> expected then
+  if Core_type.compare expected found <> 0 then
     disagrees "expected `%a`, found `%a`" Core_text.pp_ty expected
       Core_text.pp_ty found
 
 let expect_slot expected found =
-  if found <> expected then
+  if Core_type.compare_slots expected found <> 0 then
     disagrees "expected `%a`, found `%a`" Core_text.pp_slot expected
       Core_text.pp_slot found
 
@@ -270,12 +270,13 @@ let expect_function env global signature =
 
 (* Locals *)
 
-let expect_declared env ({ index; slot; _ } as local : local) =
+let expect_declared env ({ index; slot; kind } : local) =
   match Indices.find_opt index env.locals with
   | None -> disagrees "a local that is not in scope"
   | Some declared ->
       expect_slot declared.slot slot;
-      if declared <> local then disagrees "a local that is declared differently"
+      if declared.kind <> kind then
+        disagrees "a local that is declared differently"
 
 (* It must have a value on every way to here. Whether a variable has one is for
    [Check], so none is ever in [unset]. *)

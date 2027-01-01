@@ -309,7 +309,7 @@ let incomplete_in_module symbol =
   | Module path | Functor { path = _ :: _ as path; _ } ->
       Some (abstract_in path symbol)
   | (Functor { path = []; _ } | Application _) as owner ->
-      Some (abstract_in (Symbol.Owner.path owner) symbol)
+      Some (fun span -> abstract_in (Symbol.Owner.path owner) symbol span)
   | Module_type ->
       let note = "the module type does not say what it is" in
       Some (abstract_type symbol ~note)

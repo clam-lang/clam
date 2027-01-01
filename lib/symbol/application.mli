@@ -116,7 +116,36 @@ and identity =
   | Module of { instance : Instance_id.t; written_in : written_in }
   | Parameter of Instance_id.t
 
-and t = { functor_ : functor_; arguments : argument list }
+and t = private {
+  functor_ : functor_;
+  arguments : argument list;
+  digest : Digest.t;
+      (** of all that {!compare} looks at: two that are equal have the same *)
+  text_digest : Digest.t;
+      (** of the arguments, and of the functors around [functor_] with theirs,
+          for the names in the C. It depends on the paths of files and not on
+          where something is written, so a new line in a file does not change
+          it. *)
+  depth : int;
+      (** how many applications are in one another here: 0 for `sorted(ints)`,
+          and 1 for `outer(ints)::inner(longs)` *)
+  is_in_functor : bool;  (** see {!val-is_in_functor} *)
+}
+(** A functor and what it is applied to. {!make} makes them all.
+
+    The argument of one can have another one in it, and that can be there more
+    than once:
+
+    {v
+    module f2(e : Any, o : Any) {
+        module down = rev(e);
+        module keys = f1(down, e);       `down` and `e` are both modules of an
+    }                                    application of `f3`, which has the same
+    v}
+
+    Written out, each would be as long as the two before it. So one is known by
+    its [digest], which is made from those of the applications in it, and no
+    function here goes through the same one twice. *)
 
 and argument = {
   identity : identity;
@@ -201,6 +230,10 @@ val compare : t -> t -> int
 module Set : Set.S with type elt = t
 module Map : Map.S with type key = t
 
+val make : functor_ -> argument list -> t
+(** [make functor_ arguments] is the application of [functor_] to [arguments].
+*)
+
 val is_in_functor : t -> bool
 (** [is_in_functor t] is whether an argument of [t] is a parameter of a functor,
     or a module of its body, as in the `sorted(elem)` and `sorted(falling)`
@@ -212,7 +245,11 @@ val map_arguments : (argument -> argument) -> t -> t
 (** [map_arguments f t] is the functor of [t], applied to [f argument] for each
     argument of [t]. In `outer(elem)::inner(int_ord)` that is for `elem` too,
     and in `sorted(map(int_ord)::falling)` it is for `int_ord`, and not for
-    `falling`. *)
+    `falling`.
+
+    [map_arguments f] is a function that remembers what it has made of each
+    application, and so are {!map_argument}, {!inside}, {!argument_inside} and
+    {!functor_inside} with all but their last argument. *)
 
 val map_argument : (argument -> argument) -> argument -> argument
 (** [map_argument f argument] is what {!map_arguments} makes of one [argument]:
@@ -223,8 +260,8 @@ val of_functor : functor_ -> t -> t option
     [functor_]. For `outer(int_ord)::inner(long_ord)` it is `outer(int_ord)` if
     [functor_] is `outer`, and [None] if it is neither `outer` nor `inner`. *)
 
-val inside : t -> outer:t -> argument:(argument -> argument) -> t
-(** [inside t ~outer ~argument] is what [t], which the body of a functor names,
+val inside : outer:t -> argument:(argument -> argument) -> t -> t
+(** [inside ~outer ~argument t] is what [t], which the body of a functor names,
     is in [outer], an application of that functor. [argument] says what a
     parameter, a file or C headers are there, as an argument. A module of the
     body is that of [outer].
@@ -240,22 +277,16 @@ val inside : t -> outer:t -> argument:(argument -> argument) -> t
     v} *)
 
 val argument_inside :
-  argument -> outer:t -> argument:(argument -> argument) -> argument
-(** [argument_inside given ~outer ~argument] is what the argument [given], of an
+  outer:t -> argument:(argument -> argument) -> argument -> argument
+(** [argument_inside ~outer ~argument given] is what the argument [given], of an
     application in the body of a functor, is in [outer]: `map(int_ord)::falling`
     for `falling`, and [argument given] for a parameter. *)
 
 val functor_inside :
-  functor_ -> outer:t -> argument:(argument -> argument) -> functor_
-(** [functor_inside functor_ ~outer ~argument] is what [functor_], which the
+  outer:t -> argument:(argument -> argument) -> functor_ -> functor_
+(** [functor_inside ~outer ~argument functor_] is what [functor_], which the
     body of a functor names, is in [outer]: `outer(int_ord)::inner` for `inner`.
     A functor that is not written in the one of [outer] stays the same. *)
-
-val arguments_text : t -> string
-(** [arguments_text t] is a text for the arguments of [t], and for the functors
-    around that of [t] with theirs. It is another one for others. It has the
-    paths of files in it and nothing that depends on where something is written,
-    so a new line in a file does not change it. *)
 
 val argument_text : file_name:(Named_file.t -> string) -> argument -> string
 (** [argument_text ~file_name argument] is the argument for a message, as
@@ -264,7 +295,9 @@ val argument_text : file_name:(Named_file.t -> string) -> argument -> string
 
 val segment_text : file_name:(Named_file.t -> string) -> segment -> string
 (** [segment_text ~file_name segment] is the segment for a message, as `sealed`
-    or `cell(int_ord)`. *)
+    or `cell(int_ord)`. In a deep one, as `a(b(c(d(e(ints)))))`, a number stands
+    for what is far inside: `a(b(c(d(#5d41402a))))`. Two that differ have other
+    texts. *)
 
 val named_files : segment list -> Named_file.t list
 (** [named_files segments] is the files that the text of [segments] names, which

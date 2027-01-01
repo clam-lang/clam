@@ -45,6 +45,10 @@ val module_id : t -> Module_id.t
     `module m : S = a;`. The module type `S` can be from another module. For
     what an application has, it is the module with the application. *)
 
+val index : t -> int
+(** [index t] is the one that {!make} was given for [t]. For what an application
+    has, it is that of the instance in the body of the functor. *)
+
 val equal : t -> t -> bool
 
 val compare : t -> t -> int

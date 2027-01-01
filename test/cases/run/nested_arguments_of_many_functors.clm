@@ -1,0 +1,304 @@
+// Each `down` has the application around it in it, and so has the `e` beside it. So
+// written out, the arguments of each functor here are as long as those of the two
+// before it together, which is more than any memory for 40 of them.
+
+module type Any { type Key; }
+
+module copy(e : Any) {
+    type Key = e::Key;
+}
+
+module made0(e : Any, o : Any) {
+    type Set = struct { e::Key first; o::Key second; };
+}
+
+module made1(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made0(down, e);
+
+    type Set = below::Set;
+}
+
+module made2(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made1(down, e);
+
+    type Set = below::Set;
+}
+
+module made3(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made2(down, e);
+
+    type Set = below::Set;
+}
+
+module made4(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made3(down, e);
+
+    type Set = below::Set;
+}
+
+module made5(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made4(down, e);
+
+    type Set = below::Set;
+}
+
+module made6(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made5(down, e);
+
+    type Set = below::Set;
+}
+
+module made7(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made6(down, e);
+
+    type Set = below::Set;
+}
+
+module made8(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made7(down, e);
+
+    type Set = below::Set;
+}
+
+module made9(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made8(down, e);
+
+    type Set = below::Set;
+}
+
+module made10(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made9(down, e);
+
+    type Set = below::Set;
+}
+
+module made11(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made10(down, e);
+
+    type Set = below::Set;
+}
+
+module made12(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made11(down, e);
+
+    type Set = below::Set;
+}
+
+module made13(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made12(down, e);
+
+    type Set = below::Set;
+}
+
+module made14(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made13(down, e);
+
+    type Set = below::Set;
+}
+
+module made15(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made14(down, e);
+
+    type Set = below::Set;
+}
+
+module made16(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made15(down, e);
+
+    type Set = below::Set;
+}
+
+module made17(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made16(down, e);
+
+    type Set = below::Set;
+}
+
+module made18(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made17(down, e);
+
+    type Set = below::Set;
+}
+
+module made19(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made18(down, e);
+
+    type Set = below::Set;
+}
+
+module made20(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made19(down, e);
+
+    type Set = below::Set;
+}
+
+module made21(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made20(down, e);
+
+    type Set = below::Set;
+}
+
+module made22(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made21(down, e);
+
+    type Set = below::Set;
+}
+
+module made23(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made22(down, e);
+
+    type Set = below::Set;
+}
+
+module made24(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made23(down, e);
+
+    type Set = below::Set;
+}
+
+module made25(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made24(down, e);
+
+    type Set = below::Set;
+}
+
+module made26(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made25(down, e);
+
+    type Set = below::Set;
+}
+
+module made27(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made26(down, e);
+
+    type Set = below::Set;
+}
+
+module made28(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made27(down, e);
+
+    type Set = below::Set;
+}
+
+module made29(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made28(down, e);
+
+    type Set = below::Set;
+}
+
+module made30(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made29(down, e);
+
+    type Set = below::Set;
+}
+
+module made31(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made30(down, e);
+
+    type Set = below::Set;
+}
+
+module made32(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made31(down, e);
+
+    type Set = below::Set;
+}
+
+module made33(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made32(down, e);
+
+    type Set = below::Set;
+}
+
+module made34(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made33(down, e);
+
+    type Set = below::Set;
+}
+
+module made35(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made34(down, e);
+
+    type Set = below::Set;
+}
+
+module made36(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made35(down, e);
+
+    type Set = below::Set;
+}
+
+module made37(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made36(down, e);
+
+    type Set = below::Set;
+}
+
+module made38(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made37(down, e);
+
+    type Set = below::Set;
+}
+
+module made39(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made38(down, e);
+
+    type Set = below::Set;
+}
+
+module made40(e : Any, o : Any) {
+    module down = copy(e);
+    module below = made39(down, e);
+
+    type Set = below::Set;
+}
+
+module ints {
+    type Key = int;
+}
+
+module all = made40(ints, ints);
+
+int main() {
+    all::Set set = { 1, 2 };
+    return set.first + set.second - 3;
+}

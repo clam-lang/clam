@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ nested_arguments_in_a_message.clm:305:43
+305 │  other::Set* wrong(all::Set* set) { return set; }
+    │                                            ^^^ expected `nested_arguments_in_a_message::made0(nested_arguments_in_a_message::made1(nested_arguments_in_a_message::made2(#cc7d882c)::down, nested_arguments_in_a_message::made3(#8ea5022d)::down)::down, nested_arguments_in_a_message::made2(nested_arguments_in_a_message::made3(#8ea5022d)::down, nested_arguments_in_a_message::made4(#a432b9b0)::down)::down)::Set*`, found `nested_arguments_in_a_message::made0(nested_arguments_in_a_message::made1(nested_arguments_in_a_message::made2(#24cfb68f)::down, nested_arguments_in_a_message::made3(#414a7701)::down)::down, nested_arguments_in_a_message::made2(nested_arguments_in_a_message::made3(#414a7701)::down, nested_arguments_in_a_message::made4(#e97d5f83)::down)::down)::Set*`

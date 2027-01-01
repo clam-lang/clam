@@ -19,7 +19,15 @@ and identity =
   | Module of { instance : Instance_id.t; written_in : written_in }
   | Parameter of Instance_id.t
 
-and t = { functor_ : functor_; arguments : argument list }
+and t = {
+  functor_ : functor_;
+  arguments : argument list;
+  digest : Digest.t;
+  text_digest : Digest.t;
+  depth : int;
+  is_in_functor : bool;
+}
+
 and argument = { identity : identity; inside : segment list }
 and segment = Name of string | Applied of t
 
@@ -60,6 +68,7 @@ module Ordered_functors = struct
   let compare = compare_functors
 end
 
+module Digests = Map.Make (Digest)
 module Functor_map = Map.Make (Ordered_functors)
 module Functor_set = Set.Make (Ordered_functors)
 
@@ -82,13 +91,14 @@ let rec compare_identities a b =
       1
 
 and compare a b =
-  if a == b then 0
+  if Digest.equal a.digest b.digest then 0
   else
     match compare_functors a.functor_ b.functor_ with
     | 0 -> (
         match
           compare_written_in a.functor_.written_in b.functor_.written_in
         with
+        | 0 when a.depth <> b.depth -> Int.compare a.depth b.depth
         | 0 ->
             List.compare
               (fun a b -> compare_identities a.identity b.identity)
@@ -133,74 +143,12 @@ let path functor_ =
   |> List.rev
   |> List.concat_map path_in_body
 
-let rec is_in_functor { functor_ = { written_in; _ }; arguments } =
-  is_in_body written_in
-  || List.exists
-       (fun { identity; _ } ->
-         match identity with
-         | Parameter _ -> true
-         | Module { written_in; _ } -> is_in_body written_in
-         | File _ | C_headers _ -> false)
-       arguments
+let is_in_functor t = t.is_in_functor
 
-and is_in_body = function
+let is_in_body = function
   | File_top -> false
   | Body_of _ -> true
   | Application around -> is_in_functor around
-
-let rec map_arguments f { functor_; arguments } =
-  {
-    functor_ =
-      { functor_ with written_in = map_written_in f functor_.written_in };
-    arguments = List.map (map_argument f) arguments;
-  }
-
-and map_written_in f = function
-  | (File_top | Body_of _) as written_in -> written_in
-  | Application around -> Application (map_arguments f around)
-
-and map_argument f argument =
-  match argument.identity with
-  | Module ({ written_in = Application _ as written_in; _ } as module_) ->
-      let written_in = map_written_in f written_in in
-      { argument with identity = Module { module_ with written_in } }
-  | File _ | C_headers _ | Parameter _
-  | Module { written_in = File_top | Body_of _; _ } ->
-      f argument
-
-let rec of_functor functor_ t =
-  if equal_functors functor_ t.functor_ then Some t
-  else
-    match t.functor_.written_in with
-    | File_top | Body_of _ -> None
-    | Application around -> of_functor functor_ around
-
-let rec functor_inside functor_ ~outer ~argument =
-  {
-    functor_ with
-    written_in = written_in_inside functor_.written_in ~outer ~argument;
-  }
-
-and written_in_inside written_in ~outer ~argument =
-  match written_in with
-  | File_top -> File_top
-  | Body_of around ->
-      of_functor around outer
-      |> Option.fold ~none:written_in ~some:(fun t -> Application t)
-  | Application around -> Application (inside around ~outer ~argument)
-
-and argument_inside given ~outer ~argument =
-  match given.identity with
-  | Module ({ written_in; _ } as module_) ->
-      let written_in = written_in_inside written_in ~outer ~argument in
-      { given with identity = Module { module_ with written_in } }
-  | File _ | C_headers _ | Parameter _ -> argument given
-
-and inside { functor_; arguments } ~outer ~argument =
-  {
-    functor_ = functor_inside functor_ ~outer ~argument;
-    arguments = List.map (argument_inside ~outer ~argument) arguments;
-  }
 
 let files_of { identity; _ } =
   match identity with
@@ -210,70 +158,116 @@ let files_of { identity; _ } =
   | C_headers headers ->
       List.map (fun header -> Named_file.Header header) headers
 
-let rec text ~file_name { functor_; arguments } =
+(* An application this far inside others is written as `sorted(#5d41402a)`, if it
+   has another one in it. Each can have two, so the text of all would be twice as
+   long for each level. *)
+let written_levels = 3
+
+let rec text ~levels ~file_name { functor_; arguments; text_digest; depth; _ } =
+  let arguments =
+    if levels = 0 && depth > 0 then
+      [ "#" ^ String.take 8 (Digest.to_hex text_digest) ]
+    else
+      List.map
+        (text_of_argument ~levels:(max 0 (levels - 1)) ~file_name)
+        arguments
+  in
   Format.asprintf "%s(%s)"
     (String.concat "::"
-       (around_text ~file_name functor_.written_in @ path_in_body functor_))
-    (List.map (argument_text ~file_name) arguments |> String.concat ", ")
+       (around_text ~levels ~file_name functor_.written_in
+       @ path_in_body functor_))
+    (String.concat ", " arguments)
 
-and around_text ~file_name = function
+and around_text ~levels ~file_name = function
   | File_top -> []
   | Body_of around -> path around
-  | Application around -> [ text ~file_name around ]
+  | Application around ->
+      [ text ~levels:(max 0 (levels - 1)) ~file_name around ]
 
-and argument_text ~file_name ({ identity; inside } as argument) =
+and text_of_argument ~levels ~file_name ({ identity; inside } as argument) =
   let around =
     match identity with
-    | Module { written_in; _ } -> around_text ~file_name written_in
+    | Module { written_in; _ } -> around_text ~levels ~file_name written_in
     | File _ | C_headers _ | Parameter _ -> []
   in
-  let inside = around @ List.map (segment_text ~file_name) inside in
+  let inside = around @ List.map (text_of_segment ~levels ~file_name) inside in
   match files_of argument with
   | [] -> String.concat "::" inside
   | files ->
       (List.map file_name files |> String.concat ", ") :: inside
       |> String.concat "::"
 
-and segment_text ~file_name = function
+and text_of_segment ~levels ~file_name = function
   | Name name -> name
-  | Applied application -> text ~file_name application
+  | Applied application -> text ~levels ~file_name application
 
-let rec named_files segments =
+let argument_text = text_of_argument ~levels:written_levels
+let segment_text = text_of_segment ~levels:written_levels
+
+(* What an application is made from as a text, for [digest] and [text_digest]. An
+   application in it is there by its own digest, so the text of one is short
+   however many are in it. *)
+
+(* Texts that are put together so that no two lists give the same. *)
+let join parts =
   List.concat_map
-    (function Name _ -> [] | Applied application -> files_in application)
-    segments
+    (fun part -> [ string_of_int (String.length part); ":"; part ])
+    parts
+  |> String.concat ""
 
-and files_in { functor_; arguments } =
-  let in_argument ({ identity; inside } as argument) =
-    let around =
-      match identity with
-      | Module { written_in; _ } -> files_around written_in
-      | File _ | C_headers _ | Parameter _ -> []
-    in
-    files_of argument @ around @ named_files inside
-  in
-  files_around functor_.written_in @ List.concat_map in_argument arguments
+let rec instance_parts instance =
+  match Instance_id.application_that_made instance with
+  | Some { made; in_body } ->
+      [ "in"; join (instance_parts made); join (instance_parts in_body) ]
+  | None ->
+      [
+        Module_id.text (Instance_id.module_id instance);
+        string_of_int (Instance_id.index instance);
+      ]
 
-and files_around = function
-  | File_top | Body_of _ -> []
-  | Application around -> files_in around
+let place_parts = function
+  | Written_at { origin = Interface; start } ->
+      [ "interface"; string_of_int (Source.Offset.to_int start) ]
+  | Written_at { origin = Implementation; start } ->
+      [ "implementation"; string_of_int (Source.Offset.to_int start) ]
+  | Declared_in_instance { index } | Declared_in_parameter { index } ->
+      [ "declared"; string_of_int index ]
 
-let rec identity_text ({ identity; inside } as argument) =
+(* Of a [Body_of] the functor is left out, as [compare_written_in] says. *)
+let written_in_parts = function
+  | File_top -> [ "top" ]
+  | Body_of _ -> [ "body" ]
+  | Application around -> [ "application"; around.digest ]
+
+let identity_parts = function
+  | File module_id -> [ "file"; Module_id.text module_id ]
+  | C_headers headers ->
+      "headers"
+      :: List.map (fun header -> Path.to_string (Header_id.file header)) headers
+  | Module { instance; written_in } ->
+      ("module" :: instance_parts instance) @ written_in_parts written_in
+  | Parameter instance -> "parameter" :: instance_parts instance
+
+let digest_of functor_ arguments =
+  (Module_id.text functor_.module_id :: place_parts functor_.place)
+  @ written_in_parts functor_.written_in
+  @ List.map (fun { identity; _ } -> join (identity_parts identity)) arguments
+  |> join |> Digest.string
+
+let identity_text ({ identity; inside } as argument) =
   match identity with
   | File module_id -> Format.asprintf "file %s" (Module_id.text module_id)
   | C_headers headers ->
       List.map Header_id.text headers
       |> String.concat "\n"
       |> Format.asprintf "headers %s"
-  (* The text of what is around it is hashed, as that can have the same in it again
-     for each application that it went through. *)
   | Module { instance; written_in = Application around } ->
       Format.asprintf "module %s in %s, by %s of %s"
         (List.map (segment_text ~file_name:Named_file.name) inside
         |> String.concat "::")
         (Instance_id.module_id instance |> Module_id.text)
         (path around.functor_ |> String.concat "::")
-        (arguments_text around |> Digest.string |> Digest.to_hex)
+        (Digest.to_hex around.text_digest)
   | Module { instance; written_in = File_top | Body_of _ } | Parameter instance
     ->
       Instance_id.module_id instance
@@ -281,7 +275,7 @@ let rec identity_text ({ identity; inside } as argument) =
       |> Format.asprintf "module %s in %s"
            (argument_text ~file_name:Named_file.name argument)
 
-and arguments_text { functor_; arguments } =
+let text_of_arguments functor_ arguments =
   let around =
     match functor_.written_in with
     | File_top -> []
@@ -290,7 +284,146 @@ and arguments_text { functor_; arguments } =
         [
           Format.asprintf "in %s\n%s"
             (String.concat "::" (path_in_body around.functor_))
-            (arguments_text around);
+            (Digest.to_hex around.text_digest);
         ]
   in
   around @ List.map identity_text arguments |> String.concat "\n"
+
+let applications_in functor_ arguments =
+  let around = function
+    | File_top | Body_of _ -> []
+    | Application around -> [ around ]
+  in
+  around functor_.written_in
+  @ List.concat_map
+      (fun { identity; _ } ->
+        match identity with
+        | Module { written_in; _ } -> around written_in
+        | File _ | C_headers _ | Parameter _ -> [])
+      arguments
+
+let make functor_ arguments =
+  let inside = applications_in functor_ arguments in
+  {
+    functor_;
+    arguments;
+    digest = digest_of functor_ arguments;
+    text_digest = text_of_arguments functor_ arguments |> Digest.string;
+    depth = List.fold ~init:0 (fun depth t -> max depth (t.depth + 1)) inside;
+    is_in_functor =
+      is_in_body functor_.written_in
+      || List.exists
+           (fun { identity; _ } ->
+             match identity with
+             | Parameter _ | Module { written_in = Body_of _; _ } -> true
+             | File _ | C_headers _ | Module _ -> false)
+           arguments
+      || List.exists is_in_functor inside;
+  }
+
+(* [f] with the results that it had. [f] gets the function itself, for what is in
+   an application. An application can be in another one in two places, and in
+   each of those the same one again, so a walk of all places would take twice as
+   long for each level. *)
+let remembering f =
+  let results = ref Digests.empty in
+  let rec remembered t =
+    match Digests.find_opt t.digest !results with
+    | Some result -> result
+    | None ->
+        let result = f remembered t in
+        results := Digests.add t.digest result !results;
+        result
+  in
+  remembered
+
+let mapped_argument ~application f argument =
+  match argument.identity with
+  | Module ({ written_in = Application around; _ } as module_) ->
+      let written_in = Application (application around) in
+      { argument with identity = Module { module_ with written_in } }
+  | File _ | C_headers _ | Parameter _
+  | Module { written_in = File_top | Body_of _; _ } ->
+      f argument
+
+let map_arguments f =
+  remembering (fun application { functor_; arguments; _ } ->
+      let written_in =
+        match functor_.written_in with
+        | (File_top | Body_of _) as written_in -> written_in
+        | Application around -> Application (application around)
+      in
+      make
+        { functor_ with written_in }
+        (List.map (mapped_argument ~application f) arguments))
+
+let map_argument f = mapped_argument ~application:(map_arguments f) f
+
+let rec of_functor functor_ t =
+  if equal_functors functor_ t.functor_ then Some t
+  else
+    match t.functor_.written_in with
+    | File_top | Body_of _ -> None
+    | Application around -> of_functor functor_ around
+
+let written_in_inside ~application ~outer = function
+  | File_top -> File_top
+  | Body_of around as written_in ->
+      of_functor around outer
+      |> Option.fold ~none:written_in ~some:(fun t -> Application t)
+  | Application around -> Application (application around)
+
+let given_inside ~application ~outer ~argument given =
+  match given.identity with
+  | Module ({ written_in; _ } as module_) ->
+      let written_in = written_in_inside ~application ~outer written_in in
+      { given with identity = Module { module_ with written_in } }
+  | File _ | C_headers _ | Parameter _ -> argument given
+
+let inside ~outer ~argument =
+  remembering (fun application { functor_; arguments; _ } ->
+      let written_in =
+        written_in_inside ~application ~outer functor_.written_in
+      in
+      make
+        { functor_ with written_in }
+        (List.map (given_inside ~application ~outer ~argument) arguments))
+
+let argument_inside ~outer ~argument =
+  given_inside ~application:(inside ~outer ~argument) ~outer ~argument
+
+let functor_inside ~outer ~argument functor_ =
+  let application = inside ~outer ~argument in
+  let written_in = written_in_inside ~application ~outer functor_.written_in in
+  { functor_ with written_in }
+
+(* Each application is looked at once, as in {!remembering}. *)
+type named = { files : Named_file.t list; seen : unit Digests.t }
+
+let named_files segments =
+  let rec in_segment named = function
+    | Name _ -> named
+    | Applied application -> in_application named application
+  and in_application ({ seen; _ } as named) { functor_; arguments; digest; _ } =
+    if Digests.mem digest seen then named
+    else
+      let named = { named with seen = Digests.add digest () seen } in
+      List.fold
+        ~init:(in_written_in named functor_.written_in)
+        in_argument arguments
+  and in_written_in named = function
+    | File_top | Body_of _ -> named
+    | Application around -> in_application named around
+  and in_argument named ({ identity; inside } as argument) =
+    let named = { named with files = files_of argument @ named.files } in
+    let named =
+      match identity with
+      | Module { written_in; _ } -> in_written_in named written_in
+      | File _ | C_headers _ | Parameter _ -> named
+    in
+    List.fold ~init:named in_segment inside
+  in
+  let { files; _ } =
+    List.fold ~init:{ files = []; seen = Digests.empty } in_segment segments
+  in
+  files

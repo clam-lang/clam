@@ -132,35 +132,40 @@ The `m::make` of `pass0` is that of `pass1`, and so on up to the module that is 
 
 The rest is the same in both chains. The last functor has a module in it for each level, `a::a::a`, and so has each one before it, which is 80,000 modules for 400 levels. Each has its whole path, as a list of names and as an `Instance_id`, so the memory grows with the cube of the levels. The list of the modules in a functor is also copied for each level around them. No program that someone writes is that deep, so the paths are not shared.
 
-The types can grow faster than the applications. A type that a functor makes is known by its arguments, and an argument that is a module of a body is known by the application that it is in. If that is in an argument twice, it is written out twice:
+An argument can have the application around it in it, and so can the one beside it (`scaling/nested-arguments`):
 
 ```c
-module type Any { type Key; }
-
-module rev(e : Any) { type Key = e::Key; }
-
-module f0(e : Any, o : Any) {
-    type Set = struct { e::Key k; o::Key l; };
+module type Any {
+    type Key;
 }
 
-module f1(e : Any, o : Any) {
-    module down = rev(e);
-    module keys = f0(down, e);
+module copy(e : Any) {
+    type Key = e::Key;
+}
+
+module made0(e : Any, o : Any) {
+    type Set = struct {
+        e::Key k;
+        o::Key l;
+    };
+}
+
+module made1(e : Any, o : Any) {
+    module down = copy(e);         // has the application of `made1` in it
+    module below = made0(down, e); // `e` is the `down` of the functor around, and has that one in it
 }
 ```
 
-With an `f2` that applies `f1` in the same way, and so on:
+With a `made2` that applies `made1` in the same way, and so on, each argument is as long as the two before it together, if it is written out. 26 levels allocated 4.1 GB, and 28 needed more memory than that.
 
-| Arguments | Growth for each level | Levels | Allocated |
-| --- | --- | --- | --- |
-| `(down, e)` | 1.6 | 20 | 0.2 GB |
-| | | 26 | 4.1 GB |
-| `(down, down)` | 2 | 16 | 0.5 GB |
-| | | 18 | 2.1 GB |
-| `(e, down)`, `(down, o)` or `(e, e)` | small | 26 | under 0.03 GB |
+So an application is never walked as if it was written out. `Symbol.Application.make` makes them all, and gives each a digest that is made from those of the applications in it. Two are compared by it, what goes through one remembers what it has found for each digest (`remembering`), and a message writes the outer three levels.
 
-`down` has the application around it in it, and so has `e`, which is the `down` of the level above. So each argument is as large as the two before it together. With 28 levels, 4 GB are not enough. This too is left so, as a chain of ten such functors costs nothing that one can notice.
+| Levels | Time |
+| --- | --- |
+| 20 | 0.1 s |
+| 40 | 0.4 s |
+| 80 | 3.6 s |
 
-Most of what is allocated stays in use, as these are the arguments themselves. So it does not help to remember which two were compared. Equal applications would have to be one value in memory. That takes an id for each application, given out by one function that makes them all, and each function that walks or rebuilds one (`compare`, `inside`, `map_arguments`, `files_in` and `identity_text` in `Symbol.Application`) would remember its result for each id.
+OCaml's own `compare` and `=` know nothing of this, and go through all of it. So don't use them on what has a symbol or a type in it: `Core_type.compare` and `Symbol.compare` are there for that.
 
 Several applications beside each other cost the same each: 4,000 in one body, each with a type, take 0.4 s.

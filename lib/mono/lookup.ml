@@ -99,7 +99,7 @@ type t = {
   mutable made : made Symbols.t;
       (** for a function or a variable of an application, as `a::holds`, what
           the functor calls it *)
-  applications : Realized.application Nested_applications.t;
+  applications : (ty, Realized.application) Nested_applications.t;
   mutable in_bodies : in_body list Functors.t;
       (** the applications in the body of each functor, also in a functor in
           there, the last one first *)
