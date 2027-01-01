@@ -709,16 +709,34 @@ let default_twice span ~earlier =
     ~related:[ (earlier, "first `default` here") ]
     "multiple `default` labels in one `switch`"
 
-let problem_label : Core_eval.problem -> string = function
-  | Undefined undefined -> undefined_label undefined
-  | No_case -> "no `case` has this value"
-  | Unset_value -> "this reads a value that was never set"
-  | Freed -> "this uses a pointer to a variable that no longer exists"
-  | Reinterpreted -> "this sees a value as one of another type"
-  | Inactive_member -> "this reads a member that is not the one set"
-  | Volatile -> "this reads or writes a `volatile` place"
-  | Writes_text -> "this writes to a string literal"
-  | Not_constant -> "this is only known when the program runs"
+let functions_compared ~at ~call =
+  Diagnostic.error at ~label:"this compares pointers to functions"
+    ~related:[ (call, "in this call") ]
+    ~notes:
+      [
+        Note
+          "two names may be one function, which is known only when the program \
+           is linked";
+      ]
+    "cannot compare pointers to functions in a constant expression"
+
+(* What [problem] at the statement [at] of the evaluation of [call] gives,
+   where [failed] says that the evaluation failed. *)
+let evaluation_stopped ~failed ~at ~call (problem : Core_eval.problem) =
+  let stopped label =
+    Diagnostic.error at ~label ~related:[ (call, "in this call") ] failed
+  in
+  match problem with
+  | Undefined undefined -> stopped (undefined_label undefined)
+  | No_case -> stopped "no `case` has this value"
+  | Unset_value -> stopped "this reads a value that was never set"
+  | Freed -> stopped "this uses a pointer to a variable that no longer exists"
+  | Reinterpreted -> stopped "this sees a value as one of another type"
+  | Inactive_member -> stopped "this reads a member that is not the one set"
+  | Volatile -> stopped "this reads or writes a `volatile` place"
+  | Writes_text -> stopped "this writes to a string literal"
+  | Not_constant -> stopped "this is only known when the program runs"
+  | Compares_functions -> functions_compared ~at ~call
 
 let not_constexpr_call span name =
   Diagnostic.error span
@@ -743,22 +761,7 @@ let call_failed what call (failure : Constant.call_failure) =
       Diagnostic.error call
         ~label:(Format.asprintf "the body of `%s` needs this value" name)
         (Format.asprintf "cycle detected when checking `%s`" name)
-  | Stopped_at { problem; at } ->
-      Diagnostic.error at ~label:(problem_label problem)
-        ~related:[ (call, "in this call") ]
-        failed
-  | Maybe_same_function { left; right; at } ->
-      Diagnostic.error at ~label:"these may point to the same function"
-        ~related:[ (call, "in this call") ]
-        ~notes:
-          [
-            Note
-              "only two functions that this module defines are known to differ \
-               at compile time";
-          ]
-        (Format.asprintf
-           "cannot compare pointers to `%s` and `%s` in a constant expression"
-           left right)
+  | Stopped_at { problem; at } -> evaluation_stopped ~failed ~at ~call problem
   | Too_many_steps limit ->
       Diagnostic.error call
         ~label:(Format.asprintf "it takes more than %d steps" limit)

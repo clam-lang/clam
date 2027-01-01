@@ -140,43 +140,17 @@ type problem =
   | Not_constant
       (** what is known only when the program runs: an [Alignment] as a number,
           or an order between pointers to different objects *)
-
-(** Whether a function is known to be another than every other function of
-    another name. Before [Mono], two names of Clam can stand for one function:
-
-    {v
-    module counter {
-        int get() { return 1; }
-    }
-
-    module type Getter { int get(); }
-
-    module viewed : Getter = counter;   viewed::get is counter::get
-    v} *)
-type identity =
-  | Defined_here
-      (** a function that the module defines, by its body or by a declaration
-          that its body is for, in the file or in a module with a body in it:
-          `counter::get` *)
-  | May_be_another
-      (** a name that may stand for a function of another name: `viewed::get`, a
-          function that a functor makes or that another module has, and one of C
-      *)
+  | Compares_functions
+      (** `f == g` or `f != g` of two pointers to functions, also to one
+          function. Two names can be one function, as `viewed::get` is
+          `counter::get` after `module viewed : Getter = counter;`, and only
+          [Mono] finds that out. *)
 
 (** Why an evaluation stops. ['stop] is what [find] gives for a function that
     cannot be run. *)
 type 'stop failure =
   | Failed of { problem : problem; at : Source.Span.t }
       (** at the statement whose span is [at], in the innermost function *)
-  | Maybe_same_function of {
-      left : Core.global;
-      right : Core.global;
-      at : Source.Span.t;
-    }
-      (** a comparison of two pointers to functions of different names, at the
-          statement [at], where one of them is [May_be_another]. Whether they
-          are one function is not known before [Mono], and so neither is the
-          result. *)
   | Too_many_steps
   | Stopped of 'stop
 
@@ -187,23 +161,19 @@ val default_steps : int
 val call :
   steps:int ->
   find:(Core.global -> (function_, 'stop) result) ->
-  identity:(Core.global -> identity) ->
   function_ ->
   value list ->
   (value, 'stop failure) result
-(** [call ~steps ~find ~identity f args] is the result of calling [f] with
-    [args], one for each parameter. A function that returns `void` gives
-    [Filled Zero].
+(** [call ~steps ~find f args] is the result of calling [f] with [args], one for
+    each parameter. A function that returns `void` gives [Filled Zero].
 
     [find] gives the functions that [f] calls. A call of one that it gives an
     [Error] for stops the evaluation with that. It is asked for every function
     that is called, by its name or through a pointer, and only it knows whether
     the function can run at compile time.
 
-    [identity] says which functions the module defines. Two pointers to one name
-    are equal, and a pointer to a function is not equal to null. Two pointers to
-    functions of different names are not equal if both are [Defined_here], and
-    stop the evaluation with [Maybe_same_function] otherwise.
+    A pointer to a function is not equal to null. Two pointers to functions stop
+    the evaluation with [Compares_functions].
 
     [steps] is how many steps the evaluation can take, in all the calls: each
     statement that is run is a step, and so is each turn of a loop. It is

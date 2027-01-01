@@ -1,0 +1,40 @@
+error: cannot compare pointers to functions in a constant expression
+    ┌─ constexpr_compare_functions.clm:25:50
+ 25 │  constexpr bool same(int()* x, int()* y) { return x == y; }
+    │                                                   ^^^^^^ this compares pointers to functions
+    ·  
+ 29 │  bool two = same(local, other); // error: two functions of this file
+    │             ------------------ in this call
+    = note: two names may be one function, which is known only when the program is linked
+error: cannot compare pointers to functions in a constant expression
+    ┌─ constexpr_compare_functions.clm:25:50
+ 25 │  constexpr bool same(int()* x, int()* y) { return x == y; }
+    │                                                   ^^^^^^ this compares pointers to functions
+    ·  
+ 30 │  bool itself = same(local, local); // error: also one function with itself
+    │                ------------------ in this call
+    = note: two names may be one function, which is known only when the program is linked
+error: cannot compare pointers to functions in a constant expression
+    ┌─ constexpr_compare_functions.clm:25:50
+ 25 │  constexpr bool same(int()* x, int()* y) { return x == y; }
+    │                                                   ^^^^^^ this compares pointers to functions
+    ·  
+ 32 │  bool alias = same(viewed::get, counter::get); // error: `viewed::get` is `counter::get` at run time
+    │               ------------------------------- in this call
+    = note: two names may be one function, which is known only when the program is linked
+error: cannot compare pointers to functions in a constant expression
+    ┌─ constexpr_compare_functions.clm:25:50
+ 25 │  constexpr bool same(int()* x, int()* y) { return x == y; }
+    │                                                   ^^^^^^ this compares pointers to functions
+    ·  
+ 33 │  bool applied = same(made::get, local); // error: `made::get` is made by `holds`
+    │                 ---------------------- in this call
+    = note: two names may be one function, which is known only when the program is linked
+error: cannot compare pointers to functions in a constant expression
+    ┌─ constexpr_compare_functions.clm:27:52
+ 27 │  constexpr bool differ(int()* x, int()* y) { return x != y; }
+    │                                                     ^^^^^^ this compares pointers to functions
+    ·  
+ 31 │  bool apart = differ(local, counter::get); // error: with `!=` too
+    │               --------------------------- in this call
+    = note: two names may be one function, which is known only when the program is linked

@@ -1,10 +1,9 @@
 int one() { return 1; }
 
-module inner {
-    int two() { return 2; }
-}
+constexpr bool is_null(int()*? x) { return x == nullptr; }
 
-constexpr bool same(int()* x, int()* y) { return x == y; }
+constexpr bool not_null(int()*? x) { return x != nullptr; }
 
-bool itself = same(one, one); // `true` in the C
-bool other = same(one, inner::two); // `false` in the C
+bool none = is_null(one); // `false` in the C
+bool some = not_null(one); // `true` in the C
+bool empty = is_null(nullptr); // `true` in the C

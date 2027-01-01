@@ -1,15 +1,17 @@
-bool itself = true;
-bool other = false;
+bool none = false;
+bool some = true;
+bool empty = true;
 
 int one() {
   return 1;
 }
 
-bool same(int()* x, int()* y) {
-  bool %2 = x == y;
-  return %2;
+bool is_null(int()* x) {
+  bool %1 = x == nullptr;
+  return %1;
 }
 
-int inner::two() {
-  return 2;
+bool not_null(int()* x) {
+  bool %3 = x != nullptr;
+  return %3;
 }

@@ -5,25 +5,28 @@
 static const char* clam_file = "constexpr_compare_functions.clm";
 
 extern int clam_constexpr_compare_functions_one();
-extern bool clam_constexpr_compare_functions_same(clam_function, clam_function);
-extern bool clam_constexpr_compare_functions_itself;
-extern bool clam_constexpr_compare_functions_other;
-extern int clam_constexpr_compare_functions_5inner_two();
-bool clam_constexpr_compare_functions_itself = true;
-bool clam_constexpr_compare_functions_other = false;
+extern bool clam_constexpr_compare_functions_is_null(clam_function);
+extern bool clam_constexpr_compare_functions_not_null(clam_function);
+extern bool clam_constexpr_compare_functions_none;
+extern bool clam_constexpr_compare_functions_some;
+extern bool clam_constexpr_compare_functions_empty;
+bool clam_constexpr_compare_functions_none = false;
+bool clam_constexpr_compare_functions_some = true;
+bool clam_constexpr_compare_functions_empty = true;
 
 int clam_constexpr_compare_functions_one()
 {
     return 1;
 }
 
-bool clam_constexpr_compare_functions_same(clam_function clam_0_x, clam_function clam_1_y)
+bool clam_constexpr_compare_functions_is_null(clam_function clam_0_x)
 {
-    bool clam_2_tmp = (clam_0_x == clam_1_y);
-    return clam_2_tmp;
+    bool clam_1_tmp = (clam_0_x == ((void*)0));
+    return clam_1_tmp;
 }
 
-int clam_constexpr_compare_functions_5inner_two()
+bool clam_constexpr_compare_functions_not_null(clam_function clam_2_x)
 {
-    return 2;
+    bool clam_3_tmp = (clam_2_x != ((void*)0));
+    return clam_3_tmp;
 }
