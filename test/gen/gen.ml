@@ -36,7 +36,7 @@ let rule ~command ~id ~base ~input ~deps =
     input id pp_keep (stdout, ".stdout") pp_keep (".stderr", ".stderr") base
     stdout id base id
 
-(* The same file is a C program too, which must print the same. *)
+(* [input] is a C program, which must print the same as the case. *)
 let rule_as_c ~id ~base ~input =
   Format.printf
     "(rule (alias runtest) (deps (env_var CFLAGS)) (action (progn \
@@ -54,7 +54,8 @@ let base dir f =
 
 (* A case is [dir/name.clm], with [name.clmi] as its interface when that exists;
    [dir/name.clmi] alone; or a directory [dir/name/] holding [main.clm] and the
-   files it uses. *)
+   files it uses. In `same-as-c`, the file is a C program too, and a directory has
+   that in [main.c]. *)
 let case ~command dir f =
   let rule = rule ~command in
   let path = Filename.concat dir f in
@@ -76,12 +77,14 @@ let case ~command dir f =
       rule ~id:(id name) ~base ~input:path ~deps:"")
   else if
     Sys.is_directory path && Sys.file_exists (Filename.concat path "main.clm")
-  then
+  then (
     let base = Filename.concat path "main" in
     let deps =
       Format.asprintf " (glob_files_rec ../%s/*.{clm,clmi,h,flags})" path
     in
-    rule ~id:(id f) ~base ~input:(Format.asprintf "%s.clm" base) ~deps
+    rule ~id:(id f) ~base ~input:(Format.asprintf "%s.clm" base) ~deps;
+    if dir = "same-as-c" then
+      rule_as_c ~id:(id f) ~base ~input:(Format.asprintf "%s.c" base))
 
 let entries dir = Sys.readdir dir |> Array.to_list |> List.sort String.compare
 
