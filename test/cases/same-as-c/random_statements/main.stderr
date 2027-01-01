@@ -1,0 +1,8 @@
+warning: comparison always has the same result
+    ┌─ main.clm:167:15
+167 │      *p = (!(!(a < a)) ? *p | s.y & b - xs[0] : s.x);
+    │                ^^^^^ 
+warning: comparison always has the same result
+    ┌─ main.clm:415:21
+415 │              if (!(!(s.y > s.y))) {
+    │                      ^^^^^^^^^ 

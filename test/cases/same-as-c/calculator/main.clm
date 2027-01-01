@@ -1,0 +1,180 @@
+// The C program beside it in Clam, with as few changes as it needs
+module stdio = #include "<stdio.h>";
+module stdlib = #include "<stdlib.h>";
+module string = #include "<string.h>";
+module ctype = #include "<ctype.h>";
+
+type Kind = enum { NUMBER, PLUS, MINUS, STAR, SLASH, OPEN, CLOSE, END };
+
+type Token = struct { Kind kind; long value; };
+
+type Node = struct { int value; Node*? next; };
+
+constexpr unsigned FLAG_A = 0x01;
+constexpr unsigned FLAG_B = 0x02;
+constexpr unsigned FLAG_C = 0x04;
+constexpr int POOL = 8;
+
+const char* input = c"";
+int at = 0;
+Token current = { END, 0 };
+Node[POOL] pool = {};
+int used = 0;
+
+void advance() {
+    while (ctype::isspace((unsigned char)input[at])) at++;
+    if (input[at] == '\0') {
+        current.kind = END;
+        return;
+    }
+    if (ctype::isdigit((unsigned char)input[at])) {
+        char*? end = nullptr;
+        current.kind = NUMBER;
+        current.value = stdlib::strtol(&input[at], &end, 10);
+        while (ctype::isdigit((unsigned char)input[at])) at++;
+        return;
+    }
+    switch (input[at++]) {
+        case '+':
+            current.kind = PLUS;
+            break;
+        case '-':
+            current.kind = MINUS;
+            break;
+        case '*':
+            current.kind = STAR;
+            break;
+        case '/':
+            current.kind = SLASH;
+            break;
+        case '(':
+            current.kind = OPEN;
+            break;
+        case ')':
+            current.kind = CLOSE;
+            break;
+        default:
+            current.kind = END;
+            break;
+    }
+}
+
+long primary() {
+    long value = 0;
+    if (current.kind == NUMBER) {
+        value = current.value;
+        advance();
+    } else if (current.kind == OPEN) {
+        advance();
+        value = expression();
+        if (current.kind == CLOSE) advance();
+    } else if (current.kind == MINUS) {
+        advance();
+        value = -primary();
+    }
+    return value;
+}
+
+long term() {
+    long value = primary();
+    while (current.kind == STAR || current.kind == SLASH) {
+        Kind op = current.kind;
+        advance();
+        long right = primary();
+        if (op == STAR)
+            value *= right;
+        else if (right != 0)
+            value /= right;
+    }
+    return value;
+}
+
+long expression() {
+    long value = term();
+    for (;;) {
+        if (current.kind == PLUS) {
+            advance();
+            value += term();
+        } else if (current.kind == MINUS) {
+            advance();
+            value -= term();
+        } else
+            break;
+    }
+    return value;
+}
+
+long evaluate(const char* text) {
+    input = text;
+    at = 0;
+    advance();
+    return expression();
+}
+
+Node* prepend(Node*? list, int value) {
+    Node* n = &pool[used++];
+    n.value = value;
+    n.next = list;
+    return n;
+}
+
+int total(const Node*? list) {
+    int sum = 0;
+    for (const Node*? n = list; n != nullptr; n = n.next) sum += n.value;
+    return sum;
+}
+
+Node*? reversed(Node*? list) {
+    Node*? previous = nullptr;
+    while (list) {
+        Node*? next = list.next;
+        list.next = previous;
+        previous = list;
+        list = next;
+    }
+    return previous;
+}
+
+int add(int a, int b) { return a + b; }
+int subtract(int a, int b) { return a - b; }
+int multiply(int a, int b) { return a * b; }
+
+int(int, int)*[3] operations = { add, subtract, multiply };
+
+int apply_all(int a, int b) {
+    int result = 0;
+    for (size_t i = 0; i < 3; i++) result = result * 10 + operations[i](a, b);
+    return result;
+}
+
+unsigned toggle(unsigned flags) {
+    flags |= FLAG_A | FLAG_C;
+    flags &= ~FLAG_B;
+    if (flags & FLAG_C) flags ^= FLAG_A;
+    return flags;
+}
+
+int main() {
+    Node*? list = nullptr;
+    char[64] line = {};
+    for (int i = 1; i <= 4; i++) list = prepend(list, i * i);
+    list = reversed(list);
+    stdio::snprintf(
+        &line[0],
+        64,
+        c"%ld %ld %ld",
+        evaluate(c"1 + 2 * 3"),
+        evaluate(c"(1 + 2) * -3"),
+        evaluate(c"100 / 7 - 4")
+    );
+    stdio::printf(
+        c"%s | %d %d | %d | %u | %zu\n",
+        &line[0],
+        total(list),
+        list!.value,
+        apply_all(7, 3),
+        toggle(FLAG_B),
+        string::strlen(&line[0])
+    );
+    return 0;
+}
