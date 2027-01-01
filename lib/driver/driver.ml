@@ -544,6 +544,9 @@ let record_file st (file : file) ~diagnostics ~applications =
   record_applications st file.path applications;
   st.trees <- file :: st.trees
 
+let names_in_constexpr { Artifact.uses; checked } =
+  Check.names checked @ Resolve.names uses
+
 (* [use_artifact st id path ~text entry] notes the module of the artifact of
    [entry], as if the file at [path] had just been read. *)
 let use_artifact st id path ~text ({ artifact; tree } : Artifact.Store.entry) =
@@ -566,7 +569,10 @@ let use_artifact st id path ~text ({ artifact; tree } : Artifact.Store.entry) =
       tree;
       origin = origin_of path;
       names;
-      named = lazy (Named.of_names names_outside_functions);
+      named =
+        lazy
+          (Named.of_names
+             (names_in_constexpr constexpr @ names_outside_functions));
     }
   in
   record_file st file ~diagnostics ~applications;
@@ -731,7 +737,10 @@ and make_artifact st ~including ~earlier id path ~text =
   in
   let inputs = artifact_inputs st id path ~text found in
   let sources = extern_sources st ~interface:None ~own:externs includes in
-  let file = file_of parsed names ~noted_names noted in
+  let file =
+    file_of parsed names ~noted_names
+      (lazy (Lazy.force noted @ names_in_constexpr constexpr))
+  in
   let interface =
     add_interface st id ~file ~includes:(module_ids includes) ~types
       ~externs:(Externs.seen sources) ~constexpr
@@ -1005,7 +1014,9 @@ let analyse_implementation st path =
 
 let analyse_interface st path =
   let id = id_of st path in
-  let (_ : interface) = read_interface st ~including:Including.empty id path in
+  let ({ constexpr = { checked; uses = _ }; _ } : interface) =
+    read_interface st ~including:Including.empty id path
+  in
   match st.trees with
   | [] -> failwith "an interface that was read has no tree"
   | root :: _ ->
@@ -1015,7 +1026,7 @@ let analyse_interface st path =
         files = st.trees;
         diagnostics = diagnostics_of st path;
         types;
-        locals = Symbol.Map.empty;
+        locals = Check.locals checked;
         structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;

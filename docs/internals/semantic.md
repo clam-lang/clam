@@ -266,7 +266,7 @@ int sum(Point p) {       // `p` declares the parameter
 }
 ```
 
-The driver joins that list to those of the check and of `Interface` for the root, so the table of the root has these names too. Going to the declaration of `copy` in `copy.x` is then two lookups in it: `Named.at` at the offset gives the variable, and `Named.places` gives the name that declares it, with where it is written: in a function. A symbol that the root declares in a function is a local of the file, for `Occurrences`.
+The driver joins that list to those of the check and of `Interface` for the root, so the table of the root has these names too. Going to the declaration of `copy` in `copy.x` is then two lookups in it: `Named.at` at the offset gives the variable, and `Named.places` gives the name that declares it, with where it is written: in a function. A symbol that the root declares in a function is a local of the file, for `Occurrences`. A `.clmi` has functions only if they are `constexpr`, and those are checked when it is read. So their names come from there, also if that was done before and the file is in the store (`names_in_constexpr` in `driver.ml`).
 
 The type of such a name, for a summary, is in the map that the check keeps of them as it goes (`Driver.analysis.locals`). Nothing is found again from the syntax or the typed tree.
 
