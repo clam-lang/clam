@@ -227,6 +227,10 @@ val path_in_body : functor_ -> string list
 module Functor_map : Map.S with type key = functor_
 module Functor_set : Set.S with type elt = functor_
 
+val functor_applied : t -> functor_
+(** [functor_applied t] is the functor that [t] applies: `cell` for
+    `cell(int_ord)`, and `inner` for `outer(int_ord)::inner(long_ord)`. *)
+
 val equal : t -> t -> bool
 (** [equal a b] is whether [a] and [b] are of one functor, with the same modules
     as arguments. The names do not count. *)

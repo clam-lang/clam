@@ -122,3 +122,35 @@ int f(store::Key* key) { return store::get(key) + store::limit; }
 //                                                       ^^^^^ limit
 |};
   [%expect {| |}]
+
+let%expect_test "a functor of the interface that the code defines by an alias" =
+  (* `again` of `coll.clm` declares the `again` of `coll.clmi`, which it defines
+     as `cell`. So `coll::again` is defined where `cell` is *)
+  check
+    [ Declaration; Definition ]
+    {|//- /coll.clmi
+module type Any { type Key; }
+module cell(elem : Any) : Any<Key = elem::Key>;
+//     ^^^^ decl:cell
+module again(elem : Any) : Any<Key = elem::Key>;
+//     ^^^^^ decl:again
+//- /coll.clm
+module cell(e : Any) { type Key = e::Key; }
+//     ^^^^ def:cell def:again
+module again = cell;
+//     ^^^^^ again
+//             ^^^^ cell
+//- /main.clm
+module coll = #include "coll";
+
+module ints { type Key = int; }
+
+module a = coll::cell(ints);
+//               ^^^^ cell
+module b = coll::again(ints);
+//               ^^^^^ again
+
+a::Key first = 1;
+b::Key second = 2;
+|};
+  [%expect {| |}]

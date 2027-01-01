@@ -324,7 +324,8 @@ type Number = same::Key;
 
 let%expect_test "another name for a module that the interface declares" =
   (* `inner` is `t` by another name, and `t` is defined by `one.clm`, so each
-     name of `t` has the moniker of that file *)
+     name of `t` has the moniker of that file. The `t` of `lib.clm` declares
+     the `t` of `lib.clmi`, as it is what defines it *)
   check_occurrences
     {|//- /one.clm
 type T = int;
@@ -345,7 +346,7 @@ module type Holds { module inner = t; }
 module one = #include "one";
 //     ^^^ t
 module t = one;
-//     ^ t
+//     ^ t decl
 //         ^^^ t
 |};
   [%expect {| |}]

@@ -432,6 +432,47 @@ s::Key* first(s::Key* keys) { return keys; } // `s` uses the instance
 
 An alias only names again what is declared elsewhere (`Modules.naming`), so it is noted as a use, and `t` goes to `s`, and `Again` to `Ord`. Had it been a place, the alias in `module m = a::m;` in one file would be the first place of the `m` that `a.clmi` declares, if that file came first. The declaration is the first place, in the order of the files and of the text. A name that is declared in the braces of a module type is written `In_module_type` there, by the owner that `Modules` noted with it, as for a symbol.
 
+An alias in a `.clm` that defines what its `.clmi` declares is no use, but a declaration of that (`Modules.Defines_declared`):
+
+```c
+// coll.clmi
+module type Any { type Key; }
+
+module cell(elem : Any) : Any<Key = elem::Key>;
+module again(elem : Any) : Any<Key = elem::Key>;
+```
+
+```c
+// coll.clm
+module cell(e : Any) { type Key = e::Key; }
+
+module again = cell; // `again` declares the `again` of `coll.clmi`, in a module
+```
+
+It is the one name of `coll.clm` for the functor `again`, as `cell` with braces is for `cell`, so the references of `again` find it there. Before, it was noted with the functor `cell`, which it names, and nothing in `coll.clm` declared `again`. The same holds for `module t = one;` of a `.clm` whose `.clmi` has `module t : Shape;`. The definition is still where the search goes, as the next sections say: `cell` for `again`, and the start of `one.clm` for `t`.
+
+A body with a module type defines what that declares in the same way:
+
+```c
+// one.clm
+type T = int;
+```
+
+```c
+// main.clm
+module one = #include "one";
+
+module type Shape { type T; }
+
+module type R { module t : Shape; }
+
+module f(e : Shape) : R {
+    module t = one; // `t` declares the `t` of the instance of `R` that the body starts from
+}
+```
+
+That instance has the body as its code (`Instances.t.code`), as the instance that users of `f` see has. So `t` is defined at the start of `one.clm` too, and not in `R`.
+
 An alias in a module type, as `again` in `module type Holds { module order : Any; module again = order; }`, is a module of its own, as each parameter with the module type has its own `again`. It is still another name for `order` (`Modules.aliased`), so it goes to `order`. Its definition is that of `order` too, also where `order` is defined in another file: in `module type Holds { module inner = t; }` of a `lib.clmi` that declares `module t : Shape;`, `inner` is defined where `t` is: at the start of `one.clm`, after `module t = one;` in `lib.clm`.
 
 The code of a module can be a module that no name declares: the body in braces of `module one : Counter { ... }`, or the `cell(ints)` of `module made : Counter = cell(ints);`. Users see `one` and `made`, the instances of `Counter` that the names declare. So the search for a definition goes towards the code for as long as it finds places, and the last place is the answer, as for a symbol.
@@ -585,7 +626,7 @@ module counter {
 }
 ```
 
-For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes, and for a functor in the module type of `counter`. It remembers where it has been, as two files with a mistake can define a module as each other.
+For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes, and for a functor in the module type of `counter`. A functor that the `.clmi` declares and the `.clm` defines as another, as `again` above with `module again = cell;`, goes to that one (`Modules.defined_by_others`), so `coll::again` is defined where `cell` is. It remembers where it has been, as two files with a mistake can define a module as each other.
 
 ### Each step of a search is a lookup
 
@@ -983,7 +1024,7 @@ module cell(elem : Ord) {
 
 ## What is missing
 
-- A functor of a `.clmi` that the `.clm` defines by an alias, as `module again = cell;`, is noted there with the id of `cell`, so no name defines the `again` of the interface. A module of the `.clmi` defined by an alias is handled.
+- What a functor of a `.clmi` makes, where the `.clm` defines the functor by an alias, is defined in the `.clmi`: `b::Key` after `module b = coll::again(ints);` goes to the `Key` of `Any`, and not to that of the body of `cell`.
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
 - A summary of a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
