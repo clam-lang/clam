@@ -155,9 +155,11 @@ type problem =
           as `*(int* )(&i) = 8` of a `const int i` *)
   | Not_constant
       (** what is known only when the program runs: an [Alignment] as a number,
-          an order between pointers to different objects, or any comparison of
-          a pointer into a string literal or of the address of an empty slice,
-          also `==` and `!=` *)
+          an order between pointers to different objects, `==` and `!=` of a
+          pointer one past the end of an array and one to another object or
+          part, which may start there, or any comparison of a pointer into a
+          string literal or of the address of an empty slice, also `==` and `!=`
+      *)
   | Compares_functions
       (** `f == g` or `f != g` of two pointers to functions, also to one
           function. Two names can be one function, as `viewed::get` is
@@ -198,6 +200,12 @@ val call :
     [Error] for stops the evaluation with that. It is asked for every function
     that is called, by its name or through a pointer, and only it knows whether
     the function can run at compile time.
+
+    Two pointers to objects compare by address, as in C++: `(void* )&s == (void*
+    )&s.x` is true, as a struct starts with its first member, and pointers into
+    two objects are not equal. A pointer one past the end of an array compared
+    with one to another object or part stops the evaluation with [Not_constant],
+    as that may start there.
 
     A pointer to a function is not equal to null. Two pointers to functions stop
     the evaluation with [Compares_functions].

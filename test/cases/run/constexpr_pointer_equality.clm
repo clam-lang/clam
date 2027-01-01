@@ -1,0 +1,55 @@
+module c = #include "<stdio.h>";
+
+type Point = struct { int x; int y; };
+type Number = union { int i; float f; };
+
+constexpr bool first_member() {
+    Point s = {};
+    return (void*)&s == (void*)&s.x; // true: a struct starts with its first member
+}
+
+constexpr bool first_element() {
+    int[4] a = {};
+    return (void*)&a == (void*)&a[0]; // true: an array starts with its first element
+}
+
+constexpr bool union_members() {
+    Number u = {};
+    return (void*)&u.i == (void*)&u.f; // true: the members of a union share an address
+}
+
+constexpr bool nested_arrays() {
+    int[2][2] m = {};
+    return (void*)&m[0] == (void*)&m[0][0]; // true: the first row starts with its first element
+}
+
+constexpr bool second_member() {
+    Point s = {};
+    return (void*)&s == (void*)&s.y; // false: `y` comes after `x`
+}
+
+bool a = first_member();
+bool b = first_element();
+bool d = union_members();
+bool e = nested_arrays();
+bool f = second_member();
+
+int main() {
+    c::printf(
+        c"compile: %d %d %d %d %d\n",
+        (int)a,
+        (int)b,
+        (int)d,
+        (int)e,
+        (int)f
+    );
+    c::printf(
+        c"run:     %d %d %d %d %d\n",
+        (int)first_member(),
+        (int)first_element(),
+        (int)union_members(),
+        (int)nested_arrays(),
+        (int)second_member()
+    );
+    return 0;
+}

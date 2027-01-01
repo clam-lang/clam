@@ -366,3 +366,72 @@ let%expect_test "a pointer to a function is not compared with itself" =
     |}
     "compared" [];
   [%expect {| compares functions at `f == f` |}]
+
+let%expect_test "parts that start at one address are equal" =
+  run
+    {|
+    type Point = struct { int x; int y; };
+    type Number = union { int i; float f; };
+    bool compared() {
+        Point s = {};
+        int[4] a = {};
+        Number u = {};
+        int[2][2] m = {};
+        return (void*)&s == (void*)&s.x
+            && (void*)&a == (void*)&a[0]
+            && (void*)&u.i == (void*)&u.f
+            && (void*)&m[0] == (void*)&m[0][0];
+    }
+    |}
+    "compared" [];
+  [%expect {| true |}]
+
+let%expect_test "parts that start at different addresses are not equal" =
+  run
+    {|
+    type Point = struct { int x; int y; };
+    type Mixed = union { int i; Point p; };
+    bool compared() {
+        Point s = {};
+        int[4] a = {};
+        Mixed u = {};
+        int n = 0;
+        int* p = &a[0];
+        return &s.x != &s.y
+            && &a[0] != &a[1]
+            && (void*)&u.i != (void*)&u.p.y
+            && (void*)&s != (void*)&s.y
+            && &n != &s.x
+            && &p[4] != &p[3];
+    }
+    |}
+    "compared" [];
+  [%expect {| true |}]
+
+let%expect_test "one past the end is not compared with the next member" =
+  run
+    {|
+    type Halves = struct { int[2] a; int[2] b; };
+    bool compared() {
+        Halves s = {};
+        int* p = &s.a[0];
+        int* end = &p[2];
+        return end == &s.b[0];
+    }
+    |}
+    "compared" [];
+  [%expect {| not constant at `end == &s.b[0]` |}]
+
+let%expect_test "one past the end is not compared with another local" =
+  run
+    {|
+    bool compared() {
+        int[2] a = {};
+        int[2] b = {};
+        int* p = &a[0];
+        int* end = &p[2];
+        return end == &b[0];
+    }
+    |}
+    "compared" [];
+  [%expect {| not constant at `end == &b[0]` |}]

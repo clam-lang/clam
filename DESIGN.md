@@ -4189,6 +4189,45 @@ A constant must have the value that the same expression has when the program run
 
 The alternatives were to answer for some pairs and stop for the others, and to find out in the check what a name stands for. The first was the rule before: one name is equal to itself, and two functions that the module defines differ. It is more to explain and buys little, as comparing functions in a `constexpr` body is rare. The second is a part of what `mono` does, and it works only where the target can be seen, which `lib::s` is not ("A `constexpr` function of an interface is defined there"). The rule can be relaxed later without breaking code, as a constant that is rejected now has no value to change.
 
+Two pointers to objects compare with `==` and `!=` as in C++ ([expr.eq], [expr.const]). In one object they compare by address: a struct and its first member, an array and its element 0, and the members of a union are at one address. Pointers into two objects are not equal, unless one of them is one past the end of an array. Another object may start at that address, so the evaluation stops:
+
+```c
+type Point = struct { int x; int y; };
+type Halves = struct { int[2] a; int[2] b; };
+
+constexpr bool starts_together() {
+    Point s = {};
+    return (void*)&s == (void*)&s.x; // `true`: a struct starts with its first member
+}
+
+constexpr bool x_then_y() {
+    Point s = {};
+    return (void*)&s.x == (void*)&s.y; // `false`: `y` comes after `x`
+}
+
+constexpr bool two_locals() {
+    int[2] a = {};
+    int[2] b = {};
+    return &a[1] == &b[0]; // `false`: two objects, and neither pointer is past the end
+}
+
+constexpr bool past_a() {
+    Halves s = {};
+    int* p = &s.a[0];
+    int* end = &p[2]; // one past the end of `s.a`
+    return end == &s.b[0]; // stops: `s.b` may start where `s.a` ends
+}
+
+bool together = starts_together(); // `true`, as when the program runs
+bool apart = x_then_y(); // `false`
+bool locals = two_locals(); // `false`
+bool unknown = past_a(); // error: evaluation of the initializer of a module-level variable failed
+```
+
+The error has the label `this is only known when the program runs`, at `end == &s.b[0]`, and the call as a related span. When the program runs, `end` and `&s.b[0]` are one address, but the layout of another object, such as a second local, is up to the C compiler. The evaluation never guesses: what is neither clearly equal nor clearly unequal stops it.
+
+A constant must have the value that the same expression has when the program runs, and `(void*)&s == (void*)&s.x` is `true` there. The alternative was to stop whenever the two paths into an object differ. It is simpler, but it rejects that comparison, which has a definite answer.
+
 Every declaration of a function says `constexpr`, or none does, as in C++ ([dcl.constexpr]):
 
 ```c

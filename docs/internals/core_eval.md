@@ -95,7 +95,7 @@ int later() {
 | `Volatile` | any read or write of what is `volatile` |
 | `Writes_text` | a write to a string literal, through a cast |
 | `Writes_const` | `*(int*)(&i) = 8` of a `const int i`: a write through a pointer to what is declared `const`, after a cast |
-| `Not_constant` | `alignof(T)` as a number, the order of pointers to two objects, or any comparison, also `==`, of a pointer into a string literal or of the address of an empty slice |
+| `Not_constant` | `alignof(T)` as a number, the order of pointers to two objects, `==` of a pointer one past the end of an object and one that may start there, or any comparison, also `==`, of a pointer into a string literal or of the address of an empty slice |
 
 Each is reported at the statement where it happened, in the innermost function.
 
@@ -116,6 +116,40 @@ constexpr int calls_through(int(int)* f, int n) {
 
 int through = calls_through(plain, 1); // error: `plain` is not `constexpr`
 ```
+
+## Pointers to objects compare by address where the address is known
+
+`pointer_order` answers `==` and `!=` as C++ does. A pointer is a block and a path of steps into it, and no block has an address, so the evaluator works out from the path where in its block a pointer is:
+
+| Step | Where the part starts |
+|---|---|
+| `Field` of a struct's member, with no member that takes room before it | where the struct starts |
+| `Field` of a later member | after the struct starts |
+| `Alternative`, a member of a union | where the union starts |
+| `Payload` of an enum union | after the enum union starts, past the tag |
+| `Element 0`, or any element of a type that takes no room | where the array starts |
+| `Element i` with `i > 0` | after the array starts |
+
+Two pointers into one block are then compared by `order_in_block`. It walks both paths while they take the same steps. Where they part, the steps say which is first, or that they are at one address. Past the end of the shorter path, each step left on the longer one must start where its parent starts for the two to be equal:
+
+```c
+type Point = struct { int x; int y; };
+
+constexpr bool starts_together() {
+    Point s = {};
+    return (void*)&s == (void*)&s.x; // `true`: `s` is the path [], `&s.x` is [Field x], and `x` starts `s`
+}
+
+constexpr bool x_then_y() {
+    Point s = {};
+    return (void*)&s.x == (void*)&s.y; // `false`: the paths part at `x` and `y`, and `y` is after `x`
+}
+
+bool together = starts_together(); // `true`
+bool apart = x_then_y(); // `false`
+```
+
+Two pointers into different blocks are not equal, as two objects do not overlap. The exception is a pointer one past the end of an array, or to a part that takes no room, which `can_touch_another` finds: C leaves where another object starts to the C compiler, so it may start there. The evaluator does not look further at where the other pointer is. In one block, the same check stops two paths that part at different members or elements when either pointer can touch another part. That stops the evaluation with `Not_constant`, as does a freed block, a string literal or the address of an empty slice. What is neither clearly equal nor clearly unequal always stops it. [DESIGN.md](../../DESIGN.md), "What a `constexpr` body can do", has the rule and the alternative.
 
 ## Two pointers to functions are never compared
 
@@ -146,5 +180,5 @@ bool none = is_null(counter::get); // `false`
 1. [core_eval.mli](../../lib/core_eval/core_eval.mli), for the values, the pointers and what can stop an evaluation.
 2. `stmts` and `stmt` in `core_eval.ml`, a function for the statements, with the blocks that each list declares.
 3. `locate` and `project`, which follow a place to a block and a path, and `value_in` and `with_value`, which read and write there.
-4. `pointer_order`, which compares pointers.
+4. `pointer_order`, which compares pointers, and `order_in_block`, which compares two paths in one block.
 5. The tests in `lib/core_eval/test`, a program for each thing above.
