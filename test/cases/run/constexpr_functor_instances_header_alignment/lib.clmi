@@ -1,0 +1,16 @@
+module v = #include "v.h";
+
+module type Any { type Key; }
+
+module held(elem : Any) : {
+    type Box = struct {
+        char tag;
+        elem::Key key;
+        elem::Key[2] keys;
+        int[three()] n;
+    };
+};
+
+type Fits = v::desc_t;
+
+constexpr int three() { return 3; }

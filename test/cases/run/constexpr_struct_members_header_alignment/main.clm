@@ -1,0 +1,72 @@
+// The calls in the types of members read the structs that they need: packed and
+// aligned members, and arrays of them, in structs that are declared below.
+module v = #include "v.h";
+module stdio = #include "<stdio.h>";
+
+int[g(nullptr)] first = {};
+
+type S = struct {
+    char c;
+    v::packed_outer o;
+    v::desc_t d;
+    v::packed_uint[3] ns;
+    v::desc_t[h()] ds;
+    T t;
+    int[g(nullptr)] rest;
+};
+
+type T = struct { char c; v::wide w; v::packed_desc[2] ps; int[h()] n; };
+
+constexpr int h() { return 2; }
+
+constexpr int g(T*? t) {
+    T mine = { 'c', 3, { { 1, 2, 3 }, { 4, 5, 6 } }, { 7, 8 } };
+    T* at = t == nullptr ? &mine : t;
+    v::wide* w = &at.w;
+    v::packed_desc[] ps = at.ps[..];
+    v::packed_desc* p = &ps[1];
+    v::packed_uint* len = &p.len;
+    v::packed_desc* q = ps.ptr;
+    return *w + (int)*len + (int)q[1].flags + at.n[1] - 20; // 3 + 5 + 6 + 8 - 20
+}
+
+constexpr int whole(S*? s) {
+    if (s == nullptr) {
+        return 1;
+    }
+    v::desc_t* d = &s.ds[1];
+    v::packed_desc* inner = &s.o.d;
+    v::packed_uint* n = &s.ns[2];
+    v::wide* w = &s.t.w;
+    return (int)(d.len + inner.len + *n) + *w;
+}
+
+S s = {
+    'a',
+    { 'b', { 1, 2, 3 } },
+    { 4, 5, 6 },
+    { 7, 8, 9 },
+    { { 1, 2, 3 }, { 4, 50, 6 } },
+    { 'c', 3, { { 1, 2, 3 }, { 4, 5, 6 } }, { 7, 8 } },
+    {}
+};
+int[whole(nullptr)] one = {};
+
+int main() {
+    stdio::printf(
+        c"%zu %zu %zu %d %d\n",
+        first[..].len,
+        s.rest[..].len,
+        one[..].len,
+        whole(&s),
+        g(&s.t)
+    );
+    stdio::printf(
+        c"%d %d %d %d\n",
+        v::is(&s.d, 16),
+        v::is(&s.ds[1], 16),
+        v::is(&s.t.w, 16),
+        v::is(&s, 16)
+    );
+    return 0;
+}

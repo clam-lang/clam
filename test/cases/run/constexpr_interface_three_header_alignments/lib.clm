@@ -1,0 +1,29 @@
+type Key = v::desc_t;
+type Small = v::packed_uint;
+type Count = v::wide;
+
+type Mine = struct { char c; Small s; Key k; char d; Count n; int[5] cells; };
+
+type Cells = struct { Mine mine; int[own()] cells; };
+
+constexpr int own() {
+    Mine m = { 'm', 5, { 1, 2, 3 }, 'd', 4, { 0, 0, 0, 0, 0 } };
+    Box box = { 'b', &m.k, &m.s, &m.n, {} };
+    Count other = 9;
+    Count* n = pick(&box, &other, true);
+    Small s = 3;
+    Small* at = small_of(&box, &s);
+    return *n + (int)*at + two(&m.k, &m.s) - 5; // 4 + 3 + 3 - 5
+}
+
+Mine mine = { 'm', 5, { 1, 2, 3 }, 'd', 4, {} };
+
+Cells cells = { { 'm', 5, { 1, 2, 3 }, 'd', 4, {} }, {} };
+
+Key* first() { return &mine.k; }
+
+Small* small() { return &mine.s; }
+
+Count* count() { return &mine.n; }
+
+int total() { return own() * 100 + (int)cells.cells[..].len; }

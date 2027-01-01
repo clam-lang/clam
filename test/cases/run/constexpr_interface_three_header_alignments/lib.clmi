@@ -1,0 +1,40 @@
+module v = #include "v.h";
+
+type Key;
+type Small;
+type Count;
+
+type Box = struct {
+    char c;
+    Key*? key;
+    Small*? small;
+    Count*? count;
+    int[two(nullptr, nullptr)] n;
+};
+
+constexpr int two(Key*? key, Small*? small) {
+    Key*?[2] both = { key, key };
+    Small*? copy = small;
+    Key*?* at = &both[1];
+    return *at == nullptr && copy == nullptr ? 2 : 3;
+}
+
+constexpr Count* pick(Box* box, Count* otherwise, bool boxed) {
+    Count*[2] all = { otherwise, otherwise };
+    Count*[] some = all[..];
+    if (boxed && box.count != nullptr) {
+        some[1] = box.count!;
+    }
+    return some[1];
+}
+
+constexpr Small* small_of(Box* box, Small* otherwise) {
+    box.small = otherwise;
+    void* raw = box.small!;
+    return (Small*)raw;
+}
+
+Key* first();
+Small* small();
+Count* count();
+int total();

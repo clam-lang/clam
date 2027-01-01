@@ -1,0 +1,96 @@
+// Calls in types over applications of a functor to an aligned key and to a packed
+// one, over an application to structs of other applications, and with a cast
+// between two applications to one argument.
+module lib = #include "lib";
+module v = #include "v.h";
+module stdio = #include "<stdio.h>";
+
+module fits {
+    type Key = lib::Fits;
+}
+
+module packed {
+    type Key = v::packed_desc;
+}
+
+module pair(first : lib::Any, second : lib::Any) {
+    type Both = struct { char c; first::Key a; second::Key b; };
+}
+
+module a = lib::held(fits);
+module b = lib::held(fits);
+module p = lib::held(packed);
+module both = pair(fits, packed);
+module of_both {
+    type Key = both::Both;
+}
+
+module of_box {
+    type Key = a::Box;
+}
+
+module inner = pair(of_both, of_box);
+
+type All = struct {
+    char c;
+    a::Box box;
+    p::Box small;
+    both::Both both;
+    int[of_boxes(nullptr)] n;
+    int[nested()] m;
+};
+
+constexpr unsigned int len(b::Box* box) { return box.keys[1].len; }
+
+constexpr int of_boxes(p::Box*? none) {
+    a::Box box = {
+        'a',
+        { 1, 2, 3 },
+        { { 4, 5, 6 }, { 7, 8, 9 } },
+        { 1, 2, 3 }
+    };
+    p::Box small = {
+        'p',
+        { 1, 2, 3 },
+        { { 4, 5, 6 }, { 7, 8, 9 } },
+        { 1, 2, 3 }
+    };
+    unsigned int(a::Box*)* f = len;
+    void* raw = &box;
+    b::Box* again = (b::Box*)raw;
+    v::desc_t* key = &again.keys[1];
+    v::packed_desc* packed = &small.keys[1];
+    v::packed_uint* flags = &packed.flags;
+    both::Both pair = { 'c', *key, *packed };
+    bool same = again == &box && none == nullptr;
+    return same ? (int)(f(again) + key.addr + *flags + pair.b.len) - 28 : 0; // 8 + 7 + 9 + 8 - 28
+}
+
+constexpr int nested() {
+    inner::Both all = {
+        'i',
+        { 'c', { 1, 2, 3 }, { 4, 5, 6 } },
+        { 'a', { 1, 2, 3 }, { { 4, 5, 6 }, { 7, 8, 9 } }, {} }
+    };
+    both::Both* in = &all.a;
+    v::packed_desc* b = &in.b;
+    a::Box* box = &all.b;
+    return (int)(b.len + box.keys[0].len) - 5;
+}
+
+int main() {
+    All all = {};
+    inner::Both in = {};
+    stdio::printf(
+        c"%zu %zu %d %d %d %d %d %d\n",
+        all.n[..].len,
+        all.m[..].len,
+        of_boxes(nullptr),
+        nested(),
+        v::is(&all.box.key, 16),
+        v::is(&all.box.keys[1], 16),
+        v::is(&all.both.a, 16),
+        v::is(&in.b.keys[1], 16) + v::is(&in.a.a, 16)
+    );
+    return 0;
+}
