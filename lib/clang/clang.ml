@@ -416,11 +416,19 @@ let signature ty =
 
 type function_attribute = Never_returns | Called_differently
 
-(* How many times [word] is in [text]. *)
+(* Whether a parameter starts at [position], as the attribute in
+   `void (int, __attribute__((noescape)) int * )`. *)
+let starts_parameter text position =
+  let before = String.sub text 0 position in
+  String.ends_with ~suffix:"(" before || String.ends_with ~suffix:", " before
+
+(* How many times [word] is in [text], but for the attribute of a parameter, which
+   is not in the type of the parameter. *)
 let occurrences word text =
   let rec count from found =
     match String.find ~from word text with
-    | Some at -> count (at + 1) (found + 1)
+    | Some at ->
+        count (at + 1) (if starts_parameter text at then found else found + 1)
     | None -> found
   in
   count 0 0
