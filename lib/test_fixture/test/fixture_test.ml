@@ -138,6 +138,43 @@ module shape = #include "shape";
     module shape = #include "shape";
     |}]
 
+let%expect_test "a column is a character, and not a byte" =
+  show
+    {|/* é𝑥 */ int sum(int a);
+//           ^^^ sum decl
+//                   ^ a
+|};
+  [%expect
+    {|
+    main.clm, open: "/* \195\169\240\157\145\165 */ int sum(int a);\n"
+    main.clm 17..20 "sum": sum decl
+    main.clm 25..26 "a": a
+    --
+    /* é𝑥 */ int sum(int a);
+    //           ^^^ sum decl
+    //                   ^ a
+    |}]
+
+let%expect_test "a symbolic link, which has no text" =
+  show
+    {|//- /link -> /real
+//- /real/shape.clmi closed
+int one();
+//- /link/main.clm
+module shape = #include "shape";
+|};
+  [%expect
+    {|
+    real/shape.clmi, closed: "int one();\n"
+    link/main.clm, open: "module shape = #include \"shape\";\n"
+    --
+    //- /link -> /real
+    //- /real/shape.clmi closed
+    int one();
+    //- /link/main.clm
+    module shape = #include "shape";
+    |}]
+
 let%expect_test "a comment that is no mark stays in the text" =
   show {|int x; // ^ not a mark
 //  ^ x
@@ -169,11 +206,15 @@ int x;
 |};
   fails {|//- /a.clm opened
 |};
+  fails {|//- /link -> /real
+int x;
+|};
   [%expect
     {|
     main.clm: a mark `x` with no line above it
     main.clm: the mark `x` goes past the end of its line
-    a.clm: `opened` is not `saved` or `closed`
+    a.clm: `opened` is not `saved`, `closed` or `-> /TARGET`
+    link: a link with lines after it
     |}]
 
 let%expect_test "the files on disk, in a directory" =
@@ -185,6 +226,7 @@ int a;
 int b;
 //- /closed.h closed
 int c;
+//- /linked -> /lib
 |}
   in
   Fs.with_temporary_directory ~prefix:"fixture" (fun directory ->
@@ -195,10 +237,11 @@ int c;
           Format.printf "%s: %s@." name
             (if Fs.exists path then String.escaped (Fs.read path)
              else "not on disk"))
-        [ "open.clm"; "lib/saved.clm"; "closed.h" ]);
+        [ "open.clm"; "lib/saved.clm"; "closed.h"; "linked/saved.clm" ]);
   [%expect
     {|
     open.clm: not on disk
     lib/saved.clm: int b;\n
     closed.h: int c;\n
+    linked/saved.clm: int b;\n
     |}]
