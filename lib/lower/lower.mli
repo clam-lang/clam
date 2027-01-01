@@ -114,24 +114,25 @@ type alone = {
 
 val function_alone :
   symbols:Symbol.Supply.t ->
-  interface:Interface.t ->
+  value:(Symbol.t -> Interface.value option) ->
   structs:Ty.structs ->
   file:Path.t ->
   lines:Source.Lines.t ->
   Typed.fn ->
   alone
-(** [function_alone ~symbols ~interface ~structs ~file ~lines fn] is the
-    function [fn] in Core, before the rest of its module is checked. `Check`
-    asks for it to run a `constexpr` function where a constant is needed:
+(** [function_alone ~symbols ~value ~structs ~file ~lines fn] is the function
+    [fn] in Core, before the rest of its module is checked. `Check` asks for it
+    to run a `constexpr` function where a constant is needed:
 
     {v
     constexpr int twice(int n) { return n * 2; }
     int four = twice(2);      twice is checked, lowered alone and run here
     v}
 
-    [structs] has the struct, union and enum union of every type in [fn], and
-    [lines] are those of the text of [file]. The other arguments are as for
-    {!run}. A function makes no variable of its module, as a slice literal in it
-    has a local array, so the result has none.
+    [value] gives the declaration of each function, variable and constant that
+    the module sees. [structs] has the struct, union and enum union of every
+    type in [fn], and [lines] are those of the text of [file]. The other
+    arguments are as for {!run}. A function makes no variable of its module, as
+    a slice literal in it has a local array, so the result has none.
 
     [fn] must have no errors: this raises on [Typed.Invalid]. *)

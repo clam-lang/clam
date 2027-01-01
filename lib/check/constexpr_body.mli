@@ -32,9 +32,9 @@ type body = Complete | Has_reported_part
 
 type t = { errors : Source.Diagnostic.t list; body : body }
 
-val check : Interface.value Symbol.Map.t -> Typed.fn -> t
-(** [check values fn] is what is wrong with the body of [fn], a `constexpr`
-    function, where [values] are the declarations of the names outside of
+val check : value:(Symbol.t -> Interface.value option) -> Typed.fn -> t
+(** [check ~value fn] is what is wrong with the body of [fn], a `constexpr`
+    function, where [value] gives the declaration of a name outside of
     functions, and whether the body has a part that was reported. A deferred
     statement, which is in the body once for each way out of its block, is
     reported once. *)

@@ -60,8 +60,9 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
   let symbols = Front_end.symbols typed in
   let alone (f : Typed.fn) =
     let { Lower.fn; bodies = adts; declared_const } =
-      Lower.function_alone ~symbols ~interface ~structs:typed.structs ~file
-        ~lines f
+      Lower.function_alone ~symbols
+        ~value:(Interface.declarations interface).value ~structs:typed.structs
+        ~file ~lines f
     in
     (f.symbol, { fn; adts; declared_const })
   in

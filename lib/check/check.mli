@@ -37,14 +37,15 @@
 
     {1 The parts}
 
-    - {!Statement} goes through the body of a function, and {!Expression} finds
-      the types.
+    - {!Function} checks one function, {!Statement} goes through its body, and
+      {!Expression} finds the types.
     - {!Flow} knows what holds at the point that they have reached, and
       {!Deferred} is a `defer` that waits for the end of its block.
     - {!Cases} reads the labels of a `switch`.
     - {!Constant} evaluates, and {!Failures} finds the checks that always fail.
-      {!Evaluated} converts what a `constexpr` function takes and gives, which
-      [Core_eval] runs, and {!Constexpr_body} checks what its body does.
+      {!Constexpr_functions} runs the calls in a constant, {!Evaluated} converts
+      what a `constexpr` function takes and gives, and {!Constexpr_body} checks
+      what its body does.
     - {!Literal} and {!Text} read numbers and strings.
     - {!State} is what they share, and {!Errors} has all the messages. *)
 
@@ -89,7 +90,7 @@ val eval_const : Target.t -> Interface.eval_const
     floating type, `bool` and `nullptr_t` is reported as not implemented. *)
 
 (** Whether a call of a `constexpr` function runs where a constant is needed. *)
-type calls =
+type calls = Constexpr_functions.calls =
   | Run of { steps : int; depth : int; file : Path.t; text : string }
       (** with at most [steps] steps for each constant, and at most [depth]
           calls nested in it. [file] is the `.clm` of the module and [text] its

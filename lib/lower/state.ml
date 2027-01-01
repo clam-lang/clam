@@ -5,7 +5,7 @@ open Lower_type
 type values = Interface.value Symbols.t
 
 type shared = {
-  values : values;
+  value : Symbol.t -> Interface.value option;
   structs : Ty.structs;
   file : Path.t;
   lines : Source.Lines.t;
@@ -20,10 +20,10 @@ type shared = {
 
 type t = { shared : shared; supply : Build.supply }
 
-let create ~symbols ~(interface : Interface.t) ~structs ~file ~lines =
+let create ~symbols ~value ~structs ~file ~lines =
   {
     symbols;
-    values = interface.values;
+    value;
     structs;
     file;
     lines;
@@ -86,7 +86,7 @@ let global_of symbol (value : Interface.value) : Core.global =
       | Constant _ -> failwith "a constant has no symbol")
 
 let use_global { shared; _ } symbol =
-  match Symbols.find_opt symbol shared.values with
+  match shared.value symbol with
   | None -> failwith "a symbol with no declaration"
   | Some value ->
       shared.used <- Symbols.add symbol value shared.used;

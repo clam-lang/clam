@@ -12,6 +12,15 @@ let in_constant = Value.in_constant
 let enumerator_being_read = Value.enumerator_being_read
 let real_value { realized; _ } = Real_values.create realized |> Real_values.real
 
+let declarations ({ values; types; _ } as t) =
+  let aligned_typedefs = Aligned_typedefs.among types in
+  {
+    value = (fun symbol -> Symbol.Map.find_opt symbol values);
+    type_ = (fun symbol -> Symbol.Map.find_opt symbol types);
+    real_value = real_value t;
+    aligned_typedef = Aligned_typedefs.find aligned_typedefs;
+  }
+
 let no_names : names =
   {
     type_of = Symbol.Map.empty;

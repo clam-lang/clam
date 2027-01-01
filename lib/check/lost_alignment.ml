@@ -27,7 +27,7 @@ let bytes st (slot : Ty.slot) =
 
 (* A value that is read from an array converts to a slice of its elements, which
    have the alignment of [found]. *)
-let between st ~expected ~(found : Ty.slot) =
+let between (st : State.t) ~expected ~(found : Ty.slot) =
   let of_found =
     match found.ty with
     | Array { element; _ } ->
@@ -53,7 +53,7 @@ let between st ~expected ~(found : Ty.slot) =
           {
             asked = bytes st into;
             promised = bytes st from;
-            typedef = State.aligned_typedef st into;
+            typedef = st.declarations.aligned_typedef into;
           }
       else None
   | _, _ -> None

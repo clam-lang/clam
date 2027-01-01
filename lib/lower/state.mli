@@ -14,14 +14,14 @@ type t = {
 
 val create :
   symbols:Symbol.Supply.t ->
-  interface:Interface.t ->
+  value:(Symbol.t -> Interface.value option) ->
   structs:Ty.structs ->
   file:Path.t ->
   lines:Source.Lines.t ->
   shared
-(** [create ~symbols ~interface ~structs ~file ~lines] is for a module, or for
-    the body of a functor in it, before anything of it is lowered. [interface]
-    has the declarations that it sees, and [structs] every struct, union and
+(** [create ~symbols ~value ~structs ~file ~lines] is for a module, or for the
+    body of a functor in it, before anything of it is lowered. [value] gives the
+    declaration of each name that it sees, and [structs] every struct, union and
     enum union that its types name. [file] is the `.clm` of the module and
     [lines] those of its text. [symbols] gives new symbols of the module, for
     the arrays that {!new_array} makes. *)
