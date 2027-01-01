@@ -331,9 +331,12 @@ let module_step workspace search module_ =
     ~made_from:(fun instances -> Instances.module_made_from instances module_)
 
 (* The last step towards the code of [module_] that has a place. The code of
-   `one` above, its body, has none, so the definition of `one` is its name. *)
+   `one` above, its body, has none, so the definition of `one` is its name.
+   Another name for a module, as `inner` of `module inner = t;`, is followed
+   from the module that it names, so that it is defined where `t` is. *)
 let rec of_module goal workspace ({ analysis; followed; _ } as search) ~name
     module_ =
+  let module_ = Modules.aliased module_ in
   let here () = of_module_here goal workspace analysis ~name module_ in
   match (goal, Modules.instance_id module_) with
   | Declaration, _ | Definition, None -> here ()

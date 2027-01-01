@@ -271,6 +271,34 @@ type Number = same::Key;
 |};
   [%expect {| |}]
 
+let%expect_test "another name for a module that the interface declares" =
+  (* `inner` is `t` by another name, and `t` is defined by `one.clm`, so each
+     name of `t` has the moniker of that file *)
+  check_occurrences
+    {|//- /one.clm
+type T = int;
+| // def:t
+//   ^ T def
+//- /lib.clmi
+module type Shape { type T; }
+//          ^^^^^ Shape def
+//                       ^ Shape::T def
+module t : Shape;
+//     ^ t decl
+//         ^^^^^ Shape
+module type Holds { module inner = t; }
+//          ^^^^^ Holds def
+//                         ^^^^^ t
+//                                 ^ t
+//- /lib.clm
+module one = #include "one";
+//     ^^^ t
+module t = one;
+//     ^ t
+//         ^^^ t
+|};
+  [%expect {| |}]
+
 let%expect_test "two folders with a file of one name have two monikers" =
   check_occurrences ~folders:[ "a"; "b" ]
     {|//- /a/x.clm saved
