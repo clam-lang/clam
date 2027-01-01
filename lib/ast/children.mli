@@ -30,7 +30,8 @@
     there is nothing, and gives [None].
 
     Counting is right where the parser puts an `ErrorTree` for a part that is
-    missing, as for the sides of `a + b`. That is what [nth_expr] is for.
+    missing, as for the sides of `a + b`. That is what [first_expr] and the two
+    after it are for.
 
     The functions that take a [_ node] look at its children and not further
     down. *)
@@ -123,9 +124,18 @@ val attributes : _ node -> attr_spec list
 (** [attributes n] is the attributes directly in [n], as the `[[a]]` of `[[a]]
     int x;`. *)
 
-val nth_expr : int -> _ node -> expr option
-(** [nth_expr i n] is the expression at [i], from 0, among those directly in
-    [n]. An `ErrorTree` counts as one, so in `c ? : 2` the `2` is still at 2. *)
+val first_expr : _ node -> expr option
+(** [first_expr n] is the first of the expressions directly in [n]. An
+    `ErrorTree` counts as one. *)
+
+val second_expr : _ node -> expr option
+(** [second_expr n] is the second of the expressions directly in [n]. An
+    `ErrorTree` counts as one, so in `c ? : 2` it is the `ErrorTree` of the
+    missing expression. *)
+
+val third_expr : _ node -> expr option
+(** [third_expr n] is the third of the expressions directly in [n]. An
+    `ErrorTree` counts as one, so in `c ? : 2` it is still the `2`. *)
 
 val type_args : _ node -> type_arg list
 (** [type_args n] is the types, and the `auto`s, directly in [n], which is the

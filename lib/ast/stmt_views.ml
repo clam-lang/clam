@@ -31,7 +31,7 @@ let assign_op : Token.kind list -> assign_op option = function
   | _ -> None
 
 module Assign_stmt = struct
-  let target = nth_expr 0
+  let target = first_expr
 
   (* The tokens directly in the node are the operator and the `;`. *)
   let op n =
@@ -40,7 +40,7 @@ module Assign_stmt = struct
     |> List.filter (fun k -> k <> Token.Semi)
     |> assign_op
 
-  let value = nth_expr 1
+  let value = second_expr
 end
 
 module Cond_header = struct
