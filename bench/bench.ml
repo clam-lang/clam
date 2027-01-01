@@ -5,7 +5,7 @@
      dune exec --root . bench/bench.exe -- --only stages  measures one group
      dune exec --root . bench/bench.exe -- --check        measures nothing
 
-   There are two groups. `stages` takes one program with something of
+   There are three groups. `stages` takes one program with something of
    everything through more and more of the compiler. Each stage does the work of
    those before it too, so the first that got slower is the one to look at:
 
@@ -21,6 +21,11 @@
    cost that grows faster than the program:
 
      scaling/functions/250  scaling/functions/500  scaling/functions/1000
+
+   `recheck` checks `main.clm` again after a small edit to it, as the language
+   server does after each change, and measures only that check:
+
+     recheck/interfaces/100  recheck/interfaces/200  recheck/interfaces/400
 
    A run is what `clamc` does for a file, with the text of each diagnostic. It
    leaves out the start of the process and `cc -E -v`, which is asked only once
@@ -138,11 +143,48 @@ let scaling directory ({ name; sizes; program } : Programs.construct) =
        run = compile;
      }
 
+(* Each run checks [main.clm] as the language server does, with the text that the
+   editor has, and the other of the two texts each time. So every run is the
+   check after an edit, and the first check, before the edit, is the one that
+   [check] makes. The C headers that were read stay in the cache between runs,
+   as in the server. *)
+let recheck directory ({ name; sizes; program; edited_main } : Programs.edited)
+    =
+  sizes
+  |> List.map @@ fun size ->
+     let program = program size in
+     let directory =
+       write_program directory
+         (Format.asprintf "recheck-%s-%d" name size)
+         program
+     in
+     let texts =
+       [| Fs.read Path.(directory / "main.clm"); edited_main size |]
+     in
+     let header_cache = C_headers.Cache.create () in
+     let runs = ref 0 in
+     let run () =
+       let text = texts.(!runs mod 2) in
+       incr runs;
+       Semantic.Workspace.check ~header_cache
+         ~open_files:[ { path = main; text } ]
+         main
+       |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->
+           { diagnostics; has_output = true })
+     in
+     {
+       name = Format.asprintf "recheck/%s/%d" name size;
+       directory;
+       expected = program.expected;
+       run;
+     }
+
 let mixed_size = 100
 
 let benchmarks directory =
   stages directory mixed_size
   @ List.concat_map (scaling directory) Programs.constructs
+  @ List.concat_map (recheck directory) Programs.edited
 
 (* A benchmark of a program that no longer compiles measures something else
    than it says. *)

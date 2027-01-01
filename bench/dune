@@ -5,7 +5,18 @@
  (names bench compare)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source report core_text driver bechamel cmdliner yojson))
+ (libraries
+  stdx
+  fs
+  source
+  report
+  core_text
+  driver
+  c_headers
+  semantic
+  bechamel
+  cmdliner
+  yojson))
 
 (rule
  (alias runtest)

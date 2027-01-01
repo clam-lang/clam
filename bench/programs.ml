@@ -2,6 +2,13 @@ type expected = Compiles | Errors of int
 type t = { files : (string * string) list; expected : expected }
 type construct = { name : string; sizes : int list; program : int -> t }
 
+type edited = {
+  name : string;
+  sizes : int list;
+  program : int -> t;
+  edited_main : int -> string;
+}
+
 let repeat n f = String.concat "\n" (List.init n f)
 let main ?(others = []) text = ("main.clm", text ^ "\n") :: others
 let compiles files = { files; expected = Compiles }
@@ -395,6 +402,46 @@ let constructs =
       name = "errors";
       sizes = [ 250; 500; 1000 ];
       program = (fun n -> { files = main (errors n); expected = Errors n });
+    };
+  ]
+
+(* An interface of 50 structs and 50 functions that take them. *)
+let interface_file i =
+  let declarations j =
+    Format.asprintf {|type T%d = struct { int x; int y; };
+int f%d(T%d* p);|} j
+      j j
+  in
+  (Format.asprintf "m%d.clmi" i, repeat 50 declarations ^ "\n")
+
+let interface_files n = List.init n interface_file
+
+(* The edit between two checks changes what [answer] returns. *)
+let with_answer value text =
+  Format.asprintf {|%s
+
+int answer() {
+    return %d;
+}|} text value
+
+let before_edit ?others text = main ?others (with_answer 1 text)
+let after_edit text = with_answer 2 text ^ "\n"
+
+let edited =
+  [
+    {
+      name = "interfaces";
+      sizes = [ 100; 200; 400 ];
+      program =
+        (fun n ->
+          compiles (before_edit ~others:(interface_files n) (includes n)));
+      edited_main = (fun n -> after_edit (includes n));
+    };
+    {
+      name = "functions";
+      sizes = [ 2000; 4000; 8000 ];
+      program = (fun n -> compiles (before_edit (functions n)));
+      edited_main = (fun n -> after_edit (functions n));
     };
   ]
 
