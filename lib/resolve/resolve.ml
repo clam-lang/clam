@@ -323,9 +323,11 @@ let local_specifier st (token : Token.t) =
 (* Those that cannot be together are one mistake, so nothing more is said about
    each of them. *)
 let local_specifiers st decl =
-  match Modules.wrong_variable_specifier decl with
-  | Some error -> report st error
-  | None -> List.iter (local_specifier st) (Var_decl.storage_specifiers decl)
+  match Modules.Storage_classes.of_variables decl with
+  | Wrong error -> report st error
+  | Syntax_error -> ()
+  | Fit_together ->
+      List.iter (local_specifier st) (Var_decl.storage_specifiers decl)
 
 (* As in C23, a variable is in scope in its own initializer, unless its type is
    inferred from it. *)

@@ -1244,14 +1244,14 @@ int[deep(600)] a = {};
 constexpr int D = deep(30);
 type E = enum { A = deep(3), B = late(1) };
 constexpr int late(int n) { return 10 / n; }
-constexpr int loop(int n) {
+constexpr int count_up(int n) {
     int total = 0;
     for (int i = 0; i < n; i++) {
         total += 1;
     }
     return total;
 }
-int[loop(100000)] big = {};
+int[count_up(100000)] big = {};
 |}
     )
   in
@@ -1269,14 +1269,17 @@ int[lib::D] numbers = { 1 };
   check checks [ lib; main ];
   [%expect
     {|
+    error 51..56: missing elements in initializer of `int[31]`
     lib.clm parsed
     main.clm parsed
     lib.clm parsed
     main.clm parsed
     lib.clm parsed
     main.clm parsed
+    error 51..56: missing elements in initializer of `int[31]`
     lib.clm parsed
     main.clm parsed
+    error 51..56: missing elements in initializer of `int[31]`
     lib.clm kept
     main.clm parsed
     |}]

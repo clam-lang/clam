@@ -91,6 +91,7 @@
 module type S = sig
   module Applied_in_own_body = Applied_in_own_body
   module Functor_steps = Functor_steps
+  module Storage_classes = Storage_classes
 
   include module type of struct
     include Module_contents_intf.Types
@@ -100,12 +101,6 @@ module type S = sig
   include Path_lookup_intf.Public with type t := t and type module_ := module_
 
   (** {1 For the phases that come next} *)
-
-  val wrong_variable_specifier : Ast.var_decl -> Source.Diagnostic.t option
-  (** [wrong_variable_specifier decl] is the error for the first storage class
-      specifier of [decl] that C23 does not allow with one before it, as in
-      `static extern int n;`. [Modules] reports it for a declaration outside of
-      functions. *)
 
   val constant_without_value : Source.Span.t -> Source.Diagnostic.t
   (** [constant_without_value span] is the error for the `constexpr int N;` at
