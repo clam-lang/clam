@@ -1026,7 +1026,7 @@ A statement has as its span the innermost expression or statement of the program
 
 ## A function can be lowered alone
 
-`Check` runs a `constexpr` function where a constant is needed, before the rest of the module is checked, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function, and gives it with the structs that it names, and those that these have in them. It needs only the interface, as `Lower.run` does for each function:
+`Check` runs a `constexpr` function where a constant is needed, before the rest of the module is checked, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function, and gives it with the members of the structs that it names, and of those that these have in them. It needs only the interface, as `Lower.run` does for each function:
 
 ```c
 type Point = struct { int x; int y; };
@@ -1045,7 +1045,9 @@ int width(Line line) {
 }
 ```
 
-`Unused` is left out. A function makes no variable of its module: the array of a slice literal in it is a local. So nothing else comes with it, except the list of its locals that the program declares `const` (`declared_const`). They are not `const` in Core, as they get their first value by an assignment, but the evaluator must stop at a write through a pointer to one (see [core_eval.md](core_eval.md)).
+`Unused` is left out. Only the members of `Point` and `Line` come with the function, and not their whole declarations: each has a number among the structs of its name in the module (see [Struct_numbers](../../lib/lower/struct_numbers.mli)), which needs every struct to be counted. To count them for each function would take as long as there are structs, for each one, and the evaluator does not need the numbers. The structs that a function names are converted one by one, as `Used_adts.bodies_in_core` reaches them, and `Unused` is not converted at all.
+
+A function makes no variable of its module: the array of a slice literal in it is a local. So nothing else comes with it, except the list of its locals that the program declares `const` (`declared_const`). They are not `const` in Core, as they get their first value by an assignment, but the evaluator must stop at a write through a pointer to one (see [core_eval.md](core_eval.md)).
 
 ## Where to look
 

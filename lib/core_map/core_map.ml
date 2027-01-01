@@ -166,15 +166,14 @@ let member_decl mapper = function
   | Bits { slot = held; width } -> Bits { slot = slot mapper held; width }
   | Padding { ty = held; width } -> Padding { ty = ty mapper held; width }
 
-let adt mapper { id; number; body; packing } =
-  let body =
-    match body with
-    | Struct members -> Struct (List.map (member_decl mapper) members)
-    | Union members -> Union (List.map (member_decl mapper) members)
-    | Enum_union { tag; payloads } ->
-        Enum_union { tag; payloads = List.map (slot mapper) payloads }
-  in
-  { id; number; body; packing }
+let body mapper = function
+  | Struct members -> Struct (List.map (member_decl mapper) members)
+  | Union members -> Union (List.map (member_decl mapper) members)
+  | Enum_union { tag; payloads } ->
+      Enum_union { tag; payloads = List.map (slot mapper) payloads }
+
+let adt mapper { id; number; body = held; packing } =
+  { id; number; body = body mapper held; packing }
 
 let import mapper = function
   | Import_function (g, its) ->

@@ -424,7 +424,7 @@ let check_constexpr ctx (st : State.t) symbol { names; owner; decl } =
       fn
 
 let lowered ctx (st : State.t) ~file fn : Core_eval.function_ =
-  let { Lower.fn; adts; declared_const } =
+  let { Lower.fn; bodies = adts; declared_const } =
     Lower.function_alone ~symbols:ctx.symbols ~interface:st.interface
       ~structs:(structs st) ~file ~lines:(Lazy.force ctx.lines) fn
   in

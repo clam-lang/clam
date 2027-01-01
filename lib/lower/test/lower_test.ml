@@ -759,9 +759,19 @@ let show_alone src name =
       (fun (f : Typed.fn) -> Symbol.name f.symbol = name)
       typed.functions
   in
-  let { Lower.fn; adts; declared_const = _ } =
+  let { Lower.fn; bodies; declared_const = _ } =
     Lower.function_alone ~symbols:(Front_end.symbols typed) ~interface
       ~structs:typed.structs ~file ~lines:(Source.Lines.of_text src) fn
+  in
+  (* The declarations of the structs whose bodies it has, from the module. *)
+  let { Core.adts; _ } =
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
+      typed
+  in
+  let adts =
+    Symbol.Body_id.Map.filter
+      (fun id _ -> Symbol.Body_id.Map.mem id bodies)
+      adts
   in
   Format.printf "%a" Core_text.pp
     {

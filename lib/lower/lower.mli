@@ -97,9 +97,10 @@ val functors :
 
 type alone = {
   fn : Core.fn;
-  adts : Core.adt Symbol.Body_id.Map.t;
-      (** the structs, unions and enum unions that [fn] names, and those that
-          these have in them *)
+  bodies : Core.body Symbol.Body_id.Map.t;
+      (** the members of the structs, unions and enum unions that [fn] names,
+          and of those that these have in them. Their whole declarations would
+          need every struct of the module, to number those of one name. *)
   declared_const : Core.local list;
       (** the variables of [fn] that the program declares `const`, which are not
           `const` in Core, as they get their first value by an assignment *)

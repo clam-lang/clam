@@ -25,6 +25,14 @@ val in_core :
     [find] gives the definition of one. It is [None] for a struct that a C
     header only declares, which is left out. *)
 
+val bodies_in_core :
+  find:(Symbol.Body_id.t -> Core.body option) ->
+  Core.t ->
+  Core.body Symbol.Body_id.Map.t
+(** [bodies_in_core ~find core] is as [in_core ~find core], for the members of
+    each struct and not its whole declaration, which needs every struct of the
+    module to be numbered. *)
+
 val in_types :
   find:(Symbol.Body_id.t -> Core.adt option) ->
   Core.ty list ->
