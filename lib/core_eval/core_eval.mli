@@ -155,7 +155,9 @@ type problem =
           as `*(int* )(&i) = 8` of a `const int i` *)
   | Not_constant
       (** what is known only when the program runs: an [Alignment] as a number,
-          or an order between pointers to different objects *)
+          an order between pointers to different objects, or any comparison of
+          a pointer into a string literal or of the address of an empty slice,
+          also `==` and `!=` *)
   | Compares_functions
       (** `f == g` or `f != g` of two pointers to functions, also to one
           function. Two names can be one function, as `viewed::get` is
