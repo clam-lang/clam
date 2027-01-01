@@ -1,0 +1,297 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+
+module m3 {
+    constexpr int sum0(m3::S0 s) {
+        int total = s.a + (s.k == m3::Y0 ? 2 : 1) + (int)s.w + s.u.whole;
+        for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+        return total % 1009;
+    }
+    type V0 = enum union { int one; m3::S0 all; void none; };
+    constexpr int f2(int a, int b) {
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 1, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((int)(short)(((((int)(unsigned char)(6 - -6) % 1009) | ((18 / (a % 7 + 8)) % 1009)) % 1009) * 77) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        v2 = (arr[((((40 < ((int)(((long)((21 | 6) % 1009) * 1000003L + (long)(((12 & 65535) >> (32 & 7)) % 1009)) % 997L) % 1009) ? 40 : ((int)(((long)((21 | 6) % 1009) * 1000003L + (long)(((12 & 65535) >> (32 & 7)) % 1009)) % 997L) % 1009)) % 1009)) % 5 + 5) % 5] + v2) % 1009;
+        v1 = 2;
+        p.a = (((((int)(((unsigned)(((-34 & 65535) >> (9 & 7)) % 1009) * 2654435761u) >> 22) % 1009) / (((int)((unsigned long)((int)(signed char)(37 * 3) % 1009) * 6364136223846793005uL >> 56) % 1009) % 7 + 8)) % 1009) + p.b[1]) % 1009;
+        p.b[((v0) % 3 + 3) % 3] = (int)k + p.a;
+        arr[(((((((((int)(((unsigned)-17 * 2654435761u) >> 22) % 1009) & 15) << (((-19 < 34 ? -19 : 34) % 1009) & 3)) % 1009) - (((((int)(unsigned char)(b - v1) % 1009) & 65535) >> (-8 & 7)) % 1009)) % 1009)) % 5 + 5) % 5] = v0;
+        m3::S0 q0 = m3::mk0(v0 % 50);
+        m3::bump0(&q0, v1 % 9);
+        m3::S0[2] two0 = { q0, m3::mk0(a % 9) };
+        m3::S0[] all0 = two0;
+        v1 = (v1 + m3::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + m3::pick0({ .all = q0 })) % 1009;
+        m1::m2::S1 q1 = m1::m2::mk1(v0 % 50);
+        m1::m2::bump1(&q1, v1 % 9);
+        m1::m2::S1[2] two1 = { q1, m1::m2::mk1(a % 9) };
+        m1::m2::S1[] all1 = two1;
+        v1 = (v1 + m1::m2::sum1(all1[(size_t)((a % 2 + 2) % 2)]) + m1::m2::pick1({ .all = q1 })) % 1009;
+        m1::m2::S1*? behind = nullptr;
+        v2 += behind == nullptr ? 1 : 2;
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    constexpr int C1007 = m1::sum2(m1::mk2(-6));
+    int[*] D4 = { [(f1(-17, -43)) * 0] = 1, 2 };
+    constexpr int pick0(m3::V0 v) {
+        switch (v) {
+            case .one(n): return n;
+            case .all(s): return m3::sum0(s);
+            case .none: return 7;
+        }
+    }
+    constexpr m3::S0 mk0(int a) {
+        m3::S0 s = {};
+        s.a = a % 1009;
+        s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+        s.k = a > 0 ? m3::Y0 : m3::X0;
+        s.w = 1u;
+        s.u.whole = a % 31;
+        return s;
+    }
+    int[((m3::f0(39, -14)) % 5 + 5) % 5 + 1] A2 = {};
+    constexpr int f0(int a, int b) {
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 5, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((((int)((unsigned long)((int)(((long)a * 1000003L + (long)-7) % 997L) % 1009) * 6364136223846793005uL >> 56) % 1009) + ((b - b) % 1009)) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        v1 = (arr[(((((-36 > 3 && ((((25 ^ v0) % 1009) - ((-14 | v2) % 1009)) % 1009) < 9) || -36 == ((((25 ^ v0) % 1009) - ((-14 | v2) % 1009)) % 1009) ? 1 : -2) % 1009)) % 5 + 5) % 5] + v1) % 1009;
+        for (int i0 = 0; i0 < 2; i0++) {
+            if (((int)(short)(-34 * 77) % 1009) > (((((int)(((unsigned)((v2 % (7 % 7 + 8)) % 1009) * 2654435761u) >> 22) % 1009) & 15) << (((int)(signed char)(((int)(unsigned char)(v1 - 35) % 1009) * 3) % 1009) & 3)) % 1009)) {
+                v2 = (v2 + 1) % 1009;
+                arr[((18) % 5 + 5) % 5] = ((((int)(((unsigned)((11 - 38) % 1009) * 2654435761u) >> 22) % 1009) + ((((v1 % (v2 % 7 + 8)) % 1009) & ((int)(short)(-4 * 77) % 1009)) % 1009)) % 1009);
+                v2 = (v2 + 1) % 1009;
+                v0 = ((int)(unsigned char)(((((i0 + 27) % 1009) / (((a / (a % 7 + 8)) % 1009) % 7 + 8)) % 1009) - (((v2 & 65535) >> ((((21 & 15) << (-19 & 3)) % 1009) & 7)) % 1009)) % 1009);
+            } else {
+                v2 = (v2 + 1) % 1009;
+                v0 = ((int)(short)(-37 * 77) % 1009);
+                arr[((((-24 * ((int)(unsigned char)(b - ((int)(unsigned char)(-30 - v1) % 1009)) % 1009)) % 1009)) % 5 + 5) % 5] = ((int)(unsigned char)(((((a | 28) % 1009) % (a % 7 + 8)) % 1009) - ((((b + v1) % 1009) + (((8 > 3 && v2 < 9) || 8 == v2 ? 1 : -2) % 1009)) % 1009)) % 1009);
+                v0 = (v0 + 1) % 1009;
+            }
+            v2 = (v2 + 1) % 1009;
+        }
+        v2 = (((((11 & 65535) >> (((a + -8) % 1009) & 7)) % 1009) & ((int)(unsigned char)(((7 < -6 ? 7 : -6) % 1009) - ((b & -26) % 1009)) % 1009)) % 1009);
+        m3::S0 q0 = m3::mk0(v0 % 50);
+        m3::bump0(&q0, v1 % 9);
+        m3::S0[2] two0 = { q0, m3::mk0(a % 9) };
+        m3::S0[] all0 = two0;
+        v1 = (v1 + m3::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + m3::pick0({ .all = q0 })) % 1009;
+        m3::S0 q1 = m3::mk0(v0 % 50);
+        m3::bump0(&q1, v1 % 9);
+        m3::S0[2] two1 = { q1, m3::mk0(a % 9) };
+        m3::S0[] all1 = two1;
+        v1 = (v1 + m3::sum0(all1[(size_t)((a % 2 + 2) % 2)]) + m3::pick0({ .all = q1 })) % 1009;
+        m1::m2::S1*? behind = nullptr;
+        v2 += behind == nullptr ? 1 : 2;
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    int G0 = m3::f0(47, 17);
+    int[((m3::f2(22, -43)) % 5 + 5) % 5 + 1] A8 = {};
+    type S0 = struct {
+        int a;
+        union { int whole; long wide; } u;
+        unsigned w : 2;
+        int[4] b;
+        m1::S3*? next;
+        enum { X0, Y0 = 4 } k;
+    };
+    constexpr void bump0(m3::S0* s, int by) {
+        s.a = (s.a + by) % 1009;
+        s.b[0] += (int)s.b[..].len;
+    }
+}
+
+type B5 = struct { unsigned w : ((f1(-39, 42)) % 5 + 5) % 5 + 1; int[((f1(-39, 42)) % 5 + 5) % 5 + 1] m; };
+
+ B5 b5 = {};
+
+constexpr int C1005 = m1::m2::pick1({ .all = m1::m2::mk1(-7) });
+
+module m1 {
+    int G1 = m3::f0(-39, -12);
+    constexpr void bump3(m1::S3* s, int by) {
+        s.a = (s.a + by) % 1009;
+        s.b[0] += (int)s.b[..].len;
+    }
+    constexpr int C6 = m3::f2(45, -13);
+    constexpr int sum2(m1::S2 s) {
+        int total = s.a + (s.k == m1::Y2 ? 2 : 1) + (int)s.w + s.u.whole + m1::m2::sum1(s.in);
+        for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+        return total % 1009;
+    }
+    type V3 = enum union { int one; m1::S3 all; void none; };
+    constexpr m1::S2 mk2(int a) {
+        m1::S2 s = {};
+        s.a = a % 1009;
+        s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+        s.in = m1::m2::mk1(a + 1);
+        s.k = a > 0 ? m1::Y2 : m1::X2;
+        s.w = 1u;
+        s.u.whole = a % 31;
+        return s;
+    }
+    constexpr int sum3(m1::S3 s) {
+        int total = s.a + (s.k == m1::Y3 ? 2 : 1) + (int)s.w + s.u.whole + m3::sum0(s.in);
+        for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+        return total % 1009;
+    }
+    constexpr m1::S3 mk3(int a) {
+        m1::S3 s = {};
+        s.a = a % 1009;
+        s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+        s.in = m3::mk0(a + 1);
+        s.k = a > 0 ? m1::Y3 : m1::X3;
+        s.w = 1u;
+        s.u.whole = a % 31;
+        return s;
+    }
+    constexpr int pick3(m1::V3 v) {
+        switch (v) {
+            case .one(n): return n;
+            case .all(s): return m1::sum3(s);
+            case .none: return 7;
+        }
+    }
+    type S2 = struct {
+        m1::S3*? next;
+        union { int whole; long wide; } u;
+        unsigned w : 4;
+        enum { X2, Y2 = 2 } k;
+        int a;
+        m1::m2::S1 in;
+        int[((m3::f0(7, 8)) % 5 + 5) % 5 + 1] b;
+    };
+    constexpr int pick2(m1::V2 v) {
+        switch (v) {
+            case .one(n): return n;
+            case .all(s): return m1::sum2(s);
+            case .none: return 7;
+        }
+    }
+    type V2 = enum union { int one; m1::S2 all; void none; };
+    constexpr void bump2(m1::S2* s, int by) {
+        s.a = (s.a + by) % 1009;
+        s.b[0] += (int)s.b[..].len;
+    }
+    int[((m3::sum0(m3::mk0(-5))) % 5 + 5) % 5 + 1] A1001 = {};
+    type S3 = struct {
+        int a;
+        enum { X3, Y3 = 1 } k;
+        unsigned w : 1;
+        m3::S0 in;
+        m1::S2*? next;
+        union { int whole; long wide; } u;
+        int[5] b;
+    };
+    constexpr int C1006 = m1::m2::pick1({ .all = m1::m2::mk1(7) });
+    module m2 {
+        int G7 = m3::f2(-30, 37);
+        constexpr void bump1(m1::m2::S1* s, int by) {
+            s.a = (s.a + by) % 1009;
+            s.b[0] += (int)s.b[..].len;
+        }
+        constexpr int C1014 = m1::pick3({ .all = m1::mk3(0) });
+        type V1 = enum union { int one; m1::m2::S1 all; void none; };
+        int[((m1::sum3(m1::mk3(-18))) % 5 + 5) % 5 + 1] A1013 = {};
+        type S1 = struct {
+            m1::S2*? next;
+            int a;
+            int[((m3::f0(-6, -9)) % 5 + 5) % 5 + 1] b;
+            union { int whole; long wide; } u;
+            unsigned w : ((m3::f0(7, 4)) % 5 + 5) % 5 + 1;
+            enum { X1, Y1 = 4 } k;
+        };
+        constexpr int pick1(m1::m2::V1 v) {
+            switch (v) {
+                case .one(n): return n;
+                case .all(s): return m1::m2::sum1(s);
+                case .none: return 7;
+            }
+        }
+        constexpr int C1008 = m1::pick2({ .all = m1::mk2(3) });
+        constexpr int sum1(m1::m2::S1 s) {
+            int total = s.a + (s.k == m1::m2::Y1 ? 2 : 1) + (int)s.w + s.u.whole;
+            for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+            return total % 1009;
+        }
+        constexpr m1::m2::S1 mk1(int a) {
+            m1::m2::S1 s = {};
+            s.a = a % 1009;
+            s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+            s.k = a > 0 ? m1::m2::Y1 : m1::m2::X1;
+            s.w = 1u;
+            s.u.whole = a % 31;
+            return s;
+        }
+    }
+}
+
+int main() {
+    c::printf(c"A1000 %d %d\n", (int)A1000[..].len, ((m3::pick0({ .all = m3::mk0(-8) })) % 5 + 5) % 5 + 1);
+    c::printf(c"A1001 %d %d\n", (int)m1::A1001[..].len, ((m3::sum0(m3::mk0(-5))) % 5 + 5) % 5 + 1);
+    c::printf(c"G0 %d %d\n", m3::G0, m3::f0(47, 17));
+    c::printf(c"G1 %d %d\n", m1::G1, m3::f0(-39, -12));
+    c::printf(c"A2 %d %d\n", (int)m3::A2[..].len, ((m3::f0(39, -14)) % 5 + 5) % 5 + 1);
+    c::printf(c"C1005 %d %d\n", C1005, m1::m2::pick1({ .all = m1::m2::mk1(-7) }));
+    c::printf(c"C1006 %d %d\n", m1::C1006, m1::m2::pick1({ .all = m1::m2::mk1(7) }));
+    c::printf(c"C1007 %d %d\n", m3::C1007, m1::sum2(m1::mk2(-6)));
+    c::printf(c"C1008 %d %d\n", m1::m2::C1008, m1::pick2({ .all = m1::mk2(3) }));
+    c::printf(c"A3 %d %d\n", (int)A3[..].len, ((f1(-43, -16)) % 5 + 5) % 5 + 1);
+    c::printf(c"D4 %d %d\n", (int)m3::D4[..].len, (f1(-17, -43)) * 0 + 2);
+    c::printf(c"Bm5 %d %d\n", (int)b5.m[..].len, ((f1(-39, 42)) % 5 + 5) % 5 + 1);
+    c::printf(c"Bw5 %d %d\n", width_of_b5(), ((f1(-39, 42)) % 5 + 5) % 5 + 1);
+    c::printf(c"A1013 %d %d\n", (int)m1::m2::A1013[..].len, ((m1::sum3(m1::mk3(-18))) % 5 + 5) % 5 + 1);
+    c::printf(c"C1014 %d %d\n", m1::m2::C1014, m1::pick3({ .all = m1::mk3(0) }));
+    c::printf(c"C6 %d %d\n", m1::C6, m3::f2(45, -13));
+    c::printf(c"G7 %d %d\n", m1::m2::G7, m3::f2(-30, 37));
+    c::printf(c"A8 %d %d\n", (int)m3::A8[..].len, ((m3::f2(22, -43)) % 5 + 5) % 5 + 1);
+    return 0;
+}
+
+int width_of_b5() {
+    B5 x = {};
+    int n = ((f1(-39, 42)) % 5 + 5) % 5 + 1;
+    x.w = (1u << (unsigned)n) - 1u;
+    return x.w == (1u << (unsigned)n) - 1u ? n : -1;
+}
+
+int[((f1(-43, -16)) % 5 + 5) % 5 + 1] A3 = {};
+
+int[((m3::pick0({ .all = m3::mk0(-8) })) % 5 + 5) % 5 + 1] A1000 = {};
+
+constexpr int f1(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 1, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = ((((((21 / (b % 7 + 8)) % 1009) + ((int)(((long)11 * 1000003L + (long)14) % 997L) % 1009)) % 1009) % (a % 7 + 8)) % 1009);
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    v2 = ((int)((unsigned long)-40 * 6364136223846793005uL >> 56) % 1009);
+    v2 = ((((((int)(signed char)(v1 * 3) % 1009) - ((int)(unsigned char)(v2 - v0) % 1009)) % 1009) % (((((((-17 & 15) << (v1 & 3)) % 1009) > 3 && v1 < 9) || (((-17 & 15) << (v1 & 3)) % 1009) == v1 ? 1 : -2) % 1009) % 7 + 8)) % 1009);
+    p.a = (v0 + p.b[1]) % 1009;
+    p.b[((v0) % 3 + 3) % 3] = (int)k + p.a;
+    m3::S0 q0 = m3::mk0(v0 % 50);
+    m3::bump0(&q0, v1 % 9);
+    m3::S0[2] two0 = { q0, m3::mk0(a % 9) };
+    m3::S0[] all0 = two0;
+    v1 = (v1 + m3::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + m3::pick0({ .all = q0 })) % 1009;
+    m3::S0 q1 = m3::mk0(v0 % 50);
+    m3::bump0(&q1, v1 % 9);
+    m3::S0[2] two1 = { q1, m3::mk0(a % 9) };
+    m3::S0[] all1 = two1;
+    v1 = (v1 + m3::sum0(all1[(size_t)((a % 2 + 2) % 2)]) + m3::pick0({ .all = q1 })) % 1009;
+    m1::S3*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
