@@ -1,0 +1,32 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+module p0 = #include "p0";
+module p1 = #include "p1";
+module p2 = #include "p2";
+module p3 = #include "p3";
+
+constexpr int C1000 = p0::sum0(p0::mk0(-4));
+
+int[((p2::pick3({ .all = p2::mk3(-14) })) % 5 + 5) % 5 + 1] A1011 = {};
+
+constexpr int C5 = p2::f2(10, -29);
+
+int[((p0::f0(-38, -8)) % 5 + 5) % 5 + 1] A0 = {};
+
+int main() {
+    c::printf(c"C1000 %d %d\n", C1000, p0::sum0(p0::mk0(-4)));
+    c::printf(c"C1001 %d %d\n", p2::C1001, p0::sum0(p0::mk0(0)));
+    c::printf(c"A0 %d %d\n", (int)A0[..].len, ((p0::f0(-38, -8)) % 5 + 5) % 5 + 1);
+    c::printf(c"T1 %d %d\n", (int)p3::T1, (int)(p0::f0(-44, 7) > 0));
+    c::printf(c"C1004 %d %d\n", p3::C1004, p1::pick1({ .all = p1::mk1(15) }));
+    c::printf(c"C1005 %d %d\n", p1::C1005, p1::pick1({ .all = p1::mk1(-4) }));
+    c::printf(c"A1006 %d %d\n", (int)p1::A1006[..].len, ((p1::sum2(p1::mk2(-8))) % 5 + 5) % 5 + 1);
+    c::printf(c"A1007 %d %d\n", (int)p1::A1007[..].len, ((p1::sum2(p1::mk2(-12))) % 5 + 5) % 5 + 1);
+    c::printf(c"C2 %d %d\n", p2::C2, p1::f1(42, -24));
+    c::printf(c"C3 %d %d\n", p3::C3, p1::f1(-9, -3));
+    c::printf(c"T4 %d %d\n", (int)p2::T4, (int)(p1::f1(-2, -25) > 0));
+    c::printf(c"A1011 %d %d\n", (int)A1011[..].len, ((p2::pick3({ .all = p2::mk3(-14) })) % 5 + 5) % 5 + 1);
+    c::printf(c"C1012 %d %d\n", p2::C1012, p2::pick3({ .all = p2::mk3(-13) }));
+    c::printf(c"C5 %d %d\n", C5, p2::f2(10, -29));
+    return 0;
+}

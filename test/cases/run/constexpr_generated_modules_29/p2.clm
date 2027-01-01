@@ -1,0 +1,81 @@
+// clam-fmt: off, as it is generated
+module p0 = #include "p0";
+module p1 = #include "p1";
+
+constexpr bool T4 = p1::f1(-2, -25) > 0;
+
+type S3 = struct {
+    enum { X3, Y3 = ((p1::f1(4, -2)) % 5 + 5) % 5 + 1 } k;
+    p1::S1*? next;
+    p1::S2 in;
+    unsigned w : ((p0::f0(-4, 5)) % 5 + 5) % 5 + 1;
+    int a;
+    int[4] b;
+    union { int whole; long wide; } u;
+};
+
+constexpr int f2(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 4, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = -8;
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    v1 = ((((int)(unsigned char)(((32 * v0) % 1009) - (((-12 & 15) << (a & 3)) % 1009)) % 1009) % (((int)(unsigned char)(((int)(((unsigned)a * 2654435761u) >> 22) % 1009) - ((int)((unsigned long)6 * 6364136223846793005uL >> 56) % 1009)) % 1009) % 7 + 8)) % 1009);
+    v2 = (p0::f0((((((((v1 | -14) % 1009) ^ ((v2 | -33) % 1009)) % 1009) > 3 && (((((27 & 15) << (-13 & 3)) % 1009) | ((-11 ^ -9) % 1009)) % 1009) < 9) || ((((v1 | -14) % 1009) ^ ((v2 | -33) % 1009)) % 1009) == (((((27 & 15) << (-13 & 3)) % 1009) | ((-11 ^ -9) % 1009)) % 1009) ? 1 : -2) % 1009) % 50, (((((v1 & 65535) >> (((int)(short)(v2 * 77) % 1009) & 7)) % 1009) / (a % 7 + 8)) % 1009) % 50) + v2) % 1009;
+    p.a = (v0 + p.b[1]) % 1009;
+    p.b[((v1) % 3 + 3) % 3] = (int)k + p.a;
+    p0::S0 q0 = p0::mk0(v0 % 50);
+    p0::bump0(&q0, v1 % 9);
+    p0::S0[2] two0 = { q0, p0::mk0(a % 9) };
+    p0::S0[] all0 = two0;
+    v1 = (v1 + p0::sum0(all0[(size_t)((a % 2 + 2) % 2)]) + p0::pick0({ .all = q0 })) % 1009;
+    p1::S2 q1 = p1::mk2(v0 % 50);
+    p1::bump2(&q1, v1 % 9);
+    p1::S2[2] two1 = { q1, p1::mk2(a % 9) };
+    p1::S2[] all1 = two1;
+    v1 = (v1 + p1::sum2(all1[(size_t)((a % 2 + 2) % 2)]) + p1::pick2({ .all = q1 })) % 1009;
+    p0::S0*? behind = nullptr;
+    v2 += behind == nullptr ? 1 : 2;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+constexpr int pick3(V3 v) {
+    switch (v) {
+        case .one(n): return n;
+        case .all(s): return sum3(s);
+        case .none: return 7;
+    }
+}
+
+type V3 = enum union { int one; S3 all; void none; };
+
+constexpr S3 mk3(int a) {
+    S3 s = {};
+    s.a = a % 1009;
+    s.b[(size_t)((a % 7 + 7) % 7) % s.b[..].len] = a % 100;
+    s.in = p1::mk2(a + 1);
+    s.k = a > 0 ? Y3 : X3;
+    s.w = 1u;
+    s.u.whole = a % 31;
+    return s;
+}
+
+constexpr void bump3(S3* s, int by) {
+    s.a = (s.a + by) % 1009;
+    s.b[0] += (int)s.b[..].len;
+}
+
+constexpr int C1001 = p0::sum0(p0::mk0(0));
+
+constexpr int sum3(S3 s) {
+    int total = s.a + (s.k == Y3 ? 2 : 1) + (int)s.w + s.u.whole + p1::sum2(s.in);
+    for (size_t i = 0; i < s.b[..].len; i++) total = (total * 3 + s.b[i]) % 1009;
+    return total % 1009;
+}
+
+constexpr int C2 = p1::f1(42, -24);
+
+constexpr int C1012 = pick3({ .all = mk3(-13) });
