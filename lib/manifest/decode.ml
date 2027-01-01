@@ -85,7 +85,8 @@ let ( let+ ) fields f =
 
 let table { keys; read } path value =
   let* fields = typed ~expected:"a table" Otoml.get_table path value in
-  let is_known (key, _) = List.exists (String.equal key) keys in
+  let keys = String.Set.of_list keys in
+  let is_known (key, _) = String.Set.mem key keys in
   match List.find_opt (fun field -> not (is_known field)) fields with
   | Some (key, _) -> Error (Unknown_key (show (Key key :: path)))
   | None -> read path fields
