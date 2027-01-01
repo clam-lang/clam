@@ -546,34 +546,30 @@ let held_by_value structs ty =
 let holds_by_value structs target ty =
   held_by_value structs ty |> Body_id.Set.mem target
 
-let needs_first structs target ty =
-  let rec add needed = function
-    | (Struct id | Union id | Enum_union id) when Body_id.Set.mem id needed ->
-        needed
-    | Struct id | Union id | Enum_union id ->
-        Body_id.Map.find_opt id structs
-        |> Option.fold ~none:[] ~some:(fun body ->
-            Iarray.to_list (members_of body))
-        |> List.fold ~init:(Body_id.Set.add id needed) (fun needed member ->
-            add needed member.slot.ty)
-    | Optional ty -> add needed ty
-    | Array { element; _ } -> add needed element
-    | Pointer { pointee = ty; _ } | Slice { element = ty; _ } ->
-        add_elements needed ty
-    | Function { params; result; is_variadic = _ } ->
-        List.fold ~init:needed add_elements (result :: Iarray.to_list params)
-    | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _
-    | Error ->
-        needed
-  (* Only an array there needs what its elements are. *)
-  and add_elements needed ty =
-    match ty with
-    | Struct _ | Union _ | Enum_union _ -> needed
-    | Array _ | Optional _ | Pointer _ | Slice _ | Function _ | Integer _
-    | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _ | Error ->
-        add needed ty
-  in
-  add Body_id.Set.empty ty |> Body_id.Set.mem target
+let rec bodies_held = function
+  | Struct id | Union id | Enum_union id -> [ id ]
+  | Optional ty | Array { element = ty; _ } -> bodies_held ty
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
+  | Function _ | Enum _ | Abstract _ | Error ->
+      []
+
+let rec bodies_needed_first ty =
+  match ty with
+  | Struct id | Union id | Enum_union id -> [ id ]
+  | Optional ty | Array { element = ty; _ } -> bodies_needed_first ty
+  | Pointer _ | Slice _ | Function _ ->
+      List.concat_map needed_behind (direct_parts ty)
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _ | Error
+    ->
+      []
+
+(* Only an array there needs what its elements are. *)
+and needed_behind ty =
+  match ty with
+  | Struct _ | Union _ | Enum_union _ -> []
+  | Array _ | Optional _ | Pointer _ | Slice _ | Function _ | Integer _
+  | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _ | Error ->
+      bodies_needed_first ty
 
 (* Whether a [ty] has no byte that is not in one of the structs in it. *)
 let rec is_only_structs = function

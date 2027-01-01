@@ -2,6 +2,7 @@ open Ast
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 module Body_id = Symbol.Body_id
+module Offsets = Source.Offset.Map
 
 type constant_purpose = Length | Index | Enumerator | Width
 
@@ -34,27 +35,25 @@ and array_origin =
 type checked_in = This_file | Another_file
 type made_array = { made : Ty.t; from : Ty.t; used_at : Source.Span.t }
 
-type instance = {
-  of_ : Body_id.t;
-  substitution : Ty.substitution;
-  used_at : Source.Span.t;
-  sizes : checked_in;
+type declared_member = {
+  member : Ty.member;
+  span : Source.Span.t;
+  name_span : Source.Span.t option;
+      (** the `x` of `int x;`, and [None] for a member with no name or one of an
+          instance, which is not written there *)
 }
 
-type bodies = {
-  mutable structs : Ty.structs;
-  mutable enums : Ty.enums;
-  mutable unread : Body_id.Set.t;
-      (** the structs, unions and enum unions that were met, and whose members
-          are not known yet, or not checked *)
-  mutable has_reported : bool;
+(** How far one declaration in the body of a struct is, as `int x, y;`. *)
+type item_progress =
+  | Not_read
+  | Item_being_read
+  | Item_read of declared_member list
+
+type item = {
+  declaration : member_item;
+  item_span : Source.Span.t;
+  mutable item_progress : item_progress;
 }
-
-let bodies ~structs ~enums =
-  { structs; enums; unread = Body_id.Set.empty; has_reported = false }
-
-let has_reported { has_reported; _ } = has_reported
-let is_unread { unread; _ } id = Body_id.Set.mem id unread
 
 type t = {
   target : Target.t;
@@ -70,8 +69,8 @@ type t = {
 }
 
 and store = {
-  mutable waiting : waiting list;
-  mutable instances : instance Body_id.Map.t;  (** that are not made yet *)
+  mutable met : Body_id.t list;
+      (** the bodies that {!finish} has to read, the last one first *)
   mutable left_to_others : Body_id.Set.t;
       (** the instances that only [Another_file] has asked for so far *)
   mutable arrays : array list;
@@ -86,18 +85,62 @@ and store = {
 (** What is left to do for the bodies that were met, whatever names are in scope
     where they are written. *)
 
-and waiting = {
-  id : Body_id.t;
+and bodies = {
+  structs : Ty.structs ref;
+  mutable enums : Ty.enums;
+  progress : (waiting, read) Body_progress.t;
+  mutable wrong : Body_id.Set.t;
+      (** those with a member that was reported, or that are too large *)
+  layout_of : Ty.t -> Layout.t;  (** of a type whose bodies are known *)
+  mutable arrays_left : array list;
+      (** those in functions, of elements that were not known when the function
+          was checked *)
+}
+
+(** What the members of a body are read from. *)
+and waiting =
+  | Written of written
+  | Instance of instance
+  | Given of { body : Ty.body; real : real }
+
+and written = {
   kind : body_kind;
-  members : member_item list;
+  items : item Offsets.t;  (** by where each starts *)
   within : t;
 }
-(** A body whose members have not been read. *)
+
+and instance = {
+  of_ : Body_id.t;
+  substitution : Ty.substitution;
+  used_at : Source.Span.t;
+  sizes : checked_in;
+  asked_by : t;
+}
+
+and real = cyclic:(Symbol.t -> Ty.slot) -> Ty.substitution
+
+and read = { declared : declared_member list; origin : body_origin }
+(** What is known of a body once its members are read. *)
+
+and body_origin =
+  | Written_body of t
+  | Instance_of of { from : Body_id.t; sizes : checked_in; asked_by : t }
+  | Given_body
+
+let bodies ~structs ~enums =
+  let structs = ref structs in
+  {
+    structs;
+    enums;
+    progress = Body_progress.create ();
+    wrong = Body_id.Set.empty;
+    layout_of = Layout.of_type (fun id -> Body_id.Map.find id !structs);
+    arrays_left = [];
+  }
 
 let store bodies =
   {
-    waiting = [];
-    instances = Body_id.Map.empty;
+    met = [];
     left_to_others = Body_id.Set.empty;
     arrays = [];
     reported = [];
@@ -128,8 +171,9 @@ let inside t owner ~constant ~name ~tag ~declare =
   { (owned_by t owner) with constant; name; tag; declare }
 
 let known_bodies t = t.store.bodies
-let structs t = t.store.bodies.structs
+let structs t = !(t.store.bodies.structs)
 let enums t = t.store.bodies.enums
+let layout_of t = t.store.bodies.layout_of
 let member_declarations t = t.store.member_declarations
 
 let enumerators_of t id =
@@ -173,6 +217,11 @@ let cycle_in_constant name span =
 
 let member_twice name span ~earlier =
   Diagnostic.redeclared ~what:"member" name span ~earlier
+
+let cycle_in_members ty span =
+  Diagnostic.error span ~label:"this needs the members that it is a part of"
+    (Format.asprintf "cycle detected when computing the members of `%a`" Ty.pp
+       ty)
 
 let case_without_name span =
   Diagnostic.error span ~label:"missing a name"
@@ -349,7 +398,7 @@ let incomplete t (ty : Ty.t) =
   | Abstract symbol -> incomplete_in_module symbol
   | (Struct id | Union id)
     when Symbol.Module_id.equal (Body_id.module_id id) Symbol.Module_id.c
-         && not (Body_id.Map.mem id t.store.bodies.structs) ->
+         && not (Body_id.Map.mem id (structs t)) ->
       Some (incomplete_in_c ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
@@ -422,16 +471,29 @@ let basic t node =
       | None -> rejected t node (fun span -> not_a_type span name))
   | _ -> not_implemented t node (Format.asprintf "the type `%s` is" name)
 
-let wait_for_members t ({ id; _ } as body : waiting) =
-  let { bodies; waiting; _ } = t.store in
-  t.store.waiting <- body :: waiting;
-  bodies.unread <- Body_id.Set.add id bodies.unread
+let wait_for_members t id waiting =
+  t.store.met <- id :: t.store.met;
+  Body_progress.wait t.store.bodies.progress id waiting
+
+let wait_for_written t id kind members =
+  let item declaration =
+    let at =
+      match declaration with
+      | Member_declaration node -> span node
+      | Member_static_assert node -> span node
+      | Member_error node -> span node
+    in
+    at
+    |> Option.map (fun ({ start; _ } as item_span : Source.Span.t) ->
+        (start, { declaration; item_span; item_progress = Not_read }))
+  in
+  let items = List.filter_map item members |> List.to_seq |> Offsets.of_seq in
+  wait_for_members t id (Written { kind; items; within = t })
 
 let struct_ t ~name node : Ty.t =
   let body kind start =
     let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
-    let members = Ty_struct.members node in
-    wait_for_members t { id; kind; members; within = t };
+    wait_for_written t id kind (Ty_struct.members node);
     id
   in
   match (Ty_struct.kind node, span node) with
@@ -451,9 +513,9 @@ let enum_union t fixed_type ~name node : Ty.t =
   match (tag, span node) with
   | Some tag, Some { start; _ } ->
       let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
-      let members = Ty_enum_union.members node in
-      wait_for_members t
-        { id; kind = Enum_union_body { tag }; members; within = t };
+      wait_for_written t id
+        (Enum_union_body { tag })
+        (Ty_enum_union.members node);
       Enum_union id
   | None, _ | _, None -> Error
 
@@ -712,8 +774,7 @@ let several t node (slot : Ty.slot) =
   | Own | Less _ -> slot
   | More _ ->
       let layout =
-        Layout.of_type t.store.bodies.structs slot.ty
-        |> Layout.with_alignment slot.alignment
+        t.store.bodies.layout_of slot.ty |> Layout.with_alignment slot.alignment
       in
       if Layout.can_be_in_array layout then slot
       else Ty.mutable_ (rejected t node (not_in_array slot layout))
@@ -962,14 +1023,6 @@ let either t node =
 
 (* Structs and unions *)
 
-type declared_member = {
-  member : Ty.member;
-  span : Source.Span.t;
-  name_span : Source.Span.t option;
-      (** the `x` of `int x;`, and [None] for a member with no name or one of an
-          instance, which is not written there *)
-}
-
 let laid_out_as (ty : Ty.t) : Ty.t option =
   match ty with
   | Integer _ | Bool -> Some ty
@@ -1169,54 +1222,26 @@ let report_repeated t members =
   |> List.fold ~init:String.Map.empty check
   |> ignore
 
-(* The type of a member that has the struct in it becomes [Error], so that
-   nothing after this meets a value with no end:
+let set_body bodies id body =
+  bodies.structs := Body_id.Map.add id body !(bodies.structs)
 
-     type A = struct { B b; };
-     type B = struct { A a; };
+let type_of_body id : Ty.body -> Ty.t = function
+  | Members _ -> Struct id
+  | Alternatives _ -> Union id
+  | Cases _ -> Enum_union id
 
-   Here only the member of the body that is checked first is reported. Once its
-   type is [Error], the other struct has an end.
+let body_of bodies id =
+  match Body_id.Map.find_opt id !(bodies.structs) with
+  | Some body -> body
+  | None -> failwith "a struct whose members are not read"
 
-   An anonymous member is left alone, as its own body is checked too and has the
-   name to report, here `next`. The members of what stands for it are looked for,
-   so it has to be a struct or a union:
+let type_of bodies id = type_of_body id (body_of bodies id)
 
-     type Node = struct { struct { Node next; }; };
-
-   A pointer to an array of it, as in
-
-     type Node = struct { Node[3]* next; };
-
-   has an end, but C can't declare it: `struct Node ( *next)[3];` needs the size of
-   a `Node`. *)
-let without_itself t id { member; span; name_span = _ } : Ty.member =
-  let without message =
-    report t (message span);
-    { member with slot = Ty.mutable_ Error }
-  in
-  let { slot = { ty; _ }; name; _ } : Ty.member = member in
-  if Option.is_none name then member
-  else if Ty.holds_by_value t.store.bodies.structs id ty then
-    without contains_itself
-  else if Ty.needs_first t.store.bodies.structs id ty then
-    without array_of_itself
-  else member
-
-let set_body t id body =
-  t.store.bodies.structs <- Body_id.Map.add id body t.store.bodies.structs
-
-let replace_bodies t structs =
-  t.store.bodies.structs <-
-    Body_id.Map.union
-      (fun _ replacing _ -> Some replacing)
-      structs t.store.bodies.structs
-
-let define t { id; kind; _ } members =
+let body_of_kind kind members : Ty.body =
   match kind with
-  | Struct_body -> set_body t id (Members { members; layout = None })
-  | Union_body -> set_body t id (Alternatives { members; layout = None })
-  | Enum_union_body { tag } -> set_body t id (Cases { tag; cases = members })
+  | Struct_body -> Members { members; layout = None }
+  | Union_body -> Alternatives { members; layout = None }
+  | Enum_union_body { tag } -> Cases { tag; cases = members }
 
 (* The tag of a case is its place among them, so an [enum union : unsigned char]
    can have 256. The first case with no tag left is reported. *)
@@ -1228,17 +1253,6 @@ let check_tags t kind members =
       |> List.iteri (fun index { span; _ } ->
           if Z.equal (Z.of_int index) (Z.succ (Integer.max tag)) then
             report t (too_many_cases span tag))
-
-type body_origin =
-  | Written_body
-  | Instance_of of { from : Body_id.t; sizes : checked_in }
-
-(* A body that is defined, with what [finish] needs to check their sizes. *)
-type defined = {
-  id : Body_id.t;
-  declared : declared_member list;
-  origin : body_origin;
-}
 
 let note_member_declarations t body_id members =
   let site : Named.site = Declares_here (Named.body_written_in body_id) in
@@ -1252,15 +1266,6 @@ let note_member_declarations t body_id members =
           t.store.member_declarations <-
             declaration :: t.store.member_declarations
       | None, _ | _, None -> ())
-
-let elaborate_body t body =
-  let members = List.concat_map (members body.within body.kind) body.members in
-  report_repeated t body.members;
-  check_tags t body.kind members;
-  define t body
-    (Iarray.of_list (List.map (fun { member; _ } -> member) members));
-  note_member_declarations t body.id members;
-  { id = body.id; declared = members; origin = Written_body }
 
 (* An array in a type of an instance is not written there, so it gets here in
    another way than those of [array_of]. For `many(bytes)`, where [many] has
@@ -1290,86 +1295,146 @@ let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
   | Enum_union _ | Abstract _ | Error ->
       ()
 
-(* Defines the body [id] as an instance of [of_]: with the same members, and
-   [substitution] applied to the type of each.
+(* Reading the members of a body. Each function gives [None] if something that
+   it needs is being read further out. *)
 
-   Say [Ord] has [type Pair = struct { Key* first; Key* second; };]. For
-   [Ord<Key = int>], [of_] is the [Pair] of [Ord] and [id] is a new one, which
-   gets the members [int* first] and [int* second]. *)
-let define_instance t id { of_; substitution; used_at; sizes } =
-  match Body_id.Map.find_opt of_ t.store.bodies.structs with
-  | None -> failwith "an instance of a body that is not known"
-  | Some body ->
-      let check ({ slot; _ } : Ty.member) =
-        check_instantiated t substitution ~used_at slot.ty
-      in
-      (match sizes with
-      | This_file -> Iarray.iter check (Ty.members_of body)
-      | Another_file -> ());
-      let body = Ty.substitute_body substitution body in
-      set_body t id body;
-      let declared member = { member; span = used_at; name_span = None } in
-      {
-        id;
-        declared = Iarray.to_list (Ty.members_of body) |> List.map declared;
-        origin = Instance_of { from = of_; sizes };
-      }
+let needs_of members =
+  List.concat_map
+    (fun ({ slot; _ } : Ty.member) -> Ty.bodies_needed_first slot.ty)
+    members
 
-(* [id], or the instance that has to be made before it. An instance takes its
-   members from another body, which can be an instance too:
+let read_declared declared origin : read Body_progress.members =
+  {
+    found = { declared; origin };
+    needs = needs_of (List.map (fun { member; _ } -> member) declared);
+  }
 
-     module type A = Ord<Key = int>;         the `Pair` of `A` is one
-     module type B = A<Item = bool>;         that of `B` is made from it *)
-let rec first_to_define t id { of_; _ } =
-  match Body_id.Map.find_opt of_ t.store.instances with
-  | Some instance -> first_to_define t of_ instance
-  | None -> id
+let read_item { within; kind; _ } item =
+  match item.item_progress with
+  | Item_read members -> Some members
+  | Item_being_read -> None
+  | Not_read ->
+      item.item_progress <- Item_being_read;
+      let members = members within kind item.declaration in
+      item.item_progress <- Item_read members;
+      Some members
 
-(* The written bodies come first, as any instance can be made from one. *)
-let rec elaborate_waiting t done_ =
-  match (t.store.waiting, Body_id.Map.min_binding_opt t.store.instances) with
-  | body :: rest, _ ->
-      t.store.waiting <- rest;
-      elaborate_waiting t (elaborate_body t body :: done_)
-  | [], Some (id, instance) ->
-      let id = first_to_define t id instance in
-      let instance = Body_id.Map.find id t.store.instances in
-      t.store.instances <- Body_id.Map.remove id t.store.instances;
-      elaborate_waiting t (define_instance t id instance :: done_)
-  | [], None -> done_
-
-(* This file and one that it includes can apply a functor to the same argument:
-
-     user.clm    module a = main::cell(arrays);
-     main.clm    module user = #include "user";
-                 module b = cell(arrays);
-
-   Then both ask for the same instance, in any order. It is made again if this
-   file is the second, so that its size is checked here, and with this file's
-   [substitution] so is that of each instance in it. *)
-let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
-  let { bodies; instances; left_to_others; _ } = t.store in
-  let { structs; enums; unread; _ } = bodies in
-  let ask left_to_others =
-    bodies.unread <- Body_id.Set.add id unread;
-    t.store.left_to_others <- left_to_others;
-    t.store.instances <-
-      Body_id.Map.add id { of_; substitution; used_at; sizes } instances
+let read_written bodies id ({ kind; items; within } as written) =
+  let read_all =
+    Offsets.fold
+      (fun _ item read ->
+        Option.bind read (fun read ->
+            read_item written item
+            |> Option.map (fun members -> List.rev_append members read)))
+      items (Some [])
   in
-  match Body_id.Map.find_opt of_ enums with
-  | Some enumerators ->
-      t.store.bodies.enums <- Body_id.Map.add id enumerators enums
-  | None -> (
-      let is_known =
-        Body_id.Map.mem id structs || Body_id.Map.mem id instances
+  read_all
+  |> Option.map (fun read ->
+      let declared = List.rev read in
+      let members = List.map (fun { member; _ } -> member) declared in
+      report_repeated within
+        (Offsets.bindings items
+        |> List.map (fun (_, { declaration; _ }) -> declaration));
+      check_tags within kind declared;
+      set_body bodies id (body_of_kind kind (Iarray.of_list members));
+      note_member_declarations within id declared;
+      read_declared declared (Written_body within))
+
+(* A type of the module's own interface, with what this file defines put in it.
+   That cannot be known while it is being defined. *)
+let read_given bodies id body (real : real) =
+  let needs_itself = ref false in
+  let cyclic _ =
+    needs_itself := true;
+    Ty.mutable_ Error
+  in
+  let body = Ty.substitute_body (real ~cyclic) body in
+  if !needs_itself then None
+  else (
+    set_body bodies id body;
+    let members = Iarray.to_list (Ty.members_of body) in
+    Some
+      {
+        Body_progress.found = { declared = []; origin = Given_body };
+        needs = needs_of members;
+      })
+
+(* The type of a member that has the struct in it becomes [Error], so that
+   nothing after this meets a value with no end:
+
+     type A = struct { B b; };
+     type B = struct { A a; };
+
+   Here only the member of `B` is reported, as [B] is the last one in the file.
+   Once its type is [Error], the other struct has an end.
+
+   An anonymous member is left alone, as its own body is checked too and has the
+   name to report, here `next`. The members of what stands for it are looked for,
+   so it has to be a struct or a union:
+
+     type Node = struct { struct { Node next; }; };
+
+   A pointer to an array of it, as in
+
+     type Node = struct { Node[3]* next; };
+
+   has an end, but C can't declare it: `struct Node ( *next)[3];` needs the size of
+   a `Node`. *)
+let without_itself bodies id ~report ({ member; span; _ } as declared) =
+  let message =
+    if Ty.holds_by_value !(bodies.structs) id member.slot.ty then
+      contains_itself
+    else array_of_itself
+  in
+  report (message span);
+  { declared with member = { member with slot = Ty.mutable_ Error } }
+
+let set_members bodies id declared =
+  let members = List.map (fun { member; _ } -> member) declared in
+  body_of bodies id
+  |> Ty.with_members (Iarray.of_list members)
+  |> set_body bodies id
+
+(* The first body of a group that has a member with a name to report. None that
+   the interface gives is, as it is not written here. *)
+let break_cycle bodies group =
+  let ids = List.map (fun (id, _) -> id) group |> Body_id.Set.of_list in
+  let leads_back { member = { name; slot; _ }; _ } =
+    Option.is_some name
+    && List.exists
+         (fun id -> Body_id.Set.mem id ids)
+         (Ty.bodies_needed_first slot.ty)
+  in
+  let is_made_again id sizes asked_by =
+    match sizes with
+    | Another_file -> not (Body_id.Set.mem id asked_by.store.left_to_others)
+    | This_file -> false
+  in
+  match
+    List.find_opt
+      (fun (_, { declared; _ }) -> List.exists leads_back declared)
+      group
+  with
+  | None -> failwith "structs that need each other through no member"
+  | Some (id, { declared; origin }) ->
+      let report =
+        match origin with
+        | Written_body t -> report t
+        | Instance_of { sizes; asked_by; _ }
+          when is_made_again id sizes asked_by ->
+            ignore
+        | Instance_of { asked_by; _ } -> report asked_by
+        | Given_body -> failwith "a given body with a member that is written"
       in
-      match sizes with
-      | This_file when Body_id.Set.mem id left_to_others ->
-          ask (Body_id.Set.remove id left_to_others)
-      | This_file when not is_known -> ask left_to_others
-      | Another_file when not is_known ->
-          ask (Body_id.Set.add id left_to_others)
-      | This_file | Another_file -> ())
+      let declared =
+        List.map
+          (fun member ->
+            if leads_back member then without_itself bodies id ~report member
+            else member)
+          declared
+      in
+      set_members bodies id declared;
+      (id, read_declared declared origin)
 
 let pp_qualified ppf ty = Ty.pp_qualified ppf (Ty.mutable_ ty)
 
@@ -1384,7 +1449,8 @@ let pp_qualified ppf ty = Ty.pp_qualified ppf (Ty.mutable_ ty)
    One that the functor has in several places, or that two applications to the
    same argument have, is one mistake. So is one that an application makes of two
    arrays, as of `a::Key[9]` and `b::Key[9]` in `pair(big, big)`. *)
-let check_array_size t layout_of { whole; element; origin } =
+let check_array_size t { whole; element; origin } =
+  let layout_of = t.store.bodies.layout_of in
   let is_too_large ty = Layout.is_too_large (layout_of ty) in
   if is_too_large whole && not (is_too_large element) then
     match origin with
@@ -1403,7 +1469,7 @@ let check_array_size t layout_of { whole; element; origin } =
           t.store.reported <-
             { made = whole; from; used_at } :: t.store.reported)
 
-let check_body_size t layout_of ~type_of { id; declared; origin } =
+let check_body_size ({ layout_of; _ } as bodies) id { declared; origin } =
   let is_too_large ty = Layout.is_too_large (layout_of ty) in
   let largest =
     declared
@@ -1416,75 +1482,255 @@ let check_body_size t layout_of ~type_of { id; declared; origin } =
         | Some _ | None -> Some (layout, span))
   in
   match (largest, origin) with
-  | Some (layout, span), Written_body
-    when is_too_large (type_of id) && not (Layout.is_too_large layout) ->
+  | Some (layout, span), Written_body t
+    when is_too_large (type_of bodies id) && not (Layout.is_too_large layout) ->
       report t (Size_errors.largest_member layout span)
-  | Some (layout, span), Instance_of { from; sizes = This_file }
-    when is_too_large (type_of id)
+  | Some (layout, span), Instance_of { from; sizes = This_file; asked_by }
+    when is_too_large (type_of bodies id)
          && (not (Layout.is_too_large layout))
-         && not (is_too_large (type_of from)) ->
-      report t
-        (Size_errors.made_by_application pp_qualified (type_of id)
+         && not (is_too_large (type_of bodies from)) ->
+      report asked_by
+        (Size_errors.made_by_application pp_qualified (type_of bodies id)
            (Members layout) span)
   | ( (Some _ | None),
-      (Written_body | Instance_of { sizes = This_file | Another_file; _ }) ) ->
+      ( Written_body _ | Given_body
+      | Instance_of { sizes = This_file | Another_file; _ } ) ) ->
       ()
 
-let type_of_body id : Ty.body -> Ty.t = function
-  | Members _ -> Struct id
-  | Alternatives _ -> Union id
-  | Cases _ -> Enum_union id
+let rec is_wrong bodies (ty : Ty.t) =
+  match ty with
+  | Struct id | Union id | Enum_union id -> Body_id.Set.mem id bodies.wrong
+  | Array { element; _ } ->
+      is_wrong bodies element || Layout.is_too_large (bodies.layout_of ty)
+  | Optional ty -> is_wrong bodies ty
+  | Error -> true
+  | Pointer _ | Slice _ | Function _ -> Ty.mentions_error ty
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Abstract _ ->
+      false
 
-let check_sizes t bodies =
-  let layout_of = Layout.of_type t.store.bodies.structs in
-  let type_of id =
-    type_of_body id (Body_id.Map.find id t.store.bodies.structs)
+let note_if_wrong bodies id =
+  let has_wrong_member =
+    Ty.members_of (body_of bodies id)
+    |> Iarray.exists (fun ({ slot; _ } : Ty.member) -> is_wrong bodies slot.ty)
   in
-  let is_wrong { id; declared; _ } =
-    Layout.is_too_large (layout_of (type_of id))
-    || List.exists
-         (fun { member; _ } -> Ty.mentions_error member.slot.ty)
-         declared
+  if
+    has_wrong_member
+    || Layout.is_too_large (bodies.layout_of (type_of bodies id))
+  then bodies.wrong <- Body_id.Set.add id bodies.wrong
+
+(* What can only be found once all that the body holds is known. *)
+let settle bodies id read =
+  check_body_size bodies id read;
+  note_if_wrong bodies id
+
+let rec read_bodies bodies ids =
+  Body_progress.read bodies.progress
+    {
+      read = read_members bodies;
+      settle = settle bodies;
+      break_cycle = break_cycle bodies;
+    }
+    ids
+
+and read_members bodies id = function
+  | Written written -> read_written bodies id written
+  | Given { body; real } -> read_given bodies id body real
+  | Instance instance -> read_instance bodies id instance
+
+(* Reads the body [id] as an instance of [of_]: with the same members, and
+   [substitution] applied to the type of each.
+
+   Say [Ord] has [type Pair = struct { Key* first; Key* second; };]. For
+   [Ord<Key = int>], [of_] is the [Pair] of [Ord] and [id] is a new one, which
+   gets the members [int* first] and [int* second].
+
+   The body [of_] is read before. It can be an instance too:
+
+     module type A = Ord<Key = int>;         the `Pair` of `A` is one
+     module type B = A<Item = bool>;         that of `B` is made from it *)
+and read_instance bodies id { of_; substitution; used_at; sizes; asked_by } =
+  ignore (read_bodies bodies [ of_ ]);
+  if Option.is_some (Body_progress.waiting bodies.progress of_) then None
+  else
+    let body = body_of bodies of_ in
+    let check ({ slot; _ } : Ty.member) =
+      check_instantiated asked_by substitution ~used_at slot.ty
+    in
+    (match sizes with
+    | This_file -> Iarray.iter check (Ty.members_of body)
+    | Another_file -> ());
+    let body = Ty.substitute_body substitution body in
+    set_body bodies id body;
+    let declared member = { member; span = used_at; name_span = None } in
+    let declared = Iarray.to_list (Ty.members_of body) |> List.map declared in
+    Some (read_declared declared (Instance_of { from = of_; sizes; asked_by }))
+
+(* This file and one that it includes can apply a functor to the same argument:
+
+     user.clm    module a = main::cell(arrays);
+     main.clm    module user = #include "user";
+                 module b = cell(arrays);
+
+   Then both ask for the same instance, in any order. It is made again if this
+   file is the second, so that its size is checked here, and with this file's
+   [substitution] so is that of each instance in it. *)
+let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
+  let { bodies; left_to_others; _ } = t.store in
+  let { structs; enums; progress; _ } = bodies in
+  let ask left_to_others =
+    t.store.left_to_others <- left_to_others;
+    wait_for_members t id
+      (Instance { of_; substitution; used_at; sizes; asked_by = t })
   in
-  if List.exists is_wrong bodies then t.store.bodies.has_reported <- true;
-  List.iter (check_body_size t layout_of ~type_of) bodies;
-  List.rev t.store.arrays |> List.iter (check_array_size t layout_of);
-  t.store.arrays <- []
-
-(* In four steps, as each needs all the bodies to have been through the one
-   before:
-
-     elaborate_waiting    the members of each body get their types
-     without_itself       a member that has its own struct in it becomes [Error]
-     with_members         the body is stored again, without such members
-     check_sizes          each body and array has a size now, and it can be
-                          worked out as none is without an end
-
-   Only then is a body no longer [unread]. *)
-let finish t =
-  let was_made_again { id; origin; _ } =
-    match origin with
-    | Instance_of { sizes = Another_file; _ } ->
-        not (Body_id.Set.mem id t.store.left_to_others)
-    | Instance_of { sizes = This_file; _ } | Written_body -> false
-  in
-  let made = elaborate_waiting t [] in
-  List.rev made
-  |> List.filter (Fun.negate was_made_again)
-  |> List.map (fun ({ id; declared; _ } as defined) ->
-      let members = List.map (without_itself t id) declared in
-      let body =
-        Body_id.Map.find id t.store.bodies.structs
-        |> Ty.with_members (Iarray.of_list members)
+  match Body_id.Map.find_opt of_ enums with
+  | Some enumerators -> bodies.enums <- Body_id.Map.add id enumerators enums
+  | None -> (
+      let has_been_asked_for =
+        Body_id.Map.mem id !structs || not (Body_progress.is_known progress id)
       in
-      set_body t id body;
-      let with_member member declared = { declared with member } in
-      { defined with declared = List.map2 with_member members declared })
-  |> check_sizes t;
+      match sizes with
+      | This_file when Body_id.Set.mem id left_to_others ->
+          ask (Body_id.Set.remove id left_to_others)
+      | This_file when not has_been_asked_for -> ask left_to_others
+      | Another_file when not has_been_asked_for ->
+          ask (Body_id.Set.add id left_to_others)
+      | This_file | Another_file -> ())
+
+let wait_for_given t structs ~real =
+  Body_id.Map.iter
+    (fun id body -> wait_for_members t id (Given { body; real }))
+    structs
+
+let rec type_being_read bodies id : Ty.t =
+  match Body_progress.waiting bodies.progress id with
+  | Some (Written { kind = Struct_body; _ }) -> Struct id
+  | Some (Written { kind = Union_body; _ }) -> Union id
+  | Some (Written { kind = Enum_union_body _; _ }) -> Enum_union id
+  | Some (Given { body; _ }) -> type_of_body id body
+  (* As its members are, those of [of_] can be being read. *)
+  | Some (Instance { of_; _ }) -> type_being_read bodies of_
+  | None -> type_of bodies id
+
+let cycle_in bodies ids =
+  read_bodies bodies ids
+  |> Option.map (fun id -> cycle_in_members (type_being_read bodies id))
+
+let without_size t ty =
+  match incomplete t ty with
+  | Some _ as diagnostic -> diagnostic
+  | None -> cycle_in t.store.bodies (Ty.bodies_held ty)
+
+type enumerator_read = Enumerator_read | Enumerator_being_read
+
+let item_around bodies at id =
+  match Body_progress.waiting bodies.progress id with
+  | Some (Written ({ items; _ } as written)) ->
+      Offsets.find_last_opt
+        (fun start -> Source.Offset.compare start at <= 0)
+        items
+      |> Option.and_then (fun (_, ({ item_span; _ } as item)) ->
+          if Source.Span.contains item_span at then Some (written, item)
+          else None)
+  | Some (Instance _ | Given _) | None -> None
+
+let rec read_enumerator bodies ty ~at =
+  let around = item_around bodies at in
+  match
+    Ty.find_body (fun id -> Option.is_some (around id)) ty
+    |> Option.and_then Ty.body_id |> Option.and_then around
+  with
+  | None -> Enumerator_read
+  | Some (written, item) -> (
+      match read_item written item with
+      | None -> Enumerator_being_read
+      | Some declared ->
+          let is_being_read { member; _ } =
+            match read_enumerator bodies member.slot.ty ~at with
+            | Enumerator_being_read -> true
+            | Enumerator_read -> false
+          in
+          if List.exists is_being_read declared then Enumerator_being_read
+          else Enumerator_read)
+
+(* A struct of a function that holds one which is being read further out, as the
+   `Both` of
+
+     type Buf = struct { int[size()] cells; };
+     constexpr int size() {
+         type Both = struct { Buf one; Buf two; };
+         return 1;
+     }
+
+   Each such member is reported and becomes [Error]. [ids] are the bodies that
+   cannot be read. One that only holds another of them is not reported. *)
+let report_unreadable t ids =
   let { bodies; _ } = t.store in
+  let unreadable = Body_id.Set.of_list ids in
+  let without_cycle ({ member; span; _ } as declared) =
+    Ty.bodies_needed_first member.slot.ty
+    |> List.filter (fun id -> not (Body_id.Set.mem id unreadable))
+    |> cycle_in bodies
+    |> Option.fold ~none:declared ~some:(fun diagnostic ->
+        report t (diagnostic span);
+        { declared with member = { member with slot = Ty.mutable_ Error } })
+  in
   List.iter
-    (fun { id; _ } -> bodies.unread <- Body_id.Set.remove id bodies.unread)
-    made
+    (fun id ->
+      match Body_progress.members bodies.progress id with
+      | Some { found = { declared; origin }; _ } ->
+          let declared = List.map without_cycle declared in
+          set_members bodies id declared;
+          Body_progress.replace_members bodies.progress id
+            (read_declared declared origin)
+      | None -> failwith "a struct that needs itself outside of any function")
+    ids;
+  match read_bodies bodies ids with
+  | None -> ()
+  | Some _ -> failwith "a struct that needs itself after it was reported"
+
+(* Reading one body can meet others, as the `Point` in
+   [struct { struct { int x; }* point; }]. *)
+let rec read_met t =
+  match List.rev t.store.met with
+  | [] -> ()
+  | met ->
+      t.store.met <- [];
+      met
+      |> List.filter (fun id ->
+          Option.is_some (read_bodies t.store.bodies [ id ]))
+      |> report_unreadable t;
+      read_met t
+
+(* The elements of an array in a function can be of a struct that is being read.
+   The array is then checked with those of the file, when everything is known. *)
+let check_array_sizes t =
+  let { bodies; arrays; _ } = t.store in
+  t.store.arrays <- [];
+  let is_known { element; _ } =
+    List.for_all
+      (Body_progress.is_known bodies.progress)
+      (Ty.bodies_held element)
+  in
+  let to_check =
+    match t.place with
+    | In_function ->
+        let known, left = List.partition is_known arrays in
+        bodies.arrays_left <- List.rev_append left bodies.arrays_left;
+        known
+    | Top_level _ ->
+        let left = bodies.arrays_left in
+        bodies.arrays_left <- [];
+        List.rev_append left arrays
+  in
+  List.rev to_check |> List.iter (check_array_size t)
+
+let finish t =
+  read_met t;
+  check_array_sizes t
+
+let is_usable bodies id =
+  Body_progress.is_known bodies.progress id
+  && not (Body_id.Set.mem id bodies.wrong)
 
 type about_param = { qualifiers : Ty.qualifiers; alignment : Ty.alignment }
 

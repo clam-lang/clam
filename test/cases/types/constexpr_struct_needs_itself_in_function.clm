@@ -1,0 +1,11 @@
+// A struct in a function that holds one whose members are being read.
+constexpr int size() {
+    type Inner = struct { Buf b; }; // error
+    type Outer = struct { Inner i; }; // only holds the one above
+    type Behind = struct { Buf[2]*? b; }; // error: an array needs the size of a `Buf`
+    type Fine = struct { Buf*? one; Buf[] all; };
+    Outer*? o = nullptr;
+    Buf[2]*? b = nullptr;
+    return 1;
+}
+type Buf = struct { int[size()] cells; };

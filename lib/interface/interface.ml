@@ -225,6 +225,12 @@ end)
 
 type functors = { made : Defined_functors.t; made_in : Elaborate.t }
 
+type enumerator_type = {
+  enum_type : Symbol.t;  (** `Door` for one in the body of a `type Door` *)
+  declared_at : Source.Offset.t;  (** of the name of the enumerator *)
+}
+(** Where an enumerator is declared. *)
+
 type types = {
   module_ : Modules.t;
   defined : Defined_modules.t;
@@ -249,7 +255,7 @@ type types = {
   mutable being_read : (unit -> Integer.typed_value option) Symbol.Map.t;
       (** the enumerators of the enums whose bodies are being read, or have been
       *)
-  mutable enumerator_types : Symbol.t Symbol.Map.t;
+  mutable enumerator_types : enumerator_type Symbol.Map.t;
       (** the type that the file defines with the body of each enumerator in it
       *)
   declarations : Declaration_progress.t;
@@ -261,10 +267,6 @@ type types = {
   mutable own_constants : Symbol.Set.t Lazy.t;
       (** every constant and enumerator that the file declares *)
   bodies : Elaborate.bodies;
-  given_structs : Ty.structs;
-      (** of the interface and of the modules that are included *)
-  mutable given_bodies_are_real : bool;
-      (** whether what this file defines is in the members of [given_structs] *)
   mutable real_values : Real_values.t option;
       (** known once every module that has a module type was compared with it *)
   mutable reported_uses : Source.Span.Set.t;
@@ -752,14 +754,7 @@ let cycle_in_type symbol span =
 
 let enumerator_not_read span =
   Diagnostic.not_implemented span
-    "an enumerator of a struct or of the type of a variable, used before it is \
-     read, is"
-
-let members_not_read ty span =
-  Diagnostic.not_implemented span
-    (Format.asprintf
-       "using `%a` in a call that a type needs, before its members are read, is"
-       Ty.pp ty)
+    "an enumerator of the type of a variable, used before it is read, is"
 
 (* What the file or the modules that it includes declare a name as. *)
 type found =
@@ -778,27 +773,6 @@ let report_use types span diagnostic =
 let cyclic_use types ~used_at _ =
   report_use types used_at defined_as_itself;
   Ty.mutable_ Error
-
-(* What [used_at] can use of something with the types [mentioned]. A struct
-   whose members are not known yet is not implemented:
-
-     type Point = struct { int x; int y; };
-     constexpr int first(Point p) { return p.x; }
-     int[first({ 1, 2 })] cells = {};     read before the members of `Point` are
-
-   The structs of the interface are not ready either, before the types that it
-   leaves abstract are put in them. *)
-let with_members_known types ~used_at mentioned found ~otherwise =
-  let is_unread id =
-    Elaborate.is_unread types.bodies id
-    || (not types.given_bodies_are_real)
-       && Symbol.Body_id.Map.mem id types.given_structs
-  in
-  match List.find_map (Ty.find_body is_unread) mentioned with
-  | None -> found
-  | Some ty ->
-      report_use types used_at (members_not_read ty);
-      otherwise
 
 (* What [symbol] is declared as, where [used_at] names it. One that is not known
    yet is found on demand: the declarations of a function or a variable are
@@ -853,9 +827,20 @@ and found_when_read types symbol ~used_at =
      type Lengths = int[(int)A];
      type Kind = enum : Lengths { A };
 
-   [Kind] needs [Lengths] for its underlying type, which needs [A]. *)
-and enumerator_of_type types symbol enum_type ~used_at =
+   [Kind] needs [Lengths] for its underlying type, which needs [A]. For one in a
+   struct, as in [type Door = struct { enum { SHUT, OPEN } state; };], only the
+   member is read, as the others can need the enumerator. *)
+and enumerator_of_type types symbol { enum_type; declared_at } ~used_at =
   let report_cycle () = report_use types used_at (cycle_through_enum symbol) in
+  let known () =
+    match
+      ( Symbol.Map.find_opt symbol !(types.values),
+        Symbol.Map.find_opt symbol types.being_read )
+    with
+    | Some value, _ -> Some (Declared value)
+    | None, Some value -> Some (Enumerator_being_read value)
+    | None, None -> None
+  in
   match progress_of types enum_type with
   | Some Being_defined ->
       report_cycle ();
@@ -865,16 +850,17 @@ and enumerator_of_type types symbol enum_type ~used_at =
         report_cycle ();
         Ty.mutable_ Error
       in
-      ignore (type_of types ~cyclic enum_type);
-      match
-        ( Symbol.Map.find_opt symbol !(types.values),
-          Symbol.Map.find_opt symbol types.being_read )
-      with
-      | Some value, _ -> Declared value
-      | None, Some value -> Enumerator_being_read value
-      | None, None ->
-          report_use types used_at enumerator_not_read;
-          Missing_value)
+      let { ty; _ } : Ty.slot = type_of types ~cyclic enum_type in
+      match Elaborate.read_enumerator types.bodies ty ~at:declared_at with
+      | Enumerator_being_read ->
+          report_cycle ();
+          Missing_value
+      | Enumerator_read -> (
+          match known () with
+          | Some found -> found
+          | None ->
+              report_use types used_at enumerator_not_read;
+              Missing_value))
 
 (* The value of a `constexpr` constant of the file. One that is [Waiting] is
    evaluated now, and one that is [Being_evaluated] needs itself. It has no
@@ -922,10 +908,7 @@ and named_in_constant types names path : name_in_constant =
   match (Modules.lookup path names |> note_path types, span path) with
   | Ok (Some { kind = Function | Constant; symbol; _ }), Some used_at -> (
       match found types symbol ~used_at with
-      | Declared value ->
-          with_members_known types ~used_at
-            (Option.to_list (Value.ty value))
-            (Value.in_constant value) ~otherwise:Reported
+      | Declared value -> Value.in_constant value
       | Enumerator_being_read value -> Value.enumerator_being_read value
       | Missing_value -> Reported)
   | Ok (Some { kind = Variable; _ }), _ -> Not_constant
@@ -941,10 +924,7 @@ and named_in_constant types names path : name_in_constant =
 let on_demand types : declarations =
   let value symbol ~used_at =
     match found types symbol ~used_at with
-    | Declared value ->
-        with_members_known types ~used_at
-          (Option.to_list (Value.ty value))
-          (Some value) ~otherwise:None
+    | Declared value -> Some value
     | Enumerator_being_read _ ->
         report_use types used_at (cycle_through_enum symbol);
         None
@@ -953,11 +933,7 @@ let on_demand types : declarations =
   let is_type symbol = Option.is_some (progress_of types symbol) in
   let type_ symbol ~used_at =
     if not (is_type symbol) then None
-    else
-      let slot = type_of types ~cyclic:(cyclic_use types ~used_at) symbol in
-      Some
-        (with_members_known types ~used_at [ slot.ty ] slot
-           ~otherwise:(Ty.mutable_ Error))
+    else Some (type_of types ~cyclic:(cyclic_use types ~used_at) symbol)
   in
   let real_value symbol =
     match types.real_values with
@@ -1016,12 +992,15 @@ let note_enumerators types names decl =
   | Some ({ symbol = enum_type; kind = Type; _ }, _), Some written ->
       Type.enumerators written
       |> List.iter (fun enumerator ->
-          match declared_symbol names (Enumerator.name enumerator) with
-          | Some ({ symbol; kind = Constant; _ }, _)
+          let name = Enumerator.name enumerator in
+          match (name, declared_symbol names name) with
+          | ( Some { span = { start = declared_at; _ }; _ },
+              Some ({ symbol; kind = Constant; _ }, _) )
             when not (Symbol.Map.mem symbol types.enumerator_types) ->
               types.enumerator_types <-
-                Symbol.Map.add symbol enum_type types.enumerator_types
-          | Some _ | None -> ())
+                Symbol.Map.add symbol { enum_type; declared_at }
+                  types.enumerator_types
+          | _, (Some _ | None) -> ())
   | Some _, _ | None, _ -> ()
 
 (* What the constants in the declarations of a scope need, before any is asked
@@ -2797,15 +2776,14 @@ let application_here ~defined_as
      check_real_types          the types of those modules, so that one that is
        |                       defined as itself is reported at the module
      define_waiting            every `type` has a type, but the members of the
-       |                       structs are not read
+       |                       structs are only read if a call in a type needs them
      Declaration_progress.read every function and variable has a type. A function
        |                       that a type needs has one already
-     finish                    the members of the structs that were written
+     finish                    the members of the other structs that were written,
+       |                       and of those of the interface
        |
      evaluate_constants        every `constexpr` constant has a value. One that
-       |                       a type needs has one already. The others come after
-       |                       the structs, as they can call a function that uses
-       |                       one
+       |                       a type needs has one already
      add_instance_values       the functions and variables of instances
        |
      finish                    the members of the structs that these need
@@ -2871,8 +2849,6 @@ let read target module_ origin ~interface ~included ~checks file =
         instance_values = Symbol.Map.empty;
         own_constants = lazy Symbol.Set.empty;
         bodies;
-        given_structs = known.structs;
-        given_bodies_are_real = Option.is_none interface;
         real_values = None;
         reported_uses = Source.Span.Set.empty;
       }
@@ -2984,6 +2960,8 @@ let read target module_ origin ~interface ~included ~checks file =
         ({ st; decls; waiting } : scope_to_read))
       scopes
   in
+  if Option.is_some interface then
+    Elaborate.wait_for_given elaborate known.structs ~real:(real types);
   List.iter (define_as_real types) defined;
   List.iter (add_definitions types) scopes;
   List.iter (add_instance types) instantiated;
@@ -3004,12 +2982,6 @@ let read target module_ origin ~interface ~included ~checks file =
     | None -> included
     | Some _ -> substitute_all real included
   in
-  if Option.is_some interface then begin
-    Elaborate.replace_bodies elaborate
-      (Symbol.Body_id.Map.map (Ty.substitute_body real) declared.structs);
-    Elaborate.replace_bodies elaborate included.structs;
-    types.given_bodies_are_real <- true
-  end;
   let defined_for_c =
     let passed =
       Symbol.Map.bindings declared.values

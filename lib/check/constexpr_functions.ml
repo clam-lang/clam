@@ -75,8 +75,7 @@ let value_for (st : State.t) ({ span; _ } : Typed.fn) symbol =
 (* A `constexpr` function is checked aside from what is being checked, which
    can be another function, as for `case twice(2):` in it. One with an error
    cannot be lowered, nor one with a part that was reported before, as a syntax
-   error, which is not in what its check reports. A struct of the file with a
-   member that was reported can be in any function, so then none is lowered. *)
+   error, which is not in what its check reports. *)
 let check ctx (st : State.t) symbol { names; owner; decl } =
   match Symbols.find_opt symbol ctx.progress with
   | Some (Checked function_) -> checked_fn function_
@@ -90,7 +89,9 @@ let check ctx (st : State.t) symbol { names; owner; decl } =
       let body =
         Option.map
           (fun (fn : Typed.fn) ->
-            Constexpr_body.check ~value:(value_for st fn) fn)
+            Constexpr_body.check ~value:(value_for st fn)
+              ~is_wrong:(Interface.Elaborate.is_wrong (bodies st))
+              fn)
           fn
       in
       let diagnostics =
@@ -103,9 +104,7 @@ let check ctx (st : State.t) symbol { names; owner; decl } =
       let function_ =
         match (fn, body) with
         | Some fn, Some { body = Complete; _ }
-          when not
-                 (List.exists Diagnostic.is_error diagnostics
-                 || Interface.Elaborate.has_reported (bodies st)) ->
+          when not (List.exists Diagnostic.is_error diagnostics) ->
             Can_run fn
         | Some _, Some { body = Complete | Has_reported_part; _ }
         | Some _, None
@@ -120,8 +119,9 @@ let lowered ctx (st : State.t) fn : Core_eval.function_ =
   let { Lower.fn; bodies = adts; declared_const } =
     Lower.function_alone
       ~symbols:(Symbol.Supply.create module_id ~next_index)
-      ~value:(value_for st fn) ~structs:(structs st) ~file:ctx.path
-      ~lines:(Lazy.force ctx.lines) fn
+      ~value:(value_for st fn) ~structs:(structs st)
+      ~is_usable:(Interface.Elaborate.is_usable (bodies st))
+      ~file:ctx.path ~lines:(Lazy.force ctx.lines) fn
   in
   { fn; adts; declared_const }
 
@@ -199,10 +199,15 @@ let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
   let failed failure =
     Error (Constant.Call_failed { call = at.span; failure })
   in
-  match (arguments st args, runnable ctx st symbol ~call:at.span) with
-  | Error failure, _ -> failed failure
-  | _, Error error -> Error error
-  | Ok args, Ok f -> (
+  let ready =
+    Result.bind (runnable ctx st symbol ~call:at.span) (fun f ->
+        match arguments st args with
+        | Ok args -> Ok (f, args)
+        | Error failure -> failed failure)
+  in
+  match ready with
+  | Error error -> Error error
+  | Ok (f, args) -> (
       let find = callee ctx st ~call:at.span in
       match Core_eval.call ~steps ~depth ~find f args with
       | Ok value -> (

@@ -1,0 +1,4 @@
+error: cycle detected when computing the members of `Node`
+    ┌─ constexpr_struct_interface_cycle.clm:5:20
+  5 │      Node[] nodes = {}; // error
+    │                     ^^ this needs the members that it is a part of

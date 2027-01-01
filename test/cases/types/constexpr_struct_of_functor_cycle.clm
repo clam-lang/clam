@@ -1,0 +1,29 @@
+// What a functor makes of a struct can need itself as well.
+module type Any { type Key; }
+module holds(elem : Any) {
+    type Box = struct { elem::Key key; int count; };
+    type Points = struct { elem::Key*? key; int count; };
+}
+module bufs {
+    type Key = Buf;
+}
+module boxes = holds(bufs);
+
+type Buf = struct { int[size()] cells; };
+constexpr int size() {
+    boxes::Points*? points = nullptr; // fine
+    boxes::Box box = {}; // error
+    return 1;
+}
+
+type Other = struct { int[other_size()] cells; };
+module others {
+    type Key = Other;
+}
+module other_boxes = holds(others);
+constexpr int other_size() {
+    other_boxes::Points points = { nullptr, 2 }; // fine: only a pointer to one
+    return points.count;
+}
+Other other = {};
+int[2]* two = &other.cells;

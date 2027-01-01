@@ -1,0 +1,8 @@
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_needs_itself_in_function.clm:3:31
+  3 │      type Inner = struct { Buf b; }; // error
+    │                                ^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_needs_itself_in_function.clm:5:37
+  5 │      type Behind = struct { Buf[2]*? b; }; // error: an array needs the size of a `Buf`
+    │                                      ^ this needs the members that it is a part of

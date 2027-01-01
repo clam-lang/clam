@@ -275,11 +275,12 @@ type alone = {
   declared_const : Core.local list;
 }
 
-let function_alone ~symbols ~value ~structs ~file ~lines (fn : Typed.fn) =
+let function_alone ~symbols ~value ~structs ~is_usable ~file ~lines
+    (fn : Typed.fn) =
   let shared = State.create ~symbols ~value ~structs ~file ~lines in
   let fn = function_ (start shared fn.span) fn in
   let find id =
-    if is_of_module_type id then None
+    if is_of_module_type id || not (is_usable id) then None
     else
       Body_id.Map.find_opt id structs
       |> Option.map (fun held ->

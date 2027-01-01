@@ -1,0 +1,15 @@
+error: type is too large
+    ┌─ constexpr_struct_too_large.clm:2:45
+  2 │  type Huge = struct { int[1000000000] a; Mid[1000000000] b; }; // error
+    │                                              ^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ constexpr_struct_too_large.clm:11:9
+ 11 │      Mid[1000000000]*? m = nullptr; // error
+    │          ^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ constexpr_struct_too_large.clm:15:10
+ 15 │      Self[1000000000000000000]*? s = nullptr; // error: known once `Self` is
+    │           ^^^^^^^^^^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

@@ -5082,7 +5082,6 @@ A function marked `constexpr` can be called where a constant is needed, when its
 Not implemented yet:
 
 - A call of a `constexpr` function of another module, and the body of one in a `.clmi`.
-- A call in a type of a function that uses a struct of its own file, as `int[sum({ 1, 2 })] cells;` for a `sum(Point p)`. The members of a struct are read after the types: ``using `Point` in a call that a type needs, before its members are read, is not implemented yet``. In the initializer of a constant that no type needs, and everywhere outside of types, such a call runs.
 - A call in a type, or in the initializer of a `constexpr` constant, of a function that uses a function of a module that has a module type as a value, as `is_given(own::abs)` for `module own : Absolute = stdlib;`.
 - `static_assert`.
 
@@ -5331,6 +5330,28 @@ The value of a constant takes the place of its name when a body is checked, and 
 C++ does not have the question: a name is declared before it is used, so `size` could not name `N`.
 
 The alternative was to look for the value of `N` only when an evaluation gets to it, which accepts the program above, with `N` as 4. A constant would then be a name in the body, and not a value, in every phase up to the evaluation, and whether a program has a cycle would depend on the arguments of its calls. The rule can be relaxed so later, as that only accepts more programs.
+
+A struct whose members need a call that uses the struct is a cycle too, unless the call only has a pointer to it:
+
+```c
+type Buf = struct {
+    int[size(nullptr)] cells; // fine: an `int[4]`
+    Buf*? next;
+};
+
+constexpr int size(Buf*? other) {
+    return other == nullptr ? 4 : 1; // needs nothing that is in a `Buf`
+}
+
+type Loop = struct { int[length()] cells; };
+
+constexpr int length() {
+    Loop l = {};                     // error: cycle detected when computing the members of `Loop`
+    return 1;
+}
+```
+
+This is C++'s rule. A class is incomplete until its `}`, and a function can take and compare pointers to it, but has no variable of it and looks at no member. The order of the file does not matter here, as for all names at module level: `size` and `Buf` can be written in any order.
 
 Every declaration of a function says `constexpr`, or none does, as in C++ ([dcl.constexpr]):
 

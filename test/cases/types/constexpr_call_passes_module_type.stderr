@@ -1,0 +1,4 @@
+error: using a function of a module that has a module type as a value, in a call that a type or a `constexpr` constant needs, is not implemented yet
+    ┌─ constexpr_call_passes_module_type.clm:7:42
+  7 │  constexpr int passes() { return is_given(own::abs); } // not implemented: what is `own::abs`?
+    │                                           ^^^^^^^^ 

@@ -1,0 +1,48 @@
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_needs_itself.clm:4:5
+  4 │      Buf b = {}; // error: a variable
+    │      ^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Param`
+    ┌─ constexpr_struct_needs_itself.clm:8:27
+  8 │  type Param = struct { int[of_param({})] cells; }; // error: a parameter
+    │                            ^^^^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Result`
+    ┌─ constexpr_struct_needs_itself.clm:14:17
+ 14 │      auto made = make(); // error: a result
+    │                  ^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Followed`
+    ┌─ constexpr_struct_needs_itself.clm:20:31
+ 20 │      return p == nullptr ? 1 : p.cells[0]; // error: a member behind a pointer
+    │                                ^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Copied`
+    ┌─ constexpr_struct_needs_itself.clm:25:23
+ 25 │      if (p != nullptr) *p = {}; // error: a value behind a pointer
+    │                        ^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Indexed`
+    ┌─ constexpr_struct_needs_itself.clm:32:34
+ 32 │      return many == nullptr ? 1 : many.all[0].cells[0]; // error: an element of a slice
+    │                                   ^^^^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Listed`
+    ┌─ constexpr_struct_needs_itself.clm:37:20
+ 37 │      Listed[] all = { {}, {} }; // error: the elements of a slice
+    │                     ^^^^^^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Literal`
+    ┌─ constexpr_struct_needs_itself.clm:43:18
+ 43 │      auto made = (Literal){}; // error: a compound literal
+    │                   ^^^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Two`
+    ┌─ constexpr_struct_needs_itself.clm:49:5
+ 49 │      Two one, two; // error: once for both
+    │      ^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Inner`
+    ┌─ constexpr_struct_needs_itself.clm:57:5
+ 57 │      Outer o = {}; // error: needs the members of `Inner`
+    │      ^^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Kind`
+    ┌─ constexpr_struct_needs_itself.clm:68:5
+ 68 │      Kind k = { .none = {} }; // error: an enum union
+    │      ^^^^ this needs the members that it is a part of
+error: cycle detected when computing the members of `Either`
+    ┌─ constexpr_struct_needs_itself.clm:74:5
+ 74 │      Either e = { .one = 1 }; // error: a union
+    │      ^^^^^^ this needs the members that it is a part of

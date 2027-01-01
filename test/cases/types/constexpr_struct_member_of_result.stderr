@@ -1,0 +1,4 @@
+error: attempt to use a non-constant value in the length of an array
+    ┌─ constexpr_struct_member_of_result.clm:7:5
+  7 │  int[at(1).x] of_result = {}; // error: a member of a value is no constant
+    │      ^^^^^^^ non-constant value

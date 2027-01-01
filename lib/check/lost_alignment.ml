@@ -20,8 +20,7 @@ let rec pointee : Ty.t -> Ty.slot option = function
 
 let bytes st (slot : Ty.slot) =
   let { Layout.alignment; _ } =
-    Layout.of_type (State.structs st) slot.ty
-    |> Layout.with_alignment slot.alignment
+    State.layout_of st slot.ty |> Layout.with_alignment slot.alignment
   in
   alignment
 

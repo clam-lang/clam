@@ -116,13 +116,14 @@ val function_alone :
   symbols:Symbol.Supply.t ->
   value:(Symbol.t -> Interface.value option) ->
   structs:Ty.structs ->
+  is_usable:(Ty.Body_id.t -> bool) ->
   file:Path.t ->
   lines:Source.Lines.t ->
   Typed.fn ->
   alone
-(** [function_alone ~symbols ~value ~structs ~file ~lines fn] is the function
-    [fn] in Core, before the rest of its module is checked. `Check` asks for it
-    to run a `constexpr` function where a constant is needed:
+(** [function_alone ~symbols ~value ~structs ~is_usable ~file ~lines fn] is the
+    function [fn] in Core, before the rest of its module is checked. `Check`
+    asks for it to run a `constexpr` function where a constant is needed:
 
     {v
     constexpr int twice(int n) { return n * 2; }
@@ -131,7 +132,9 @@ val function_alone :
 
     [value] gives the declaration of each function, variable and constant that
     the module sees. [structs] has the struct, union and enum union of every
-    type in [fn], and [lines] are those of the text of [file]. The other
+    value in [fn]. One for which [is_usable] is [false] is left out of the
+    result. That is one whose members are not known yet, and [fn] can only have
+    a pointer to it. [lines] are those of the text of [file]. The other
     arguments are as for {!run}. A function makes no variable of its module, as
     a slice literal in it has a local array, so the result has none.
 

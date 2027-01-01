@@ -1,0 +1,8 @@
+// The members of `Node` are known once `Key` is, which needs the length.
+type Key = int[count()];
+constexpr int count() {
+    Node*? none = nullptr; // fine
+    Node[] nodes = {}; // error
+    return none == nullptr ? 2 : 1;
+}
+int total(Node* node) { return node.count; }

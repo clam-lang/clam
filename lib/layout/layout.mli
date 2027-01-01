@@ -73,13 +73,14 @@ val limit : Z.t
 val is_too_large : t -> bool
 (** [is_too_large layout] is whether the size is {!limit} or more. *)
 
-val of_type : Ty.structs -> Ty.t -> t
-(** [of_type structs t] is the layout of [t], where [structs] has the body of
-    every struct, union and enum union that is in it. A [Ty.Void] takes no room,
+val of_type : (Ty.Body_id.t -> Ty.body) -> Ty.t -> t
+(** [of_type body_of t] is the layout of [t], where [body_of id] is the body of
+    a struct, a union or an enum union that is in it. A [Ty.Void] takes no room,
     as in a case of an enum union with no payload.
 
-    Apply it to [structs] once and use the result for many types: each struct is
-    then laid out once for all of them.
+    Apply it to [body_of] once and use the result for many types: each struct is
+    then laid out once for all of them, and [body_of] is called once for it. So
+    what it gives has to be final.
 
     An abstract type takes no room either. It can be a member only in the body
     of a functor, as `elem::Key`, and its size is not known there. The layout is

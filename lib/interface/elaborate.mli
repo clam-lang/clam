@@ -44,6 +44,9 @@
     finish        Node*? is found             members: value, next
     v}
 
+    A call in a type can need the members before [finish], and then
+    {!without_size} reads them.
+
     Between the two, a struct is known only by its id, which is all that a
     pointer to it needs. The enumerators of an enum do not wait: their values
     need no members, only other constants, and those are found on demand.
@@ -119,24 +122,56 @@ val cycle_in_constant : string -> Source.Span.t -> Source.Diagnostic.t
     v} *)
 
 type bodies
-(** The members of the structs and the enumerators of the enums that are known.
-    The types of a file and those in its functions share one, so that a function
-    that is checked while the types are still being read sees what is known by
-    then. *)
+(** The members of the structs and the enumerators of the enums that are known,
+    and those that are still to be read. The types of a file and those in its
+    functions share one, as a function can be checked while the types are being
+    read, and needs the members of a struct then:
+
+    {v
+    int[area(2, 3)] cells = {};                  an int[6]
+
+    constexpr int area(int a, int b) {
+        Pair p = { a, b };                       `Pair` is read here
+        return p.a * p.b;
+    }
+    type Pair = struct { int a; int b; };
+    v}
+
+    {!Body_progress} says how far each is. {!without_size} reads the members of
+    a struct that are needed, and {!finish} reads the rest. *)
 
 val bodies : structs:Ty.structs -> enums:Ty.enums -> bodies
 (** [bodies ~structs ~enums] has those that are known from the start, as those
     of the modules that the file includes. *)
 
-val is_unread : bodies -> Symbol.Body_id.t -> bool
-(** [is_unread bodies id] is whether [id] is a struct, a union or an enum union
-    that is written in the file, or is an instance of one, and whose members are
-    not known before {!finish}. *)
+val is_usable : bodies -> Symbol.Body_id.t -> bool
+(** [is_usable bodies id] is whether the members of [id] are known, with those
+    of all that it holds, and nothing was reported about them. Such a struct can
+    be lowered and used in a call that runs. *)
 
-val has_reported : bodies -> bool
-(** [has_reported bodies] is whether something was reported about the members of
-    a body that was written or made here: the type of one, or that they are too
-    large. Nothing can be evaluated with such a body. *)
+val is_wrong : bodies -> Ty.t -> bool
+(** [is_wrong bodies ty] is whether something was reported about [ty] or about
+    the members of what a value of [ty] holds, such as that it is too large.
+    Nothing can be evaluated with such a value. The members that it holds must
+    have been read, as {!without_size} does. *)
+
+type enumerator_read =
+  | Enumerator_read
+  | Enumerator_being_read  (** by what asks for it, as it needs itself *)
+
+val read_enumerator : bodies -> Ty.t -> at:Source.Offset.t -> enumerator_read
+(** [read_enumerator bodies ty ~at] reads the enumerator that is written at [at]
+    in a struct of [ty], so that [declare] is called with it, and no other
+    member of that struct. For the `OPEN` of
+
+    {v
+    type Door = struct { enum { SHUT, OPEN } state; int[width()] sizes; };
+    constexpr int width() { return (int)OPEN + 1; }
+    v}
+
+    only the type of `state` is needed, and so the length of `sizes` can need
+    `OPEN`. It does nothing if [ty] has no struct with [at] in it that is still
+    to be read. *)
 
 val create :
   Target.t ->
@@ -299,7 +334,24 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
     v}
 
     It is also [None] for a struct whose members are still waiting. That has a
-    size, though nobody knows it yet. *)
+    size, though nobody knows it yet. See {!without_size}. *)
+
+val without_size : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
+(** [without_size t ty] is {!incomplete}, where the members of what [ty] holds
+    are needed now, as for a variable. It reads them if nobody has. So it also
+    gives an error for a struct that needs its own members:
+
+    {v
+    type Buf = struct { int[size()] cells; };
+    constexpr int size() {
+        Buf b = {};
+        return 1;
+    }
+
+    error: cycle detected when computing the members of `Buf`
+    v}
+
+    The type `Buf*` needs no members, and there is no error for it. *)
 
 (** {1 Bodies} *)
 
@@ -347,22 +399,45 @@ val check_instantiated :
     The error is there if a `bytes::Key` is too large for the array. *)
 
 val finish : t -> unit
-(** [finish t] elaborates the members of every body seen since the last time,
-    and makes the instances that were asked for.
+(** [finish t] reads the members of every body seen since the last time, if
+    nothing has needed them before, and makes the instances that were asked for.
 
-    It also reports what can be found only now: a struct with itself in it by
-    value, and an array or a body of 2^60 bytes or more. *)
+    When the members of a body are read, by this or before, it is also reported
+    what can be found only then: a struct with itself in it by value, and a body
+    of 2^60 bytes or more. [finish] reports an array of that size, unless its
+    elements are still being read, as in a function that the length of a member
+    calls. Then the last [finish] of the file does. *)
 
 val known_bodies : t -> bodies
 (** [known_bodies t] is what [t] was made with. *)
 
-val replace_bodies : t -> Ty.structs -> unit
-(** [replace_bodies t structs] puts [structs] in the place of those with the
-    same ids that [t] knows, for bodies that are given and not written here. *)
+val wait_for_given :
+  t ->
+  Ty.structs ->
+  real:(cyclic:(Symbol.t -> Ty.slot) -> Ty.substitution) ->
+  unit
+(** [wait_for_given t structs ~real] is for bodies that [t] was given and that
+    are not written here, as those of the module's own interface. Their members
+    get the substitution [real ~cyclic] when they are read:
+
+    {v
+    lib.clmi    type Key;
+                type Node = struct { Key* key; };
+    lib.clm     type Key = int;                      Node has an `int* key`
+    v}
+
+    [cyclic] is for an abstract type whose definition is being read. The body
+    cannot be read then, which {!without_size} reports. *)
 
 val structs : t -> Ty.structs
-(** [structs t] is every body that is known, with those given to [create]. The
-    ones seen since the last [finish] are not in it. *)
+(** [structs t] is every body whose members were read, with those given to
+    [create]. One that nothing has needed since the last [finish] is not in it.
+*)
+
+val layout_of : t -> Ty.t -> Layout.t
+(** [layout_of t ty] is the layout of [ty], where the members of each struct in
+    it were read, as {!without_size} does. The layout of a struct is worked out
+    once, for all the calls. *)
 
 val enums : t -> Ty.enums
 (** [enums t] is the enumerators of every enum that is known. They are there as

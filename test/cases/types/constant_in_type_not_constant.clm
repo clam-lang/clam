@@ -11,7 +11,7 @@ int[f] function = {};
 int[f()] call = {};
 int[RED] enumerator = {}; // an enum is not an integer
 int[(Colour)1] cast = {};
-int[(int)HELD] in_struct = {}; // the members of `Holder` are read at the end
+int[(int)HELD] in_struct = {}; // fine: `Holder` is read for it
 int[(int)V1] before_variable = {};
 enum { V1 = 3 } v = V1;
 type Widths = struct { int bits : count; };

@@ -618,6 +618,21 @@ val reconcile_slots : slot -> slot -> slot
 
 (** {1 What is inside a type} *)
 
+val bodies_held : t -> Body_id.t list
+(** [bodies_held t] is each struct, union and enum union that a value of type
+    [t] has whole in it, without those in the members of these: `Point` for
+    `Point[4]`, and none for `Point*`. *)
+
+val bodies_needed_first : t -> Body_id.t list
+(** [bodies_needed_first t] is each struct, union and enum union whose members C
+    has to know to declare something of type [t]. It is those of {!bodies_held},
+    and those that an array behind a pointer has:
+
+    {v
+    type Node = struct { int value; Node[3]* next; };   next needs the size of a Node
+    type Node = struct { int value; Node[] next; };     next is a Node* and a length
+    v} *)
+
 val holds_by_value : structs -> Body_id.t -> t -> bool
 (** [holds_by_value structs id t] is whether a value of type [t] has a whole
     [id] somewhere in it. It finds a type with no end:
@@ -628,16 +643,6 @@ val holds_by_value : structs -> Body_id.t -> t -> bool
     v}
 
     A struct that [structs] does not have yet counts as empty. *)
-
-val needs_first : structs -> Body_id.t -> t -> bool
-(** [needs_first structs id t] is whether C has to know the members of [id] to
-    declare something of type [t]. That is so if a value of [t] holds an [id],
-    and also for a pointer to an array of it:
-
-    {v
-    type Node = struct { int value; Node[3]* next; };   next needs the size of a Node
-    type Node = struct { int value; Node[] next; };     next is a Node* and a length
-    v} *)
 
 val has_size_zero : structs -> t -> bool
 (** [has_size_zero structs t] is whether a value of [t] takes no room:

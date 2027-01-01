@@ -13,15 +13,16 @@
     {!Ty.inside} says how the first works, and {!Layout.alignment_of_element}
     and {!Layout.alignment_of_member} how the second does. *)
 
-val element : Ty.structs -> array:Ty.slot -> Ty.t -> Ty.slot
-(** [element structs ~array ty] is the place of any one element, of type [ty],
-    of an array at the place [array]. *)
+val element : (Ty.t -> Layout.t) -> array:Ty.slot -> Ty.t -> Ty.slot
+(** [element layout_of ~array ty] is the place of any one element, of type [ty],
+    of an array at the place [array]. [layout_of ty] is called only if [array]
+    has another alignment than its type. *)
 
-val element_behind : Ty.structs -> Ty.pointer -> Ty.slot
-(** [element_behind structs pointer] is the place `p[i]` for a `p` of the type
+val element_behind : (Ty.t -> Layout.t) -> Ty.pointer -> Ty.slot
+(** [element_behind layout_of pointer] is the place `p[i]` for a `p` of the type
     [pointer], with any `i`. For `p[0]` it can have less alignment than `*p`. *)
 
-val member : Ty.structs -> outer:Ty.slot -> Ty.slot -> Ty.slot
-(** [member structs ~outer declared] is the place of a member that is declared
+val member : (Ty.t -> Layout.t) -> outer:Ty.slot -> Ty.slot -> Ty.slot
+(** [member layout_of ~outer declared] is the place of a member that is declared
     as [declared], in a struct, a union or an enum union at the place [outer].
 *)

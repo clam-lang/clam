@@ -35,7 +35,8 @@ let report_at st = Diagnostics.report_at st.diagnostics
 let bodies st = Elaborate.known_bodies st.elaborate
 let structs st = Elaborate.structs st.elaborate
 let enums st = Elaborate.enums st.elaborate
-let incomplete st ty = Elaborate.incomplete st.elaborate ty
+let layout_of st = Elaborate.layout_of st.elaborate
+let without_size st ty = Elaborate.without_size st.elaborate ty
 
 let enumerators st ({ id; _ } : Ty.enum) =
   match Ty.Body_id.Map.find_opt id (Elaborate.enums st.elaborate) with
@@ -151,19 +152,36 @@ let elaborated st f =
   Elaborate.finish st.elaborate;
   result
 
+(* Whether the [types] of what is written at [node] have a size. If one has
+   none, that is reported once. *)
+let have_sizes st node types =
+  match List.find_map (without_size st) types with
+  | Some diagnostic ->
+      report_at st (Ast.span node) diagnostic;
+      false
+  | None -> true
+
+let type_of_value st node ({ ty; _ } : Ty.slot) : Ty.t =
+  if have_sizes st node [ ty ] then Ty.drop_outer_restrict ty else Error
+
 let value_type st written =
-  let slot = elaborated st @@ fun t -> Elaborate.operand t written in
-  Ty.drop_outer_restrict slot.ty
+  elaborated st (fun t -> Elaborate.operand t written)
+  |> type_of_value st written
 
 let result_type st written =
   elaborated st @@ fun t -> Elaborate.result t written
 
 let variable_types st written variables =
-  elaborated st @@ fun t -> Elaborate.variables t written variables
+  let found =
+    elaborated st @@ fun t -> Elaborate.variables t written variables
+  in
+  let types = List.map (fun (_, ({ ty; _ } : Ty.slot)) -> ty) found in
+  if have_sizes st written types then found
+  else List.map (fun (v, _) -> (v, Ty.mutable_ Error)) found
 
 let value_type_either st written =
-  let slot = elaborated st @@ fun t -> Elaborate.either t written in
-  Ty.drop_outer_restrict slot.ty
+  elaborated st (fun t -> Elaborate.either t written)
+  |> type_of_value st written
 
 let bind st token slot =
   let symbol =
