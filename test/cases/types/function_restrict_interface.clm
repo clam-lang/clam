@@ -1,0 +1,28 @@
+int fill(int* out, int n) { // fine: a caller keeps the promise of the `.clmi`, which `fill` does not need
+    *out = n;
+    return n;
+}
+
+int shift(int* restrict out, int n) { // error: not `restrict` in the `.clmi`
+    *out = n;
+    return n;
+}
+
+int twice(int* out, int n); // fine: as `fill`
+
+int twice(int* restrict out, int n) { // error: not `restrict` in the first declaration in this file
+    *out = 2 * n;
+    return n;
+}
+
+int again(int* restrict out, int n);
+
+int again(int* out, int n) { // error: `restrict` in the first declaration in this file
+    *out = n;
+    return n;
+}
+
+int call(int* p) {
+    int(int* restrict, int)* f = fill; // fine: `fill` has the type of the `.clmi`
+    return f(p, 1);
+}

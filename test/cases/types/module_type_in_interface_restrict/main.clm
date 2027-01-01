@@ -1,0 +1,7 @@
+module counter { // fine: a caller keeps the promise of `Getter`, which `counter` does not need
+    int get(int* out, int n) { return *out + n; }
+}
+
+module strict { // error: `restrict` in the module, and not in `Plain`
+    int get(int* restrict out, int n) { return *out + n; }
+}

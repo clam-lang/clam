@@ -3648,7 +3648,9 @@ error: mismatched types
     │                                  ^^^^^^^^^^^^ expected `int(int(int*, int*)*)*`, found `int(int(int* restrict, int* restrict)*)*`
 ```
 
-`deep` is C's `char**` to `const char**`: through it, a function that needs the `restrict` can be stored where a caller does not keep it. `nested` is safe, as `apply_strict` calls what it is given with the promise, but a parameter turns the direction around: there, dropping the `restrict` is what is safe, and adding it is not. Allowing that is a possible later relaxation, which breaks no code. It is exact for now, as no use for it is known.
+`deep` is C's `char**` to `const char**`: through it, a function that needs the `restrict` can be stored where a caller does not keep it. `nested` is safe, as `apply_strict` calls what it is given with the promise, but a parameter turns the direction around: there, dropping the `restrict` is what is safe, and adding it is not.
+
+Decided (2027-01-01): these nested positions stay exact, in a conversion and in the matching of a module against its module type (see "A module's function can leave out a `restrict` that its module type has"). The rule looks only at the parameters of the function itself. No use for more is known, and each nested position needs the direction worked out on its own, as `nested` shows. It may be relaxed later, which breaks no code.
 
 #### A pointer to a function gains a `restrict` wherever a coercion applies
 
@@ -3679,7 +3681,7 @@ error: cannot apply `?:` to `int(int* restrict, int*)*` and `int(int*, int* rest
 
 A type for `neither` exists, `int(int* restrict, int* restrict)*`, to which both convert. But the compiler would have to make it up, where `?:` elsewhere takes the type of one operand, and no use for it is known.
 
-A cast converts any pointer to a function to any other, as in C, so `(int(int*, int*)*)sum` drops the `restrict` without a word. A redeclaration and the matching of a module against a module type compare the types exactly, as they did before (see "A module type is the first declaration of its module's functions").
+A cast converts any pointer to a function to any other, as in C, so `(int(int*, int*)*)sum` drops the `restrict` without a word. A redeclaration compares the types exactly, as it did before. The matching of a module against its module type takes the same rule as a conversion (see "A module's function can leave out a `restrict` that its module type has").
 
 Alternatives not taken:
 
@@ -3748,7 +3750,7 @@ error: mismatched types
 
 So the type never depends on which declaration comes first. The headers of all the modules of one file are one set of names, as the C files of a program share them, so a declaration without the `restrict` in any of them counts.
 
-A member of a module type with a `restrict` can now be matched by a module of a header whose declarations all have it:
+A member of a module type without a `restrict` is not matched by a function of a header whose declarations all have it, and a member with one is matched by a function with it or without it (see "A module's function can leave out a `restrict` that its module type has"):
 
 ```c
 // types.clm, with the own.h above
@@ -3756,15 +3758,18 @@ module type Strict { int both(int*? restrict out, int n); }
 
 module type Loose { int first(int*? restrict out, int n); }
 
+module type Plain { int both(int*? out, int n); }
+
 module a : Strict = #include "own.h"; // fine: every declaration of `both` has the `restrict`
-module b : Loose = #include "own.h"; // error: the second declaration of `first` has none
+module b : Loose = #include "own.h"; // fine: `first` has none, and a caller keeps the promise of `Loose`
+module c : Plain = #include "own.h"; // error: `both` has the `restrict`, which `Plain` does not give it
 ```
 
 ```
-error: `first` does not have the type that the module type gives it
-    ┌─ types.clm:6:20
-  6 │  module b : Loose = #include "own.h"; // error: the second declaration of `first` has none
-    │                     ^^^^^^^^^^^^^^^^ expected `int(int*? restrict, int)`, found `int(int*?, int)`
+error: `both` does not have the type that the module type gives it
+    ┌─ types.clm:9:20
+  9 │  module c : Plain = #include "own.h"; // error: `both` has the `restrict`, which `Plain` does not give it
+    │                     ^^^^^^^^^^^^^^^^ expected `int(int*?, int)`, found `int(int*? restrict, int)`
 ```
 
 The cost: code that takes the address of `memcpy`, `strcpy`, `printf` and the like into a function pointer type writes the `restrict` there. A call is as before. The type is the one that the system's headers declare, so it can differ between systems where their headers differ. A pointer type with the `restrict` accepts the function on each of them (see "The pointer with `restrict` is the portable one").
@@ -3773,7 +3778,7 @@ Only a function that the header declares gets this. A function type in a header 
 
 Alternatives not taken:
 
-- C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted, and a member of a module type with `restrict` could never be matched by a header function.
+- C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted, and so would a member of a module type without the `restrict`, matched by `both`.
 - A `restrict` if any declaration has it. That adds a promise that some declaration does not make.
 
 ### Slices and strings
@@ -4082,7 +4087,7 @@ The declarations of one function in Clam agree on everything that a caller can s
 |---|---|
 | the types of the parameters and of the result | must agree, as before |
 | `constexpr` and `extern` | must agree, as before |
-| `restrict` on a parameter itself | must agree, as a part of the type |
+| `restrict` on a parameter itself | must agree, as a part of the type, in one file; a module against its module type, and a `.clm` against its `.clmi`, can leave out one that the module type has |
 | the name of a parameter | must agree, and be in every declaration or in none |
 | `const` or `volatile` on a parameter itself | only means something in the definition: a warning in a declaration without a body and in a function type |
 | `const`, `volatile` or `restrict` on the result itself | a warning wherever it is written, also in a function type |
@@ -4151,6 +4156,36 @@ error: `scale` redeclared with a different name for a parameter
 
 The `.clmi` is the documentation, and what an editor shows. A parameter that is renamed in the `.clm` should show there too.
 
+The `.clmi` is the module type of its `.clm`, so a function there can leave out a `restrict` that the `.clmi` has (see "A module's function can leave out a `restrict` that its module type has"). The declarations in the `.clm` itself still agree exactly with the first of them:
+
+```c
+// lib.clmi
+int fill(int* restrict out, int n);
+int twice(int* restrict out, int n);
+```
+
+```c
+// lib.clm
+int fill(int* out, int n) { // fine: a caller keeps the promise of the `.clmi`
+    *out = n;
+    return n;
+}
+
+int twice(int* out, int n); // fine: as `fill`
+
+int twice(int* restrict out, int n) { // error: the first declaration in this file has no `restrict`
+    *out = 2 * n;
+    return n;
+}
+```
+
+```
+error: `twice` redeclared with a different type
+    ┌─ lib.clm:8:5
+  8 │  int twice(int* restrict out, int n) { // error: the first declaration in this file has no `restrict`
+    │      ^^^^^ previously declared as `int(int*, int)`
+```
+
 #### A module type is the first declaration of its module's functions
 
 A `.clmi` is the module type of its `.clm`. So a member of any module type and the function of a module that is checked against it are the same case, and follow the same rule: the member counts as the first declaration.
@@ -4158,6 +4193,10 @@ A `.clmi` is the module type of its `.clm`. So a member of any module type and t
 ```c
 module type Getter {
     int get(int* restrict out, int n); // what a caller of `viewed::get` sees
+}
+
+module type Plain {
+    int get(int* out, int n); // no `restrict`
 }
 
 module counter {
@@ -4179,26 +4218,76 @@ module same {
 }
 
 module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
-module strict : Getter = loose; // error: another type, as `restrict` is a part of it
 module fine : Getter = same;
+module relaxed : Getter = loose; // fine: a caller keeps the promise of `Getter`, which `loose` does not need
+module dropped : Plain = same; // error: a caller of `dropped::get` need not keep the promise that `same::get` needs
 ```
 
 ```
 error: `get` does not name its parameters as in the module type
-    ┌─ getter.clm:23:26
- 23 │  module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
+    ┌─ getter.clm:27:26
+ 27 │  module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
     │                           ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module
 error: `get` does not have the type that the module type gives it
-    ┌─ getter.clm:24:26
- 24 │  module strict : Getter = loose; // error: another type, as `restrict` is a part of it
-    │                           ^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`
+    ┌─ getter.clm:30:26
+ 30 │  module dropped : Plain = same; // error: a caller of `dropped::get` need not keep the promise that `same::get` needs
+    │                           ^^^^ expected `int(int*, int)`, found `int(int* restrict, int)`
 ```
 
 This holds wherever a module is checked against a module type: `module m : Getter = a;`, `module m : Getter { ... }`, `module m : Getter;` in a `.clmi`, and the argument of a functor whose parameter has the module type. The error is where the module is given the module type, as for a type that differs. A caller of `viewed::get` sees only `Getter`, as a caller of a `.clm` sees only its `.clmi`, and two rules for one case would be a trap. A module of a C header is compared by the types alone, as any of its declarations is. Such a type has a `restrict` on a parameter where every declaration of the function has it.
 
-The types are compared exactly, also for a `restrict` on a parameter, where a pointer to the function could add one. So `module strict : Getter = loose;` above is an error. This is for now: a caller of `strict::get` sees `Getter`, and keeps its promise, so a function that does not need the `restrict` would be safe there too. One consequence is that a member `void*? memcpy(void*? restrict dst, const void*? restrict src, size_t n);` is matched by the `memcpy` of glibc and not by that of Apple's Libc.
-
 Only the interfaces are compared: the names and the types are in the interface of each function, so this needs no body of another module.
+
+#### A module's function can leave out a `restrict` that its module type has
+
+Decided (2027-01-01). A function of a module matches a member of its module type that has a `restrict` on a parameter where the function has none: `relaxed` above. The other way, a member without the `restrict` and a function with it, is an error: `dropped` above. It is the rule of a conversion of a pointer to a function (see "A pointer to a function gains a `restrict` wherever a coercion applies"), with the member as the type that is converted to.
+
+It holds wherever a module is matched against a module type: `module m : S = a;`, `module m : S { ... }`, the argument of a functor, `module m : S;` in a `.clmi`, and a `.clm` against its `.clmi` (see "The names of the parameters agree"). Two declarations of one function in one file still agree exactly (see "The names of the parameters agree"). So do the members of two module types that must be the same, as a module type inside each of the two that are compared.
+
+It is what makes one module type match `memcpy` on every system. glibc declares it with `restrict` and Apple's Libc without:
+
+```c
+// string.h, as Apple's Libc declares `memcpy`
+#include <stddef.h>
+
+void *memcpy(void *dst, const void *src, size_t n);
+void *memmove(void *restrict dst, const void *restrict src, size_t n);
+```
+
+```c
+// copy.clm
+module type Copier {
+    void*? memcpy(void*? restrict dst, const void*? restrict src, size_t n);
+}
+
+module type Mover { void*? memmove(void*? dst, const void*? src, size_t n); }
+
+module string : Copier = #include "string.h"; // fine: `memcpy` has no `restrict` here, as in Apple's Libc
+module moving : Mover = #include "string.h"; // error: `memmove` has the `restrict`, which `Mover` does not give it
+
+void fill(char* to, const char* from) {
+    string::memcpy(to, from, 8); // a caller of `string::memcpy` keeps the promise of `Copier`
+}
+```
+
+```
+error: `memmove` does not have the type that the module type gives it
+    ┌─ copy.clm:8:25
+  8 │  module moving : Mover = #include "string.h"; // error: `memmove` has the `restrict`, which `Mover` does not give it
+    │                          ^^^^^^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)`, found `void*?(void*? restrict, const void*? restrict, unsigned long)`
+```
+
+With glibc's `<string.h>`, `memcpy` has the type of `Copier` itself, so `module libc : Copier = #include "<string.h>";` is fine on both.
+
+A caller of `string::memcpy` sees only `Copier`, and keeps its promise, which the function does not need. The other way, a caller of `moving::memmove` could pass two pointers that overlap, which `memmove` of this header forbids.
+
+Only the parameters of the function itself can differ so, as in a conversion: a parameter that is a pointer to a function, and a pointer behind another, are compared exactly (see "Only the parameters of the converted pointer can gain a `restrict`").
+
+Alternatives not taken:
+
+- Exact match, which was the rule before. No member with `restrict` is then matched by `memcpy` both on glibc and on Apple's Libc, and no member without it either, so a portable module type cannot list `memcpy`.
+- A looser rule for a `.clmi` than for other module types, or the other way. A `.clmi` is a module type, and two rules for one case would be a trap.
+- Loosening the redeclarations in one file too. Both declarations are written by the same person in one place, and a difference there is a mistake, not a system that differs.
 
 #### `const` on a parameter belongs to the definition
 

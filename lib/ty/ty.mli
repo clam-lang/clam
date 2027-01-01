@@ -496,6 +496,50 @@ val coerces : from:slot -> into:t -> bool
     int(int*, int)**           int(int* restrict, int)**   false: too deep
     v} *)
 
+val signature_converts : from:signature -> into:signature -> bool
+(** [signature_converts ~from ~into] is whether a function of type [from] can
+    stand where one of type [into] is asked for: the two are the same, but
+    [into] can add a `restrict` on a parameter itself, as a caller who sees
+    [into] keeps a promise that the function does not need. It is the rule of
+    {!coerces} for what a pointer to a function points to, and the one for a
+    function of a module against the member of its module type:
+
+    {v
+    from                       into                        converts
+    ------------------------   -------------------------   ----------------
+    int(int*, int)             int(int* restrict, int)     true
+    int(int*, int)             int(int*, int)              true
+    int(int* restrict, int)    int(int*, int)              false: drops it
+    int(int(int* )* )          int(int(int* restrict)* )   false: not on top
+    v}
+
+    It is true if either [has_unknown_params]. *)
+
+val signature_converts_with :
+  same_body:(Body_id.t -> Body_id.t -> bool) ->
+  from:signature ->
+  into:signature ->
+  bool
+(** The same, with another idea of which structs, unions and enums are the same.
+    It is asked of two of one kind, the one of [into] first. *)
+
+val first_dropped_restrict : from:t -> into:t -> int option
+(** [first_dropped_restrict ~from ~into] is the position, counted from 1, of the
+    first parameter that is `restrict` itself in the function that [from] points
+    to and not in the one that [into] points to. It is [None] if there is no
+    such parameter, or if either is not a pointer to a function:
+
+    {v
+    from                             into                             first_dropped_restrict
+    int(int* restrict, int* p, int)*   int(int* q, int* p, int)*      Some 1
+    int(int* q, int* restrict, int)*?  int(int* q, int* p, int)*?     Some 2
+    int(int* q, int)*                  int(int* restrict, int)*       None: it adds one
+    int(int* restrict, int)**          int(int* q, int)**             None: not a pointer to a function
+    v}
+
+    Only the parameters of both are compared, as far as the shorter list goes,
+    and nothing else of the two types. *)
+
 val is_arithmetic : t -> bool
 (** [is_arithmetic t] is whether [t] is a type of numbers or `bool`. A value of
     one converts to any other with no cast, which {!coerces} does not say. *)

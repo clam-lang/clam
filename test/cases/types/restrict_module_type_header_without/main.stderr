@@ -1,0 +1,8 @@
+error: `memmove` does not have the type that the module type gives it
+    ┌─ main.clm:8:25
+  8 │  module moving : Plain = #include "libc_string.h"; // error: `memmove` has the `restrict`, which `Plain` does not give it
+    │                          ^^^^^^^^^^^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)`, found `void*?(void*? restrict, const void*? restrict, unsigned long)`
+error: `memmove` does not have the type that the module type gives it
+    ┌─ main.clm:21:24
+ 21 │  module b = plain_twice(header); // error: as `moving`
+    │                         ^^^^^^ expected `void*?(void*?, const void*?, unsigned long)`, found `void*?(void*? restrict, const void*? restrict, unsigned long)`

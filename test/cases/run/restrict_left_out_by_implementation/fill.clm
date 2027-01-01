@@ -1,0 +1,12 @@
+int fill(int* out, int n) {
+    *out = n;
+    return n;
+}
+
+module counter {
+    int get(int* out, int n) { return *out + n; }
+}
+
+module loose {
+    int get(int* out, int n) { return *out * 10 + n; }
+}

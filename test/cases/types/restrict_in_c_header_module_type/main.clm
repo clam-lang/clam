@@ -5,5 +5,5 @@ module type Loose { int loose(int*? restrict out, int n); }
 module type Plain { int strict(int*? out, int n); }
 
 module a : Strict = #include "own.h"; // fine: every declaration of `strict` has the `restrict`
-module b : Loose = #include "own.h"; // error: the second declaration of `loose` has no `restrict`
+module b : Loose = #include "own.h"; // fine: `loose` has no `restrict`, as the second declaration has none, and a caller keeps the promise of `Loose`
 module c : Plain = #include "own.h"; // error: `strict` has the `restrict`, which `Plain` does not give it

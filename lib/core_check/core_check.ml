@@ -264,10 +264,13 @@ let expect_variable env global slot =
       | Some (Import_function _) | None ->
           disagrees "a variable that is not imported")
 
+(* A function of a module can stand for the member of a module type, whose type
+   can add a `restrict` on a parameter, as in `module m : Getter = loose;`. *)
 let expect_function env global signature =
   match import_of env (Import_function (global, signature)) with
   | Some (Import_function (_, declared)) ->
-      expect (Function_pointer declared) (Function_pointer signature)
+      if not (Core_type.signature_converts ~from:declared ~into:signature) then
+        expect (Function_pointer declared) (Function_pointer signature)
   | Some (Import_variable _) | None ->
       disagrees "a function that is not imported"
 

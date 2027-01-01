@@ -1,3 +1,0 @@
-module counter { // error: `restrict` in the module type of the `.clmi`
-    int get(int* out, int n) { return *out + n; }
-}

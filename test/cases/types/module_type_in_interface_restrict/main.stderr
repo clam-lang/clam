@@ -1,0 +1,4 @@
+error: `get` does not have the type that the module type gives it
+    ┌─ main.clm:5:8
+  5 │  module strict { // error: `restrict` in the module, and not in `Plain`
+    │         ^^^^^^ expected `int(int*, int)`, found `int(int* restrict, int)`

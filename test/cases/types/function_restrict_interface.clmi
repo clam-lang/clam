@@ -1,0 +1,4 @@
+int fill(int* restrict out, int n);
+int shift(int* out, int n);
+int twice(int* restrict out, int n);
+int again(int* restrict out, int n);

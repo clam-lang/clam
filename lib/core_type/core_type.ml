@@ -33,6 +33,17 @@ let rec aliasing : ty -> Qualifier.aliasing = function
 let qualifiers ({ ty; access } : slot) : Qualifier.qualifiers =
   { access; aliasing = aliasing ty }
 
+let signature_converts ~(from : signature) ~(into : signature) =
+  let param_converts from into =
+    from = into
+    || aliasing from = May_alias
+       && drop_outer_restrict from = drop_outer_restrict into
+  in
+  List.compare_lengths from.params into.params = 0
+  && from.is_variadic = into.is_variadic
+  && from.result = into.result
+  && List.for_all2 param_converts from.params into.params
+
 let imported = function
   | Import_function (global, _) | Import_variable (global, _) -> global
 
