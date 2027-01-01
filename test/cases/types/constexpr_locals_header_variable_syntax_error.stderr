@@ -1,0 +1,24 @@
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_variable_syntax_error.clm:6:17
+  6 │      if (int k = ; n > 2) { return 1; }
+    │                  ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_variable_syntax_error.clm:12:23
+ 12 │      while (int k = 1 +; n > 2) { return 1; }
+    │                        ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_variable_syntax_error.clm:18:21
+ 18 │      switch (int k = ; n) { default: return n; }
+    │                      ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_variable_syntax_error.clm:23:31
+ 23 │      for (constexpr int K = 1 +; n > 2;) { return 1; }
+    │                                ^ expected an expression
+error: expected an expression, found `)`
+    ┌─ constexpr_locals_header_variable_syntax_error.clm:29:34
+ 29 │      if (constexpr int K = 1; n > ) { return 1; }
+    │                                   ^ expected an expression
+error: expected an expression, found `;`
+    ┌─ constexpr_locals_header_variable_syntax_error.clm:36:31
+ 36 │          if (constexpr int K = ; n > 0) { break; }
+    │                                ^ expected an expression
