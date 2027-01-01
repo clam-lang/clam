@@ -771,11 +771,6 @@ module type MODULE_VIEWS = sig
     (** [params decl] is [None] when the module is not a functor. For
         [module f() { }], which is an error, it is [Some []]. *)
 
-    val parameters_span : module_decl -> Source.Span.t option
-    (** [parameters_span decl] is where the parameters of a functor are, with
-        their parentheses: `(p : S)` in [module f(p : S) { }]. It is [None] when
-        the module is not a functor. *)
-
     val ascription : module_decl -> module_ascription option
     (** [ascription decl] is the `: MAP`, which says what the module shows to
         others. It is [None] if it was left out. *)

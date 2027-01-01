@@ -60,7 +60,9 @@ val at : Driver.analysis -> Source.Offset.t -> t option
 (** [at analysis offset] is the name at [offset] in the root of [analysis], and
     else the name that ends at [offset]. So the offset just after a word gives
     that word, which is where an editor has its cursor after a word that was
-    just typed.
+    just typed. A name that ends at [offset] comes before a word at [offset]
+    that is no name: in `module s : Ord;`, the `;` stands for `s`, and its
+    offset gives `Ord`.
 
     It is [None] where there is no name, or one that could not be resolved. A
     member is found only where the check found it, so not in a function that has
