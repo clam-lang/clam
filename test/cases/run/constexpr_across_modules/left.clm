@@ -1,0 +1,19 @@
+module base = #include "base";
+
+constexpr int value(base::Box box) {
+    return or_hundred(base::find(box, 8)) + box.number.i;
+}
+
+constexpr int or_hundred(base::Maybe found) {
+    switch (found) {
+        case .some(n): return n;
+        case .none: return 100;
+    }
+}
+
+// It has a `Held` too, which is another type than that of `base::local`.
+constexpr int local(int n) {
+    type Held = struct { int[3] a; long b; };
+    Held held = { { n, n, n }, 2 };
+    return held.a[2] * (int)held.b + base::local(n);
+}

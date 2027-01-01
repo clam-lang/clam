@@ -332,6 +332,12 @@ module Types = struct
         (** the name of a typedef of a C header for the type of a place with the
             alignment of that place, as in {!Aligned_typedefs.find}, for a
             message *)
+    real : (used_at:Source.Span.t -> Ty.substitution) option;
+        (** what this file puts for the types that its own `.clmi` leaves
+            abstract, and [None] if it has no `.clmi`. Another file that
+            includes the `.clmi` has a `lib::Key*`, which is an `int*` in
+            `lib.clm` after `type Key = int;`. What is wrong with a type is
+            reported at [used_at], and it is an [Error] then. *)
   }
   (** What `Check` asks of the names that are not of a function. They are
       functions, and not the maps of {!t}, as a `constexpr` function can be
@@ -361,6 +367,9 @@ module Types = struct
     applications : application list;
         (** those at the top of the file, in order. The ones in the bodies of
             functors are only in {!realized}. *)
+    real : Ty.substitution option;
+        (** what the file puts for the types that its own `.clmi` leaves
+            abstract, or [None] if it has no `.clmi` *)
     externs : (Symbol.t * Source.Span.t) list;
         (** the names that the file itself declares `extern`, and where. Those
             in a module type are left out, as they declare nothing of C's. *)
@@ -452,8 +461,9 @@ module type S = sig
 
       So `Check` and `Lower` treat a use of the macro as a call. *)
 
-  val declarations : t -> declarations
-  (** [declarations t] answers from what is in [t], all of which is known. Its
+  val declarations : real:Ty.substitution option -> t -> declarations
+  (** [declarations ~real t] answers from what is in [t], all of which is known,
+      and [real] is what {!S.read} found for a file with a `.clmi`. Its
       [real_value] has a table that it makes once, so keep it for all the names
       of a file. *)
 

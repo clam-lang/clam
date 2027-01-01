@@ -1,0 +1,8 @@
+module table = #include "table";
+
+int[table::wrong()] of_wrong = {}; // has no value, and nothing more is said about it
+int[table::uses_wrong()] of_uses = {};
+int[table::right()] of_right = { 1, 2, 3 }; // no call of this file runs, as `table` has an error
+constexpr int N = table::wrong();
+
+int main() { return N; }

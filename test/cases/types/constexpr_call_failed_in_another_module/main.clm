@@ -1,0 +1,43 @@
+module low = #include "low";
+module table = #include "table";
+
+// What fails is in another file, so the error is at the call in this one, and a
+// note says where it is.
+int[table::ratio(0)] of_length = {};
+int of_variable = table::last(3);
+constexpr int OF_CONSTANT = low::down(3); // in `divide`, which `down` calls in the end
+type Kind = enum { OF_ENUMERATOR = low::divide(1, 0) };
+type Bits = struct { unsigned of_width : low::divide(1, 0); };
+int[*] of_index = { [low::divide(1, 0)] = 1 };
+
+int in_function(int n) {
+    switch (n) {
+        case table::ratio(0): // a label
+            return 1;
+        default: return 2;
+    }
+}
+
+// The last place in this file is in the body of `own`.
+constexpr int own(int n) {
+    int one = table::ratio(7);
+    return one + table::ratio(n);
+}
+constexpr int THROUGH_OWN = own(0);
+
+// What is wrong with the whole evaluation is at the call alone.
+constexpr int ENDLESS = low::forever(0);
+constexpr int DEEP = low::deep(0);
+int* local = low::local();
+constexpr int NOT_CONSTEXPR = low::applied(low::plain);
+constexpr bool FUNCTIONS = low::is_same(low::plain, low::plain);
+
+// `low::applied` calls a function of this file, which has the last place.
+constexpr int inverse(int n) { return 1 / (n - 1); }
+constexpr int BACK_HERE = low::applied(inverse);
+
+// It goes to `low`, back here and to `low` again.
+constexpr int divides(int n) { return low::divide(n, 0); }
+constexpr int THERE_AGAIN = low::applied(divides);
+
+int main() { return 0; }

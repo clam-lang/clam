@@ -1,0 +1,81 @@
+error: evaluation of the length of an array failed
+    ┌─ main.clm:6:5
+  6 │  int[table::ratio(0)] of_length = {};
+    │      ^^^^^^^^^^^^^^^ the call of `ratio` stops
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:7:19
+  7 │  int of_variable = table::last(3);
+    │                    ^^^^^^^^^^^^^^ the call of `last` stops
+    = note: in `nth`, at low.clm:5:45: this is out of bounds
+error: evaluation of a constant failed
+    ┌─ main.clm:8:29
+  8 │  constexpr int OF_CONSTANT = low::down(3); // in `divide`, which `down` calls in the end
+    │                              ^^^^^^^^^^^^ the call of `down` stops
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of an enumerator failed
+    ┌─ main.clm:9:36
+  9 │  type Kind = enum { OF_ENUMERATOR = low::divide(1, 0) };
+    │                                     ^^^^^^^^^^^^^^^^^ the call of `divide` stops
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of the width of a bit-field failed
+    ┌─ main.clm:10:42
+ 10 │  type Bits = struct { unsigned of_width : low::divide(1, 0); };
+    │                                           ^^^^^^^^^^^^^^^^^ the call of `divide` stops
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of the index of a designator failed
+    ┌─ main.clm:11:22
+ 11 │  int[*] of_index = { [low::divide(1, 0)] = 1 };
+    │                       ^^^^^^^^^^^^^^^^^ the call of `divide` stops
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of a `case` label failed
+    ┌─ main.clm:15:14
+ 15 │          case table::ratio(0): // a label
+    │               ^^^^^^^^^^^^^^^ the call of `ratio` stops
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of a constant failed
+    ┌─ main.clm:24:18
+ 24 │      return one + table::ratio(n);
+    │                   ^^^^^^^^^^^^^^^ the call of `ratio` stops
+ 25 │  }
+ 26 │  constexpr int THROUGH_OWN = own(0);
+    │                              ------ in this call
+    = note: in `divide`, at low.clm:3:45: this divides by zero
+error: evaluation of a constant failed
+    ┌─ main.clm:29:25
+ 29 │  constexpr int ENDLESS = low::forever(0);
+    │                          ^^^^^^^^^^^^^^^ it takes more than 1048576 steps
+    = help: raise the limit with `-fconstexpr-steps=N`
+error: evaluation of a constant failed
+    ┌─ main.clm:30:22
+ 30 │  constexpr int DEEP = low::deep(0);
+    │                       ^^^^^^^^^^^^ it nests more than 512 calls
+    = help: raise the limit with `-fconstexpr-depth=N`
+error: a constant cannot point to memory of its evaluation
+    ┌─ main.clm:31:14
+ 31 │  int* local = low::local();
+    │               ^^^^^^^^^^^^ the result points to a local of the call
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ main.clm:32:31
+ 32 │  constexpr int NOT_CONSTEXPR = low::applied(low::plain);
+    │                                ^^^^^^^^^^^^^^^^^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
+error: cannot compare pointers to functions in a constant expression
+    ┌─ main.clm:33:28
+ 33 │  constexpr bool FUNCTIONS = low::is_same(low::plain, low::plain);
+    │                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the call of `is_same` stops
+    = note: in `is_same`, at low.clm:21:59: this compares pointers to functions
+    = note: two names may be one function, which is known only when the program is linked
+error: evaluation of a constant failed
+    ┌─ main.clm:36:39
+ 36 │  constexpr int inverse(int n) { return 1 / (n - 1); }
+    │                                        ^^^^^^^^^^^ this divides by zero
+ 37 │  constexpr int BACK_HERE = low::applied(inverse);
+    │                            --------------------- in this call
+error: evaluation of a constant failed
+    ┌─ main.clm:40:39
+ 40 │  constexpr int divides(int n) { return low::divide(n, 0); }
+    │                                        ^^^^^^^^^^^^^^^^^ the call of `divide` stops
+ 41 │  constexpr int THERE_AGAIN = low::applied(divides);
+    │                              --------------------- in this call
+    = note: in `divide`, at low.clm:3:45: this divides by zero

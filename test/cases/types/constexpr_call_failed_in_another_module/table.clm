@@ -1,0 +1,11 @@
+module low = #include "low";
+
+constexpr int ratio(int n) {
+    int same = low::divide(n, 1);
+    return low::divide(7, same);
+}
+
+constexpr int last(int n) {
+    int[3] cells = { 1, 2, 3 };
+    return low::nth(cells, n);
+}

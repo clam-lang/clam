@@ -907,8 +907,9 @@ int get() { return a::eight; }
   in
   let resolved, _ = Resolve.functors names tree ~after:constexpr.uses in
   let typed, diagnostics =
-    Check.functors_of Target.host names ~resolved ~interface:types
+    Check.functors_of Target.host names ~resolved ~interface:types ~real:None
       ~constexpr:constexpr.checked
+      ~of_modules:(fun _ -> failwith "the file includes nothing")
       { path = Path.of_string "cells.clm"; text }
       tree
   in

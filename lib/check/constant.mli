@@ -47,19 +47,34 @@ type undefined = Arithmetic.undefined =
   | Outside of Integer.range
   | Null_pointer
 
+type place_in_module = {
+  function_ : string;
+  file : Path.t;
+      (** of its `.clm`, as the file that is checked would include it *)
+  position : Source.Lines.position;  (** in that file *)
+}
+(** A statement of a function of another module. *)
+
 (** Why a call of a function, where a constant is needed, has no value. *)
 type call_failure =
   | Not_constexpr of string
       (** `f(1)`, where `f` is not `constexpr`, or is a function of C, by its
           name *)
-  | Of_another_module
-      (** a `constexpr` function of an included module, which is not implemented
-          yet *)
   | Being_checked of Symbol.t
       (** a function whose body is being checked, and so needs its own value:
           `case f(1):` in the body of `f` *)
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
-      (** the evaluation stopped at the statement [at] in the body *)
+      (** the evaluation stopped at the statement [at] of a function of this
+          file *)
+  | Stopped_in_module of {
+      problem : Core_eval.problem;
+      at : Source.Span.t;
+          (** in this file: the call, or a statement of a function that it led
+              to *)
+      called : string;  (** the function of another module that [at] calls *)
+      inside : place_in_module;
+          (** where it stopped, in [called] or in a function that it led to *)
+    }  (** the evaluation stopped in a function of another module *)
   | Too_many_steps of int  (** it needs more than that many steps *)
   | Too_deep of int  (** it nests more calls than that *)
   | Stack_full of int

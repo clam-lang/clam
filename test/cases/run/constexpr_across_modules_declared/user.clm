@@ -1,0 +1,16 @@
+// Here the `Point` of `main::declared` and the `Cell` of `main::key` are types of
+// their own. `main.clm` knows what they are.
+module main = #include "main";
+module cell = #include "cell";
+
+module cells = cell::cell(main::key);
+
+constexpr int point(main::declared::Point p) {
+    main::declared::Point* pointer = &p;
+    return pointer.x * 10 + pointer.y;
+}
+
+constexpr int read(cells::Cell* from) {
+    cells::Cell copy = *from;
+    return copy.count + (copy.key == from.key ? 1 : 0);
+}

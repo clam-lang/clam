@@ -1751,7 +1751,7 @@ A string and a function have the type of the pointer beside them.
 
 ### A call of a `constexpr` function runs on its Core
 
-Where a constant is needed, a call of a `constexpr` function of the same module runs at compile time: in a type, in the initializer of a `constexpr` constant or of a module's variable, in a `case` label and in the index of a designator.
+Where a constant is needed, a call of a `constexpr` function runs at compile time: in a type, in the initializer of a `constexpr` constant or of a module's variable, in a `case` label and in the index of a designator.
 
 ```c
 constexpr int triangle(int n) {
@@ -1811,7 +1811,82 @@ error: evaluation of the initializer of a module-level variable failed
     │                 ---------------- in this call
 ```
 
-A call of a function of another module is not implemented yet, as it would need its body from the interface (`DESIGN.md`, "A `constexpr` function of an interface is defined there"). `Check` runs the evaluator, and not `Constant.eval` over the typed tree, so that loops, pointers and locals are done once, on Core, where they are already plain.
+`Check` runs the evaluator, and not `Constant.eval` over the typed tree, so that loops, pointers and locals are done once, on Core, where they are already plain.
+
+### A call can lead to the functions of other modules
+
+A module with no `.clmi` is its own interface, so the bodies of its `constexpr` functions are a part of that (`DESIGN.md`, "A `constexpr` function of an interface is defined there"):
+
+```c
+// low.clm
+constexpr int divide(int a, int b) { return a / b; }
+```
+```c
+// table.clm
+module low = #include "low";
+
+constexpr int ratio(int n) { return low::divide(12, n); } // `main` cannot name `low`
+```
+```c
+// main.clm
+module table = #include "table";
+
+int[table::ratio(3)] four = {}; // an `int[4]`
+int none = table::ratio(0);     // error, below
+```
+
+`main` never opens the other two files. What travels is the `Typed.fn` of each function, as it was checked in its own module:
+
+1. The check of `low.clm` gives its checked functions (`Check.constexpr_functions`). The driver keeps them with the types of `low`, and so does `Interface_artifact`.
+2. The driver gives the check of `main` a function `of_modules`, from the id of a module to its functions. Here `ratio` has the id of `table`, and `divide` that of `low`.
+3. The first evaluation that calls `ratio` lowers it (`Lowered_functions.find`), with the types that `table` knows. So the Core is the same for each file that calls it, and is made once for all of them. A function that no constant calls is never lowered.
+4. `Core_eval.call` runs `ratio`, and asks for `divide` in the same way. Both count for the one limit on steps and the one on nested calls.
+
+Symbols and ids of structs have the id of their module in them, so those of two modules are never the same. `Core_eval.bodies` is the table of the file that is checked, and it knows the structs of all that the file reaches.
+
+The alternatives were to lower each function when its module is read, which costs time for the functions that no constant calls, and to lower it with the types of the file that calls it, which would do so again for each such file.
+
+An error in the body of `ratio` is reported in `table.clm`. Then no call in `main.clm` runs, and nothing is said about it, as for an error in a type there.
+
+**An error is in the file that is checked.** A diagnostic is about one file, and so are all its spans. So an evaluation that stops in another file is reported at the last place that is in this one, and a note says where it stopped. The file in it is written as an `#include` here would write it:
+
+```
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:4:12
+  4 │  int none = table::ratio(0);     // error, below
+    │             ^^^^^^^^^^^^^^^ the call of `ratio` stops
+    = note: in `divide`, at low.clm:1:45: this divides by zero
+```
+
+The last place here can also be a statement of a `constexpr` function of `main.clm` that called `ratio`, or that a function of another module called through a pointer (`stopped` in `constexpr_functions.ml`).
+
+**The file knows more about its own types than the others do**, if it has a `.clmi`:
+
+```c
+// main.clmi
+type Key;
+```
+```c
+// table.clm
+module main = #include "main";
+
+constexpr bool is_none(main::Key*? key) { return key == nullptr; }
+```
+```c
+// main.clm
+module table = #include "table";
+
+type Key = struct { int number; };
+
+constexpr bool has_none() {
+    Key key = { 1 };
+    return table::is_none(&key); // a `Key*`, and in `table` a pointer to an abstract type
+}
+
+int[has_none() ? 1 : 2] two = {};
+```
+
+The evaluator compares types, and would say that `is_none` reads a pointer as one of another type. So `as_seen_here` puts the struct for `main::Key` in the Core of `is_none`, for this file only. That is the substitution that `Interface` itself uses to compare a `.clm` with its `.clmi` (`declarations.real`).
 
 ### A check that is certain to fail is an error
 
@@ -2182,5 +2257,5 @@ For `Check`:
 3. `lib/check/expression.mli`: conversions, places and conditions.
 4. `lib/check/flow.mli`: what is known at each point, with drawings.
 5. `lib/check/deferred.mli`, `cases.mli`, `constant.mli` and `failures.mli`, each with a program.
-6. `lib/check/constexpr_functions.mli`: a call of a `constexpr` function where a constant is needed, with `check` and `runnable` in its `.ml` for the steps. Then `lib/check/constexpr_body.mli` for what a body must not do, and `lib/check/evaluated.mli` for the values that go into the evaluator and come out.
+6. `lib/check/constexpr_functions.mli`: a call of a `constexpr` function where a constant is needed, with `check` and `runnable` in its `.ml` for the steps. `lib/check/lowered_functions.mli` has those of other modules. Then `lib/check/constexpr_body.mli` for what a body must not do, and `lib/check/evaluated.mli` for the values that go into the evaluator and come out.
 7. `lib/check/errors.mli`: every message, with a program that gives it.

@@ -150,6 +150,14 @@ val known_body : bodies -> Symbol.Body_id.t -> Ty.body option
     those of something that a value of [id] holds: {!without_size} reads them.
 *)
 
+val read_body :
+  bodies ->
+  Symbol.Body_id.t ->
+  (Ty.body option, Source.Span.t -> Source.Diagnostic.t) result
+(** [read_body bodies id] is {!known_body}, once the members of [id] and of all
+    that it holds are read, if nobody has needed them yet. It is an [Error] for
+    a struct that needs its own members, as {!without_size} gives it. *)
+
 val has_reported_part : bodies -> Ty.t -> bool
 (** [has_reported_part bodies ty] is whether something was reported about [ty]
     or about the members of what a value of [ty] holds, such as that it is too

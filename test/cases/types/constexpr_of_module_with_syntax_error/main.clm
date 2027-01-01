@@ -1,0 +1,6 @@
+module table = #include "table";
+
+int[table::cut()] of_cut = {}; // has no value, and nothing more is said about it
+int[table::whole()] of_whole = {};
+
+int main() { return 0; }

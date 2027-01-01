@@ -1,0 +1,6 @@
+module table = #include "table"; // error: a cycle
+
+int[table::two()] twos = {}; // has no value, and nothing more is said about it
+constexpr int TWO = table::two();
+
+int main() { return TWO; }

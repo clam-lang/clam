@@ -1,0 +1,9 @@
+module table = #include "table";
+module low = #include "low";
+
+int once = low::count(10); // fine: fewer than 100 steps
+int twice = table::twice(10); // error: the steps of both calls of `count` together are more
+
+constexpr int own() { return once_here() + table::twice(3); }
+constexpr int once_here() { return low::count(7); }
+int of_own = own(); // error: those of this file count too

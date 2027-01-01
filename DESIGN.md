@@ -5081,7 +5081,7 @@ A function marked `constexpr` can be called where a constant is needed, when its
 
 Not implemented yet:
 
-- A call of a `constexpr` function of another module, and the body of one in a `.clmi`.
+- A `constexpr` function in a `.clmi`, with its body, and so a call of one from another module. A call of one in a module that has no `.clmi` works.
 - A call in a type, or in the initializer of a `constexpr` constant, of a function that uses a function of a module that has a module type as a value, as `is_given(own::abs)` for `module own : Absolute = stdlib;`.
 - `static_assert`.
 
@@ -5152,7 +5152,38 @@ int main() { return (int)table::columns(1) - 3; }
 - `constexpr size_t rows(size_t n);` in a `.clmi`, with no body, is an error: `` `constexpr` function declared without a body in an interface ``, with the help ``define it here, as other modules run it at compile time``.
 - Writing `rows` again in `table.clm` is an error: `` `rows` is already defined by the module's interface ``.
 - The body can call only what the interface can name, as anything in an interface: its own `constexpr` functions and those of the interfaces that it includes. So the functions that a constant runs at compile time are all in interfaces.
-- A module with no `.clmi` needs nothing, as the whole file is its interface.
+- A module with no `.clmi` needs nothing, as the whole file is its interface. Its functions can use all that the file has, also what the user cannot name, such as the modules that it includes:
+
+```c
+// low.clm
+constexpr int divide(int a, int b) { return a / b; }
+```
+```c
+// cells.clm
+module low = #include "low";
+
+type Size = struct {
+    int rows;
+    int columns;
+};
+
+constexpr int TWO = 2;
+
+constexpr int count(Size s) { return low::divide(s.rows * s.columns, TWO); }
+constexpr int part(int n) { return low::divide(12, n); }
+```
+```c
+// main.clm
+module cells = #include "cells";
+
+int[cells::count({ 2, 3 })] xs = {}; // fine: an `int[3]`
+int whole = cells::part(0);          // error: evaluation of the initializer of a module-level variable failed
+
+int main() { return (int)xs[..].len - 3; }
+```
+
+- An evaluation that fails in another module is an error of the file that needs the constant, at the call in that file. The body is right for other arguments, and its author may not be the one who can change the call. A note says where it stopped: ``in `divide`, at low.clm:1:45: this divides by zero``.
+- An error in the body itself is reported in its own file, once. Nothing more is said about a call of it.
 
 This keeps the rule that every phase before `mono` sees only the interfaces of other modules. A change to the body changes the interface, so the modules that include it are checked again, which they have to be, as their constants may change.
 

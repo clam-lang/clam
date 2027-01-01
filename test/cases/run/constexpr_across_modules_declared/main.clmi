@@ -1,0 +1,9 @@
+module type Shape {
+    type Point = struct { int x; int y; };
+
+    int sum(Point p);
+}
+module declared : Shape;
+
+module type Key { type Key = int; }
+module key : Key;

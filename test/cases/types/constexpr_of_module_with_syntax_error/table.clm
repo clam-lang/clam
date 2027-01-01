@@ -1,0 +1,3 @@
+constexpr int cut() { return 1 +; } // error: a syntax error, reported here
+
+constexpr int whole() { return 2; }

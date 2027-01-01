@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ table.clm:1:32
+  1 │  constexpr int wrong() { return "a"; } // error: reported here, once
+    │                                 ^^^ expected `int`, found `const char[]`

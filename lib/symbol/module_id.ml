@@ -20,6 +20,12 @@ let name = function
   | File { path; _ } -> Path.file_name path |> Option.value ~default:""
   | Built_in name -> name
 
+let path_from t ~includer =
+  let directory = Option.bind (file includer) Path.parent in
+  match (file t, directory) with
+  | Some file, Some directory -> Path.relative_to ~directory file
+  | None, _ | _, None -> failwith "the path between modules without files"
+
 let compare a b =
   match (a, b) with
   | File { path = a; _ }, File { path = b; _ } -> Path.compare a b

@@ -1645,6 +1645,11 @@ let without_size t ty =
   | Some _ as diagnostic -> diagnostic
   | None -> cycle_in t.store.bodies (Ty.bodies_held ty)
 
+let read_body bodies id =
+  match cycle_in bodies [ id ] with
+  | Some diagnostic -> Error diagnostic
+  | None -> Ok (known_body bodies id)
+
 type enumerator_read = Enumerator_read | Enumerator_being_read
 
 let item_around bodies at id =

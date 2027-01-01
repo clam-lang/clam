@@ -1,0 +1,24 @@
+module low = #include "low";
+
+module type Any { type Key; }
+
+module cells(elem : Any) {
+    int[low::twice(4)] held = {}; // runs when `main.clm` applies `cells`
+
+    type Row = struct { elem::Key[low::twice(2)] keys; };
+
+    int count() {
+        int[low::twice(3)] local = {};
+        return (int)local[..].len;
+    }
+}
+
+module ints {
+    type Key = int;
+}
+module own = cells(ints);
+
+constexpr int row_length() {
+    own::Row row = {};
+    return (int)row.keys[..].len;
+}

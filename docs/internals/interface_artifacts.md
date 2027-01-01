@@ -143,11 +143,11 @@ module cells(elem : Any) {
 }
 ```
 
-So the artifact has the checked functions, and what each name in them stands for (`Interface_artifact.constexpr`). That is the test `a functor calls the constexpr functions of an artifact`.
+So does a file that includes `cells`, as in `int[cells::width(2)] four = {};` ([check.md](check.md), "A call can lead to the functions of other modules"). So the artifact has the checked functions, and what each name in them stands for (`Interface_artifact.constexpr`). That is the test `a functor calls the constexpr functions of an artifact`.
 
-They are values. While the types are read, `Constexpr_functions.t` changes as functions are checked and lowered, and `check_all` takes the result out of it. What was lowered stays behind, as the Core of a function has the path of the file in it, which is not an input of the artifact: a path can be written in two ways. A function that is called again is lowered again.
+They are values. While the types are read, `Constexpr_functions.t` changes as functions are checked and lowered, and `check_all` takes the result out of it. What was lowered stays behind, as the Core of a function has the path of the file in it, which is not an input of the artifact: a path can be written in two ways. A function that is called again is lowered again: once for the functors and the other functions of its file, and once for all the files that include it (`for_others` in `driver.ml`).
 
-An edit of the body of `width` changes the text of `cells.clm`, and so the artifact of each file that reaches it. That is as it should be, as the body can change a length there. An edit of any other body does the same, though it changes nothing that others see: the text is compared as a whole.
+An edit of the body of `width` changes the text of `cells.clm`, and so the artifact of each file that reaches it. That is as it should be, as the body can change a length there, and in a file that reaches `cells` only through others. An edit of any other body does the same, though it changes nothing that others see: the text is compared as a whole.
 
 ## What it costs
 

@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ main.clm:3:19
+  3 │  type Opaque = int[table::size()]; // error: `is_null` needs to know what an `Opaque*` is
+    │                    ^^^^^^^^^^^^^ refers to the type being defined

@@ -763,35 +763,59 @@ let default_twice span ~earlier =
     ~related:[ (earlier, "first `default` here") ]
     "multiple `default` labels in one `switch`"
 
-let functions_compared ~at ~call =
-  Diagnostic.error at ~label:"this compares pointers to functions"
-    ~related:[ (call, "in this call") ]
-    ~notes:
-      [
-        Note
-          "two names may be one function, which is known only when the program \
-           is linked";
-      ]
-    "cannot compare pointers to functions in a constant expression"
+type stop = { message : string; label : string; notes : Diagnostic.note list }
 
-(* What [problem] at the statement [at] of the evaluation of [call] gives,
-   where [failed] says that the evaluation failed. *)
-let evaluation_stopped ~failed ~at ~call (problem : Core_eval.problem) =
-  let stopped label =
-    Diagnostic.error at ~label ~related:[ (call, "in this call") ] failed
-  in
+(* What [problem] is at its statement, where [failed] says that the evaluation
+   failed. *)
+let stop ~failed (problem : Core_eval.problem) =
+  let because label = { message = failed; label; notes = [] } in
   match problem with
-  | Undefined undefined -> stopped (undefined_label undefined)
-  | Freed -> stopped "this uses a pointer to a variable that no longer exists"
-  | Reinterpreted -> stopped "this sees a value as one of another type"
+  | Undefined undefined -> because (undefined_label undefined)
+  | Freed -> because "this uses a pointer to a variable that no longer exists"
+  | Reinterpreted -> because "this sees a value as one of another type"
   | Called_as_another_type ->
-      stopped "this calls a function as one of another type"
-  | Inactive_member -> stopped "this uses a member that is not the one set"
-  | Volatile -> stopped "this reads or writes a `volatile` place"
-  | Writes_text -> stopped "this writes to a string literal"
-  | Writes_const -> stopped "this writes to a `const` object"
-  | Not_constant -> stopped "this is only known when the program runs"
-  | Compares_functions -> functions_compared ~at ~call
+      because "this calls a function as one of another type"
+  | Inactive_member -> because "this uses a member that is not the one set"
+  | Volatile -> because "this reads or writes a `volatile` place"
+  | Writes_text -> because "this writes to a string literal"
+  | Writes_const -> because "this writes to a `const` object"
+  | Not_constant -> because "this is only known when the program runs"
+  | Compares_functions ->
+      {
+        message =
+          "cannot compare pointers to functions in a constant expression";
+        label = "this compares pointers to functions";
+        notes =
+          [
+            Note
+              "two names may be one function, which is known only when the \
+               program is linked";
+          ];
+      }
+
+(* The call is another place only if [at] is in a function that it led to. *)
+let in_call ~at ~call =
+  if Source.Span.compare at call = 0 then [] else [ (call, "in this call") ]
+
+let stopped_at ~failed ~at ~call problem =
+  let { message; label; notes } = stop ~failed problem in
+  Diagnostic.error at ~label ~related:(in_call ~at ~call) ~notes message
+
+(* A span is in the file of its diagnostic, so the place in the other file is in
+   a note. *)
+let stopped_in_module ~failed ~at ~call ~called
+    ({ function_; file; position = { line; column } } :
+      Constant.place_in_module) problem =
+  let { message; label; notes } = stop ~failed problem in
+  let place =
+    Format.asprintf "in `%s`, at %s.clm:%d:%d: %s" function_
+      (Path.to_string file) line column label
+  in
+  Diagnostic.error at
+    ~label:(Format.asprintf "the call of `%s` stops" called)
+    ~related:(in_call ~at ~call)
+    ~notes:(Diagnostic.Note place :: notes)
+    message
 
 let not_constexpr_call span name =
   Diagnostic.error span
@@ -808,15 +832,14 @@ let call_failed what call (failure : Constant.call_failure) =
   let failed = Format.asprintf "evaluation of %s failed" what in
   match failure with
   | Not_constexpr name -> not_constexpr_call call name
-  | Of_another_module ->
-      Diagnostic.not_implemented call
-        "calling a `constexpr` function of another module in a constant is"
   | Being_checked symbol ->
       let name = Symbol.name symbol in
       Diagnostic.error call
         ~label:(Format.asprintf "the body of `%s` needs this value" name)
         (Format.asprintf "cycle detected when checking `%s`" name)
-  | Stopped_at { problem; at } -> evaluation_stopped ~failed ~at ~call problem
+  | Stopped_at { problem; at } -> stopped_at ~failed ~at ~call problem
+  | Stopped_in_module { problem; at; called; inside } ->
+      stopped_in_module ~failed ~at ~call ~called inside problem
   | Too_many_steps limit ->
       Diagnostic.error call
         ~label:(Format.asprintf "it takes more than %d steps" limit)

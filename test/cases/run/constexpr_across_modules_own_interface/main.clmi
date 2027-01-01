@@ -1,0 +1,4 @@
+type Opaque;
+type Box = struct { Opaque* inside; int count; };
+type Parts = struct { int first; Opaque*? none; Cells cells; };
+type Cells = struct { int[2] of; };

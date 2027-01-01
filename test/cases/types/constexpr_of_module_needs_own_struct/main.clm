@@ -1,0 +1,8 @@
+module table = #include "table";
+
+module rows {
+    type Row = struct { int[table::count()] cells; }; // error: needs a `Pair`, which has a `Row`
+}
+module held = rows;
+
+int main() { return 0; }

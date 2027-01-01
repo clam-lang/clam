@@ -11,7 +11,7 @@ let only_called = Value.only_called
 let in_constant = Value.in_constant
 let enumerator_being_read = Value.enumerator_being_read
 
-let declarations { values; types; realized; _ } =
+let declarations ~real { values; types; realized; _ } =
   let real_values = Real_values.create realized in
   let aligned_typedefs = Aligned_typedefs.among types in
   {
@@ -20,6 +20,7 @@ let declarations { values; types; realized; _ } =
     type_ = (fun symbol ~used_at:_ -> Symbol.Map.find_opt symbol types);
     real_value = (fun symbol -> Some (Real_values.real real_values symbol));
     aligned_typedef = Aligned_typedefs.find aligned_typedefs;
+    real = Option.map (fun real ~used_at:_ -> real) real;
   }
 
 let no_names : names =
@@ -921,7 +922,7 @@ and named_in_constant types names path : name_in_constant =
    function whose type depended on whether an enum has been read would not be
    the same function each time, so an enumerator of one that is being read is a
    cycle there. *)
-let on_demand types : declarations =
+let on_demand types ~has_interface : declarations =
   let value symbol ~used_at =
     match found types symbol ~used_at with
     | Declared value -> Some value
@@ -943,12 +944,14 @@ let on_demand types : declarations =
         else Some symbol
   in
   let aligned_typedefs = Aligned_typedefs.among types.given in
+  let real ~used_at = real types ~cyclic:(cyclic_use types ~used_at) in
   {
     value;
     is_type;
     type_;
     real_value;
     aligned_typedef = Aligned_typedefs.find aligned_typedefs;
+    real = (if has_interface then Some real else None);
   }
 
 let constant_in types names =
@@ -2856,7 +2859,14 @@ let read target module_ origin ~interface ~included ~checks file =
         reported_uses = Source.Span.Set.empty;
       }
   and checked_by : _ checks Lazy.t =
-    lazy (checks { declarations = on_demand (Lazy.force types); bodies })
+    lazy
+      (checks
+         {
+           declarations =
+             on_demand (Lazy.force types)
+               ~has_interface:(Option.is_some interface);
+           bodies;
+         })
   in
   let types = Lazy.force types in
   let elaborate =
@@ -3195,6 +3205,7 @@ let read target module_ origin ~interface ~included ~checks file =
         own;
         included;
         applications = at_top;
+        real = Option.map (Fun.const real) interface;
         externs;
         noted =
           (let member_declarations = Elaborate.member_declarations elaborate

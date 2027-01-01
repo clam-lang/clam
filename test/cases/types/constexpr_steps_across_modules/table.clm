@@ -1,0 +1,3 @@
+module low = #include "low";
+
+constexpr int twice(int n) { return low::count(n) + low::count(n); }

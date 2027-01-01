@@ -11,11 +11,22 @@ type undefined = Arithmetic.undefined =
   | Outside of Integer.range
   | Null_pointer
 
+type place_in_module = {
+  function_ : string;
+  file : Path.t;
+  position : Source.Lines.position;
+}
+
 type call_failure =
   | Not_constexpr of string
-  | Of_another_module
   | Being_checked of Symbol.t
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
+  | Stopped_in_module of {
+      problem : Core_eval.problem;
+      at : Source.Span.t;
+      called : string;
+      inside : place_in_module;
+    }
   | Too_many_steps of int
   | Too_deep of int
   | Stack_full of int

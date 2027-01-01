@@ -52,6 +52,8 @@ type interface = {
   types : Interface.t;  (** its own *)
   externs : Externs.seen;
   constexpr : Artifact.constexpr;
+  for_others : Check.lowered_functions Lazy.t;
+      (** the functions of [constexpr], for the files that include the module *)
   fingerprint : Interface_artifact.Fingerprint.t option;
       (** of its artifact. The `.clm` of the module that is compiled has none,
           so a file that includes it is not kept. *)
@@ -76,6 +78,7 @@ type declared = {
       (** what [Interface] notes of the names outside of functions *)
   own : Interface.t;  (** the types of what the file declares *)
   types : Interface.t;  (** its own and those of the modules that it reaches *)
+  real : Ty.substitution option;  (** as in [Interface.file] *)
   applications : Interface.application list;  (** those in the file *)
   includes : Module_id.t list;
   externs : Externs.sources;
@@ -146,7 +149,15 @@ let types_for_file st ~path modules =
 
 let add_interface st id ~(file : file) ~includes ~types ~externs ~constexpr
     ~fingerprint =
-  let interface = { file; types; externs; constexpr; fingerprint } in
+  let for_others =
+    lazy
+      (Check.for_others constexpr.Artifact.checked
+         { path = file.path; text = file.text }
+         (Known_types.of_module st.known id))
+  in
+  let interface =
+    { file; types; externs; constexpr; for_others; fingerprint }
+  in
   st.interfaces <- Ids.add id interface st.interfaces;
   Known_types.add_module st.known id types
     (reach_of st ~path:file.path includes);
@@ -570,6 +581,14 @@ let calls st ~reaches_error : Check.calls =
     Run
       { steps = st.options.constexpr_steps; depth = st.options.constexpr_depth }
 
+(* The `constexpr` functions of the modules that a file reaches, each of which was
+   read before it. *)
+let of_modules st : Check.of_modules =
+ fun id ->
+  match Ids.find_opt id st.interfaces with
+  | Some { for_others; _ } -> Lazy.force for_others
+  | None -> failwith "a function of a module that was not read"
+
 (* The types of what the file declares, and its `constexpr` functions, in which
    [uses] has the names. A function is lowered where a constant calls it, which
    needs names and included modules without errors: [reaches_error] is whether
@@ -580,7 +599,8 @@ let read_types st { path; text; file; _ } names ~uses ~reaches_error ~interface
   let (types, checked), type_diagnostics =
     Interface.read target names (origin_of path) ~interface ~included
       ~checks:
-        (Check.constexpr target names ~resolved:uses ~calls { path; text } file)
+        (Check.constexpr target names ~resolved:uses ~calls
+           ~of_modules:(of_modules st) { path; text } file)
       file
   in
   (types, { Artifact.uses; checked }, type_diagnostics)
@@ -693,7 +713,14 @@ and make_artifact st ~including ~earlier id path ~text =
   let known_by_others = types_for_file st ~path (module_ids includes) in
   let uses, use_diagnostics = Resolve.constexpr_functions names parsed.file in
   let name_diagnostics = name_diagnostics @ use_diagnostics in
-  let ( { Interface.own = types; included = _; externs; applications; noted },
+  let ( {
+          Interface.own = types;
+          included = _;
+          real = _;
+          externs;
+          applications;
+          noted;
+        },
         constexpr,
         type_diagnostics ) =
     read_types st parsed names ~uses
@@ -749,6 +776,7 @@ type resolved = {
       (** what [Interface] notes of the names outside of functions *)
   constexpr : Artifact.constexpr;  (** with the names of the whole file *)
   types : Interface.t;  (** its own and those of the modules that it reaches *)
+  real : Ty.substitution option;  (** as in [Interface.file] *)
   applications : Interface.application list;
   externs : Externs.sources;
   diagnostics : Source.Diagnostic.t list;
@@ -795,7 +823,7 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
           Known_types.reached st.known
             (reach_of st ~path (id :: module_ids includes)) )
   in
-  let ( { Interface.own; included; applications; externs; noted },
+  let ( { Interface.own; included; real; applications; externs; noted },
         constexpr,
         type_diagnostics ) =
     read_types st parsed names ~uses
@@ -816,6 +844,7 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
     noted;
     own;
     types;
+    real;
     constexpr;
     applications;
     includes = module_ids includes;
@@ -837,6 +866,7 @@ let resolve_module st path =
          noted;
          own;
          types;
+         real;
          constexpr;
          applications;
          includes;
@@ -865,6 +895,7 @@ let resolve_module st path =
     noted;
     constexpr;
     types;
+    real;
     applications;
     externs;
     diagnostics;
@@ -879,7 +910,8 @@ let check_module st path =
   let typed, diagnostics =
     let { Artifact.uses; checked } = module_.constexpr in
     Check.run target module_.names ~resolved:uses ~interface:module_.types
-      ~constexpr:checked (source_of module_.parsed) module_.parsed.file
+      ~real:module_.real ~constexpr:checked ~of_modules:(of_modules st)
+      (source_of module_.parsed) module_.parsed.file
   in
   record_diagnostics st module_.parsed (module_.diagnostics @ diagnostics);
   { module_; typed }
@@ -1615,14 +1647,14 @@ type with_functors = {
 let implementation_with_functors st id =
   match Ids.find_opt id st.interfaces with
   | Some { file = { origin = Implementation; _ } as file; constexpr; _ } ->
-      Some (file, Known_types.reached_by_module st.known id, constexpr)
+      Some (file, Known_types.reached_by_module st.known id, None, constexpr)
   | Some { file = { origin = Interface; _ }; _ } ->
       implementation_behind st id
       |> Option.map
            (fun
-             ({ parsed; names; noted_names; noted; types; constexpr; _ } :
+             ({ parsed; names; noted_names; noted; types; real; constexpr; _ } :
                declared)
-           -> (file_of parsed names ~noted_names noted, types, constexpr))
+           -> (file_of parsed names ~noted_names noted, types, real, constexpr))
   | None -> failwith "a functor of a module that was not read"
 
 (* The bodies of the functors in another module. An error in one is found again
@@ -1633,14 +1665,15 @@ let check_functors_of st id =
        (fun
          ( ({ path; text; tree; names; _ } : file),
            types,
+           real,
            { Artifact.uses; checked } )
        ->
          let resolved, name_diagnostics =
            Resolve.functors names tree ~after:uses
          in
          let typed, diagnostics =
-           Check.functors_of target names ~resolved ~interface:types
-             ~constexpr:checked { path; text } tree
+           Check.functors_of target names ~resolved ~interface:types ~real
+             ~constexpr:checked ~of_modules:(of_modules st) { path; text } tree
          in
          name_diagnostics @ diagnostics
          |> List.filter Source.Diagnostic.is_error

@@ -1,0 +1,8 @@
+module coll = #include "ui/coll";
+
+module ints {
+    type Key = int;
+}
+module a = coll::cells(ints);
+
+int main() { return a::broken; }

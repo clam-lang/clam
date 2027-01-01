@@ -1,0 +1,5 @@
+module first = #include "a/low";
+module second = #include "b/low";
+
+int of_first = first::divide(0); // error: in a/low.clm
+int of_second = second::divide(0); // error: in b/low.clm

@@ -1,0 +1,10 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:4:16
+  4 │  int of_first = first::divide(0); // error: in a/low.clm
+    │                 ^^^^^^^^^^^^^^^^ the call of `divide` stops
+    = note: in `divide`, at a/low.clm:1:38: this divides by zero
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:5:17
+  5 │  int of_second = second::divide(0); // error: in b/low.clm
+    │                  ^^^^^^^^^^^^^^^^^ the call of `divide` stops
+    = note: in `divide`, at b/low.clm:1:38: this divides by zero
