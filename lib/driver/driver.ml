@@ -197,23 +197,36 @@ let id_of st path =
   Fs.canonicalize_file path |> Path.without_extension
   |> Module_id.of_file ~project_root:st.project_root
 
+(* The modules whose interfaces are being read, each one included by the next:
+   as a list for an error, and as a set to look in. *)
+module Including = struct
+  type t = { chain : Module_id.t list; ids : Module_id.Set.t }
+
+  let empty = { chain = []; ids = Module_id.Set.empty }
+
+  let add id { chain; ids } =
+    { chain = id :: chain; ids = Module_id.Set.add id ids }
+
+  let mem id { ids; _ } = Module_id.Set.mem id ids
+end
+
 (* The modules that include each other in a circle, for the error. Say `main`
    includes `x`, that includes `y`, and that includes `x` again. Then
    [including] is `y`, `x`, `main`, and the result is `x`, `y`, `x`: `main` is
    no part of it. *)
-let cycle_to id including =
+let cycle_to id (including : Including.t) =
   let rec back = function
     | [] -> []
     | m :: _ when Module_id.equal m id -> [ m ]
     | m :: rest -> m :: back rest
   in
-  List.rev (id :: back including)
+  List.rev (id :: back including.chain)
 
 (* [id] is one of [including], whose last is the module that is compiled, or one
    that it includes if it has a `.clmi`. *)
-let cycle st id including : Modules.t Modules.included =
+let cycle st id (including : Including.t) : Modules.t Modules.included =
   let ids = cycle_to id including in
-  match List.rev including with
+  match List.rev including.chain with
   | root :: _ :: _ when Module_id.equal id root ->
       st.cycle_of_root <- Some ids;
       Leads_to_root
@@ -382,21 +395,22 @@ and include_module st ~including ~from name =
       let id = id_of st path in
       match Ids.find_opt id st.interfaces with
       | _ when Module_id.equal id (id_of st from) -> Modules.Cycle [ id; id ]
-      | _ when List.exists (Module_id.equal id) including ->
-          cycle st id including
+      | _ when Including.mem id including -> cycle st id including
       | Some interface -> Modules.Included interface.file.names
       | None -> (
           let ({ file; _ } : interface) =
             read_interface st ~including id path
           in
-          match including with
+          match including.chain with
           | [ _ ] -> cycle_or_included st file.names
           | [] | _ :: _ :: _ -> Modules.Included file.names))
 
 (* A module as others see it, from its {!interface_file}. *)
 and read_interface st ~including id path =
   let parsed = parse_file st path in
-  let include_ = include_ st ~including:(id :: including) ~from:path in
+  let include_ =
+    include_ st ~including:(Including.add id including) ~from:path
+  in
   let names, name_diagnostics =
     match origin_of path with
     | Interface -> Modules.of_interface id ~include_ parsed.file
@@ -437,7 +451,8 @@ and read_interface st ~including id path =
 (* The interface of the module that is compiled, if it has a `.clmi`. *)
 let own_interface st id path =
   let path = interface_of path in
-  if exists st path then Some (read_interface st ~including:[] id path)
+  if exists st path then
+    Some (read_interface st ~including:Including.empty id path)
   else None
 
 (* A module with its names resolved. *)
@@ -462,7 +477,10 @@ let read_implementation st id path ~(interface : interface option) : declared =
   let parsed = parse_file st path in
   (* What it includes can include its interface, which was read before. If it has
      none, that would be this file, and a cycle. *)
-  let including = if Option.is_some interface then [] else [ id ] in
+  let including =
+    if Option.is_some interface then Including.empty
+    else Including.add id Including.empty
+  in
   let include_ = include_ st ~including ~from:path in
   let names, name_diagnostics =
     Modules.of_implementation id
@@ -650,7 +668,7 @@ let analyse_implementation st path =
 
 let analyse_interface st path =
   let id = id_of st path in
-  let (_ : interface) = read_interface st ~including:[] id path in
+  let (_ : interface) = read_interface st ~including:Including.empty id path in
   match st.trees with
   | [] -> failwith "an interface that was read has no tree"
   | root :: _ ->
