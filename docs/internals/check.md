@@ -564,6 +564,26 @@ error: `scale` redeclared with a different name for a parameter
 
 A function of a C header is `Declared_in_c`, and only its type is compared, as in C. Whether a module is what its module type says compares only the types as well (`Matching`).
 
+### A qualifier that no caller or body can see is a warning
+
+```c
+extern int count(const int n);
+extern const int twice(int n);
+```
+
+```
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ main.clm:1:18
+  1 │  extern int count(const int n);
+    │                   ^^^^^ only the body can see this
+warning: `const` on the result of a function has no effect
+    ┌─ main.clm:2:8
+  2 │  extern const int twice(int n);
+    │         ^^^^^ the result is a value, not a place
+```
+
+The elaborated type has already lost these qualifiers, so `Interface.function_` looks at the written one, and points at the token to remove (`Function_declarations.param_without_effect` and `result_without_effect`). A qualifier that comes with a typedef of a C header is not written there, and is no warning. A type that is reported as wrong gets no warning as well, as for `int restrict wrong()`, where `int` cannot be `restrict`.
+
 ### An abstract type is only known to its own module
 
 `Ty.Abstract` is a type seen from outside the module that defines it, and has that type's symbol. It equals only itself.

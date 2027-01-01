@@ -61,6 +61,17 @@ let name_differs name span ~(earlier : string option) ~first_at =
     (Format.asprintf "`%s` redeclared with a different name for a parameter"
        name)
 
+let param_qualifier_without_effect (token : Token.t) =
+  Diagnostic.warning token.span ~label:"only the body can see this"
+    (Format.asprintf
+       "`%s` on a parameter has no effect in a declaration without a body"
+       (Token.to_string token.kind))
+
+let result_qualifier_without_effect (token : Token.t) =
+  Diagnostic.warning token.span ~label:"the result is a value, not a place"
+    (Format.asprintf "`%s` on the result of a function has no effect"
+       (Token.to_string token.kind))
+
 (* Declarations agree *)
 
 let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
@@ -119,3 +130,28 @@ let disagreements name span ~(earlier : function_) ~first ~(later : function_)
   in
   constexpr_agrees name span ~earlier:earlier.constexpr ~later:later.constexpr
   @ params
+
+(* What has no effect *)
+
+(* The qualifiers written on the type [ty] itself, outermost first: the `const`
+   after the `*` in `const int* const p`, and the `const` of
+   `const int[4] a`. *)
+let rec own_qualifiers : ty -> Token.t list = function
+  | Ty_qualified { qualifiers; ty } -> qualifiers @ own_qualifiers ty
+  | Ty_array { elem; _ } -> own_qualifiers elem
+  | Ty_specifier _ | Ty_pointer _ | Ty_optional _ | Ty_slice _ | Ty_function _
+    ->
+      []
+
+let written_qualifiers written =
+  Type.structure written |> Option.fold ~none:[] ~some:own_qualifiers
+
+let is_access (token : Token.t) =
+  match token.kind with Const | Volatile -> true | _ -> false
+
+let param_without_effect written =
+  written_qualifiers written |> List.filter is_access
+  |> List.map param_qualifier_without_effect
+
+let result_without_effect written =
+  written_qualifiers written |> List.map result_qualifier_without_effect

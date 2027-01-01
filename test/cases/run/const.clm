@@ -22,7 +22,7 @@ int sum(const int[] xs) {
 int read(const int* p) { return *p; }
 int width(const Point* p) { return p.x; }
 bool present(const void*? p) { return p != nullptr; }
-const int constant() { return 4; }
+int constant() { return 4; }
 
 int main() {
     digit(sum(primes));

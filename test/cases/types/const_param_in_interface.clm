@@ -1,0 +1,2 @@
+int count(const int n) { return n; } // fine: the body sees it
+int read(const int* p) { return *p; }

@@ -1,0 +1,12 @@
+const int twice(int n); // warning: `const` on the result
+volatile int ticks(); // warning: `volatile` on the result
+int* const first(int* p); // warning: on the pointer itself
+int* restrict only(int* p); // warning: `restrict` on the result
+const int* name(const int* n); // fine: about what the pointer points to
+int restrict wrong() { return 0; } // error only: `int` cannot be `restrict`
+
+const int twice(int n) { return 2 * n; } // warning: also in the definition
+volatile int ticks() { return 0; }
+int* const first(int* p) { return p; }
+int* restrict only(int* p) { return p; }
+const int* name(const int* n) { return n; }

@@ -1,6 +1,7 @@
-(** What the declarations of one function in Clam must say the same. [Interface]
-    uses it for each function that a file declares, in a `.clm`, in a `.clmi`
-    and in a module type.
+(** What the declarations of one function in Clam must say the same, and what a
+    declaration of a function says that has no effect. [Interface] uses it for
+    each function that a file declares, in a `.clm`, in a `.clmi` and in a
+    module type.
 
     Declarations agree on all that a caller can see, and only the definition
     says what only the body sees:
@@ -20,7 +21,11 @@
     The second declaration can be the one of the `.clm` and the first that of
     its `.clmi`, which is what a caller sees. The types are compared before, by
     [Ty.signatures_agree]. What a C header declares keeps C's rules, which
-    compare only the types ([Declared_in_c]). *)
+    compare only the types ([Declared_in_c]).
+
+    In a declaration without a body, a `const` or `volatile` on a parameter
+    itself has no effect, and neither has a qualifier on the result itself
+    anywhere. Each is a warning, as code that is legitimate but pointless is. *)
 
 open Interface_intf.Types
 
@@ -73,3 +78,33 @@ val disagreements :
     v}
 
     Nothing is compared if either is declared by a C header. *)
+
+(** {1 What has no effect} *)
+
+val param_without_effect : Ast.type_ -> Source.Diagnostic.t list
+(** [param_without_effect written] is a warning for each `const` and `volatile`
+    on the parameter itself, whose type is [written], in a declaration without a
+    body. Only the body can see them:
+
+    {v
+    int count(const int n);      warning: `const` on a parameter has no effect in a declaration without a body
+    int count(const int n) {     fine: the body cannot assign to `n`
+        return n;
+    }
+    v}
+
+    A qualifier of the elements of an array counts as one of the array, as it
+    does for a variable: it is in `const int[4] a`. One that is about what a
+    pointer points to, as in `const int* p`, is not about the parameter. A
+    `restrict` is, but a caller sees it, so it is no warning. *)
+
+val result_without_effect : Ast.type_ -> Source.Diagnostic.t list
+(** [result_without_effect written] is a warning for each `const`, `volatile`
+    and `restrict` on the result itself, whose type is [written]. The caller
+    gets a value, which is in no place:
+
+    {v
+    const int twice(int n);             warning: `const` on the result of a function has no effect
+    int* restrict first(int* p);        warning: `restrict` on the result of a function has no effect
+    const int* name(int n);             fine: about what the pointer points to
+    v} *)

@@ -1,0 +1,2 @@
+int count(const int n); // warning: `const` has no effect here
+int read(const int* p); // fine: about what `p` points to
