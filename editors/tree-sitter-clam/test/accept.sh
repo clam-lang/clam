@@ -19,6 +19,10 @@ files=$(
   for dir in "$@"; do clean_cases "$dir"; done
 )
 
+if [ -z "$files" ]; then
+  echo "no files to parse"
+  exit 1
+fi
 total=$(echo "$files" | wc -l | tr -d ' ')
 status=0
 output=$(echo "$files" | xargs tree-sitter parse --quiet 2>&1) || status=$?

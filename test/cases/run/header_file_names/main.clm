@@ -1,0 +1,23 @@
+// A functor applied to the module of a header whose file name has a space or parentheses in it
+module spaced = #include "my header.h";
+module parens = #include "we(ird).h";
+module time = #include "<sys/time.h>";
+
+module type Any = {};
+
+module counted(m : Any) {
+    type Count = struct { int n; };
+
+    Count zero() { return { 0 }; }
+}
+
+module a = counted(spaced);
+module b = counted(parens);
+module c = counted(time);
+
+int main() {
+    a::Count x = a::zero();
+    b::Count y = b::zero();
+    c::Count z = c::zero();
+    return x.n + y.n + z.n;
+}

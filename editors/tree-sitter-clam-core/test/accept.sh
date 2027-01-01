@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 
 files=$(find ../../test/cases/codegen -type f -name '*.clmcore' | sort)
 
+if [ -z "$files" ]; then
+  echo "no files to parse"
+  exit 1
+fi
 total=$(echo "$files" | wc -l | tr -d ' ')
 status=0
 output=$(echo "$files" | xargs tree-sitter parse --quiet 2>&1) || status=$?

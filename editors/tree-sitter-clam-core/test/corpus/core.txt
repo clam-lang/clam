@@ -479,3 +479,78 @@ void f() {
               (init_item
                 (e_lit
                   (number))))))))))
+
+================================================================================
+A type of a C header, and a header whose name has brackets in it
+================================================================================
+
+type <C>::Outer@(we(ird).h:85) = struct { <C>::Point@(my header.h:8); };
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (path
+      (identifier)
+      (identifier))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_name
+                (path
+                  (identifier)
+                  (identifier))))))))))
+
+================================================================================
+A type of a functor whose argument is an application
+================================================================================
+
+type main::Set@284<main::map(main::ints, <h.h>)::down> = struct { int; };
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (path
+      (identifier)
+      (identifier))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic))))))))
+
+================================================================================
+A member that is a keyword of Clam
+================================================================================
+
+int main::f() {
+  return p.type + q->module;
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (path
+      (identifier)
+      (identifier))
+    (param_list)
+    (block
+      (return_stmt
+        (e_binary
+          (e_member
+            (e_path
+              (path
+                (identifier)))
+            (identifier))
+          (e_member
+            (e_path
+              (path
+                (identifier)))
+            (identifier)))))))
