@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx token lexer machinery lookahead)
+ (libraries stdx token lexer machinery lookahead type_ahead)
  (preprocess
   (pps ppx_expect)))

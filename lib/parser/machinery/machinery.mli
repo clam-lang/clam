@@ -208,6 +208,9 @@ val kind_at : state -> int -> Token.kind
 (** [kind_at st position] is the kind of the token at [position], and the end of
     the file for a position past it. *)
 
+val types_ahead : state -> Type_ahead.t
+(** [types_ahead st] is what [Lookahead] knows of the types in the file. *)
+
 val closing : state -> int -> int option
 (** [closing st position] is the position of the bracket that closes the opening
     bracket at [position]. It is [None] if nothing closes it, or if there is no

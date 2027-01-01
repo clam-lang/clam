@@ -2,4 +2,4 @@
  (name lookahead)
  (flags
   (:standard -open Stdx))
- (libraries stdx token machinery))
+ (libraries stdx token machinery type_ahead))

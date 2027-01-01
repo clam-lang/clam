@@ -2,7 +2,7 @@ open Machinery
 
 let state src = make (Lexer.run src).tokens
 
-let pp_shape ppf (shape : Lookahead.shape) =
+let pp_shape ppf (shape : Type_ahead.shape) =
   Format.pp_print_string ppf
     (match shape with
     | Type_only -> "only a type"

@@ -623,6 +623,8 @@ error: expected `;`, found `:`
 
 `Lookahead.type_ st position` finds the type that starts at a position. It says where the type ends, and which shape it has (see "Type or expression"). A scan adds no event and reports nothing. It looks with `Machinery.kind_at`, which burns no fuel.
 
+No type is scanned twice. In `(x * (x * (x * x)))` the scan at the first `(` goes up to the last `)`, and the parser asks again at each `(` inside. So `Lookahead.type_at` keeps its answer for each position (`Type_ahead`). Without that, the time would grow with the square of the depth.
+
 It accepts what `Types.type_` reads without an error, and the two forms at the end of the list, which are reported:
 
 ```

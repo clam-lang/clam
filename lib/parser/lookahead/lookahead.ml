@@ -1,12 +1,7 @@
 open Machinery
+open Type_ahead
 
-type shape = Type_only | Name_like | Call_like | Operator_like
 type scanned = { stop : int; shape : shape }
-
-(* What a part of a type could be as an expression. After `a *` or `a < b >` it is
-   none yet, and a `(b)` makes it one. *)
-type reading = Shape of shape | Awaits_operand
-type part = { stop : int; reading : reading }
 
 (* With nothing after it, `a *` is no expression. *)
 let shape_at_end = function Shape shape -> shape | Awaits_operand -> Type_only
@@ -89,10 +84,12 @@ let rec basic st position =
   | k when basic_type_keyword k -> basic st (position + 1)
   | _ -> Some position
 
-(* [depth] counts the types a type is inside, as the parser does. *)
+(* [depth] counts the types a type is inside, as the parser does. What is too deep
+   here is so for the parser too, which reports it, so it may be remembered. *)
 let rec type_at st ~depth position =
   if depth >= max_depth then None
   else
+    Type_ahead.scan_once (types_ahead st) position @@ fun () ->
     let start = qualifiers_end st position in
     match specifier st ~depth start with
     | None -> None
