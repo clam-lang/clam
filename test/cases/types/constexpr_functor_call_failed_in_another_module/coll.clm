@@ -1,0 +1,10 @@
+module type Any { type T; }
+
+constexpr int half_of(int n, int divisor) { return n / divisor; }
+
+int plain(int n) { return n; }
+
+module cell(elem : Any) {
+    int broken = half_of(4, 0); // error: division by zero
+    int other = plain(1); // error: `plain` is not `constexpr`
+}

@@ -132,8 +132,11 @@ val functors_of :
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
+  calls:calls ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [functors_of target module_ ~resolved ~interface file] is what {!run} gives,
-    without what is outside of the functors of [file]. Only their bodies are
-    checked. It is for the code of an application in another module. *)
+(** [functors_of target module_ ~resolved ~interface ~calls file] is what {!run}
+    gives, without what is outside of the functors of [file]. Only their bodies
+    are checked, and the `constexpr` functions that a constant in them calls. It
+    is for the code of an application in another module. [resolved] is as
+    {!Resolve.for_functors} gives it. *)

@@ -1,0 +1,9 @@
+module coll = #include "coll";
+
+module ints {
+    type T = int;
+}
+
+module a = coll::cell(ints); // the constants in the body of `cell` have no value
+
+int main() { return a::broken; }

@@ -1,0 +1,9 @@
+module type Any { type T; }
+
+module type Cell {
+    int four;
+
+    int pick(int n);
+}
+
+module cell(elem : Any) : Cell;

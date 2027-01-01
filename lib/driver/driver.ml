@@ -574,11 +574,10 @@ let has_errors st = Sources.have_errors st.read
 
 (* A `constexpr` function is lowered where a constant calls it, which needs a
    module, and the interfaces that it includes, without errors. *)
-let calls st (module_ : resolved) : Check.calls =
-  if has_errors st || List.exists Source.Diagnostic.is_error module_.diagnostics
-  then Skip
+let calls st ~diagnostics ~path ~text : Check.calls =
+  if has_errors st || List.exists Source.Diagnostic.is_error diagnostics then
+    Skip
   else
-    let { path; text; _ } = module_.parsed in
     Run
       {
         steps = st.options.constexpr_steps;
@@ -589,9 +588,13 @@ let calls st (module_ : resolved) : Check.calls =
 
 let check_module st path =
   let module_ = resolve_module st path in
+  let calls =
+    let { path; text; _ } = module_.parsed in
+    calls st ~diagnostics:module_.diagnostics ~path ~text
+  in
   let typed, diagnostics =
     Check.run target module_.names ~resolved:module_.uses
-      ~interface:module_.types ~calls:(calls st module_) module_.parsed.file
+      ~interface:module_.types ~calls module_.parsed.file
   in
   record_diagnostics st module_.parsed (module_.diagnostics @ diagnostics);
   { module_; typed }
@@ -1333,9 +1336,11 @@ let implementation_with_functors st id =
 let check_functors_of st id =
   implementation_with_functors st id
   |> Option.map (fun (({ path; text; tree; names; _ } : file), types) ->
-      let resolved, name_diagnostics = Resolve.in_functors names tree in
+      let resolved, name_diagnostics = Resolve.for_functors names tree in
       let typed, diagnostics =
-        Check.functors_of target names ~resolved ~interface:types tree
+        Check.functors_of target names ~resolved ~interface:types
+          ~calls:(calls st ~diagnostics:name_diagnostics ~path ~text)
+          tree
       in
       name_diagnostics @ diagnostics
       |> List.filter Source.Diagnostic.is_error

@@ -1,0 +1,15 @@
+module type Any { type T; }
+
+constexpr int twice(int n) { return 2 * n; }
+
+module cell(elem : Any) {
+    int four = twice(2); // 4
+
+    int pick(int n) {
+        switch (n) {
+            case twice(2): // 4
+                return 1;
+            default: return 0;
+        }
+    }
+}

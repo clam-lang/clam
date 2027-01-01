@@ -1,0 +1,15 @@
+constexpr int one(int n) { return n - 1; }
+
+constexpr int twice(int n) { return one(2 * n) + 1; } // calls another `constexpr` function
+
+module cell(elem : Any) {
+    int four = twice(2); // 4
+
+    int pick(int n) {
+        switch (n) {
+            case twice(3): // 6
+                return 1;
+            default: return 0;
+        }
+    }
+}
