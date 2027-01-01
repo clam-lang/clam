@@ -1,0 +1,53 @@
+module virtio = #include "virtio.h";
+module stdio = #include "<stdio.h>";
+
+type Desc = virtio::desc_t;
+
+struct virtio::desc copy(Desc d, int n) {
+    Desc* p = &d;
+    d.len += (unsigned)n;
+    assert_aligned(p);
+    return *p;
+}
+
+void assert_aligned(const virtio::desc_t* p) {
+    stdio::printf(c"%lu ", virtio::low_bits(p));
+}
+
+unsigned sum(const virtio::packed_desc* at) {
+    const virtio::packed_uint* len = &at.len;
+    return *len + at.flags + virtio::length(&at.flags);
+}
+
+int main() {
+    virtio::desc_t desc = { 1, 2, 3 };
+    struct virtio::ring ring = { 1, &desc };
+    struct virtio::desc plain = desc;
+    struct virtio::desc* any = &desc;
+    any.len = 7;
+    virtio::desc_t[3] many = {};
+    virtio::desc_t[] slice = many[..];
+    assert_aligned(&slice[1]);
+    assert_aligned(&many[2]);
+    assert_aligned(ring.first!);
+    plain = copy(plain, 3);
+    unsigned char[64] bytes = {};
+    virtio::packed_desc* odd = (virtio::packed_desc*)(void*)&bytes[1];
+    *odd = desc;
+    odd.len += 1;
+    stdio::printf(
+        c"%u %u %u\n",
+        sum(odd),
+        plain.len,
+        virtio::length(&plain.len)
+    );
+    struct virtio::tight t = { 'a', 5, { 6, 7 } };
+    virtio::packed_uint* n = &t.n;
+    *n += 1;
+    virtio::packed_uint* m = &t.more[1];
+    virtio::packed_uint[2]* all = &t.more;
+    virtio::packed_uint[] s = t.more[..];
+    stdio::printf(c"%u %u %u %u\n", t.n, *m, (*all)[0], s[1]);
+    assert_aligned(virtio::same(&virtio::shared)!);
+    return 0;
+}

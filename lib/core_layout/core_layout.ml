@@ -79,7 +79,7 @@ let is_exact found ({ body; layout; _ } : adt) =
 
 let sizes aggregates =
   let add (known, found) : Aggregates.t -> _ = function
-    | Declared _ | Incomplete _ | Slice _ | Array _ -> (known, found)
+    | Declared _ | Incomplete _ | Slice _ | Array _ | Aligned _ -> (known, found)
     | Adt ({ id; _ } as adt) ->
         let layout = of_adt adt (members known adt) in
         let size =
@@ -103,7 +103,7 @@ let if_too_large ty ~whole ~largest reason =
    after those that it has in it by value, so their layouts are there. *)
 let lay_out ?also core =
   let add (known, found) : Aggregates.t -> _ = function
-    | Declared _ | Incomplete _ | Slice _ -> (known, found)
+    | Declared _ | Incomplete _ | Slice _ | Aligned _ -> (known, found)
     | Array { element; length } ->
         let ty = Array { element; length } in
         let largest = of_known known element in

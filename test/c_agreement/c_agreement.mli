@@ -14,10 +14,11 @@
     v} *)
 
 val disagreements : string list -> string list
-(** [disagreements files] is, for each struct, union, function or variable that
-    two of the C files with the texts [files] give differently, the line of
-    each, without the names of the parameters. It is empty if the files agree. A
-    file that only declares a struct says nothing about it.
+(** [disagreements files] is, for each struct, union, type with another
+    alignment, function or variable that two of the C files with the texts
+    [files] give differently, the line of each, without the names of the
+    parameters. It is empty if the files agree. A file that only declares a
+    struct says nothing about it.
 
     A function that is declared for C, with a `CLAM_SYMBOL`, is not compared.
     Its type is what the program says in each file. *)

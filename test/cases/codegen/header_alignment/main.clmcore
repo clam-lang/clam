@@ -1,0 +1,12 @@
+type struct desc = struct { unsigned long; unsigned int; };
+
+void send(alignas(16) struct desc desc) {
+  alignas(16) struct desc* %1 = &desc;
+  header::publish(%1);
+}
+
+unsigned int length(alignas(1) const struct desc* at) {
+  alignas(1) const unsigned int* len;
+  len = &at->len;
+  return *len;
+}

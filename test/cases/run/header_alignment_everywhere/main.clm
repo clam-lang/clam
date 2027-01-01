@@ -1,0 +1,89 @@
+module give = #include "give";
+module stdio = #include "<stdio.h>";
+module virtio = #include "virtio.h";
+
+type Shape = enum union {
+    void none;
+    virtio::desc_t desc;
+    virtio::packed_desc odd;
+};
+
+type Holder = struct {
+    char first;
+    virtio::desc_t desc;
+    char second;
+    virtio::packed_uint odd;
+    virtio::desc_t[2][2] grid;
+    virtio::name_t name;
+};
+
+Holder whole = {
+    .first = 'a',
+    .desc = {},
+    .second = 0,
+    .odd = 77,
+    .grid = {},
+    .name = nullptr
+};
+
+extern virtio::desc_t given;
+
+int at(virtio::desc_t* p) { return give::is16(p); }
+
+unsigned cases(Shape* shape) {
+    switch (*shape) {
+        case .none: return 0;
+        case .desc(*p): return (unsigned)at(p) + p.len;
+        case .odd(*p): return p.len;
+    }
+}
+
+int by_value(virtio::desc_t[2] pair, const virtio::desc_t last) {
+    const virtio::desc_t* p = &last;
+    return at(&pair[1]) + give::is16(p) + (int)p.len;
+}
+
+int main() {
+    auto d = give::desc();
+    d.len = 9;
+    auto odd = give::odd();
+    odd.len += 5;
+    give::Hidden* h = give::hidden();
+    give::Hidden*[1] hs = { h };
+    stdio::printf(c"%u %u %d\n", d.len, odd.len, give::hidden16(hs[..]));
+    Shape s = { .desc = *d };
+    stdio::printf(c"%u\n", cases(&s));
+    s = { .odd = *odd };
+    stdio::printf(c"%u\n", cases(&s));
+    virtio::packed_uint* o = &whole.odd;
+    *o += 1;
+    stdio::printf(
+        c"%d %d %u %d\n",
+        at(&whole.desc),
+        at(&whole.grid[1][1]),
+        whole.odd,
+        give::is16(&whole.name)
+    );
+    virtio::mix mix = {};
+    virtio::mix1* m = &mix;
+    m.y = 5;
+    m.z = 6;
+    virtio::packed_uint* py = &m.y;
+    virtio::packed_uint* pz = &m.z;
+    stdio::printf(c"%u %u %d\n", *py, *pz, m.x);
+    virtio::packed_uint* first = &virtio::FIRST;
+    stdio::printf(c"%d\n", *first == virtio::FIRST);
+    stdio::printf(c"%d\n", at(&virtio::SHARED));
+    volatile virtio::packed_uint* v = first;
+    *v = 3;
+    stdio::printf(c"%u\n", *v);
+    virtio::desc_t[2] pair = { *d, *d };
+    stdio::printf(c"%d\n", by_value(pair, *d));
+    virtio::desc_t[][2] rows = { pair };
+    stdio::printf(c"%d %d\n", at(&rows[0][1]), (int)rows[0][1].len);
+    for (int i = 0; i < 2; i++) {
+        virtio::desc_t inner = pair[i];
+        stdio::printf(c"%d ", at(&inner));
+    }
+    return 0;
+}

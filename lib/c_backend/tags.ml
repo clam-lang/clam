@@ -62,7 +62,7 @@ let tags_of ~struct_of_header aggregates =
         tag adt_kind id number
     | Declared { id; number; adt_kind } -> tag adt_kind id number
     | Incomplete (Core.Adt id) -> tag A_struct id 1
-    | Incomplete _ | Array _ | Slice _ -> None
+    | Incomplete _ | Array _ | Slice _ | Aligned _ -> None
   in
   List.filter_map tag_of aggregates |> List.to_seq |> Body_id.Map.of_seq
 
@@ -84,7 +84,7 @@ let with_member is_wanted aggregates =
         if List.exists leads_there (Core_type.slots_of body) then
           Body_id.Set.add id found
         else found
-    | Declared _ | Incomplete _ | Array _ | Slice _ -> found
+    | Declared _ | Incomplete _ | Array _ | Slice _ | Aligned _ -> found
   in
   List.fold ~init:Body_id.Set.empty add aggregates
 

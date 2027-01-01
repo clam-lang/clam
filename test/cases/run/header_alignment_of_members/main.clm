@@ -1,0 +1,95 @@
+module odd = #include "odd.h";
+module stdio = #include "<stdio.h>";
+
+type Any = enum union {
+    odd::wide wide;
+    odd::packet_any packet;
+    void none;
+};
+
+int visit(odd::wide*? at, const odd::u16_any*? port) {
+    return *at! + (int)*port!;
+}
+
+void bump(odd::u16_any* restrict p, int by) {
+    *p += (unsigned short)by;
+    (*p)++;
+    ++*p;
+}
+
+odd::wide_ptr16 keep(odd::wide_ptr16 p) {
+    odd::wide_ptr16* at = &p;
+    return *at;
+}
+
+double total(odd::dbl4*? value) {
+    if (value) {
+        return *value * 2.0;
+    }
+    return 0.0;
+}
+
+int main() {
+    odd::wide w = 4;
+    odd::dbl4 four = 1.5;
+    struct odd::packet packet = {
+        .kind = 'k',
+        .port = 7,
+        .value = 1.5,
+        .list = { 1, 2, 3 },
+        .nest = { .pad = 'p', .in = 9 }
+    };
+    auto port = odd::port_of(&packet)!;
+    bump(port, 3);
+    stdio::printf(
+        c"%d %d\n",
+        odd::call(visit, &w, port),
+        odd::call(visit, keep(&w), &packet.port)
+    );
+    bump(&packet.list[2], 1);
+    bump(&packet.nest.in, 1);
+    stdio::printf(c"%d %d\n", (int)packet.list[2], (int)packet.nest.in);
+    stdio::printf(c"%f %f\n", total(&four), total(nullptr));
+    Any any = { .packet = packet };
+    switch (any) {
+        case .wide(*n): return *n;
+        case .packet(*p):
+            p.value = 2.5;
+            odd::u16_any[3]* list = &p.list;
+            (*list)[0] += 40;
+            odd::u16_any[] tail = p.list[1..];
+            tail[0] = (unsigned short)((int)tail[0] + 50);
+            stdio::printf(
+                c"%f %d %d\n",
+                p.value,
+                (int)p.list[0],
+                (int)p.list[1]
+            );
+            break;
+        case .none: break;
+    }
+    any = { .wide = 5 };
+    switch (any) {
+        case .wide(*n):
+            *n += 1;
+            stdio::printf(c"%d\n", odd::call(visit, n, &packet.port));
+            break;
+        default: break;
+    }
+    volatile odd::u16_any* reg = &packet.port;
+    *reg = 77;
+    *reg += 1;
+    stdio::printf(c"%d %d\n", (int)*reg, (int)packet.port);
+    struct odd::kinds kinds = { 'c', odd::B };
+    odd::kind_any* kind = &kinds.k;
+    *kind = odd::A;
+    stdio::printf(c"%d\n", (int)kinds.k);
+    odd::raw8 raw = { 1, 2, 3, 4, 5, 6 };
+    odd::raw8* raw_at = &raw;
+    (*raw_at)[5] += 1;
+    unsigned char[6]* plain = raw_at;
+    unsigned char[6] copied = *raw_at;
+    *raw_at = copied;
+    stdio::printf(c"%d %d\n", (int)(*plain)[5], (int)raw[..][5]);
+    return 0;
+}

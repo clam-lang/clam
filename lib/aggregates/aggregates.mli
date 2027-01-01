@@ -45,7 +45,7 @@
     `Mono` finds that `Total` is a struct of `lib.clm`. The C of `main` has a
     `struct clam_lib_e8acc63b_Total;` and nothing about what is in it. *)
 
-(** One struct or union of the C. *)
+(** One struct, union or typedef of the C. *)
 type t =
   | Adt of Core.adt  (** a struct, a union or an enum union of a module *)
   | Declared of Core.declaration
@@ -58,6 +58,10 @@ type t =
           return an array *)
   | Slice of Core.slot
       (** a struct of a pointer to such a place and a length *)
+  | Aligned of Core.slot
+      (** a place with another alignment than its type has by itself. C can only
+          say that of a pointer's pointee with a typedef, which has to come
+          after the whole type. *)
 
 val in_definition_order : Core.t -> t list
 (** [in_definition_order core] is every such type that the C of [core] needs,

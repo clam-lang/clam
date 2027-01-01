@@ -290,6 +290,61 @@ int clam_arr_47c80780_first(int (*clam_3_at)[3])
 - C can't put an array that is in a variable into the braces of another. That one is left out of the braces and copied to its place afterwards (`copied_parts`).
 - C needs the size of the elements for `struct Point (*)[3]`, so `Aggregates` has the definition of `Point` for it. That is why a struct can't have a pointer to an array of itself ([check.md](check.md)).
 
+### What has another alignment than its type has a typedef
+
+```c
+// own.h
+struct desc { unsigned long addr; unsigned int len; };
+typedef struct desc desc_t __attribute__((aligned(16)));
+typedef struct desc packed_desc __attribute__((aligned(1)));
+typedef unsigned int packed_uint __attribute__((aligned(1)));
+void publish(desc_t *first);
+```
+
+```c
+// main.clm
+module own = #include "own.h";
+
+void send(own::desc_t desc) {
+    own::publish(&desc);
+}
+
+unsigned int length(const own::packed_desc* at) {
+    const own::packed_uint* len = &at.len;
+    return *len;
+}
+```
+
+C can say how the target of a pointer is aligned only with a typedef. The one of the header can't be used, as Core has only the type and the number. So the C has its own, one for each pair (`Aggregates.Aligned`), here without the module names in it:
+
+```c
+typedef struct desc clam_aligned16_struct_desc __attribute__((aligned(16)));
+typedef struct desc clam_aligned1_struct_desc __attribute__((aligned(1)));
+typedef unsigned int clam_aligned1_uint __attribute__((aligned(1)));
+static_assert(alignof(clam_aligned16_struct_desc) == 16);
+
+void clam_main_send(struct desc clam_0_desc_given)
+{
+    clam_aligned16_struct_desc clam_0_desc = clam_0_desc_given;
+    clam_aligned16_struct_desc* clam_1_tmp = ((clam_aligned16_struct_desc*)(&clam_0_desc));
+    (publish)(clam_1_tmp);
+}
+
+unsigned int clam_main_length(const clam_aligned1_struct_desc* clam_2_at)
+{
+    const clam_aligned1_uint* clam_3_len;
+    clam_3_len = ((const clam_aligned1_uint*)(((const unsigned char*)(&(*clam_2_at))) + __builtin_offsetof(struct desc, len)));
+    return (*clam_3_len);
+}
+```
+
+- The typedef comes after the whole type: GCC ignores the attribute if the struct is only declared.
+- A parameter of C has the alignment of its type, whatever typedef it is written with. So one that needs more is copied to a variable.
+- `&at->len` has the type `unsigned int*`, and is undefined where the address is not a multiple of 4. So the address is worked out in bytes (`part_of`). `at->len` itself can be read and written, as both compilers see where it is.
+- To index a `clam_aligned16_struct_desc*`, it is first cast to a `struct desc*`. C takes all that it points to for aligned to 16, and the second one may not be.
+- `Aggregates` finds the types that need one, as it finds the structs. That includes a type that only a cast or an assertion of the C has: for `void* p = &h::table[2];`, the C has the type of `&h::table` in an assertion.
+- An array has two typedefs, one for the array of C's and one for our struct.
+
 ### A type comes after what it has in it by value
 
 C has to know the size of a part before it can lay out the whole. So `Point` is first, then `Point[2]`, then `Path`. A pointer or a slice needs only the name of what it points to, which is why all types are declared before any is defined.

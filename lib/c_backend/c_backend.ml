@@ -170,6 +170,9 @@ and pp_slot_tag tags ppf slot =
   let pp_text ppf text =
     String.split_on_char ' ' text |> List.iter (Format.fprintf ppf "%s_")
   in
+  (match slot.alignment with
+  | Own -> ()
+  | Less bytes | More bytes -> Format.fprintf ppf "aligned%d_" bytes);
   Core_type.qualifiers slot |> Qualifier.qualifiers_text
   |> Format.pp_print_option pp_text ppf;
   pp_tag tags ppf (Core_type.drop_outer_restrict slot.ty)
@@ -197,6 +200,59 @@ let qualified access ty : C_ast.ty =
    the variable is in, and a block here can have more in it than in the source. *)
 type inner_restrict = As_written | Left_out
 
+(* If a parameter has a `restrict` behind a pointer, a variable has another type
+   than it has in the type of the function ([inner_restrict]). *)
+let rec is_restrict_behind_pointer : ty -> bool = function
+  | Pointer { pointee; _ } as pointer ->
+      let rec innermost_element : ty -> ty = function
+        | Array { element; _ } -> innermost_element element
+        | ( Integer _ | Floating _ | Bool | Void | Pointer _
+          | Function_pointer _ | Adt _ | Abstract _ | Slice _ ) as ty ->
+            ty
+      in
+      (Core_type.qualifiers (Core_type.pointee pointer)).aliasing = Restrict
+      || is_restrict_behind_pointer (innermost_element pointee)
+  | Array _ | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+  | Abstract _ | Slice _ ->
+      false
+
+(* Which C a typedef with an alignment is for, as an array has two types there. *)
+type aligned_form =
+  | Behind_pointer of inner_restrict
+  | In_variable  (** an array is in its struct *)
+
+(* The name of the typedef for [slot], which has another alignment than its type
+   has by itself. [write_aligned_type] defines it:
+
+   {v
+   typedef struct desc clam_aligned16_struct_desc __attribute__((aligned(16)));
+   v} *)
+let aligned_name tags form ({ ty; alignment; _ } : slot) =
+  let bytes =
+    match alignment with
+    | Less bytes | More bytes -> bytes
+    | Own -> failwith "a typedef for the alignment that a type has by itself"
+  in
+  let has_two_types =
+    match form with
+    | In_variable -> (
+        match ty with
+        | Array _ -> true
+        | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+        | Adt _ | Abstract _ | Slice _ ->
+            false)
+    | Behind_pointer As_written -> is_restrict_behind_pointer ty
+    | Behind_pointer Left_out -> false
+  in
+  let form =
+    match form with
+    | _ when not has_two_types -> ""
+    | In_variable -> "value_"
+    | Behind_pointer _ -> "written_"
+  in
+  Format.asprintf "clam_aligned%d_%s%a" bytes form (pp_tag tags)
+    (Core_type.drop_outer_restrict ty)
+
 (* The type of a value. An array is a struct, so that C can copy it. *)
 let rec c_type inner tags : ty -> C_ast.ty = function
   | Integer ty -> Integer ty
@@ -205,12 +261,19 @@ let rec c_type inner tags : ty -> C_ast.ty = function
   | Void -> Struct "clam_void"
   | Pointer { pointee = Void; access; _ } -> Pointer (qualified access Void)
   | Pointer { pointee; access; _ } as pointer ->
+      let slot = Core_type.pointee pointer in
       let qualifiers : Qualifier.qualifiers =
         match inner with
-        | As_written -> Core_type.qualifiers (Core_type.pointee pointer)
+        | As_written -> Core_type.qualifiers slot
         | Left_out -> { access; aliasing = May_alias }
       in
-      Pointer (Qualified (qualifiers, c_place inner tags pointee))
+      let to_ : C_ast.ty =
+        match slot.alignment with
+        | Own -> c_place inner tags pointee
+        | Less _ | More _ ->
+            Typedef (aligned_name tags (Behind_pointer inner) slot)
+      in
+      Pointer (Qualified (qualifiers, to_))
   | Function_pointer signature -> Pointer (c_function tags signature)
   | Adt id -> c_adt tags id
   | Abstract symbol -> no_abstract_type symbol
@@ -243,7 +306,14 @@ and c_function tags { params; result; is_variadic } : C_ast.ty =
     }
 
 let c_ty = c_type Left_out
-let c_slot tags ({ ty; access; _ } : slot) = qualified access (c_ty tags ty)
+
+(* The type of a variable or a member of ours. *)
+let c_slot tags ({ ty; access; alignment } as slot : slot) =
+  match alignment with
+  | Own -> qualified access (c_ty tags ty)
+  | Less _ | More _ ->
+      qualified access (Typedef (aligned_name tags In_variable slot))
+
 let pp_ty tags ppf ty = C_print.pp_ty ppf (c_ty tags ty)
 
 (* Short names for what is built most. *)
@@ -443,6 +513,8 @@ let is_implicit ~from ~into =
            (Core_type.drop_outer_restrict into.pointee)
            (Core_type.drop_outer_restrict from.pointee))
       && Qualifier.both_access from.access into.access = into.access
+      && (into.pointee = Void
+         || Qualifier.promises ~from:from.alignment ~into:into.alignment)
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
       | Adt _ | Abstract _ | Array _ | Slice _ ),
       _ ) ->
@@ -477,6 +549,21 @@ let form_behind_pointer : ty -> form = function
   | Adt _ | Abstract _ | Slice _ ->
       As_value
 
+(* The address of a part of what has a lower alignment than its type. For a
+   `virtio::packed_desc* p`, whose `len` can be at any address, C has an
+   `unsigned int*` for `&p->len`, and that is undefined if it is not at a multiple
+   of 4. So the address is worked out in bytes:
+
+   {v
+   (clam_aligned1_uint* )((unsigned char* )p + __builtin_offsetof(struct desc, len))
+   v} *)
+type part_of_less_aligned = {
+  address : C_ast.expr;  (** in bytes, as an `unsigned char*` *)
+  container : C_ast.ty;
+      (** what the next member is in, for its offset. An anonymous struct has no
+          type in C, so this is the one around it. *)
+}
+
 (* A place so far, as the projections are followed one after another. For the text
    of Core `a.ptr[%2]`, where `a` is an `int[]`:
 
@@ -493,6 +580,8 @@ type typed_place = {
   e : C_ast.expr;
   form : form;
   inner : inner_restrict;  (** what the type of [e] has *)
+  part : part_of_less_aligned option;
+      (** if it is a part of a place whose alignment is [Less] *)
 }
 
 (* The array of C's in it, if it is an array. *)
@@ -505,12 +594,50 @@ let without_struct { slot = { ty; _ }; e; form; _ } : C_ast.expr =
       | Adt _ | Abstract _ | Slice _ ) ) ->
       e
 
+let add a b : C_ast.expr = Binary (a, Arith Add, b)
+
+(* [part_of tags outer next] is the address of the part that [next] leads to, if
+   [outer] is less aligned than its type is by itself. *)
+let part_of tags ({ slot; part; _ } as outer) next ~into =
+  let whole () =
+    let bytes = Integer (Ranked (Char, Unsigned)) in
+    let address =
+      address (without_struct outer)
+      |> cast (Pointer (qualified slot.access (c_ty tags bytes)))
+    in
+    { address; container = c_ty tags slot.ty }
+  in
+  let in_ { address; container = outer } =
+    match next with
+    | Member { member = { name = Some name; _ }; _ } ->
+        {
+          address = add address (Offsetof (outer, name));
+          container = c_ty tags into.ty;
+        }
+    | Member { member = { name = None; _ }; _ } ->
+        { address; container = outer }
+    | Element at ->
+        let count = cast (Integer Integer.size) (index at) in
+        let size : C_ast.expr = Sizeof (c_place Left_out tags into.ty) in
+        {
+          address = add address (Binary (count, Arith Mul, size));
+          container = c_ty tags into.ty;
+        }
+    | Deref | Deref_element _ | Tag _ ->
+        failwith "a part of what is less aligned that is no member or element"
+  in
+  match (slot.alignment, next, part) with
+  | _, (Deref | Deref_element _), _ | (Own | More _), _, None -> None
+  | (Less _ | Own | More _), _, Some part -> Some (in_ part)
+  | Less _, _, None -> Some (in_ (whole ()))
+
 (* What is in a struct of a header is as the header has it. An anonymous member
    takes no step in C: `shape.side`. *)
-let project_member tags { slot; e; _ } next (m : member) =
+let project_member tags ({ slot; e; _ } as from) next (m : member) =
   let slot' = Core_type.of_projection slot next in
+  let part = part_of tags from next ~into:slot' in
   let of_ours =
-    { slot = slot'; e = member e m; form = As_value; inner = Left_out }
+    { slot = slot'; e = member e m; form = As_value; inner = Left_out; part }
   in
   match slot.ty with
   | Adt id -> (
@@ -523,23 +650,34 @@ let project_member tags { slot; e; _ } next (m : member) =
             e = Member (e, name);
             form = form_behind_pointer slot'.ty;
             inner = As_written;
+            part;
           }
       | Of_header _, None -> { of_ours with e; inner = As_written })
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
   | Abstract _ | Array _ | Slice _ ->
       of_ours
 
+(* A pointer to something that is more aligned than its type points to the first of
+   several only as one without that alignment: the next one can have less. *)
+let first_element tags ty e =
+  let pointee = Core_type.pointee ty in
+  match pointee.alignment with
+  | Own | Less _ -> e
+  | More _ ->
+      cast (c_ty tags (Core_type.pointer_to { pointee with alignment = Own })) e
+
 let project tags ({ slot; e; _ } as from) next =
   let to_ e =
     let ({ ty; _ } as slot) = Core_type.of_projection slot next in
-    { from with slot; e; form = form_behind_pointer ty }
+    let part = part_of tags from next ~into:slot in
+    { from with slot; e; form = form_behind_pointer ty; part }
   in
   match next with
   | Deref -> to_ (deref (typed_pointer tags slot.ty e))
   | Member { member; _ } -> project_member tags from next member
   | Tag _ -> to_ (Member (e, "clam_tag"))
   | Element at -> to_ (Index (without_struct from, index at))
-  | Deref_element at -> to_ (Index (e, index at))
+  | Deref_element at -> to_ (Index (first_element tags slot.ty e, index at))
 
 (* A variable of C is as C has it. *)
 let global_place global (slot : slot) =
@@ -549,7 +687,7 @@ let global_place global (slot : slot) =
     | C_symbol _ | Header_variable _ | Header_function _ | Header_macro _ ->
         (form_behind_pointer slot.ty, As_written)
   in
-  { slot; e = variable global slot; form; inner }
+  { slot; e = variable global slot; form; inner; part = None }
 
 let start = function
   | Local at as from ->
@@ -558,27 +696,12 @@ let start = function
         e = local at;
         form = As_value;
         inner = Left_out;
+        part = None;
       }
   | Global { global; slot } -> global_place global slot
 
 let place tags { root; projections } =
   List.fold ~init:(start root) (project tags) projections
-
-(* If a parameter has a `restrict` behind a pointer, a variable has another type
-   than it has in the type of the function ([inner_restrict]). *)
-let rec is_restrict_behind_pointer : ty -> bool = function
-  | Pointer { pointee; _ } as pointer ->
-      let rec innermost_element : ty -> ty = function
-        | Array { element; _ } -> innermost_element element
-        | ( Integer _ | Floating _ | Bool | Void | Pointer _
-          | Function_pointer _ | Adt _ | Abstract _ | Slice _ ) as ty ->
-            ty
-      in
-      (Core_type.qualifiers (Core_type.pointee pointer)).aliasing = Restrict
-      || is_restrict_behind_pointer (innermost_element pointee)
-  | Array _ | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
-  | Abstract _ | Slice _ ->
-      false
 
 let as_written tags ty e =
   if is_restrict_behind_pointer ty then cast (c_type As_written tags ty) e
@@ -607,6 +730,10 @@ let rec listed ty e : C_ast.init_item list =
   | Adt _ | Abstract _ | Slice _ ->
       failwith "the elements of what is not an array"
 
+(* What its bytes are copied from or to. *)
+let address_of_bytes { e; part; _ } =
+  Option.fold part ~none:(address e) ~some:(fun { address; _ } -> address)
+
 (* What is at a place. An array of C's is copied to a new struct, which is then
    read:
 
@@ -615,7 +742,7 @@ let rec listed ty e : C_ast.init_item list =
    v}
 
    If C can't assign to its elements or copy their bytes, they are listed. *)
-let as_value tags { slot = { ty; _ }; e; form; inner } : C_ast.expr =
+let as_value tags ({ slot = { ty; _ }; e; form; inner; _ } as at) : C_ast.expr =
   match (form, inner) with
   | As_value, As_written -> as_ours tags ty e
   | As_value, Left_out -> e
@@ -625,15 +752,21 @@ let as_value tags { slot = { ty; _ }; e; form; inner } : C_ast.expr =
       Compound (c_ty tags ty, [ init_item (Braces (listed ty e)) ])
   | C_array, _ ->
       let into = address (C_ast.Compound (c_ty tags ty, [])) in
-      copy tags ty ~from:(address e) ~into
+      copy tags ty ~from:(address_of_bytes at) ~into
       |> cast (Pointer (c_ty tags ty))
       |> deref
 
-let address_of tags ({ slot; inner; _ } as at) =
-  let e = address (without_struct at) in
-  match inner with
-  | As_written -> as_ours tags (Core_type.pointer_to slot) e
-  | Left_out -> e
+(* The address of the place [at] as a pointer to a [pointee], which can say more of
+   the alignment than [at] does. *)
+let address_of tags (pointee : slot) ({ slot; inner; part; _ } as at) =
+  let ty = Core_type.pointer_to pointee in
+  match (part, pointee.alignment, inner) with
+  | Some { address; _ }, _, _ -> cast (c_ty tags ty) address
+  | None, (Less _ | More _), _ ->
+      cast (c_ty tags ty) (address (without_struct at))
+  | None, Own, As_written ->
+      as_ours tags (Core_type.pointer_to slot) (address (without_struct at))
+  | None, Own, Left_out -> address (without_struct at)
 
 let operand tags : operand -> C_ast.expr = function
   | Constant value -> constant tags value
@@ -718,9 +851,9 @@ let elements_of_literal : C_ast.expr -> C_ast.init_item list = function
 
 let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
-  | Address_of { root; projections; slot = _ } ->
+  | Address_of { root; projections; slot } ->
       List.fold ~init:(static_root tags root) (project tags) projections
-      |> address_of tags
+      |> address_of tags slot
   | Cast (into, value) when is_implicit ~from:(Core_type.of_static value) ~into
     ->
       static tags value
@@ -768,6 +901,7 @@ and static_root tags = function
           e = static tags pointer;
           form = As_value;
           inner = Left_out;
+          part = None;
         }
       in
       project tags from Deref
@@ -866,7 +1000,7 @@ let rvalue ({ tags; _ } as context) : rvalue -> C_ast.expr =
   let operand = operand tags in
   function
   | Use e -> operand e
-  | Address_of { place = at; slot = _ } -> address_of tags (place tags at)
+  | Address_of { place = at; slot } -> address_of tags slot (place tags at)
   | Aggregate parts -> aggregate tags (operand_parts tags parts) parts
   | Check_bound { kind; ty; value; limit; at } ->
       helper (bound_helper kind) (sign_suffix ty)
@@ -932,8 +1066,18 @@ let pp_declaration tags ppf (local : local) =
 
 let given_name local = local_name local ^ "_given"
 
+(* Whether the C of a parameter is another variable than the one of the program,
+   which is then a copy of it. A `restrict` behind a pointer is only in the type of
+   the function ([inner_restrict]), and a parameter of C has the alignment of its
+   type. *)
+let is_given ({ ty; alignment; _ } : slot) =
+  match alignment with
+  | More _ -> true
+  | Own | Less _ -> is_restrict_behind_pointer ty
+
 (* An array is a struct here, so one of `restrict` pointers is not `restrict`. *)
-let pp_param tags ppf ({ slot = { ty; access; _ }; _ } as local : local) =
+let pp_param tags ppf ({ slot = { ty; access; _ } as slot; _ } as local : local)
+    =
   let aliasing : Qualifier.aliasing =
     match ty with
     | Pointer { aliasing; _ } -> aliasing
@@ -941,9 +1085,7 @@ let pp_param tags ppf ({ slot = { ty; access; _ }; _ } as local : local) =
     | Abstract _ | Array _ | Slice _ ->
         May_alias
   in
-  let name =
-    if is_restrict_behind_pointer ty then given_name local else local_name local
-  in
+  let name = if is_given slot then given_name local else local_name local in
   C_print.pp_declaration ppf
     (Qualified ({ access; aliasing }, c_type As_written tags ty), name)
 
@@ -1097,12 +1239,18 @@ let write_copy tags w ty ~from ~into =
     write_elements w ty ~from:(without_struct from) ~into:(without_struct into)
       ~depth:0
   else
-    copy tags ty ~from:(address from.e) ~into:(address into.e)
+    copy tags ty ~from:(address_of_bytes from) ~into:(address_of_bytes into)
     |> Writer.line w "%a;" C_print.pp_expr
 
 (* The value [e] of the type [ty], which is a struct if it is an array. *)
 let value_in_c ty e =
-  { slot = Core_type.unqualified ty; e; form = As_value; inner = Left_out }
+  {
+    slot = Core_type.unqualified ty;
+    e;
+    form = As_value;
+    inner = Left_out;
+    part = None;
+  }
 
 let write_copied_parts tags w ({ whole; parts } : copied_parts) ~into:e =
   List.iter
@@ -1114,6 +1262,7 @@ let write_copied_parts tags w ({ whole; parts } : copied_parts) ~into:e =
           e = into e;
           form = C_array;
           inner = Left_out;
+          part = None;
         }
       in
       if Tags.has_volatile_member whole tags then
@@ -1275,10 +1424,14 @@ let write_import tags w import =
       write global (c_function tags signature)
   | Import_variable (global, ({ ty; access; _ } as slot)) ->
       let { form; inner; _ } = global_place global slot in
-      let c_ty =
-        match form with
-        | As_value -> c_type inner tags ty
-        | C_array -> c_place inner tags ty
+      let c_ty : C_ast.ty =
+        match (slot.alignment, form) with
+        | Own, As_value -> c_type inner tags ty
+        | Own, C_array -> c_place inner tags ty
+        | (Less _ | More _), As_value ->
+            Typedef (aligned_name tags In_variable slot)
+        | (Less _ | More _), C_array ->
+            Typedef (aligned_name tags (Behind_pointer inner) slot)
       in
       write global (qualified access c_ty)
 
@@ -1305,6 +1458,7 @@ let type_of : Aggregates.t -> ty = function
   | Incomplete ty -> ty
   | Array { element; length } -> Array { element; length }
   | Slice element -> Core_type.slice_of element
+  | Aligned { ty; _ } -> ty
 
 (* The struct of a header with this aggregate's name, which C knows from there. *)
 let header_struct_of tags aggregate =
@@ -1318,6 +1472,7 @@ let write_type_declaration tags w (aggregate : Aggregates.t) =
   let ty = type_of aggregate in
   let write () = Writer.line w "%a;" (pp_ty tags) ty in
   match (header_struct_of tags aggregate, aggregate) with
+  | _, Aligned _ -> ()
   | None, _ -> write ()
   | Some { written = Some written; _ }, (Declared _ | Incomplete _)
     when C_include.has_tag written ->
@@ -1342,7 +1497,7 @@ let pp_member_decl tags ppf index = function
       Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
 let pp_members tags ppf : Aggregates.t -> unit = function
-  | Declared _ | Incomplete _ -> ()
+  | Declared _ | Incomplete _ | Aligned _ -> ()
   | Adt { body = Struct members | Union members; _ } ->
       Iarray.iteri (pp_member_decl tags ppf) members
   | Adt { body = Enum_union { tag; payloads }; _ } ->
@@ -1359,11 +1514,32 @@ let pp_members tags ppf : Aggregates.t -> unit = function
 let has_no_member : Aggregates.t -> bool = function
   | Adt { body = Struct slots | Union slots; _ } -> Iarray.length slots = 0
   | Adt { body = Enum_union _; _ }
-  | Declared _ | Incomplete _ | Array _ | Slice _ ->
+  | Declared _ | Incomplete _ | Array _ | Slice _ | Aligned _ ->
       false
+
+(* The names of the typedefs for [slot], each with the type that it is for. Most
+   types have one. *)
+let aligned_types tags ({ ty; _ } as slot : slot) =
+  let behind_pointer inner =
+    (aligned_name tags (Behind_pointer inner) slot, c_place inner tags ty)
+  in
+  let in_variable = (aligned_name tags In_variable slot, c_ty tags ty) in
+  [ behind_pointer Left_out ]
+  @ (if is_restrict_behind_pointer ty then [ behind_pointer As_written ] else [])
+  @ match ty with Array _ -> [ in_variable ] | _ -> []
+
+let write_aligned_type tags w ({ alignment; _ } as slot : slot) =
+  match alignment with
+  | Own -> ()
+  | Less bytes | More bytes ->
+      aligned_types tags slot
+      |> List.iter (fun (name, ty) ->
+          Writer.line w "typedef %a __attribute__((aligned(%d)));"
+            C_print.pp_declaration (ty, name) bytes)
 
 let write_type_definition tags w (aggregate : Aggregates.t) =
   match (header_struct_of tags aggregate, aggregate) with
+  | _, Aligned slot -> write_aligned_type tags w slot
   | Some _, _ | None, (Declared _ | Incomplete _) -> ()
   | None, (Adt _ | Array _ | Slice _) ->
       (* C has no struct without a member. *)
@@ -1433,8 +1609,18 @@ let struct_assertions tags sizes ({ id; body; layout; _ } : adt) =
   | Some { written = Some _; _ }, _, _ ->
       failwith "a struct of a header with no layout"
 
+(* A compiler that does not know the attribute would leave it out. *)
+let alignment_assertions tags ({ alignment; _ } as slot : slot) =
+  match alignment with
+  | Own -> []
+  | Less bytes | More bytes ->
+      aligned_types tags slot
+      |> List.map (fun (name, _) ->
+          Format.asprintf "static_assert(alignof(%s) == %d);" name bytes)
+
 let type_assertions tags sizes : Aggregates.t -> string list = function
   | Declared _ | Incomplete _ -> []
+  | Aligned slot -> alignment_assertions tags slot
   | Adt adt -> struct_assertions tags sizes adt
   | Array { element; length } -> [ array_assertion tags ~element ~length ]
   | Slice element ->
@@ -1479,10 +1665,11 @@ let write_assertions tags w core types enums =
   write_lines (Writer.header_lines w) functions;
   write_lines (write_macro_lines tags w) others
 
-let write_given_param tags w ({ slot = { ty; _ }; _ } as local : local) =
-  if is_restrict_behind_pointer ty then
+let write_given_param tags w ({ slot = { ty; _ } as slot; _ } as local : local)
+    =
+  if is_given slot then
     Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
-      (cast (c_ty tags ty) (Name (given_name local)))
+      (as_ours tags ty (Name (given_name local)))
 
 let write_function tags file_names w
     ({ symbol; params; result; body; span; closing_brace; file } : fn) =

@@ -7,6 +7,7 @@ type t =
   | Incomplete of ty
   | Array of { element : ty; length : int }
   | Slice of slot
+  | Aligned of slot
 
 type used = Type of t | Global of global | Called of global
 
@@ -15,6 +16,7 @@ type used = Type of t | Global of global | Called of global
    value is one of these or is inside one. *)
 type use =
   | Sized of ty
+  | Place of slot  (** a variable, whose type is [Sized] *)
   | Named of ty
   | Of_global of import
   | Of_called of import  (** a function that is called by its name *)
@@ -63,10 +65,13 @@ let of_aggregate (of_part : _ -> use list) : _ aggregate -> use list = function
 
 let rec of_static : static -> use list = function
   | Constant constant -> of_constant constant
-  | Address_of { root = Variable { global; slot }; projections; slot = _ } ->
-      Of_global (Import_variable (global, slot)) :: of_steps slot projections
-  | Address_of { root = Variable_at pointer; projections; slot = _ } ->
-      of_static pointer
+  | Address_of { root = Variable { global; slot }; projections; slot = pointee }
+    ->
+      Named (Core_type.pointer_to pointee)
+      :: Of_global (Import_variable (global, slot))
+      :: of_steps slot projections
+  | Address_of { root = Variable_at pointer; projections; slot = pointee } ->
+      (Named (Core_type.pointer_to pointee) :: of_static pointer)
       @ of_steps (Core_type.pointee (Core_type.of_static pointer)) projections
   | Cast (ty, value) -> Named ty :: of_static value
   | Aggregate aggregate -> of_aggregate of_static aggregate
@@ -76,7 +81,8 @@ let of_operand = function
   | Load place -> of_place place
 
 let of_rvalue = function
-  | Address_of { place; slot = _ } -> of_address place
+  | Address_of { place; slot } ->
+      Named (Core_type.pointer_to slot) :: of_address place
   | Aggregate aggregate -> of_aggregate of_operand aggregate
   | Use e
   | Bit_not (_, e)
@@ -93,7 +99,7 @@ let of_rvalue = function
   | Compare (_, a, b) ->
       of_operand a @ of_operand b
 
-let of_local ({ slot; _ } : local) = Sized slot.ty
+let of_local ({ slot; _ } : local) = Place slot
 
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with
@@ -133,22 +139,24 @@ let of_function { params; result; body; _ } =
 (* A function that is called, or a variable that is read, has its types from
    there. *)
 let of_import = function
-  | Import_variable (_, { ty; _ }) -> [ Named ty ]
+  | Import_variable (_, { ty; alignment = Own; _ }) -> [ Named ty ]
+  | Import_variable (_, ({ alignment = Less _ | More _; _ } as slot)) ->
+      [ Place slot ]
   | Import_function (_, { params; result; is_variadic = _ }) ->
       List.map (fun ty -> Named ty) (result :: Iarray.to_list params)
 
-let of_variable ({ slot; value; _ } : variable) =
-  Sized slot.ty :: of_static value
+let of_variable ({ slot; value; _ } : variable) = Place slot :: of_static value
 
-let ty_of_member = function
-  | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } -> ty
+let slot_of_member = function
+  | Whole slot | Bits { slot; _ } -> slot
+  | Padding { ty; _ } -> Core_type.unqualified ty
 
 let members_of { body; _ } =
   match body with
   | Struct members | Union members ->
-      Iarray.to_list members |> List.map ty_of_member
+      Iarray.to_list members |> List.map slot_of_member
   | Enum_union { tag; payloads } ->
-      Integer tag :: (Iarray.to_list payloads |> List.map (fun { ty; _ } -> ty))
+      Core_type.unqualified (Integer tag) :: Iarray.to_list payloads
 
 let uses
     {
@@ -190,11 +198,24 @@ module Types = Map.Make (struct
   let compare = Core_type.compare
 end)
 
+(* A type and an alignment, for the typedef with both. *)
+module Aligned_types = Set.Make (struct
+  type t = ty * Qualifier.alignment
+
+  let compare (a, a_alignment) (b, b_alignment) =
+    Order.lexicographic
+      [
+        (fun () -> Core_type.compare a b);
+        (fun () -> Stdlib.compare a_alignment b_alignment);
+      ]
+end)
+
 (* [whole] has a type from when its parts are looked at, and not only once it is
    defined. Two types that only differ in a `restrict` are one here, as they are
    one struct in C. *)
 type progress = {
   whole : unit Types.t;
+  aligned : Aligned_types.t;
   defined : t list;  (** the last one first *)
   named : t Types.t;
   named_last : ty list;  (** those in [named] that {!define_named} has to see *)
@@ -237,7 +258,9 @@ let walk uses { find; declaration; is_whole_behind_pointers } ~behind_pointers =
               let array = Core_type.drop_outer_restrict array in
               add_name progress array (fun () -> Incomplete array)
         in
-        define progress element
+        define progress element |> aligned (Core_type.pointee ty)
+    | Pointer { alignment = Less _ | More _; _ } ->
+        define_place progress (Core_type.pointee ty)
     | Pointer { pointee; _ } -> name progress pointee
     | Function_pointer { params; result; is_variadic = _ } ->
         List.fold ~init:progress name (result :: Iarray.to_list params)
@@ -258,20 +281,43 @@ let walk uses { find; declaration; is_whole_behind_pointers } ~behind_pointers =
         | None -> name progress ty)
     | Abstract _ -> name progress ty
     | Array { element; length } ->
-        after progress ty (Array { element; length }) ~parts:[ element ]
+        after progress ty
+          (Array { element; length })
+          ~parts:[ Core_type.unqualified element ]
     | Slice _ ->
         let element = Core_type.slice_element ty in
         after progress ty (Slice element)
-          ~parts:[ Core_type.pointer_to element ]
+          ~parts:[ Core_type.unqualified (Core_type.pointer_to element) ]
   and after progress ty aggregate ~parts =
     let progress = { progress with whole = Types.add ty () progress.whole } in
-    let progress = List.fold ~init:progress define parts in
+    let progress = List.fold ~init:progress define_place parts in
     { progress with defined = aggregate :: progress.defined }
+  and define_place progress slot = define progress slot.ty |> aligned slot
+  and aligned slot progress =
+    let ty = Core_type.drop_outer_restrict slot.ty in
+    match slot.alignment with
+    | Own -> progress
+    | (Less _ | More _)
+      when Aligned_types.mem (ty, slot.alignment) progress.aligned ->
+        progress
+    | Less _ | More _ ->
+        let place =
+          { (Core_type.unqualified ty) with alignment = slot.alignment }
+        in
+        {
+          progress with
+          aligned = Aligned_types.add (ty, slot.alignment) progress.aligned;
+          defined = Aligned place :: progress.defined;
+        }
   in
   let add progress = function
     | Sized ty -> define progress ty
+    | Place slot -> define_place progress slot
     | Named ty -> name progress ty
-    | Of_global _ | Of_called _ -> progress
+    (* The C asserts the type of the address of a variable of a header. *)
+    | Of_global (Import_variable (_, slot)) ->
+        name progress (Core_type.pointer_to slot)
+    | Of_global (Import_function _) | Of_called _ -> progress
   in
   (* What is behind the pointers of these can lead to more. *)
   let rec define_named ({ named_last; _ } as progress) =
@@ -293,6 +339,7 @@ let walk uses { find; declaration; is_whole_behind_pointers } ~behind_pointers =
       ~init:
         {
           whole = Types.empty;
+          aligned = Aligned_types.empty;
           defined = [];
           named = Types.empty;
           named_last = [];
@@ -339,7 +386,7 @@ let needed uses definitions : needed =
         { needed with adts = Body_id.Map.add id adt adts }
     | Declared ({ id; _ } as declaration) ->
         { needed with declared = Body_id.Map.add id declaration declared }
-    | Incomplete _ | Array _ | Slice _ -> needed
+    | Incomplete _ | Array _ | Slice _ | Aligned _ -> needed
   in
   walk uses definitions ~behind_pointers:Defined
   |> List.fold
@@ -364,7 +411,7 @@ end)
 
 let used_of_headers core =
   let of_header = function
-    | Sized _ | Named _ -> None
+    | Sized _ | Place _ | Named _ -> None
     | (Of_global import | Of_called import) as use -> (
         match (Core_type.imported import, use) with
         | (Header_variable _ | Header_macro _), _ -> Some import
@@ -384,7 +431,7 @@ let first_use is_wanted core =
       (function
         | Of_global import -> is_wanted (Global (Core_type.imported import))
         | Of_called import -> is_wanted (Called (Core_type.imported import))
-        | Sized _ | Named _ -> false)
+        | Sized _ | Place _ | Named _ -> false)
       uses
     || walk uses definitions ~behind_pointers:Named_only
        |> List.exists (fun aggregate -> is_wanted (Type aggregate))
@@ -418,8 +465,8 @@ let first_use is_wanted core =
   | None -> List.find_map in_function core.functions
 
 let having_member ty ({ adts; _ } : Core.t) =
-  let is_the_type member =
-    Core_type.compare (Core_type.drop_outer_restrict member) ty = 0
+  let is_the_type (member : slot) =
+    Core_type.equal (Core_type.drop_outer_restrict member.ty) ty
   in
   Body_id.Map.bindings adts
   |> List.filter_map (fun (id, adt) ->

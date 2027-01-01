@@ -1,0 +1,10 @@
+module virtio = #include "virtio.h";
+
+type Desc = virtio::desc_t;
+type Hidden;
+
+Desc* desc();
+Hidden* hidden();
+virtio::packed_desc* odd();
+int is16(const void* p);
+int hidden16(Hidden*[] all);
