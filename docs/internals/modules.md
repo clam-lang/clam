@@ -279,6 +279,8 @@ To say this, the phase first collects where the file gives each name that a modu
 
 Everything else is looked up in the finished `Modules.t`, by `lookup`. So a function can use an alias that is declared below it.
 
+`lookup` gives, with what the last name of the path stands for, the token of that name and each module that the path went through (`Modules.looked_up`). For `draw::shape::Point` that is `Point#0` of `shape`, the token `Point`, and the modules of `shape` and of `draw`, the last first, each with its token. Nothing needs them in the order of the text, so they are not turned around. `Resolve` and `Interface` note these for an editor ([semantic.md](semantic.md), "A path is noted by the phase that looks it up"). The modules are found on the way anyway, so each lookup costs a record of four words and an option of two for the last token, and each module a cons and a pair.
+
 ## An alias is the module itself
 
 An alias binds its name to the `Modules.t` that the path leads to. Nothing after this phase knows that there was an alias: what is named through it has the symbols of the module itself.

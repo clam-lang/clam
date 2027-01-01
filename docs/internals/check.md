@@ -1427,7 +1427,7 @@ A member that its packing leaves unaligned has `is_unaligned`. Nothing in it can
 
 ### Each name of a member is noted, for an editor
 
-Only the check knows which `real` the `real` of `v.real` above is, as it needs the type of `v`. So when it finds a member, it notes the name with the body and the index of the member (`State.name_member`), and `Typed.t.names` has these. When `Elaborate` reads the members of a body that is written, it notes where the name of each is: `Interface.read` gives those of the top level as `member_declarations`, beside the interface, and those of a body in a function are in `Typed.t.names` too.
+Only the check knows which `real` the `real` of `v.real` above is, as it needs the type of `v`. So when it finds a member, it notes the name with the body and the index of the member (`State.name_member`), and `Typed.t.names` has these. When `Elaborate` reads the members of a body that is written, it notes where the name of each is: `Interface.read` gives those of the top level in `noted`, beside the interface, and those of a body in a function are in `Typed.t.names` too. `noted` also has the names of each path that `Interface` looks up in a type or a constant, as `shape` and `Point` in `int area(shape::Point* p);`.
 
 This is done in every compile, though only an editor and `clam-scip` read it ([semantic.md](semantic.md), "A member is what the check found from the type"). So it is only a cons for each name. The driver makes a table of a file from the list only when an editor asks for it (`Driver.file.named`).
 

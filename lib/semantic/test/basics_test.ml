@@ -256,6 +256,82 @@ int g() { return inner::f() + lib::inner::f(); }
     lib: module lib
     |}]
 
+let%expect_test "the paths in constants and module types outside of functions" =
+  (* `Interface` notes these names where it looks them up, as `Resolve` does in
+     functions *)
+  check
+    [ Hover; Declaration; Definition; Highlight ]
+    {|//- /sizes.clmi
+constexpr int LIMIT = 8;
+| // decl:sizes def:sizes
+//            ^^^^^ LIMIT decl def
+constexpr int HALF = LIMIT / 2;
+//            ^^^^ HALF decl def
+//                   ^^^^^ LIMIT
+//- /main.clm
+module sizes = #include "sizes";
+//     ^^^^^ sizes
+
+type Row = struct { int[sizes::HALF] xs; };
+//                      ^^^^^ sizes
+//                             ^^^^ HALF
+
+module keyed(elem : { type Key; int hash(Key key); }) {
+//                         ^^^ Key decl def
+//                                       ^^^ Key
+    int twice(elem::Key key) { return elem::hash(key) * 2; }
+}
+|};
+  [%expect
+    {|
+    LIMIT: int LIMIT = 8
+    HALF: int HALF = 4
+    sizes: module sizes
+    Key: type Key;
+    |}]
+
+let%expect_test "a path to a missing name, a tag of C, and a rejected function"
+    =
+  (* `shape` in `shape::missing` answers though `missing` does not. The path of
+     a generic function is looked up by no phase, as the function is rejected,
+     so its names answer nothing. *)
+  check [ Hover ]
+    {|//- /shape.clmi
+type Point = struct { int x; int y; };
+int sum(Point* p);
+//- /main.clm
+module shape = #include "shape";
+module c = #include "point.h";
+
+int broken(shape::Point* p) {
+    int a = shape::missing;
+//          ^^^^^ shape
+//                 ^^^^^^^ error: cannot find `missing` in module `shape`
+//                  | missing
+    return shape::sum(p);
+}
+
+struct c::point origin = {};
+//     ^ c
+//        ^^^^^ point
+
+int first<T>(shape::Point* p) { return p.x; }
+//        ^ error: generic functions are not implemented yet
+//                   | generic
+//- /point.h closed
+struct point { int x; };
+|};
+  [%expect
+    {|
+    shape: module shape
+    missing: nothing
+    c: module <C>
+    point: type struct point = struct {
+        int x;
+    };
+    generic: nothing
+    |}]
+
 let%expect_test "an alias of a module" =
   check [ Hover; Declaration ]
     {|//- /inner.clmi

@@ -11,13 +11,15 @@ type noted = Declares of Span.t * Symbol.t | Uses of Span.t * Symbol.t
 
 (* What [run] finds. It is filled in while one file is resolved, and does not
    change after [finish]: the type is abstract, and only [define],
-   [record_use], [record_local_use] and [next_symbol] change it. A field that
-   changes in place costs nothing at each name, where an immutable record was
-   copied at each. *)
+   [record_use], [record_local_use], [note_path] and [next_symbol] change it. A
+   field that changes in place costs nothing at each name, where an immutable
+   record was copied at each. *)
 type t = {
   mutable definitions : Symbol.t Source.Offset.Map.t;
   mutable uses : Symbol.t Source.Offset.Map.t;
   mutable noted : noted list;  (** the last that was met first *)
+  mutable paths : Named.path_looked_up list;
+      (** those looked up in the module, the last that was met first *)
   mutable next_index : int;
 }
 
@@ -26,10 +28,10 @@ let resolving ~next_index =
     definitions = Source.Offset.Map.empty;
     uses = Source.Offset.Map.empty;
     noted = [];
+    paths = [];
     next_index;
   }
 
-let empty = resolving ~next_index:0
 let next_index t = t.next_index
 
 type state = {
@@ -137,8 +139,13 @@ let bind st scope (token : Token.t option) =
 
 (* Paths *)
 
-let record_found st p found =
-  match (found, span p) with
+(* A path, for an editor. *)
+let note_path st looked_up =
+  st.resolved.paths <- Named.note_path looked_up st.resolved.paths
+
+let record_found st p (looked_up : _ Modules.looked_up) =
+  note_path st looked_up;
+  match (looked_up.found, span p) with
   | Ok (Some ({ symbol; _ } : Modules.entity)), Some span ->
       record_use st span symbol
   | Ok _, _ -> ()
@@ -584,10 +591,13 @@ let names (t : t) =
     | Uses (span, symbol) ->
         { span; referent = Symbol symbol; site = Uses_here }
   in
-  List.map name t.noted
+  List.fold_left
+    (fun names path -> Named.add_path path names)
+    (List.map name t.noted) t.paths
 
-let use_at start t = Source.Offset.Map.find_opt start t.uses
-let use p t = Option.bind (span p) (fun span -> use_at span.start t)
+let use p t =
+  Option.bind (span p) (fun (span : Span.t) ->
+      Source.Offset.Map.find_opt span.start t.uses)
 
 let pp ppf t =
   let entries what symbols =

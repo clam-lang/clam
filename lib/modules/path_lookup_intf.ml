@@ -5,15 +5,37 @@ module type Public = sig
   type t
   type module_
 
-  val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
+  type 'found looked_up = {
+    found : ('found option, Source.Diagnostic.t) result;
+        (** what the last name stands for. It is the error to report if there is
+            nothing of that name, and [Ok None] when what is wrong has been
+            reported, as where a module in the path was not found. *)
+    last : Token.t option;
+        (** the last name, if the lookup came to it: [None] if it stopped at a
+            module before it *)
+    modules : (Token.t * module_) list;
+        (** each name before the last, with the module or functor that it stands
+            for, the last first. It has those that were found before an error:
+            `shape` in `shape::missing`, and `cell` in `cell::Cell`, where
+            [cell] is a functor. *)
+  }
+  (** What a path stands for, with the modules that it goes through:
+
+      {v
+      draw::shape::Point
+
+      found      the type Point of shape
+      last       the token `Point`
+      modules    shape, the module in draw
+                 draw, the module of the file
+      v} *)
+
+  val lookup : Ast.path -> t -> entity looked_up
   (** [lookup path m] is what [path] stands for at the top level of [m], with
-      the names that the `using`s of its file bring in. It is the error to
-      report if there is nothing of that name:
+      the names that the `using`s of its file bring in. The error for a name
+      that is not there is:
 
-      {v error: cannot find `hidden` in module `shape` v}
-
-      It is [Ok None] when what is wrong has been reported, as where the module
-      in the path was not found. *)
+      {v error: cannot find `hidden` in module `shape` v} *)
 
   val modules_along : Ast.path -> t -> (Token.t * module_) list
   (** [modules_along path m] is each name in [path] that stands for a module,
@@ -21,15 +43,16 @@ module type Public = sig
       is `draw` and `shape`, and also `Point` if `shape` has a module with that
       name. Only the caller knows whether the last name is one of a module, as
       it is in `cell(draw::shape)`. It stops at a name that is not found, and at
-      a functor. The language server uses it for the name at the cursor. *)
+      a functor. The language server uses it for the name at the cursor in the
+      paths that [lookup] does not see: those of modules, in `using`s, and of
+      module types. *)
 
   val lookup_module_type : Ast.path -> t -> t option
   (** [lookup_module_type path m] is what the module type at [path] declares, as
       [lookup] finds an entity. It is [None] if that was reported. The language
       server uses it for the name at the cursor. *)
 
-  val lookup_tag :
-    Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result
+  val lookup_tag : Ast.ty_tag -> t -> entity looked_up
   (** [lookup_tag node m] is what `struct m::name` stands for, as [lookup] is
       for a path. The last name is looked for among the tags of the C header,
       and the keyword must be the one that the header has. *)

@@ -99,50 +99,14 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
 
 (* What the phases noted that the token stands for: so far, the member of `x`
    in `copy.x`, `.x = 1` and `struct { int x; }`, the variable of `copy` in
-   `auto copy = *p;` and `copy.x`, and the function of `sum` in
-   `int sum(Point* p);`. *)
+   `auto copy = *p;` and `copy.x`, the function of `sum` in
+   `int sum(Point* p);`, and the module of `shape` and the function of `sum` in
+   `shape::sum(p)`, in a function and in a type. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
       Some referent
   | Some _ | None -> None
-
-(* The types in declarations at the top level are not in what [Resolve] gives. *)
-let type_at_top names specifier =
-  let entity =
-    match specifier with
-    | Spec_name name ->
-        Ty_name.path name |> Option.map (fun path -> Modules.lookup path names)
-    | Spec_tag tag -> Some (Modules.lookup_tag tag names)
-    | Spec_basic _ | Spec_struct _ | Spec_enum _ | Spec_enum_union _
-    | Spec_typeof _ | Spec_error _ ->
-        None
-  in
-  match entity with
-  | Some (Ok (Some { symbol; _ })) -> Some symbol
-  | Some (Ok None | Error _) | None -> None
-
-let is_block node =
-  match Ast.stmt node with
-  | Some (Stmt_block _) -> true
-  | Some _ | None -> false
-
-(* What a whole path stands for, as `sum` in `shape::sum` does. [Resolve] has
-   the paths in functions and initializers, by where they start. A path that it
-   does not have can be a type in a declaration at the top level. *)
-let whole_path (analysis : Driver.analysis) names (path : Cst.Node.t) =
-  let used =
-    Cst.Node.span path
-    |> Option.and_then (fun (span : Source.Span.t) ->
-        Resolve.use_at span.start analysis.uses)
-  in
-  match used with
-  | Some symbol -> Some symbol
-  | None when List.exists is_block (Cst.Node.ancestors path) -> None
-  | None ->
-      Cst.Node.parent path
-      |> Option.and_then Ast.specifier
-      |> Option.and_then (type_at_top names)
 
 (* Whether [path] names a module or a functor, as each of the three in
    `module b = coll::cell(int_ord);` and `module c = b;` does. *)
@@ -167,15 +131,13 @@ let module_type_at names (path : Cst.Node.t) =
   | Some (Mt_with node) -> Mt_with.path node |> Option.and_then of_path
   | Some (Mt_body _ | Mt_error _) | None -> None
 
-let referent_of_module (token : Token.t) :
-    Modules.module_ -> Named.referent option = function
-  | Plain module_ ->
-      Token.name token
-      |> Option.map (fun name -> Named.Module { name; module_ })
-  | Functor { functor_; _ } -> Some (Named.Functor functor_)
+let referent_of_module (token : Token.t) module_ =
+  Token.name token
+  |> Option.map (fun name -> Named.referent_of_module name module_)
 
-(* Every name in a path but the last is a module, and in a module expression the
-   last is one too. *)
+(* A name in a path that the phases did not note. Every name in a path but the
+   last is a module, and in a module expression the last is one too. The last
+   can also be a module type. *)
 let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   let is_at_token ((name : Token.t), _) =
     Source.Span.equal name.span at.token.span
@@ -189,12 +151,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   match Modules.modules_along path names |> List.find_opt is_at_token with
   | Some (_, module_) when (not is_last) || is_of_module at.owner ->
       referent_of_module at.token module_
-  | Some _ | None -> (
-      match module_type_at names at.owner with
-      | Some _ as module_type when is_last -> module_type
-      | Some _ | None ->
-          whole_path analysis names at.owner
-          |> Option.map (fun symbol -> Named.Symbol symbol))
+  | Some _ | None -> if is_last then module_type_at names at.owner else None
 
 (* The name in `module type Ord { ... }`, and the `Key` of `Ord<Key = int>`. *)
 let in_module_type (analysis : Driver.analysis) (at : Cst.Node.token) =

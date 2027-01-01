@@ -5,7 +5,7 @@ open State
 
 (* [Resolve] does not look up the types in a function's header. *)
 let qualifiers_named (st : State.t) module_ path =
-  match Modules.lookup path module_ with
+  match (Modules.lookup path module_).found with
   | Ok (Some { symbol; _ }) ->
       Symbols.find_opt symbol st.interface.types
       |> Option.fold ~none:Ty.unqualified ~some:(fun (slot : Ty.slot) ->

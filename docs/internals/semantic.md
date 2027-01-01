@@ -106,11 +106,9 @@ int area(shape::Point* p) {
          |   Cst.Node.token_at_offset
          v
   the token `sum`, 100..103
-         |   is it the name in a declaration?       no
-         |   is it the name of a member?            no
-         |   is it in a path?                       yes: `shape::sum`
-         |       is it before the last name?        no, so not a module
-         |       what does `Resolve` say of it?     the function `sum`
+         |   did a phase note a name at 100..103?   yes: `Resolve`, when it
+         |                                          looked up `shape::sum`
+         |   (Named.at, in the table of the file)   it is the function `sum`
          v
   { span = 100..103; referent = Symbol sum#1 }
 ```
@@ -155,20 +153,43 @@ The `|` after `copy` is where an editor has the cursor behind a word that was ju
 
 `Name.spelled analysis "copy"` gives both names `copy`, each with the symbol `copy#2`.
 
-`Name.all analysis` gives every name of the file, each token once, in the order of the text. A word that is no name is not one of them, though `Name.at` finds a referent there: `#include` and the `::` of a path.
+`Name.all analysis` gives every name of the file, each token once, in the order of the text. A word that is no name is not one of them, though `Name.at` finds a referent there: `#include`, and the other words of `module shape = #include "shape";`.
+
+## Only names answer
+
+The `::` of a path is no name, and stands for nothing. The cursor at its first byte is just after the name before it, which answers, as the `|` after `copy` above does. This is how rust-analyzer does it. In `name_test.ml`:
+
+```
+//- /shape.clmi
+type Point = struct { int x; int y; };
+//- /main.clm
+module shape = #include "shape";
+
+int area(shape::Point* p) { return p.x; }
+//       ^^^^^ shape
+//            | shape
+//             | colon
+```
+
+```
+shape: module shape
+colon: nothing
+```
+
+Before, the `::` stood for the whole path, here `Point`. That came from finding the referent of the path from the syntax, at any token in it. Now each name of a path is noted by itself, and the `::` between them is not.
 
 ## The kind of name decides where its referent is found
 
-`Name.at` answers from what the check found. Where it looks depends on the kind of name. For a member, and for what a function declares, the phases note what the name stands for while they resolve it, and `Name.at` only looks that up. For the others it finds the referent again from the syntax:
+`Name.at` answers from what the check found. Where it looks depends on the kind of name. For most names the phases note what the name stands for while they resolve it, and `Name.at` only looks that up. For the names in the paths of modules and module types it finds the referent again from the syntax:
 
 | The name is | Example | Found in |
 |---|---|---|
 | a name that a function declares | `copy` in `auto copy` | what `Resolve` noted (`Named.at`) |
 | a name of one word that uses one | `copy` in `copy.x` | what `Resolve` noted (`Named.at`) |
 | a name that is declared outside of a function | `area` | what `Modules` noted (`Named.at`) |
-| another path in a function or an initializer | `shape::sum` | `Resolve.use_at` |
-| a type in a declaration outside of a function | `shape::Point` | `Modules.lookup`, or `Modules.lookup_tag` for a tag of C |
-| a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
+| a name in a path in a function or an initializer | `shape` and `sum` in `shape::sum` | what `Resolve` noted (`Named.at`) |
+| a name in a path in a type or a constant outside of functions | `shape` and `Point` in `int area(shape::Point* p);` | what `Interface` noted (`Named.at`) |
+| a name in the path of a module, or in a `using` | `coll` and `cell` in `module a = coll::cell(ints);` | `Modules.modules_along` |
 | a module type | `Ord` in `module s : Ord = a;` | `Modules.lookup_module_type` |
 | what is given a type in one | `Key` in `Ord<Key = int>` | `Modules.find` in what `Ord` declares |
 | a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | what the check noted (`Named.at`) |
@@ -178,7 +199,7 @@ In `module shape = #include "shape";` every word stands for the module. In `modu
 
 ## A name is looked up from the innermost body around it
 
-The names of a path are looked up from the innermost body that the name is in: that of a functor, of a `module m { ... }`, or the file (`names_at` in `name.ml`). So `elem::Key` below stands for the `Key` of `outer::elem`, and not for that of `a.clm`:
+The names of a path are looked up from the innermost body that the name is in: that of a functor, of a `module m { ... }`, or the file. So `elem` in `module copy = elem;` below stands for `outer::elem`, and not for the module of `a.clm`:
 
 ```c
 // a.clm
@@ -194,11 +215,11 @@ module outer {
         type Key = int;
     }
 
-    type Pair = struct { elem::Key a; };
+    module copy = elem; // `outer::elem`
 }
 ```
 
-The bodies that the name is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long, and a highlight asks this for many names.
+The phases look each path up where they read it, so they have that body at hand. For the paths that `Name` finds again from the syntax, those of modules and module types, it finds the body (`names_at` in `name.ml`). The bodies that the name is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long, and a highlight asks this for many names.
 
 ## A member is what the check found from the type
 
@@ -220,7 +241,7 @@ int sum(Point p) {
 
 | the name | who notes it | where |
 |---|---|---|
-| `x` and `depth` in the struct | `Interface.Elaborate`, when it reads the members of a body | the `member_declarations` that `Interface.read` gives beside the interface |
+| `x` and `depth` in the struct | `Interface.Elaborate`, when it reads the members of a body | the `noted` that `Interface.read` gives beside the interface |
 | the same in a struct in a function | the same, through the check's `State.elaborate` | `Typed.t.names` |
 | `x` and `depth` in the function | the check, when it finds the member (`State.name_member`) | `Typed.t.names` |
 
@@ -277,6 +298,44 @@ Each declaration says where it is written (`Named.written_in`):
 | `In_module_type` | `int compare(Key a, Key b);` in `module type Ord { ... }` | no code: each module with the module type has its own |
 
 A declaration outside of functions is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has. A member is in a function, or where the owner of its body says.
+
+## A path is noted by the phase that looks it up
+
+`Modules.lookup` gives what the last name of a path stands for, and also each module that the path goes through on the way there (`Modules.looked_up`). The phase that looks the path up notes both, with the path. These are the files of "One name through `Name.at`", shortened:
+
+```c
+// shape.clmi
+type Point = struct { int x; int y; };
+int sum(Point* p);
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+int area(shape::Point* p) {
+    return shape::sum(p);
+}
+```
+
+| the name | span | who looks it up | what it is noted as |
+|---|---|---|---|
+| `shape` in `shape::Point` | 43..48 | `Interface`, for the type of `area` | uses the module `shape` |
+| `Point` | 50..55 | the same | uses `Point#0` |
+| `shape` in `shape::sum` | 73..78 | `Resolve`, in the body of `area` | uses the module `shape` |
+| `sum` | 80..83 | the same | uses `sum#1` |
+
+The `::` at 48..50 and 78..80 is not noted, so it stands for nothing (see "Only names answer").
+
+`Resolve` looks up the paths in functions and in the initializers outside of them, and `Interface` those in the types and constants outside of functions, also in module types and in the bodies of modules and functors. The initializer of a `constexpr` constant is looked up by both: `Interface` evaluates it, and `Resolve` finds its names again. So such a name is noted twice, at one offset with one referent, and `Named.of_names` keeps one.
+
+A name that is not found is not noted, but the modules before it are: in `shape::missing`, `shape` still stands for the module. What is noted is a cons, and what the lookup gave, which it makes anyway: the token of each name, with what it stands for. The names are made from it when an editor asks (`Named.add_path`). The path itself is not kept, as a node of the tree keeps the nodes above it, and a compile would keep them all to its end.
+
+A declaration that the compiler rejects, and skips, has its paths looked up by no phase, so its names stand for nothing: a generic type or function, which is not implemented, a type that a `.clm` defines again though its `.clmi` does, a type that the body of a module or a functor defines again though its module type does, and the body of a module in a `.clmi`. Before, they were found again from the syntax.
+
+A name that answers now, and did not before, can be a local of the file, as `SIZE` in `type Four = int[s::SIZE * 2];` in a functor with a parameter `s`. It then gets a number (see "What only one file can name is numbered in that file"), so the locals after it in the file get other numbers than before.
+
+The paths of modules, as in `module a = coll::cell(ints);`, in a `using`, and of module types are read by `Modules` as it builds the modules. Their names are still found from the syntax (`Modules.modules_along`, `Modules.lookup_module_type`).
 
 ## Two referents are compared only within one check
 
