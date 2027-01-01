@@ -23,7 +23,8 @@ type use =
 
 let of_constant : constant -> use list = function
   | Null ty -> [ Named ty ]
-  | Zero ty | Align_of ty -> [ Sized ty ]
+  | Zero ty -> [ Sized ty ]
+  | Align_of slot -> [ Place slot ]
   | Function { global; signature = { params; result; _ } as signature } ->
       Of_global (Import_function (global, signature))
       :: List.map (fun ty -> Named ty) (result :: Iarray.to_list params)

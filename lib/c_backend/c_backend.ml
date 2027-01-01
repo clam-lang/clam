@@ -393,7 +393,7 @@ let constant tags : constant -> C_ast.expr = function
       |> Option.fold ~none:(text long) ~some:(fun name -> C_ast.Name name)
       |> cast (Pointer (qualified Qualifier.read_only (Integer element)))
   | Zero ty -> Compound (c_ty tags ty, [])
-  | Align_of ty -> Alignof (c_ty tags ty)
+  | Align_of slot -> Alignof (c_slot tags slot)
 
 let pp_constant tags ppf value = C_print.pp_expr ppf (constant tags value)
 

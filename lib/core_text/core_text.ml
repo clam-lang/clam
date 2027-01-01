@@ -233,7 +233,7 @@ let pp_constant naming ppf = function
   | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
   | Text { element; units } -> pp_text ppf element units
   | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
-  | Align_of ty -> Format.fprintf ppf "alignof(%a)" (pp_ty naming) ty
+  | Align_of slot -> Format.fprintf ppf "alignof(%a)" (pp_slot naming) slot
 
 (* Places *)
 

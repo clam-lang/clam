@@ -1,0 +1,37 @@
+// An empty slice points to an address with the alignment that its elements have,
+// also where only the argument of a functor says which one that is.
+module virtio = #include "virtio.h";
+
+module type Any { type Key; }
+
+module of(elem : Any) {
+    elem::Key[] kept = {};
+
+    bool is_at(unsigned long n) {
+        elem::Key[] local = {};
+        void* first = local.ptr;
+        void* other = kept.ptr;
+        return virtio::is(first, n) != 0 && virtio::is(other, n) != 0;
+    }
+}
+
+module descs {
+    type Key = virtio::desc_t;
+}
+
+module odds {
+    type Key = virtio::packed_desc;
+}
+
+module d = of(descs);
+module o = of(odds);
+
+virtio::desc_t[] kept = {};
+
+int main() {
+    virtio::desc_t[] local = {};
+    void* first = local.ptr;
+    void* other = kept.ptr;
+    bool ok = virtio::is(first, 16) != 0 && virtio::is(other, 16) != 0;
+    return ok && d::is_at(16) && o::is_at(1) ? 0 : 1;
+}

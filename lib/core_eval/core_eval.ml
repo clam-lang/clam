@@ -337,7 +337,7 @@ and of_constant : Core.constant -> value = function
           pointee = Integer element;
         }
   | Zero _ -> Filled Zero
-  | Align_of ty -> Alignment ty
+  | Align_of { ty; _ } -> Alignment ty
 
 (* An index that does not fit an OCaml [int] is out of bounds of any array. *)
 and index_of run frame (index : Core.index) =

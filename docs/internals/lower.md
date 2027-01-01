@@ -638,7 +638,7 @@ int first(bool b, int n) {
 
 - The array is a variable and not a temporary, as the slice points to it.
 - It is declared without a value, and the `if` moves that declaration in front of itself. So the array lasts as long as the block that the literal is written in. `Core_build.hoisted` finds such declarations.
-- An empty literal has no array. It points to the address `alignof(int)`, which is aligned and not null. Core does not work out an alignment, and leaves that to the backend.
+- An empty literal has no array. It points to the address `alignof(int)`, which is aligned and not null. Core does not work out an alignment, and leaves that to the backend. What `Align_of` holds is a place and not only a type, as a typedef of a C header can align the elements to more: `alignof(alignas(16) struct desc)`.
 
 A loop moves the arrays of its condition and its step in the same way. Here the array of `{ i, i++ }` is used in the next iteration, and is declared in front of the loop:
 
