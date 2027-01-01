@@ -31,9 +31,9 @@ type calls =
       (** with at most [steps] steps for each constant, and at most [depth]
           calls nested in it *)
   | Skip
-      (** An earlier phase has reported an error, which can be in a type that a
-          function has, so no function may be lowered. Such a call has no value,
-          and nothing is said about it. *)
+      (** The names of the module have an error, or a module that it reaches has
+          one, which can be in a type that a function has. So no function may be
+          lowered. Such a call has no value, and nothing is said about it. *)
 
 type source = { path : Path.t; text : string }
 (** The `.clm` of a module, which a position in Core is of. *)

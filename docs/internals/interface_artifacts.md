@@ -63,6 +63,35 @@ The `.clmi` and the `.clm` of a module have one module id, but a struct of the o
 
 The modules that a file includes are those that its own includes found (`following_includes`). One that the compiler does not follow, as in the body of a functor in a `.clmi`, which is an error, does not count, also if a sibling read that module. Otherwise the artifact would name a module that the next check may not have read. This is the test `an include that is not followed does not count when a sibling reads the module`.
 
+## An error counts only for the files that reach it
+
+A call of a `constexpr` function runs only if the names of the file, and all that it reaches, have no errors, as the function has to be lowered. So an error decides which constants have a value, and what it decides is in the artifact:
+
+```c
+// bad.clm
+type Bad = struct {
+    int[0] none; // error: array length is not greater than zero
+};
+```
+
+```c
+// rows.clm
+constexpr int rows(int n) { return n / 2; }
+constexpr int ROWS = rows(8);
+```
+
+```c
+// main.clm
+module bad = #include "bad";
+module rows = #include "rows"; // its calls run: it does not reach `bad`
+
+int[rows::ROWS] numbers = { 1, 2, 3, 4, 5 }; // error: too many values for `int[4]`
+```
+
+If every error of the check so far counted, `ROWS` would have no value here, and the error in `main.clm` would be there only when `rows` is included before `bad`. Worse, the artifact of `rows` would be kept without the value. Once `bad.clm` is right, nothing that `rows` is made from has changed, so it would stay without.
+
+So the driver notes each module that has an error or reaches one that has (`with_errors`), also when it takes the module from the store, and a file looks only at its own includes (`is_error_reached`). An include that leads back to the module that is compiled counts as an error too. It is reported in that module, and not in the file, but what the file has from it is not known. These are the tests `an error of a sibling does not stop the calls of a constexpr function` and `a file calls its constexpr functions again once what it includes is right`.
+
 ## An edit of an interface makes the artifacts that reach it again
 
 If `point.clmi` loses its `y`, its artifact is made again, with another fingerprint. `shape.clmi` has the same text, but its include of `point` finds another fingerprint now, so it is made again too. `main.clm` then gets the new `Point`:

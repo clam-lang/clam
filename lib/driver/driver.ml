@@ -79,6 +79,8 @@ type declared = {
   applications : Interface.application list;  (** those in the file *)
   includes : Module_id.t list;
   externs : Externs.sources;
+  reaches_error : bool;
+      (** whether the file has an error, or what it includes has one *)
   diagnostics : Source.Diagnostic.t list;
 }
 
@@ -89,6 +91,8 @@ type state = {
   compiled : Path.t;  (** the `.clm` or `.clmi` that the driver was given *)
   mutable read : Sources.t;
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
+  mutable with_errors : Module_id.Set.t;
+      (** those of [interfaces] that have an error, or reach one that has *)
   mutable implementations : declared Ids.t;
       (** the `.clm` of each module that was asked for behind its `.clmi` *)
   mutable header_imports : C_headers.header_module list Path.Map.t;
@@ -426,6 +430,9 @@ let same_written (a : Modules.file) (b : Modules.file) =
 
 type followed_includes = {
   modules : Module_id.Set.t;  (** those of Clam that were found *)
+  leads_to_root : bool;
+      (** whether one leads back to the module that is compiled, which is an
+          error that the root reports *)
   noted : Artifact.include_ list option;
       (** each include with what it found, in order, or [None] if one found
           something that cannot be kept *)
@@ -440,6 +447,7 @@ type followed_includes = {
 let following_includes ~earlier follow read =
   let earlier = ref earlier in
   let modules = ref Module_id.Set.empty in
+  let leads_to_root = ref false in
   let noted = ref (Some []) in
   let include_ written =
     let { included; found } =
@@ -454,9 +462,8 @@ let following_includes ~earlier follow read =
     (match (written, included) with
     | Module _, Modules.Included names ->
         modules := Module_id.Set.add (Modules.id names) !modules
-    | Module _, (Not_found | Cycle _ | Leads_to_root | Headers_failed _)
-    | Headers _, _ ->
-        ());
+    | Module _, Leads_to_root -> leads_to_root := true
+    | Module _, (Not_found | Cycle _ | Headers_failed _) | Headers _, _ -> ());
     (noted :=
        match (!noted, found) with
        | Some so_far, Some found -> Some ({ Artifact.written; found } :: so_far)
@@ -464,7 +471,12 @@ let following_includes ~earlier follow read =
     included
   in
   let result = read include_ in
-  (result, { modules = !modules; noted = Option.map List.rev !noted })
+  ( result,
+    {
+      modules = !modules;
+      leads_to_root = !leads_to_root;
+      noted = Option.map List.rev !noted;
+    } )
 
 (* What the store has for a file that is still what its artifact was made
    from, or the includes that were followed to find that it is not, in order. *)
@@ -498,6 +510,20 @@ let keep_artifact st path inputs ~tree contents =
         (Fs.canonicalize_file path)
         { artifact = Artifact.make inputs (contents ()); tree }
   | None, _ | Some _, None -> ()
+
+(* Whether [diagnostics], those of a file, have an error, or one of [modules],
+   which it includes, reaches one. The errors of a module that the file does not
+   reach must not count, as what is made of the file would then depend on its
+   siblings, and on the order in which they are read:
+
+     main.clm      module bad = #include "bad";      has an error
+                   module good = #include "good";    its calls still run *)
+let is_error_reached st modules diagnostics =
+  List.exists Source.Diagnostic.is_error diagnostics
+  || List.exists (fun id -> Module_id.Set.mem id st.with_errors) modules
+
+let record_reached_error st id ~reaches_error =
+  if reaches_error then st.with_errors <- Module_id.Set.add id st.with_errors
 
 (* Notes a file that was read for an `#include`, with its diagnostics, the
    functors that it applies, and its tree. *)
@@ -533,26 +559,24 @@ let use_artifact st id path ~text ({ artifact; tree } : Artifact.Store.entry) =
     }
   in
   record_file st file ~diagnostics ~applications;
+  record_reached_error st id
+    ~reaches_error:(is_error_reached st included_modules diagnostics);
   add_interface st id ~file ~includes:included_modules ~types ~externs
     ~constexpr ~fingerprint:(Some artifact.fingerprint)
 
-let has_errors st = Sources.have_errors st.read
-
-(* A `constexpr` function is lowered where a constant calls it, which needs a
-   module, and the interfaces that it includes, without errors. *)
-let calls st ~diagnostics : Check.calls =
-  if has_errors st || List.exists Source.Diagnostic.is_error diagnostics then
-    Skip
+let calls st ~reaches_error : Check.calls =
+  if reaches_error then Skip
   else
     Run
       { steps = st.options.constexpr_steps; depth = st.options.constexpr_depth }
 
 (* The types of what the file declares, and its `constexpr` functions, in which
-   [uses] has the names. [diagnostics] is what was reported for the file before
-   this. *)
-let read_types st { path; text; file; _ } names ~uses ~diagnostics ~interface
+   [uses] has the names. A function is lowered where a constant calls it, which
+   needs names and included modules without errors: [reaches_error] is whether
+   they have one. *)
+let read_types st { path; text; file; _ } names ~uses ~reaches_error ~interface
     ~included =
-  let calls = calls st ~diagnostics in
+  let calls = calls st ~reaches_error in
   let (types, checked), type_diagnostics =
     Interface.read target names (origin_of path) ~interface ~included
       ~checks:
@@ -654,7 +678,7 @@ and make_artifact st ~including ~earlier id path ~text =
   let parsed = parse_text path text in
   let ( ({ module_ = names; noted_names; diagnostics = name_diagnostics } :
           Modules.read),
-        { modules = followed; noted = found } ) =
+        { modules = followed; leads_to_root; noted = found } ) =
     following_includes ~earlier (follow_include st ~including ~from:path)
     @@ fun include_ ->
     match origin_of path with
@@ -663,13 +687,17 @@ and make_artifact st ~including ~earlier id path ~text =
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
   let includes = includes_of st parsed ~followed in
+  let reaches_error diagnostics =
+    leads_to_root || is_error_reached st (module_ids includes) diagnostics
+  in
   let known_by_others = types_for_file st ~path (module_ids includes) in
   let uses, use_diagnostics = Resolve.constexpr_functions names parsed.file in
   let name_diagnostics = name_diagnostics @ use_diagnostics in
   let ( { Interface.own = types; included = _; externs; applications; noted },
         constexpr,
         type_diagnostics ) =
-    read_types st parsed names ~uses ~diagnostics:name_diagnostics
+    read_types st parsed names ~uses
+      ~reaches_error:(reaches_error name_diagnostics)
       ~interface:None ~included:known_by_others
   in
   let inputs = artifact_inputs st id path ~text found in
@@ -690,6 +718,7 @@ and make_artifact st ~including ~earlier id path ~text =
       (name_diagnostics @ type_diagnostics @ extern_diagnostics)
   in
   record_file st file ~diagnostics ~applications;
+  record_reached_error st id ~reaches_error:(reaches_error diagnostics);
   keep_artifact st path inputs ~tree:parsed.file (fun () ->
       {
         names;
@@ -743,7 +772,7 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
     else Including.add id Including.empty
   in
   let ( ({ module_ = names; noted_names; diagnostics } : Modules.read),
-        { modules = followed; noted = _ } ) =
+        { modules = followed; leads_to_root; noted = _ } ) =
     following_includes ~earlier:[] (follow_include st ~including ~from:path)
     @@ fun include_ ->
     Modules.of_implementation id
@@ -753,6 +782,11 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
   let uses, use_diagnostics = resolve names parsed.file in
   let name_diagnostics = diagnostics @ use_diagnostics in
   let includes = includes_of st parsed ~followed in
+  let own_modules = if Option.is_some interface then [ id ] else [] in
+  let reaches_error diagnostics =
+    leads_to_root
+    || is_error_reached st (own_modules @ module_ids includes) diagnostics
+  in
   let own_interface, known_by_others =
     match interface with
     | None -> (None, types_for_file st ~path (module_ids includes))
@@ -764,7 +798,8 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
   let ( { Interface.own; included; applications; externs; noted },
         constexpr,
         type_diagnostics ) =
-    read_types st parsed names ~uses ~diagnostics:name_diagnostics
+    read_types st parsed names ~uses
+      ~reaches_error:(reaches_error name_diagnostics)
       ~interface:own_interface ~included:known_by_others
   in
   record_applications st path applications;
@@ -773,6 +808,7 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
   let extern_diagnostics =
     Externs.check ~known:types ~known_by_others sources
   in
+  let diagnostics = name_diagnostics @ type_diagnostics @ extern_diagnostics in
   {
     parsed;
     names;
@@ -784,7 +820,8 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
     applications;
     includes = module_ids includes;
     externs = sources;
-    diagnostics = name_diagnostics @ type_diagnostics @ extern_diagnostics;
+    reaches_error = reaches_error diagnostics;
+    diagnostics;
   }
 
 (* Takes a `.clm` up to where each name in it stands for something. Its own
@@ -804,6 +841,7 @@ let resolve_module st path =
          applications;
          includes;
          externs;
+         reaches_error;
          diagnostics;
        }
         : declared) =
@@ -811,13 +849,15 @@ let resolve_module st path =
   in
   (* Kept so that this file is not read again for a module that includes it, as
      what is found in its functions would be lost. *)
-  if Option.is_none interface then
+  if Option.is_none interface then begin
+    record_reached_error st id ~reaches_error;
     ignore
       (add_interface st id
          ~file:(file_of parsed names ~noted_names noted)
          ~includes ~types:own ~externs:(Externs.seen externs) ~constexpr
          ~fingerprint:None
-        : interface);
+        : interface)
+  end;
   {
     parsed;
     names;
@@ -843,6 +883,8 @@ let check_module st path =
   in
   record_diagnostics st module_.parsed (module_.diagnostics @ diagnostics);
   { module_; typed }
+
+let has_errors st = Sources.have_errors st.read
 
 let outcome st output =
   {
@@ -871,6 +913,7 @@ let with_state ?header_cache ?interface_store (options : options) ~open_files
       compiled;
       read = Sources.empty;
       interfaces = Ids.empty;
+      with_errors = Module_id.Set.empty;
       implementations = Ids.empty;
       header_imports = Path.Map.empty;
       known = Known_types.create ~prelude:(Interface.prelude target);

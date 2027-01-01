@@ -1,0 +1,8 @@
+error: array length is not greater than zero
+    ┌─ bad.clm:2:9
+  2 │      int[0] none; // error
+    │          ^ expected at least one element
+error: too many values for `int[4]`
+    ┌─ main.clm:4:41
+  4 │  int[rows::ROWS] numbers = { 1, 2, 3, 4, 5 }; // error: an `int[4]`
+    │                                          ^ no element left for this value
