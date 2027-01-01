@@ -32,6 +32,7 @@ error: mismatched types
     ┌─ mismatch.clm:13:9
  13 │      b = r;
     │          ^ expected `bool`, found `int*`
+    = note: a `T*` is never null
 error: mismatched types
     ┌─ mismatch.clm:14:9
  14 │      d = r;

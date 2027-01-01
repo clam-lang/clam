@@ -1,0 +1,9 @@
+error: expected a string literal, found a C header name
+    ┌─ c_include_line.clm:2:10
+  2 │  #include <stdio.h>
+    │           ^ C header name
+    = help: include a header as a module: `module stdio = #include "<stdio.h>";`
+error: mismatched types
+    ┌─ c_include_line.clm:5:13
+  5 │      int n = "text";
+    │              ^^^^^^ expected `int`, found `const char[]`

@@ -81,10 +81,17 @@ let is_char : Ty.t -> bool = function
   | Integer (Plain_char _) -> true
   | _ -> false
 
+let never_null : Diagnostic.note = Note "a `T*` is never null"
+
+let compared_with_null : Diagnostic.note =
+  Help "to ask whether it is null, compare it: `p != nullptr`"
+
 let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) ~is_null_constant :
     Diagnostic.note list =
   match (expected, found.ty) with
   | (Integer _ | Floating _ | Bool), Enum _ -> [ written_as expected ]
+  | Bool, Optional _ -> [ compared_with_null ]
+  | Bool, Pointer _ -> [ never_null ]
   | Enum _, Integer _ -> [ written_to_enum expected ]
   | Pointer _, Integer _ when is_null_constant ->
       [ use_nullptr; only_optional_is_null ]
@@ -134,7 +141,7 @@ let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) ~has_null_constant :
       [ use_nullptr ]
   | Enum { underlying; _ }, Integer _ | Integer _, Enum { underlying; _ } ->
       [ through_integer underlying ]
-  | Pointer _, Nullptr | Nullptr, Pointer _ -> [ Note "a `T*` is never null" ]
+  | Pointer _, Nullptr | Nullptr, Pointer _ -> [ never_null ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ | Error ),
@@ -186,6 +193,11 @@ let type_in_parens span =
   Diagnostic.error span ~label:"not a value"
     ~notes:[ Help "put the operand of a cast in parentheses, as in `(T)(-x)`" ]
     "expected a value, found a type"
+
+let function_type_as_value span =
+  Diagnostic.error span ~label:"not a value"
+    ~notes:[ Help "use a pointer to the function, as in `(T*(U)*)x`" ]
+    "cannot use a function type by value"
 
 let cast_before_postfix span =
   Diagnostic.error span ~label:"in C the cast applies to what follows too"

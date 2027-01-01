@@ -110,6 +110,7 @@ error: mismatched types
     ┌─ pointers.clm:31:9
  31 │      b = p;
     │          ^ expected `bool`, found `int*`
+    = note: a `T*` is never null
 error: mismatched types
     ┌─ pointers.clm:32:9
  32 │      n = p;

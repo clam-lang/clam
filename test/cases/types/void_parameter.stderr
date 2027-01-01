@@ -1,4 +1,5 @@
-error: values of type `void` are not implemented yet
+error: `(void)` is not supported
     ┌─ void_parameter.clm:1:7
   1 │  int f(void);
-    │        ^^^^ 
+    │        ^^^^ not part of the language
+    = help: write `()` for a function with no parameters

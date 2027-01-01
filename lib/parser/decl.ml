@@ -64,6 +64,16 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | (Function_type | Rejected_tag | Other_type), _ ->
         expected_name st "a variable name"
 
+  (* `enum { SIZE = 16 };`, as C has it for a constant. *)
+  let enum_alone st span =
+    error_at st span ~label:"declares nothing"
+      ~notes:
+        [
+          Help "for a constant, write `constexpr int SIZE = 16;`";
+          Help "for a type, write `type Size = enum { SMALL, LARGE };`";
+        ]
+      "`enum` without the name of a type or a variable"
+
   let condition_without_initializer st =
     error st ~label:"missing an initializer"
       ~notes:
@@ -138,9 +148,11 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     E.macro_invocation st;
     if at st Token.Lt then (
       reject_c_header_name st;
-      ignore (eat st Token.Semi))
-    else macro_declaration_end st;
-    finish st m C.MacroDecl
+      ignore (eat st Token.Semi);
+      finish st m C.ErrorTree)
+    else (
+      macro_declaration_end st;
+      finish st m C.MacroDecl)
 
   (* A token of a type that C and this language write the same way. *)
   let plain_type_token : Token.kind -> bool = function
@@ -348,7 +360,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let typed_declaration st m ~level ~place =
     let infers_type = Lookahead.infers_type st (position st) in
     specifiers st;
-    let first = position st in
+    let first = position st and enum = (current st).span in
+    let is_enum = at st Token.Enum && nth st 1 <> Token.Union in
     let kind =
       if infers_type then (
         auto_type st;
@@ -357,6 +370,11 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     in
     match (kind, nth st 0) with
     | Rejected_tag, Token.Semi ->
+        advance st;
+        finish st m C.VarDecl;
+        With_semi
+    | Other_type, Token.Semi when is_enum && previous st = Some Token.RBrace ->
+        enum_alone st enum;
         advance st;
         finish st m C.VarDecl;
         With_semi

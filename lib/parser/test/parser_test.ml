@@ -1118,11 +1118,10 @@ int v(void);|xx};
         'v'
         ParamList
           '('
-          Param
-            Type
-              TyBasic 'void'
+          ErrorTree 'void'
           ')'
         ';'
+    t:7:7: error: `(void)` is not supported
     |}]
 
 let%expect_test "static_assert and attribute declarations" =
@@ -5273,9 +5272,7 @@ void g() {
         'f'
         ParamList
           '('
-          Param
-            Type
-              TyBasic 'void'
+          ErrorTree 'void'
           ')'
         ';'
       VarDecl
@@ -5427,4 +5424,5 @@ void g() {
               ')'
             ';'
           '}'
+    t:1:7: error: `(void)` is not supported
     |}]
