@@ -3860,6 +3860,119 @@ void put(Flags* f, int n) {
 - `main` can take its arguments as a slice, `int main(char*[] args)`, or none. C's `argc` and `argv` are an error, since `argv` ends in a null pointer that its type would have to allow.
 - `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build, which for a package is `src/main.clm`.
 
+### The declarations of a function agree on what a caller sees
+
+The declarations of one function in Clam agree on everything that a caller can see. What only the body can see belongs to the definition alone. This holds for several declarations in one file, and for the declaration in a `.clmi` and the definition in its `.clm`. A C header keeps C's rules, so none of this applies to what it declares.
+
+| What is written | Rule |
+|---|---|
+| the types of the parameters and of the result | must agree, as before |
+| `constexpr` and `extern` | must agree, as before |
+| `restrict` on a parameter itself | must agree |
+| the name of a parameter | must agree, and be in every declaration or in none |
+| `const` or `volatile` on a parameter itself | only means something in the definition: a warning in a declaration without a body |
+| `const`, `volatile` or `restrict` on the result itself | a warning wherever it is written |
+| `inline`, `_Noreturn` and attributes | must agree, once they are implemented |
+
+#### `restrict` and the names of the parameters agree
+
+```c
+int scale(int* restrict out, const int* in, int n); // what a caller can see
+
+int scale(int* restrict out, const int* in, const int n) { // fine: `const int n` is about the body only
+    *out = n * *in;
+    return n;
+}
+
+int scale(int* out, const int* in, int n); // error: `restrict` differs
+int scale(int* restrict dst, const int* in, int n); // error: the parameter is named `out` in the first declaration
+int scale(int* restrict out, const int*, int n); // error: `in` has no name here
+```
+
+```
+error: `scale` redeclared with a different `restrict` on a parameter
+    ┌─ scale.clm:8:16
+  1 │  int scale(int* restrict out, const int* in, int n); // what a caller can see
+    │                          --- first declared here
+    ·
+  8 │  int scale(int* out, const int* in, int n); // error: `restrict` differs
+    │                 ^^^ `restrict` in the first declaration
+error: `scale` redeclared with a different name for a parameter
+    ┌─ scale.clm:9:25
+  1 │  int scale(int* restrict out, const int* in, int n); // what a caller can see
+    │                          --- first declared here
+    ·
+  9 │  int scale(int* restrict dst, const int* in, int n); // error: the parameter is named `out` in the first declaration
+    │                          ^^^ named `out` in the first declaration
+error: `scale` redeclared with a different name for a parameter
+    ┌─ scale.clm:10:30
+  1 │  int scale(int* restrict out, const int* in, int n); // what a caller can see
+    │                                          -- first declared here
+    ·
+ 10 │  int scale(int* restrict out, const int*, int n); // error: `in` has no name here
+    │                               ^^^^^^^^^^ named `in` in the first declaration
+```
+
+Each later declaration is compared with the first. A caller relies on what it sees, and C ignores `restrict` and the names in a prototype, which lets a header hide a promise or tell another story than the definition.
+
+The `.clmi` is the caller's view, so it counts as the first declaration:
+
+```c
+// lib.clmi
+int scale(int* restrict out, int n);
+```
+
+```c
+// lib.clm
+int scale(int* restrict dst, const int n) { // error: the `.clmi` names it `out`
+    *dst = n;
+    return n;
+}
+```
+
+```
+error: `scale` redeclared with a different name for a parameter
+    ┌─ lib.clm:1:25
+  1 │  int scale(int* restrict dst, const int n) { // error: the `.clmi` names it `out`
+    │                          ^^^ named `out` in the first declaration
+    = note: the first declaration is in the `.clmi`
+```
+
+The `.clmi` is the documentation, and what an editor shows. A parameter that is renamed in the `.clm` should show there too.
+
+#### `const` on a parameter belongs to the definition
+
+In the `.clm` above, `const int n` is accepted against `int n` in the `.clmi`. It says that the body does not assign to its copy of the argument, which is nothing that a caller can see. It is like `mut x` in Rust, where a trait's implementation may write `fn f(mut x: i32)` for `fn f(x: i32)`. Written in a declaration without a body, it is a warning:
+
+```c
+int count(const int n); // warning: `const` has no effect without a body
+const int twice(int n); // warning: `const` on the result has no effect
+
+int count(const int n) { return n; } // fine: the body cannot assign to `n`
+int twice(int n) { return 2 * n; }
+```
+
+```
+warning: `const` on a parameter has no effect in a declaration without a body
+    ┌─ warn.clm:1:11
+  1 │  int count(const int n); // warning: `const` has no effect without a body
+    │            ^^^^^ only the body can see this
+warning: `const` on the result of a function has no effect
+    ┌─ warn.clm:2:1
+  2 │  const int twice(int n); // warning: `const` on the result has no effect
+    │  ^^^^^ the result is a value, not a place
+```
+
+This holds for a declaration in a `.clmi`, in a module type and with `extern`. A qualifier of the elements of an array counts as one of the array, as for a variable: `const int[4] xs` is `const`. One that is about what a pointer points to, as in `const int* p`, is something that a caller sees, and is part of the type.
+
+A qualifier on the result itself means nothing, as in C, where GCC warns of it with `-Wignored-qualifiers`: the caller gets a value, which is in no place. Both are legitimate but pointless, which is a warning ("Errors and warnings").
+
+#### Alternatives
+
+- Strict on every row, with `const int n` in every declaration. Then the `.clmi` has to say what the body does with its copy, and an edit to the body changes the interface.
+- C's rule: the declarations are "compatible", and the names and the qualifiers of a parameter itself do not count (C23 6.2.7, 6.7.7.4).
+- To start strict and loosen later is the safe direction. The row for `const` on a parameter can still become "must agree", which only turns a warning into an error.
+
 ## Defer
 
 `defer` follows the C defer technical specification: block scoped, runs in reverse order at scope exit, reads variables when it runs, and its body cannot jump out. Where a question about it comes up, the specification answers it.

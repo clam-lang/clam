@@ -363,7 +363,17 @@ Two `extern` declarations of one name that a module sees must have the same type
 
 ### Redeclaration
 
-A module must not declare a variable twice in one file: `int x; int x;`, which C23 allows as tentative definitions (6.9.3), is an error. A function may be declared again, with the same type, and is defined once.
+A module must not declare a variable twice in one file: `int x; int x;`, which C23 allows as tentative definitions (6.9.3), is an error. A function may be declared again and is defined once.
+
+The declarations of a function in Clam agree on all that a caller can see. This holds for those in one file, and for the declaration in a `.clmi` and the definition in its `.clm`, where the `.clmi` counts as the first. Each later declaration is compared with the first. What an imported header declares keeps C23's rules (6.2.7, 6.7.7.4).
+
+- The types agree, where C23 asks only that they be compatible: ``` `f` redeclared with a different type```.
+- `constexpr` and `extern` agree (see `constexpr` and `extern`).
+- `restrict` on a parameter itself, as in `int* restrict out`, is in every declaration or in none: ``` `f` redeclared with a different `restrict` on a parameter```.
+- Each parameter has the same name in every declaration, or no name in any: ``` `f` redeclared with a different name for a parameter```.
+- `const` or `volatile` on a parameter itself only concerns the body, and need not agree. In a declaration without a body it is a warning: ``` `const` on a parameter has no effect in a declaration without a body```. A qualifier of the elements of an array parameter counts as one of the parameter.
+- `const`, `volatile` or `restrict` on the result itself is a warning, with or without a body: ``` `const` on the result of a function has no effect```.
+- `inline`, `_Noreturn` and attributes are to agree too, once they are implemented.
 
 ### Attributes
 
@@ -378,7 +388,7 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` fu
 - The body of a `constexpr` function can call only `constexpr` functions: ``cannot call non-`constexpr` function `f` in a `constexpr` function``. A call through a pointer to a function is checked when an evaluation reaches it, and one of a function that is not `constexpr` is then an error at the constant: ``cannot call non-`constexpr` function `f` in a constant expression``.
 - An evaluation does not compare two pointers to functions with `==` or `!=`, also when both are one function: ``cannot compare pointers to functions in a constant expression``, at the constant. Two names can be one function, as through a module alias, which only `mono` finds out. A pointer to a function is not equal to a null pointer, and a null pointer to a function is equal to one.
 - In an evaluation, two pointers to objects compare with `==` and `!=` as in C++ ([expr.eq]). In one object they compare by address, so a struct and its first member, an array and its element 0, and the members of a union are equal. Pointers into two objects are not equal. Where one of them is one past the end of an array, another object may start at that address, so the result is known only when the program runs, and the evaluation is an error.
-- Every declaration of a function is `constexpr`, or none is: ``` `constexpr` declaration of `f` follows a non-`constexpr` declaration``` and ``` non-`constexpr` declaration of `f` follows a `constexpr` declaration```.
+- Every declaration of a function is `constexpr`, or none is, as its declarations agree on all that a caller sees (see Redeclaration): ``` `constexpr` declaration of `f` follows a non-`constexpr` declaration``` and ``` non-`constexpr` declaration of `f` follows a `constexpr` declaration```.
 - In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
 - An evaluation that takes more steps than the limit, 1048576 unless `-fconstexpr-steps=N` says otherwise, is an error.
 - An evaluation that nests more calls than the limit, 512 unless `-fconstexpr-depth=N` says otherwise, is an error.
