@@ -1,0 +1,114 @@
+module c = #include "<stdio.h>";
+
+module type Ord { type Key; }
+
+module type Inner {
+    type Key;
+
+    int f();
+}
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module again(e : Ord) : {
+            module inner : Inner<Key = e::Key>;
+
+            module type Same {
+                module x = inner;
+
+                module type Deeper { module y = inner; }
+            }
+
+            module last(z : Same) : { module got = inner; };
+        };
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module again(e : Ord) {
+            module inner {
+                type Key = e::Key;
+
+                int calls = 10;
+
+                int f() {
+                    calls++;
+                    return calls;
+                }
+
+                int hidden() { return 4; }
+            }
+
+            module type Same {
+                module x = inner;
+
+                module type Deeper { module y = inner; }
+            }
+
+            module last(z : Same) {
+                module got = inner;
+
+                int hidden() { return 5; }
+            }
+
+            int hidden() { return 6; }
+        }
+
+        int hidden() { return 7; }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+    module twice = made::again(ints);
+    module keep = made::again;
+}
+
+module u = use(coll);
+
+module kept = u::keep(ints);
+
+module given {
+    module x = u::twice::inner;
+
+    module type Deeper { module y = u::twice::inner; }
+}
+
+module given_kept {
+    module x = kept::inner;
+
+    module type Deeper { module y = kept::inner; }
+}
+
+module bound : u::twice::Same = given;
+module bound_kept : kept::Same = given_kept;
+module last = u::twice::last(given);
+module last_kept = kept::last(given_kept);
+
+module under(p : bound::Deeper) {
+    int f() { return p::y::f(); }
+}
+
+module under_given {
+    module y = u::twice::inner;
+}
+
+module un = under(under_given);
+
+int main() {
+    // 11 12 13, then 11 12: `kept` is another application than `u::twice`
+    c::printf(
+        c"%d %d %d %d %d\n",
+        bound::x::f(),
+        last::got::f(),
+        un::f(),
+        bound_kept::x::f(),
+        last_kept::got::f()
+    );
+    return 0;
+}

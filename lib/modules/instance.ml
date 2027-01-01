@@ -178,6 +178,13 @@ let add_becomes ({ declared = from; other = into; _ } as pair : paired) becomes
 let is_made_in whole (made : t) =
   Module_id.equal made.id whole.id && made.next_index > whole.first_index
 
+(* Whether what is made of [whole] has another module type for [module_type]: one
+   that is made in [whole], or one that an argument or what is around has already
+   replaced. *)
+let is_replaced (made : progress) whole (module_type : t) =
+  is_made_in whole module_type
+  || Module_types.mem module_type.bodies made.module_types
+
 type nested =
   | Declared_module
   | Declared_functor of applicable
@@ -227,9 +234,7 @@ let nested_in_order (made : progress) whole (base : t) =
   in
   let module_type (name, entry) =
     match entry with
-    | Known nested
-      when is_made_in whole nested
-           || Module_types.mem nested.bodies made.module_types ->
+    | Known nested when is_replaced made whole nested ->
         Some (name, Nested_module_type, nested)
     | Known _ | Unknown | Unusable _ -> None
   in
@@ -987,7 +992,7 @@ and parameters_from made takes ~whole ~id =
     | Reported -> (made, Reported)
     | Module_of { base; result } ->
         let base, made =
-          if is_made_in whole base then
+          if is_replaced made whole base then
             module_type_from made base ~whole ~id ~symbols:New
           else (base, made)
         in

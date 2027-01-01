@@ -1,0 +1,57 @@
+module type Ord { type Key; }
+
+module type Inner { int f(); }
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module inner : Inner;
+
+        module type Same { module x = inner; }
+
+        module last(z : Same) : { int g(); };
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module inner {
+            int f() { return 3; }
+
+            int hidden() { return 4; }
+        }
+
+        module type Same { module x = inner; }
+
+        module last(z : Same) {
+            int g() { return z::x::f(); }
+        }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+
+module given {
+    module x = u::made::inner;
+}
+
+module bound : u::made::Same = given; // fine: `given::x` is `u::made::inner`
+
+module last = u::made::last(given); // the same module type, so this is fine too
+
+module direct = coll::sorted(ints);
+
+module given_direct {
+    module x = direct::inner;
+}
+
+module last_direct = direct::last(given_direct);
+
+int main() { return last::g() + last_direct::g() == 6 ? 0 : 1; }
