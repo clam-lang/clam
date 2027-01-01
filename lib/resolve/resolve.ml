@@ -576,9 +576,23 @@ let run module_ file =
   functors st decls;
   finish st
 
-let in_functors module_ file =
+let constexpr_functions st bodies =
+  bodies
+  |> List.iter (fun ({ names; decls; owner = _ } : Modules.body) ->
+      decls
+      |> List.iter (function
+        | Decl_fn decl as function_ when Fn_decl.is_constexpr decl ->
+            declaration { st with module_ = names } function_
+        | Decl_fn _ | Decl_type _ | Decl_var _ | Decl_static_assert _
+        | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
+        | Decl_using _ | Decl_error _ ->
+            ()))
+
+let for_functors module_ file =
   let st = start_in_file module_ in
-  functors st (File.decls file);
+  let decls = File.decls file in
+  Modules.bodies_of_file decls module_ |> constexpr_functions st;
+  functors st decls;
   finish st
 
 let definition (token : Token.t) t =

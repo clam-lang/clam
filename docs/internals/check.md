@@ -1321,7 +1321,7 @@ A struct or an enum that is written in a function of the body belongs to the fun
 
 The functions and variables are kept apart in the result (`Typed.functors`), as there is no code for a functor by itself. The language server uses them, and `Lower.functor_` makes the Core of a body for `Mono`.
 
-A module that applies the functor of another file needs its body, but not the other functions there. `Check.functors_of` checks only the bodies of functors.
+A module that applies the functor of another file needs its body, but not the other functions there. `Check.functors_of` checks only the bodies of functors, and the `constexpr` functions that a constant in them calls.
 
 ### A mistake is reported once
 

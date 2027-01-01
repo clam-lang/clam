@@ -1,0 +1,17 @@
+// A constant in a functor of another module can call the `constexpr` functions there.
+module stdio = #include "<stdio.h>";
+module coll = #include "coll";
+module hidden = #include "hidden";
+
+module ints {
+    type T = int;
+}
+
+module a = coll::cell(ints);
+module b = hidden::cell(ints);
+
+int main() {
+    stdio::printf(c"%d %d %d\n", a::four, a::pick(4), a::pick(2)); // 4 1 0
+    stdio::printf(c"%d %d %d\n", b::four, b::pick(6), b::pick(4)); // 4 1 0
+    return 0;
+}

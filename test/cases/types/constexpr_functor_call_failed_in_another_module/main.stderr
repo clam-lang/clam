@@ -1,0 +1,12 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ coll.clm:3:52
+  3 │  constexpr int half_of(int n, int divisor) { return n / divisor; }
+    │                                                     ^^^^^^^^^^^ this divides by zero
+    ·  
+  8 │      int broken = half_of(4, 0); // error: division by zero
+    │                   ------------- in this call
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ coll.clm:9:17
+  9 │      int other = plain(1); // error: `plain` is not `constexpr`
+    │                  ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time

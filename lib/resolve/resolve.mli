@@ -81,9 +81,19 @@ val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
     for what `Interface` reports. [m] is as {!Modules.of_implementation} gives
     it for the same [file]. *)
 
-val in_functors : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
-(** [in_functors m file] is what {!run} gives, but only for the bodies of the
-    functors in [file]. *)
+val for_functors : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
+(** [for_functors m file] is what {!run} gives, but only for the bodies of the
+    functors in [file], and of the `constexpr` functions outside of them, which
+    a constant in a functor can call:
+
+    {v
+    constexpr int twice(int n) { return 2 * n; }    looked up
+    int plain(int n) { return n; }                  not looked up
+
+    module cell(elem : Any) {
+        int four = twice(2);                        looked up
+    }
+    v} *)
 
 val in_initializer : Modules.t -> Ast.expr -> t * Source.Diagnostic.t list
 (** [in_initializer m e] looks up the names in [e], an expression at the top

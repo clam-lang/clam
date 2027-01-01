@@ -625,4 +625,4 @@ let check_with ~definitions target module_ ~resolved ~interface ~calls file =
   (typed, diagnostics)
 
 let run = check_with ~definitions
-let functors_of = check_with ~definitions:(fun _ _ _ -> ([], [])) ~calls:Skip
+let functors_of = check_with ~definitions:(fun _ _ _ -> ([], []))
