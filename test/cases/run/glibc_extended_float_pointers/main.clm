@@ -1,0 +1,51 @@
+module math = #include "<math.h>";
+module stdlib = #include "<stdlib.h>";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    // only calls; each pointer goes to a function of glibc that is declared with a `_FloatN`
+    float whole32 = 0.0f;
+    double whole64 = 0.0;
+    long double whole64x = 0.0L;
+    float rest32 = math::modff32(2.75f, &whole32);
+    double rest64 = math::modff64(3.5, &whole64);
+    long double rest64x = math::modff64x(4.25L, &whole64x);
+    float[2] parts = { 0.0f, 0.0f };
+    float rest_in_array = math::modff32(5.5f, &parts[1]);
+    float*? none = &whole32;
+    float rest_nullable = math::modff32(6.125f, none);
+    int exponent = 0;
+    float mantissa = math::frexpf32(8.0f, &exponent);
+    int quotient = 0;
+    double remainder = math::remquof64(7.0, 2.0, &quotient);
+    char[32] text = {};
+    int written = stdlib::strfromf32(&text[0], 32, c"%.2f", 1.5f);
+    char*? end = nullptr;
+    float parsed = stdlib::strtof32(c"2.5x", &end);
+    stdio::printf(
+        c"%.2f %.2f %.2f %.2f\n",
+        (double)whole32,
+        (double)rest32,
+        whole64,
+        rest64
+    );
+    stdio::printf(
+        c"%.2Lf %.2Lf %.2f %.3f\n",
+        whole64x,
+        rest64x,
+        (double)parts[1],
+        (double)rest_nullable
+    );
+    stdio::printf(
+        c"%.2f %d %.1f %d %s %d %.1f %c\n",
+        (double)mantissa,
+        exponent,
+        remainder,
+        quotient,
+        &text[0],
+        written,
+        (double)parsed,
+        (int)*end!
+    );
+    return (int)rest_in_array;
+}

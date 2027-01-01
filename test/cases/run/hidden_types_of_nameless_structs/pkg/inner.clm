@@ -1,0 +1,9 @@
+module rec = #include "rec.h"; // `pkg/rec.h`, beside this file
+
+type Deep = struct { rec::Rec rec; int depth; };
+
+Deep kept = { { 1, { 2, 3, 4 } }, 50 };
+
+Deep* deep() { return &kept; }
+
+int depth(Deep* deep) { return deep.depth + rec::rec_sum(&deep.rec); }

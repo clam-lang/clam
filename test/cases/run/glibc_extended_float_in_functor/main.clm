@@ -1,0 +1,21 @@
+module math = #include "<math.h>";
+module stdio = #include "<stdio.h>";
+
+module type Rounding { float ceilf32(float x); }
+
+module table(r : Rounding) {
+    float(float)* get() {
+        return r::ceilf32; // the functor takes the address of what its argument has
+    }
+
+    float twice(float x) {
+        return r::ceilf32(r::ceilf32(x)); // and only calls it here
+    }
+}
+
+module t = table(math);
+
+int main() {
+    stdio::printf(c"%.1f\n", (double)t::twice(1.25f));
+    return t::get() == nullptr ? 1 : 0;
+}

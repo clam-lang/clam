@@ -1,0 +1,31 @@
+module c = #include "floats.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    float[3] xs = { 1.0f, 2.0f, 4.0f };
+    float a = 8.0f;
+    double sum = 0.5;
+    float*? where = nullptr;
+    // only calls; each pointer is to a `float` of Clam, and the header says `_Float32`
+    float first = c::first(&xs[0]);
+    float second = c::second(&xs[0], 3);
+    c::swap(&a, &xs[2]);
+    c::fill(&where, &a);
+    double widened = c::widen(&a, &sum);
+    float low = 1.5f;
+    float all = c::sum3(&xs);
+    float many = c::many(2, &a, 1, 2.0);
+    stdio::printf(
+        c"%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %d\n",
+        (double)first,
+        (double)second,
+        (double)a,
+        (double)xs[2],
+        widened,
+        (double)low,
+        (double)all,
+        (double)many,
+        (int)(where == &a)
+    );
+    return 0;
+}

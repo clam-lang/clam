@@ -1,0 +1,63 @@
+module lib = #include "lib";
+module next = #include "next";
+module h = #include "h.h";
+module stdio = #include "<stdio.h>";
+
+constexpr int ROWS = lib::COUNT / next::SLOTS; // 2
+constexpr enum h::color LAST = next::PAINT;
+
+module type Sized {
+    constexpr int SIZE = lib::COUNT + h::LIMIT; // 10
+    lib::Total* first();
+    int read(lib::Total* hidden);
+}
+
+module totals : Sized {
+    lib::Row[SIZE] rows = {};
+
+    lib::Total* first() { return lib::start(); }
+
+    int read(lib::Total* hidden) {
+        rows[SIZE - 1].cells[lib::COUNT - 1] = 1000;
+        rows[SIZE - 1].colors[h::WIDE - 1] = LAST;
+        rows[SIZE - 1].item = next::item(3);
+        return lib::finish(hidden, &rows[SIZE - 1]);
+    }
+}
+
+module use(given : Sized) {
+    int[given::SIZE] seen = {};
+
+    int all() {
+        seen[given::SIZE - 1] = given::read(given::first());
+        return seen[given::SIZE - 1];
+    }
+}
+
+module used = use(totals);
+
+lib::Row[ROWS] rows = {};
+
+int main() {
+    h::Panel panel = { {}, h::ON };
+    panel.sizes[h::LIMIT - 1].w = (short)lib::LEVEL;
+    switch (rows[ROWS - 1].colors[0]) {
+        case h::RED:
+            stdio::printf(c"red %d\n", (int)panel.sizes[3].w);
+            break;
+        case next::PAINT:
+            stdio::printf(c"paint\n");
+            break;
+        case h::GREEN:
+            stdio::printf(c"green\n");
+            break;
+    }
+    stdio::printf(
+        c"%d %zu %zu %d\n",
+        used::all(),
+        rows[..].len,
+        rows[0].colors[..].len,
+        (int)LAST
+    );
+    return 0;
+}

@@ -1,0 +1,4 @@
+type Code; // hidden: an enum
+
+Code* code(int n);
+int number(Code* code);

@@ -1,0 +1,29 @@
+module store = #include "<store>"; // `pkg/store.clmi`
+module codes = #include "<codes>"; // `other/codes.clmi`
+module stdio = #include "<stdio.h>";
+
+type Reader = int(store::Handle*, store::Mode*)*;
+
+type Kept = struct {
+    store::Handle*?[store::SLOTS] handles; // pointers to a hidden type that is a struct with no tag
+    store::Mode*? mode; // to a hidden type that is an enum of a header
+    codes::Code*? code;
+    Reader reader;
+};
+
+Kept kept = { {}, nullptr, nullptr, store::read };
+
+int main() {
+    auto opened = store::open(5);
+    kept.handles[store::SLOTS - 1] = store::handle(opened);
+    kept.code = store::code_of(opened);
+    kept.mode = store::fast();
+    int read = kept.reader(kept.handles[store::SLOTS - 1]!, kept.mode!);
+    stdio::printf(
+        c"%d %d %d\n",
+        read,
+        codes::number(kept.code!),
+        store::inner::depth(store::below(opened))
+    );
+    return 0;
+}

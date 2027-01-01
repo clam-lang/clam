@@ -1,0 +1,16 @@
+module next = #include "next";
+module h = #include "h.h";
+
+type Total; // hidden: it has a pointer to the hidden type of `next`
+
+constexpr int COUNT = next::SLOTS * 2;
+constexpr enum h::small LEVEL = h::TINY;
+
+type Row = struct {
+    int[COUNT] cells;
+    next::Item*? item;
+    enum h::color[h::WIDE] colors;
+};
+
+Total* start();
+int finish(Total* total, Row* row);

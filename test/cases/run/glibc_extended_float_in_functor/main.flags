@@ -1,0 +1,2 @@
+-D__STDC_WANT_IEC_60559_TYPES_EXT__
+-lm
