@@ -769,6 +769,17 @@ let call_failed what call (failure : Constant.call_failure) =
         ~label:(Format.asprintf "it takes more than %d steps" limit)
         ~notes:[ Help "raise the limit with `-fconstexpr-steps=N`" ]
         failed
+  | Too_deep limit ->
+      Diagnostic.error call
+        ~label:(Format.asprintf "it nests more than %d calls" limit)
+        ~notes:[ Help "raise the limit with `-fconstexpr-depth=N`" ]
+        failed
+  | Stack_full nested ->
+      Diagnostic.error call
+        ~label:(Format.asprintf "it nests %d calls" nested)
+        ~notes:
+          [ Note "the stack of the compiler is full before the limit on calls" ]
+        failed
   | Points_into_evaluation ->
       Diagnostic.error call ~label:"the result points to a local of the call"
         "a constant cannot point to memory of its evaluation"

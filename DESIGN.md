@@ -4105,6 +4105,20 @@ constexpr int next() {
 ```
 
 - An evaluation takes at most 1048576 steps, as in clang, so that a loop that never ends stops the compiler. `-fconstexpr-steps=N` changes the limit. More steps are an error: `evaluation of the length of an array failed`, with ``it takes more than 1048576 steps`` and the help ``raise the limit with `-fconstexpr-steps=N` ``.
+- An evaluation nests at most 512 calls, as clang's `-fconstexpr-depth=N` does by default, so that a recursion that never ends stops the compiler before its stack is full. `-fconstexpr-depth=N` changes the limit. More are an error: `evaluation of the initializer of a module-level variable failed`, with ``it nests more than 512 calls`` and the help ``raise the limit with `-fconstexpr-depth=N` ``. If a raised limit lets the compiler's stack fill before it is reached, that is the same error, with the note `the stack of the compiler is full before the limit on calls`. The step limit alone does not do this: a recursion takes few steps for each call, and the stack is full long before a million steps.
+
+```c
+constexpr int depth(int n) {
+    if (n == 0) {
+        return 0;
+    }
+    return 1 + depth(n - 1);
+}
+
+int fine = depth(500); // fine: 501 calls nested, the last with `n` of 0
+int deep = depth(600); // error: evaluation of the initializer of a module-level variable failed, as it nests more than 512 calls
+```
+
 - A pointer or a slice can point into the locals of the evaluation, as `values[..n]` does. A constant that is the result cannot: what it points to does not exist after compilation. A module's variable initialized so is an error, `` a constant cannot point to memory of its evaluation ``.
 - A body can use the module's `constexpr` constants, but not its variables, whose values change while the program runs. This is Rust's rule for statics.
 - Nothing is allocated. `malloc` is not `constexpr`. C++20 allows memory that is allocated and freed within one evaluation, and that can be added once the standard library has an allocator.

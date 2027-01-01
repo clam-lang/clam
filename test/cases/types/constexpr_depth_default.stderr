@@ -1,0 +1,5 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_depth_default.clm:9:12
+  9 │  int deep = depth(600); // error: it nests more than 512 calls
+    │             ^^^^^^^^^^ it nests more than 512 calls
+    = help: raise the limit with `-fconstexpr-depth=N`

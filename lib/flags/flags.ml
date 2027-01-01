@@ -64,3 +64,9 @@ let constexpr_steps_doc =
   "`-fconstexpr-steps=N` lets the evaluation of a call of a `constexpr` \
    function take $(i,N) steps, and not 1048576. A step is a statement of the \
    Core that the function is lowered to, or a turn of a loop."
+
+let constexpr_depth = "constexpr-depth"
+
+let constexpr_depth_doc =
+  "`-fconstexpr-depth=N` lets $(i,N) calls be nested in the evaluation of a \
+   call of a `constexpr` function, and not 512."

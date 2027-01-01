@@ -345,21 +345,26 @@ let no_program_arguments =
 
 let some_path = Arg.some Flags.path
 
-type feature = Verify | Constexpr_steps of int
+type feature = Verify | Constexpr_steps of int | Constexpr_depth of int
 
 let features =
   Flags.features
     [
       (Flags.verify, Plain Verify);
       (Flags.constexpr_steps, With_number (fun steps -> Constexpr_steps steps));
+      (Flags.constexpr_depth, With_number (fun depth -> Constexpr_depth depth));
     ]
     ~docv:"FEATURE"
-    ~doc:(Flags.verify_doc ^ " " ^ Flags.constexpr_steps_doc)
+    ~doc:
+      (Flags.verify_doc ^ " " ^ Flags.constexpr_steps_doc ^ " "
+     ^ Flags.constexpr_depth_doc)
 
 let verify =
   features
   |> Term.map
-       (List.exists (function Verify -> true | Constexpr_steps _ -> false))
+       (List.exists (function
+         | Verify -> true
+         | Constexpr_steps _ | Constexpr_depth _ -> false))
 
 (* Of several limits the last counts. *)
 let constexpr_steps =
@@ -367,7 +372,14 @@ let constexpr_steps =
   |> Term.map
        (List.fold ~init:None (fun steps -> function
          | Constexpr_steps given -> Some given
-         | Verify -> steps))
+         | Verify | Constexpr_depth _ -> steps))
+
+let constexpr_depth =
+  features
+  |> Term.map
+       (List.fold ~init:None (fun depth -> function
+         | Constexpr_depth given -> Some given
+         | Verify | Constexpr_steps _ -> depth))
 
 let c_flags_env =
   Cmd.Env.info "CFLAGS"
@@ -401,14 +413,15 @@ let settings =
       & vflag Only_errors
           [ (Each_step, info [ "v"; "verbose" ] ~doc:"Show each step.") ])
   in
-  let make include_paths defines verify constexpr_steps library_paths libraries
-      build_dir jobs detail =
+  let make include_paths defines verify constexpr_steps constexpr_depth
+      library_paths libraries build_dir jobs detail =
     let options : Build_plan.options =
       {
         include_paths;
         defines;
         verify;
         constexpr_steps;
+        constexpr_depth;
         library_paths;
         libraries;
         c_flags = Build_plan.c_flags_of_environment ();
@@ -418,7 +431,7 @@ let settings =
   in
   Term.(
     const make $ Flags.include_paths $ Flags.defines $ verify $ constexpr_steps
-    $ library_paths $ libraries $ build_dir $ jobs $ detail)
+    $ constexpr_depth $ library_paths $ libraries $ build_dir $ jobs $ detail)
 
 let package_name =
   let parse text =

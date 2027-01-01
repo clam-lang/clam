@@ -33,6 +33,7 @@ let options : Driver.options =
     verify = true;
     line_directives = false;
     constexpr_steps = Core_eval.default_steps;
+    constexpr_depth = Core_eval.default_depth;
   }
 
 let rejected errors =

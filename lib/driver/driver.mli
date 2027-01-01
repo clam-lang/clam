@@ -135,6 +135,9 @@ type options = {
       (** `-fconstexpr-steps=N`: how many steps a call of a `constexpr` function
           can take where a constant is needed, which [Core_eval.default_steps]
           is if it is not given *)
+  constexpr_depth : int;
+      (** `-fconstexpr-depth=N`: how many calls can be nested in such a call,
+          which [Core_eval.default_depth] is if it is not given *)
   line_directives : bool;
       (** `-g`: whether the C has `#line`, so that a debugger shows the module
       *)

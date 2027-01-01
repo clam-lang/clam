@@ -246,14 +246,18 @@ let run input action options emitted reported role output path =
       fail (Format.asprintf "`%s` takes no file" (shared_option shared))
   | Module_file, None -> fail "there is no file to compile"
 
-type feature = Only of action | Verify | Constexpr_steps of int
+type feature =
+  | Only of action
+  | Verify
+  | Constexpr_steps of int
+  | Constexpr_depth of int
 
 (* Of several stages the last counts. *)
 let action_of features =
   features
   |> List.fold ~init:Compile (fun action -> function
     | Only stage -> stage
-    | Verify | Constexpr_steps _ -> action)
+    | Verify | Constexpr_steps _ | Constexpr_depth _ -> action)
 
 let features =
   Flags.features
@@ -263,12 +267,13 @@ let features =
       ("resolve-only", Plain (Only Resolve));
       (Flags.verify, Plain Verify);
       (Flags.constexpr_steps, With_number (fun steps -> Constexpr_steps steps));
+      (Flags.constexpr_depth, With_number (fun depth -> Constexpr_depth depth));
     ]
     ~docv:"FEATURE"
     ~doc:
       ("`-fsyntax-only` only reports errors, and finds all of them. \
         `-fparse-only` and `-fresolve-only` stop earlier. " ^ Flags.verify_doc
-     ^ " " ^ Flags.constexpr_steps_doc)
+     ^ " " ^ Flags.constexpr_steps_doc ^ " " ^ Flags.constexpr_depth_doc)
 
 let action = Term.map action_of features
 
@@ -277,7 +282,7 @@ let verify =
   |> Term.map
        (List.exists (function
          | Verify -> true
-         | Only _ | Constexpr_steps _ -> false))
+         | Only _ | Constexpr_steps _ | Constexpr_depth _ -> false))
 
 (* Of several limits the last counts. *)
 let constexpr_steps =
@@ -285,7 +290,14 @@ let constexpr_steps =
   |> Term.map
        (List.fold ~init:Core_eval.default_steps (fun steps -> function
          | Constexpr_steps given -> given
-         | Only _ | Verify -> steps))
+         | Only _ | Verify | Constexpr_depth _ -> steps))
+
+let constexpr_depth =
+  features
+  |> Term.map
+       (List.fold ~init:Core_eval.default_depth (fun depth -> function
+         | Constexpr_depth given -> given
+         | Only _ | Verify | Constexpr_steps _ -> depth))
 
 let input =
   Arg.(
@@ -322,7 +334,7 @@ let project_root =
 
 let options =
   let make project_root include_paths defines verify line_directives
-      constexpr_steps : Driver.options =
+      constexpr_steps constexpr_depth : Driver.options =
     {
       project_root;
       include_paths;
@@ -330,11 +342,12 @@ let options =
       verify;
       line_directives;
       constexpr_steps;
+      constexpr_depth;
     }
   in
   Term.(
     const make $ project_root $ Flags.include_paths $ Flags.defines $ verify
-    $ line_directives $ constexpr_steps)
+    $ line_directives $ constexpr_steps $ constexpr_depth)
 
 let emitted =
   Arg.(

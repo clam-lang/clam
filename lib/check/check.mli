@@ -90,9 +90,10 @@ val eval_const : Target.t -> Interface.eval_const
 
 (** Whether a call of a `constexpr` function runs where a constant is needed. *)
 type calls =
-  | Run of { steps : int; file : Path.t; text : string }
-      (** with at most [steps] steps for each constant. [file] is the `.clm` of
-          the module and [text] its text, which a position in Core is of. *)
+  | Run of { steps : int; depth : int; file : Path.t; text : string }
+      (** with at most [steps] steps for each constant, and at most [depth]
+          calls nested in it. [file] is the `.clm` of the module and [text] its
+          text, which a position in Core is of. *)
   | Skip
       (** An earlier phase has reported an error, which can be in a type that a
           function has, so no function may be lowered. Such a call has no value,

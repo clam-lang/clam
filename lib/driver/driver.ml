@@ -16,6 +16,7 @@ type options = {
   defines : string list;
   verify : bool;
   constexpr_steps : int;
+  constexpr_depth : int;
   line_directives : bool;
 }
 
@@ -546,7 +547,13 @@ let calls st (module_ : resolved) : Check.calls =
   then Skip
   else
     let { path; text; _ } = module_.parsed in
-    Run { steps = st.options.constexpr_steps; file = path; text }
+    Run
+      {
+        steps = st.options.constexpr_steps;
+        depth = st.options.constexpr_depth;
+        file = path;
+        text;
+      }
 
 let check_module st path =
   let module_ = resolve_module st path in
@@ -1438,6 +1445,7 @@ let modules_of_program ~include_paths path =
       defines = [];
       verify = false;
       constexpr_steps = Core_eval.default_steps;
+      constexpr_depth = Core_eval.default_depth;
       line_directives = false;
       project_root = Path.here;
     }

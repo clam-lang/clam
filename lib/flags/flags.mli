@@ -51,3 +51,10 @@ val constexpr_steps : string
 
 val constexpr_steps_doc : string
 (** What the help of both commands says about it. *)
+
+val constexpr_depth : string
+(** The name after `-f` that sets how many calls can be nested in the evaluation
+    of a call of a `constexpr` function: `-fconstexpr-depth=N`, as in clang. *)
+
+val constexpr_depth_doc : string
+(** What the help of both commands says about it. *)

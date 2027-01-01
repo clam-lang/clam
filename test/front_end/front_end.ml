@@ -37,6 +37,7 @@ let check src =
         (Run
            {
              steps = Core_eval.default_steps;
+             depth = Core_eval.default_depth;
              file = Path.of_string "/main.clm";
              text = src;
            })

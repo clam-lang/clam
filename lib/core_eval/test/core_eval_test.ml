@@ -53,7 +53,7 @@ let problem = function
 
 (* Runs the function [name] of [src] with [args], with the others for the calls
    in it. *)
-let run ?(steps = 10000) src name args =
+let run ?(steps = 10000) ?(depth = 64) src name args =
   let { Front_end.interface; typed } = Front_end.check src in
   let file = Path.of_string "main.clm" in
   let lines = Source.Lines.of_text src in
@@ -75,11 +75,15 @@ let run ?(steps = 10000) src name args =
   let f =
     snd (List.find (fun (s, _) -> String.equal (Symbol.name s) name) functions)
   in
-  match call ~steps ~find f args with
+  match call ~steps ~depth ~find f args with
   | Ok value -> Format.printf "%a@." pp_value value
   | Error (Failed { problem = p; at }) ->
       Format.printf "%s at `%s`@." (problem p) (Source.Span.text src at)
   | Error Too_many_steps -> print_endline "too many steps"
+  | Error Too_deep -> print_endline "too deep"
+  | Error (Stack_full { nested = _ }) ->
+      (* The number of calls depends on the platform. *)
+      print_endline "stack full"
   | Error (Stopped ()) -> print_endline "stopped"
 
 let int n = Integer { ty = Integer.int; value = Z.of_int n }
@@ -111,6 +115,45 @@ let%expect_test "a function calls another, and itself" =
     "twice"
     [ int 10 ];
   [%expect {| 110 |}]
+
+let%expect_test "more nested calls than the limit stop the evaluation" =
+  let deep =
+    {|
+    int deep(int n) {
+        if (n == 0) {
+            return 0;
+        }
+        return 1 + deep(n - 1);
+    }
+    |}
+  in
+  run ~depth:4 deep "deep" [ int 3 ];
+  run ~depth:4 deep "deep" [ int 4 ];
+  [%expect {|
+    3
+    too deep
+    |}]
+
+(* [f ()] with a stack of OCaml of at most [words]. *)
+let with_stack_limit words f =
+  let before = Gc.get () in
+  Gc.set { before with stack_limit = words };
+  Fun.protect f ~finally:(fun () -> Gc.set before)
+
+let%expect_test "a full stack stops the evaluation before the limit" =
+  with_stack_limit 100_000 (fun () ->
+      run ~steps:100_000_000 ~depth:100_000_000
+        {|
+        int deep(int n) {
+            if (n == 0) {
+                return 0;
+            }
+            return 1 + deep(n - 1);
+        }
+        |}
+        "deep"
+        [ int 10_000_000 ]);
+  [%expect {| stack full |}]
 
 let%expect_test "a slice can point into a local array" =
   run
