@@ -455,7 +455,9 @@ let require st e ~expected (found : Typed.expr) =
     coerce st e found ~into:expected
   else
     reject st e (fun span ->
-        Errors.mismatch span ~expected ~found:(source st found)
+        let found_at = source st found in
+        Errors.mismatch span ~expected ~found:found_at
+          ~lost_alignment:(Lost_alignment.between st ~expected ~found:found_at)
           ~is_null_constant:(Constant.is_null_constant found))
 
 (* As [require], for a bit-field that has the values in [range]. An integer is

@@ -132,6 +132,12 @@ val with_alignment : Qualifier.alignment -> t -> t
 (** [with_alignment alignment layout] is that of a member which is declared with
     [alignment], and whose type has [layout]. *)
 
+val can_be_in_array : t -> bool
+(** [can_be_in_array layout] is whether the size is a multiple of the alignment.
+    It is so for every type, but not for every place: after
+    [typedef int wide __attribute__((aligned(16)));] the second `wide` of an
+    array would be at 4. *)
+
 val alignment_of_element : array:Qualifier.alignment -> t -> Qualifier.alignment
 (** [alignment_of_element ~array element] is the alignment that every element of
     an array has, where the array is at a place with the alignment [array] and

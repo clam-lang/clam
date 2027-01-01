@@ -57,6 +57,8 @@ let with_alignment (alignment : Qualifier.alignment) layout =
   | Own -> layout
   | Less alignment | More alignment -> { layout with alignment }
 
+let can_be_in_array { size; alignment } = Z.divisible size (Z.of_int alignment)
+
 let alignment_of_element ~(array : Qualifier.alignment)
     { size; alignment = own } : Qualifier.alignment =
   match array with

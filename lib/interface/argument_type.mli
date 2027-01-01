@@ -24,6 +24,8 @@
     type Key = struct { const int id; };       cannot be assigned
     type Key = lib::Hidden;                    its size is not known
     type Key = void;                           it has no values
+    type Key = own::wide;                      no array of it, if `wide` is an int
+                                               that a C header aligns to 16
     v} *)
 
 val has_size :

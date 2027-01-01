@@ -20,6 +20,8 @@ module Symbols = Symbol.Map
     definition is read, so that `type T = T*;` is found and reported. *)
 type local_type = Being_defined | Defined of Ty.slot
 
+module Aligned_types : Map.S with type key = Ty.t * Ty.alignment
+
 type t = {
   target : Target.t;
   resolved : Resolve.t;  (** the symbol of each name *)
@@ -52,6 +54,9 @@ type t = {
           change where no assignment to them is written *)
   call : Constant.call;
       (** runs a call of a `constexpr` function where a constant is needed *)
+  aligned_typedefs : string Aligned_types.t Lazy.t;
+      (** the typedefs of C headers that give a type another alignment, for
+          {!aligned_typedef} *)
 }
 
 val create :
@@ -70,6 +75,11 @@ val create :
     [Interface.Elaborate.create]. [call st] runs a call of a `constexpr`
     function where a constant is needed, which can check that function with [st]
     first. *)
+
+val aligned_typedef : t -> Ty.slot -> string option
+(** [aligned_typedef st slot] is the name of a typedef of a C header for the
+    type of [slot] with the alignment of [slot], such as `desc_t`, for a
+    message. *)
 
 val is_in_functor : t -> bool
 (** [is_in_functor st] is whether the body of a functor is being checked, as

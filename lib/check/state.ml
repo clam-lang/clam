@@ -5,6 +5,23 @@ module Elaborate = Interface.Elaborate
 
 type local_type = Being_defined | Defined of Ty.slot
 
+module Aligned_types = Map.Make (struct
+  type t = Ty.t * Ty.alignment
+
+  let compare = Stdlib.compare
+end)
+
+(* A typedef without an alignment of its own is left out, which is nearly every
+   one. *)
+let aligned_typedefs (interface : Interface.t) =
+  let add symbol ({ ty; alignment; _ } : Ty.slot) found =
+    match alignment with
+    | Own -> found
+    | Less _ | More _ ->
+        Aligned_types.add (ty, alignment) (Symbol.name symbol) found
+  in
+  Symbols.fold add interface.types Aligned_types.empty
+
 type t = {
   target : Target.t;
   resolved : Resolve.t;
@@ -22,6 +39,7 @@ type t = {
   flow : Flow.t;
   addressed : Symbol.Set.t;
   call : Constant.call;
+  aligned_typedefs : string Aligned_types.t Lazy.t;
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -30,6 +48,9 @@ let report_at st = Diagnostics.report_at st.diagnostics
 let structs st = Elaborate.structs st.elaborate
 let enums st = Elaborate.enums st.elaborate
 let incomplete st ty = Elaborate.incomplete st.elaborate ty
+
+let aligned_typedef st ({ ty; alignment; _ } : Ty.slot) =
+  Aligned_types.find_opt (ty, alignment) (Lazy.force st.aligned_typedefs)
 
 let enumerators st ({ id; _ } : Ty.enum) =
   match Ty.Body_id.Map.find_opt id (Elaborate.enums st.elaborate) with
@@ -98,6 +119,7 @@ let create target module_id ~resolved ~interface ~constant ~call ~addressed =
         flow = Flow.create ();
         addressed;
         call = (fun callee args ~at -> call (Lazy.force st) callee args ~at);
+        aligned_typedefs = lazy (aligned_typedefs interface);
       }
   in
   Lazy.force st

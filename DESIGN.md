@@ -4341,9 +4341,9 @@ int main() {
 error: mismatched types
     ┌─ main.clm:8:18
   8 │      ring.first = &plain;
-    │                   ^^^^^^ expected `alignas(16) struct virtio::desc*?`, found `struct virtio::desc*`
+    │                   ^^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*`
     = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
-    = help: declare what it points to as a `virtio::desc_t`
+    = help: declare what it points to as a `desc_t`
 ```
 
 C has no error here, and the program is undefined: `length` and every user of `ring.first` may take for granted what the header says.
@@ -4366,7 +4366,7 @@ C has no error here, and the program is undefined: `length` and every user of `r
 
 **Two types** are one only if the alignments are the same, as for `const`. So a `.clm` that defines `void fill(struct virtio::desc* to)` does not match a `.clmi` that declares `void fill(virtio::desc_t* to);`, though a call would be right.
 
-A struct with no tag that has its alignment from its only name keeps it as its own: `typedef struct { long at; } Block __attribute__((aligned(16)));`.
+A struct with no tag that has its alignment from its only name keeps it as its own: `typedef struct { long at; long next; } Block __attribute__((aligned(16)));`.
 
 Not taken: an alignment in the type of a value, as it would make `desc_t` and `struct desc` two types where C has one. And an error for every such typedef, as the headers that have them, as `linux/virtio_ring.h`, could then not be used in full.
 

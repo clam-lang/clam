@@ -1,0 +1,6 @@
+module virtio = #include "virtio.h";
+
+void fill(virtio::desc_t* to);
+void empty(struct virtio::desc* to);
+void by_value(virtio::desc_t desc);
+virtio::desc_t shared;

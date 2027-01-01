@@ -55,10 +55,11 @@ val mismatch :
   Source.Span.t ->
   expected:Ty.t ->
   found:Ty.slot ->
+  lost_alignment:Lost_alignment.t option ->
   is_null_constant:bool ->
   Diagnostic.t
-(** [mismatch span ~expected ~found ~is_null_constant] is for a value of another
-    type than the one required:
+(** [mismatch span ~expected ~found ~lost_alignment ~is_null_constant] is for a
+    value of another type than the one required:
 
     {v
     int* r = maybe;
@@ -69,7 +70,8 @@ val mismatch :
     The label is ``expected `int*`, found `int*?` ``. A name that is of two
     types here is shown with its module, as [Ty.distinguishing_texts] does.
     Notes say what the reader can do, such as to check a pointer that may be
-    null, or which qualifier a conversion would remove.
+    null, or which qualifier a conversion would remove. [lost_alignment] is for
+    a pointer to something that may be less aligned than the one required says.
 
     [is_null_constant] is what {!Constant.is_null_constant} says of the value,
     and only then is there a help to write `nullptr`: for `maybe = 0;`, and not

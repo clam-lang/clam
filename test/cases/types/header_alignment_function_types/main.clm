@@ -1,0 +1,55 @@
+module virtio = #include "virtio.h";
+
+module type Filler {
+    type Key;
+    void fill(Key* to);
+    void plain(struct virtio::desc* to);
+    void aligned(virtio::desc_t* to);
+}
+
+module use(f : Filler) {
+    void go(f::Key* k) { f::fill(k); }
+}
+
+module good {
+    type Key = virtio::desc_t;
+    void fill(struct virtio::desc* to) {}
+    void plain(struct virtio::desc* to) {}
+    void aligned(struct virtio::desc* to) {}
+}
+
+module bad {
+    type Key = struct virtio::desc;
+    void fill(virtio::desc_t* to) {}
+    void plain(virtio::desc_t* to) {}
+    void aligned(virtio::desc_t* to) {}
+}
+
+module a = use(good);
+module b = use(bad);
+
+void one(unsigned* p) {}
+void two(virtio::packed_uint* p) {}
+void three(virtio::desc_t* p) {}
+void four(struct virtio::desc* p) {}
+
+int main() {
+    unsigned* q = &virtio::FIRST;
+    virtio::desc_t shared = {};
+    void(unsigned*)* f = two;
+    f = (void(unsigned*)*)two;
+    void(virtio::packed_uint*)* g = one;
+    void(virtio::desc_t*)* h = four;
+    void(struct virtio::desc*)* i = three;
+    auto x = true ? &shared : &virtio::odd_struct.inside;
+    bool same = &shared == &virtio::odd_struct.inside;
+    virtio::desc_t*? maybe = nullptr;
+    struct virtio::desc plain = {};
+    auto y = maybe ?? &plain;
+    struct virtio::desc[2] row = {};
+    virtio::row_t* r = &row;
+    type Local = virtio::desc_t;
+    Local l = plain;
+    three(&l);
+    return 0;
+}

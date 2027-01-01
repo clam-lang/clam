@@ -46,6 +46,25 @@ let not_assignable ~at ~name ty =
     ~can:(Format.asprintf "assign to a `%s`" name)
     (Format.asprintf "`%s` in this argument cannot be assigned" name)
 
+let no_array structs ~at ~name (slot : Ty.slot) =
+  let ({ size; alignment } as layout : Layout.t) =
+    Layout.of_type structs slot.ty |> Layout.with_alignment slot.alignment
+  in
+  if Layout.can_be_in_array layout then None
+  else
+    Diagnostic.error at
+      ~label:
+        (Format.asprintf "its `%s` is `%a`, of size %a and alignment %d" name
+           Ty.pp_qualified slot Z.pp_print size alignment)
+      ~notes:
+        [
+          Note
+            (Format.asprintf "the body of the functor can have an array of `%s`"
+               name);
+        ]
+      (Format.asprintf "`%s` in this argument cannot be in an array" name)
+    |> Option.some
+
 let without_size ~incomplete (ty : Ty.t) =
   match ty with
   | Void | Function _ -> Some no_value
@@ -61,4 +80,7 @@ let check structs ~incomplete ~at ~name ({ ty; _ } as slot : Ty.slot) =
   | _, Some error -> Some (error ~at ~name ty)
   | _, None when not (Ty.is_assignable structs slot) ->
       Some (not_assignable ~at ~name ty)
-  | _, None -> None
+  | _, None -> (
+      match slot.alignment with
+      | Own | Less _ -> None
+      | More _ -> no_array structs ~at ~name slot)
