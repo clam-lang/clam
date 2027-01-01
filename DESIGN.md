@@ -5306,6 +5306,25 @@ The error has the label `this is only known when the program runs`, at `end == &
 
 A constant must have the value that the same expression has when the program runs, and `(void*)&s == (void*)&s.x` is `true` there. The alternative was to stop whenever the two paths into an object differ. It is simpler, but it rejects that comparison, which has a definite answer.
 
+A constant whose value needs a function that names the constant is a cycle, also if the call never gets to the name. Decided (2027-01-01):
+
+```c
+constexpr int size(bool large) {
+    if (large) {
+        return N; // `size(false)` never gets here
+    }
+    return 4;
+}
+
+constexpr int N = size(false); // error: cycle detected when evaluating `N` (not implemented yet: step 4)
+```
+
+The value of a constant takes the place of its name when a body is checked, and a body is checked once, for every call. So `size` has no meaning until `N` has a value. It is the rule of `constexpr int A = B + 1; constexpr int B = A;`, where what matters is also what the text names. A function that calls itself is no cycle, as a call needs only the declaration of the function.
+
+C++ does not have the question: a name is declared before it is used, so `size` could not name `N`.
+
+The alternative was to look for the value of `N` only when an evaluation gets to it, which accepts the program above, with `N` as 4. A constant would then be a name in the body, and not a value, in every phase up to the evaluation, and whether a program has a cycle would depend on the arguments of its calls. The rule can be relaxed so later, as that only accepts more programs.
+
 Every declaration of a function says `constexpr`, or none does, as in C++ ([dcl.constexpr]):
 
 ```c
