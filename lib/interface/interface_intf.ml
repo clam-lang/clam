@@ -364,6 +364,11 @@ module type S = sig
       `inline`. After [static int counter;] it is `counter` for the variable,
       and for a macro `NEXT` that is `(counter + 1)`. *)
 
+  val only_called : value -> string option
+  (** [only_called value] is the C type of a function of a C header that can be
+      called and not be used as a value, as no type of Clam has what is in it:
+      `int (int) __attribute__((ms_abi))`. It is [None] for everything else. *)
+
   val real_value : t -> Symbol.t -> Symbol.t
   (** [real_value t] is a function that says what a function or a variable
       stands for, as far as the files show that [t] is from. After `module own :

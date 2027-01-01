@@ -50,6 +50,11 @@ let static { linkage; _ } =
   | C_header { static; _ } -> static
   | Native | C_symbol -> None
 
+let only_called { linkage; _ } =
+  match linkage with
+  | C_header { only_called; _ } -> only_called
+  | Native | C_symbol -> None
+
 let in_constant { kind; _ } : name_in_constant =
   match kind with
   | Constant constant -> Has_value constant

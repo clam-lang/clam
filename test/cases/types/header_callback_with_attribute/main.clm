@@ -1,0 +1,16 @@
+// C takes for granted that what is given for such a pointer never returns. No type of Clam
+// says so.
+module c = #include "callbacks.h";
+
+void returns(int n) {}
+
+int main() {
+    c::on_error(returns);
+    c::on_error_by_name(c::exit);
+    c::on_errors(nullptr);
+    struct c::handlers handlers = { returns, 1 };
+    c::leaves leave = returns;
+    c::last = returns;
+    c::fine(c::exit); // a function that does not return can be given where one can
+    return 0;
+}

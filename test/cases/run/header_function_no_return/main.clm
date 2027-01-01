@@ -1,0 +1,11 @@
+// A function that does not return is an ordinary one, and a pointer to it is too.
+module c = #include "<stdlib.h>";
+
+void stop(void(int)* leave, int n) { leave(n); }
+
+int main() {
+    auto leave = c::exit;
+    stop(leave, 0);
+    c::abort();
+    return 1;
+}

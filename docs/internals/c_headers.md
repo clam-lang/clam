@@ -321,6 +321,57 @@ So a struct can have a pointer to a function that takes the struct itself:
 struct node { int (*visit)(struct node); };
 ```
 
+### A pointer to a function with an attribute in its type is not implemented
+
+```c
+// own.h
+void on_error(void (*leave)(void) __attribute__((noreturn)));
+```
+```c
+module own = #include "own.h";
+
+void leave() {}                    // returns
+
+int main() {
+    own::on_error(leave);          // error: `on_error`, which uses the C type
+    return 0;                      // `void (void) __attribute__((noreturn))`, is not implemented yet
+}
+```
+
+The `noreturn` is a part of the type in C. The C compiler takes for granted that what is given for `leave` never returns, and a `void()*` of Clam does not say so. With a cast in the C, this program would have undefined behaviour.
+
+- So it is for a typedef of such a pointer, and a struct with such a member has no body.
+- A function that is declared `noreturn` itself, as `exit` is, can be called and given as an ordinary `void(int)*`.
+- A calling convention is such an attribute too, as in `int (*f)(int) __attribute__((ms_abi))`.
+
+libclang has the attribute only in the text of the type, and there it can belong to a part (`Clang.function_attribute`):
+
+| Type | Its own attribute |
+| --- | --- |
+| `void (int) __attribute__((noreturn))` | `noreturn` |
+| `void (void (*)(int) __attribute__((noreturn)))` | none: the parameter has it |
+| `void (*(int) __attribute__((noreturn)))(int)` | `noreturn`, in the middle as the result is a pointer to a function |
+
+So the attributes in the whole text are counted, and those in the texts of the result and the parameters are taken away.
+
+### A function with a calling convention of its own can only be called
+
+```c
+// own.h
+__attribute__((ms_abi)) int next(int n);
+```
+```c
+module own = #include "own.h";
+
+int main() {
+    int(int)* f = own::next;       // error: `next` as a value, with the C type
+                                   // `int (int) __attribute__((ms_abi))`, is not implemented yet
+    return own::next(1);           // fine: the C compiler knows how to call it
+}
+```
+
+A call through an `int(int)*` would put the arguments where `next` does not look for them. The type is in `C_include.entity.only_called`. `Check` asks for it where a name is not what is called, and `Matching` where a module with `next` is given for a module type: who uses the result can't know.
+
 ### Tags are apart from other names
 
 `struct geo::point` looks among the tags and `geo::point` does not, as in C. `Modules.t` keeps the two apart.

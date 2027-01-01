@@ -59,6 +59,9 @@ type t =
   | Only_a_value
       (** `int NEXT;`, where a C header has `#define NEXT (count + 1)`. A macro
           such as `errno`, which can be assigned to, is a variable. *)
+  | Only_called of { type_in_c : string }
+      (** `int next(int n);`, where the `next` of a C header has a type with
+          `__attribute__((ms_abi))`. *)
   | Only_extern_in_module
       (** [module type In { int f(); }], where the module has
           [module type In { extern int f(); }]. Two module types have to be the

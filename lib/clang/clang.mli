@@ -352,6 +352,11 @@ val text : 'unit ty -> string
     These are about the type itself and not about what it points to: `int*
     const` is const, and `const int*` is not. *)
 
+val text_of_what_it_is : 'unit ty -> string
+(** [text_of_what_it_is ty] is [ty] as clang writes it with no typedef and no
+    macro: `int (int) __attribute__((ms_abi))`, where {!text} can be `callback`
+    or `MS_ABI int (int) __attribute__((ms_abi))`. *)
+
 val is_const : 'unit ty -> bool
 val is_volatile : 'unit ty -> bool
 val is_restrict : 'unit ty -> bool
@@ -389,3 +394,18 @@ val signature : 'unit ty -> 'unit signature
 (** [signature ty] is the parts of a function's type. A parameter has the type
     that it is written with, so `int numbers[]` is an array here and not the
     pointer that C makes of it. *)
+
+(** An attribute that is a part of the type of a function, so that the type is
+    another one than that without it. *)
+type function_attribute =
+  | Never_returns  (** [void (int) __attribute__((noreturn))] *)
+  | Called_differently
+      (** [int (int) __attribute__((ms_abi))]: the arguments are not where
+          another function has them, or the like *)
+
+val function_attribute : 'unit ty -> function_attribute option
+(** [function_attribute ty] is the attribute that the function type [ty] has of
+    its own, and [Called_differently] if it has both. It is [None] for
+    [void (void ( * )(int) __attribute__((noreturn)))], where it is that of a
+    parameter. An attribute that only says something about the declaration, as
+    [format] and [nonnull] do, is not one of these. *)

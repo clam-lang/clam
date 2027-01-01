@@ -23,6 +23,10 @@ val static : Interface_intf.Types.value -> C_include.static option
 (** [static value] is what a use of [value] leads to that each C file has its
     own of, if [value] is from a C header and leads to such a thing. *)
 
+val only_called : Interface_intf.Types.value -> string option
+(** [only_called value] is the C type of a function of a C header that can be
+    called and not be used as a value, as no type of Clam has what is in it. *)
+
 val in_constant :
   Interface_intf.Types.value -> Interface_intf.Types.name_in_constant
 (** [in_constant value] is what a name of [value] is in a constant expression:

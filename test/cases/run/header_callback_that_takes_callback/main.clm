@@ -1,0 +1,36 @@
+// A header that works: callbacks that take callbacks
+module stdio = #include "<stdio.h>";
+module own = #include "own.h";
+
+int seen = 0;
+
+void handle(int signal) { seen += signal; }
+
+void install(int signal, void(int)*? handler) { handler!(signal); }
+
+int compare(const void*? a, const void*? b) { return 7; }
+
+int sort(void*? base, int(const void*?, const void*?)*? comparison) {
+    return comparison!(base, base);
+}
+
+int visit(int n) { return n * 2; }
+
+int each(int count, int(int)*? visitor) { return visitor!(count); }
+
+void set(void(int)*? handler) { handler!(5); }
+
+void later(void()*? callback) {}
+
+int main() {
+    own::install_with(install, handle);
+    struct own::table table = { set, each };
+    stdio::printf(
+        c"%d %d %d\n",
+        seen,
+        own::sort_with(sort, compare),
+        own::run(&table, visit)
+    );
+    own::take(later);
+    return 0;
+}

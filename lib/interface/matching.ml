@@ -303,8 +303,11 @@ let match_value st wanted found : Mismatch.t option =
   | Some { linkage; _ }, Some { linkage = C_symbol; _ }
     when is_native linkage && st.strictness = Exactly ->
       Some Only_extern_in_module
-  | Some { kind = Function wanted; _ }, Some { kind = Function found; _ } ->
-      match_function st wanted found
+  | ( Some { kind = Function wanted; _ },
+      Some ({ kind = Function found; _ } as value) ) -> (
+      match Value.only_called value with
+      | Some type_in_c -> Some (Only_called { type_in_c })
+      | None -> match_function st wanted found)
   | ( Some { kind = Variable wanted; _ },
       Some
         {

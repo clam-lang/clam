@@ -596,6 +596,16 @@ let pointee (pointer : Typed.expr) =
   | Pointer { pointee; _ } -> pointee
   | _ -> failwith "a function that nothing points to"
 
+(* Reports a function that can only be called where [e] is not what is called. *)
+let report_only_called (st : State.t) e = function
+  | Function_at { kind = Function symbol; _ } ->
+      Symbols.find_opt (st.real_value symbol) st.interface.values
+      |> Option.and_then Interface.only_called
+      |> Option.iter (fun type_in_c ->
+          report_expr st e (fun span ->
+              Errors.only_called span ~name:(Symbol.name symbol) ~type_in_c))
+  | Function_at _ | In_place _ | Value _ -> ()
+
 let located_ty = function
   | In_place (_, { ty; _ }) -> Ty.drop_outer_restrict ty
   | Value { ty; _ } -> ty
@@ -954,7 +964,10 @@ and locate st e =
 
 and locate_as_read st e =
   match e with
-  | Expr_path _ -> locate_name st e
+  | Expr_path _ ->
+      let located = locate_name st e in
+      report_only_called st e located;
+      located
   | Expr_paren p ->
       Expr_paren.inner p
       |> Option.fold ~none:(Value (invalid (node_span p))) ~some:(locate st)
@@ -2000,6 +2013,7 @@ and called_as_read st written =
                    Diagnostic.not_implemented span "method calls are"))
           else member_at st base token located ~span:(node_span f)
       | _ -> Value (invalid (node_span f)))
+  | Expr_path _ -> locate_name st written
   | _ -> locate st written
 
 (* The arguments of a call whose function is not known. *)

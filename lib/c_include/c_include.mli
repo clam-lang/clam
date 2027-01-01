@@ -87,6 +87,9 @@ type entity = {
           such a thing: a variable that can change, or a function that is not
           `inline`. It is not always this one itself, as a macro can use it. See
           `lib/c_headers/own_copies.mli`. *)
+  only_called : string option;
+      (** the C type of a function that no type of Clam has, so that it can be
+          called and not be a value: `int (int) __attribute__((ms_abi))` *)
   enums : enum list;
       (** those in the type of a value, and in the members of a struct. One that
           C has no way to write is left out. *)

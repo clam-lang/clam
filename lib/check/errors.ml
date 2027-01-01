@@ -755,6 +755,10 @@ let not_constexpr_call span name =
     (Format.asprintf
        "cannot call non-`constexpr` function `%s` in a constant expression" name)
 
+let only_called span ~name ~type_in_c =
+  Diagnostic.not_implemented span
+    (Format.asprintf "`%s` as a value, with the C type `%s`, is" name type_in_c)
+
 let call_in_type_not_implemented span =
   Diagnostic.not_implemented span
     "calling a function in a type or a `constexpr` constant is"

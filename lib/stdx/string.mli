@@ -15,5 +15,10 @@ val slice : start:int -> stop:int -> string -> string
 (** [slice ~start ~stop s] is the characters of [s] from [start] up to [stop],
     which is not included: [slice ~start:1 ~stop:3 "total"] is ["ot"]. *)
 
+val find : from:int -> string -> string -> int option
+(** [find ~from part s] is where the first [part] in [s] starts that is not
+    before [from]: [find ~from:1 "a" "banana"] is [Some 1], and with [~from:2]
+    it is [Some 3]. It is for a short [part]. *)
+
 module Map : Stdlib.Map.S with type key = string
 module Set : Stdlib.Set.S with type elt = string

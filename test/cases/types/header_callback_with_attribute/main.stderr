@@ -1,0 +1,26 @@
+error: `on_error`, which uses the C type `void (int) __attribute__((noreturn))`, is not implemented yet
+    ┌─ main.clm:8:8
+  8 │      c::on_error(returns);
+    │         ^^^^^^^^ 
+error: `on_error_by_name`, which uses the C type `void (int) __attribute__((noreturn))`, is not implemented yet
+    ┌─ main.clm:9:8
+  9 │      c::on_error_by_name(c::exit);
+    │         ^^^^^^^^^^^^^^^^ 
+error: `on_errors`, which uses the C type `void (int) __attribute__((noreturn))`, is not implemented yet
+    ┌─ main.clm:10:8
+ 10 │      c::on_errors(nullptr);
+    │         ^^^^^^^^^ 
+error: the size of `struct handlers` is not known
+    ┌─ main.clm:11:5
+ 11 │      struct c::handlers handlers = { returns, 1 };
+    │      ^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct handlers*`
+error: `leaves`, which uses the C type `void (int) __attribute__((noreturn))`, is not implemented yet
+    ┌─ main.clm:12:8
+ 12 │      c::leaves leave = returns;
+    │         ^^^^^^ 
+error: `last`, which uses the C type `void (int) __attribute__((noreturn))`, is not implemented yet
+    ┌─ main.clm:13:8
+ 13 │      c::last = returns;
+    │         ^^^^ 
