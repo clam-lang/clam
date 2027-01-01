@@ -1,0 +1,12 @@
+warning: casting `int(int* restrict, int* restrict, int)*` to `int(int*, int*, int)*` drops `restrict` from parameter 1
+    ┌─ main.clm:12:20
+ 12 │      auto dropped = (int(int*, int*, int)*)sum; // warning: drops `restrict` from parameter 1
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ a call through the result need not keep the promise
+warning: casting `int(int*, int* restrict, int)*` to `int(int*, int*, int)*?` drops `restrict` from parameter 2
+    ┌─ main.clm:13:18
+ 13 │      auto later = (int(int*, int*, int)*?)second; // warning: drops it from parameter 2
+    │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a call through the result need not keep the promise
+warning: casting `int(const char*? restrict, ...)*` to `int(const char*?, ...)*?` drops `restrict` from parameter 1
+    ┌─ main.clm:17:20
+ 17 │      auto printer = (c::plain_printer)c::say; // warning: the typedef has no `restrict`
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^ a call through the result need not keep the promise

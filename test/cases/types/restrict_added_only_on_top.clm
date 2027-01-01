@@ -27,6 +27,6 @@ int pick(bool b, int* p, int* q) {
     auto either = b ? &plain : &sum; // fine: `&plain` converts to `Sum*`, which is the type of `either`
     Plain* dropped = b ? &sum : &plain; // error: mismatched types, on `&sum`, as each operand converts to `Plain*`
     auto neither = b ? &first : (Second*)&plain; // error: `?:` operands differ, neither converts to the other
-    Plain* cast = (Plain*)&sum; // fine: a cast between pointers to functions drops the `restrict`, as any cast between them may
+    Plain* cast = (Plain*)&sum; // warning: a cast between pointers to functions can drop the `restrict`, as in C, with a warning
     return either(p, q) + cast(p, p);
 }

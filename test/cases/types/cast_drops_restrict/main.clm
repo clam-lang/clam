@@ -1,0 +1,19 @@
+module c = #include "own.h";
+
+int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+
+int second(int* a, int* restrict b, int n) { return *a + *b + n; }
+
+int plain(int* a, int* b, int n) { return *a + *b + n; }
+
+long wide(long* a, long* b) { return *a + *b; }
+
+void casts() {
+    auto dropped = (int(int*, int*, int)*)sum; // warning: drops `restrict` from parameter 1
+    auto later = (int(int*, int*, int)*?)second; // warning: drops it from parameter 2
+    auto added = (int(int* restrict, int* restrict, int)*)plain; // fine: adds it
+    auto other = (int(int* restrict, int* restrict, int)*)wide; // fine: another cast between pointers to functions, as before
+    auto kept = (int(int* restrict, int* restrict, int)*)sum; // fine: the same type
+    auto printer = (c::plain_printer)c::say; // warning: the typedef has no `restrict`
+    auto deep = (int(int*, int*, int)**)&dropped; // fine: not a pointer to a function
+}

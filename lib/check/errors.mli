@@ -697,6 +697,20 @@ val casts_away_null : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
     error: casting `int*?` to `int*` skips a null check
     v} *)
 
+val cast_drops_restrict :
+  Source.Span.t -> from:Ty.t -> into:Ty.t -> position:int -> Diagnostic.t
+(** [cast_drops_restrict span ~from ~into ~position] is the warning for a cast
+    between pointers to functions that drops the `restrict` of the parameter at
+    [position], counted from 1. The cast is legal, as in C, but a call through
+    the result can then pass pointers that overlap:
+
+    {v
+    int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+    auto loose = (int(int* p, int* q, int n)* )sum;
+
+    warning: casting `int(int* restrict, int* restrict, int)*` to `int(int*, int*, int)*` drops `restrict` from parameter 1
+    v} *)
+
 val not_a_value : Source.Span.t -> Diagnostic.t
 (** [not_a_value span] is for the use of what a `void` function returns:
 

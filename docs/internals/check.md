@@ -317,6 +317,8 @@ It is one more case of `Ty.coerces`, so it holds wherever a coercion does, and `
 int(int* restrict, int* restrict)* %3 = (int(int* restrict, int* restrict)*)&plain;
 ```
 
+A cast between pointers to functions that drops such a `restrict` is accepted, with a warning (`DESIGN.md`, "A cast that drops a `restrict` of a parameter is a warning"). `cast` in `expression.ml` asks `Ty.first_dropped_restrict` for the first parameter that loses it, and reports `Errors.cast_drops_restrict`. A cast that adds the `restrict` is a coercion, which the arm above it takes, so it gets none.
+
 ### Enumerators are constants beside the enum
 
 `Ty.enum` has the underlying type of the enum. The enumerators are in a map beside that of the structs.

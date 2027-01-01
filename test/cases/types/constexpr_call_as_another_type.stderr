@@ -33,6 +33,10 @@ error: evaluation of the initializer of a module-level variable failed
     ·  
  62 │  Pair e = as_pair(same);
     │           ------------- in this call
+warning: casting `int(int* restrict)*` to `int(int*)*` drops `restrict` from parameter 1
+    ┌─ constexpr_call_as_another_type.clm:39:14
+ 39 │      auto g = (int(int*)*)f; // warning: the cast drops the `restrict`
+    │               ^^^^^^^^^^^^^ a call through the result need not keep the promise
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constexpr_call_as_another_type.clm:55:12
  55 │      return g(&n); // error: `loose` returns an `int`, not a `long`

@@ -539,6 +539,15 @@ let casts_away_null span ~(from : Ty.t) ~into =
   in
   null_cast_away span ~label:"may be null" ~help ~from ~into
 
+let cast_drops_restrict span ~(from : Ty.t) ~into ~position =
+  let from, into =
+    Ty.distinguishing_texts (Ty.mutable_ from) (Ty.mutable_ into)
+  in
+  Diagnostic.warning span
+    ~label:"a call through the result need not keep the promise"
+    (Format.asprintf "casting `%s` to `%s` drops `restrict` from parameter %d"
+       from into position)
+
 let not_to_enum span ty =
   Diagnostic.error span ~label:"not an enum"
     (Format.asprintf "`#to_enum` cannot convert to `%a`" Ty.pp ty)
