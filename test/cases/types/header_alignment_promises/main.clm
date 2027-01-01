@@ -1,0 +1,710 @@
+// Each module tries to get a pointer that says more of the alignment than what it
+// points to has, in another way and without a cast.
+
+module virtio = #include "virtio.h";
+
+// `plain` is at 24, and a `Holder` at a multiple of 16: so `plain` never is.
+type Holder = struct {
+    virtio::desc_t first;
+    long pad;
+    struct virtio::desc plain;
+};
+
+type Desc = virtio::desc_t;
+
+Holder holder = {};
+
+int report(virtio::desc_t* at) { return virtio::off(at); }
+
+module address_of {
+    int run() { return report(&holder.plain); }
+}
+
+module auto_address {
+    int run() {
+        auto p = &holder.plain;
+        return report(p);
+    }
+}
+
+module initializer {
+    int run() {
+        virtio::desc_t* p = &holder.plain;
+        return report(p);
+    }
+}
+
+module assignment {
+    int run() {
+        virtio::desc_t* p = &holder.first;
+        p = &holder.plain;
+        return report(p);
+    }
+}
+
+module alias_type {
+    int run() {
+        Desc* p = &holder.plain;
+        return report(p);
+    }
+}
+
+module header_pointer_typedef {
+    int run() {
+        virtio::desc_pointer p = &holder.plain;
+        return p == nullptr ? 0 : report(p);
+    }
+}
+
+module member_of_ring {
+    int run() {
+        struct virtio::ring ring = { 1, &holder.plain };
+        return report(ring.first!);
+    }
+}
+
+module designated {
+    int run() {
+        struct virtio::ring ring = { .count = 1, .first = &holder.plain };
+        return report(ring.first!);
+    }
+}
+
+module member_assign {
+    int run() {
+        struct virtio::ring ring = { 1, nullptr };
+        ring.first = &holder.plain;
+        return report(ring.first!);
+    }
+}
+
+module plain_pointer {
+    int run() {
+        struct virtio::desc* plain = &holder.plain;
+        virtio::desc_t* p = plain;
+        return report(p);
+    }
+}
+
+module plain_pointer_argument {
+    int run() {
+        struct virtio::desc* plain = &holder.plain;
+        return report(plain);
+    }
+}
+
+module element_of_plain_array {
+    int run() {
+        struct virtio::desc[3] array = {};
+        return report(&array[0]) + report(&array[1]) + report(&array[2]);
+    }
+}
+
+module slice_of_plain {
+    int run() {
+        struct virtio::desc[3] array = {};
+        struct virtio::desc[] slice = array[..];
+        virtio::desc_t[] aligned = slice;
+        return report(&aligned[1]);
+    }
+}
+
+module slice_element {
+    int run() {
+        struct virtio::desc[3] array = {};
+        struct virtio::desc[] slice = array[1..];
+        return report(&slice[0]);
+    }
+}
+
+module slice_ptr {
+    int run() {
+        struct virtio::desc[3] array = {};
+        struct virtio::desc[] slice = array[1..];
+        return report(slice.ptr);
+    }
+}
+
+module sub_slice {
+    int run() {
+        struct virtio::desc[3] array = {};
+        virtio::desc_t[] aligned = array[1..2];
+        return report(aligned.ptr);
+    }
+}
+
+module array_to_aligned_slice {
+    int take(virtio::desc_t[] s) { return report(s.ptr); }
+
+    int run() {
+        struct virtio::desc[3] array = {};
+        return take(array);
+    }
+}
+
+module conditional {
+    int run() {
+        bool first = false;
+        virtio::desc_t* p = first ? &holder.first : &holder.plain;
+        return report(p);
+    }
+}
+
+module conditional_auto {
+    int run() {
+        bool first = false;
+        auto p = first ? &holder.first : &holder.plain;
+        return report(p);
+    }
+}
+
+module conditional_other_order {
+    int run() {
+        bool first = true;
+        auto p = first ? &holder.plain : &holder.first;
+        return report(p);
+    }
+}
+
+module for_elements {
+    int run() {
+        struct virtio::desc[2] array = {};
+        int sum = 0;
+        for (size_t i = 0; i < 2; i++) {
+            virtio::desc_t* p = &array[i];
+            sum += report(p);
+        }
+        return sum;
+    }
+}
+
+module union_member {
+    int run() {
+        union virtio::either[1] e = {};
+        struct virtio::desc* plain = &e[0].plain;
+        return report(&holder.plain == plain ? plain : plain);
+    }
+}
+
+module result {
+    virtio::desc_t* give() { return &holder.plain; }
+
+    int run() { return report(give()); }
+}
+
+module result_plain_function {
+    struct virtio::desc* give() { return &holder.plain; }
+
+    int run() {
+        virtio::desc_t*()* f = give;
+        return report(f());
+    }
+}
+
+module parameter {
+    int take(struct virtio::desc* at) { return report(at); }
+
+    int run() { return take(&holder.plain); }
+}
+
+module parameter_value_plain {
+    int take(struct virtio::desc by_value) { return report(&by_value); }
+
+    int run() { return take(holder.first); }
+}
+
+module copy_of_value {
+    int run() {
+        virtio::desc_t copy = holder.plain;
+        struct virtio::desc second = copy;
+        return report(&second);
+    }
+}
+
+module auto_value {
+    int run() {
+        auto copy = holder.first;
+        return report(&copy);
+    }
+}
+
+module callback {
+    int take(struct virtio::desc* at) { return (int)((uintptr_t)at % 16); }
+
+    int run() {
+        virtio::desc_callback f = take;
+        return f!(&holder.first);
+    }
+}
+
+module callback_call {
+    int aligned_only(virtio::desc_t* at) { return report(at); }
+
+    int run() {
+        int(struct virtio::desc*)* f = aligned_only;
+        return f(&holder.plain);
+    }
+}
+
+module callback_through_c {
+    int aligned_only(virtio::desc_t* at) { return report(at); }
+
+    int run() { return virtio::call(aligned_only, &holder.plain); }
+}
+
+module pointer_to_pointer {
+    int run() {
+        struct virtio::desc* plain = &holder.plain;
+        virtio::desc_t** pp = &plain;
+        return report(*pp);
+    }
+}
+
+module pointer_to_pointer_write {
+    int run() {
+        virtio::desc_t* aligned = &holder.first;
+        struct virtio::desc** pp = &aligned;
+        *pp = &holder.plain;
+        return report(aligned);
+    }
+}
+
+module void_pointer {
+    int run() {
+        void* v = &holder.plain;
+        virtio::desc_t* p = v;
+        return report(p);
+    }
+}
+
+module optional {
+    int run() {
+        struct virtio::desc*? plain = &holder.plain;
+        virtio::desc_t*? p = plain;
+        return p == nullptr ? 0 : report(p);
+    }
+}
+
+module const_pointer {
+    int run() {
+        const struct virtio::desc* plain = &holder.plain;
+        const virtio::desc_t* p = plain;
+        return virtio::off((virtio::desc_t*)p);
+    }
+}
+
+module struct_copy_of_pointer {
+    type Two = struct { struct virtio::desc* plain; };
+
+    type Other = struct { virtio::desc_t* aligned; };
+
+    int run() {
+        Two two = { &holder.plain };
+        Other other = { two.plain };
+        return report(other.aligned);
+    }
+}
+
+module braced_array_of_pointers {
+    int run() {
+        virtio::desc_t*[2] both = { &holder.first, &holder.plain };
+        return report(both[1]);
+    }
+}
+
+module slice_literal {
+    int take(virtio::desc_t*[] all) { return report(all[1]); }
+
+    int run() { return take({ &holder.first, &holder.plain }); }
+}
+
+module deref_place {
+    int run() {
+        struct virtio::desc* plain = &holder.plain;
+        return report(&*plain);
+    }
+}
+
+module member_of_aligned_first {
+    type Inner = struct { struct virtio::desc d; };
+
+    int run() {
+        Inner[2] inner = {};
+        return report(&inner[0].d) + report(&inner[1].d);
+    }
+}
+
+module member_place_of_pointer {
+    int run() {
+        Holder* h = &holder;
+        return report(&h.plain);
+    }
+}
+
+module local_plain {
+    int run() {
+        long pad = 1;
+        struct virtio::desc local = {};
+        long pad2 = 2;
+        return report(&local) + (int)(pad - pad2 + 1);
+    }
+}
+
+module packed_to_plain {
+    int read(unsigned int* at) { return (int)*at; }
+
+    int run() {
+        char[8] bytes = {};
+        virtio::packed_uint* odd = (virtio::packed_uint*)&bytes[1];
+        return read(odd);
+    }
+}
+
+module packed_to_plain_auto {
+    int read(unsigned int* at) { return (int)*at; }
+
+    int run() {
+        char[8] bytes = {};
+        virtio::packed_uint* odd = (virtio::packed_uint*)&bytes[1];
+        auto p = odd;
+        unsigned int* q = p;
+        return read(q);
+    }
+}
+
+module packed_deref_address {
+    int read(unsigned int* at) { return (int)*at; }
+
+    int run() {
+        char[8] bytes = {};
+        virtio::packed_uint* odd = (virtio::packed_uint*)&bytes[1];
+        return read(&*odd);
+    }
+}
+
+module packed_array_element {
+    int read(unsigned int* at) { return (int)*at; }
+
+    int run() {
+        virtio::packed_uint[2] two = {};
+        return read(&two[1]);
+    }
+}
+
+module wide_index {
+    int run() {
+        virtio::wide w = 1;
+        virtio::wide* p = &w;
+        return virtio::off_wide(&p[1]);
+    }
+}
+
+module wide_array {
+    int run() {
+        virtio::wide[2] w = {};
+        return virtio::off_wide(&w[1]);
+    }
+}
+
+module quad_element {
+    int run() {
+        virtio::quad q = {};
+        unsigned int* e = &q[1];
+        virtio::up_to_eight* wrong = &q[1];
+        return (int)*e + virtio::off_eight(wrong);
+    }
+}
+
+module quad_from_plain {
+    int run() {
+        unsigned int[4] plain = {};
+        return virtio::off_quad(&plain);
+    }
+}
+
+module typedef_again {
+    int run() {
+        virtio::desc_again again = {};
+        int off = report(&again);
+        struct virtio::desc plain = {};
+        virtio::desc_again* p = &plain;
+        return off + report(p);
+    }
+}
+
+module up_to_eight {
+    int run() {
+        unsigned int plain = 0;
+        return virtio::off_eight(&plain);
+    }
+}
+
+module member_of_loose {
+    int run() {
+        char[64] bytes = {};
+        virtio::loose_holder* loose = (virtio::loose_holder*)&bytes[1];
+        return report(&loose.inside);
+    }
+}
+
+module member_of_loose_auto {
+    int run() {
+        char[64] bytes = {};
+        virtio::loose_holder* loose = (virtio::loose_holder*)&bytes[1];
+        auto inside = &loose.inside;
+        virtio::desc_t* p = inside;
+        return report(p);
+    }
+}
+
+module header_raw_table {
+    int run() { return report(&virtio::raw_table[1]); }
+}
+
+module array_of_pointers_to_slice {
+    int run() {
+        struct virtio::desc*[2] plain = { &holder.plain, &holder.plain };
+        Desc*[] aligned = plain[..];
+        return report(aligned[0]);
+    }
+}
+
+module slice_of_pointers_write {
+    int run() {
+        Desc*[2] aligned = { &holder.first, &holder.first };
+        struct virtio::desc*[] plain = aligned[..];
+        plain[0] = &holder.plain;
+        return report(aligned[0]);
+    }
+}
+
+module pointer_to_array {
+    int run() {
+        struct virtio::desc[2] plain = {};
+        Desc[2]* p = &plain;
+        return report(&(*p)[1]);
+    }
+}
+
+module result_value {
+    int run() {
+        Desc got = virtio::by_value();
+        auto inferred = virtio::by_value();
+        return report(&got) + report(&inferred);
+    }
+}
+
+module auto_of_aligned_place {
+    int run() {
+        Desc d = {};
+        auto copy = d;
+        return report(&copy);
+    }
+}
+
+module typeof_alias {
+    type Plain = struct virtio::desc;
+
+    int run() {
+        Plain p = {};
+        Desc d = p;
+        Plain* q = &d;
+        Desc* r = q;
+        return report(r);
+    }
+}
+
+module function_type_parameter {
+    int plain_only(struct virtio::desc* at) { return virtio::off_plain(at); }
+
+    int run() {
+        int(Desc*)* f = plain_only;
+        return f(&holder.first);
+    }
+}
+
+module function_type_result {
+    Desc* give() { return &holder.first; }
+
+    int run() {
+        struct virtio::desc*()* f = give;
+        return virtio::off_plain(f());
+    }
+}
+
+module const_aligned {
+    int run() {
+        const Desc fixed = {};
+        const Desc* p = &fixed;
+        const struct virtio::desc* q = p;
+        const Desc* r = q;
+        return virtio::off((Desc*)r);
+    }
+}
+
+module volatile_place {
+    int run() {
+        volatile Desc v = {};
+        volatile struct virtio::desc* q = &v;
+        volatile Desc* r = q;
+        return 0;
+    }
+}
+
+module optional_conditional {
+    int run() {
+        Desc*? none = nullptr;
+        auto p = none ? none : &holder.plain;
+        return p == nullptr ? 0 : report(p);
+    }
+}
+
+module nullptr_conditional {
+    int run() {
+        bool c = true;
+        Desc*? p = c ? &holder.plain : nullptr;
+        return p == nullptr ? 0 : report(p);
+    }
+}
+
+int main() {
+    int sum = 0;
+
+    sum += address_of::run();
+
+    sum += auto_address::run();
+
+    sum += initializer::run();
+
+    sum += assignment::run();
+
+    sum += alias_type::run();
+
+    sum += header_pointer_typedef::run();
+
+    sum += member_of_ring::run();
+
+    sum += designated::run();
+
+    sum += member_assign::run();
+
+    sum += plain_pointer::run();
+
+    sum += plain_pointer_argument::run();
+
+    sum += element_of_plain_array::run();
+
+    sum += slice_of_plain::run();
+
+    sum += slice_element::run();
+
+    sum += slice_ptr::run();
+
+    sum += sub_slice::run();
+
+    sum += array_to_aligned_slice::run();
+
+    sum += conditional::run();
+
+    sum += conditional_auto::run();
+
+    sum += conditional_other_order::run();
+
+    sum += for_elements::run();
+
+    sum += union_member::run();
+
+    sum += result::run();
+
+    sum += result_plain_function::run();
+
+    sum += parameter::run();
+
+    sum += parameter_value_plain::run();
+
+    sum += copy_of_value::run();
+
+    sum += auto_value::run();
+
+    sum += callback::run();
+
+    sum += callback_call::run();
+
+    sum += callback_through_c::run();
+
+    sum += pointer_to_pointer::run();
+
+    sum += pointer_to_pointer_write::run();
+
+    sum += void_pointer::run();
+
+    sum += optional::run();
+
+    sum += const_pointer::run();
+
+    sum += struct_copy_of_pointer::run();
+
+    sum += braced_array_of_pointers::run();
+
+    sum += slice_literal::run();
+
+    sum += deref_place::run();
+
+    sum += member_of_aligned_first::run();
+
+    sum += member_place_of_pointer::run();
+
+    sum += local_plain::run();
+
+    sum += packed_to_plain::run();
+
+    sum += packed_to_plain_auto::run();
+
+    sum += packed_deref_address::run();
+
+    sum += packed_array_element::run();
+
+    sum += wide_index::run();
+
+    sum += wide_array::run();
+
+    sum += quad_element::run();
+
+    sum += quad_from_plain::run();
+
+    sum += typedef_again::run();
+
+    sum += up_to_eight::run();
+
+    sum += member_of_loose::run();
+
+    sum += member_of_loose_auto::run();
+
+    sum += header_raw_table::run();
+
+    sum += array_of_pointers_to_slice::run();
+
+    sum += slice_of_pointers_write::run();
+
+    sum += pointer_to_array::run();
+
+    sum += result_value::run();
+
+    sum += auto_of_aligned_place::run();
+
+    sum += typeof_alias::run();
+
+    sum += function_type_parameter::run();
+
+    sum += function_type_result::run();
+
+    sum += const_aligned::run();
+
+    sum += volatile_place::run();
+
+    sum += optional_conditional::run();
+
+    sum += nullptr_conditional::run();
+
+    return sum;
+}

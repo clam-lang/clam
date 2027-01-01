@@ -1,0 +1,210 @@
+// Each address here has the alignment that its type says, and no cast is needed.
+
+module stdio = #include "<stdio.h>";
+module virtio = #include "virtio.h";
+
+// `plain` is at 24, and a `Holder` at a multiple of 16: so `plain` never is.
+type Holder = struct {
+    virtio::desc_t first;
+    long pad;
+    struct virtio::desc plain;
+};
+
+type Desc = virtio::desc_t;
+
+Holder holder = {};
+
+int report(virtio::desc_t* at) {
+    int off = virtio::off(at);
+    stdio::printf(c"accepted, and %d from a multiple of 16\n", off);
+
+    return off;
+}
+
+module parameter_value {
+    int take(virtio::desc_t by_value) { return report(&by_value); }
+
+    int run() { return take(holder.plain); }
+}
+
+module wide_members {
+    type W = struct { virtio::wide a; char c; virtio::wide b; };
+
+    int run() {
+        W[2] w = {};
+        int off = virtio::off_wide(&w[1].a)
+            + virtio::off_wide(&w[1].b)
+            + virtio::off_wide(&w[0].b);
+        stdio::printf(c"accepted, %d\n", off);
+        return off;
+    }
+}
+
+module wide_in_array_of_struct {
+    type W = struct { virtio::wide a; };
+
+    int run() {
+        W[3] w = {};
+        int off = virtio::off_wide(&w[1].a) + virtio::off_wide(&w[2].a);
+        stdio::printf(c"accepted, %d\n", off);
+        return off;
+    }
+}
+
+module wide_payload {
+    type M = enum union {
+        virtio::wide w;
+        char c;
+    };
+
+    int run() {
+        M[3] m = { { .w = 1 }, { .w = 2 }, { .w = 3 } };
+        int off = 0;
+        for (size_t i = 0; i < 3; i++) {
+            switch (m[i]) {
+                case .w(*w):
+                    off += virtio::off_wide(w);
+                    break;
+                case .c(c): break;
+            }
+        }
+        stdio::printf(c"accepted, %d\n", off);
+        return off;
+    }
+}
+
+module wide_local_O2 {
+    int run() {
+        char a = 1;
+        virtio::wide w = 1;
+        char b = 2;
+        virtio::wide v = 2;
+        int off = virtio::off_wide(&w) + virtio::off_wide(&v);
+        stdio::printf(c"accepted, %d\n", off + (int)(a + b) - 3);
+        return off;
+    }
+}
+
+module wide_parameter {
+    int take(char c, virtio::wide w, char d, virtio::wide v) {
+        return virtio::off_wide(&w) + virtio::off_wide(&v);
+    }
+
+    int run() {
+        int off = take((char)1, 2, (char)3, 4);
+        stdio::printf(c"accepted, %d\n", off);
+        return off;
+    }
+}
+
+module quad_whole {
+    int run() {
+        char c = 1;
+        virtio::quad q = {};
+        int off = virtio::off_quad(&q);
+        stdio::printf(c"accepted, %d\n", off + (int)c - 1);
+        return off;
+    }
+}
+
+module back_to_four {
+    int read(unsigned int* at) { return (int)*at; }
+
+    int run() {
+        virtio::back_to_four four = 4;
+        return read(&four) - 4;
+    }
+}
+
+module up_to_eight_place {
+    int run() {
+        char c = 1;
+        virtio::up_to_eight eight = 0;
+        char d = 2;
+        virtio::up_to_eight second = 0;
+        int off = virtio::off_eight(&eight) + virtio::off_eight(&second);
+        stdio::printf(c"accepted, %d\n", off + (int)(c + d) - 3);
+        return off;
+    }
+}
+
+module member_of_loose_copy {
+    int run() {
+        char[64] bytes = {};
+        virtio::loose_holder* loose = (virtio::loose_holder*)&bytes[1];
+        virtio::desc_t copy = loose.inside;
+        loose.inside = copy;
+        loose.inside.len += 1;
+        int off = report(&copy);
+        return off + (int)loose.inside.len - 1;
+    }
+}
+
+module member_with_attribute {
+    int run() {
+        struct virtio::with_member[2] m = {};
+        int off = virtio::off_int16(&m[1].high);
+        stdio::printf(c"accepted, %d\n", off);
+        return off;
+    }
+}
+
+module header_aligned_table {
+    int run() {
+        return report(&virtio::aligned_table[1])
+            + report(&virtio::aligned_table[3]);
+    }
+}
+
+module slice_literal_aligned {
+    int second(Desc[] all) { return report(&all[1]); }
+
+    int run() {
+        Desc d = {};
+        return second({ d, d, d });
+    }
+}
+
+module array_value_copy {
+    int run() {
+        struct virtio::desc[2] plain = {};
+        Desc[2] aligned = plain;
+        plain = aligned;
+        int off = report(&aligned[1]);
+        return off;
+    }
+}
+
+int main() {
+    int sum = 0;
+
+    sum += parameter_value::run();
+
+    sum += wide_members::run();
+
+    sum += wide_in_array_of_struct::run();
+
+    sum += wide_payload::run();
+
+    sum += wide_local_O2::run();
+
+    sum += wide_parameter::run();
+
+    sum += quad_whole::run();
+
+    sum += back_to_four::run();
+
+    sum += up_to_eight_place::run();
+
+    sum += member_of_loose_copy::run();
+
+    sum += member_with_attribute::run();
+
+    sum += header_aligned_table::run();
+
+    sum += slice_literal_aligned::run();
+
+    sum += array_value_copy::run();
+
+    return sum;
+}

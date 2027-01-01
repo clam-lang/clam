@@ -1,0 +1,122 @@
+// Every place that is declared as a `virtio::desc_t` is at a multiple of 16, and its address is accepted as one
+module stdio = #include "<stdio.h>";
+module virtio = #include "virtio.h";
+
+type Desc = virtio::desc_t;
+
+type Device = struct {
+    char tag;
+    virtio::desc_t desc; // at 16 in a `Device`
+    char end;
+};
+
+type Nested = struct { char tag; Device[3] devices; };
+
+type Message = enum union {
+    void none;
+    virtio::desc_t desc; // a payload with the alignment 16
+    char small;
+};
+
+type Both = union { char tag; Desc desc; };
+
+module type Keyed { type Key; }
+
+module boxes(elem : Keyed) {
+    type Box = struct { char tag; elem::Key key; };
+
+    elem::Key* key_of(Box* box) { return &box.key; }
+
+    elem::Key* second_of(elem::Key[] keys) { return &keys[1]; }
+}
+
+module descs {
+    type Key = virtio::desc_t;
+}
+
+module desc_boxes = boxes(descs);
+
+char before = 1;
+Desc global = {};
+char between = 2;
+Desc[3] globals = {};
+Nested nested = {};
+
+int off(virtio::desc_t* at) { return virtio::off(at); }
+
+// a parameter by value: C gives it the alignment of `struct desc` only
+int by_value(char tag, Desc desc, char other, Desc second) {
+    return off(&desc) + off(&second) + (int)tag + (int)other;
+}
+
+Desc* pick(Desc[] all, size_t index) { return &all[index]; }
+
+int in_message(Message* message) {
+    switch (*message) {
+        case .desc(*desc): return off(desc); // a pointer to the payload
+        case .none: return 0;
+        case .small(c): return (int)c;
+    }
+}
+
+int main() {
+    char a = 1;
+    Desc local = {};
+    char b = 2;
+    virtio::desc_t[5] array = {};
+    char c = 3;
+    Device device = {};
+    Device[3] devices = {};
+    Message message = { .desc = {} };
+    Message[3] messages = {
+        { .small = (char)0 },
+        { .desc = {} },
+        { .desc = {} }
+    };
+    Both both = { .desc = {} };
+    desc_boxes::Box box = { (char)1, {} };
+    desc_boxes::Box[3] boxes = {};
+    int sum = off(&local)
+        + off(&global)
+        + off(&globals[1])
+        + off(&array[0])
+        + off(&array[3]);
+    sum += off(&device.desc)
+        + off(&devices[1].desc)
+        + off(&devices[2].desc)
+        + off(&nested.devices[1].desc);
+    sum += off(&both.desc)
+        + in_message(&message)
+        + in_message(&messages[1])
+        + in_message(&messages[2]);
+    sum += off(desc_boxes::key_of(&box))
+        + off(desc_boxes::key_of(&boxes[1]))
+        + off(desc_boxes::second_of(array[1..4]));
+    sum += by_value((char)0, local, (char)0, array[1]);
+    sum += off(pick(array[..], 2))
+        + off(pick(array[1..3], 1))
+        + off(pick(globals[2..], 0));
+    for (size_t i = 0; i < 5; i++) {
+        Desc* each = &array[i];
+        sum += off(each);
+    }
+    auto taken = &array[4];
+    Desc* same = taken;
+    struct virtio::desc* less = same; // fine: promises less
+    const struct virtio::desc* read_only = &global; // fine
+    struct virtio::ring ring = { 1, &devices[1].desc };
+    ring.first = same;
+    virtio::desc_pointer pointer = pick(array[..], 0);
+    Desc copy = *less; // a value has no alignment
+    struct virtio::desc plain = local;
+    local = plain;
+    Desc** behind = &same;
+    sum += off(*behind)
+        + off(&copy)
+        + virtio::off_plain(less)
+        + virtio::off_plain(&plain) * 0
+        + (int)read_only.len;
+    sum += pointer == nullptr ? 1 : off(pointer) + off(ring.first!);
+    stdio::printf(c"%d %d\n", sum, (int)(a + b + c + before + between));
+    return sum;
+}
