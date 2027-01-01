@@ -1,0 +1,22 @@
+// The type is a syntax error, so nobody can say that `auto` is beside one that is
+// written. There is no error about the specifiers.
+static auto* at = nullptr;
+constexpr auto = 1;
+constexpr auto* address(int* p) { return p; }
+
+// What follows the type `f()` is no name.
+static auto f() { return 1; }
+
+void g() {
+    constexpr auto* P = nullptr;
+    static auto* q = nullptr;
+    constexpr auto = 1;
+    constexpr auto* NO_VALUE;
+}
+
+// These cannot be together with any type.
+void h() {
+    static extern auto* r = nullptr;
+}
+
+int main() { return 0; }

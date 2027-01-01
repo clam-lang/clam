@@ -48,9 +48,19 @@ type declared =
       (** a constant that has no value, or something with no name. What is wrong
           was reported. *)
 
-(* One with no value that is a condition has been reported, as in `if (constexpr
-   int N)`. *)
-let constant st ~is_condition (type_ : Constant_expression.type_of_local) v =
+(* What to do about a constant that has no value. *)
+type missing_value =
+  | Report
+  | Already_reported
+      (** a condition, as in `if (constexpr int N)`, or a declaration that is
+          wrong already, as in `constexpr extern int N;` *)
+
+let missing_value ~is_condition decl =
+  match Modules.Storage_classes.of_variables decl with
+  | Fit_together when not is_condition -> Report
+  | Fit_together | Wrong _ | Syntax_error -> Already_reported
+
+let constant st ~missing_value (type_ : Constant_expression.type_of_local) v =
   match (Variable.name v, Variable.initializer_ v) with
   | None, _ -> Reported (node_span v)
   | Some name, initializer_ -> (
@@ -60,8 +70,9 @@ let constant st ~is_condition (type_ : Constant_expression.type_of_local) v =
             match initializer_ with
             | Some e -> Constant_expression.local st symbol ~name type_ e
             | None ->
-                if not is_condition then
-                  report_at st (span v) Modules.constant_without_value;
+                (match missing_value with
+                | Report -> report_at st (span v) Modules.constant_without_value
+                | Already_reported -> ());
                 set_constant st symbol (Evaluated None);
                 None)
       in
@@ -71,13 +82,15 @@ let constant st ~is_condition (type_ : Constant_expression.type_of_local) v =
 
 let constants st ~is_condition decl =
   let variables = Var_decl.variables decl in
+  let missing_value = missing_value ~is_condition decl in
   match Var_decl.ty decl with
   | Some written ->
       variable_types st written variables
-      |> List.map (fun (v, slot) -> constant st ~is_condition (Declared slot) v)
+      |> List.map (fun (v, slot) ->
+          constant st ~missing_value (Declared slot) v)
   | None ->
       report_inferred_several st variables;
-      List.map (constant st ~is_condition (Inferred_by decl)) variables
+      List.map (constant st ~missing_value (Inferred_by decl)) variables
 
 let variables st decl =
   let declared v = function

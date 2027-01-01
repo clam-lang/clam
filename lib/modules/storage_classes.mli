@@ -1,6 +1,7 @@
 (** Which storage class specifiers a declaration can have together. [Modules]
-    asks for what is declared outside of functions, and [Resolve] for the
-    variables of a function.
+    reports what is wrong outside of functions, and [Resolve] in them.
+    [Interface] and [Check] only ask, so as not to report more about such a
+    declaration.
 
     As in C23 (6.7.2), a declaration has one, and has none twice. These pairs
     are the exceptions, in either order:
@@ -25,26 +26,28 @@
     `inline` and `_Noreturn` are not storage classes, and C23 lets them repeat.
 *)
 
-(** What the declaration declares. `constexpr` is a storage class of a variable
-    only. On a function it is as in C++, where it goes with any of the others.
+(** What is said of the specifiers of a declaration. Only for [Fit_together]
+    does anyone look at what each of them asks of it, such as the value that a
+    `constexpr` needs. Otherwise that would be a second error for one mistake.
 *)
-type declares =
-  | Typed_variable  (** `constexpr int N = 2;` *)
-  | Inferred_variable  (** `constexpr auto N = 2;` *)
-  | Function
+type t =
+  | Fit_together  (** `static constexpr int M = 4;` *)
+  | Wrong of Source.Diagnostic.t
+      (** The error for the first that cannot be with one before it.:
 
-val variable : Ast.var_decl -> declares
-(** [variable decl] is what the variables of [decl] are: inferred if it has no
-    type. *)
+          {v
+          static static int a = 1;       duplicate `static` specifier
+          extern constexpr int N;        cannot combine `constexpr` with `extern`
+          v} *)
+  | Syntax_error
+      (** `constexpr auto* P = nullptr;` or `static auto = 1;`. The type cannot
+          be read or there is no name, which the parser reported. So it is not
+          known whether the `auto` stands for the type. *)
 
-val first_error :
-  Token.t list -> declares:declares -> Source.Diagnostic.t option
-(** [first_error specifiers ~declares] is the error for the first of
-    [specifiers] that cannot be with one before it, or [None] if they can all be
-    together. [specifiers] can also have others than storage classes.
+val of_variables : Ast.var_decl -> t
+(** [of_variables decl] is how the specifiers of [decl] go together. They can
+    also be others than storage classes. *)
 
-    {v
-    static static int a = 1;       error: duplicate `static` specifier
-    extern constexpr int N = 4;    error: cannot combine `constexpr` with `extern`
-    static constexpr int M = 4;    None
-    v} *)
+val of_function : Ast.fn_decl -> t
+(** [of_function decl] is how the specifiers of [decl] go together, where a
+    `constexpr` goes with any other. *)

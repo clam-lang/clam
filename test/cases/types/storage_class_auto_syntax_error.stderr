@@ -1,0 +1,53 @@
+error: expected a type, found `*`
+    ┌─ storage_class_auto_syntax_error.clm:3:12
+  3 │  static auto* at = nullptr;
+    │             ^ expected a type
+error: expected a type, found `=`
+    ┌─ storage_class_auto_syntax_error.clm:4:16
+  4 │  constexpr auto = 1;
+    │                 ^ expected a type
+error: expected a type, found `*`
+    ┌─ storage_class_auto_syntax_error.clm:5:15
+  5 │  constexpr auto* address(int* p) { return p; }
+    │                ^ expected a type
+error: cannot find `f` in this scope
+    ┌─ storage_class_auto_syntax_error.clm:8:13
+  8 │  static auto f() { return 1; }
+    │              ^ not found in this scope
+error: cannot use a function type by value
+    ┌─ storage_class_auto_syntax_error.clm:8:13
+  8 │  static auto f() { return 1; }
+    │              ^^^ not a pointer
+    = help: use a pointer to the function: `_()*`
+error: expected a variable name, found `{`
+    ┌─ storage_class_auto_syntax_error.clm:8:17
+  8 │  static auto f() { return 1; }
+    │                  ^ expected a variable name
+    = note: what comes before this is a function type
+    = help: if the parentheses hold the name, remove them
+error: expected a type, found `*`
+    ┌─ storage_class_auto_syntax_error.clm:11:19
+ 11 │      constexpr auto* P = nullptr;
+    │                    ^ expected a type
+error: expected a type, found `*`
+    ┌─ storage_class_auto_syntax_error.clm:12:16
+ 12 │      static auto* q = nullptr;
+    │                 ^ expected a type
+error: expected a type, found `=`
+    ┌─ storage_class_auto_syntax_error.clm:13:20
+ 13 │      constexpr auto = 1;
+    │                     ^ expected a type
+error: expected a type, found `*`
+    ┌─ storage_class_auto_syntax_error.clm:14:19
+ 14 │      constexpr auto* NO_VALUE;
+    │                    ^ expected a type
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_auto_syntax_error.clm:19:12
+ 19 │      static extern auto* r = nullptr;
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: expected a type, found `*`
+    ┌─ storage_class_auto_syntax_error.clm:19:23
+ 19 │      static extern auto* r = nullptr;
+    │                        ^ expected a type
