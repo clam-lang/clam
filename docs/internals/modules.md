@@ -1217,7 +1217,7 @@ An application in a module type or in a `.clmi` is an error. `Mono` makes the co
 2. `lib/modules/modules_intf.ml`: what the other phases use, and how a path is looked up. `modules.mli` only includes it.
 3. `module_contents.mli`: what a module has, with an example.
 4. `declarations` in `modules.ml`: the two passes.
-5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes. `note_declared_name` after it notes the name for an editor.
+5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes. `record` there also notes the name for an editor, with its symbol.
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
 8. `functor_` in `modules.ml`: the scopes of a functor, with `read_body` and `inherit_from` for one with a module type. `functor_without_body` and `functor_of_interface` are for one that a `.clmi` declares, and `define_by_another` is for one that another functor defines.
