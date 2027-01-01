@@ -1,6 +1,5 @@
 module Module_id = Symbol.Module_id
 module Ids = Map.Make (Module_id)
-module Id_set = Set.Make (Module_id)
 
 type source = Sources.source = {
   path : Path.t;
@@ -49,8 +48,10 @@ exception Failed of failure
 
 type interface = {
   file : file;  (** the one that they read *)
-  includes : Module_id.t list;  (** those that were found *)
-  types : Interface.t;
+  types : Interface.t;  (** its own *)
+  reached : Interface.t;
+      (** its own and those of every module that it reaches by its includes, but
+          for the C headers and the prelude *)
   externs : Externs.seen;
 }
 (** A module as those that include it see it. *)
@@ -68,6 +69,7 @@ type declared = {
   names : Modules.t;
   member_declarations : Named.name list;
       (** of the bodies that the file writes outside of functions *)
+  own : Interface.t;  (** the types of what the file declares *)
   types : Interface.t;  (** its own and those of the modules that it reaches *)
   applications : Interface.application list;  (** those in the file *)
   includes : Module_id.t list;
@@ -104,9 +106,22 @@ let with_headers st types =
 (* The types of all that was read so far. *)
 let types_read st = with_headers st st.module_types
 
-(* The types of [modules], of what they include, and so on. The `.clm` of a module
-   that has a `.clmi` can name no others. Its definitions are put in all of these,
-   so they are not those of every module that was read:
+(* [into] with what each of [modules] reaches. Each module keeps that, so this
+   joins only those of [modules]. Walking all that they reach for each file
+   would be quadratic in a chain of includes. *)
+let with_reached st ~into modules =
+  List.fold ~init:into
+    (fun types id -> Interface.union types (Ids.find id st.interfaces).reached)
+    modules
+
+(* The types of [modules], of what they include, and so on, with the C headers
+   and the prelude. A file can name nothing else. What it reads must not depend
+   on what else was read before it, such as a module that only its sibling
+   includes.
+
+   The `.clm` of a module that has a `.clmi` can name no others either. Its
+   definitions are put in all of these, so they are not those of every module
+   that was read:
 
      main.clm     includes m0, m1, m2 and so on, and has `m0::s::Key`
      m0.clmi      module s : Ord;
@@ -115,22 +130,17 @@ let types_read st = with_headers st st.module_types
    `main` is only checked against `m0.clmi`, and `Mono` then follows its
    `m0::s::Key` to `key::Key`. *)
 let types_reached_from st modules =
-  let rec add (seen, types) id =
-    match Ids.find_opt id st.interfaces with
-    | Some (interface : interface) when not (Id_set.mem id seen) ->
-        List.fold
-          ~init:(Id_set.add id seen, Interface.union interface.types types)
-          add interface.includes
-    | Some _ | None -> (seen, types)
-  in
-  let _, types = List.fold ~init:(Id_set.empty, Interface.empty) add modules in
-  with_headers st types
+  with_headers st (with_reached st ~into:Interface.empty modules)
 
-(* Each module adds its own types to those that are there. Joining the types of
-   all modules again for each file would be quadratic. *)
-let add_interface st id (interface : interface) =
+(* Each module also adds its own types to those of all modules, for
+   [types_read]. Joining the types of all modules again for each file would be
+   quadratic. *)
+let add_interface st id ~file ~includes ~types ~externs =
+  let reached = with_reached st ~into:types includes in
+  let interface = { file; types; reached; externs } in
   st.interfaces <- Ids.add id interface st.interfaces;
-  st.module_types <- Interface.union interface.types st.module_types
+  st.module_types <- Interface.union types st.module_types;
+  interface
 
 (* The text that the editor has for a file, if it is open there. *)
 let open_text st path =
@@ -396,7 +406,8 @@ and read_interface st ~including id path =
     | Implementation ->
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
-  let known_by_others = types_read st in
+  let includes = includes_of st parsed in
+  let known_by_others = types_reached_from st (module_ids includes) in
   let ( {
           Interface.own = types;
           included;
@@ -409,7 +420,6 @@ and read_interface st ~including id path =
       ~included:known_by_others ~constant:(Check.constant target)
       ~eval_const:(Check.eval_const target) parsed.file
   in
-  let includes = includes_of st parsed in
   let sources = extern_sources st ~interface:None ~own:externs includes in
   let extern_diagnostics =
     Externs.check
@@ -421,16 +431,8 @@ and read_interface st ~including id path =
   record_applications st path applications;
   let file = file_of parsed names (Lazy.from_val member_declarations) in
   st.trees <- file :: st.trees;
-  let interface : interface =
-    {
-      file;
-      includes = module_ids includes;
-      types;
-      externs = Externs.seen sources;
-    }
-  in
-  add_interface st id interface;
-  interface
+  add_interface st id ~file ~includes:(module_ids includes) ~types
+    ~externs:(Externs.seen sources)
 
 (* The interface of the module that is compiled, if it has a `.clmi`. *)
 let own_interface st id path =
@@ -445,7 +447,7 @@ type resolved = {
   member_declarations : Named.name list;
       (** of the bodies that the file writes outside of functions *)
   uses : Resolve.t;
-  types : Interface.t;  (** its own and those of the modules read so far *)
+  types : Interface.t;  (** its own and those of the modules that it reaches *)
   applications : Interface.application list;
   diagnostics : Source.Diagnostic.t list;
 }
@@ -470,7 +472,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
   let includes = includes_of st parsed in
   let own_interface, known_by_others =
     match interface with
-    | None -> (None, types_read st)
+    | None -> (None, types_reached_from st (module_ids includes))
     | Some ({ types; _ } : interface) ->
         (Some types, types_reached_from st (id :: module_ids includes))
   in
@@ -490,6 +492,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
     parsed;
     names;
     member_declarations;
+    own;
     types;
     applications;
     includes = module_ids includes;
@@ -507,6 +510,7 @@ let resolve_module st path =
     parsed;
     names;
     member_declarations;
+    own;
     types;
     applications;
     includes;
@@ -519,13 +523,11 @@ let resolve_module st path =
   (* Kept so that this file is not read again for a module that includes it, as
      what is found in its functions would be lost. *)
   if Option.is_none interface then
-    add_interface st id
-      {
-        file = file_of parsed names (Lazy.from_val member_declarations);
-        includes;
-        types;
-        externs;
-      };
+    ignore
+      (add_interface st id
+         ~file:(file_of parsed names (Lazy.from_val member_declarations))
+         ~includes ~types:own ~externs
+        : interface);
   {
     parsed;
     names;

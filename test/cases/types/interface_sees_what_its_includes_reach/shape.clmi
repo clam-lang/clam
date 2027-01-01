@@ -1,0 +1,3 @@
+module point = #include "point";
+
+type Corner = point::Point;

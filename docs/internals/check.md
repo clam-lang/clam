@@ -748,9 +748,46 @@ void print(stack::Stack* stack);
 
 So `substitute_all` does the same to everything that was included, and `Interface.read` returns it beside the file's own types. In `stack.clm`, `log::print` takes a pointer to the `Struct`.
 
-Only a module that has seen `stack.clmi` can have something of `stack`. So for a file whose module has no `.clmi`, and for a `.clmi` itself, this is skipped, and what was included stays as it is. It has the types of every module read so far. Going through all of them for each file made a program of 2000 modules take seconds. For the same reason a type of another module gets its place in `progress` only when something asks for it (`progress_of`).
+Only a module that has seen `stack.clmi` can have something of `stack`. So for a file whose module has no `.clmi`, and for a `.clmi` itself, this is skipped, and what was included stays as it is. Going through all of it for each file made a program of 2000 modules take seconds. For the same reason a type of another module gets its place in `progress` only when something asks for it (`progress_of`).
 
-The `.clm` of a module that has a `.clmi` does go through what it is given. So the driver gives it less: what it includes, what those include, and so on (`types_reached_from` in `driver.ml`). It can name nothing else. This matters when `Mono` asks for the `.clm` of many modules, each of which reaches only a few.
+### A file is given the types of what it reaches, and no others
+
+The driver gives `Interface.read` the types of what the file includes, what those include, and so on, with those of the C headers and the prelude (`types_reached_from` in `driver.ml`). The file can name nothing else. Here `box.clmi` needs the members of `point::Point`, and reaches `point` only through `shape`:
+
+```c
+// point.clmi
+type Point = struct { int x; int y; };
+```
+
+```c
+// shape.clmi
+module point = #include "point";
+
+type Corner = point::Point;
+```
+
+```c
+// box.clmi
+module shape = #include "shape";
+
+type Box = struct { shape::Corner low; shape::Corner high; }; // `point::Point` by value, reached through `shape`
+```
+
+```c
+// main.clm
+module box = #include "box";
+
+int main() {
+    box::Box b = { { 0, 0 }, { 2, 3 } };
+    return b.high.x * b.high.y - 6;
+}
+```
+
+It is not given the types of every module read so far. Those depend on the order in which the includes of the program led there, so what a file reads could depend on a module that only its sibling includes. With what it reaches, what a file reads of modules of Clam is the same wherever it is included from (test case `types/interface_sees_what_its_includes_reach`).
+
+Each module keeps what it reaches: its own types joined with what each module that it includes reaches. So a file joins only those of its own includes, and a long chain of includes is not walked again for each file. The `.clm` of a module that has a `.clmi` is given what its `.clmi` reaches too.
+
+The types of C headers are still those of every header read so far, as all imports share one set of names. A struct that one header only declares can then have a size in a file that includes only that header, if another module read before it includes a header that defines the struct.
 
 ### So is a module that the interface only declares
 
