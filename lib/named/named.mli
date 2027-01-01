@@ -101,9 +101,8 @@ val same : referent -> referent -> bool
     type or member. Two symbols are compared by their ids, two modules as
     {!Modules.same_module} does, and two members by their body and index.
 
-    It is no equality across checks: [a] and [b] must come from one check.
-    {!Modules.same_module} compares some modules by the value itself, and two
-    checks of one file make two such values, which are then not the same. *)
+    [a] and [b] can come from two checks, as these ids are the same in each
+    check of one text. *)
 
 (** A map by referent, in which two referents are one key where {!same} says
     they are one: a symbol by its id, a functor as

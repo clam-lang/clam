@@ -1,0 +1,12 @@
+error: module `x` is not the one in the module type
+    ┌─ main.clm:55:28
+ 55 │  module b : u::made::Same = of_v; // another application: its `calls` is another variable
+    │                             ^^^^ has another one
+error: module `x` is not the one in the module type
+    ┌─ main.clm:56:28
+ 56 │  module d : u::made::Same = of_direct; // and so is this one
+    │                             ^^^^^^^^^ has another one
+error: module `x` is not the one in the module type
+    ┌─ main.clm:57:27
+ 57 │  module e : direct::Same = of_u;
+    │                            ^^^^ has another one

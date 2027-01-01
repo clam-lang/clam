@@ -291,6 +291,69 @@ let known_module_types (m : t) =
     | name, Known module_type -> Some (name, module_type)
     | _, (Unknown | Unusable _) -> None)
 
+(* Which module or module type a [t] is, as a key that has an order. A module with
+   braces and an instance are known by their instance, which no other has. Every
+   list of headers is a module with the one id, so they go by their files. In each
+   file that includes them, the names are the same and remember that file
+   ([Symbol.include_by]). *)
+type module_key =
+  | File of Module_id.t
+  | Headers of Symbol.Header_id.t list
+  | Instance_of of Instance_id.t
+  | Written of braces
+
+let compare_origins (a : Symbol.Body_id.origin) (b : Symbol.Body_id.origin) =
+  match (a, b) with
+  | Interface, Interface | Implementation, Implementation -> 0
+  | Interface, Implementation -> -1
+  | Implementation, Interface -> 1
+
+let compare_braces a b =
+  match Module_id.compare a.module_id b.module_id with
+  | 0 -> (
+      match compare_origins a.origin b.origin with
+      | 0 -> (
+          match Source.Offset.compare a.span.start b.span.start with
+          | 0 -> (
+              match Source.Offset.compare a.span.stop b.span.stop with
+              | 0 -> Option.compare Instance_id.compare a.inherited b.inherited
+              | order -> order)
+          | order -> order)
+      | order -> order)
+  | order -> order
+
+module Module_key = struct
+  type t = module_key
+
+  let of_module m =
+    match m.bodies with
+    | Of_file when Module_id.equal m.id Module_id.c -> Headers m.header_files
+    | Of_file -> File m.id
+    | Module_body { instance; _ } | Instance { instance; _ } ->
+        Instance_of instance
+    | Written_in braces -> Written braces
+
+  let compare a b =
+    match (a, b) with
+    | File a, File b -> Module_id.compare a b
+    | Headers a, Headers b -> List.compare Symbol.Header_id.compare a b
+    | Instance_of a, Instance_of b -> Instance_id.compare a b
+    | Written a, Written b -> compare_braces a b
+    | File _, _ -> -1
+    | _, File _ -> 1
+    | Headers _, _ -> -1
+    | _, Headers _ -> 1
+    | Instance_of _, _ -> -1
+    | _, Instance_of _ -> 1
+
+  let equal a b = compare a b = 0
+end
+
+module Module_keys = Map.Make (Module_key)
+
+let same_declaration a b =
+  Module_key.equal (Module_key.of_module a) (Module_key.of_module b)
+
 (* The modules inside come in the order in which they are written. *)
 let rec nested_pairs path declared other =
   let nested name =
@@ -319,7 +382,8 @@ let pair_instance base result =
 let pair_module_types pairs =
   let module_type_of { path; other; _ } name wanted =
     match (wanted, find_module_type name other) with
-    | Known wanted, Some (Known found) when wanted != found ->
+    | Known wanted, Some (Known found) when not (same_declaration wanted found)
+      ->
         Some (nested_pairs (path @ [ name ]) wanted found)
     | _ -> None
   in
@@ -615,31 +679,17 @@ let same_functor a b =
   Symbol.Application.equal_functors a.functor_ b.functor_
   && Option.equal Instance_id.equal (made a) (made b)
 
-(* Every list of headers is a module with the one id, so they go by their files. In
-   each file that includes them, the names are the same and remember that file
-   ([Symbol.include_by]). A module that is given a module type has the id of its
+(* A module that is given a module type is an instance, and so another one than its
    file. *)
 let same_module a b =
   match (a, b) with
-  | Known (Plain a), Known (Plain b) -> (
-      let a = aliased a and b = aliased b in
-      a == b
-      ||
-      match (a.bodies, b.bodies) with
-      | Of_file, Of_file ->
-          Module_id.equal a.id b.id
-          && List.compare Symbol.Header_id.compare a.header_files b.header_files
-             = 0
-      | Module_body { instance = a; _ }, Module_body { instance = b; _ } ->
-          Instance_id.equal a b
-      | (Of_file | Instance _ | Written_in _ | Module_body _), _ -> false)
+  | Known (Plain a), Known (Plain b) -> same_declaration (aliased a) (aliased b)
   | Known (Functor a), Known (Functor b) -> same_functor a b
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
       false
   | (Known _ | Unknown | Unusable _), _ -> true
 
-(* Each is made where it is declared, and shared by all who name it. *)
-let equal_module_types a b = aliased a == aliased b
+let equal_module_types a b = same_declaration (aliased a) (aliased b)
 
 (* By where the module type is written, or which instance it is, as [made] keeps
    them in [Instance]. *)
@@ -652,66 +702,16 @@ module Module_type_map = struct
   let find_opt m map = Module_types.find_opt (aliased m).bodies map
 end
 
-(* What [same_module] compares, as a key that has an order. A module with braces
-   and an instance are known by their instance, which no other module has. *)
-type module_key =
-  | File of Module_id.t
-  | Headers of Symbol.Header_id.t list
-  | Instance_of of Instance_id.t
-  | Written of braces
-
-let module_key m =
-  let m = aliased m in
-  match m.bodies with
-  | Of_file when Module_id.equal m.id Module_id.c -> Headers m.header_files
-  | Of_file -> File m.id
-  | Module_body { instance; _ } | Instance { instance; _ } ->
-      Instance_of instance
-  | Written_in braces -> Written braces
-
-let compare_origins (a : Symbol.Body_id.origin) (b : Symbol.Body_id.origin) =
-  match (a, b) with
-  | Interface, Interface | Implementation, Implementation -> 0
-  | Interface, Implementation -> -1
-  | Implementation, Interface -> 1
-
-let compare_braces a b =
-  match Module_id.compare a.module_id b.module_id with
-  | 0 -> (
-      match compare_origins a.origin b.origin with
-      | 0 -> (
-          match Source.Offset.compare a.span.start b.span.start with
-          | 0 -> (
-              match Source.Offset.compare a.span.stop b.span.stop with
-              | 0 -> Option.compare Instance_id.compare a.inherited b.inherited
-              | order -> order)
-          | order -> order)
-      | order -> order)
-  | order -> order
-
-module Module_keys = Map.Make (struct
-  type t = module_key
-
-  let compare a b =
-    match (a, b) with
-    | File a, File b -> Module_id.compare a b
-    | Headers a, Headers b -> List.compare Symbol.Header_id.compare a b
-    | Instance_of a, Instance_of b -> Instance_id.compare a b
-    | Written a, Written b -> compare_braces a b
-    | File _, _ -> -1
-    | _, File _ -> 1
-    | Headers _, _ -> -1
-    | _, Headers _ -> 1
-    | Instance_of _, _ -> -1
-    | _, Instance_of _ -> 1
-end)
-
 module Module_map = struct
   type 'a t = 'a Module_keys.t
 
   let empty = Module_keys.empty
-  let add m value map = Module_keys.add (module_key m) value map
-  let find_opt m map = Module_keys.find_opt (module_key m) map
+
+  let add m value map =
+    Module_keys.add (Module_key.of_module (aliased m)) value map
+
+  let find_opt m map =
+    Module_keys.find_opt (Module_key.of_module (aliased m)) map
 end
 
 let same_module_type a b =

@@ -1,0 +1,67 @@
+module c = #include "<stdio.h>";
+
+module type Ord { type Key; }
+
+module type Inner { int next(); }
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module inner : Inner;
+
+        module type Same { module x = inner; }
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module inner {
+            int calls = 0;
+
+            int next() {
+                calls++;
+                return calls;
+            }
+        }
+
+        module type Same { module x = inner; }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+module v = use(coll);
+module direct = coll::sorted(ints);
+
+module of_u {
+    module x = u::made::inner;
+}
+
+module of_v {
+    module x = v::made::inner;
+}
+
+module of_direct {
+    module x = direct::inner;
+}
+
+module a : u::made::Same = of_u;
+module b : u::made::Same = of_v; // another application: its `calls` is another variable
+module d : u::made::Same = of_direct; // and so is this one
+module e : direct::Same = of_u;
+
+int main() {
+    c::printf(
+        c"%d %d %d\n",
+        u::made::inner::next(),
+        v::made::inner::next(),
+        direct::inner::next()
+    );
+    return 0;
+}

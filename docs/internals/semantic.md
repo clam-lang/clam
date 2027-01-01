@@ -420,9 +420,9 @@ So the table keeps a name once for each thing that it stands for, and `Named.at`
 
 Each name of a module, a functor or a module type also says where it is bound: the module that has it among its names (`Named.name.bound_in`, and [modules.md](modules.md), "A name of a module is known by the module that binds it"). Only a rename asks this (see "A rename follows what is matched by name").
 
-## Two referents are compared only within one check
+## Two referents are compared by their ids
 
-`Named.same` says whether two referents are one symbol, module, functor, module type or member. Two symbols are compared by their ids, and two members by their body and index. Two modules are compared as `Modules.same_module` does, which compares some of them by the value itself. Two checks of one file make two such values, so `Named.same` is no equality across checks.
+`Named.same` says whether two referents are one symbol, module, functor, module type or member. Symbols, modules, functors and module types are compared by their ids, and two members by their body and index. An id is a file and a number or an offset there, so two checks of one text give the same ids, and `Named.same` can compare referents of two checks.
 
 ## The place of a module is where `Modules` declared it
 
@@ -1166,7 +1166,6 @@ int positive(int n) {
 - A summary of a type that is declared in a function.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
-- References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
 - A rename of a member of a struct that a module type declares.
 - A rename does not check capture: that the new name clashes with another in one scope, or hides one. A later change adds this.

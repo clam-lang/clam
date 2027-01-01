@@ -1,0 +1,9 @@
+module left = #include "left";
+module right = #include "right";
+
+using module left;
+using module right;
+
+module type Mine = Ord<Key = int>;
+
+int main() { return 0; }

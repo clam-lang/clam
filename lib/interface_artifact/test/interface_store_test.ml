@@ -39,15 +39,9 @@ let analyse ~options ~root ~header_cache ~interface_store files =
   Driver.analyse ~header_cache ~interface_store options ~open_files
     (Path.of_string root)
 
-(* OCaml's own comparison refuses the application of a functor, which a type can
-   have in it. What is written without sharing is the same for equal values. *)
-let same_contents a b =
-  let written value = Marshal.to_string value [ Marshal.No_sharing ] in
-  String.equal (written a) (written b)
-
 let same_file (a : Driver.file) (b : Driver.file) =
   Path.equal a.path b.path
-  && same_contents
+  && Written_value.equal
        (a.text, a.names, Lazy.force a.named)
        (b.text, b.names, Lazy.force b.named)
 
@@ -62,7 +56,7 @@ let same_artifact ~store ~new_store (file : Driver.file) =
   match (artifact_in new_store, artifact_in store) with
   | None, _ -> true
   | Some _, None -> false
-  | Some made, Some kept -> same_contents made kept
+  | Some made, Some kept -> Written_value.equal made kept
 
 (* Checks [root], prints what was found and which files were parsed, and then
    checks it from nothing, which must find the same. *)
@@ -94,7 +88,7 @@ let check ?(options = options) ?(root = "main.clm") checks files =
           found.files;
       if
         not
-          (same_contents
+          (Written_value.equal
              (found.diagnostics, found.types, found.structs)
              (anew.diagnostics, anew.types, anew.structs)
           && List.equal same_file found.files anew.files
