@@ -50,7 +50,7 @@ int area(shape::Point* p) {
 
 (* The bytes from [start] to [stop] of the line [line] of [text], all from 0. *)
 let text_at text ~line ~start ~stop =
-  let line_text = List.nth (String.split_on_char '\n' text) line in
+  let line_text = (Array.of_list (String.split_on_char '\n' text)).(line) in
   String.sub line_text start (stop - start)
 
 let print_occurrence ~text (occurrence : Scip_proto.occurrence) =

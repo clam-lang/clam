@@ -78,7 +78,10 @@ type module_ = { instance : instance option; members : module_ Names.t }
 let rec made bodies ~file ~real ~inside items =
   let of_body index ~argument ~file bodies_of =
     let real written = if String.equal written "p" then argument else written in
-    let { inside; items } = List.nth bodies_of index in
+    (* A random program has a few bodies. *)
+    let { inside; items } =
+      (List.nth [@alert "-slow_search"]) bodies_of index
+    in
     made bodies ~file ~real ~inside items
   in
   let applied functor_ ~argument =
@@ -378,7 +381,10 @@ int use() {
         (List.init count (Format.asprintf "module f%d(elem : Any) : SetOf;\n"))
     ^ "int use();\n"
   in
-  let wrong uses = List.length (List.filter is_wrong uses) in
+  (* Counted once, to compare with what is reported. *)
+  let wrong uses =
+    (List.length [@alert "-slow_search"]) (List.filter is_wrong uses)
+  in
   {
     sources =
       [
@@ -414,7 +420,7 @@ let mistake_in file ~wrong =
   | Error (Rejected { messages; _ })
     when wrong > 0
          && List.for_all (String.equal "mismatched types") messages
-         && List.length messages = wrong ->
+         && List.compare_length_with messages wrong = 0 ->
       None
   | Error (Rejected { report; _ }) -> Some report
   | Error (Raised exception_) -> Some exception_

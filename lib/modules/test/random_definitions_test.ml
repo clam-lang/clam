@@ -82,8 +82,10 @@ let print_program { clmi; clm } what =
 %s
 |} what clmi clm
 
+(* A random program has a few choices at each step. *)
 let one_of random choices =
-  List.nth choices (Random.State.int random (List.length choices))
+  (List.nth [@alert "-slow_search"]) choices
+    (Random.State.int random ((List.length [@alert "-slow_search"]) choices))
 
 let happens random ~percent = Random.State.int random 100 < percent
 
@@ -308,13 +310,13 @@ module wrap(elem : Shape) { module inner = elem; }
   (* The names whose definitions are reported, or [None] if something else is. *)
   let reported definitions =
     let ({ clm; _ } as program) = text definitions in
+    let lines = Source.Lines.of_text clm in
+    let line_of offset = (Source.Lines.position lines offset).line in
+    let first_line = line_of (Source.Offset.of_int (String.length head)) in
+    let names = Array.of_list (List.map (fun (name, _) -> name) definitions) in
     let name_at offset =
-      let before = String.sub clm 0 (Source.Offset.to_int offset) in
-      let index =
-        List.length (String.split_on_char '\n' before)
-        - List.length (String.split_on_char '\n' head)
-      in
-      List.nth_opt definitions index |> Option.map (fun (name, _) -> name)
+      let index = line_of offset - first_line in
+      if index < Array.length names then Some names.(index) else None
     in
     errors program
     |> List.map (fun ({ location; _ } : Source.Diagnostic.t) ->

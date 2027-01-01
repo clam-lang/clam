@@ -115,7 +115,7 @@ let an_extern random ~count =
 (* The structs that are new to [seen] and that C can get to from [id], and whether
    one of them has a member that C cannot call. *)
 let rec reached structs (seen, is_wrong) id =
-  let { is_hidden; members } = List.nth structs id in
+  let { is_hidden; members } = structs.(id) in
   if is_hidden || Ids.mem id seen then (seen, is_wrong)
   else
     List.fold
@@ -128,7 +128,7 @@ let rec reached structs (seen, is_wrong) id =
         | Returns_pointer id ->
             reached structs (seen, is_wrong) id
         | Takes id ->
-            let { is_hidden; _ } = List.nth structs id in
+            let { is_hidden; _ } = structs.(id) in
             reached structs (seen, is_wrong || is_hidden) id
         | Cannot_be_called _ -> (seen, true))
       members
@@ -139,7 +139,7 @@ let wrong_lines structs lines =
   let add (seen, wrong) = function
     | _, Text _ -> (seen, wrong)
     | number, Extern (id, use, _) ->
-        let { is_hidden; _ } = List.nth structs id in
+        let { is_hidden; _ } = structs.(id) in
         let seen, leads_to_wrong = reached structs (seen, false) id in
         let is_wrong =
           match use with
@@ -200,7 +200,7 @@ let check_program main files seed =
   in
   Checked.write "main.clm"
     ((numbered lines |> List.map line_text |> String.concat "\n") ^ "\n");
-  let expected = wrong_lines structs lines in
+  let expected = wrong_lines (Array.of_list structs) lines in
   let found =
     match Checked.check files with
     | Accepted -> Ids.empty
@@ -216,7 +216,11 @@ let check_programs main files =
     Checked.in_new_directory (fun () ->
         List.init 200 (check_program main files))
   in
-  let programs = List.length (List.filter (fun count -> count > 0) wrong) in
+  (* Counted once, to be printed. *)
+  let programs =
+    (List.length [@alert "-slow_search"])
+      (List.filter (fun count -> count > 0) wrong)
+  in
   Format.printf "%d programs with an error, %d errors" programs
     (List.fold ~init:0 ( + ) wrong)
 
