@@ -1,6 +1,5 @@
 type t = {
   instances : Instances.index Lazy.t;
-  module_types : Module_types.index Lazy.t;
   files : Driver.file list;
   modules : Driver.file list Symbol.Module_id.Map.t Lazy.t;
   functors : Functors.t list Symbol.Application.Functor_map.t Lazy.t;
@@ -22,8 +21,6 @@ let make (analysis : Driver.analysis) =
   let instances = lazy (Instances.in_files analysis.files) in
   {
     instances;
-    module_types =
-      lazy (Module_types.index analysis.files (Lazy.force instances));
     files = analysis.files;
     modules = lazy (files_of_modules analysis.files);
     functors = lazy (Functors.in_files analysis.files);
@@ -32,12 +29,11 @@ let make (analysis : Driver.analysis) =
   }
 
 let instances t = Lazy.force t.instances
-let module_types t = Lazy.force t.module_types
 
-let declared t symbol =
+let declared t referent =
   t.files
   |> List.concat_map (fun (file : Driver.file) ->
-      Named.places (Lazy.force file.named) (Symbol symbol)
+      Named.places (Lazy.force file.named) referent
       |> List.filter_map (fun ({ span; written_in } : Named.place) ->
           match written_in with
           | In_function -> None

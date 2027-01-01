@@ -25,9 +25,25 @@ let arguments_of_parameters = Argument.of_parameters
 
 type noted_name =
   | Declares of { span : Source.Span.t; symbol : Symbol.t }
+  | Declares_module of {
+      span : Source.Span.t;
+      name : string;
+      module_ : t;
+      owner : Symbol.Owner.t;
+      naming : naming;
+    }
+  | Declares_module_type of {
+      span : Source.Span.t;
+      name : string;
+      declares : t;
+      owner : Symbol.Owner.t;
+      naming : naming;
+    }
   | Refines of { span : Source.Span.t; symbol : Symbol.t }
   | Module_path of module_ looked_up
   | Module_type_path of t looked_up
+
+and naming = Made_here | Alias
 
 type read = {
   module_ : t;
@@ -486,7 +502,27 @@ let declaring token st ~can_declare ~add =
       | Ok () -> add name span
       | Error diagnostic -> report diagnostic st)
 
-let add_module token entry ~completeness st =
+(* Notes that the name [name] at [span] declares the module that it stands for
+   in [st] from here on, if that is known and is no functor. *)
+let note_module_name ~naming name span st =
+  match Names.find_opt name st.module_.modules with
+  | Some (Known (Plain module_)) ->
+      note
+        (Declares_module { span; name; module_; owner = st.owner; naming })
+        st
+  | Some (Known (Functor _) | Unknown | Not_implemented _) | None -> st
+
+(* Notes that the name [name] at [span] declares the module type [entry], if
+   that is known. *)
+let note_module_type_name ~naming name span (entry : t entry) st =
+  match entry with
+  | Known declares ->
+      note
+        (Declares_module_type { span; name; declares; owner = st.owner; naming })
+        st
+  | Unknown | Not_implemented _ -> st
+
+let add_module token entry ~completeness ~naming st =
   let ({ modules; undefined_modules; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
@@ -504,9 +540,10 @@ let add_module token entry ~completeness st =
         st with
         module_ = { module_ with modules; undefined_modules };
         declared_modules = Names.add name span st.declared_modules;
-      })
+      }
+      |> note_module_name ~naming name span)
 
-let add_module_type token entry st =
+let add_module_type token entry ~naming st =
   let ({ module_types; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
@@ -519,7 +556,8 @@ let add_module_type token entry st =
         st with
         module_ = { module_ with module_types };
         declared_module_types = Names.add name span st.declared_module_types;
-      })
+      }
+      |> note_module_type_name ~naming name span entry)
 
 let not_found file span =
   match file with
@@ -2090,7 +2128,7 @@ let define_awaited_module ({ name; span; _ } as definition) decl entry st =
   | Known (Plain _), _ -> failwith "a module that is bound to nothing"
   | (Unknown | Not_implemented _), _ -> define ~at:None Unknown st
 
-let add_or_define_module decl entry st =
+let add_or_define_module decl entry ~naming st =
   match awaited_definition decl st with
   | Some ({ name; span; awaited } as definition) -> (
       let st =
@@ -2104,10 +2142,38 @@ let add_or_define_module decl entry st =
       | Known (Functor declared) ->
           define_functor definition ~declared decl entry st
       | Known (Plain _) | Unknown | Not_implemented _ ->
-          define_awaited_module definition decl entry st)
+          define_awaited_module definition decl entry st
+          |> note_module_name ~naming name span)
   | None ->
       let completeness = completeness_of_module entry decl in
-      add_module (Module_decl.name decl) entry ~completeness st
+      add_module (Module_decl.name decl) entry ~completeness ~naming st
+
+(* Whether [decl], with its [ascription] and [form], read into [st], makes the
+   module that its name stands for, or gives another name to one:
+   `module c = b;` and [module shape = #include "shape";] do, but not
+   [module own = elem;] for a parameter `elem`, which is a module of its own
+   ([Named_parameter]). *)
+let module_naming decl ~ascription ~form st =
+  match (ascription, form) with
+  | None, Some (Module_bound (Me_macro _)) -> Alias
+  | None, Some (Module_bound (Me_path _)) -> (
+      match written_module_with_type decl st.module_ with
+      | Some (Named_parameter _) -> Made_here
+      | Some (Ascribed _ | Declared _) | None -> Alias)
+  | ( _,
+      Some
+        ( Module_bound (Me_apply _ | Me_switch _ | Me_error _)
+        | Module_with_body _ | Functor_with_body _ | Functor_declared _
+        | Module_declared ) )
+  | Some _, Some (Module_bound (Me_path _ | Me_macro _))
+  | _, None ->
+      Made_here
+
+(* Whether a module type [node] is another name for one, as `Ord` in
+   `module type Again = Ord;` is. *)
+let module_type_naming : module_type option -> naming = function
+  | Some (Mt_path _) -> Alias
+  | Some (Mt_body _ | Mt_with _ | Mt_error _) | None -> Made_here
 
 let start ?outer ~place ~owner ~origin ~first_named ~definitions module_ =
   {
@@ -2450,20 +2516,25 @@ and read include_ decls st =
 
 and in_order include_ st = function
   | Decl_module decl ->
-      let entry, st = module_ include_ decl st in
-      add_or_define_module decl entry st
+      let ascription = Module_decl.ascription decl in
+      let form = Module_decl.form decl in
+      let entry, st = module_ include_ decl ~ascription ~form st in
+      add_or_define_module decl entry
+        ~naming:(module_naming decl ~ascription ~form st)
+        st
   | Decl_module_type decl ->
-      let entry, st =
-        module_type include_ (Module_type_decl.module_type decl) st
-      in
-      add_module_type (Module_type_decl.name decl) entry st
+      let node = Module_type_decl.module_type decl in
+      let entry, st = module_type include_ node st in
+      add_module_type
+        (Module_type_decl.name decl)
+        entry ~naming:(module_type_naming node) st
   | Decl_using decl -> use decl st
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_attr _ | Decl_error _ ->
       st
 
-and module_ include_ decl st =
-  match (Module_decl.ascription decl, Module_decl.form decl) with
+and module_ include_ decl ~ascription ~form st =
+  match (ascription, form) with
   | ascription, Some (Module_with_body body) ->
       module_with_body include_ decl ~ascription body st
   | ascription, Some (Functor_declared params) -> (
@@ -2870,9 +2941,12 @@ and parameter include_ (st, takes) param =
       let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
       ( write_down param (Parameter { before; base; result }) st
-        |> add_module token (Known (Plain result)) ~completeness:Complete,
+        |> add_module token (Known (Plain result)) ~completeness:Complete
+             ~naming:Made_here,
         Module_of { base; result } :: takes )
-  | _ -> (add_module token Unknown ~completeness:Complete st, Reported :: takes)
+  | _ ->
+      ( add_module token Unknown ~completeness:Complete ~naming:Made_here st,
+        Reported :: takes )
 
 (* C headers *)
 

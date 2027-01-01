@@ -49,10 +49,14 @@ let in_function (analysis : Driver.analysis) symbol =
 
 let first = function [] -> None | found :: _ -> Some found
 let last found = first (List.rev found)
-let symbol_in symbol checked = in_sources (Check_index.declared checked symbol)
 
+let declared_in referent checked =
+  in_sources (Check_index.declared checked referent)
+
+(* The start of each file of [module_], or of the module that it is another
+   name for, as `again` is for `order` in [module type S { module again = order; }]. *)
 let module_in module_ checked =
-  Check_index.files_of_module checked (Modules.id module_)
+  Check_index.files_of_module checked (Modules.id (Modules.aliased module_))
   |> List.map (fun file ->
       ( file,
         in_source file
@@ -194,8 +198,9 @@ let rec of_symbol goal workspace ({ analysis; _ } as search) symbol =
           match defined with
           | Some target -> Some target
           | None ->
-              Instances.declared_as (instances workspace analysis) symbol
-              |> symbol_in
+              Symbol
+                (Instances.declared_as (instances workspace analysis) symbol)
+              |> declared_in
               |> in_files goal workspace analysis))
 
 and further_defined workspace search symbol =
@@ -207,11 +212,20 @@ and further_defined workspace search symbol =
       of_symbol Definition workspace search found
   | Some _ | None -> None
 
-(* A module that is given a module type, or that a functor makes, is declared
-   where its name is, and so is the parameter of a functor. *)
-let of_instance workspace analysis module_ =
-  Instances.place_of (instances workspace analysis) module_
-  |> Option.map (fun (file, (name : Token.t)) -> in_source file name.span)
+(* The first name that declares [module_], as the table of each file notes
+   it, after what it is made from if it has no name of its own. A module that
+   is written in braces, that is given a module type, or that a functor makes
+   is declared where its name is, and so is the parameter of a functor. An
+   alias declares nothing. [name] is what the module is called where the
+   search started. *)
+let rec of_instance workspace (analysis : Driver.analysis) ~name module_ =
+  match Instances.base_of_nameless (instances workspace analysis) module_ with
+  | Some base -> of_instance workspace analysis ~name base
+  | None ->
+      declared_in
+        (Module { name; module_ })
+        (Workspace.index workspace analysis)
+      |> first |> Option.map snd
 
 let written_functor goal workspace analysis functor_ =
   in_files goal workspace analysis (fun checked ->
@@ -270,29 +284,48 @@ let of_functor goal workspace (analysis : Driver.analysis) functor_ =
         (search_from analysis ~followed:Symbol.Application.Functor_set.empty)
         functor_
 
-let of_module_type workspace analysis ~name declares =
-  Module_types.written_as
-    (Check_index.module_types (Workspace.index workspace analysis))
-    ~name declares
-  |> Option.map (fun ({ file; name; _ } : Module_types.t) ->
-      in_source file name.span)
-
-let of_module_here goal workspace analysis module_ =
+(* The first name that declares the module type [declares], as the table of
+   each file notes it. A module type of an instance, as the `Step` of `one`
+   after [module one : Counter { ... }], has none, and is found as the one in
+   what the instance is made from. Another name for a module type, as `Again`
+   in `module type Again = Counter;`, declares nothing. *)
+let rec of_module_type workspace analysis ~name declares =
   match
-    (Modules.header_files module_, of_instance workspace analysis module_)
+    Instances.module_type_in_base (instances workspace analysis) ~name declares
   with
-  | [], Some target -> [ target ]
-  | [], None ->
-      in_files goal workspace analysis (module_in module_) |> Option.to_list
+  | Some base -> of_module_type workspace analysis ~name base
+  | None ->
+      declared_in
+        (Module_type { name; declares })
+        (Workspace.index workspace analysis)
+      |> first |> Option.map snd
+
+let of_file goal workspace analysis module_ =
+  in_files goal workspace analysis (module_in module_) |> Option.to_list
+
+(* Where [module_] is declared: at the start of its file, and not where it is
+   included, at that of its C headers, or at the first name that declares it.
+   It is [None] for a module of an instance that no name declares, as the body
+   in braces of `module one : Counter { ... }`, or the `cell(ints)` of
+   `module b : Counter = cell(ints);`: users see `one` and `b` as the instance
+   of `Counter`, which the name declares. *)
+let of_module_here goal workspace analysis ~name module_ =
+  let module_ = Modules.aliased module_ in
+  match (Modules.header_files module_, Modules.instance_id module_) with
+  | [], Some _ ->
+      of_instance workspace analysis ~name module_
+      |> Option.map (fun target -> [ target ])
+  | [], None -> Some (of_file goal workspace analysis module_)
   | files, _ ->
-      List.filter_map
-        (fun header ->
-          in_header workspace
-            {
-              file = Symbol.Header_id.file header;
-              offset = Source.Offset.start_of_file;
-            })
-        files
+      Some
+        (List.filter_map
+           (fun header ->
+             in_header workspace
+               {
+                 file = Symbol.Header_id.file header;
+                 offset = Source.Offset.start_of_file;
+               })
+           files)
 
 let module_step workspace search module_ =
   step workspace search (Modules.id module_)
@@ -300,19 +333,25 @@ let module_step workspace search module_ =
     ~beside:(fun beside -> Instances.module_definition_of beside module_)
     ~made_from:(fun instances -> Instances.module_made_from instances module_)
 
-let rec of_module goal workspace ({ analysis; followed; _ } as search) module_ =
+(* The last step towards the code of [module_] that has a place. The code of
+   `one` above, its body, has none, so the definition of `one` is its name. *)
+let rec of_module goal workspace ({ analysis; followed; _ } as search) ~name
+    module_ =
+  let here () = of_module_here goal workspace analysis ~name module_ in
   match (goal, Modules.instance_id module_) with
-  | Declaration, _ | Definition, None ->
-      of_module_here goal workspace analysis module_
-  | Definition, Some id when Symbol.Instance_id.Set.mem id followed ->
-      of_module_here goal workspace analysis module_
+  | Declaration, _ | Definition, None -> here ()
+  | Definition, Some id when Symbol.Instance_id.Set.mem id followed -> here ()
   | Definition, Some id -> (
       let search =
         { search with followed = Symbol.Instance_id.Set.add id followed }
       in
-      match module_step workspace search module_ with
-      | Some (search, found) -> of_module goal workspace search found
-      | None -> of_module_here goal workspace analysis module_)
+      match
+        module_step workspace search module_
+        |> Option.and_then (fun (search, found) ->
+            of_module goal workspace search ~name found)
+      with
+      | Some targets -> Some targets
+      | None -> here ())
 
 (* The name of a member in the body that has it. A body of an application is
    the one written in the functor. One of an instance is written in a module
@@ -349,10 +388,13 @@ let of_referent goal workspace analysis : Named.referent -> target list =
         (search_from analysis ~followed:Symbol.Set.empty)
         symbol
       |> Option.to_list
-  | Module { module_; name = _ } ->
+  | Module { module_; name } ->
       of_module goal workspace
         (search_from analysis ~followed:Symbol.Instance_id.Set.empty)
-        module_
+        ~name module_
+      |> Option.fold
+           ~none:(of_file goal workspace analysis module_)
+           ~some:Fun.id
   | Module_type { name; declares } ->
       of_module_type workspace analysis ~name declares |> Option.to_list
   | Functor functor_ ->

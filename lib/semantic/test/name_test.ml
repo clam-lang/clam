@@ -148,6 +148,7 @@ module elem {
 }
 
 module cell(elem : Ord) {
+//          ^^^^ param
 //                 ^^^ Ord
     type Cell = struct { elem::Key* key; };
 //                       ^^^^ param

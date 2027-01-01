@@ -105,10 +105,15 @@ let of_referent workspace analysis : Named.referent -> string option = function
   | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
   | Module_type { name; declares } ->
-      Module_types.written_as
-        (Check_index.module_types (Workspace.index workspace analysis))
-        ~name declares
-      |> Option.and_then (fun ({ name; _ } : Module_types.t) -> Token.name name)
+      Definition.of_referent Declaration workspace analysis
+        (Module_type { name; declares })
+      |> List.find_map (fun ({ written_in; span; _ } : Definition.target) ->
+          match written_in with
+          | Clam file ->
+              Cst.Node.token_at_offset span.start (Ast.syntax file.tree)
+              |> Option.and_then (fun (at : Cst.Node.token) ->
+                  Token.name at.token)
+          | C_header -> None)
       |> Option.map (Format.asprintf "module type %s")
   | Functor functor_ -> (
       let index = Workspace.index workspace analysis in

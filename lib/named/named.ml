@@ -88,6 +88,14 @@ let add_looked_up referent_of_last
 let add_path =
   add_looked_up (fun _ ({ symbol; _ } : Modules.entity) -> Symbol symbol)
 
+(* What the name of a module or a module type does where [Modules] noted it
+   with [naming] and [owner]. An alias declares nothing new: it names again what
+   is declared above it. *)
+let site (naming : Modules.naming) owner =
+  match naming with
+  | Made_here -> Declares_here (written_in_by_owner owner)
+  | Alias -> Uses_here
+
 let add_noted_by_modules (noted : Modules.noted_name) names =
   match noted with
   | Declares { span; symbol } ->
@@ -95,6 +103,16 @@ let add_noted_by_modules (noted : Modules.noted_name) names =
         span;
         referent = Symbol symbol;
         site = Declares_here (written_in_by_owner (Symbol.owner symbol));
+      }
+      :: names
+  | Declares_module { span; name; module_; owner; naming } ->
+      { span; referent = Module { name; module_ }; site = site naming owner }
+      :: names
+  | Declares_module_type { span; name; declares; owner; naming } ->
+      {
+        span;
+        referent = Module_type { name; declares };
+        site = site naming owner;
       }
       :: names
   | Refines { span; symbol } ->
@@ -108,6 +126,8 @@ let add_noted_by_modules (noted : Modules.noted_name) names =
 type declarations = {
   symbols : place list Symbol.Map.t;
   members : place list Member_map.t;
+  modules : place list Modules.Module_map.t;
+  module_types : place list Modules.Module_type_map.t;
 }
 
 type t = { by_start : name array; declarations : declarations }
@@ -132,9 +152,7 @@ let sort_without_repeats names =
         incr kept));
   !kept
 
-let add_place place = function
-  | None -> Some [ place ]
-  | Some later -> Some (place :: later)
+let add_place place later = place :: Option.value later ~default:[]
 
 (* Goes from the last name to the first, so that the places of each are in the
    order of the text. *)
@@ -146,7 +164,7 @@ let add_declaration { span; referent; site } declarations =
         declarations with
         symbols =
           Symbol.Map.update symbol
-            (add_place { span; written_in })
+            (fun later -> Some (add_place { span; written_in } later))
             declarations.symbols;
       }
   | Declares_here written_in, Member member ->
@@ -154,12 +172,31 @@ let add_declaration { span; referent; site } declarations =
         declarations with
         members =
           Member_map.update member
-            (add_place { span; written_in })
+            (fun later -> Some (add_place { span; written_in } later))
             declarations.members;
       }
-  | Declares_here _, (Module _ | Functor _ | Module_type _) ->
-      invalid_arg
-        "Named.of_names: only symbols and members are recorded where declared"
+  | Declares_here written_in, Module { module_; name = _ } ->
+      let later = Modules.Module_map.find_opt module_ declarations.modules in
+      {
+        declarations with
+        modules =
+          Modules.Module_map.add module_
+            (add_place { span; written_in } later)
+            declarations.modules;
+      }
+  | Declares_here written_in, Module_type { declares; name = _ } ->
+      let later =
+        Modules.Module_type_map.find_opt declares declarations.module_types
+      in
+      {
+        declarations with
+        module_types =
+          Modules.Module_type_map.add declares
+            (add_place { span; written_in } later)
+            declarations.module_types;
+      }
+  | Declares_here _, Functor _ ->
+      invalid_arg "Named.of_names: the name of a functor is not noted so far"
 
 let of_names names =
   let all = Array.of_list names in
@@ -171,7 +208,12 @@ let of_names names =
     by_start;
     declarations =
       Array.fold_right add_declaration by_start
-        { symbols = Symbol.Map.empty; members = Member_map.empty };
+        {
+          symbols = Symbol.Map.empty;
+          members = Member_map.empty;
+          modules = Modules.Module_map.empty;
+          module_types = Modules.Module_type_map.empty;
+        };
   }
 
 (* The last name that starts at [offset] or before, by a binary search. *)
@@ -193,11 +235,16 @@ let at t offset =
   | Some name when Source.Offset.compare offset name.span.stop < 0 -> Some name
   | Some _ | None -> None
 
-let places { declarations = { symbols; members }; _ } referent =
+let places { declarations = { symbols; members; modules; module_types }; _ }
+    referent =
   let found =
     match referent with
     | Symbol symbol -> Symbol.Map.find_opt symbol symbols
     | Member member -> Member_map.find_opt member members
-    | Module _ | Functor _ | Module_type _ -> None
+    | Module { module_; name = _ } ->
+        Modules.Module_map.find_opt module_ modules
+    | Module_type { declares; name = _ } ->
+        Modules.Module_type_map.find_opt declares module_types
+    | Functor _ -> None
   in
   Option.value found ~default:[]

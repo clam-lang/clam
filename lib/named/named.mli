@@ -11,7 +11,8 @@
     int sum(Point* p);                       sum: Symbol, declared here,
                                                 in a module
     // main.clm
-    module shape = #include "shape";
+    module shape = #include "shape";         shape: Module, used here, as
+                                                an alias declares nothing
     int first(shape::Point p) {              first: Symbol, declared here,
                                                 in a module
                                              shape: Module, used here
@@ -29,19 +30,19 @@
     v}
 
     `Modules` notes the name of each function, variable, type and enumerator
-    that it declares outside of functions, with its symbol, and the names of
-    each path of a module or a module type that it looks up
-    ({!add_noted_by_modules}). `Interface` notes where each member of a body
-    that it reads is declared, and the paths in the types and constants outside
-    of functions ({!add_path}). `Resolve` notes where each parameter, variable,
-    type and enumerator in a function is declared, the names of one word that
-    use them, and the paths in functions and initializers. `Check` notes which
-    member each name in a function stands for, as only it knows the type of
-    `copy`. Each conses onto a list as it meets a name. The driver keeps the
-    lists of each file, and makes a {!t} of them only when an editor asks for it
-    ({!of_names}). So far the names that modules, functors and module types
-    declare, as `a` in `module a = coll::cell(ints);`, are not noted. The `::`
-    of a path is no name, and is never noted.
+    that it declares outside of functions, with its symbol, the name of each
+    module and module type that it declares, and the names of each path of a
+    module or a module type that it looks up ({!add_noted_by_modules}).
+    `Interface` notes where each member of a body that it reads is declared, and
+    the paths in the types and constants outside of functions ({!add_path}).
+    `Resolve` notes where each parameter, variable, type and enumerator in a
+    function is declared, the names of one word that use them, and the paths in
+    functions and initializers. `Check` notes which member each name in a
+    function stands for, as only it knows the type of `copy`. Each conses onto a
+    list as it meets a name. The driver keeps the lists of each file, and makes
+    a {!t} of them only when an editor asks for it ({!of_names}). So far the
+    name that a functor declares, as `cell` in [module cell(elem : Ord) { }], is
+    not noted. The `::` of a path is no name, and is never noted.
 
     A declaration also says where it is written ({!written_in}): in a function,
     in a module, or in the braces of a module type. A local of a function is a
@@ -50,17 +51,18 @@
     {1 Why a sorted array}
 
     The list costs a cons and a {!name} for each name, in every compile,
-    `Modules` a cons and a smaller block for each name that it declares, and for
-    each path that it looks up a cons and a block of one field around what the
-    lookup made anyway. `Resolve` and `Interface` pay a cons for each path that
-    they look up, with the {!path_looked_up} that the lookup made. The driver
-    turns these into {!name}s when the table is made. Nothing else is done
-    unless an editor asks. Then {!of_names} copies the list into an array, sorts
-    it by where each name starts, and {!at} is a binary search: O(n log n) once,
-    and O(log n) for each question. The list is not in the order of the text:
-    each phase conses the names in the order in which it meets them, so the last
-    one first, the lists of the phases are joined, and the members are declared
-    as each body is finished. So it is sorted once, and not checked first.
+    `Modules` a cons and a block of two fields for each name of a symbol that it
+    declares, of five for each name of a module or a module type, and for each
+    path that it looks up a cons and a block of one field around what the lookup
+    made anyway. `Resolve` and `Interface` pay a cons for each path that they
+    look up, with the {!path_looked_up} that the lookup made. The driver turns
+    these into {!name}s when the table is made. Nothing else is done unless an
+    editor asks. Then {!of_names} copies the list into an array, sorts it by
+    where each name starts, and {!at} is a binary search: O(n log n) once, and
+    O(log n) for each question. The list is not in the order of the text: each
+    phase conses the names in the order in which it meets them, so the last one
+    first, the lists of the phases are joined, and the members are declared as
+    each body is finished. So it is sorted once, and not checked first.
 
     A map by offset would do the same, with a node for each name, also where
     nobody asks. Only the declarations are in maps too, by what they declare, as
@@ -145,7 +147,9 @@ type site =
   | Declares_here of written_in
       (** the `x` of [struct { int x; }], and the `f` of `int f();` and of
           [int f() { return 1; }] *)
-  | Uses_here  (** the `x` of `copy.x` *)
+  | Uses_here
+      (** the `x` of `copy.x`, and the `c` of `module c = b;`, an alias that
+          names the module of `b` again *)
 
 type name = { span : Source.Span.t; referent : referent; site : site }
 (** A name in the text, what it stands for, and whether it declares that. *)
@@ -174,16 +178,21 @@ val add_noted_by_modules : Modules.noted_name -> name list -> name list
 
     {v
     int area(Point corner);          area declares its symbol
-    module a = coll::cell(ints);     coll uses the module, cell the functor,
+    module a = coll::cell(ints);     a declares the module that cell makes,
+                                     coll uses the module, cell the functor,
                                      and ints the module
+    module type Ord { type Key; }    Ord declares the module type
     module s : Ord<Key = int>;       Ord uses the module type, and Key the
                                      type of Ord
     v}
 
     A name that declares a symbol is written in a module type if the symbol's
     owner is a [Module_type], as a symbol in the braces of one has, and in a
-    module otherwise. As in {!add_path}, a name of a path that was not found
-    adds nothing. *)
+    module otherwise. One that declares a module or a module type is written
+    where the owner that `Modules` noted with it says, by the same rule. An
+    alias, as `c` in `module c = b;`, uses the module of `b`: it declares
+    nothing new. As in {!add_path}, a name of a path that was not found adds
+    nothing. *)
 
 type t
 (** The names of one file that the phases noted. *)
@@ -194,8 +203,8 @@ val of_names : name list -> t
     at an expression twice, is kept once.
 
     It raises [Invalid_argument] if two names start at one offset and stand for
-    different things, or if a name declares something that is not a symbol or a
-    member: the phases note only those so far. *)
+    different things, or if a name declares a functor: the phases do not note
+    those so far. *)
 
 val at : t -> Source.Offset.t -> name option
 (** [at t offset] is the name whose span has the byte at [offset] in it. It is
@@ -210,9 +219,13 @@ val places : t -> referent -> place list
     the order of the text: the `x` of [struct { int x; }] for a member, the
     `copy` of `auto copy = p;` for a variable, and both `f` of `int f();` and
     [int f() { return 1; }] for a function that is declared and then defined.
+    For a module or a module type it is each name of a declaration that makes
+    it: `a` of [module a { }], and not `b` of `module b = a;`, which uses it. A
+    file is made by no declaration, so [module shape = #include "shape";] is not
+    a place of it.
 
     It is empty if [referent] is declared in another file, and for what the
-    phases do not note yet: a module, a functor or a module type. It is empty
-    too for what no name declares: a member of a body that an instance of a
-    module type makes, or that is read from a C header, and a symbol that a
-    module has from its module type. *)
+    phases do not note yet: a functor. It is empty too for what no name
+    declares: a member of a body that an instance of a module type makes, or
+    that is read from a C header, and a symbol that a module has from its module
+    type. *)

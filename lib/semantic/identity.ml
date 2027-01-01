@@ -5,9 +5,9 @@ type t =
   | Declared_only of { referent : Named.referent; in_module_type : place list }
 
 (* Whether the name at [target] declares something in the braces of a module
-   type. The table of its file says so for a symbol and a member. A module, a
-   functor and a module type are not noted there so far, so for those the
-   braces around the place are looked for in the syntax. *)
+   type. The table of its file says so for a symbol, a member, a module and a
+   module type. A functor is not noted there so far, so for one the braces
+   around the place are looked for in the syntax. *)
 let in_module_type workspace analysis
     ({ span; written_in; _ } : Definition.target) =
   match written_in with

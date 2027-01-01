@@ -169,7 +169,9 @@ module type S = sig
 
       {v
       int area(Point corner);          area    Declares
-      module a = coll::cell(ints);     coll, cell and ints   Module_path
+      module a = coll::cell(ints);     a       Declares_module
+                                       coll, cell and ints   Module_path
+      module type Ord { type Key; }    Ord     Declares_module_type
       using module shape;              shape   Module_path
       module s : Ord<Key = int>;       Ord     Module_type_path
                                        Key     Refines
@@ -178,6 +180,30 @@ module type S = sig
     | Declares of { span : Source.Span.t; symbol : Symbol.t }
         (** a name that declares a function, a variable, a type or an
             enumerator, as the `area` of `int area(Point corner);` *)
+    | Declares_module of {
+        span : Source.Span.t;
+        name : string;
+        module_ : t;
+        owner : Symbol.Owner.t;
+            (** of what the declarations beside it declare: [Module_type] in the
+                braces of a module type *)
+        naming : naming;
+      }
+        (** a name that declares a module, and the module that the name stands
+            for from there on: the `a` of `module a = coll::cell(ints);`, of
+            `module a { }`, of `module a : Ord;`, of `module a = b;`, whose
+            module is `b`, and the parameter `a` of [module f(a : Ord) { }] *)
+    | Declares_module_type of {
+        span : Source.Span.t;
+        name : string;
+        declares : t;
+        owner : Symbol.Owner.t;
+            (** of what the declarations beside it declare, as for a module *)
+        naming : naming;
+      }
+        (** a name that declares a module type, with what it declares: the `Ord`
+            of `module type Ord { type Key; }`, and the `Ints` of
+            `module type Ints = Ord;`, which declares what `Ord` does *)
     | Refines of { span : Source.Span.t; symbol : Symbol.t }
         (** the `Key` of `Ord<Key = int>`, with what `Key` is in `Ord`: the
             abstract type that it gives a definition, or what a wrong refinement
@@ -191,6 +217,17 @@ module type S = sig
             : Ord;`, in [module cell(elem : Ord) { }] and in `module type Ints =
             Ord<Key = int>;` *)
 
+  (** Whether a declaration makes what its name stands for, or gives another
+      name to what is made elsewhere. *)
+  and naming =
+    | Made_here
+        (** `module a { }`, `module a : Ord = b;`, `module a = cell(ints);`, a
+            parameter, [module own = elem;] for a parameter `elem`, which is a
+            module of its own, and `module type Ord { type Key; }` *)
+    | Alias
+        (** `module c = b;`, [module shape = #include "shape";] and `module type
+            Again = Ord;` *)
+
   type read = {
     module_ : t;
     noted_names : noted_name list;
@@ -201,13 +238,17 @@ module type S = sig
             defined is there twice, with one symbol, and so is a name of the
             [.clmi] that the [.clm] declares again, with the symbol of the
             [.clmi]. A name that is declared twice wrongly, which is reported,
-            declares the symbol of the first. Each path of a module or a module
-            type is there as it was looked up, if a name in it was found, and
-            each name that a refinement gives, if its module type has it. A path
-            in a declaration that is rejected before its paths are looked up is
-            not. A compile pays a cons and a block of two fields for each name,
-            and a cons and a block of one field for each path, around the lookup
-            that it made anyway. Only an editor reads them. *)
+            declares the symbol of the first. Each name that declares a module
+            or a module type is there, if the declaration is accepted and what
+            it names is known, but the name of a functor is not, so far. Each
+            path of a module or a module type is there as it was looked up, if a
+            name in it was found, and each name that a refinement gives, if its
+            module type has it. A path in a declaration that is rejected before
+            its paths are looked up is not. A compile pays a cons and a block of
+            two fields for each name of a symbol, a cons and a block of five for
+            each name of a module or a module type, and a cons and a block of
+            one field for each path, around the lookup that it made anyway. Only
+            an editor reads them. *)
     diagnostics : Source.Diagnostic.t list;
   }
   (** What a file declares, where it declares it, and what there is to report.

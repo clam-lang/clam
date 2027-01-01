@@ -100,20 +100,20 @@ module int_ord {
 
 module cell(elem : Ord) {
 //     | cell
-//          | elem
+//          ^^^^ elem
 //                 ^^^ Ord
     int checks = 0;
 //      ^^^^^^ checks
 
     bool same(elem::Key a, elem::Key b) {
-//            ^^^^ elem.2
+//            ^^^^ elem
 //                  ^^^ Key
-//                         ^^^^ elem.2
+//                         ^^^^ elem
 //                               ^^^ Key
         checks++;
 //      ^^^^^^ checks
         return elem::compare(a, b) == 0;
-//             ^^^^ elem.2
+//             ^^^^ elem
     }
 }
 
@@ -495,6 +495,151 @@ module bad = later::missing;
     f: module f(e : Any)
     nothing: nothing
     later: module later
+    |}]
+
+let%expect_test "the declarations of modules and module types" =
+  (* `Modules` notes the name of each module and module type where it
+     declares it, and its place is there. An alias declares nothing new:
+     `again` stands for `box`, whose declaration is above it, and `Measured`
+     for `Sized`. The body in braces of `one` is declared by the name `one`,
+     as is the instance of `Sized` that users see. The `square` that
+     `shape.clmi` declares by its module type is defined in `shape.clm`. *)
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /shape.clmi
+module type Sized {
+| // decl:shape
+//          ^^^^^ Sized decl def
+    int size();
+}
+
+module square : Sized;
+//     ^^^^^^ square decl
+//- /shape.clm
+module square {
+| // def:shape
+//     ^^^^^^ square.2 decl def def:square
+    int size() { return 4; }
+}
+//- /main.clm
+module shape = #include "shape";
+//     ^^^^^ shape
+//             ^^^^^^^^ shape
+
+module box {
+//     ^^^ box decl def
+    int side = 2;
+}
+
+module again = box;
+//     ^^^^^ box
+//             ^^^ box
+module type Measured = shape::Sized;
+//          ^^^^^^^^ Sized
+//                            ^^^^^ Sized
+
+module one : Measured {
+//     ^^^ one decl def
+//           ^^^^^^^^ Sized
+    int size() { return again::side; }
+//                      ^^^^^ box
+}
+
+int total() { return shape::square::size() + one::size(); }
+//                          ^^^^^^ square
+//                                           ^^^ one
+|};
+  [%expect
+    {|
+    Sized: module type Sized
+    square: module square
+    square.2: module square
+    shape: module shape
+    box: module box
+    one: module one
+    |}]
+
+let%expect_test "the declaration of a module that no name of its own declares" =
+  (* An alias in a module type, as `again`, is another name for `order`, so it
+     goes to `order`, and so does `e::again`. Before, both went to the start of
+     the file. The application in `module made : Counter = cell(ints);` is a
+     module that no name declares: users see `made`, the instance of `Counter`,
+     and that is where its definition is. *)
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /main.clm
+module type Any {
+    type Key;
+    int rank(Key key);
+}
+
+module type Holds {
+    module order : Any;
+//         ^^^^^ order decl def decl:again def:again decl:e_again def:e_again
+    module again = order;
+//         ^^^^^ again
+//                 ^^^^^ order
+}
+
+module use(e : Holds) {
+    int difference(e::order::Key key) { return e::again::rank(key) - e::order::rank(key); }
+//                                                ^^^^^ e_again
+}
+
+module type Counter { int count(); }
+
+module ints {
+    type Key = int;
+    int rank(int key) { return key; }
+}
+
+module cell(elem : Any) {
+    int count() { return 1; }
+}
+
+module made : Counter = cell(ints);
+//     ^^^^ made decl def
+
+int main() { return made::count() - 1; }
+//                  ^^^^ made
+|};
+  [%expect
+    {|
+    order: module order
+    again: module again
+    e_again: module e::again
+    made: module made
+    |}]
+
+let%expect_test "a module that is declared twice" =
+  (* The second `box` is rejected, so its name declares nothing, and stands
+     for nothing. *)
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /main.clm
+module box {
+//     ^^^ box decl def
+    int side = 2;
+}
+
+module box {
+//     ^^^ error: the name `box` is declared multiple times
+//     ^^^ nothing
+    int side = 3;
+}
+
+module type Sized { int size(); }
+//          ^^^^^ Sized decl def
+
+module type Sized { int count(); }
+//          ^^^^^ error: the name `Sized` is declared multiple times
+//          ^^^^^ nothing
+|};
+  [%expect
+    {|
+    box: module box
+    nothing: nothing
+    Sized: module type Sized
     |}]
 
 let%expect_test "an alias of a module" =
