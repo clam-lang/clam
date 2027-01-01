@@ -10,6 +10,17 @@ let rec drop_outer_restrict = function
     | Abstract _ | Slice _ ) as ty ->
       ty
 
+let signatures_compatible (a : signature) (b : signature) =
+  let without_own_restricts ({ params; result; is_variadic } : signature) :
+      signature =
+    {
+      params = List.map drop_outer_restrict params;
+      result = drop_outer_restrict result;
+      is_variadic;
+    }
+  in
+  without_own_restricts a = without_own_restricts b
+
 (* That of the pointers in an array, if it is one: C has the `restrict` on the
    elements. *)
 let rec aliasing : ty -> Qualifier.aliasing = function

@@ -143,11 +143,15 @@ and substitute_parts ({ whole = _; abstract; body } as substitution)
       held (Function (substitute_signature substitution signature))
   | Integer _ | Floating _ | Bool | Void | Nullptr | Error -> held ty
 
+(* A `restrict` on a parameter itself is a part of the type of the function,
+   and one on the result is not. *)
 and substitute_signature substitution { params; result; is_variadic } =
-  let passed ty =
-    drop_outer_restrict (substitute substitution (mutable_ ty)).ty
-  in
-  { params = List.map passed params; result = passed result; is_variadic }
+  let substituted ty = (substitute substitution (mutable_ ty)).ty in
+  {
+    params = List.map substituted params;
+    result = drop_outer_restrict (substituted result);
+    is_variadic;
+  }
 
 let body_id = function
   | Struct id | Union id | Enum_union id | Enum { id; _ } -> Some id

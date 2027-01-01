@@ -510,10 +510,12 @@ and static_root env = function
 
 type extra = Allowed | Not_allowed
 
+(* A value is never `restrict`, as a copy of a `restrict` pointer is not, and the
+   parameter that it is passed to can be. *)
 let rec arguments params args ~extra =
   match (params, args) with
   | param :: params, arg :: args ->
-      expect param arg;
+      expect (Core_type.drop_outer_restrict param) arg;
       arguments params args ~extra
   | [], [] -> ()
   | [], _ :: _ -> (

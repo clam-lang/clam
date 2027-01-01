@@ -53,24 +53,18 @@ module Types = struct
     | Constexpr  (** `constexpr int twice(int n) { return n * 2; }` *)
     | Not_constexpr  (** any other function, and every function of C *)
 
-  type declared_param = {
-    name : string option;  (** `out`, and [None] for a parameter without one *)
-    aliasing : Ty.aliasing;  (** [Restrict] for the `restrict` of `out` *)
-  }
-  (** What a caller sees of a parameter besides its type, as a declaration in
-      Clam writes it. In [int scale(int* restrict out, int);] the first is
-      [{ name = Some "out"; aliasing = Restrict }] and the second
-      [{ name = None; aliasing = May_alias }]. Every declaration of the function
-      must write the same ([Function_declarations.disagreements]). *)
-
   (** Who declares the parameters of a function, which decides whether the
       declarations of the function must agree on more than their types. *)
   type params =
-    | Declared_in_clam of declared_param list
-        (** those of the first declaration of the function *)
+    | Declared_in_clam of string option list
+        (** the names of the parameters in the first declaration of the
+            function, which a caller sees besides their types. In
+            [int scale(int* restrict out, int);] they are [[Some "out"; None]].
+            Every declaration of the function must write the same
+            ([Function_declarations.disagreements]). *)
     | Declared_in_c
-        (** by a C header, where C's rules hold: the names and the `restrict` of
-            a parameter itself do not count *)
+        (** by a C header, where C's rules hold: the names of the parameters do
+            not count *)
 
   type function_ = {
     signature : Ty.signature;

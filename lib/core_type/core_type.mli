@@ -51,6 +51,22 @@ val drop_outer_restrict : Core.ty -> Core.ty
     int* restrict*             gives  int* restrict*    it is not the outer one
     v} *)
 
+val signatures_compatible : Core.signature -> Core.signature -> bool
+(** [signatures_compatible a b] is whether the function types [a] and [b] are
+    compatible in C (C23 6.7.7.4): they are the same but for a `restrict` on a
+    parameter itself or on the result. A call of a function of type [a] through
+    a pointer to one of type [b] is then defined in C, in both directions:
+
+    {v
+    a                     b                          compatible
+    int(int* p)           int(int* restrict p)       true
+    int(int* restrict p)  int(int* p)                true
+    int(int* p)           long(int* restrict p)      false
+    v}
+
+    A cast between pointers to functions can add or drop such a `restrict`, and
+    a call through the result is defined either way. *)
+
 val qualifiers : Core.slot -> Qualifier.qualifiers
 (** [qualifiers slot] is what is written after the type of [slot]: `const` and
     `restrict` for `int* const restrict p`. Only the `const` is in the access of

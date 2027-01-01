@@ -31,8 +31,8 @@ val param : param_of -> Ast.ty -> Source.Diagnostic.t list
     A qualifier of the elements of an array counts as one of the array, as it
     does for a variable: it is in `const int[4] a`. One that is about what a
     pointer points to, as in `const int* p`, is not about the parameter. A
-    `restrict` is, but it is no warning: a caller sees it in a declaration, and
-    what it means in a function type is not decided. *)
+    `restrict` is, but it is no warning: it is a part of the type of the
+    function, which a caller sees. *)
 
 val result : Ast.ty -> Source.Diagnostic.t list
 (** [result written] is a warning for each `const`, `volatile` and `restrict` on

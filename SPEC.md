@@ -190,6 +190,8 @@ parameter-type:
 - `R(P1, P2)` is the type of a function that takes `P1` and `P2` and returns `R`. `R()` takes no parameters. A parameter name in a function type has no meaning.
 - A function type is not the type of any value. It has no size, and it appears only as the type a function pointer points to.
 - A function type is not qualified: `const`, `volatile` or `restrict` on one is an error. The type that defines an abstract type (section 6) cannot be a function type.
+- A `restrict` on a parameter itself is a part of the function type, where C23 drops it (6.7.7.4). Two function types are the same only if the same parameters are `restrict`, so `int(int* restrict, int)` and `int(int*, int)` differ, and a conversion between pointers to them, in either direction, is an error: ``mismatched types``. An argument of a call converts to the type of the parameter without its `restrict`, as any copy of a pointer does. A function of a C header has C23's type, without such a `restrict`.
+- A `const` or `volatile` on a parameter itself, or a qualifier on the result itself, is not a part of the function type, and is a warning there (see Redeclaration).
 - `R(P1, P2)*` is a pointer to such a function, and is never null. `R(P1, P2)*?` may be null and has the representation of the C function pointer.
 
 ### Structs and `void`
@@ -369,7 +371,7 @@ The declarations of a function in Clam agree on all that a caller can see. This 
 
 - The types agree, where C23 asks only that they be compatible: ``` `f` redeclared with a different type```.
 - `constexpr` and `extern` agree (see `constexpr` and `extern`).
-- `restrict` on a parameter itself, as in `int* restrict out`, is in every declaration or in none: ``` `f` redeclared with a different `restrict` on a parameter```.
+- `restrict` on a parameter itself, as in `int* restrict out`, is in every declaration or in none, as it is a part of the type (see Function types and function pointers): ``` `f` redeclared with a different type```.
 - Each parameter has the same name in every declaration, or no name in any: ``` `f` redeclared with a different name for a parameter```.
 - `const` or `volatile` on a parameter itself only concerns the body, and need not agree. In a declaration without a body it is a warning: ``` `const` on a parameter has no effect in a declaration without a body```. A qualifier of the elements of an array parameter counts as one of the parameter.
 - `const`, `volatile` or `restrict` on the result itself is a warning, with or without a body: ``` `const` on the result of a function has no effect```.
@@ -930,7 +932,7 @@ In a module type:
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type. An `extern` one satisfies a declaration with or without `extern`, and any other only one without. For a `.clmi` and its `.clm`, `extern` must be on both or on neither;
-  - for a function of Clam, also the same names of the parameters, or none in both, and `restrict` on the same parameters, as for a later declaration of the function (see Redeclaration): the member of `S` counts as the first. This holds wherever a module is checked against a module type: `module m : S = a;`, `module m : S { ... }`, a module that a `.clmi` declares as `module m : S;`, and the argument of a functor. The errors are ``` `f` does not name its parameters as in the module type``` and ``` `f` does not have the `restrict` of the module type```. A function of a C header is compared by its type alone;
+  - for a function of Clam, also the same names of the parameters, or none in both, as for a later declaration of the function (see Redeclaration): the member of `S` counts as the first. This holds wherever a module is checked against a module type: `module m : S = a;`, `module m : S { ... }`, a module that a `.clmi` declares as `module m : S;`, and the argument of a functor. The error is ``` `f` does not name its parameters as in the module type```. A `restrict` on a parameter is a part of the type. A function of a C header is compared by its type alone;
   - for a functor, a functor with as many parameters whose result matches the declared module type. Each of its parameters must be one that the declared parameter in its place could be an argument for: it may ask for less than that, and not for more. The names of the parameters can differ;
   - for a nested module with a module type, a module that matches it;
   - for a module type, one that is the same: it declares the same names, each with the same kind and type, abstract in both or in neither, and `extern` in both or in neither. A type that `S` declares around it is the one that `m` has for it.

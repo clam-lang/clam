@@ -24,7 +24,7 @@ type t =
     }
   | Only_a_value
   | Only_extern_in_module
-  | Param of Function_declarations.numbered_difference
+  | Param_name of Function_declarations.name_difference
 
 type functor_declared_in = Interface | Module_type
 
@@ -221,29 +221,13 @@ let param_name_text = function
 (* The member of the module type is the first declaration, and the module's
    function a later one. Which is right does not matter here, as both sides are
    named. *)
-let param_differs { wanted_in; found_in; _ } ~name ~at
-    ({ position; difference } : Function_declarations.numbered_difference) =
-  match difference with
-  | Name_differs { earlier; later } ->
-      Diagnostic.error at
-        ~label:
-          (Format.asprintf "parameter %d is %s in %s, and %s in %s" position
-             (param_name_text earlier) wanted_in (param_name_text later)
-             found_in)
-        (Format.asprintf "`%s` does not name its parameters as in %s" name
-           wanted_in)
-  | Restrict_differs { earlier } ->
-      let in_wanted, in_found =
-        match earlier with
-        | Restrict -> (wanted_in, found_in)
-        | May_alias -> (found_in, wanted_in)
-      in
-      Diagnostic.error at
-        ~label:
-          (Format.asprintf "parameter %d is `restrict` in %s, and not in %s"
-             position in_wanted in_found)
-        (Format.asprintf "`%s` does not have the `restrict` of %s" name
-           wanted_in)
+let param_name_differs { wanted_in; found_in; _ } ~name ~at
+    ({ position; earlier; later } : Function_declarations.name_difference) =
+  Diagnostic.error at
+    ~label:
+      (Format.asprintf "parameter %d is %s in %s, and %s in %s" position
+         (param_name_text earlier) wanted_in (param_name_text later) found_in)
+    (Format.asprintf "`%s` does not name its parameters as in %s" name wanted_in)
 
 let diagnostic ~name ~compared_with ~counterparts ~enums ~at mismatch =
   let sides = sides compared_with in
@@ -262,4 +246,4 @@ let diagnostic ~name ~compared_with ~counterparts ~enums ~at mismatch =
       value_differs sides ~enums ~name ~at ~wanted ~found
   | Only_a_value -> only_a_value sides ~name ~at
   | Only_extern_in_module -> only_extern_in_module sides ~name ~at
-  | Param difference -> param_differs sides ~name ~at difference
+  | Param_name difference -> param_name_differs sides ~name ~at difference

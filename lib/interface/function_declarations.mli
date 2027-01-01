@@ -13,14 +13,14 @@
         return n;
     }
 
-    int scale(int* out, int n);                    error: `restrict` differs
     int scale(int* restrict dst, int n);           error: the name differs
     v}
 
     The second declaration can be the one of the `.clm` and the first that of
     its `.clmi`, which is what a caller sees. The types are compared before, by
-    [Ty.signatures_agree]. What a C header declares keeps C's rules, which
-    compare only the types ([Declared_in_c]).
+    [Ty.signatures_agree], and a `restrict` on a parameter itself is a part of
+    them. What a C header declares keeps C's rules, which compare only the types
+    ([Declared_in_c]).
 
     What a declaration says that has no effect, as the `const` of a parameter
     without a body, is in {!Qualifiers_without_effect}. *)
@@ -66,12 +66,10 @@ val disagreements :
     }
     v}
 
-    Each parameter has the same name in both, or none in both, and is `restrict`
-    in both or in neither:
+    Each parameter has the same name in both, or none in both:
 
     {v
     int scale(int* restrict out, int n);
-    int scale(int* out, int n);             error: `scale` redeclared with a different `restrict` on a parameter
     int scale(int* restrict dst, int n);    error: `scale` redeclared with a different name for a parameter
     v}
 
@@ -79,24 +77,20 @@ val disagreements :
 
 (** {1 A module against its module type} *)
 
-(** How a parameter of a later declaration differs from the same parameter of
-    the first, when the types agree. *)
-type param_difference =
-  | Restrict_differs of { earlier : Ty.aliasing }
-      (** `int* out` for `int* restrict out`, or the other way round *)
-  | Name_differs of { earlier : string option; later : string option }
-      (** `int count` for `int n`, or a parameter with a name for one without *)
+type name_difference = {
+  position : int;  (** of the parameter, counted from 1 *)
+  earlier : string option;  (** its name in the first declaration *)
+  later : string option;  (** its name in the later one *)
+}
+(** The first parameter whose name differs, where [None] is for a parameter
+    without a name. *)
 
-type numbered_difference = { position : int; difference : param_difference }
-(** The first parameter that differs, counted from 1. *)
-
-val first_param_difference :
-  earlier:function_ -> later:function_ -> numbered_difference option
-(** [first_param_difference ~earlier ~later] is the first parameter in which
-    [later] says otherwise than [earlier], by the rules of {!disagreements}.
-    [Matching] uses it for a function of a module against the member of its
-    module type, which is [earlier], as a `.clmi` is the first declaration of
-    its `.clm`:
+val first_name_difference :
+  earlier:function_ -> later:function_ -> name_difference option
+(** [first_name_difference ~earlier ~later] is the first parameter that [later]
+    names otherwise than [earlier], by the rules of {!disagreements}. [Matching]
+    uses it for a function of a module against the member of its module type,
+    which is [earlier], as a `.clmi` is the first declaration of its `.clm`:
 
     {v
     module type Getter {

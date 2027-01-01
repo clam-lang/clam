@@ -1,12 +1,12 @@
-error: `get` does not have the `restrict` of the module type
+error: `get` does not have the type that the module type gives it
     ┌─ module_type_restrict_differs.clm:7:26
   7 │  module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module
-    │                           ^^^^^ parameter 1 is `restrict` in the module type, and not in the module
-error: `get` does not have the `restrict` of the module type
+    │                           ^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`
+error: `get` does not have the type that the module type gives it
     ┌─ module_type_restrict_differs.clm:9:14
   9 │  module own : Getter {
-    │               ^^^^^^ parameter 1 is `restrict` in the module type, and not in the module
-error: `get` does not have the `restrict` of the module type
+    │               ^^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`
+error: `get` does not have the type that the module type gives it
     ┌─ module_type_restrict_differs.clm:25:23
  25 │  module applied = wrap(strict); // error: `restrict` in the module, and not in the module type
-    │                        ^^^^^^ parameter 1 is `restrict` in the module, and not in the module type
+    │                        ^^^^^^ expected `int(int*, int)`, found `int(int* restrict, int)`

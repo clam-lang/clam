@@ -1121,16 +1121,14 @@ let share st linkage node ty use =
   | C_symbol, None | (Native | C_header _), _ -> ()
 
 (* A parameter whose type is reported is left alone, as is what it says. *)
-let param st decl p : Ty.t * declared_param =
+let param st decl p : Ty.t * string option =
   let ty = Elaborate.param st.elaborate p in
   (match (Fn_decl.body decl, Option.bind (Param.ty p) Type.structure) with
   | None, Some written when not (Ty.is_error ty) ->
       report_all st
         (Qualifiers_without_effect.param Declaration_without_body written)
   | Some _, (Some _ | None) | None, (Some _ | None) -> ());
-  ( ty,
-    { name = Option.bind (Param.name p) Token.name; aliasing = Ty.aliasing ty }
-  )
+  (ty, Option.bind (Param.name p) Token.name)
 
 let result st decl =
   let written = Fn_decl.result decl in
@@ -1157,7 +1155,7 @@ let function_ st decl =
     List.map
       (fun p ->
         let ty, declared = param st decl p in
-        (passed (Param.ty p) (Ty.drop_outer_restrict ty), declared))
+        (passed (Param.ty p) ty, declared))
       written_params
     |> List.split
   in

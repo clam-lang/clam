@@ -273,8 +273,8 @@ let match_function st (wanted : function_) (found : function_) :
       (Ty.substitute_signature (of_wanted st) wanted.signature)
       (Ty.substitute_signature (of_found st) found.signature)
   then
-    Function_declarations.first_param_difference ~earlier:wanted ~later:found
-    |> Option.map (fun difference -> Mismatch.Param difference)
+    Function_declarations.first_name_difference ~earlier:wanted ~later:found
+    |> Option.map (fun difference -> Mismatch.Param_name difference)
   else Some (Signature { wanted = wanted.signature; found = found.signature })
 
 let match_value st wanted found : Mismatch.t option =

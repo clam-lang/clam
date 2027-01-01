@@ -1,0 +1,28 @@
+type Sum = int(int* restrict, int* restrict, int);
+type Plain = int(int*, int*, int);
+
+int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+
+int plain(int* a, int* b, int n) { return *a + *b + n; }
+
+Sum* strict = &sum; // fine: the same `restrict`
+Plain* loose = &plain;
+
+Plain* dropped = &sum; // error: mismatched types, C would drop the `restrict`
+Sum* added = &plain; // error: mismatched types, also in this direction
+
+int call_plain(Plain* f, int* p) { return f(p, p, 4); }
+
+int call_sum(Sum* f, int* a, int* b) { return f(a, b, 4); }
+
+int use(int* p, int* q) {
+    int n = call_plain(&sum, p); // error: mismatched types, as an argument
+    n = n + call_sum(&plain, p, q); // error: as an argument, in the other direction
+    loose = strict; // error: mismatched types, in an assignment
+    strict = loose; // error: and in the other direction
+    return n + call_sum(&sum, p, q); // fine: the argument may be `int*`, as for any call of `sum`
+}
+
+Plain* give_plain() { return &sum; } // error: mismatched types, in a `return`
+
+Sum* give_sum() { return &plain; } // error: in the other direction

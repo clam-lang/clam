@@ -289,7 +289,7 @@ error: mismatched types
 
 As in C, an array and its elements have the same access. So it is only on the slot that holds the array: an element in it, or a slice of it, takes it from there.
 
-A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`. A `restrict` on a parameter itself is not in the signature either, but a caller sees it, so it is kept beside it (see "The declarations of a function agree on what a caller sees").
+A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`. A `restrict` on a parameter itself is a part of the signature, as a caller relies on it: `int(int* restrict, int)` and `int(int*, int)` are two types (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"). An argument is a value, which is never `restrict`, so a call checks it against the type without it (`arguments` in `lib/check/expression.ml`, and the same in `Core_check`). A function of a C header has C's type, where the `restrict` is dropped (`C_headers.parameter`).
 
 ### `restrict` is a part of the type of a pointer
 
@@ -521,7 +521,7 @@ The parts that differ become `Ty.Error`, which agrees with every type. Here that
 
 ### The declarations of a function agree on what a caller sees
 
-Types that agree are not enough. The names of the parameters, and a `restrict` on a parameter itself, must be the same in each declaration too (`DESIGN.md`, "The declarations of a function agree on what a caller sees"):
+Types that agree are not enough. The names of the parameters must be the same in each declaration too (`DESIGN.md`, "The declarations of a function agree on what a caller sees"). A `restrict` on a parameter itself is in the type, so a declaration without it is `redeclared with a different type`.
 
 ```c
 int scale(int* restrict out, int n);
@@ -542,12 +542,11 @@ error: `scale` redeclared with a different name for a parameter
     │                          ^^^ named `out` in the first declaration
 ```
 
-Neither is in the type of the function: a `Ty.signature` has only the types of the parameters, and `Elaborate.param` leaves out the `const` of `n`, while `Interface.function_` takes away the `restrict` of `out` with `Ty.drop_outer_restrict`. So what a caller sees besides the types is kept beside the signature, in the `params` of `Interface.function_`:
+The names are not in the type of the function: a `Ty.signature` has only the types of the parameters, and `Elaborate.param` leaves out the `const` of `n` as well. So what a caller sees besides the types is kept beside the signature, in the `params` of `Interface.function_`:
 
 ```
-signature   int(int*, int)
-params      Declared_in_clam [ { name = out; aliasing = Restrict };
-                               { name = n;   aliasing = May_alias } ]
+signature   int(int* restrict, int)
+params      Declared_in_clam [ Some "out"; Some "n" ]
 ```
 
 `add_symbol` keeps the first declaration of each name, and compares each later one with it, first the types and then the rest (`Function_declarations.disagreements`). The `constexpr` of the two is compared there too.
@@ -564,7 +563,7 @@ error: `scale` redeclared with a different name for a parameter
 
 A function of a C header is `Declared_in_c`, and only its type is compared, as in C.
 
-A member of a module type is the first declaration of the function of a module that is given the module type, as a `.clmi` is of its `.clm`. So `Matching.match_function` compares the two in the same way, once their types agree, with `Function_declarations.first_param_difference`:
+A member of a module type is the first declaration of the function of a module that is given the module type, as a `.clmi` is of its `.clm`. So `Matching.match_function` compares the two in the same way, once their types agree, with `Function_declarations.first_name_difference`:
 
 ```c
 module type Getter { int get(int* restrict out, int n); }
@@ -583,7 +582,7 @@ error: `get` does not name its parameters as in the module type
     │                           ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module
 ```
 
-It is the same for a functor's argument, a module with its own module type, as `module m : Getter { ... }`, and a module that a `.clmi` declares with one. Only the values of the two modules are compared, which have the `params`, and never the bodies. A module type in another file, as `getters::Getter`, is read from that file's `.clmi` with its `params`. The error is at the place where the module is given the module type, as the other errors of `Matching` are (`Mismatch.Param`), since an entity of a module has no span. One difference is shown for each function.
+It is the same for a functor's argument, a module with its own module type, as `module m : Getter { ... }`, and a module that a `.clmi` declares with one. Only the values of the two modules are compared, which have the `params`, and never the bodies. A module type in another file, as `getters::Getter`, is read from that file's `.clmi` with its `params`. The error is at the place where the module is given the module type, as the other errors of `Matching` are (`Mismatch.Param_name`), since an entity of a module has no span. One difference is shown for each function.
 
 ### A qualifier that no caller or body can see is a warning
 
@@ -625,7 +624,7 @@ warning: `const` on the result of a function has no effect
     │                                ^^^^^ the result is a value, not a place
 ```
 
-`Elaborate.signature` asks for these, as it makes the type. A `restrict` on a parameter of a function type is no warning: what it means there is not decided. A qualifier that comes with a typedef of a C header is not written there, and is no warning. A type that is reported as wrong gets no warning as well, as for `int restrict wrong()`, where `int` cannot be `restrict`.
+`Elaborate.signature` asks for these, as it makes the type. A `restrict` on a parameter of a function type is no warning, as it is a part of the type. A qualifier that comes with a typedef of a C header is not written there, and is no warning. A type that is reported as wrong gets no warning as well, as for `int restrict wrong()`, where `int` cannot be `restrict`.
 
 ### An abstract type is only known to its own module
 

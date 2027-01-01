@@ -2016,7 +2016,7 @@ and call_sized st c written callee signature =
 and arguments st params args =
   match (params, args) with
   | expected :: params, e :: args ->
-      let value = expr st ~expected e in
+      let value = expr st ~expected:(Ty.drop_outer_restrict expected) e in
       value :: arguments st params args
   | [], args -> List.map (variable_argument st) args
   | _ :: _, [] -> []

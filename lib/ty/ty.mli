@@ -118,7 +118,11 @@ and slot = private { ty : t; access : access }
 
 and signature = {
   params : t list;
-  result : t;
+      (** with a `restrict` on a parameter itself, which is a part of the type
+          of the function: `int first(int* restrict p);` has another type than
+          `int second(int* p);`. A `const` or `volatile` there is not, as only
+          the body sees it. *)
+  result : t;  (** without a qualifier on the result itself *)
   is_variadic : bool;  (** declared with `...`, which only a C function is *)
 }
 
@@ -239,11 +243,6 @@ val drop_outer_restrict : t -> t
     int* restrict[2]      int*[2]
     int* restrict*        int* restrict*     only behind the copied pointer
     v} *)
-
-val aliasing : t -> aliasing
-(** [aliasing t] is whether the pointer itself is `restrict`, or each one in an
-    array: [Restrict] for `int* restrict` and `int* restrict[2]`, and
-    [May_alias] for `int* restrict*` and for a type that is no pointer. *)
 
 val pointer_to : slot -> t
 (** [pointer_to slot] is the type of the address of a place like [slot]. The
@@ -370,7 +369,8 @@ val substitute : substitution -> slot -> slot
 
 val substitute_signature : substitution -> signature -> signature
 (** [substitute_signature substitution signature] is [signature] with
-    [substitution] applied to each parameter and to the result. *)
+    [substitution] applied to each parameter and to the result. A `restrict` on
+    a parameter itself stays, and one on the result goes. *)
 
 val substitute_body : substitution -> body -> body
 (** [substitute_body substitution body] is [body] with [substitution] applied to
