@@ -67,6 +67,45 @@ int next(int n) {
 
 let module_files n = List.init n module_file
 
+(* As [module_file], and each module imports a header of its own too. The header
+   names the struct of the one before it, which only that one defines. *)
+let module_with_header_files i =
+  let header =
+    let before =
+      if i = 0 then ""
+      else
+        Format.asprintf {|struct s%d;
+
+int peek%d(struct s%d* p);
+
+|} (i - 1) i
+          (i - 1)
+    in
+    Format.asprintf {|%sstruct s%d {
+    int x;
+};
+|} before i
+  in
+  let before =
+    if i = 0 then ""
+    else Format.asprintf {|module before = #include "m%d";
+|} (i - 1)
+  in
+  let next = if i = 0 then "v.x + 1" else "before::next(v.x) + 1" in
+  [
+    (Format.asprintf "h%d.h" i, header);
+    ( Format.asprintf "m%d.clm" i,
+      Format.asprintf
+        {|%smodule h = #include "h%d.h";
+
+int next(int n) {
+    struct h::s%d v = { n };
+    return %s;
+}
+|}
+        before i i next );
+  ]
+
 let includes n =
   repeat n @@ fun i -> Format.asprintf {|module m%d = #include "m%d";|} i i
 
@@ -316,6 +355,16 @@ let constructs =
       name = "modules";
       sizes = [ 50; 100; 200 ];
       program = (fun n -> compiles (main ~others:(module_files n) (includes n)));
+    };
+    {
+      name = "modules-with-headers";
+      sizes = [ 25; 50; 100 ];
+      program =
+        (fun n ->
+          compiles
+            (main
+               ~others:(List.concat (List.init n module_with_header_files))
+               (includes n)));
     };
     {
       name = "nested-modules";
