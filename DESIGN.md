@@ -4522,15 +4522,17 @@ outer: for (size_t i = 0; i < n; i++) {
 - Operands and arguments are evaluated from left to right. C leaves the order open, so the same program can behave differently with another compiler.
 - Control must not be able to reach the end of a function that must return a value. The rule looks only at the shape of the body, and at whether a loop's condition is a constant that is true, as in `while (true)` with no `break`. This includes `main`: C returns 0 at its end, but that would be a special case for one name, and leaving out the `return` is an error here rather than another meaning.
 - `int x; int x;` at module level is an error, though C allows it as a tentative definition. So is declaring a name `extern` and also defining it in the same module, whether apart or at once, as in `extern int f() { ... }`.
-- Storage class specifiers combine as in C23 (6.7.2). `auto` goes with all others, `thread_local` with `static` and `extern`, and `constexpr` with `static` and `register`. Nothing else does, and none can be written twice. A qualifier can, as in `const const int n = 1;`, and so can `inline`. Both are C23's rules:
+- Storage class specifiers combine as in C23 (6.7.2). `thread_local` goes with `static` and `extern`, and `constexpr` with `static` and `register`. An `auto` goes with all others where it stands for the type, and with none where the type is written. Nothing else does, and none can be written twice. A qualifier can, as in `const const int n = 1;`, and so can `inline`. All of these are C23's rules:
 
   ```c
   constexpr constexpr int A = 1; // error: duplicate `constexpr` specifier
   extern constexpr int B = 1;    // error: cannot combine `constexpr` with `extern`
+  auto constexpr int D = 1;      // error: cannot combine `constexpr` with `auto`
 
   int main() {
-      constexpr auto C = 1;      // fine
-      const const int n = C;     // fine
+      constexpr auto C = 1;      // fine: `auto` stands for the type
+      auto int copy = C;         // fine: the `auto` of C17, with no other specifier
+      const const int n = copy;  // fine
       return n - C;
   }
   ```

@@ -101,11 +101,11 @@ module type S = sig
 
   (** {1 For the phases that come next} *)
 
-  val wrong_local_specifier : Token.t list -> Source.Diagnostic.t option
-  (** [wrong_local_specifier specifiers] is the error for the first of the
-      [specifiers] of a variable in a function that C23 does not allow with one
-      before it, as in `static extern int n;`. [Modules] reports those of what
-      is declared outside of functions. *)
+  val wrong_variable_specifier : Ast.var_decl -> Source.Diagnostic.t option
+  (** [wrong_variable_specifier decl] is the error for the first storage class
+      specifier of [decl] that C23 does not allow with one before it, as in
+      `static extern int n;`. [Modules] reports it for a declaration outside of
+      functions. *)
 
   val constant_without_value : Source.Span.t -> Source.Diagnostic.t
   (** [constant_without_value span] is the error for the `constexpr int N;` at

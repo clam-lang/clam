@@ -1,0 +1,35 @@
+// An `auto` goes with another specifier only where it stands for the type.
+auto constexpr int K = 4;
+constexpr auto int J = 4;
+static auto int counter = 1;
+extern auto int of_c;
+constexpr auto int twice(int n) { return n * 2; }
+
+module type Config { constexpr auto int SIZE = 1; }
+
+void f() {
+    auto constexpr int N = 1;
+    constexpr auto int M = 1;
+    static auto int kept = 1;
+    auto register int fast = 1;
+    auto thread_local int of_thread = 1;
+    extern auto int elsewhere;
+    constexpr auto const int APART = 1;
+    for (constexpr auto int I = 0; I > 1;) {}
+    if (auto constexpr int C = 1) {}
+    while (constexpr auto int W = 0) {}
+    switch (constexpr auto int S = 1) {
+        default: break;
+    }
+}
+
+// These are C23's.
+void g() {
+    constexpr auto N = 1;
+    auto constexpr M = 1;
+    auto int n = 1;
+    for (constexpr auto I = 0; I > 1;) {}
+    if (auto constexpr C = 1) {}
+}
+
+int main() { return 0; }
