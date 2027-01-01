@@ -1101,6 +1101,22 @@ val not_constexpr_call : Source.Span.t -> string -> Diagnostic.t
     error: cannot call non-`constexpr` function `one` in a constant expression
     v} *)
 
+val only_called :
+  Source.Span.t -> name:string -> type_in_c:string -> Diagnostic.t
+(** [only_called span ~name ~type_in_c] is for a function [name] of a C header
+    that is used as a value, where its type [type_in_c] says that it is called
+    in another way than a function of Clam.
+
+    {v
+    // own.h
+    __attribute__((ms_abi)) int next(int n);
+
+    int(int)* f = own::next;
+    v}
+
+    "`next` as a value, with the C type `int (int) __attribute__((ms_abi))`, is
+    not implemented yet". *)
+
 val call_in_type_not_implemented : Source.Span.t -> Diagnostic.t
 (** [call_in_type_not_implemented span] is for a call of a `constexpr` function
     in a type or in the initializer of a `constexpr` constant, which needs the

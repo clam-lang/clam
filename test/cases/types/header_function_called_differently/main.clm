@@ -1,0 +1,19 @@
+// How a function is called is a part of its C type, and no type of Clam has it. So
+// `next` can only be called.
+module own = #include "own.h";
+
+module type Next { int next(int n); }
+
+module sealed : Next = own; // error: who uses `sealed` cannot know that
+
+int one(int n) { return n; }
+
+int main() {
+    int called = own::next(1) + (own::next)(2) + own::NEXT(3); // fine
+    int(int)* pointer = own::next; // error
+    auto address = &own::next; // error
+    auto macro = own::NEXT; // error
+    own::call(one); // error: `call` takes such a pointer
+    struct own::handlers*? handlers = nullptr; // fine
+    return (*own::next)(called); // error
+}

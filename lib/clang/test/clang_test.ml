@@ -66,3 +66,51 @@ static int room(void) { struct { int a; } s = { SIZE }; return s.a + ROOMS; }|}
         return s.a + ROOMS;
     }
     |}]
+
+(* Each `f` has the attribute in another place of its type. *)
+let%expect_test "the attribute that a function type has of its own" =
+  let text =
+    {|typedef void takes(int, void (*)(int));
+typedef void takes_leaving(int, void (*)(int) __attribute__((noreturn)));
+typedef void (*returns(int))(int);
+typedef void (*returns_leaving(int))(int) __attribute__((noreturn));
+typedef void leaves(int) __attribute__((noreturn));
+typedef void leaves_and_takes(void (*)(int)) __attribute__((noreturn));
+typedef void leaves_and_takes_leaving(leaves *) __attribute__((noreturn));
+typedef leaves *returns_leaving_too(leaves *);
+typedef int other(int) __attribute__((preserve_most));
+typedef int other_takes(int (*)(int)) __attribute__((preserve_most));
+typedef int takes_other(other *);
+typedef int (*returns_other(int))(int) __attribute__((preserve_most));
+typedef other *returns_other_too(int);
+typedef int plain();|}
+  in
+  with_unit text @@ fun unit_ ->
+  Clang.declarations unit_
+  |> List.filter (fun cursor -> Clang.kind cursor = Clang.Typedef)
+  |> List.filter (fun cursor -> Option.is_some (Clang.place cursor).file)
+  |> List.iter (fun cursor ->
+      let attribute =
+        match Clang.function_attribute (Clang.underlying cursor) with
+        | Some Never_returns -> "never returns"
+        | Some Called_differently -> "called differently"
+        | None -> "none"
+      in
+      Printf.printf "%s: %s\n" (Clang.name cursor) attribute);
+  [%expect
+    {|
+    takes: none
+    takes_leaving: none
+    returns: none
+    returns_leaving: never returns
+    leaves: never returns
+    leaves_and_takes: never returns
+    leaves_and_takes_leaving: never returns
+    returns_leaving_too: none
+    other: called differently
+    other_takes: called differently
+    takes_other: none
+    returns_other: called differently
+    returns_other_too: none
+    plain: none
+    |}]

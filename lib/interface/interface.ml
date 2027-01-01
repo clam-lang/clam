@@ -7,6 +7,7 @@ module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 
 let static = Value.static
+let only_called = Value.only_called
 let in_constant = Value.in_constant
 let enumerator_being_read = Value.enumerator_being_read
 let real_value { realized; _ } = Real_values.create realized |> Real_values.real

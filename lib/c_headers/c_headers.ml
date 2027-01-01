@@ -292,6 +292,11 @@ let rec unsupported names position ty =
       else this
   | Array { length; element }, _ ->
       if length > 0 then unsupported names Value element else this
+  (* No type of Clam says that a function does not return, and C takes it for
+     granted of one that is given for such a pointer. None says how a function is
+     called either. *)
+  | Function_type, Pointee when Option.is_some (Clang.function_attribute ty) ->
+      Some (Clang.text_of_what_it_is ty)
   | Function_type, Pointee ->
       unsupported_in_signature names ~result:Pointee ~parameter:Pointee ty
   | Function_type, (Value | Result) -> this
@@ -771,7 +776,7 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let from_header import cursor name ~static ~extended_float kind =
+let from_header import cursor name ~static ~only_called ~extended_float kind =
   let key : C_key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
@@ -784,6 +789,7 @@ let from_header import cursor name ~static ~extended_float kind =
          headers = import.headers;
          use = Value name;
          static;
+         only_called;
          enums = enums_in import.written_types (Clang.type_ cursor);
          extended_float;
        });
@@ -816,13 +822,19 @@ let function_ import cursor name =
       | Error text -> uses_type name text
       | Ok extended_float ->
           let static = Own_copies.of_function import.own_copies cursor in
+          let only_called =
+            match Clang.function_attribute ty with
+            | Some Called_differently -> Some (Clang.text_of_what_it_is ty)
+            (* It can be given where one that returns can be. *)
+            | Some Never_returns | None -> None
+          in
           Function
             {
               signature = declared_signature import cursor;
               constexpr = Not_constexpr;
               params = Declared_in_c;
             }
-          |> from_header import cursor name ~static ~extended_float
+          |> from_header import cursor name ~static ~only_called ~extended_float
           |> known Function)
 
 (* What is not implemented of a value that the C names in place. C compares the
@@ -845,7 +857,8 @@ let variable import cursor name =
         else Variable slot
       in
       let static = Own_copies.of_variable import.own_copies cursor in
-      from_header import cursor name ~static ~extended_float:None kind
+      from_header import cursor name ~static ~only_called:None
+        ~extended_float:None kind
       |> known Variable
 
 let type_entry import cursor name ty : entry =
@@ -1218,6 +1231,7 @@ let macro_expression import i cursor name probe =
                   headers = import.headers;
                   use = Value name;
                   static;
+                  only_called = None;
                   enums = enums_in import.written_types ty;
                   extended_float = None;
                 });
@@ -1539,6 +1553,7 @@ let headers_with_struct shared id ~included =
             headers = as_written headers;
             use = Type written;
             static = None;
+            only_called = None;
             enums;
             extended_float = None;
           })

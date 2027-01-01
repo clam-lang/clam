@@ -22,6 +22,7 @@ type t =
       found : Interface_intf.Types.constant;
     }
   | Only_a_value
+  | Only_called of { type_in_c : string }
   | Only_extern_in_module
   | Param_name of Function_declarations.name_difference
 
@@ -243,5 +244,9 @@ let diagnostic ~name ~compared_with ~counterparts ~enums ~at mismatch =
   | Constant_value { wanted; found } ->
       value_differs sides ~enums ~name ~at ~wanted ~found
   | Only_a_value -> only_a_value sides ~name ~at
+  | Only_called { type_in_c } ->
+      Diagnostic.not_implemented at
+        (Format.asprintf "giving a module `%s` with the C type `%s` is" name
+           type_in_c)
   | Only_extern_in_module -> only_extern_in_module sides ~name ~at
   | Param_name difference -> param_name_differs sides ~name ~at difference

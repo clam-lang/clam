@@ -365,6 +365,7 @@ let rec typedef ty =
   else None
 
 let text ty = taken (F.type_text ty)
+let text_of_what_it_is ty = text (F.canonical ty)
 let is_const ty = is_set (F.is_const (F.canonical ty))
 let is_volatile ty = is_set (F.is_volatile (F.canonical ty))
 let is_restrict ty = is_set (F.is_restrict (F.canonical ty))
@@ -388,6 +389,39 @@ let signature ty =
           F.argument ty (Unsigned.UInt.of_int i));
     is_variadic = is_set (F.is_variadic ty);
   }
+
+type function_attribute = Never_returns | Called_differently
+
+(* How many times [word] is in [text]. *)
+let occurrences word text =
+  let rec count from found =
+    match String.find ~from word text with
+    | Some at -> count (at + 1) (found + 1)
+    | None -> found
+  in
+  count 0 0
+
+(* libclang has such an attribute only in the text of the type, in the middle of it
+   if the function returns a pointer to another one:
+
+     void ( *(int) __attribute__((noreturn)))(int)
+
+   The text also has those of each type in it, and a parameter or a result has the
+   same text there as alone. So [ty] has one of its own if there are more than in
+   all the parts together. *)
+let function_attribute ty =
+  let of_its_own word =
+    let count ty = occurrences word (text_of_what_it_is ty) in
+    let { result; params; is_variadic = _ } = signature (F.canonical ty) in
+    count ty
+    - List.fold ~init:0 (fun sum ty -> sum + count ty) (result :: params)
+  in
+  let never_returns = of_its_own "__attribute__((noreturn))" in
+  (* The second word is that of `__arm_streaming` and the like. *)
+  if of_its_own "__attribute__((" + of_its_own " __arm_" > never_returns then
+    Some Called_differently
+  else if never_returns > 0 then Some Never_returns
+  else None
 
 let enumerator_value ~enum cursor =
   match shape (enum_type enum) with

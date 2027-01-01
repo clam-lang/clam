@@ -1,0 +1,9 @@
+// A function that is called in another way than those of Clam can be called.
+module stdio = #include "<stdio.h>";
+module own = #include "own.h";
+
+int main() {
+    int n = own::other_convention(3);
+    stdio::printf(c"%d %d\n", n, (own::other_convention)(4));
+    return 0;
+}

@@ -1,0 +1,37 @@
+// Functions that are `noreturn` themselves, and attributes that are not a part of a type
+module stdio = #include "<stdio.h>";
+module own = #include "own.h";
+
+int one(int n) { return n; }
+
+void nothing(int n) {}
+
+void touch(int*? p) {}
+
+void*? allocate(unsigned long size) { return nullptr; }
+
+int main(char*[] args) {
+    void(int)* a = own::stop_now;
+    void(int)* b = own::stop_later;
+    void(int)* c = own::stop_old;
+    void(int)* d = own::stop_typed;
+    void(int)* e = own::exit;
+    void()* f = own::abort;
+    int(int)* g = own::pure_one;
+    int(int)* h = own::const_one;
+    int(int)* i = own::must;
+    void(int)* j = own::rare;
+    void(int)* k = own::quiet;
+    auto m = own::fresh;
+    auto n = own::say;
+    stdio::printf(
+        c"%d\n",
+        own::with(own::say, one, allocate, one, touch, nothing)
+    );
+    if (args.len > 100) {
+        own::call(own::stop_now);
+        own::call(own::exit);
+        own::stop_typed(1);
+    }
+    return 0;
+}

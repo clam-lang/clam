@@ -1,0 +1,24 @@
+error: giving a module `next` with the C type `int (int) __attribute__((preserve_most))` is not implemented yet
+    ┌─ main.clm:7:24
+  7 │  module sealed : Next = own; // error: who uses `sealed` cannot know that
+    │                         ^^^ 
+error: `next` as a value, with the C type `int (int) __attribute__((preserve_most))`, is not implemented yet
+    ┌─ main.clm:13:25
+ 13 │      int(int)* pointer = own::next; // error
+    │                          ^^^^^^^^^ 
+error: `next` as a value, with the C type `int (int) __attribute__((preserve_most))`, is not implemented yet
+    ┌─ main.clm:14:21
+ 14 │      auto address = &own::next; // error
+    │                      ^^^^^^^^^ 
+error: `next` as a value, with the C type `int (int) __attribute__((preserve_most))`, is not implemented yet
+    ┌─ main.clm:15:18
+ 15 │      auto macro = own::NEXT; // error
+    │                   ^^^^^^^^^ 
+error: `call`, which uses the C type `int (int) __attribute__((preserve_most))`, is not implemented yet
+    ┌─ main.clm:16:10
+ 16 │      own::call(one); // error: `call` takes such a pointer
+    │           ^^^^ 
+error: `next` as a value, with the C type `int (int) __attribute__((preserve_most))`, is not implemented yet
+    ┌─ main.clm:18:14
+ 18 │      return (*own::next)(called); // error
+    │               ^^^^^^^^^ 
