@@ -814,20 +814,6 @@ let signature_of (fn : Core.fn) : Core.signature =
     is_variadic = false;
   }
 
-(* Whether a function of the type [a] can be called as one of the type [b]. A
-   `restrict` on a parameter itself, or on the result, is not part of the type,
-   as in C, where the qualifiers of a parameter are not. *)
-let same_signature (a : Core.signature) (b : Core.signature) =
-  let plain ({ params; result; is_variadic } : Core.signature) : Core.signature
-      =
-    {
-      params = List.map Core_type.drop_outer_restrict params;
-      result = Core_type.drop_outer_restrict result;
-      is_variadic;
-    }
-  in
-  plain a = plain b
-
 let same_label (Core.Label a) (Core.Label b) = Int.equal a b
 
 let matches value (constant : Core.constant) =
@@ -917,8 +903,8 @@ and call_value run callee args ~called_as =
   | Function global -> (
       match run.find global with
       | Ok f ->
-          if not (same_signature (signature_of f.fn) called_as) then
-            stop Called_as_another_type;
+          if not (Core_type.signatures_compatible (signature_of f.fn) called_as)
+          then stop Called_as_another_type;
           invoke run f args
       | Error stopped ->
           run.stopped <- Some stopped;

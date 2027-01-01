@@ -35,9 +35,24 @@ constexpr int back_again(int(int)* f) {
 
 constexpr int first(int* restrict p) { return *p; }
 
-constexpr int without_restrict(int(int*)* f) {
+constexpr int without_restrict(int(int* restrict)* f) {
+    auto g = (int(int*)*)f;
     int n = 4;
-    return f(&n); // fine: a `restrict` on a parameter is not part of the type
+    return g(&n); // fine: the call is defined in C without the `restrict`
+}
+
+constexpr int loose(int* p) { return *p; }
+
+constexpr int with_restrict(int(int*)* f) {
+    auto g = (int(int* restrict)*)f;
+    int n = 5;
+    return g(&n); // fine: it adds a `restrict`, which `loose` does not need
+}
+
+constexpr long restrict_and_result(int(int*)* f) {
+    auto g = (long(int* restrict)*)f;
+    int n = 6;
+    return g(&n); // error: `loose` returns an `int`, not a `long`
 }
 
 int a = more_arguments(same);
@@ -47,3 +62,5 @@ bool d = as_bool(same);
 Pair e = as_pair(same);
 int f = back_again(same);
 int g = without_restrict(first);
+int h = with_restrict(loose);
+long i = restrict_and_result(loose);

@@ -3,33 +3,40 @@ error: evaluation of the initializer of a module-level variable failed
   7 │      return g(1, 2); // error: `same` takes one `int`
     │             ^^^^^^^ this calls a function as one of another type
     ·  
- 43 │  int a = more_arguments(same);
+ 58 │  int a = more_arguments(same);
     │          -------------------- in this call
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constexpr_call_as_another_type.clm:12:12
  12 │      return g(1.5f); // error: `same` takes an `int`
     │             ^^^^^^^ this calls a function as one of another type
     ·  
- 44 │  int b = another_parameter(same);
+ 59 │  int b = another_parameter(same);
     │          ----------------------- in this call
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constexpr_call_as_another_type.clm:17:12
  17 │      return g(1); // error: `same` returns an `int`, not a `long`
     │             ^^^^ this calls a function as one of another type
     ·  
- 45 │  long c = another_result(same);
+ 60 │  long c = another_result(same);
     │           -------------------- in this call
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constexpr_call_as_another_type.clm:22:12
  22 │      return g(1); // error: `same` returns an `int`, not a `bool`
     │             ^^^^ this calls a function as one of another type
     ·  
- 46 │  bool d = as_bool(same);
+ 61 │  bool d = as_bool(same);
     │           ------------- in this call
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constexpr_call_as_another_type.clm:27:12
  27 │      return g(1); // error: `same` returns an `int`, not a `Pair`
     │             ^^^^ this calls a function as one of another type
     ·  
- 47 │  Pair e = as_pair(same);
+ 62 │  Pair e = as_pair(same);
     │           ------------- in this call
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constexpr_call_as_another_type.clm:55:12
+ 55 │      return g(&n); // error: `loose` returns an `int`, not a `long`
+    │             ^^^^^ this calls a function as one of another type
+    ·  
+ 66 │  long i = restrict_and_result(loose);
+    │           -------------------------- in this call

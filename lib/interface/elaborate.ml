@@ -724,9 +724,7 @@ and signature t node suffix result : Ty.signature =
   {
     result = Ty.drop_outer_restrict result_ty.ty;
     params =
-      List.map
-        (fun p -> Ty.drop_outer_restrict (param_of_function_type t p))
-        (Fn_suffix.params suffix);
+      List.map (fun p -> param_of_function_type t p) (Fn_suffix.params suffix);
     is_variadic = Option.is_some (Fn_suffix.variadic suffix);
   }
 

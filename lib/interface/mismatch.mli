@@ -64,10 +64,10 @@ type t =
       (** [module type In { int f(); }], where the module has
           [module type In { extern int f(); }]. Two module types have to be the
           same. *)
-  | Param of Function_declarations.numbered_difference
-      (** `int f(int y)`, where the module type has `int f(int x);`: a name or
-          the `restrict` of a parameter, as {!Function_declarations} compares
-          them. The module type is the first declaration. *)
+  | Param_name of Function_declarations.name_difference
+      (** `int f(int y)`, where the module type has `int f(int x);`, as
+          {!Function_declarations} compares the names. The module type is the
+          first declaration. *)
 
 type functor_declared_in = Interface | Module_type
 

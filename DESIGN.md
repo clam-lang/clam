@@ -3562,6 +3562,73 @@ type Handler = void(Request* req, Response* res)*;    // named
   `keep` is right for every `T` that is a type of values, and it is checked once, with no `T` known. With `int(int)` for `T` both functions would be wrong. The alternative was to forbid both for every abstract type, which takes them from all code for a rare case. A module type can define the type, as `type Fn = int(int);`, or the module can make `T` the pointer, `int(int)*`. In OCaml there is no such rule, as a function is a value like any other.
 - `foo(a, b) * c;` is a declaration under the declaration-wins rule.
 
+#### `restrict` on a parameter is a part of the function type
+
+Two function types match exactly on a `restrict` on each parameter itself. `int(int* restrict, int* restrict, int)` and `int(int*, int*, int)` are two types, and a conversion between them in either direction is an error.
+
+```c
+int sum(int* restrict a, int* restrict b, int n); // assumes `a` and `b` don't overlap
+
+int(int*, int*, int)* f = sum; // error: mismatched types (before: accepted, as C drops `restrict` from the type)
+
+int call(int* p) {
+    return f(p, p, 4); // what it would allow: nothing says `p` may not be passed twice, and `sum` has undefined behaviour
+}
+
+int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+```
+
+```
+error: mismatched types
+    ┌─ sum.clm:3:27
+  3 │  int(int*, int*, int)* f = sum; // error: mismatched types (before: accepted, as C drops `restrict` from the type)
+    │                            ^^^ expected `int(int*, int*, int)*`, found `int(int* restrict, int* restrict, int)*`
+```
+
+C drops the `restrict` from the type of a function (C23 6.7.7.4), so a pointer of the second type can hold `sum`, and a call through it breaks a promise that nobody can see. With the `restrict` in the type, the promise travels with the pointer:
+
+```c
+int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+
+int(int* restrict, int* restrict, int)* f = sum; // fine: the type says what `sum` assumes
+
+int call(int* p, int* q) {
+    return f(p, q, 4); // fine: an `int*` is passed to an `int* restrict`, as in a call of `sum`
+}
+```
+
+An argument is passed to an `int* restrict` as in any call: it is a copy, so an `int*` is fine there. This also makes a redeclaration without the `restrict` one of another type: `` `scale` redeclared with a different type`` (see "The declarations of a function agree on what a caller sees").
+
+A function of a C header keeps C's type, in which the `restrict` does not count. This part is not decided yet: a header can declare one function twice, with the `restrict` and without it, as C allows, and its type in Clam would then depend on which declaration comes first.
+
+```c
+// own.h
+int scale(int *restrict out, int n);
+```
+
+```c
+// main.clm
+module own = #include "own.h";
+
+int(int*?, int)* plain = &own::scale; // fine: C's type, where `restrict` on a parameter does not count
+
+int(int*? restrict, int)* strict = &own::scale; // error: mismatched types
+
+int use(int* p) { return own::scale(p, 2); } // fine: as any call
+```
+
+```
+error: mismatched types
+    ┌─ main.clm:5:36
+  5 │  int(int*? restrict, int)* strict = &own::scale; // error: mismatched types
+    │                                     ^^^^^^^^^^^ expected `int(int*? restrict, int)*`, found `int(int*?, int)*`
+```
+
+Alternatives not taken:
+
+- To allow only the safe direction, a function without `restrict` where one with it is expected, as `const` can be added to what a pointer points to. It can come later without breaking code, which is why the strict rule is first.
+- C's rule, where `restrict` is dropped from a function type.
+
 ### Slices and strings
 
 - `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
@@ -3868,13 +3935,13 @@ The declarations of one function in Clam agree on everything that a caller can s
 |---|---|
 | the types of the parameters and of the result | must agree, as before |
 | `constexpr` and `extern` | must agree, as before |
-| `restrict` on a parameter itself | must agree |
+| `restrict` on a parameter itself | must agree, as a part of the type |
 | the name of a parameter | must agree, and be in every declaration or in none |
 | `const` or `volatile` on a parameter itself | only means something in the definition: a warning in a declaration without a body and in a function type |
 | `const`, `volatile` or `restrict` on the result itself | a warning wherever it is written, also in a function type |
 | `inline`, `_Noreturn` and attributes | must agree, once they are implemented |
 
-#### `restrict` and the names of the parameters agree
+#### The names of the parameters agree
 
 ```c
 int scale(int* restrict out, const int* in, int n); // what a caller can see
@@ -3884,19 +3951,16 @@ int scale(int* restrict out, const int* in, const int n) { // fine: `const int n
     return n;
 }
 
-int scale(int* out, const int* in, int n); // error: `restrict` differs
+int scale(int* out, const int* in, int n); // error: `restrict` is a part of the type
 int scale(int* restrict dst, const int* in, int n); // error: the parameter is named `out` in the first declaration
 int scale(int* restrict out, const int*, int n); // error: `in` has no name here
 ```
 
 ```
-error: `scale` redeclared with a different `restrict` on a parameter
-    ┌─ scale.clm:8:16
-  1 │  int scale(int* restrict out, const int* in, int n); // what a caller can see
-    │                          --- first declared here
-    ·
-  8 │  int scale(int* out, const int* in, int n); // error: `restrict` differs
-    │                 ^^^ `restrict` in the first declaration
+error: `scale` redeclared with a different type
+    ┌─ scale.clm:8:5
+  8 │  int scale(int* out, const int* in, int n); // error: `restrict` is a part of the type
+    │      ^^^^^ previously declared as `int(int* restrict, const int*, int)`
 error: `scale` redeclared with a different name for a parameter
     ┌─ scale.clm:9:25
   1 │  int scale(int* restrict out, const int* in, int n); // what a caller can see
@@ -3913,7 +3977,7 @@ error: `scale` redeclared with a different name for a parameter
     │                               ^^^^^^^^^^ named `in` in the first declaration
 ```
 
-Each later declaration is compared with the first. A caller relies on what it sees, and C ignores `restrict` and the names in a prototype, which lets a header hide a promise or tell another story than the definition.
+Each later declaration is compared with the first. A caller relies on what it sees, and C ignores `restrict` and the names in a prototype, which lets a header hide a promise or tell another story than the definition. The `restrict` is a part of the type (see "`restrict` on a parameter is a part of the function type"), so a declaration without it has another type.
 
 The `.clmi` is the caller's view, so it counts as the first declaration:
 
@@ -3968,7 +4032,7 @@ module same {
 }
 
 module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
-module strict : Getter = loose; // error: parameter 1 is `restrict` in the module type
+module strict : Getter = loose; // error: another type, as `restrict` is a part of it
 module fine : Getter = same;
 ```
 
@@ -3977,15 +4041,15 @@ error: `get` does not name its parameters as in the module type
     ┌─ getter.clm:23:26
  23 │  module viewed : Getter = counter; // error: parameter 2 is `n` in the module type
     │                           ^^^^^^^ parameter 2 is `n` in the module type, and `count` in the module
-error: `get` does not have the `restrict` of the module type
+error: `get` does not have the type that the module type gives it
     ┌─ getter.clm:24:26
- 24 │  module strict : Getter = loose; // error: parameter 1 is `restrict` in the module type
-    │                           ^^^^^ parameter 1 is `restrict` in the module type, and not in the module
+ 24 │  module strict : Getter = loose; // error: another type, as `restrict` is a part of it
+    │                           ^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`
 ```
 
 This holds wherever a module is checked against a module type: `module m : Getter = a;`, `module m : Getter { ... }`, `module m : Getter;` in a `.clmi`, and the argument of a functor whose parameter has the module type. The error is where the module is given the module type, as for a type that differs. A caller of `viewed::get` sees only `Getter`, as a caller of a `.clm` sees only its `.clmi`, and two rules for one case would be a trap. A module of a C header is compared by the types alone, as any of its declarations is.
 
-Only the interfaces are compared: the names and the `restrict` are in the interface of each function, so this needs no body of another module.
+Only the interfaces are compared: the names and the types are in the interface of each function, so this needs no body of another module.
 
 #### `const` on a parameter belongs to the definition
 
