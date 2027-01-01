@@ -77,13 +77,9 @@ type Key = int;
 let%expect_test "in a module of a module with a module type" =
   check [ Hover; Definition ]
     {|//- /main.clm
-module type Ord {
-    type Key;
-}
+module type Ord { type Key; }
 
-module type S {
-    module order : Ord;
-}
+module type S { module order : Ord; }
 
 module a = #include "a";
 module s : S = a;
@@ -106,9 +102,7 @@ type Key = int;
 let%expect_test "in what a functor makes" =
   check [ Hover; Definition ]
     {|//- /main.clm
-module type Ord {
-    type Key;
-}
+module type Ord { type Key; }
 
 module cell(elem : Ord) {
     type Cell = struct { elem::Key key; };
@@ -145,10 +139,8 @@ type Key = int;
 let%expect_test "in a functor with a module type, and in what it makes" =
   check [ Hover; Definition ]
     {|//- /main.clm
-module type Ord {
-    type Key;
-//       ^^^ def:Key
-}
+module type Ord { type Key; }
+//                     ^^^ def:Key
 
 module type CellOf {
     type Key;
@@ -185,12 +177,12 @@ b::Cell* f(b::Pair* pair, b::order::Key* k) { return b::first(pair); }
 // ^^^^ Cell
 //            ^^^^ Pair
 //                           ^^^^^ order
-//                                  ^^^ Key.2
+//                                  ^^^ order::Key
 //                                                      ^^^^^ first
 //- /int_ord.clm
 type Key = int;
 | // def:order
-//   ^^^ def:Key.2
+//   ^^^ def:order::Key
 |};
   [%expect
     {|
@@ -201,7 +193,7 @@ type Key = int;
     };
     Cell: type Cell;
     order: module b::order
-    Key.2: type Key;
+    order::Key: type Key;
     first: Cell* first(Pair*)
     |}]
 
@@ -272,9 +264,7 @@ int compare(int a, int b) { return a - b; }
 let%expect_test "in what a functor makes in its body" =
   check [ Hover; Definition ]
     {|//- /main.clm
-module type Ord {
-    type Key;
-}
+module type Ord { type Key; }
 
 module sorted(elem : Ord) {
     type Set = struct { elem::Key* key; };
@@ -306,12 +296,12 @@ type Key = int;
 |};
   [%expect
     {|
-    Set (main.clm:14): type Set = struct {
-        Key* key;
-    };
-    Set (main.clm:20): type Set = struct {
-        int* key;
-    };
+    Set, which differs:
+    //- /main.clm
+        int size(keys::Set* k) { return keys::size(k); }
+    //                 ^^^ type Set = struct { Key* key; };
+    int f(a::keys::Set* o) { return a::keys::size(o); }
+    //             ^^^ type Set = struct { int* key; };
     size: int size(Set*)
     keys: module a::keys
     |}]
@@ -392,7 +382,7 @@ module a = c::max(int_ord);
 
 int f(a::Held* h) { return a::max(1, 2); }
 //       ^^^^ Held
-//                            ^^^ max.2
+//                            ^^^ a::max
 //- /sigs.clm
 module type Ord {
     type Key;
@@ -404,12 +394,10 @@ module type MaxOf {
     type Held;
     Key max(Key a, Key b);
 }
-module type Collections {
-    module max(elem : Ord) : MaxOf<Key = elem::Key>;
-//             ^^^^ def:elem
-//                                       ^^^^ elem
-//                                             ^^^ Key
-}
+module type Collections { module max(elem : Ord) : MaxOf<Key = elem::Key>; }
+//                                   ^^^^ def:elem
+//                                                             ^^^^ elem
+//                                                                   ^^^ Key
 //- /coll.clm
 module sigs = #include "sigs";
 module max(e : sigs::Ord) {
@@ -418,7 +406,7 @@ module max(e : sigs::Ord) {
     type Held = struct { int n; };
 //       ^^^^ def:Held
     Key max(Key a, Key b) { return e::compare(a, b) > 0 ? a : b; }
-//      ^^^ def:max.2
+//      ^^^ def:a::max
 }
 //- /int_ord.clm
 type Key = int;
@@ -429,7 +417,7 @@ int compare(int a, int b) { return a - b; }
     {|
     max: module max(elem : Ord)
     Held: type Held;
-    max.2: int max(int, int)
+    a::max: int max(int, int)
     elem: module elem
     Key: type Key;
     |}]
@@ -467,10 +455,8 @@ module type MaxOf {
 //       ^^^^ def:Held
     Key max(Key a, Key b);
 }
-module type Collections {
-    module max(elem : Ord) : MaxOf<Key = elem::Key>;
-//         ^^^ def:max
-}
+module type Collections { module max(elem : Ord) : MaxOf<Key = elem::Key>; }
+//                               ^^^ def:max
 //- /coll.clm
 module sigs = #include "sigs";
 module max(e : sigs::Ord) {
@@ -557,8 +543,13 @@ int compare(int a, int b) { return a - b; }
 |};
   [%expect
     {|
-    max (main.clm:3): module max(elem : Ord)
-    max (coll.clm:7): module max(e : Ord)
+    max, which differs:
+    //- /main.clm
+    module b = coll::max(int_ord);
+    //               ^^^ module max(elem : Ord)
+    //- /coll.clm
+    module own = max(int_ord);
+    //           ^^^ module max(e : Ord)
     Held: type Held;
     max.2: int max(int, int)
     Ord: module type Ord
@@ -632,10 +623,8 @@ let%expect_test "a functor of a module type, and the code behind it" =
     {|//- /sigs.clm
 module type Any { type Key; }
 
-module type Boxes {
-    module box(elem : Any) : { int size(elem::Key* key); };
-//         ^^^ decl:box decl:box.2 decl:box.3 def:box.3
-}
+module type Boxes { module box(elem : Any) : { int size(elem::Key* key); }; }
+//                         ^^^ decl:box decl:lib::boxes::box decl:m::box def:m::box
 //- /main.clm
 module sigs = #include "sigs";
 module lib = #include "lib";
@@ -654,13 +643,13 @@ module theirs : sigs::Boxes = lib::boxes;
 module a = again::box(ints);
 //                ^^^ box
 module b = theirs::box(ints);
-//                 ^^^ box.2
+//                 ^^^ lib::boxes::box
 module c = lib::boxes::box(ints);
-//                     ^^^ box.2
+//                     ^^^ lib::boxes::box
 
 module use(m : sigs::Boxes) {
     module d = m::box(ints);
-//                ^^^ box.3
+//                ^^^ m::box
 }
 //- /lib.clmi
 module sigs = #include "sigs";
@@ -669,7 +658,7 @@ module boxes : sigs::Boxes;
 //- /lib.clm
 module boxes {
     module box(k : sigs::Any) {
-//         ^^^ def:box.2
+//         ^^^ def:lib::boxes::box
         int size(k::Key* key) { return 2; }
     }
 }
@@ -730,7 +719,9 @@ module apply(maker : sigs::Maker, e : sigs::Any) {
 module sigs = #include "sigs";
 module lib = #include "lib";
 
-module keys { type Key = int; }
+module keys {
+    type Key = int;
+}
 
 module local : sigs::Maker {
 //     ^^^^^ def:same.2
@@ -778,13 +769,15 @@ int main() {
     four::Cell*? f = four::none();
 //        ^^^^ Cell
 //                         ^^^^ none
-    return again::same::limit() + ours::same::limit() + deep::once::same::limit();
+    return again::same::limit()
 //                ^^^^ same
 //                      ^^^^^ limit
-//                                      ^^^^ same.2
-//                                            ^^^^^ limit.2
-//                                                                  ^^^^ same.2
-//                                                                        ^^^^^ limit.2
+        + ours::same::limit()
+//              ^^^^ same.2
+//                    ^^^^^ limit.2
+        + deep::once::same::limit();
+//                    ^^^^ same.2
+//                          ^^^^^ limit.2
 }
 |};
   [%expect {| |}]
@@ -835,15 +828,15 @@ module same = lib::first;
 //- /main.clm
 module lib = #include "lib";
 
-module keys { type Key = int; }
+module keys {
+    type Key = int;
+}
 
 module start = lib::apply(lib::second, keys);
 
-int main() {
-    return start::part::size();
-//                ^^^^ part
-//                      ^^^^ size
-}
+int main() { return start::part::size(); }
+//                         ^^^^ part
+//                               ^^^^ size
 |};
   [%expect {| |}]
 
@@ -868,7 +861,9 @@ module keys {
 //       ^^^ Key decl def
     module type Boxes { int depth; }
 //              ^^^^^ Boxes decl def
-    module box { int depth = 1; }
+    module box {
+        int depth = 1;
+    }
 }
 
 module tools : Maker {
@@ -905,11 +900,15 @@ a::copy::Key other = 2;
 //       ^^^ Key
 
 int main() {
-    return a::made::size() + b::once::made::size() + direct::size() + again::size() - 4;
+    return a::made::size()
 //                  ^^^^ size
-//                                          ^^^^ size
-//                                                           ^^^^ size
-//                                                                           ^^^^ size
+        + b::once::made::size()
+//                       ^^^^ size
+        + direct::size()
+//                ^^^^ size
+        + again::size()
+//               ^^^^ size
+        - 4;
 }
 |};
   [%expect {| |}]

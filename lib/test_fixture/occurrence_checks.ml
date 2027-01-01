@@ -254,12 +254,7 @@ let print_summaries fixture summary named =
   Marks.print_summaries fixture
     (List.concat_map
        (fun (tag, { names; _ }) ->
-         List.map
-           (fun { place; _ } ->
-             ( tag,
-               { path = place.path; offset = place.span.start },
-               summary place ))
-           names)
+         List.map (fun { place; _ } -> (tag, place, summary place)) names)
        named)
 
 let check ?summary fixture ~diagnostics occurrences =

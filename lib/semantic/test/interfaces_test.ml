@@ -116,11 +116,9 @@ int helper(int n) { return n; }
 //- /main.clm
 module store = #include "store";
 //     ^^^^^ store
-int f(store::Key* key) {
+int f(store::Key* key) { return store::get(key) + store::limit; }
 //           ^^^ Key
-    return store::get(key) + store::limit;
-//                ^^^ get
-//                                  ^^^^^ limit
-}
+//                                     ^^^ get
+//                                                       ^^^^^ limit
 |};
   [%expect {| |}]

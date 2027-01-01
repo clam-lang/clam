@@ -229,21 +229,101 @@ let fail_with_answers (fixture : Fixture.t) names diagnostics =
 
 (* {1 Summaries} *)
 
-let line_of (fixture : Fixture.t) ({ path; offset } : point) =
-  let file =
-    List.find
-      (fun (file : Fixture.file) -> Path.equal file.path path)
-      fixture.files
+(* [summary] on one line, with the indentation of each of its lines gone. *)
+let on_one_line summary =
+  String.split_on_char '\n' summary
+  |> List.map String.trim
+  |> List.filter (fun line -> not (String.equal line ""))
+  |> String.concat " "
+
+(* The lines of [places] with the summary of each under it, as marks of a
+   fixture, and the path of each file before its lines if [fixture] has more
+   than one file. *)
+let print_places (fixture : Fixture.t) places =
+  let several_files = List.length fixture.files > 1 in
+  let text_of path =
+    (List.find
+       (fun (file : Fixture.file) -> Path.equal file.path path)
+       fixture.files)
+      .text
   in
-  (Source.Lines.position (Source.Lines.of_text file.text) offset).line
+  let line_start ({ path; span } : place) =
+    let lines = Source.Lines.of_text (text_of path) in
+    let line = (Source.Lines.position lines span.start).line in
+    match Source.Lines.start lines line with
+    | Some start -> (path, start)
+    | None -> invalid_arg "a place in no line of its file"
+  in
+  let same_line (path, start) (path', start') =
+    Path.equal path path' && Source.Offset.equal start start'
+  in
+  let lines =
+    List.fold_left
+      (fun lines ((place : place), summary) ->
+        let key = line_start place in
+        let mark =
+          { Fixture.path = place.path; span = place.span; label = summary }
+        in
+        match lines with
+        | (key', marks) :: rest when same_line key key' ->
+            (key, mark :: marks) :: rest
+        | [] | _ :: _ -> (key, [ mark ]) :: lines)
+      [] places
+    |> List.rev
+  in
+  let _ =
+    List.fold_left
+      (fun previous ((path, start), marks) ->
+        let text = text_of path in
+        let start = Source.Offset.to_int start in
+        let stop =
+          match String.index_from_opt text start '\n' with
+          | Some newline -> newline + 1
+          | None -> String.length text
+        in
+        let shift offset =
+          Source.Offset.of_int (Source.Offset.to_int offset - start)
+        in
+        let marks =
+          List.rev_map
+            (fun (mark : Fixture.mark) ->
+              {
+                mark with
+                span =
+                  Source.Span.make (shift mark.span.start)
+                    (shift mark.span.stop);
+              })
+            marks
+        in
+        let file =
+          {
+            Fixture.path;
+            presence = Open;
+            text = String.sub text start (stop - start);
+          }
+        in
+        let rendered = Fixture.render { files = [ file ]; links = []; marks } in
+        let header = Format.asprintf "//- /%a\n" Path.pp path in
+        let rendered =
+          if String.starts_with ~prefix:header rendered then
+            String.drop (String.length header) rendered
+          else rendered
+        in
+        if several_files && not (Option.equal Path.equal previous (Some path))
+        then print_string header;
+        print_string rendered;
+        Some path)
+      None lines
+  in
+  ()
 
 let print_summaries fixture summaries =
   let show = Option.value ~default:"nothing" in
   let of_tag =
     List.fold_left
-      (fun map (tag, point, text) ->
+      (fun map (tag, place, text) ->
         String.Map.update tag
-          (fun found -> Some ((point, text) :: Option.value found ~default:[]))
+          (fun found -> Some ((place, text) :: Option.value found ~default:[]))
           map)
       String.Map.empty summaries
   in
@@ -255,11 +335,11 @@ let print_summaries fixture summaries =
              rest ->
         Format.printf "%s: %s@." tag (show first)
     | summaries ->
-        List.iter
-          (fun ((point : point), text) ->
-            Format.printf "%s (%a:%d): %s@." tag Path.pp point.path
-              (line_of fixture point) (show text))
-          summaries
+        Format.printf "%s, which differs:@." tag;
+        print_places fixture
+          (List.map
+             (fun (place, text) -> (place, on_one_line (show text)))
+             summaries)
   in
   let _ =
     List.fold_left

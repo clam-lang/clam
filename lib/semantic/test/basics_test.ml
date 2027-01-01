@@ -30,13 +30,11 @@ enum { RED, GREEN } colour = GREEN;
 int twice(int n);
 //  ^^^^^ twice decl
 
-int twice(int n) {
+int twice(int n) { return n * 2; }
 //  ^^^^^ twice def
 //            ^ n decl def
-    return n * 2;
-//  | return
-//         ^ n
-}
+//                 | return
+//                        ^ n
 
 int area(shape::Point* p, Id id) {
 //       ^^^^^ shape
@@ -189,9 +187,7 @@ enum { RED, GREEN } colour = GREEN;
 
 int twice(int n);
 
-int twice(int n) {
-    return n * 2;
-}
+int twice(int n) { return n * 2; }
 
 int area(shape::Point* p, Id id) {
 //              ^^^^^ Point
@@ -291,23 +287,15 @@ int g() { return again::f(); }
 let%expect_test "members" =
   check
     [ Hover; Definition; Highlight ]
-    {|type Point = struct {
-    int x;
-//      ^ x def
-    struct {
-        int depth;
-//          ^^^^^ depth def
-    };
-};
+    {|type Point = struct { int x; struct { int depth; }; };
+//                        ^ x def
+//                                        ^^^^^ depth def
 
 type Size = struct { int x; int y; };
 //                       ^ x.2 def
 
-type Number = union {
-    int whole;
-//      ^^^^^ whole def
-    float part;
-};
+type Number = union { int whole; float part; };
+//                        ^^^^^ whole def
 
 type Token = enum union {
     long number;
@@ -325,7 +313,9 @@ module boxes(elem : Any) {
 //                                      ^^^^^ count
 }
 
-module ints { type Key = int; }
+module ints {
+    type Key = int;
+}
 
 module a = boxes(ints);
 module b = boxes(ints);
@@ -348,9 +338,9 @@ long value(Token token) {
     Token other = { .number = 5 };
 //                   ^^^^^^ number
     switch (token) {
-    case .number(n): return n;
-//        ^^^^^^ number
-    case .end: return value(other);
+        case .number(n): return n;
+//            ^^^^^^ number
+        case .end: return value(other);
     }
 }
 |};
@@ -367,9 +357,7 @@ long value(Token token) {
 let%expect_test "a member of a body in a module type" =
   check
     [ Hover; Definition; Highlight ]
-    {|module type Pairs {
-    type Pair = struct { int first; };
-}
+    {|module type Pairs { type Pair = struct { int first; }; }
 
 module q {
     type Pair = struct { int first; };

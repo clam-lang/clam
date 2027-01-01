@@ -158,11 +158,9 @@ type Point = struct { int x; int y; };
 
 let%expect_test "a name that stands for nothing is none" =
   check [ Name_at; Referent ]
-    {|int f() {
-    return missing;
-//         | missing
-//         ^^^^^^^ error: cannot find `missing` in this scope
-}
+    {|int f() { return missing; }
+//               | missing
+//               ^^^^^^^ error: cannot find `missing` in this scope
 |};
   [%expect {|
 missing: nothing

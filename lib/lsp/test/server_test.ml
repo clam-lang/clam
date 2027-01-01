@@ -43,10 +43,8 @@ let%expect_test "an error, its label and its note" =
   check []
     {|int f();
 //  ^ error: `f` is declared but not defined | missing a definition | help: declare a function that is defined in C with `extern`
-int main() {
-    return missing;
-//         ^^^^^^^ error: cannot find `missing` in this scope | not found in this scope
-}
+int main() { return missing; }
+//                  ^^^^^^^ error: cannot find `missing` in this scope | not found in this scope
 |}
 
 let%expect_test "a change to an interface checks what includes it again" =
