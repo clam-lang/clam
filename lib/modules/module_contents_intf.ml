@@ -1202,6 +1202,21 @@ module type Reading = sig
   val next_index : t -> int
   (** [next_index m] is the first index that no symbol of the top level of [m]
       has. `Resolve` numbers the locals from there. *)
+
+  val aliased : t -> t
+  (** [aliased m] is the module that [m] is another name for, or [m] itself.
+
+      {v
+      module type Holds {
+          module order : Any;
+          module again = order;
+          module outside = shape;
+      }
+      v}
+
+      `again` is `order`, and `outside` is `shape`. Each has a [t] of its own in
+      the module type, as `again` is another module than `order` in a parameter
+      that has the module type, and so is an alias of `outside`. *)
 end
 
 module type S = sig
@@ -1285,21 +1300,6 @@ module type S = sig
   (** [same_entity a b] compares two functions, variables, types or constants by
       their symbols, and two typedefs or tags of C headers by the types that
       they stand for (see {!sameness}). *)
-
-  val aliased : t -> t
-  (** [aliased m] is the module that [m] is another name for, or [m] itself.
-
-      {v
-      module type Holds {
-          module order : Any;
-          module again = order;
-          module outside = shape;
-      }
-      v}
-
-      `again` is `order`, and `outside` is `shape`. Each has a [t] of its own in
-      the module type, as `again` is another module than `order` in a parameter
-      that has the module type, and so is an alias of `outside`. *)
 
   val same_module_type : t entry -> t entry -> bool
   (** [same_module_type a b] is whether both are names for one module type that

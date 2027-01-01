@@ -1,15 +1,11 @@
 open Ast
 
-type origin =
-  | From of Modules.t
-  | Second_name_of_argument of Modules.t
-  | In_braces
-
+type origin = From of Modules.t | Second_name_of_argument of Modules.t
+type naming = Named | Nameless
 type binding = { parameter : Modules.t; given : Modules.t }
 
 type t = {
-  file : Driver.file;
-  name : Token.t option;
+  naming : naming;
   module_ : Modules.t;
   origin : origin;
   code : Modules.t option;
@@ -35,7 +31,7 @@ let bindings_around around =
 (* The instance called [name], whose definitions are in [code], and each module in
    it, which has no name of its own here. So have the parameters and the results of
    the functors in them. *)
-let rec of_pairs ?code ?(bindings = []) file name pairs =
+let rec of_pairs ?code ?(bindings = []) naming pairs =
   let of_functors pair =
     Modules.paired_functors pair
     |> List.concat_map (fun functors ->
@@ -45,7 +41,7 @@ let rec of_pairs ?code ?(bindings = []) file name pairs =
               { parameter = declared; given = other })
         in
         Modules.pair_functor functors
-        |> of_pairs ~bindings:(parameters @ bindings) file None)
+        |> of_pairs ~bindings:(parameters @ bindings) Nameless)
   in
   pairs
   |> List.concat_map
@@ -54,8 +50,7 @@ let rec of_pairs ?code ?(bindings = []) file name pairs =
        ->
          let is_outermost = List.is_empty path in
          {
-           file;
-           name = (if is_outermost then name else None);
+           naming = (if is_outermost then naming else Nameless);
            module_;
            origin = From base;
            code = (if is_outermost then code else None);
@@ -65,32 +60,29 @@ let rec of_pairs ?code ?(bindings = []) file name pairs =
          :: of_functors pair)
 
 (* `s` and `s::order` for `module s : S = a;`, where `S` declares `order`. *)
-let with_modules_inside ?code file name
+let with_modules_inside ?code naming
     ({ base; result; at = _ } : Modules.instantiated) =
-  Modules.pair_instance base result |> of_pairs ?code file name
+  Modules.pair_instance base result |> of_pairs ?code naming
 
 (* `u::pick` for `module u = use(coll);`, if the body of `use` has `module pick =
    c::sorted;`, and each functor in what that makes. *)
-let rec of_shown_functor ~bindings file
+let rec of_shown_functor ~bindings
     ({ of_parameter; in_result; inside; _ } : Modules.shown_functor) =
   {
-    file;
-    name = None;
+    naming = Nameless;
     module_ = in_result.makes;
     origin = From of_parameter.makes;
     code = None;
     functors = [ { path = []; declared = of_parameter; other = in_result } ];
     bindings;
   }
-  :: List.concat_map (of_shown_functor ~bindings file) inside
+  :: List.concat_map (of_shown_functor ~bindings) inside
 
 (* `a::copy` for `module a = apply(keys);`, if the body of `apply` has `module copy
    = elem;`. *)
-let of_named_parameter ~bindings file ({ declared; other; _ } : Modules.paired)
-    =
+let of_named_parameter ~bindings ({ declared; other; _ } : Modules.paired) =
   {
-    file;
-    name = None;
+    naming = Nameless;
     module_ = other;
     origin = Second_name_of_argument declared;
     code = None;
@@ -99,62 +91,56 @@ let of_named_parameter ~bindings file ({ declared; other; _ } : Modules.paired)
   }
 
 (* What a functor makes, and each module in that which has a module type. *)
-let of_application (file : Driver.file) name node =
+let of_application (file : Driver.file) naming node =
   match Modules.written_application node file.names with
   | None -> []
   | Some ({ shown; named_parameters; arguments; around; _ } as application) ->
       let bindings = bindings_of arguments @ bindings_around around in
-      of_pairs ~bindings file name shown
-      @ List.map (of_named_parameter ~bindings file) named_parameters
+      of_pairs ~bindings naming shown
+      @ List.map (of_named_parameter ~bindings) named_parameters
       @ List.concat_map
-          (of_shown_functor ~bindings file)
+          (of_shown_functor ~bindings)
           (Modules.shown_functors application)
 
 (* What the module type of a body makes: an instance for the users, which can have
    a name, and the one that the body starts from. *)
-let of_ascription ?code file name : Modules.ascription -> t list = function
+let of_ascription ?code naming : Modules.ascription -> t list = function
   | Without_body { base; result; at } ->
-      with_modules_inside file name { base; result; at }
+      with_modules_inside naming { base; result; at }
   | With_body { base; inherited; result; at } ->
-      with_modules_inside file None { base; result = inherited; at }
+      with_modules_inside Nameless { base; result = inherited; at }
       @ Option.fold result ~none:[] ~some:(fun result ->
-          with_modules_inside ?code file name { base; result; at })
+          with_modules_inside ?code naming { base; result; at })
   | Of_interface { declared; inherited; arguments = _; at }
   | Of_declaration { declared; inherited; at } ->
-      with_modules_inside file None { base = declared; result = inherited; at }
+      with_modules_inside Nameless { base = declared; result = inherited; at }
 
-(* `module name { ... }` or `module name : S { ... }`. *)
-let of_module_with_body file name
+(* What the module type of `module name : S { ... }` makes. *)
+let of_module_with_body naming
     ({ ascription; body = { names; _ } } : Modules.module_with_body) =
-  {
-    file;
-    name;
-    module_ = names;
-    origin = In_braces;
-    code = None;
-    functors = [];
-    bindings = [];
-  }
-  :: Option.fold ascription ~none:[] ~some:(of_ascription ~code:names file name)
+  Option.fold ascription ~none:[] ~some:(of_ascription ~code:names naming)
+
+(* Whether the declaration has a name: an error without one names nothing. *)
+let naming_of = function Some (_ : Token.t) -> Named | None -> Nameless
 
 let rec of_decl (file : Driver.file) ~around = function
   | Decl_module decl ->
-      let name = Module_decl.name decl in
+      let naming = naming_of (Module_decl.name decl) in
       let with_type =
         match Modules.written_module_with_type decl file.names with
         | Some (Ascribed { base; result; at; implementation = code }) ->
-            with_modules_inside ~code file name { base; result; at }
+            with_modules_inside ~code naming { base; result; at }
         | Some (Named_parameter { parameter = base; result; at }) ->
-            with_modules_inside ~code:base file name { base; result; at }
-        | Some (Declared made) -> with_modules_inside file name made
+            with_modules_inside ~code:base naming { base; result; at }
+        | Some (Declared made) -> with_modules_inside naming made
         | None -> []
       in
       let made =
         match Module_decl.form decl with
-        | Some (Module_bound (Me_apply node)) -> of_application file name node
+        | Some (Module_bound (Me_apply node)) -> of_application file naming node
         | Some (Module_with_body _) ->
             Modules.written_module decl ~seen:around file.names
-            |> Option.fold ~none:[] ~some:(of_module_with_body file name)
+            |> Option.fold ~none:[] ~some:(of_module_with_body naming)
         | Some
             ( Module_bound (Me_path _ | Me_macro _ | Me_switch _ | Me_error _)
             | Functor_with_body _ | Functor_declared _ | Module_declared )
@@ -175,7 +161,7 @@ let rec of_decl (file : Driver.file) ~around = function
 and of_module_type (file : Driver.file) ~around = function
   | Some (Mt_with node) ->
       Modules.written_refinement node file.names
-      |> Option.fold ~none:[] ~some:(with_modules_inside file None)
+      |> Option.fold ~none:[] ~some:(with_modules_inside Nameless)
   | Some (Mt_body body) ->
       List.concat_map (of_decl file ~around) (Mt_body.decls body)
   | Some (Mt_path _ | Mt_error _) | None -> []
@@ -187,11 +173,11 @@ let of_functor (file : Driver.file)
     ({ parameters; ascription; body; _ } as functor_ : Modules.functor_) =
   let of_parameter ({ syntax; module_type; seen } : Modules.parameter) =
     of_module_type file ~around:seen (Functor_param.module_type syntax)
-    @ with_modules_inside file (Functor_param.name syntax) module_type
+    @ with_modules_inside (naming_of (Functor_param.name syntax)) module_type
   in
   let code = Option.map (fun ({ names; _ } : Modules.body) -> names) body in
   List.concat_map of_parameter parameters
-  @ Option.fold ~none:[] ~some:(of_ascription ?code file None) ascription
+  @ Option.fold ~none:[] ~some:(of_ascription ?code Nameless) ascription
   @ List.concat_map (of_body file)
       (Modules.bodies_of_functor functor_ file.names)
 
@@ -415,17 +401,16 @@ let symbols_in_base instances =
               else first_of_symbol symbol (in_base ~found ~bindings) index)
             (counterparts (Modules.pair_with module_ base))
             index
-      | Second_name_of_argument _ | In_braces -> index)
+      | Second_name_of_argument _ -> index)
     Symbol.Map.empty instances
 
 let modules_in_base instances =
   List.fold_left
-    (fun index { name; module_; origin; bindings; _ } ->
-      match (name, origin, Modules.instance_id module_) with
-      | None, (From base | Second_name_of_argument base), Some id ->
+    (fun index { naming; module_; origin; bindings; _ } ->
+      match (naming, origin, Modules.instance_id module_) with
+      | Nameless, (From base | Second_name_of_argument base), Some id ->
           first_of_instance id (in_base ~found:base ~bindings) index
-      | (Some _ | None), (From _ | Second_name_of_argument _ | In_braces), _ ->
-          index)
+      | (Named | Nameless), (From _ | Second_name_of_argument _), _ -> index)
     Symbol.Instance_id.Map.empty instances
 
 let named instances =
@@ -507,7 +492,7 @@ let module_types_in_base instances =
       match origin with
       | From base ->
           List.fold_left (add base) index (Modules.known_module_types module_)
-      | Second_name_of_argument _ | In_braces -> index)
+      | Second_name_of_argument _ -> index)
     Modules.Module_type_map.empty instances
 
 let index_of instances =
@@ -563,17 +548,20 @@ let functor_in_code index functor_ =
   Symbol.Application.Functor_map.find_opt functor_
     (Lazy.force index.in_code).functors
 
-let rec place_of index module_ =
+let base_of_nameless index module_ =
   match
     Modules.instance_id module_
     |> Option.and_then (fun id ->
         Symbol.Instance_id.Map.find_opt id (Lazy.force index.named))
   with
-  | Some { file; name = Some name; _ } -> Some (file, name)
-  | Some { name = None; origin = From base | Second_name_of_argument base; _ }
-    ->
-      place_of index base
-  | Some { name = None; origin = In_braces; _ } | None -> None
+  | Some
+      {
+        naming = Nameless;
+        origin = From base | Second_name_of_argument base;
+        _;
+      } ->
+      Some base
+  | Some { naming = Named; _ } | None -> None
 
 let module_type_in_base index ~name declares =
   Modules.Module_type_map.find_opt declares

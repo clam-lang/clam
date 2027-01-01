@@ -2,17 +2,6 @@ open Ast
 
 type t = { span : Source.Span.t; referent : Named.referent }
 
-let known : _ Modules.entry option -> _ = function
-  | Some (Known known) -> Some known
-  | Some (Unknown | Not_implemented _) | None -> None
-
-let find_module (token : Token.t) names =
-  Token.name token
-  |> Option.and_then (fun name ->
-      match Modules.find_module name names |> known with
-      | Some (Modules.Plain module_) -> Some (Named.Module { name; module_ })
-      | Some (Functor _) | None -> None)
-
 let is_in node (token : Token.t) =
   span node
   |> Option.exists (fun ({ start; stop } : Source.Span.t) ->
@@ -23,115 +12,18 @@ let is_in_ascription decl token =
   Module_decl.ascription decl
   |> Option.exists (fun ascription -> is_in ascription token)
 
-(* The names that [token] sees in the head of a functor: for the module type of a
-   parameter the parameters before it, and for the module type of the functor all
-   of its parameters. *)
-let names_in_head decl token
-    ({ parameters; seen_by_ascription; _ } : Modules.functor_) =
-  let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
-    if is_in syntax token then Some seen else None
-  in
-  match List.find_map of_parameter parameters with
-  | Some seen -> Some seen
-  | None ->
-      if is_in_ascription decl token then Some seen_by_ascription else None
-
-(* The names that the token sees: those of the file, or of the innermost body that
-   it is written in, of a functor or of a module.
-
-     module elem = #include "int_ord";
-     module cell(elem : Ord) {
-         type Cell = elem::Key*;          `elem` is the parameter
-     }
-     module counter {
-         module elem = #include "long_ord";
-         type Key = elem::Key;            `elem` is the one of `counter`
-     }
-
-   The declarations that the token is in are found from the token up, and not by
-   searching each list of declarations, so that this does not cost more in a
-   file with more of them. *)
-let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
-  let file = analysis.root.names in
-  let token = at.token in
-  let rec seen_among enclosing around =
-    match enclosing with
-    | Decl_module decl :: inner ->
-        let seen = Option.value ~default:around (seen_in decl inner around) in
-        Module_decl.ascription decl
-        |> Option.and_then Module_ascription.module_type
-        |> seen_in_module_type inner seen
-    | Decl_module_type decl :: inner ->
-        seen_in_module_type inner around (Module_type_decl.module_type decl)
-    | ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
-      | Decl_macro _ | Decl_attr _ | Decl_using _ | Decl_error _ )
-      :: _
-    | [] ->
-        around
-  and seen_in_module_type inner around = function
-    | Some (Mt_body body) when is_in body token ->
-        Modules.written_body body file
-        |> Option.fold ~none:around ~some:(fun declared ->
-            seen_among inner (Modules.within ~around declared))
-    | Some (Mt_body _ | Mt_with _ | Mt_path _ | Mt_error _) | None -> around
-  and seen_in decl inner around =
-    match Module_decl.form decl with
-    | Some (Module_with_body body) when is_in body token ->
-        Modules.written_module decl ~seen:around file
-        |> Option.map (fun ({ body; _ } : Modules.module_with_body) ->
-            seen_in_body inner body)
-    | Some (Functor_with_body { body; _ }) when is_in body token ->
-        Modules.written_functor decl ~seen:around file
-        |> Option.and_then (fun (functor_ : Modules.functor_) -> functor_.body)
-        |> Option.map (seen_in_body inner)
-    | Some (Functor_with_body _ | Functor_declared _) ->
-        Modules.written_functor decl ~seen:around file
-        |> Option.and_then (names_in_head decl token)
-    | Some (Module_with_body _ | Module_bound _ | Module_declared) | None ->
-        None
-  and seen_in_body inner ({ names; decls = _; owner = _ } : Modules.body) =
-    seen_among inner names
-  in
-  let outermost_first =
-    List.rev (List.filter_map Ast.decl (Cst.Node.token_ancestors at))
-  in
-  seen_among outermost_first file
-
 (* What the phases noted that the token stands for: so far, the member of `x`
    in `copy.x`, `.x = 1` and `struct { int x; }`, the variable of `copy` in
    `auto copy = *p;` and `copy.x`, the function of `sum` in
    `int sum(Point* p);`, the module of `shape` and the function of `sum` in
-   `shape::sum(p)`, in a function and in a type, and the functor of `cell` in
-   `module a = cell(ints);`. *)
+   `shape::sum(p)`, in a function and in a type, the functor of `cell` in
+   `module a = cell(ints);`, the module of `a` there, and the module type of
+   `Ord` in `module type Ord { type Key; }`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
       Some referent
   | Some _ | None -> None
-
-(* The name in `module type Ord { ... }`. *)
-let in_module_type_declaration (analysis : Driver.analysis)
-    (at : Cst.Node.token) =
-  let names = names_at analysis at in
-  let is_at_token (name : Token.t) =
-    Source.Span.equal name.span at.token.span
-  in
-  let declared decl =
-    match Module_type_decl.name decl with
-    | Some token when is_at_token token ->
-        Token.name token
-        |> Option.and_then (fun name ->
-            Modules.find_module_type name names
-            |> known
-            |> Option.map (fun declares -> Named.Module_type { name; declares }))
-    | Some _ | None -> None
-  in
-  let ancestors = Cst.Node.token_ancestors at in
-  match
-    (List.find_map Ast.decl ancestors, List.find_map Ast.module_type ancestors)
-  with
-  | Some (Decl_module_type decl), None -> declared decl
-  | _, (Some (Mt_path _ | Mt_with _ | Mt_body _ | Mt_error _) | None) -> None
 
 let is_in_body decl token =
   match Module_decl.form decl with
@@ -139,10 +31,11 @@ let is_in_body decl token =
       is_in body token
   | Some (Functor_declared _ | Module_bound _ | Module_declared) | None -> false
 
-(* The module that a declaration names, with the token anywhere in it but in the
-   braces of a body, in its module type, or in a path. A name in a path, as `b`
-   in `module c = b;`, stands for what `Modules` noted that it names, or for
-   nothing. *)
+(* The module that a declaration names, at a word of it other than its name:
+   `#include` and `"shape"` in [module shape = #include "shape";]. It is what
+   the name of the declaration was noted as, and nothing at a word in the
+   braces of a body, in its module type, or in a path, as `b` in
+   `module c = b;`, which stands for what `Modules` noted that it names. *)
 let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
   | Some (Decl_module decl)
@@ -150,8 +43,7 @@ let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
            (is_in_body decl at.token
            || is_in_ascription decl at.token
            || Option.is_some (Ast.path at.owner)) ->
-      Module_decl.name decl
-      |> Option.and_then (fun name -> find_module name (names_at analysis at))
+      Module_decl.name decl |> Option.and_then (noted analysis)
   | Some
       ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
       | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
@@ -163,7 +55,6 @@ let referent analysis (at : Cst.Node.token) =
   let ways =
     [
       (fun () -> noted analysis at.token);
-      (fun () -> in_module_type_declaration analysis at);
       (fun () -> in_module_declaration analysis at);
     ]
   in

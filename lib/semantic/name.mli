@@ -20,10 +20,9 @@
              |   Cst.Node.token_at_offset
              v
       the token `sum`
-             |   is it the name in a declaration?       no
-             |   is it in a path?                       yes: `shape::sum`
-             |       is it before the last name?        no, so not a module
-             |       what does `Resolve` say of it?     the function `sum`
+             |   did a phase note a name there?         yes: `Resolve`, when
+             |   (Named.at, in the table of the file)   it looked up
+             |                                          `shape::sum`
              v
       Symbol `sum` of the module `shape`
     v}
@@ -35,8 +34,10 @@
     ----------------------  ---------------------------------------------
     copy, on either line    Symbol of the variable
     shape, in shape::sum    Module shape
-    #include, or "shape"    Module shape: a whole declaration of a module
-                            stands for it
+    shape, in module shape  Module shape, which `Modules` noted there
+    #include, or "shape"    Module shape: each word of a declaration of a
+                            module but its paths stands for what its name
+                            was noted as
     int_ord, in             Module int_ord, and not what the declaration
       cell(int_ord)         makes
     Ord, in                 Module type Ord, and not the module `s`

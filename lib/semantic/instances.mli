@@ -1,7 +1,7 @@
-(** Finds the modules that a file makes: those that are written in it with a
-    body, those that are given a module type, the parameters of functors, and
-    what functors make. Their names and types have symbols of their own, which
-    no declaration has, so a search goes back from them to what is written:
+(** Finds the modules that a file makes: those that are given a module type, the
+    parameters of functors, and what functors make. Their names and types have
+    symbols of their own, which no declaration has, so a search goes back from
+    them to what is written:
 
     {v
     module type Ord {
@@ -11,7 +11,9 @@
     int f(s::Key* k) { return 0; }
     v}
 
-    For `s::Key`, `s` is declared on line 4, and its `Key` on line 2. *)
+    For `s::Key`, `s` is declared on line 4, and its `Key` on line 2. The place
+    of `s` is in the table of the file ([Named.places]); this module knows the
+    way from `s::Key` to the `Key` of `Ord`. *)
 
 type origin =
   | From of Modules.t
@@ -28,17 +30,25 @@ type origin =
           `a::copy` is a module of its own, but what is in it are the names of
           `keys`. So only the module leads to the body, and its `Key` does not.
       *)
-  | In_braces  (** [module counter { ... }], whose names are declared there *)
+
+(** Whether a declaration gives the module its name. *)
+type naming =
+  | Named
+      (** `s` of `module s : Ord = int_ord;`, `b` of `module b =
+          cell(int_ord);`, and the parameter `elem` of
+          [module cell(elem : Ord) { }]: the name is where the module is
+          declared *)
+  | Nameless
+      (** `s::inner`, if `Ord` has a module `inner`, the module that a body with
+          a module type starts from, and what `S<N = T>` makes: each has the
+          place of what it is made from *)
 
 type binding = { parameter : Modules.t; given : Modules.t }
 (** What a parameter of a functor stands for: `elem` and `int_ord` for
     `cell(int_ord)`. *)
 
 type t = {
-  file : Driver.file;  (** where it is written *)
-  name : Token.t option;
-      (** of the module or the parameter, and [None] for `S<N = T>`, which makes
-          a module type, and for a module inside an instance *)
+  naming : naming;
   module_ : Modules.t;
   origin : origin;
   code : Modules.t option;
@@ -151,18 +161,20 @@ val functor_in_code :
     `c::sorted`, after `module c : Collections = coll;`. It is [None] if none of
     them has [functor_], or has no code in its file. *)
 
-val place_of : index -> Modules.t -> (Driver.file * Token.t) option
-(** [place_of index m] is where the name of [m] is declared, if [m] is one of
-    the modules of [index]. For a module inside another, it is in the module
-    type, or in the body of the functor that makes it:
+val base_of_nameless : index -> Modules.t -> Modules.t option
+(** [base_of_nameless index m] is what [m] is made from, if [m] is one of the
+    modules of [index] and [Nameless]: a module inside another, whose name is
+    declared in the module type, or in the body of the functor that makes it. It
+    is [None] for a module that has a name of its own, which is where that is
+    declared:
 
     {v
     // coll.clm
     module cell(elem : Ord) {
-        module own : Ord = elem;           `own`, for `b::own`
+        module own : Ord = elem;           `own`, the base of `b::own`
     }
     // main.clm
-    module b = coll::cell(int_ord);        `b`
+    module b = coll::cell(int_ord);        `b`, which is Named
     v} *)
 
 val module_type_in_base : index -> name:string -> Modules.t -> Modules.t option

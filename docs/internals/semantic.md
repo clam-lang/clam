@@ -180,7 +180,7 @@ Before, the `::` stood for the whole path, here `Point`. That came from finding 
 
 ## The kind of name decides where its referent is found
 
-`Name.at` answers from what the check found. Where it looks depends on the kind of name. For most names the phases note what the name stands for while they resolve it, and `Name.at` only looks that up. For the name that a module or a module type declares it finds the referent again from the syntax:
+`Name.at` answers from what the check found. The phases note what each name stands for while they resolve it, and `Name.at` only looks that up. Which phase noted it depends on the kind of name:
 
 | The name is | Example | Found in |
 |---|---|---|
@@ -192,12 +192,12 @@ Before, the `::` stood for the whole path, here `Point`. That came from finding 
 | a name in the path of a module, or in a `using` | `coll` and `cell` in `module a = coll::cell(ints);` | what `Modules` noted (`Named.at`) |
 | a name in the path of a module type | `Ord` in `module s : Ord = a;` | what `Modules` noted (`Named.at`) |
 | what is given a type in one | `Key` in `Ord<Key = int>` | what `Modules` noted (`Named.at`) |
-| the name that a module declares | `a` in `module a = coll::cell(ints);` | `Modules.find_module` in the body around it |
-| the name that a module type declares | `Ord` in `module type Ord { type Key; }` | `Modules.find_module_type` in the body around it |
+| the name that a module declares | `a` in `module a = coll::cell(ints);`, and the parameter `elem` in `module cell(elem : Ord) { }` | what `Modules` noted (`Named.at`) |
+| the name that a module type declares | `Ord` in `module type Ord { type Key; }` | what `Modules` noted (`Named.at`) |
 | a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | what the check noted (`Named.at`) |
 | a member or a case that is declared | `x` in `struct { int x; }` | what `Interface`, or the check for a body in a function, noted (`Named.at`) |
 
-In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for `m`, but not what is in its module type. A functor is a referent of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for what the name `m` was noted as, but not what is in its module type. This is the one answer that looks at the syntax: it finds the declaration around the word, and asks the table what its name is. A functor is a referent of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
 ## A name is looked up from the innermost body around it
 
@@ -221,7 +221,7 @@ module outer {
 }
 ```
 
-The phases look each path up where they read it, so they have that body at hand. For the names that `Name` finds again from the syntax, those that modules and module types declare, it finds the body (`names_at` in `name.ml`). The bodies that the name is in are found from its token up, through the declarations that hold it. Searching the declarations of the file for the one that holds it cost as much as the file was long, and a highlight asks this for many names.
+The phases look each path up where they read it, so they have that body at hand. So do they for the names that modules and module types declare: `Modules` notes each where it declares it, in the body that it is reading. `Name` used to find that body again from the token up, through the declarations that hold it.
 
 ## A member is what the check found from the type
 
@@ -400,15 +400,45 @@ A name that answers now, and did not before, is the module of a `using module sh
 
 `Named.same` says whether two referents are one symbol, module, functor, module type or member. Two symbols are compared by their ids, and two members by their body and index. Two modules are compared as `Modules.same_module` does, which compares some of them by the value itself. Two checks of one file make two such values, so `Named.same` is no equality across checks.
 
-## The place of a module comes from the syntax
+## The place of a module is where `Modules` declared it
 
-A `Modules.t` knows what a module declares, but not where. The tables have the places of symbols and members, but not yet those of modules, functors and module types. These modules find those, for the searches of `Definition`:
+A `Modules.t` knows what a module declares, but not where. So `Modules` notes the name of each module and module type that it declares, with the module or what the module type declares, as it does for a symbol (`Modules.noted_name`, and [modules.md](modules.md), "Each name that declares a symbol is noted beside the module"). The table of the file then has them by what they stand for (`Named.places`), and `Check_index.declared` asks the table of each file, as for a symbol:
 
-`Instances` knows where each module gets its name, if that is not a file. `outer::elem` above is one that is written in braces, so it goes to the name before them.
+```c
+module type Ord { // `Ord` declares the module type
+    type Key;
+}
 
-It also exists for a module that has a module type, as `s` in `module s : Ord = a;` or a parameter of a functor. Its names have symbols of their own, which no declaration has. So `s` goes to where `s` is written, and `s::Key` to the `Key` of `Ord`.
+module ints { // `ints` declares the module
+    type Key = int;
+}
 
-A module type is found by what it declares (`Module_types`), as another name for it has the same. One that is inside an instance, such as `one::Step`, is found in the module type that the instance is made from.
+module s : Ord = ints;   // `s` declares the instance of `Ord`
+module t = s;            // `t` is an alias: it uses the instance `s`
+module type Again = Ord; // `Again` is an alias: it uses what `Ord` declares
+
+s::Key* first(s::Key* keys) { return keys; } // `s` uses the instance
+```
+
+| the name | noted as | a place of |
+|---|---|---|
+| `Ord` | declares, in a module | the module type that `Ord` and `Again` name |
+| `ints` | declares, in a module | the module `ints` |
+| `s` | declares, in a module | the instance `s` |
+| `t` | uses the instance `s` | nothing |
+| `Again` | uses the module type of `Ord` | nothing |
+
+An alias only names again what is declared elsewhere (`Modules.naming`), so it is noted as a use, and `t` goes to `s`, and `Again` to `Ord`. Had it been a place, the alias in `module m = a::m;` in one file would be the first place of the `m` that `a.clmi` declares, if that file came first. The declaration is the first place, in the order of the files and of the text. A name that is declared in the braces of a module type is written `In_module_type` there, by the owner that `Modules` noted with it, as for a symbol.
+
+An alias in a module type, as `again` in `module type Holds { module order : Any; module again = order; }`, is a module of its own, as each parameter with the module type has its own `again`. It is still another name for `order` (`Modules.aliased`), so it goes to `order`. Before, it went to the start of the file.
+
+The code of a module can be a module that no name declares: the body in braces of `module one : Counter { ... }`, or the `cell(ints)` of `module made : Counter = cell(ints);`. Users see `one` and `made`, the instances of `Counter` that the names declare. So the search for a definition goes towards the code for as long as it finds places, and the last place is the answer, as for a symbol.
+
+A file is a module that is declared by no name, as `module shape = #include "shape";` is an alias. Its place is its start. So only a module of an instance is looked for in the tables: one that is written in braces, that is given a module type, that a functor makes, or a parameter.
+
+`Instances` knows the modules of instances that have no name of their own: a module in an instance, as `s::inner` if `Ord` had a module `inner`, goes to the `inner` of `Ord` (`Instances.base_of_nameless`). Its names have symbols of their own too, which no declaration has. So `s::Key` goes to the `Key` of `Ord`.
+
+A module type of an instance, such as `one::Step` after `module one : Counter { ... }`, is declared by no name either. It is found in the module type that the instance is made from (`Instances.module_type_in_base`).
 
 What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, the declaration of `a::holds` is the `holds` in there, as for any module with one.
 
@@ -557,7 +587,7 @@ For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the funct
 
 ### Each step of a search is a lookup
 
-A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and `References` makes one search for each name it compares. So a `Workspace` keeps a `Check_index` for each check that a search goes through. It asks the table of each file where a symbol is declared (`Named.places`), and finds once what each instance leads to, in maps (`Instances.index`, `Module_types.index`). The workspace also checks each `.clm` only once, as it knows a file by its canonical path, also when it is reached by two paths.
+A step asks what an instance, a `.clm` or a file has for one symbol, module or functor. Going through all the instances or all the declarations for each step would cost as much as the program for each search, and `References` makes one search for each name it compares. So a `Workspace` keeps a `Check_index` for each check that a search goes through. It asks the table of each file where a symbol, a module or a module type is declared (`Named.places`), and finds once what each instance leads to, in maps (`Instances.index`). The workspace also checks each `.clm` only once, as it knows a file by its canonical path, also when it is reached by two paths.
 
 Each map keeps the first entry of each key, in the order in which the search went through the list before. So what a search finds does not change.
 
@@ -613,7 +643,7 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 ### What only a module type defines is compared by what it is
 
-`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count. For a symbol or a member, the table of the file says that its name there is written `In_module_type`. A module, a functor or a module type is not in the table yet, so `Module_type_bodies` finds the braces around its name in the syntax. There, two names are the same only if they stand for one symbol, module, functor or module type (`Named.same`). The same holds for a name that the search finds no place for.
+`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count. For a symbol, a member, a module or a module type, the table of the file says that its name there is written `In_module_type`. A functor is not in the table yet, so `Module_type_bodies` finds the braces around its name in the syntax. There, two names are the same only if they stand for one symbol, module, functor or module type (`Named.same`). The same holds for a name that the search finds no place for.
 
 ### Only names spelled alike are looked at
 
@@ -884,7 +914,7 @@ module type Ord {
 }
 
 module cell(elem : Ord) {
-//          | def:elem
+//          ^^^^ elem def
 //                 ^^^ Ord
     elem::Key keep(elem::Key key) { return key; }
 //  ^^^^ elem
@@ -897,18 +927,18 @@ module cell(elem : Ord) {
 }
 ```
 
-`elem::Key` is a local of the file, defined by the `Key` of `Ord`, and `elem` is global: its moniker is the place of the parameter, whose name is no occurrence. The offsets of a moniker are in one test, "the example of occurrences.mli", which prints them as the table above.
+`elem::Key` is a local of the file, defined by the `Key` of `Ord`, and `elem` is global: its moniker is the place of the parameter, whose name defines it. The offsets of a moniker are in one test, "the example of occurrences.mli", which prints them as the table above.
 
 ## What is missing
 
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
-- The name of a functor in its declaration, and the name of a parameter in it, stand for nothing: `cell` and `elem` in `module cell(elem : Ord) { ... }`.
+- The name of a functor in its declaration stands for nothing: `cell` in `module cell(elem : Ord) { ... }`. Its parameter `elem` stands for the parameter.
 - A summary of a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
-- The name of a functor and of its parameters in `module cell(elem : Ord)` have no occurrence, as they stand for nothing (above), so an index has no definition for them.
+- The name of a functor in `module cell(elem : Ord)` has no occurrence, as it stands for nothing (above), so an index has no definition for it.
 
 ## Where to look
 
@@ -919,6 +949,6 @@ module cell(elem : Ord) {
 5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name. `references.mli` uses it to find the names that are the same thing.
 6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals, with `Modules.Module_map` for the modules.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
-8. `lib/semantic/instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
+8. `lib/semantic/instances.mli` finds what the modules of instances are made from, `functors.mli` where functors are written, and `module_type_bodies.mli` the braces of module types around them.
 9. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
 10. `lib/semantic/test`: `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

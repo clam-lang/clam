@@ -54,7 +54,7 @@ module int_ord {
 
 module cell(elem : Ord) {
 //     | def:cell
-//          | def:elem
+//          ^^^^ elem def
 //                 ^^^ Ord
     int checks = 0;
 //      ^^^^^^ checks def
@@ -136,9 +136,9 @@ int area(shape::Point* p) {
     int_ord::compare: int compare(int, int)
     m: int m
     n: int n
+    elem: module elem
     checks: int checks
     same: int same(Key, Key)
-    elem: module elem
     elem::Key: type Key;
     left: Key left
     right: Key right
@@ -162,7 +162,7 @@ let%expect_test "the example of docs/internals/semantic.md" =
 //                     ^^^ Key def def:elem::Key
 
 module cell(elem : Ord) {
-//          | def:elem
+//          ^^^^ elem def
 //                 ^^^ Ord
     elem::Key keep(elem::Key key) { return key; }
 //  ^^^^ elem
@@ -190,9 +190,9 @@ module type Has { module inner : Any; }
 //                               ^^^ Any
 
 module pair(m : Has, n : Has) {
-//          | def:m
+//          ^ m def
 //              ^^^ Has
-//                   | def:n
+//                   ^ n def
 //                       ^^^ Has
     type First = m::inner::Key;
 //       ^^^^^ First def
@@ -228,7 +228,7 @@ module type Has { module inner : Any; }
 //                               ^^^ Any
 
 module pair(m : Has) {
-//          | def:m
+//          ^ m def
 //              ^^^ Has
     module alias = m::inner;
 //         ^^^^^ alias local decl
@@ -399,7 +399,7 @@ module type Ord { type Key; }
 module a = #include "a";
 //     ^ a
 module cell(elem : a::Ord) {
-//          | def:elem
+//          ^^^^ elem def
 //                 ^ a
 //                    ^^^ Ord
     type First = elem::Key;
