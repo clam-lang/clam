@@ -17,6 +17,7 @@
   c_headers
   interface_artifact
   core_eval
-  driver)
+  driver
+  written_value)
  (preprocess
   (pps ppx_expect)))

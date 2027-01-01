@@ -115,7 +115,7 @@ let follow { defined_as; _ } module_ =
           id )
     with
     | None, _ | _, None -> module_
-    | Some _, Some next when next == module_ -> module_
+    | Some _, Some next when same_declaration next module_ -> module_
     | Some id, Some _ when Instance_id.Set.mem id seen ->
         failwith "a module that is defined as itself"
     | Some id, Some next -> from ~seen:(Instance_id.Set.add id seen) next
@@ -127,7 +127,8 @@ let follow_functor { defined_as; _ } functor_ =
     let id = functor_.functor_ in
     match Instance.functor_became defined_as functor_ with
     | None -> functor_
-    | Some next when next == functor_ -> functor_
+    | Some next when Symbol.Application.equal_functors next.functor_ id ->
+        functor_
     | Some _ when Functor_set.mem id seen ->
         failwith "a functor that is defined as itself"
     | Some next -> from ~seen:(Functor_set.add id seen) next
@@ -221,11 +222,11 @@ let same_binding
   let matched_with wanted =
     pairs
     |> List.find_map (fun { declared; other; _ } ->
-        if declared == wanted then Some other else None)
+        if same_declaration declared wanted then Some other else None)
   in
   let is_declared wanted =
     List.exists
-      (fun ({ declared; _ } : paired) -> declared == wanted)
+      (fun ({ declared; _ } : paired) -> same_declaration declared wanted)
       of_module_type
   in
   let functor_matched_with wanted pairs =
@@ -339,7 +340,7 @@ type parameter_differences =
 
    They can use what is declared around them, so [compared] has that too. *)
 let rec module_type_difference strictness compared wanted found =
-  if wanted == found then None
+  if same_declaration wanted found then None
   else
     let pairs = pair_with wanted found in
     let compared = compared_inside compared wanted pairs in

@@ -998,14 +998,12 @@ module type Reading = sig
   val same_module : module_ entry -> module_ entry -> bool
   (** [same_module a b] compares two modules. A file is one module wherever it
       is included. One that is given a module type is another one than the
-      module that it is made from. *)
+      module that it is made from. What a functor of a parameter makes is the
+      same module with what it hides and without. *)
 
   (** Maps whose keys are modules, so that what is known of one can be found
       again without comparing it with each of the others. Two keys are one where
-      {!same_module} says so, by any alias. They are also one where
-      {!same_module} compares the value itself and finds two: two values of one
-      instance, as a module and itself with what it hides, and two modules of
-      the same C headers. *)
+      {!same_module} says so, by any alias. *)
   module Module_map : sig
     type key := t
     type 'a t
@@ -1357,6 +1355,22 @@ module type S = sig
   (** [same_entity a b] compares two functions, variables, types or constants by
       their symbols, and two typedefs or tags of C headers by the types that
       they stand for (see {!sameness}). *)
+
+  val same_declaration : t -> t -> bool
+  (** [same_declaration a b] is whether [a] and [b] are of one file, one pair of
+      braces or one instance. They are compared by that, and never as values: a
+      module that was read from an interface artifact is a copy of its own. An
+      alias of a module in a module type is not the same here, as in
+
+      {v
+      module type Holds {
+          module order : Any;
+          module again = order;      another declaration than `order`
+      }
+      v}
+
+      {!same_module} and {!equal_module_types} take an alias for what it stands
+      for. *)
 
   val same_module_type : t entry -> t entry -> bool
   (** [same_module_type a b] is whether both are names for one module type that

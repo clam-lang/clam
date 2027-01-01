@@ -847,3 +847,29 @@ module two : L {
     K: module type K
     L: module type L
     |}]
+
+let%expect_test "references from other files to a module of a module type" =
+  check [ References ]
+    {|//- /lib.clmi
+module type Any { type Key; }
+
+module type Holds {
+    module inner : Any;
+//         ^^^^^ inner def
+}
+
+module s : Holds;
+//- /one.clm
+module lib = #include "lib";
+
+lib::s::inner::Key* one(lib::s::inner::Key* key) { return key; }
+//      ^^^^^ inner.2
+//                              ^^^^^ inner.2
+//- /two.clm
+module lib = #include "lib";
+
+lib::s::inner::Key* two(lib::s::inner::Key* key) { return key; }
+//      ^^^^^ inner.2
+//                              ^^^^^ inner.2
+|};
+  [%expect {| |}]
