@@ -328,6 +328,33 @@ let structs_passed_to_c n =
   let declared i = Format.asprintf "extern void c_%d(Shown%d* shown);" i i in
   repeat n struct_ ^ "\n\n" ^ repeat n declared
 
+(* A header with one struct. Its members are structs that have no name. *)
+let struct_of_nameless n =
+  Format.asprintf "struct whole {\n%s\n};\n"
+    (repeat n (Format.asprintf "    struct { int a; } m%d;"))
+
+(* A header with one struct, in which [n] are nested. Every other one is an
+   anonymous member. *)
+let nested_struct n =
+  let rec nested level =
+    if level = n then "int last;"
+    else
+      let name =
+        if level mod 2 = 0 then "" else Format.asprintf " in%d" level
+      in
+      Format.asprintf "struct { int a%d; %s }%s;" level
+        (nested (level + 1))
+        name
+  in
+  Format.asprintf "struct whole { %s };\n" (nested 0)
+
+let copies_struct =
+  {|module h = #include "whole.h";
+
+void copy(struct h::whole* to, struct h::whole* from) {
+    *to = *from;
+}|}
+
 let errors n =
   repeat n @@ fun i ->
   Format.asprintf {|int wrong_%d() {
@@ -365,6 +392,22 @@ let constructs =
             (main
                ~others:(List.concat (List.init n module_with_header_files))
                (includes n)));
+    };
+    {
+      name = "header-struct-members";
+      sizes = [ 500; 1000; 2000 ];
+      program =
+        (fun n ->
+          main ~others:[ ("whole.h", struct_of_nameless n) ] copies_struct
+          |> compiles);
+    };
+    {
+      name = "header-struct-nesting";
+      sizes = [ 50; 100; 200 ];
+      program =
+        (fun n ->
+          main ~others:[ ("whole.h", nested_struct n) ] copies_struct
+          |> compiles);
     };
     {
       name = "nested-modules";

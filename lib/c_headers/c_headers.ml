@@ -135,6 +135,32 @@ let header_of_struct t id = Body_id.Map.find_opt id t.readings.struct_headers
 
 (* One import *)
 
+(* What was found out about the structs, unions and enums of one import. A struct
+   in others is asked about from each of them, so each answer is kept. *)
+type known_records = {
+  written_types : Written_types.t;
+  are_complete : bool Clang.Table.t;  (** whether [complete] has members *)
+  have_const_inside : bool Clang.Table.t;
+  positions : int Clang.Table.t;
+      (** of a struct with no tag among the children of the one around it *)
+}
+
+let no_known_records () =
+  {
+    written_types = Written_types.create ();
+    are_complete = Clang.Table.create ();
+    have_const_inside = Clang.Table.create ();
+    positions = Clang.Table.create ();
+  }
+
+let remembered table cursor find =
+  match Clang.Table.find_opt table cursor with
+  | Some answer -> answer
+  | None ->
+      let answer = find () in
+      Clang.Table.replace table cursor answer;
+      answer
+
 type 'probes import = {
   shared : t;
   headers : C_include.t;
@@ -148,7 +174,7 @@ type 'probes import = {
   mutable conflicts : string list;  (** the last one first *)
   own_copies : Own_copies.t;
   call_marks : Call_marks.t;
-  written_types : Written_types.t;
+  records : known_records;
   alignments : int String.Map.t;
       (** of the structs that a typedef names, by that name. It can align more
           than the struct does. *)
@@ -275,57 +301,60 @@ let rec enums_in_members names cursor =
 (* What of a type is not implemented, as C writes it, or [None] if all of it is.
    For `_Complex double*` this is the `_Complex double` in it, which the error
    then names. *)
-let rec unsupported names position ty =
+let rec unsupported records position ty =
   let this = Some (Clang.text ty) in
   match (Clang.shape ty, position) with
   | (Bool | Integer _ | Floating _), _ -> None
   | Void, (Pointee | Result) -> None
   | Void, Value -> this
-  | Pointer pointee, _ -> unsupported names Pointee pointee
+  | Pointer pointee, _ -> unsupported records Pointee pointee
   | Record cursor, Pointee ->
       let cursor = Clang.definition cursor |> Option.value ~default:cursor in
-      if Option.is_some (Written_types.find names cursor) then None else this
+      if Option.is_some (Written_types.find records.written_types cursor) then
+        None
+      else this
   | Record cursor, (Value | Result) ->
       let alignment = Clang.alignment_with_typedefs ty in
       if
-        Option.is_some (complete names cursor)
+        is_complete records cursor
         && can_be_in_array ~size:(Clang.size ty) ~alignment
       then None
       else this
   | Array { length; element }, _ ->
-      if length > 0 then unsupported names Value element else this
+      if length > 0 then unsupported records Value element else this
   (* No type of Clam says that a function does not return, and C takes it for
      granted of one that is given for such a pointer. None says how a function is
      called either. *)
   | Function_type, Pointee when Option.is_some (Clang.function_attribute ty) ->
       Some (Clang.text_of_what_it_is ty)
   | Function_type, Pointee ->
-      unsupported_in_signature names ~result:Pointee ~parameter:Pointee ty
+      unsupported_in_signature records ~result:Pointee ~parameter:Pointee ty
   | Function_type, (Value | Result) -> this
   | Enumeration cursor, _ ->
       if Option.is_some (integer_of_enum cursor) then None else this
   | (Unsized_array _ | Invalid | Unknown_shape), _ -> this
 
-and unsupported_in_signature names ~result:position ~parameter ty =
+and unsupported_in_signature records ~result:position ~parameter ty =
   let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
-  match unsupported names position result with
+  match unsupported records position result with
   | Some _ as text -> text
-  | None -> List.find_map (unsupported_parameter names parameter) params
+  | None -> List.find_map (unsupported_parameter records parameter) params
 
 (* C has an array or a function there be a pointer to it: `int f(int numbers[])`
    takes an `int*`. *)
-and unsupported_parameter names position ty =
+and unsupported_parameter records position ty =
   match Clang.shape ty with
   | Array { element; _ } | Unsized_array element ->
-      unsupported names Pointee element
-  | Function_type -> unsupported names Pointee ty
+      unsupported records Pointee element
+  | Function_type -> unsupported records Pointee ty
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
   | Invalid | Unknown_shape ->
-      unsupported names position ty
+      unsupported records position ty
 
 (* C has no name for the type of an anonymous member, so what is in it gets its
    value by an assignment, which a `const` one can't have. *)
-and has_const_inside cursor =
+and has_const_inside records cursor =
+  remembered records.have_const_inside cursor @@ fun () ->
   Declaration.members_of cursor
   |> List.exists (fun member ->
       let ty = Clang.type_ member in
@@ -333,27 +362,34 @@ and has_const_inside cursor =
       ||
       match Clang.shape ty with
       | Record record ->
-          Clang.definition record |> Option.exists has_const_inside
+          Clang.definition record |> Option.exists (has_const_inside records)
       | Void | Bool | Integer _ | Floating _ | Pointer _ | Enumeration _
       | Array _ | Unsized_array _ | Function_type | Invalid | Unknown_shape ->
           false)
 
+and is_complete records cursor =
+  remembered records.are_complete cursor @@ fun () ->
+  Option.is_some (complete records cursor)
+
 (* The members of a struct or a union and its layout, if it can be used in
    full. *)
-and complete names cursor =
+and complete records cursor =
   match Clang.definition cursor with
   | Some cursor
     when is_record cursor
          && (Clang.is_anonymous_member cursor
-            || Option.is_some (Written_types.find names cursor)) -> (
+            || Option.is_some (Written_types.find records.written_types cursor)
+            ) -> (
       let is_plain member =
         (Option.is_some (Clang.bit_width member)
         || Clang.is_anonymous_member member
         || not (String.equal (Clang.name member) ""))
         && Option.is_none (Clang.unavailable member)
-        && Option.is_none (unsupported names Value (Clang.type_ member))
+        && Option.is_none (unsupported records Value (Clang.type_ member))
         && Option.is_none (Extended_floats.name_in (Clang.type_ member))
-        && not (Clang.is_anonymous_member member && has_const_inside member)
+        && not
+             (Clang.is_anonymous_member member
+             && has_const_inside records member)
       in
       match Declaration.members_of cursor with
       | _ :: _ as members when List.for_all is_plain members ->
@@ -400,17 +436,23 @@ let header_id shared headers path =
   |> Symbol.Header_id.make ~project_root:shared.project_root
        ~found:(found headers path)
 
+(* Where the struct at [cursor] is among the children of [parent]. All of them are
+   numbered at once, as there can be many. *)
+let position_in import parent cursor =
+  let { positions; _ } = import.records in
+  if not (Clang.Table.mem positions cursor) then
+    Clang.children parent
+    |> List.iteri (fun position child ->
+        if is_record child then Clang.Table.replace positions child position);
+  Clang.Table.find_opt positions cursor |> Option.get
+
 (* The key of the struct at [cursor], as [C_key.record] says. *)
 let rec record_key import cursor : C_key.record =
   let parent = Clang.parent cursor in
   match Clang.kind parent with
   | _ when has_tag cursor -> Tag (Clang.name cursor)
   | Struct | Union ->
-      let index =
-        Clang.children parent
-        |> List.find_index (Clang.equal cursor)
-        |> Option.get
-      in
+      let index = position_in import parent cursor in
       Inside { parent = record_key import parent; index }
   | _ ->
       let { Clang.file; offset; _ } = Clang.place cursor in
@@ -438,8 +480,9 @@ let record_header ({ shared; _ } as import) id definition =
     |> Option.iter (fun header -> update shared (add header))
 
 (* An import that only declares it says how it is written too. *)
-let record_in_c ({ shared; headers; written_types; _ } : _ import) id definition
-    =
+let record_in_c
+    ({ shared; headers; records = { written_types; _ }; _ } : _ import) id
+    definition =
   let is_defined = Option.is_some (Clang.definition definition) in
   let record written defined_in =
     let enums =
@@ -571,7 +614,7 @@ and record import cursor : Ty.t =
   record_in_c import id definition;
   (if not (Body_id.Set.mem id import.structs) then
      match
-       complete import.written_types cursor
+       complete import.records cursor
        |> Option.and_then (aligned_by_typedef import name)
      with
      | Some members ->
@@ -840,7 +883,7 @@ let from_header import cursor name ~static ~only_called ~call_warning
          static;
          only_called;
          call_warning;
-         enums = enums_in import.written_types (Clang.type_ cursor);
+         enums = enums_in import.records.written_types (Clang.type_ cursor);
          extended_float;
        });
   record_place import symbol cursor;
@@ -863,8 +906,7 @@ let declared_signature import cursor : Ty.signature =
 let function_to_call import cursor name ~call_warning : entry =
   let ty = Clang.type_ cursor in
   match
-    unsupported_in_signature import.written_types ~result:Result
-      ~parameter:Value ty
+    unsupported_in_signature import.records ~result:Result ~parameter:Value ty
   with
   | Some text -> uses_type name text
   | None -> (
@@ -898,7 +940,7 @@ let function_ import cursor name : entry =
 (* What is not implemented of a value that the C names in place. C compares the
    type of its address, so `_Float32` is not taken for a `float` there. *)
 let unsupported_value import ty =
-  match unsupported import.written_types Value ty with
+  match unsupported import.records Value ty with
   | Some _ as text -> text
   | None -> Extended_floats.name_in ty
 
@@ -938,7 +980,7 @@ let unless_forbidden import cursor name (entry : unit -> entry) : entry =
   | None -> entry ()
 
 let type_entry import cursor name ty : entry =
-  match unsupported import.written_types Pointee ty with
+  match unsupported import.records Pointee ty with
   | Some text -> uses_type name text
   | None ->
       let slot = slot import ty in
@@ -1316,7 +1358,7 @@ let macro_expression import i cursor name probe =
                   static;
                   only_called = None;
                   call_warning = None;
-                  enums = enums_in import.written_types ty;
+                  enums = enums_in import.records.written_types ty;
                   extended_float = None;
                 });
         record_place import symbol cursor;
@@ -1458,7 +1500,7 @@ let module_of shared configuration ~path headers ~included unit_ =
       conflicts = [];
       own_copies = Own_copies.create declarations;
       call_marks = Call_marks.create declarations;
-      written_types = Written_types.create ();
+      records = no_known_records ();
       alignments = alignments_of_typedefs declarations;
     }
   in
