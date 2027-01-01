@@ -298,6 +298,45 @@ let%expect_test "an index of a project, decoded again" =
         clam: int y
     |}]
 
+let%expect_test "a constexpr function in an interface has its locals" =
+  Fs.with_temporary_directory ~prefix:"scip" @@ fun directory ->
+  Fs.write
+    Path.(directory / "table.clmi")
+    {|constexpr int rows(int n) { int twice = n * 2; return twice; }
+|};
+  Fs.write
+    Path.(directory / "table.clm")
+    {|int columns(int n) { return rows(n); }
+|};
+  print_index directory;
+  [%expect
+    {|
+    tool clam-scip, root true, encoding UTF-8
+    table.clm, clam, bytes
+      0:4-11 columns  1 clam . . . `table.clm`/4.
+      0:16-17 n        1 local 0
+      0:28-32 rows     0 clam . . . `table.clmi`/14.
+      0:33-34 n        0 local 0
+     symbols:
+      clam . . . `table.clm`/4., columns
+        clam: int columns(int)
+      local 0, n
+        clam: int n
+    table.clmi, clam, bytes
+      0:14-18 rows     1 clam . . . `table.clmi`/14.
+      0:23-24 n        1 local 0
+      0:32-37 twice    1 local 1
+      0:40-41 n        0 local 0
+      0:54-59 twice    0 local 1
+     symbols:
+      clam . . . `table.clmi`/14., rows
+        clam: constexpr int rows(int)
+      local 0, n
+        clam: int n
+      local 1, twice
+        clam: int twice
+    |}]
+
 let%expect_test "a name that a backslash and a newline splice has two lines" =
   Fs.with_temporary_directory ~prefix:"scip" @@ fun directory ->
   Fs.write Path.(directory / "main.clm") "int su\\\nm(int a) { return a; }\n";

@@ -918,6 +918,87 @@ int[own({ 1, 2 })] one = {};
     numbers: int[3] numbers
     |}]
 
+let%expect_test "a constexpr function that an interface defines" =
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /low.clmi
+constexpr int half(int n) { return n / 2; }
+//            ^^^^ half decl def
+//                     ^ n decl def
+//                                 ^ n
+//- /low.clm
+//- /table.clmi
+module low = #include "low";
+type Key;
+//   ^^^ Key decl
+type Size = struct { int rows; int columns; };
+//   ^^^^ Size decl def
+//                       ^^^^ rows decl def
+constexpr int cells(Size s, Key*? key) {
+//            ^^^^^ cells decl def
+//                  ^^^^ Size
+//                       ^ s decl def
+//                          ^^^ Key
+//                                ^^^ key decl def
+    type Held = struct { Key*? key; int count; };
+//       ^^^^ Held decl def
+//                                      ^^^^^ count decl def
+    Held held = { key, low::half(s.rows) };
+//  ^^^^ Held
+//       ^^^^ held decl def
+//                ^^^ key
+//                          ^^^^ half
+//                               ^ s
+//                                 ^^^^ rows
+    return held.count;
+//         ^^^^ held
+//              ^^^^^ count
+}
+//- /table.clm
+type Key = int;
+//   ^^^ Key def
+int own() { return cells({ 1, 2 }, nullptr); }
+//                 ^^^^^ cells
+//- /main.clm
+module table = #include "table";
+int[table::cells({ 2, 3 }, nullptr)] numbers = {};
+//         ^^^^^ cells
+|};
+  [%expect
+    {|
+    half: constexpr int half(int)
+    n: int n
+    Key, which differs:
+    //- /table.clmi
+    type Key;
+    //   ^^^ type Key;
+    constexpr int cells(Size s, Key*? key) {
+    //                          ^^^ type Key;
+    //- /table.clm
+    type Key = int;
+    //   ^^^ type Key = int;
+    Size: type Size = struct {
+        int rows;
+        int columns;
+    };
+    rows: int rows
+    cells, which differs:
+    //- /table.clmi
+    constexpr int cells(Size s, Key*? key) {
+    //            ^^^^^ constexpr int cells(Size, Key*?)
+    //- /table.clm
+    int own() { return cells({ 1, 2 }, nullptr); }
+    //                 ^^^^^ constexpr int cells(Size, int*?)
+    //- /main.clm
+    int[table::cells({ 2, 3 }, nullptr)] numbers = {};
+    //         ^^^^^ constexpr int cells(Size, Key*?)
+    s: Size s
+    key: Key*? key
+    Held: nothing
+    count: int count
+    held: Held held
+    |}]
+
 let%expect_test "a call of a constexpr function of a file with an error" =
   check [ Hover; Definition ]
     {|//- /table.clm

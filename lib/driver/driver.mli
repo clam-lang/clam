@@ -160,11 +160,12 @@ type file = {
       (** what its names stand for, as far as the phases note it: the names that
           it declares outside of functions, the members that it declares, and
           the names in the paths in its types and constants outside of
-          functions. In the root also the members that its functions use, the
-          parameters, variables, types and enumerators that they declare, and
-          the names in the paths in functions and initializers. The phases only
-          keep a list of these, and the table is made the first time that it is
-          forced, so a compile pays for no more than the list. *)
+          functions. In the root, and in the `constexpr` functions of the
+          others, also the members that its functions use, the parameters,
+          variables, types and enumerators that they declare, and the names in
+          the paths in functions and initializers. The phases only keep a list
+          of these, and the table is made the first time that it is forced, so a
+          compile pays for no more than the list. *)
 }
 (** A file that was read, with what is known of it after `Modules`. *)
 

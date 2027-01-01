@@ -12,6 +12,8 @@ type constexpr_functions = Constexpr_functions.checked
 type lowered_functions = Lowered_functions.t
 type of_modules = Constexpr_functions.of_modules
 
+let names functions = (Constexpr_functions.kept functions).names
+let locals functions = (Constexpr_functions.kept functions).locals
 let functions_without_errors = Constexpr_functions.without_errors
 let for_others = Constexpr_functions.for_others
 

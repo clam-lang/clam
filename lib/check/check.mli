@@ -77,6 +77,14 @@ type of_modules = Symbol.Module_id.t -> lowered_functions
     there is none. For a `.clm`, its own module gives those of its `.clmi`. It
     raises for a module that was not read. *)
 
+val names : constexpr_functions -> Named.name list
+(** [names functions] is what the check of [functions] noted of the names in
+    them, as [Typed.t.names] has it for a whole file. *)
+
+val locals : constexpr_functions -> Ty.slot Symbol.Map.t
+(** [locals functions] is the type of each parameter and variable of
+    [functions], and of each name that a `case` in them binds. *)
+
 val functions_without_errors : constexpr_functions -> Typed.fn list
 (** [functions_without_errors functions] is those of [functions] that have no
     error, in the order of the file. Those of a `.clmi` are defined in the C of
