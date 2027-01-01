@@ -41,8 +41,11 @@ let implementation workspace (interface : Driver.file) =
 (* A name that is declared in a function: a variable, a parameter, a type or an
    enumerator. *)
 let in_function (analysis : Driver.analysis) symbol =
-  Named.declaration (Lazy.force analysis.root.named) (Symbol symbol)
-  |> Option.map (in_source analysis.root)
+  Named.places (Lazy.force analysis.root.named) (Symbol symbol)
+  |> List.find_map (fun ({ span; written_in } : Named.place) ->
+      match written_in with
+      | In_function -> Some (in_source analysis.root span)
+      | In_module | In_module_type -> None)
 
 let first = function [] -> None | found :: _ -> Some found
 let last found = first (List.rev found)
@@ -328,9 +331,9 @@ let of_member workspace (analysis : Driver.analysis)
   in
   let checked = Workspace.index workspace analysis in
   let in_file (file : Driver.file) =
-    Named.declaration (Lazy.force file.named)
-      (Member { body_id = written; index })
-    |> Option.map (in_source file)
+    Named.places (Lazy.force file.named) (Member { body_id = written; index })
+    |> first
+    |> Option.map (fun ({ span; _ } : Named.place) -> in_source file span)
   in
   match (Ty.Body_id.position written, Ty.Body_id.instance written) with
   | Written { place; start = _ }, None ->

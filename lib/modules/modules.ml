@@ -20,6 +20,14 @@ module Functor_steps = Functor_steps
 let as_argument = Argument.of_module
 let arguments_of_parameters = Argument.of_parameters
 
+type declared_name = { span : Source.Span.t; symbol : Symbol.t }
+
+type read = {
+  module_ : t;
+  declared_names : declared_name list;
+  diagnostics : Diagnostic.t list;
+}
+
 (** What the declarations are written in. *)
 type place = Interface | Implementation | Module_type
 
@@ -93,6 +101,7 @@ type state = {
   outer : state option;
       (** what has been read of the file or the body around this, up to the body
           in braces or the parameters that this is *)
+  declared_names : declared_name list;  (** by this file, so far *)
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 (** What has been read so far. Each function below that takes a declaration
@@ -238,9 +247,18 @@ let declared_name (token : Token.t option) =
   | Some token ->
       Token.name token |> Option.map (fun name -> (name, token.span))
 
+(* The name [span] declares the symbol that [name] has once it is declared, if
+   it has one. *)
+let note_declared_name name span st =
+  match find name st.module_ with
+  | Some (Known { symbol; _ }) ->
+      { st with declared_names = { span; symbol } :: st.declared_names }
+  | Some (Unknown | Not_implemented _) | None -> st
+
 let declare_token token ~kind ~role st =
   match declared_name token with
-  | Some (name, span) -> declare name { role; kind; span } st
+  | Some (name, span) ->
+      declare name { role; kind; span } st |> note_declared_name name span
   | None -> st
 
 (* As in C, the enumerators of a type are declared where the type is written. *)
@@ -2049,6 +2067,7 @@ let start ?outer ~place ~owner ~origin ~first_named ~definitions module_ =
     wrong_definitions = Names.empty;
     first_named;
     outer;
+    declared_names = [];
     diagnostics = [];
   }
 
@@ -2115,6 +2134,7 @@ let after inner st =
         (fun comparison -> { comparison with defines = None })
         inner.comparisons
       @ st.comparisons;
+    declared_names = List.rev_append inner.declared_names st.declared_names;
     diagnostics = inner.diagnostics @ st.diagnostics;
   }
 
@@ -2808,7 +2828,12 @@ let of_headers ~files ~tags ~unusable_macros entries =
 
 (* A file *)
 
-let result st = (st.module_, List.rev st.diagnostics)
+let result st =
+  {
+    module_ = st.module_;
+    declared_names = st.declared_names;
+    diagnostics = List.rev st.diagnostics;
+  }
 
 let of_interface id ~include_ file =
   let decls = File.decls file in

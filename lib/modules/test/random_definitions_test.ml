@@ -37,7 +37,7 @@ let rec include_ ~interface = function
   | Modules.Headers _ | Module (In_include_paths _) -> Modules.Not_found
   | Module (Beside name) -> (
       let read src =
-        let module_, _ =
+        let ({ module_; _ } : Modules.read) =
           Modules.of_implementation (module_id name) ~interface:None
             ~include_:(include_ ~interface) (parse src)
         in
@@ -63,10 +63,10 @@ module same = #include "two";|}
 (* What is reported for [program]. *)
 let errors { clmi; clm } =
   let lib = module_id "lib" in
-  let interface, in_interface =
+  let ({ module_ = interface; diagnostics = in_interface; _ } : Modules.read) =
     Modules.of_interface lib ~include_:(include_ ~interface:None) (parse clmi)
   in
-  let _, in_implementation =
+  let ({ diagnostics = in_implementation; _ } : Modules.read) =
     Modules.of_implementation lib ~interface:(Some interface)
       ~include_:(include_ ~interface:(Some interface))
       (parse clm)

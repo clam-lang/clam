@@ -14,9 +14,11 @@ let parse src =
   Option.get (Ast.file (Cst.Node.root tree))
 
 let elaborate elaborate_file src =
-  let m, diagnostics = elaborate_file (parse src) in
+  let ({ module_; diagnostics; _ } : Modules.read) =
+    elaborate_file (parse src)
+  in
   print_diagnostics diagnostics;
-  m
+  module_
 
 (* Resolve [src] as the module [main]. [included] are the [.clmi] files it can
    include, by name. *)
@@ -42,7 +44,9 @@ let show ?interface ?(included = []) src =
     interface |> Option.map (elaborate (Modules.of_interface id ~include_))
   in
   let file = parse src in
-  let m, diagnostics = Modules.of_implementation id ~interface ~include_ file in
+  let ({ module_ = m; diagnostics; _ } : Modules.read) =
+    Modules.of_implementation id ~interface ~include_ file
+  in
   print_diagnostics diagnostics;
   let resolved, diagnostics = Resolve.run m file in
   print_diagnostics diagnostics;

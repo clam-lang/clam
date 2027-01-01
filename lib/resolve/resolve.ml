@@ -580,7 +580,7 @@ let definition (token : Token.t) t =
 let names (t : t) =
   let name : noted -> Named.name = function
     | Declares (span, symbol) ->
-        { span; referent = Symbol symbol; site = Declares_here }
+        { span; referent = Symbol symbol; site = Declares_here In_function }
     | Uses (span, symbol) ->
         { span; referent = Symbol symbol; site = Uses_here }
   in

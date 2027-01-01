@@ -97,29 +97,10 @@ let names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
   in
   seen_among outermost_first file
 
-(* The symbol of each name that the root declares outside of functions, by the
-   offset where the name starts. It is found once, and asked for each token that
-   is looked at. *)
-type found_once = { declared_at_top : Symbol.t Source.Offset.Map.t }
-
-let found_once (analysis : Driver.analysis) =
-  {
-    declared_at_top =
-      Declarations.in_file analysis.root
-      |> List.fold_left
-           (fun declared (symbol, (name : Token.t)) ->
-             Source.Offset.Map.add name.span.start symbol declared)
-           Source.Offset.Map.empty;
-  }
-
-(* The symbol that the token declares, if it is the name in a declaration
-   outside of functions. *)
-let declared once (token : Token.t) =
-  Source.Offset.Map.find_opt token.span.start once.declared_at_top
-
 (* What the phases noted that the token stands for: so far, the member of `x`
-   in `copy.x`, `.x = 1` and `struct { int x; }`, and the variable of `copy` in
-   `auto copy = *p;` and `copy.x`. *)
+   in `copy.x`, `.x = 1` and `struct { int x; }`, the variable of `copy` in
+   `auto copy = *p;` and `copy.x`, and the function of `sum` in
+   `int sum(Point* p);`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
@@ -274,11 +255,9 @@ let in_module_declaration (analysis : Driver.analysis) at =
   | None ->
       None
 
-let referent analysis once (at : Cst.Node.token) =
+let referent analysis (at : Cst.Node.token) =
   let ways =
     [
-      (fun () ->
-        declared once at.token |> Option.map (fun symbol -> Named.Symbol symbol));
       (fun () -> noted analysis at.token);
       (fun () -> Ast.path at.owner |> Option.and_then (in_path analysis at));
       (fun () -> in_module_type analysis at);
@@ -288,26 +267,26 @@ let referent analysis once (at : Cst.Node.token) =
   List.find_map (fun way -> way ()) ways
 
 (* The token that has the byte at [offset] in it, with what it stands for. *)
-let covering (analysis : Driver.analysis) once offset =
+let covering (analysis : Driver.analysis) offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
-      referent analysis once at |> Option.map (fun referent -> (at, referent)))
+      referent analysis at |> Option.map (fun referent -> (at, referent)))
 
-let token_at analysis once offset =
-  match covering analysis once offset with
+let token_at analysis offset =
+  match covering analysis offset with
   | Some found -> Some found
   | None ->
       if Source.Offset.compare offset Source.Offset.start_of_file > 0 then
-        covering analysis once (Source.Offset.add offset (-1))
+        covering analysis (Source.Offset.add offset (-1))
       else None
 
 let at analysis offset =
-  token_at analysis (found_once analysis) offset
+  token_at analysis offset
   |> Option.map (fun ((at : Cst.Node.token), referent) ->
       { span = at.token.span; referent })
 
 let word_at analysis offset =
-  token_at analysis (found_once analysis) offset
+  token_at analysis offset
   |> Option.and_then (fun ((at : Cst.Node.token), _) -> Token.name at.token)
 
 type spelled_name = { word : string; name : t }
@@ -316,11 +295,10 @@ type spelled_name = { word : string; name : t }
    stands for. Only a token that is spelled as a name can be one: `#include`
    stands for a module in [module shape = #include "shape";], and is no name. *)
 let names_spelled (analysis : Driver.analysis) wanted =
-  let once = found_once analysis in
   let stands_for (other : Cst.Node.token) =
     match Token.name other.token with
     | Some word when wanted word ->
-        referent analysis once other
+        referent analysis other
         |> Option.map (fun referent ->
             { word; name = { span = other.token.span; referent } })
     | Some _ | None -> None

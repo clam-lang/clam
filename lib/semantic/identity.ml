@@ -4,13 +4,23 @@ type t =
   | Defined_at of place list
   | Declared_only of { referent : Named.referent; in_module_type : place list }
 
+(* Whether the name at [target] declares something in the braces of a module
+   type. The table of its file says so for a symbol and a member. A module, a
+   functor and a module type are not noted there so far, so for those the
+   braces around the place are looked for in the syntax. *)
 let in_module_type workspace analysis
     ({ span; written_in; _ } : Definition.target) =
   match written_in with
-  | Clam file ->
-      Check_index.in_module_type
-        (Workspace.index workspace analysis)
-        file span.start
+  | Clam file -> (
+      match Named.at (Lazy.force file.named) span.start with
+      | Some { site = Declares_here In_module_type; _ } -> true
+      | Some { site = Declares_here (In_function | In_module) | Uses_here; _ }
+        ->
+          false
+      | None ->
+          Check_index.in_module_type
+            (Workspace.index workspace analysis)
+            file span.start)
   | C_header -> false
 
 let place_of workspace ({ path; span; _ } : Definition.target) =

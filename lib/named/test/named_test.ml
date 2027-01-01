@@ -1,4 +1,4 @@
-(* [Named.of_names], [Named.at] and [Named.declaration], with the names of
+(* [Named.of_names], [Named.at] and [Named.places], with the names of
 
      type Point = struct { int x; int y; };
      int first(Point p) { return p.x; }
@@ -21,17 +21,30 @@ let p : Named.referent =
   Symbol (Symbol.make (Symbol.Module_id.built_in "shape") ~index:2 "p")
 
 let x_declared =
-  { Named.span = span 26 27; referent = member 0; site = Declares_here }
+  {
+    Named.span = span 26 27;
+    referent = member 0;
+    site = Declares_here In_module;
+  }
 
 let y_declared =
-  { Named.span = span 33 34; referent = member 1; site = Declares_here }
+  {
+    Named.span = span 33 34;
+    referent = member 1;
+    site = Declares_here In_module;
+  }
 
 let x_used = { Named.span = span 69 70; referent = member 0; site = Uses_here }
-let p_declared = { Named.span = span 55 56; referent = p; site = Declares_here }
+
+let p_declared =
+  { Named.span = span 55 56; referent = p; site = Declares_here In_function }
+
 let p_used = { Named.span = span 67 68; referent = p; site = Uses_here }
 
 let site_name : Named.site -> string = function
-  | Declares_here -> "declared"
+  | Declares_here In_function -> "declared in a function"
+  | Declares_here In_module -> "declared in a module"
+  | Declares_here In_module_type -> "declared in a module type"
   | Uses_here -> "used"
 
 let print_at named offset =
@@ -47,9 +60,13 @@ let print_at named offset =
       Format.printf "%d: a module@." offset
 
 let print_declaration named what referent =
-  match Named.declaration named referent with
-  | Some span -> Format.printf "%s is declared at %a@." what Source.Span.pp span
-  | None -> Format.printf "%s is not declared here@." what
+  match Named.places named referent with
+  | [] -> Format.printf "%s is not declared here@." what
+  | places ->
+      List.iter
+        (fun ({ span; _ } : Named.place) ->
+          Format.printf "%s is declared at %a@." what Source.Span.pp span)
+        places
 
 let%expect_test "a name is found at each of its bytes, and not after it" =
   let named =
@@ -60,10 +77,10 @@ let%expect_test "a name is found at each of its bytes, and not after it" =
   [%expect
     {|
     0: nothing
-    26: 26..27, the member 0, declared
+    26: 26..27, the member 0, declared in a module
     27: nothing
-    33: 33..34, the member 1, declared
-    55: 55..56, p#2, declared
+    33: 33..34, the member 1, declared in a module
+    55: 55..56, p#2, declared in a function
     66: nothing
     67: 67..68, p#2, used
     68: nothing
@@ -94,3 +111,27 @@ let%expect_test "two names at one offset that stand for different things" =
   | _ -> print_endline "kept"
   | exception Invalid_argument message -> print_endline message);
   [%expect {| Named.of_names: two referents at 69..70 |}]
+
+(* The names of
+
+     int twice(int n);
+     int twice(int n) { return n * 2; }
+
+   where `twice` is declared at 4..9 and defined at 22..27. *)
+let%expect_test "a function that is declared and then defined has two places" =
+  let twice : Named.referent =
+    Symbol (Symbol.make (Symbol.Module_id.built_in "shape") ~index:0 "twice")
+  in
+  let declares start =
+    {
+      Named.span = span start (start + 5);
+      referent = twice;
+      site = Declares_here In_module;
+    }
+  in
+  print_declaration (Named.of_names [ declares 22; declares 4 ]) "twice" twice;
+  [%expect
+    {|
+    twice is declared at 4..9
+    twice is declared at 22..27
+    |}]

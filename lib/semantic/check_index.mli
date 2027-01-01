@@ -24,7 +24,8 @@ val module_types : t -> Module_types.index
 
 val declared : t -> Symbol.t -> (Driver.file * Source.Span.t) list
 (** [declared t symbol] is each name that declares [symbol] outside of
-    functions, in the order of the files and then of the text. *)
+    functions, in the order of the files and then of the text. It asks the table
+    of each file ({!Named.places}), which is made the first time. *)
 
 val files_of_module : t -> Symbol.Module_id.t -> Driver.file list
 (** [files_of_module t module_id] is the files of the module [module_id] that
@@ -41,4 +42,6 @@ val beside_interface : t -> Instances.beside
 
 val in_module_type : t -> Driver.file -> Source.Offset.t -> bool
 (** [in_module_type t file offset] is whether [offset] is in the braces of a
-    module type in [file], as {!Module_type_bodies.holds} says. *)
+    module type in [file], as {!Module_type_bodies.holds} says. {!Identity} asks
+    it only of a name that the table of [file] does not note so far: a module, a
+    functor or a module type. *)
