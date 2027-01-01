@@ -71,13 +71,12 @@ let undefined undefined = stop (Undefined undefined)
 
 type cell = {
   mutable value : value;
-  mutable live : bool;
   declared : Core.slot;
       (** of the local, `const` if the program declares it so, as in `const int
           i = 7;` *)
   adts : Core.body Body_id.Map.t;  (** of the function that declares it *)
 }
-(** What a block holds, whether it still exists, and what it was declared as. *)
+(** What a block holds, and what it was declared as. *)
 
 type 'stop run = {
   memory : (block, cell) Hashtbl.t;
@@ -123,16 +122,19 @@ let new_block run frame (local : Core.local) value =
       { local.slot with access = { local.slot.access with constness = Const } }
     else local.slot
   in
-  Hashtbl.replace run.memory block
-    { value; live = true; declared; adts = frame.adts };
+  Hashtbl.replace run.memory block { value; declared; adts = frame.adts };
   Hashtbl.replace frame.locals local.index block;
   block
 
-let free run block = (Hashtbl.find run.memory block).live <- false
+(* A block that is freed is removed, so that the memory of an evaluation is as
+   large as what is live in it. A pointer still has the number of the block,
+   which no other block gets. *)
+let free run block = Hashtbl.remove run.memory block
 
 let live_cell run block =
-  let cell = Hashtbl.find run.memory block in
-  if cell.live then cell else stop Freed
+  match Hashtbl.find_opt run.memory block with
+  | Some cell -> cell
+  | None -> stop Freed
 
 (* {1 Numbers} *)
 
