@@ -201,7 +201,16 @@ let keeps_value value ~(into : Ty.t) =
       Floating.compare Ne value value
       || Floating.compare Eq (Floating.round ty value) value
   | Floating ty, (Int_value _ | Bool_value _) -> Floating.has ty (int_of value)
-  | _ -> true
+  | ( (Integer _ | Floating _ | Bool),
+      ( Null_value _ | Function_address _ | Address _ | Text_value _
+      | Struct_value _ | Union_value _ | Case_value _ | Array_value _
+      | Zero_value | Slice_value _ ) ) ->
+      failwith "a number of another type"
+  | ( ( Void | Pointer _ | Optional _ | Nullptr | Struct _ | Union _
+      | Enum_union _ | Abstract _ | Array _ | Slice _ | Function _ | Enum _
+      | Error ),
+      _ ) ->
+      true
 
 let is_enumerator (enumerators : Ty.enumerator list) value =
   let value = int_of value in

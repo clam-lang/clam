@@ -69,7 +69,7 @@ type evaluated = {
 let ( let* ) = Result.bind
 
 (* [value] is converted here, so that a call in [found] runs once. *)
-let evaluated (st : State.t) ~declared ({ found; value } : Expression.converted)
+let evaluate (st : State.t) ~declared ({ found; value } : Expression.converted)
     =
   let* written, value =
     match value.kind with
@@ -93,7 +93,7 @@ let constant_value st ~declared e converted =
   else if not (has_constant_type declared) then (
     report st (constant_type_not_implemented (expr_span e) declared);
     Error Already_reported)
-  else evaluated st ~declared (converted ())
+  else evaluate st ~declared (converted ())
 
 let value_as st ~(declared : Ty.slot) e =
   constant_value st ~declared:declared.ty e (fun () ->

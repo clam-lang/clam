@@ -10,7 +10,7 @@ let typed_local v symbol slot initializer_ : Typed.local option =
   | None, _ | _, None -> None
 
 (* An `auto` declares one variable. *)
-let report_second st = function
+let report_inferred_several st = function
   | _ :: second :: _ -> report_at st (span second) Errors.inferred_several
   | [] | [ _ ] -> ()
 
@@ -76,7 +76,7 @@ let constants st ~is_condition decl =
       variable_types st written variables
       |> List.map (fun (v, slot) -> constant st ~is_condition (Declared slot) v)
   | None ->
-      report_second st variables;
+      report_inferred_several st variables;
       List.map (constant st ~is_condition (Inferred_by decl)) variables
 
 let variables st decl =
@@ -89,7 +89,7 @@ let variables st decl =
       variable_types st written variables
       |> List.map (fun ((v, _) as typed) -> declared v (local st typed))
   | None, variables ->
-      report_second st variables;
+      report_inferred_several st variables;
       List.map (fun v -> declared v (inferred_local st decl v)) variables
 
 let local_type st decl =
