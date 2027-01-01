@@ -1,0 +1,33 @@
+module lib = #include "lib";
+module v = #include "v.h";
+
+type Held = struct {
+    char c;
+    lib::Box box;
+    v::desc_t d;
+    int[lib::two(nullptr, nullptr) + through(nullptr)] n;
+};
+
+constexpr int through(lib::Count*? count) {
+    lib::Box box = { 'o', nullptr, nullptr, count, {} };
+    if (count == nullptr) {
+        return 1;
+    }
+    return lib::pick(&box, count, true) == count ? 5 : 6;
+}
+
+int at_run_time() {
+    Held held = {
+        'h',
+        { 'b', lib::first(), lib::small(), lib::count(), {} },
+        { 1, 2, 3 },
+        {}
+    };
+    lib::Count* n = lib::pick(&held.box, lib::count(), false);
+    lib::Small* s = lib::small_of(&held.box, lib::small());
+    return (int)held.n[..].len * 1000
+        + through(n) * 100
+        + v::is(n, 16) * 10
+        + v::is(&held.d, 16)
+        + (s == lib::small() ? 10000 : 0);
+}

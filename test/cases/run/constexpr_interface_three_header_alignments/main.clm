@@ -1,0 +1,18 @@
+// The functions of `lib.clmi` name three abstract types: a struct and an `int` that
+// are at multiples of 16, and an `unsigned int` at any address. Three files call
+// them, in types and when the program runs.
+module lib = #include "lib";
+module other = #include "other";
+module stdio = #include "<stdio.h>";
+
+int[other::through(nullptr) + lib::two(nullptr, nullptr)] three = {};
+
+int main() {
+    stdio::printf(
+        c"%d %d %zu\n",
+        lib::total(),
+        other::at_run_time(),
+        three[..].len
+    );
+    return 0;
+}
