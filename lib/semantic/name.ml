@@ -1,6 +1,6 @@
 open Ast
 
-type t = { span : Source.Span.t; referent : Named.referent }
+type t = { span : Source.Span.t; referent : Named.referent; site : Named.site }
 
 let is_within ({ start; stop } : Source.Span.t) (token : Token.t) =
   Source.Offset.compare start token.span.start <= 0
@@ -12,9 +12,9 @@ let is_in_ascription decl token =
   Module_decl.ascription decl
   |> Option.exists (fun ascription -> is_in ascription token)
 
-(* What the phases noted that the token stands for: the member of `x`
-   in `copy.x`, `.x = 1` and `struct { int x; }`, the variable of `copy` in
-   `auto copy = *p;` and `copy.x`, the function of `sum` in
+(* What the phases noted that the token stands for, and whether it declares
+   that: the member of `x` in `copy.x`, `.x = 1` and `struct { int x; }`, the
+   variable of `copy` in `auto copy = *p;` and `copy.x`, the function of `sum` in
    `int sum(Point* p);`, the module of `shape` and the function of `sum` in
    `shape::sum(p)`, in a function and in a type, the functor of `cell` in
    `module a = cell(ints);` and in [module cell(elem : Ord) { }], the module of
@@ -22,8 +22,8 @@ let is_in_ascription decl token =
    in `module type Ord { type Key; }`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
-  | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
-      Some referent
+  | Some { span; referent; site } when Source.Span.equal span token.span ->
+      Some (referent, site)
   | Some _ | None -> None
 
 let is_in_body decl token =
@@ -36,7 +36,8 @@ let is_in_body decl token =
    `#include` and `"shape"` in [module shape = #include "shape";]. It is what
    the name of the declaration was noted as, and nothing at a word in the
    braces of a body, in its module type, or in a path, as `b` in
-   `module c = b;`, which stands for what `Modules` noted that it names. *)
+   `module c = b;`, which stands for what `Modules` noted that it names. The
+   word uses the module: only the name can declare it. *)
 let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
   | Some (Decl_module decl)
@@ -44,7 +45,10 @@ let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
            (is_in_body decl at.token
            || is_in_ascription decl at.token
            || Option.is_some (Ast.path at.owner)) ->
-      Module_decl.name decl |> Option.and_then (noted analysis)
+      Module_decl.name decl
+      |> Option.and_then (noted analysis)
+      |> Option.map (fun (referent, (_ : Named.site)) ->
+          (referent, Named.Uses_here))
   | Some
       ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
       | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
@@ -65,7 +69,7 @@ let referent analysis (at : Cst.Node.token) =
 let covering (analysis : Driver.analysis) offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
-      referent analysis at |> Option.map (fun referent -> (at, referent)))
+      referent analysis at |> Option.map (fun found -> (at, found)))
 
 (* The name that ends at [offset], with what it stands for. *)
 let name_ending_at analysis offset =
@@ -92,8 +96,8 @@ let token_at analysis offset =
 
 let at analysis offset =
   token_at analysis offset
-  |> Option.map (fun ((at : Cst.Node.token), referent) ->
-      { span = at.token.span; referent })
+  |> Option.map (fun ((at : Cst.Node.token), (referent, site)) ->
+      { span = at.token.span; referent; site })
 
 let word_at analysis offset =
   token_at analysis offset
@@ -109,8 +113,8 @@ let names_spelled (analysis : Driver.analysis) wanted =
     match Token.name other.token with
     | Some word when wanted word ->
         referent analysis other
-        |> Option.map (fun referent ->
-            { word; name = { span = other.token.span; referent } })
+        |> Option.map (fun (referent, site) ->
+            { word; name = { span = other.token.span; referent; site } })
     | Some _ | None -> None
   in
   Cst.Node.tokens (Ast.syntax analysis.root.tree) |> List.filter_map stands_for

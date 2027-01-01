@@ -23,7 +23,7 @@
     functor makes would each need a form of their own, and two such paths can be
     one thing through an alias.
 
-    What only one file can name is numbered in that file ({!Local_numbers}). Two
+    What only one file can name is numbered in that file ({!Occurrences}). Two
     files can each have a [Local 0]. *)
 
 type t =

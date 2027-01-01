@@ -113,7 +113,7 @@ int area(shape::Point* p) {
   { span = 100..103; referent = Symbol sum#1 }
 ```
 
-A `Name.t` is a name in the text, its `span`, and its `referent`, which is what it stands for (`Named.referent`, in `lib/named`): a symbol, a module, a functor, a module type or a member. The test in `lib/semantic/test/name_test.ml` asks `Name.at` at the start of each mark of this fixture, or at its `|`, and checks that it finds the name under the mark with the same tag:
+A `Name.t` is a name in the text, its `span`, its `referent`, which is what it stands for (`Named.referent`, in `lib/named`): a symbol, a module, a functor, a module type or a member, and its `site`, which says whether the name declares that. The test in `lib/semantic/test/name_test.ml` asks `Name.at` at the start of each mark of this fixture, or at its `|`, and checks that it finds the name under the mark with the same tag:
 
 ```
 //- /shape.clmi
@@ -649,16 +649,18 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 ### Only names spelled alike are looked at
 
-Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the offset are looked at (`Name.spelled`). Each search is a few lookups (see "Each step of a search is a lookup"), so the cost grows with the number of such names.
+Finding the definition of every name in the file would be wasted on names that cannot be the same. So only those spelled like the one at the offset are looked at (`Name.spelled`). The definition of what each stands for is searched for once for each referent, and kept in a `Named.Referent_map`, so 20,000 calls of `shape::sum` cost one search and 20,000 lookups in the map. Each search is a few lookups (see "Each step of a search is a lookup").
 
 | file | names spelled alike | time |
 |---|---|---|
 | 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.02 s |
-| 90,000 lines, the same with 10,000 functions | 50,000 | 0.10 s |
-| 50,000 lines, two calls of a function `step` in each of 10,000 functions | 20,001 | 0.09 s |
-| 40,000 lines, two calls of `shape::sum` of another module in each of 10,000 functions | 20,000 | 0.16 s |
-| 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
-| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.16 s |
+| 90,000 lines, the same with 10,000 functions | 50,000 | 0.09 s |
+| 50,000 lines, two calls of a function `step` in each of 10,000 functions | 20,001 | 0.04 s |
+| 40,000 lines, two calls of `shape::sum` of another module in each of 10,000 functions | 20,000 | 0.05 s |
+| 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.01 s |
+| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.06 s |
+
+Each time is of the query alone, after the check of the file, and the table of its names.
 
 So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
 
@@ -680,7 +682,7 @@ A file can only use `sum` if its text has `sum` in it, so the others are not che
 
 ### Without the declaration, the places that declare and define are left out
 
-A client can ask for the references without the declaration (`~include_declaration:false`). Then a name that `Definition` gives as the declaration or the definition of what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above. `Identity.role` says which a name is.
+A client can ask for the references without the declaration (`~include_declaration:false`). Then a name that declares what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above. `Identity.role` says which a name is, from the table of the file (see "A role is what the table says a name does").
 
 ## Every name of a file
 
@@ -709,19 +711,38 @@ The first `shape` uses the module that `shape.clm` defines, as its declaration h
 
 `Name.all` looks at each token of the file once, as `Name.spelled` does for one word, and keeps those that are spelled as a name and stand for something. `Name.at` on a token for each offset would find the same names, but would look for the token from the root of the tree each time.
 
-Each name then costs one or two searches for its role, and any but a local of a function one more for its moniker. Each search is a few lookups (see "Each step of a search is a lookup").
+### What a referent is, is found once
 
-### A role is where the searches of `Definition` end
+The identity and the moniker of a referent are the same for each of its names. So `Occurrences` finds them for the first name that stands for it, with one search, and keeps them in a `Named.Referent_map`, the map that `Named.places` has the declarations in. Each later name of it costs a lookup in the map. The role of a name needs no search either (see below), so a file with 20,000 calls of `shape::sum` costs one search for `sum`, and not one to three for each call.
 
-| role | the name is | example |
+The search costs a few lookups (see "Each step of a search is a lookup"). What else the first name of a referent costs is bounded by the declarations of that referent: whether it is a local of a function, and whether the root declares it in the braces of a module type, are both read from `Named.places`.
+
+On the files of the table in "Only names spelled alike are looked at", after the check:
+
+| file | names | time |
 |---|---|---|
-| `Defines` | where `Definition` finds the definition | `sum` in `int sum(Point* p) { ... }` of `shape.clm`, a local where it is declared, `compare` in the braces of `Ord` |
-| `Declares` | where it finds the declaration, and not the definition | `sum` in `int sum(Point* p);` of `shape.clmi` |
-| `Uses` | anywhere else | `sum` in `shape::sum(p)` |
+| 22,500 lines, a local `i` in each of 2,500 functions | 37,501 | 0.04 s |
+| 90,000 lines, the same with 10,000 functions | 150,001 | 0.16 s |
+| 50,000 lines, two calls of a function `step` in each of 10,000 functions | 70,003 | 0.08 s |
+| 40,000 lines, two calls of `shape::sum` of another module in each of 10,000 functions | 90,001 | 0.08 s |
+| 2,000 modules that one functor makes, and `checks` of each | 12,008 | 0.02 s |
+| 60,000 lines, a member `x` of a struct in each of 10,000 functions | 150,003 | 0.14 s |
+
+With a search for each name, the file of `shape::sum` took 0.45 s.
+
+### A role is what the table says a name does
+
+The phases note whether each name declares what it stands for (`Named.site`). A name that declares it defines it if it is at one of the places of its identity, and declares it otherwise. Any other name uses it.
+
+| role | the name | example |
+|---|---|---|
+| `Defines` | declares, where `Definition` finds the definition | `sum` in `int sum(Point* p) { ... }` of `shape.clm`, a local where it is declared, `compare` in the braces of `Ord` |
+| `Declares` | declares, and the definition is elsewhere | `sum` in `int sum(Point* p);` of `shape.clmi` |
+| `Uses` | declares nothing | `sum` in `shape::sum(p)` |
 
 These are the three roles of git-nit's reader of SCIP (`Definition`, `Declaration` and `Reference`), where a declaration is a forward definition.
 
-The name in the declaration of a module follows the same rule. Where the module is another name for one, it uses that one. Where it is a module of its own, it declares or defines it:
+The name in the declaration of a module follows the same rule. Where the declaration is an alias, it declares nothing, and its name uses the module. Where it makes a module of its own, the name declares or defines it:
 
 ```c
 module type Any { type Key; }
@@ -772,15 +793,15 @@ module pair(m : Has, n : Has) {
 }
 ```
 
-`Occurrences` tells the two apart by the name at the place in the braces: if it is in the file and stands for the same referent, the referent is what the module type declares. Only the names of the file itself are looked at, so a name that stands for what a module type of another file declares is a local with a `defined_by` too.
+`Occurrences` tells the two apart by the declarations of the file: if the file declares the referent at the place in the braces (`Named.places`), the referent is what the module type declares. `elem::compare` is declared by no name. Only the declarations of the file itself are looked at, so a name that stands for what a module type of another file declares is a local with a `defined_by` too.
 
 ### What only one file can name is numbered in that file
 
-A local of a function, what a module has from its module type, and what no search finds a place for, are `Local` monikers. They are numbered from 0 in the order in which the file first names each (`Local_numbers`). Two files can each have a `local 0`, as two documents of SCIP can.
+A local of a function, what a module has from its module type, and what no search finds a place for, are `Local` monikers. They are numbered from 0 in the order in which the file first names each, as the moniker of each referent is found for its first name. Two files can each have a `local 0`, as two documents of SCIP can.
 
 A local of a function is a variable, a parameter, or a type or an enumerator that a function declares. A member of a struct that a function declares is not one: it is known by its place, as every member is.
 
-The numbers are found by what the names stand for, as `Named.same` compares them, each in a map: a symbol by its id, a functor and a member by what they are, a module in a `Modules.Module_map`, and a module type in a `Modules.Module_type_map`. `Module_map` knows a module by its file, or by its instance, which a module with braces and each instance of a module type have of their own.
+The numbers are kept with the monikers, by what the names stand for, as `Named.same` compares them (`Named.Referent_map`): a symbol by its id, a functor and a member by what they are, a module in a `Modules.Module_map`, and a module type in a `Modules.Module_type_map`. `Module_map` knows a module by its file, or by its instance, which a module with braces and each instance of a module type have of their own.
 
 ## An index of SCIP
 
@@ -940,6 +961,7 @@ module cell(elem : Ord) {
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
+- A module type that a module has from its module type, named by another name for it, as `w::Alias` in `module user(o : Outer, w : o::Wrap, d : w::Alias)` after `module type Wrap { module type Alias = In; }` in `Outer`, has no definition, though `o::In` has one. The search looks in what `w` is made from for a module type of the name `Alias`. `Occurrences` finds the identity of a referent for its first name, so an `o::In` after `w::Alias` is not defined by the `In` of `Outer` either.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
 
 ## Where to look
@@ -948,8 +970,8 @@ module cell(elem : Ord) {
 2. `lib/semantic/name.mli`: `at`, `word_at` and `spelled`, and the walk from an offset to a referent. In `name.ml`, `referent` tries each kind of name in turn.
 3. `lib/named/named.mli`: what a name can stand for, and `same`, and the table of the names of a file that the phases noted.
 4. `lib/semantic/definition.mli`: the search for a declaration or a definition. `check_index.mli` has what it looks up.
-5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name. `references.mli` uses it to find the names that are the same thing.
-6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals, with `Modules.Module_map` for the modules.
+5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name from its site. `references.mli` uses it to find the names that are the same thing.
+6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker, found once for each referent. `moniker.mli` says what a moniker is.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
 9. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.

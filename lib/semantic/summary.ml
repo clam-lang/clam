@@ -150,7 +150,7 @@ let at workspace path offset =
   match Workspace.analysis workspace path with
   | Ok analysis ->
       Name.at analysis offset
-      |> Option.and_then (fun ({ span; referent } : Name.t) ->
+      |> Option.and_then (fun ({ span; referent; _ } : Name.t) ->
           of_referent workspace analysis referent
           |> Option.map (fun text -> { span; text }))
   | Error _ -> None

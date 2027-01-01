@@ -15,7 +15,8 @@
     v}
 
     Only the names spelled as the one at the offset are compared
-    ({!Name.spelled}). A file can only use a name if its text has the word, so
+    ({!Name.spelled}), and the identity of what each stands for is found once
+    for each referent. A file can only use a name if its text has the word, so
     only those files are checked, each once. *)
 
 val in_file : Workspace.t -> Path.t -> Source.Offset.t -> Source.Span.t list

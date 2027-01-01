@@ -28,6 +28,57 @@ let same a b =
       Symbol.Body_id.equal a.body_id b.body_id && a.index = b.index
   | (Symbol _ | Module _ | Functor _ | Module_type _ | Member _), _ -> false
 
+module Referent_map = struct
+  type 'a t = {
+    symbols : 'a Symbol.Map.t;
+    members : 'a Member_map.t;
+    modules : 'a Modules.Module_map.t;
+    functors : 'a Symbol.Application.Functor_map.t;
+    module_types : 'a Modules.Module_type_map.t;
+  }
+
+  let empty =
+    {
+      symbols = Symbol.Map.empty;
+      members = Member_map.empty;
+      modules = Modules.Module_map.empty;
+      functors = Symbol.Application.Functor_map.empty;
+      module_types = Modules.Module_type_map.empty;
+    }
+
+  let find_opt referent t =
+    match referent with
+    | Symbol symbol -> Symbol.Map.find_opt symbol t.symbols
+    | Member member -> Member_map.find_opt member t.members
+    | Module { module_; name = _ } ->
+        Modules.Module_map.find_opt module_ t.modules
+    | Functor functor_ ->
+        Symbol.Application.Functor_map.find_opt functor_ t.functors
+    | Module_type { declares; name = _ } ->
+        Modules.Module_type_map.find_opt declares t.module_types
+
+  let add referent value t =
+    match referent with
+    | Symbol symbol ->
+        { t with symbols = Symbol.Map.add symbol value t.symbols }
+    | Member member ->
+        { t with members = Member_map.add member value t.members }
+    | Module { module_; name = _ } ->
+        { t with modules = Modules.Module_map.add module_ value t.modules }
+    | Functor functor_ ->
+        {
+          t with
+          functors =
+            Symbol.Application.Functor_map.add functor_ value t.functors;
+        }
+    | Module_type { declares; name = _ } ->
+        {
+          t with
+          module_types =
+            Modules.Module_type_map.add declares value t.module_types;
+        }
+end
+
 let referent_of_module name : Modules.module_ -> referent = function
   | Plain module_ -> Module { name; module_ }
   | Functor { functor_; _ } -> Functor functor_
@@ -127,15 +178,7 @@ let add_noted_by_modules (noted : Modules.noted_name) names =
         (fun name declares -> Module_type { name; declares })
         looked_up names
 
-type declarations = {
-  symbols : place list Symbol.Map.t;
-  members : place list Member_map.t;
-  modules : place list Modules.Module_map.t;
-  functors : place list Symbol.Application.Functor_map.t;
-  module_types : place list Modules.Module_type_map.t;
-}
-
-type t = { by_start : name array; declarations : declarations }
+type t = { by_start : name array; declarations : place list Referent_map.t }
 
 let starts_before a b = Source.Offset.compare a.span.start b.span.start
 
@@ -157,60 +200,16 @@ let sort_without_repeats names =
         incr kept));
   !kept
 
-let add_place place later = place :: Option.value later ~default:[]
-
 (* Goes from the last name to the first, so that the places of each are in the
    order of the text. *)
 let add_declaration { span; referent; site } declarations =
-  match (site, referent) with
-  | Uses_here, _ -> declarations
-  | Declares_here written_in, Symbol symbol ->
-      {
-        declarations with
-        symbols =
-          Symbol.Map.update symbol
-            (fun later -> Some (add_place { span; written_in } later))
-            declarations.symbols;
-      }
-  | Declares_here written_in, Member member ->
-      {
-        declarations with
-        members =
-          Member_map.update member
-            (fun later -> Some (add_place { span; written_in } later))
-            declarations.members;
-      }
-  | Declares_here written_in, Module { module_; name = _ } ->
-      let later = Modules.Module_map.find_opt module_ declarations.modules in
-      {
-        declarations with
-        modules =
-          Modules.Module_map.add module_
-            (add_place { span; written_in } later)
-            declarations.modules;
-      }
-  | Declares_here written_in, Module_type { declares; name = _ } ->
+  match site with
+  | Uses_here -> declarations
+  | Declares_here written_in ->
       let later =
-        Modules.Module_type_map.find_opt declares declarations.module_types
+        Referent_map.find_opt referent declarations |> Option.value ~default:[]
       in
-      {
-        declarations with
-        module_types =
-          Modules.Module_type_map.add declares
-            (add_place { span; written_in } later)
-            declarations.module_types;
-      }
-  | Declares_here written_in, Functor functor_ ->
-      let later =
-        Symbol.Application.Functor_map.find_opt functor_ declarations.functors
-      in
-      {
-        declarations with
-        functors =
-          Symbol.Application.Functor_map.add functor_
-            (add_place { span; written_in } later)
-            declarations.functors;
-      }
+      Referent_map.add referent ({ span; written_in } :: later) declarations
 
 let of_names names =
   let all = Array.of_list names in
@@ -220,15 +219,7 @@ let of_names names =
   in
   {
     by_start;
-    declarations =
-      Array.fold_right add_declaration by_start
-        {
-          symbols = Symbol.Map.empty;
-          members = Member_map.empty;
-          modules = Modules.Module_map.empty;
-          functors = Symbol.Application.Functor_map.empty;
-          module_types = Modules.Module_type_map.empty;
-        };
+    declarations = Array.fold_right add_declaration by_start Referent_map.empty;
   }
 
 (* The last name that starts at [offset] or before, by a binary search. *)
@@ -250,18 +241,5 @@ let at t offset =
   | Some name when Source.Offset.compare offset name.span.stop < 0 -> Some name
   | Some _ | None -> None
 
-let places
-    { declarations = { symbols; members; modules; functors; module_types }; _ }
-    referent =
-  let found =
-    match referent with
-    | Symbol symbol -> Symbol.Map.find_opt symbol symbols
-    | Member member -> Member_map.find_opt member members
-    | Module { module_; name = _ } ->
-        Modules.Module_map.find_opt module_ modules
-    | Module_type { declares; name = _ } ->
-        Modules.Module_type_map.find_opt declares module_types
-    | Functor functor_ ->
-        Symbol.Application.Functor_map.find_opt functor_ functors
-  in
-  Option.value found ~default:[]
+let places { declarations; _ } referent =
+  Referent_map.find_opt referent declarations |> Option.value ~default:[]

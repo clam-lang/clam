@@ -29,21 +29,34 @@ let wanted workspace (analysis : Driver.analysis) offset =
   | Some _, None | None, _ -> None
 
 (* The names in the root of [analysis] that are spelled as [wanted] is and are
-   the same thing, and that [keep] is true for. *)
+   the same thing, and whose role [keep] is true for. The identity of each
+   referent is found once, for its first name. *)
 let same_names workspace { identity; word } ~keep (analysis : Driver.analysis) =
+  let root = Workspace.canonical workspace analysis.root.path in
+  let add_if_same (identities, spans) ({ span; referent; site } : Name.t) =
+    let own, identities =
+      match Named.Referent_map.find_opt referent identities with
+      | Some own -> (own, identities)
+      | None ->
+          let own = Identity.of_referent workspace analysis referent in
+          (own, Named.Referent_map.add referent own identities)
+    in
+    let role = Identity.role own site ~at:{ path = root; start = span.start } in
+    if Identity.same identity own && keep role then (identities, span :: spans)
+    else (identities, spans)
+  in
   Name.spelled analysis word
-  |> List.filter (fun (named : Name.t) ->
-      Identity.same identity
-        (Identity.of_referent workspace analysis named.referent)
-      && keep named)
-  |> List.map (fun ({ span; _ } : Name.t) -> span)
+  |> List.fold_left add_if_same (Named.Referent_map.empty, [])
+  |> snd |> List.rev
 
 let in_file workspace path offset =
   match Workspace.analysis workspace path with
   | Ok analysis -> (
       match wanted workspace analysis offset with
       | Some wanted ->
-          same_names workspace wanted ~keep:(fun _ -> true) analysis
+          same_names workspace wanted
+            ~keep:(fun (_ : Identity.role) -> true)
+            analysis
       | None -> [])
   | Error _ -> []
 
@@ -52,18 +65,15 @@ let in_workspace workspace ~include_declaration path offset =
   | Ok analysis -> (
       match wanted workspace analysis offset with
       | Some wanted ->
-          let keep (analysis : Driver.analysis) named =
-            include_declaration
-            ||
-            match Identity.role workspace analysis named with
-            | Defines | Declares -> false
+          let keep : Identity.role -> bool = function
+            | Defines | Declares -> include_declaration
             | Uses -> true
           in
           let in_analysis path (analysis : Driver.analysis) =
             {
               path;
               text = analysis.root.text;
-              names = same_names workspace wanted ~keep:(keep analysis) analysis;
+              names = same_names workspace wanted ~keep analysis;
             }
           in
           let own_path = Workspace.canonical workspace path in

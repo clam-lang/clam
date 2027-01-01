@@ -36,18 +36,18 @@ let same a b =
   | Declared_only a, Declared_only b -> Named.same a.referent b.referent
   | (Defined_at _ | Declared_only _), _ -> false
 
+let is_defined_at identity place =
+  let places =
+    match identity with
+    | Defined_at places -> places
+    | Declared_only { in_module_type; _ } -> in_module_type
+  in
+  List.exists (same_place place) places
+
 type role = Defines | Declares | Uses
 
-let role workspace (analysis : Driver.analysis) ({ span; referent } : Name.t) =
-  let root = Workspace.canonical workspace analysis.root.path in
-  let is_here ({ path; span = place; _ } : Definition.target) =
-    Path.equal (Workspace.canonical workspace path) root
-    && Source.Offset.equal place.start span.start
-  in
-  let found_here goal =
-    Definition.of_referent goal workspace analysis referent
-    |> List.exists is_here
-  in
-  if found_here Definition then Defines
-  else if found_here Declaration then Declares
-  else Uses
+let role identity (site : Named.site) ~at =
+  match site with
+  | Uses_here -> Uses
+  | Declares_here (_ : Named.written_in) ->
+      if is_defined_at identity at then Defines else Declares
