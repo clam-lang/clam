@@ -22,6 +22,8 @@ tree-sitter test
 ./test/accept.sh
 ```
 
+`editors/check_grammars.sh` does this for both grammars, as CI does, and fails if `src/` was not up to date.
+
 `accept.sh` parses every `.clmcore` file under `test/cases/codegen`.
 
 ## Neovim

@@ -24,6 +24,8 @@ tree-sitter test
 ./test/accept.sh
 ```
 
+`editors/check_grammars.sh` does this for both grammars, as CI does, and fails if `src/` was not up to date.
+
 `accept.sh` parses each `.clm` and `.clmi` file under `test/cases/syntax`, `test/cases/c-testsuite` and `examples/wordcount` that has no `.stderr` beside it, and fails if a tree holds an `ERROR` or `MISSING` node. Directories given as arguments are added.
 
 ## Where it differs from the reference parser

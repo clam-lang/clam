@@ -27,8 +27,7 @@ jobs:
       - uses: cachix/install-nix-action@v32
       - run: nix develop -c dune build --root . @fmt
       # The grammars for editors read what the compiler accepts, and its Core.
-      - run: nix develop -c editors/tree-sitter-clam/test/accept.sh
-      - run: nix develop -c editors/tree-sitter-clam-core/test/accept.sh
+      - run: nix develop -c editors/check_grammars.sh
       # The address and undefined behaviour sanitizers, in every program that
       # the tests compile.
       - run: nix develop -c dune build --root . @all @runtest
