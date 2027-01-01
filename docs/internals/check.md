@@ -1848,7 +1848,7 @@ The alternatives were to lower each function when its module is read, which cost
 
 An error in the body of `ratio` is reported in `table.clm`. Then no call in `main.clm` runs, and nothing is said about it, as for an error in a type there.
 
-**An error is in the file that is checked.** A diagnostic is about one file, and so are all its spans. So an evaluation that stops in another file is reported at the last place that is in this one, and a note says where it stopped. The file in it is written as an `#include` here would write it:
+**An error is in the file that is checked.** A diagnostic is about one file, and so are all its spans. So an evaluation that stops in another file is reported at the last place that is in this one, and a note says where it stopped. The path of the file in it starts from the directory of the file that is checked, so it does not depend on where the compiler runs:
 
 ```
 error: evaluation of the initializer of a module-level variable failed

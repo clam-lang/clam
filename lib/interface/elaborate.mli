@@ -144,19 +144,14 @@ val bodies : structs:Ty.structs -> enums:Ty.enums -> bodies
 (** [bodies ~structs ~enums] has those that are known from the start, as those
     of the modules that the file includes. *)
 
-val known_body : bodies -> Symbol.Body_id.t -> Ty.body option
-(** [known_body bodies id] is the body of [id]. It is [None] for a struct that a
-    C header only declares. It raises if the members are still to be read, or
-    those of something that a value of [id] holds: {!without_size} reads them.
-*)
-
 val read_body :
   bodies ->
   Symbol.Body_id.t ->
   (Ty.body option, Source.Span.t -> Source.Diagnostic.t) result
-(** [read_body bodies id] is {!known_body}, once the members of [id] and of all
-    that it holds are read, if nobody has needed them yet. It is an [Error] for
-    a struct that needs its own members, as {!without_size} gives it. *)
+(** [read_body bodies id] is the body of [id]. It reads the members of [id] and
+    of all that it holds first, if nobody has needed them yet. It is [Ok None]
+    for a struct that a C header only declares, and an [Error] for a struct that
+    needs its own members, as {!without_size} gives it. *)
 
 val has_reported_part : bodies -> Ty.t -> bool
 (** [has_reported_part bodies ty] is whether something was reported about [ty]
