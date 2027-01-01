@@ -17,7 +17,7 @@ int main() {
     c::pair p = { 1, 2, flip };
     p = p.flip!(p);
     stdio::printf(c"%d %d\n", p.a, p.b);
-    c::variadic print = (c::variadic)stdio::printf; // the typedef has C's type, without the `restrict` of `printf`
+    c::variadic print = stdio::printf; // the typedef has the `restrict` of `printf`
     print!(c"%s %d\n", c"variadic", 7);
     int[3] xs = { 1, 2, 3 };
     stdio::printf(

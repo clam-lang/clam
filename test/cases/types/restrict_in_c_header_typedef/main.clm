@@ -1,0 +1,23 @@
+module c = #include "own.h";
+
+int strict(char*? restrict to, const char*? restrict from) { return 0; }
+
+int loose(char*? to, const char*? from) { return 0; }
+
+int strict_one(char*? restrict to) { return 0; }
+
+int loose_one(char*? to) { return 0; }
+
+c::printer a = c::say; // fine: the typedef has the `restrict` as it is written
+c::plain_printer b = c::say; // error: the typedef has no `restrict`, which `say` needs
+c::copier* d = loose; // fine: the pointer adds the `restrict`
+c::copier* e = strict; // fine: the same type
+
+struct c::ops ops = { strict, loose };
+struct c::ops bad = { loose, strict }; // error: the member `loose` has no `restrict`
+
+int call() {
+    int x = c::apply(loose) + c::apply(strict); // fine: the parameter has the `restrict`
+    int y = c::twice(loose_one); // fine: one declaration of `twice` has no `restrict` in `f`
+    return x + y + c::twice(strict_one); // error: so `f` has none
+}
