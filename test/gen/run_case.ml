@@ -202,7 +202,8 @@ let () =
   Unix.close o;
   Unix.close e;
   if command = Compile then make_portable ~directory stdout_file;
+  let keep = String.Set.of_list keep in
   outputs
   |> List.iter (fun (ext, f) ->
-      if (Unix.stat f).st_size = 0 && not (List.exists (String.equal ext) keep)
-      then Sys.remove f)
+      if (Unix.stat f).st_size = 0 && not (String.Set.mem ext keep) then
+        Sys.remove f)

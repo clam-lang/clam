@@ -161,11 +161,11 @@ let own_words tag { occurrence; _ } ~first =
    each place of a [defined_by]. [starts] has each name by where it starts, so
    that a place at the start of a name is that name. *)
 let labels_of_answers (fixture : Fixture.t) named =
-  let in_fixture path =
-    List.exists
-      (fun (file : Fixture.file) -> Path.equal file.path path)
-      fixture.files
+  let paths =
+    Path.Set.of_list
+      (List.map (fun (file : Fixture.file) -> file.path) fixture.files)
   in
+  let in_fixture path = Path.Set.mem path paths in
   let starts =
     List.fold_left
       (fun starts (_, { names; _ }) ->

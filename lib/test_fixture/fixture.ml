@@ -267,27 +267,26 @@ let draw_file buffer ({ path; text; _ } : file) marks =
     List.filter (fun (mark : mark) -> Path.equal mark.path path) marks
     |> List.sort compare_marks
   in
-  let lines = lines_of text in
-  let last = List.length lines - 1 in
   let rest =
     List.fold_left
-      (fun (marks, start, index) line ->
+      (fun (marks, start) line ->
         Buffer.add_string buffer line;
         let line_start = Source.Offset.of_int start in
         let stop = start + String.length line in
-        let limit = if index = last then stop else stop - 1 in
+        let is_last = stop = String.length text in
+        let limit = if is_last then stop else stop - 1 in
         let under, rest =
           List.partition
             (fun (mark : mark) -> Source.Offset.to_int mark.span.start <= limit)
             marks
         in
         List.iter (draw_mark buffer text ~line_start) under;
-        (rest, stop, index + 1))
-      (marks, 0, 0) lines
+        (rest, stop))
+      (marks, 0) (lines_of text)
   in
   match rest with
-  | [], _, _ -> ()
-  | mark :: _, _, _ ->
+  | [], _ -> ()
+  | mark :: _, _ ->
       invalid_arg
         (Format.asprintf "%a: the mark `%s` at %a is in no line" Path.pp path
            mark.label Source.Span.pp mark.span)

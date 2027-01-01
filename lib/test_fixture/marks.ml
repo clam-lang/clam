@@ -240,7 +240,7 @@ let on_one_line summary =
    fixture, and the path of each file before its lines if [fixture] has more
    than one file. *)
 let print_places (fixture : Fixture.t) places =
-  let several_files = List.length fixture.files > 1 in
+  let several_files = List.compare_length_with fixture.files 1 > 0 in
   let text_of path =
     (List.find
        (fun (file : Fixture.file) -> Path.equal file.path path)
