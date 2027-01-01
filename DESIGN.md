@@ -2179,140 +2179,7 @@ The reason for the first is `Entry`. It is written in the body, so it is one typ
 
 OCaml does make them two. There, a type is named by the path to its argument, and `A.Down` and `B.Down` are two paths. Its `x.A.set` or `x.B.set` says which of the two a member is, and Clam has no such syntax.
 
-It is the same if the argument is named from outside. After `module s = sorted(a::down);` and `module t = sorted(b::down);`, `s::Set` and `t::Set` are `a::keys::Set` too. OCaml has one type for `s::Set` and `a::keys::Set`, as both are `Sorted(A.Down).set`, and Clam already has one for `a::keys::Set` and `b::keys::Set`. If `s::Set` and `t::Set` were two, one of them would be another type than what it is equal to in the body. So `a::down` and `b::down` are the same argument everywhere, and so are `a::down::x` and `b::down::x` for a module `x` in `down`. They are two modules all the same: `s::is_before` counts in `a::down::calls`, and `t::is_before` in `b::down::calls`.
-
-What it costs: `compare` of `down` can read a variable of the body, which `a` and `b` can set to different values. Then two sets of one type are ordered in two ways, and the compiler does not say so. A type that is written directly in the body has the same problem already.
-
-This is the choice for now, and an open risk: two types as in OCaml would be stricter, so to change to that later breaks programs.
-
-A module that is made outside of the functor is another argument, also if it is made in the same way. So is one that is seen through a module type:
-
-```c
-// main.clm
-module type Ord {
-    type Key;
-
-    int compare(Key* a, Key* b);
-}
-
-module reversed(elem : Ord) {
-    type Key = elem::Key;
-
-    int compare(Key* a, Key* b) {
-        return elem::compare(b, a);
-    }
-}
-
-module sorted(elem : Ord) {
-    type Set = struct { elem::Key*? smallest; };
-}
-
-module map(elem : Ord) {
-    module down = reversed(elem);
-    module keys = sorted(down);
-}
-
-module ints {
-    type Key = int;
-
-    int compare(Key* a, Key* b) {
-        return *a - *b;
-    }
-}
-
-module a = map(ints);
-module d = reversed(ints);
-module by_hand = sorted(d);
-module by_path = sorted(a::down);
-
-module type Has {
-    module down : Ord<Key = int>;
-}
-
-module sealed : Has = a;
-module through_type = sorted(sealed::down);
-
-a::keys::Set first(by_hand::Set set) {
-    return set;                                 // error: `by_hand::Set` is not `a::keys::Set`
-}
-
-a::keys::Set second(by_path::Set set) {
-    return set;                                 // fine: both are `sorted(map(ints)::down)::Set`
-}
-
-a::keys::Set third(through_type::Set set) {
-    return set;                                 // error: `through_type::Set` is not `a::keys::Set`
-}
-```
-
-`d` is an application of `reversed` with a name of its own, and not the `down` of a `map`. `sealed` is another module than `a`, as every module with a module type is, and so is what it has in it. OCaml says the same of all three.
-
-A module in `d` and the same one in `a::down` are one argument, though `d` and `a::down` are two:
-
-```c
-// main.clm
-module type Ord {
-    type Key;
-
-    int compare(Key* a, Key* b);
-}
-
-module reversed(elem : Ord) {
-    type Key = elem::Key;
-
-    int calls = 0;
-
-    int compare(Key* a, Key* b) {
-        calls++;
-        return elem::compare(b, a);
-    }
-
-    module helper {
-        type Key = elem::Key;
-
-        int compare(Key* a, Key* b) {
-            calls += 100;
-            return elem::compare(a, b);
-        }
-    }
-}
-
-module sorted(elem : Ord) {
-    type Set = struct { elem::Key*? smallest; };
-}
-
-module map(elem : Ord) {
-    module down = reversed(elem);
-}
-
-module ints {
-    type Key = int;
-
-    int compare(Key* a, Key* b) {
-        return *a - *b;
-    }
-}
-
-module a = map(ints);
-module d = reversed(ints);
-
-module by_a = sorted(a::down);
-module by_d = sorted(d);
-module helped_a = sorted(a::down::helper);
-module helped_d = sorted(d::helper);
-
-helped_a::Set helpers(helped_d::Set set) {
-    return set;                                 // fine: both are `sorted(reversed(ints)::helper)::Set`
-}
-
-by_a::Set modules(by_d::Set set) {
-    return set;                                 // error: `by_d::Set` is not `by_a::Set`
-}
-```
-
-This follows from the rule. The body that has `helper` in it is that of `reversed`, and both `d` and `a::down` are `reversed(ints)`, so the helper is `reversed(ints)::helper` in both. The body that has `down` in it is that of `map`, so `a::down` is `map(ints)::down`, and `d` is in no body.
-
-It is sound: the two helpers are the same code over the same types, and each has variables of its own, as `a::keys` and `b::keys` have. The two could not be kept apart either, without an exception to the rule: a type that is written in `helper` is one type in both, as every type in the body of `reversed` is. OCaml keeps both pairs apart, as it names each by its path.
+It is the same where the argument is named from outside, as in `module s = sorted(a::down);`. Which modules are the same argument is one rule for the whole language: see "Modules that are made in the same way have the same types".
 
 A module type can hide what the body knows. After `module down : Ord = reversed(elem);`, nothing says how large a `down::Key` is, so `sorted(down)` is an error. It is the same at the top level of a file. `module down : Ord<Key = elem::Key> = reversed(elem);` is accepted.
 
@@ -2792,51 +2659,224 @@ Each application is a module of its own. `a` and `b` each have a `checks` and a 
 
 But `a::Cell` and `b::Cell` are one type, as the functor and its argument are the same. This is what makes OCaml's functors applicative, and the variables are separate there too. Suppose two libraries each apply `cell` to `int_ord`. Neither knows of the other, and a `Cell` from one can still be given to the other.
 
-The argument is the same if it is the same module, by whatever name. A module that is given a module type is another one, as it has types of its own. Each application is another one too, but what is in two applications with the same arguments is the same argument: `a` and `b` are two, and `a::m` and `b::m` are one (see "A body can give the modules that it makes to other functors"). Here is one with a module type:
-
-```c
-// other.clm
-module coll = #include "coll";
-module int_ord = #include "int_ord";
-module sealed : coll::Ord<Key = int> = int_ord;
-
-module a = coll::cell(int_ord);
-module d = coll::cell(sealed);
-
-bool five(a::Cell* x) { return d::holds(x, 5); }    // error: `a::Cell` is not `d::Cell`
-```
-
-A module that is written in the file is an argument like any other. Two that are written alike are two:
-
-```c
-// main.clm
-module type Any { type Key; }
-
-module cell(elem : Any) {
-    type Cell = struct { elem::Key key; };
-}
-
-module one { type Key = int; }
-module two { type Key = int; }
-
-module a = cell(one);
-module b = cell(two);
-
-int key(a::Cell cell) { return cell.key; }
-int main() {
-    b::Cell cell = { 1 };
-    return key(cell);                               // error: `b::Cell` is not `a::Cell`
-}
-```
-
-This is OCaml's rule. To compare what is in the two would make them the same until one of them gets another line.
-
 The alternatives:
 
 - **One module for the same arguments.** `a::checks` and `b::checks` would be one variable. Two modules that know nothing of each other would then change each other's state.
 - **Other types too.** `b::holds(&x, 5)` would be an error. That is the simplest rule, but the two libraries above could not exchange a `Cell` unless they agreed on a third file to apply the functor in.
 
 Sometimes the types should differ, as when a functor hands out numbers that index its own table. OCaml has generative functors for this: `module Fresh (X : S) () = struct ... end`, applied as `Fresh (E) ()`, gives new types each time. Clam does not have them yet, and `module fresh(p : S)() { ... }` is a syntax error. They can be added later without changing what the other functors do.
+
+#### Modules that are made in the same way have the same types
+
+Two modules have the same types if they are the same functor applied to the same arguments. Their names do not count, and neither does where the application is written.
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int calls = 0;
+
+    int compare(Key* a, Key* b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct {
+        elem::Key*? smallest;
+    };
+
+    bool is_before(elem::Key* a, elem::Key* b) {
+        return elem::compare(a, b) < 0;
+    }
+}
+
+module map(elem : Ord) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        return *a - *b;
+    }
+}
+
+module d = reversed(ints);
+module e = reversed(ints); // made as `d` is
+module a = map(ints);
+
+module by_d = sorted(d);
+module by_e = sorted(e);
+
+by_d::Set names(by_e::Set set) {
+    return set; // fine: both are `sorted(reversed(ints))::Set`
+}
+
+by_d::Set places(a::keys::Set set) {
+    return set; // fine: `a::down` is `reversed(ints)` too
+}
+
+int main() {
+    int one = 1;
+    int two = 2;
+    by_d::is_before(&two, &one); // counts in `d::calls`
+    return d::calls * 10 + e::calls - 10; // `e::calls` is another variable
+}
+```
+
+An argument is compared in the same way, so the rule is all there is to know about a module that a functor makes. A module that no functor makes is what it is by where it is written:
+
+| Modules | Same types? |
+|---|---|
+| `module d = reversed(ints);` and `module e = reversed(ints);` | yes: the same functor and argument |
+| `sorted(d)` and `sorted(e)` | yes: `d` and `e` are made in the same way |
+| `d`, and `down` in `map(ints)` | yes: both are `reversed(ints)` |
+| the same application in two files | yes |
+| `module other = d;`, or `d` after a *using-declaration* | yes: another name for `d` |
+| `reversed(ints)` and `reversed(longs)` | no: two arguments |
+| `module one { ... }` and `module two { ... }` with the same text | no: each is a module of its own |
+| a module in braces in the body of `map`, in two `map(ints)` | yes: one place, and the same application |
+| `module s : Ord<Key = int> = d;` and `d` | no: a module type makes new types |
+| `module s : Ord<Key = int> = d;` and `module t : Ord<Key = int> = d;` | no: each makes its own |
+| `a::down`, and `sealed::down` after `module sealed : Has = a;` | no: what is in `sealed` is as new as `sealed` |
+
+Only types are shared. Each application has its own variables, and each function uses those of its own module.
+
+**To keep two apart, give one a module type.** What it hides can't be seen through it, so nobody can tell how it was made:
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+}
+
+module by_sign(elem : Ord) {
+    type Key = elem::Key;
+
+    int sign = 1; // each application has its own, so `up` and `down` can differ
+
+    int compare(Key* a, Key* b) {
+        return sign * elem::compare(a, b);
+    }
+}
+
+module sorted(elem : Ord) {
+    type Set = struct {
+        elem::Key*? smallest;
+    };
+}
+
+module ints {
+    type Key = int;
+
+    int compare(Key* a, Key* b) {
+        return *a - *b;
+    }
+}
+
+module up = by_sign(ints);
+module down = by_sign(ints);
+module hidden : Ord<Key = int> = down;
+
+module of_up = sorted(up);
+module of_down = sorted(down);
+module of_hidden = sorted(hidden);
+
+of_up::Set mixed(of_down::Set set) {
+    return set; // accepted, and wrong after `down::sign = -1;`
+}
+
+of_up::Set kept_apart(of_hidden::Set set) {
+    return set; // error: `of_hidden::Set` is not `of_up::Set`
+}
+
+int main() {
+    down::sign = -1;
+    return 0;
+}
+```
+
+`mixed` is what the rule costs: two sets of one type can be ordered in two ways if `compare` depends on a variable of its module, and the compiler does not say so. A type that is written in the body of `by_sign` itself has the same problem.
+
+Why this rule, and not OCaml's: inside a functor, Clam can't follow OCaml, and a rule only for that place would be a second one.
+
+```c
+// main.clm
+module type Any { type Key; }
+
+module reversed(elem : Any) {
+    type Key = elem::Key;
+}
+
+module sorted(elem : Any) {
+    type Set = struct { elem::Key*? smallest; };
+}
+
+module map(elem : Any) {
+    module down = reversed(elem);
+    module keys = sorted(down);
+
+    type Entry = struct { keys::Set set; };
+}
+
+module ints {
+    type Key = int;
+}
+
+module a = map(ints);
+module b = map(ints);
+
+a::keys::Set first(b::Entry entry) {
+    a::Entry same = entry; // fine: `a::Entry` and `b::Entry` are one type
+    return same.set; // so this is an `a::keys::Set` and a `b::keys::Set`
+}
+
+int main() { return 0; }
+```
+
+`Entry` is written in the body of `map`, so it is one type for every `map(ints)`, in OCaml too. Then `set` has one type in Clam, whichever application it is named through, and `a::keys::Set` has to be `b::keys::Set`. OCaml makes them two types, and its programs say which one they mean: `entry.A.set` or `entry.B.set`. Clam has no such syntax.
+
+So names could not count for the modules that a functor makes. At the top of a file they did at first, as in OCaml, and that was two rules:
+
+| | Did names count? |
+|---|---|
+| `a::down` and `b::down`, made in the body of `map` | no |
+| `module d = reversed(ints);` and `module e = reversed(ints);` | yes |
+
+- **One rule is easier to work with.** To know whether `sorted(d)` and `sorted(e)` had the same types, one had to know where `d` and `e` were made. Now it is enough to know how.
+- **A name is not a promise.** OCaml can write `Sorted(Reversed(Ints))`, and a name there can mean "keep this apart". In Clam every application has to have a name ("An application is given a name"), also if nobody means anything by it. Two libraries that each write `module down = reversed(int_ord);` can exchange a `sorted(down)::Set`.
+- **It is what C++ does**, where `sorted<reversed<ints>>` is one type wherever it is written.
+
+The cost is `mixed` above, which OCaml would reject. To go back to OCaml's rule later would break programs, and to go from that rule to this one would not.
+
+OCaml goes by the path to the argument. It agrees on most of the table, and differs where two names are made in the same way:
+
+| | OCaml | Clam |
+|---|---|---|
+| `Sorted(Reversed(Ints))`, written out twice | one type | one type, with a name for each `reversed(ints)` |
+| `Sorted(D)` and `Sorted(E)` | two types | one type |
+| `Sorted(D)` and `Sorted(Reversed(Ints))` | two types | one type |
+| `Sorted(A.Down)` and `Sorted(B.Down)`, where `A` and `B` are `Map(Ints)` | two types | one type |
+| `D` and `module Hidden : ORD = D` | two types | two types |
+
+Not taken:
+
+- **OCaml's rule.** Two applications of `map` have one type for what is written in the body, and its members can't be two types at once (see "A body can give the modules that it makes to other functors"). So it would still be a second rule, for the bodies of functors.
+- **New types for each application.** It is the simplest to say, but two libraries that each apply `cell` to `int_ord` could not exchange a `Cell`.
+- **To compare what is in two modules.** Two modules in braces would be the same until one of them gets another line.
 
 #### A second name for a parameter is not an alias
 
@@ -3751,7 +3791,7 @@ int main() {
 
 `const` says what can be done with a place. A value that is read from the place is only a value, so there is nothing for a type `const int` to say of it. Through a pointer it has to be in the type, as the pointer is all that `read` has.
 
-- Functors are applicative, as in OCaml: applying the same functor to the same arguments gives the same types (see "Each application has its own variables, and shares its types"). Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
+- Functors are applicative: applying the same functor to the same arguments gives the same types (see "Modules that are made in the same way have the same types"). Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
 - A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above. Such a type is used behind a pointer. For one held by value, a struct with one member does the job: `type Fd = struct { int raw; };`.
 - In C, a named struct corresponds to `typedef struct Point { int x; int y; } Point;`.
