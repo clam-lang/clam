@@ -995,3 +995,33 @@ int total() { return a::count() + b::count() + c::count(); }
     own: module own(elem : coll::Ord)
     elem.3: module elem
     |}]
+
+let%expect_test "a functor in the body of a module of another file" =
+  (* `inner` is declared in the body of `holder`, in `coll.clm`, and
+     `coll::holder::inner` goes there from `main.clm`. *)
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /coll.clm
+module type Ord { type Key; }
+
+module holder {
+    module inner(e : Ord) {
+//         ^^^^^ inner decl def
+//               ^ e decl def
+        int count() { return 3; }
+    }
+}
+//- /main.clm
+module coll = #include "coll";
+
+module ints { type Key = int; }
+
+module made = coll::holder::inner(ints);
+//                          ^^^^^ inner
+
+int total() { return made::count(); }
+|};
+  [%expect {|
+    inner: module inner(e : Ord)
+    e: module e
+    |}]
