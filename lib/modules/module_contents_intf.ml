@@ -58,10 +58,32 @@ module Types = struct
       What is owed at the end of the `.clm` is an error. *)
   type completeness = Complete | Needs_definition
 
+  (** When two entities of one name are one, where two modules that are opened
+      both have it:
+
+      {v
+      module stdio = #include "<stdio.h>";
+      module stdlib = #include "<stdlib.h>";
+      using module stdio;
+      using module stdlib;
+
+      size_t n = 3;        one size_t: both stand for `unsigned long`
+      v}
+
+      Each import has its own symbol for a typedef, so the two symbols of
+      `size_t` differ. C allows a typedef again with the same type (C23 6.7p3),
+      so they are one name. *)
+  type sameness =
+    | Same_symbol  (** equal only to the entity of the same symbol *)
+    | Same_c_type of Ty.slot
+        (** A typedef or a tag of a C header, for the type that it stands for.
+            It is equal to any other of these with the same type. *)
+
   type entity = {
     symbol : Symbol.t;
     kind : entity_kind;
     completeness : completeness;
+    sameness : sameness;
   }
   (** A function, a variable, a type or a constant that a module declares. *)
 
@@ -1245,7 +1267,8 @@ module type S = sig
 
   val same_entity : entity entry -> entity entry -> bool
   (** [same_entity a b] compares two functions, variables, types or constants by
-      their symbols. *)
+      their symbols, and two typedefs or tags of C headers by the types that
+      they stand for (see {!sameness}). *)
 
   val aliased : t -> t
   (** [aliased m] is the module that [m] is another name for, or [m] itself.

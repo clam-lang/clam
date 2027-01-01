@@ -120,17 +120,17 @@ A `C_headers.t` has what the imports of one compiled module share. It gives each
 |---|---|
 | a function, a variable | name |
 | a struct or a union with a tag | tag |
-| a typedef, an enum with a tag | name and type |
 | a constant | name, type and value |
 | a struct with no tag | place of its body, and name that a typedef gives it |
 | a struct with no tag, inside another | struct around it, and position there |
-| a `static` function or variable, or a macro that is evaluated | name and list of headers |
+| a typedef, the name of a tag such as `struct stat`, a `static` function or variable, or a macro that is evaluated | name and list of headers |
 
 - The place of a body has the path of the file with links followed, as a header can be included by several paths.
 - The place alone is not enough, as a macro can declare several structs in one place.
 - A struct with no tag keeps its header for messages (`naming_header`). Two headers can each have an `Item`, and the error is then ``expected `<b/item.h>::Item*`, found `<a/item.h>::Item*` ``.
 - A function, a variable or a struct with a tag that two imports declare differently is an error in the second. A function that differs only in a `restrict` on a parameter is no error: see "A function has the `restrict` on a parameter that all its declarations have".
 - A typedef, an enum or a constant that differs is no error. Each import has its own, so with `typedef int num;` in one header and `typedef long num;` in another, `a::num` is an `int` and `b::num` a `long`.
+- A type has no typedef in it, so the symbol of a typedef is only for its name. `stdio::size_t` and `stdlib::size_t` are two symbols of one type. Where both modules are opened with `using module`, `Modules.same_entity` takes the two as one name, as their types agree (`Same_c_type`). With `int` and `long` the name is ambiguous.
 
 ### A header is one file, however it is written
 

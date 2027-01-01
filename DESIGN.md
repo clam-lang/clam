@@ -50,6 +50,47 @@ struct stdio::tm* t;
 - A header is named by a string literal, because a macro argument is ordinary syntax. Angle brackets go inside the string: `"<stdio.h>"` means what `<stdio.h>` means in C, and `"mylib.h"` what `"mylib.h"` means. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
 - The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
 - All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type. This differs from Zig, where each `@cImport` produces its own unrelated copies, so a value from one import cannot be passed to a function from another.
+- A typedef is a name of the type that it stands for, and each import has its own. Two imports that are opened with `using module` can both have one name for a type. The name is then ambiguous only if the two stand for different types. C allows a typedef to be declared again if it stands for the same type (C23 6.7p3), and headers rely on that for `size_t` and the like. The rule is for the names that C headers give. A `type` of Clam that two opened modules both have is ambiguous, as before.
+
+  ```c
+  // ints.h
+  typedef int num;
+  ```
+
+  ```c
+  // longs.h
+  typedef long num;
+  ```
+
+  ```c
+  // main.clm
+  module stdio = #include "<stdio.h>";
+  module stdlib = #include "<stdlib.h>";
+  module ints = #include "ints.h";
+  module longs = #include "longs.h";
+
+  using module stdio;
+  using module stdlib;
+  using module ints;
+  using module longs;
+
+  size_t count = 3; // fine: `size_t` is `unsigned long` in both
+  ints::num small = 1; // fine: the path says which
+  num either = 3; // error: `num` is `int` in one and `long` in the other
+
+  int main() { return 0; }
+  ```
+
+  ```
+  error: `num` is ambiguous
+      ┌─ main.clm:13:1
+   13 │  num either = 3; // error: `num` is `int` in one and `long` in the other
+      │  ^^^ ambiguous name
+      = note: it is in both `ints` and `longs`
+      = help: write its path, or choose one with `using ints::num;`
+  ```
+
+  The alternative was one symbol for all the typedefs of one name and one type. That puts the type in what identifies the symbol, and a symbol would then depend on the types of the other imports. With a symbol for each import, what an import declares depends only on its headers, so it can be kept between compilations as it is.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
 - The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. What that means for a functor is not decided (see "Functors"). If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error. One of them can be moved into a module of its own.
 - Declarations in the header are already macro-expanded by the time they are imported. Macro definitions are different: they are not declarations, so each one is imported by parsing its body as a C expression.

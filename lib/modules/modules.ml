@@ -132,7 +132,13 @@ let add_new name { role; kind; _ } st =
   in
   { st with module_ = { module_ with next_index = module_.next_index + 1 } }
   |> add_entity name
-       (Known { symbol; kind; completeness = completeness_of role })
+       (Known
+          {
+            symbol;
+            kind;
+            completeness = completeness_of role;
+            sameness = Same_symbol;
+          })
 
 (* The symbol stays the entity's, so that the module and those that include it
    agree on what the name is. *)

@@ -141,7 +141,14 @@ let entity_at_top module_ (token : Token.t) name =
   | Some (Ok entry), _ -> of_entry token entry
   | Some (Error diagnostic), _ -> Error diagnostic
   | None, Some symbol ->
-      Ok (Some { symbol; kind = Type; completeness = Complete })
+      Ok
+        (Some
+           {
+             symbol;
+             kind = Type;
+             completeness = Complete;
+             sameness = Same_symbol;
+           })
   | None, None ->
       List.filter_map
         (fun { source = { contents; _ }; _ } -> contents)

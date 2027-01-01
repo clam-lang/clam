@@ -565,7 +565,12 @@ let rec aliased m =
    anything else of C's by its name. *)
 let same_entity a b =
   match (a, b) with
-  | Known a, Known b -> Symbol.equal a.symbol b.symbol
+  | Known a, Known b -> (
+      Symbol.equal a.symbol b.symbol
+      ||
+      match (a.sameness, b.sameness) with
+      | Same_c_type a, Same_c_type b -> Ty.slots_agree a b
+      | Same_symbol, _ | _, Same_symbol -> false)
   | Known { symbol; _ }, Not_implemented _
   | Not_implemented _, Known { symbol; _ } ->
       Module_id.equal (Symbol.module_id symbol) Module_id.c

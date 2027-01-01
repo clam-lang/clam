@@ -1485,7 +1485,9 @@ let given_and_defined base bindings =
         ( declared_symbol base (Type_binding.name binding),
           Type_binding.ty binding )
       with
-      | Some ({ kind = Type; completeness = Complete; symbol }, _), Some _ ->
+      | ( Some
+            ({ kind = Type; completeness = Complete; symbol; sameness = _ }, _),
+          Some _ ) ->
           Some symbol
       | (Some _ | None), _ -> None)
 

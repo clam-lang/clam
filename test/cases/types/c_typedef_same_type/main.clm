@@ -1,0 +1,13 @@
+module first = #include "first.h";
+module second = #include "second.h";
+
+using module first;
+using module second;
+
+num count = 3; // fine: both `num` are `int`
+
+int main() {
+    first::num* p = &count;
+    second::num* q = p; // fine: one type
+    return *q - 3;
+}

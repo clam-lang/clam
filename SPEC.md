@@ -998,6 +998,7 @@ using-declaration:
 - A name brought in by the first two forms is declared in the module: declaring it there again, or bringing in another entity with that name in the same way, is an error.
 - A name brought in by `using module` is hidden by one that is declared in the module or brought in by the first two forms. It hides the names of the scopes around the module.
 - If two *using-declarations* with `module` bring in different entities with one name, using that name is an error unless something hides both.
+- Two typedef names of C headers (section 9) that denote the same type are the same entity here, as C23 6.7p3 allows a typedef name to be declared again with the same type.
 - Bringing in the same entity more than once is not an error.
 
 ### Separate compilation
@@ -1114,6 +1115,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 - A header in angle brackets is looked up in the `-I` directories of section 6, and then in the directories of the C compiler, as in C. A header in quotes is looked up beside the including file first, as in C.
 - The module contains every declaration the translation unit contains, including those from headers that the named headers include.
 - All imports share one set of C entities. A tag is identified by its name, a function or object by its name, and a type with no tag by the place of its declaration. `stdio::size_t` and `stdlib::size_t` are the same type.
+- Each import has its own typedef names. Two that denote the same type are the same entity where *using-declarations* bring them in (section 6).
 - If two imports give one tag definitions that are not compatible under C23 6.2.7, it is an error. So it is if they give one function or object types that are not compatible.
 
 ### Imported declarations
