@@ -1,6 +1,6 @@
 module type Scaler {
     int scale(int n, int by);
-    int shift(int*? out, int);
+    int shift(int*? restrict out, int); // the header has the `restrict` too
 }
 
-module own : Scaler = #include "own.h"; // fine: C's rules, which compare the types only
+module own : Scaler = #include "own.h"; // fine: the types agree, and the names of a header are not compared

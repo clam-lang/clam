@@ -289,7 +289,7 @@ error: mismatched types
 
 As in C, an array and its elements have the same access. So it is only on the slot that holds the array: an element in it, or a slice of it, takes it from there.
 
-A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`. A `restrict` on a parameter itself is a part of the signature, as a caller relies on it: `int(int* restrict, int)` and `int(int*, int)` are two types (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"). An argument is a value, which is never `restrict`, so a call checks it against the type without it (`arguments` in `lib/check/expression.ml`, and the same in `Core_check`). A function of a C header has C's type, where the `restrict` is dropped (`C_headers.parameter`).
+A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`. A `restrict` on a parameter itself is a part of the signature, as a caller relies on it: `int(int* restrict, int)` and `int(int*, int)` are two types (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"). An argument is a value, which is never `restrict`, so a call checks it against the type without it (`arguments` in `lib/check/expression.ml`, and the same in `Core_check`). A function of a C header has a `restrict` on a parameter where every declaration of it has one (`docs/internals/c_headers.md`, "A function has the `restrict` on a parameter that all its declarations have").
 
 ### `restrict` is a part of the type of a pointer
 
@@ -561,7 +561,7 @@ error: `scale` redeclared with a different name for a parameter
     = note: the first declaration is in the `.clmi`
 ```
 
-A function of a C header is `Declared_in_c`, and only its type is compared, as in C.
+A function of a C header is `Declared_in_c`, and only its type is compared, as in C. That type has the `restrict` that all the declarations in the headers have.
 
 A member of a module type is the first declaration of the function of a module that is given the module type, as a `.clmi` is of its `.clm`. So `Matching.match_function` compares the two in the same way, once their types agree, with `Function_declarations.first_name_difference`:
 

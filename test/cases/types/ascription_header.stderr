@@ -13,7 +13,7 @@ error: `errno` does not have the type that the module type gives it
 error: `printf` does not have the type that the module type gives it
     ┌─ ascription_header.clm:8:46
   8 │  module c : { int printf(const char*? f); } = stdio;
-    │                                               ^^^^^ expected `int(const char*?)`, found `int(const char*?, ...)`
+    │                                               ^^^^^ expected `int(const char*?)`, found `int(const char*? restrict, ...)`
 error: `EOF` is a function in the module type
     ┌─ ascription_header.clm:9:29
   9 │  module d : { int EOF(); } = stdio;

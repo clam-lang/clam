@@ -1,7 +1,7 @@
 module own = #include "own.h";
 
-int(int*?, int)* plain = &own::scale; // fine: C's type, where `restrict` on a parameter does not count
+int(int*?, int)* plain = &own::scale; // error: mismatched types, as the header declares `out` as `restrict`
 
-int(int*? restrict, int)* strict = &own::scale; // error: mismatched types
+int(int*? restrict, int)* strict = &own::scale; // fine: the type that the header gives `scale`
 
 int use(int* p) { return own::scale(p, 2); } // fine: as any call

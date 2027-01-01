@@ -1,0 +1,9 @@
+module type Strict { int strict(int*? restrict out, int n); }
+
+module type Loose { int loose(int*? restrict out, int n); }
+
+module type Plain { int strict(int*? out, int n); }
+
+module a : Strict = #include "own.h"; // fine: every declaration of `strict` has the `restrict`
+module b : Loose = #include "own.h"; // error: the second declaration of `loose` has no `restrict`
+module c : Plain = #include "own.h"; // error: `strict` has the `restrict`, which `Plain` does not give it

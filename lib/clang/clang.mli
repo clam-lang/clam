@@ -183,6 +183,20 @@ val type_ : 'unit cursor -> 'unit ty
 (** [type_ cursor] is the type of the variable, function, field or expression at
     [cursor], or the type that a struct, union or enum there declares. *)
 
+val parameters : 'unit cursor -> 'unit ty list
+(** [parameters cursor] is the types of the parameters of the function that
+    [cursor] declares, as this declaration writes them. It is not the same as
+    the parameters of its {!type_}, as clang gives each later declaration the
+    type of the first one:
+
+    {v
+    int twice(int *restrict out);
+    int twice(int *out);            type_: int (int *restrict)
+                                    parameters: [int *]
+    v}
+
+    As in {!signature}, `int numbers[]` is an array here. *)
+
 val tokens : 'unit unit_ -> 'unit cursor -> string list
 (** [tokens unit_ cursor] is the words that [cursor] is written as. Those of a
     macro start with its name: `#define LIMIT 10` gives [["LIMIT"; "10"]]. *)

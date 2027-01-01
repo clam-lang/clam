@@ -3599,35 +3599,106 @@ int call(int* p, int* q) {
 
 An argument is passed to an `int* restrict` as in any call: it is a copy, so an `int*` is fine there. This also makes a redeclaration without the `restrict` one of another type: `` `scale` redeclared with a different type`` (see "The declarations of a function agree on what a caller sees").
 
-A function of a C header keeps C's type, in which the `restrict` does not count. This part is not decided yet: a header can declare one function twice, with the `restrict` and without it, as C allows, and its type in Clam would then depend on which declaration comes first.
+A function of a C header has the `restrict` of its declarations too (see the next section).
+
+Alternatives not taken:
+
+- To allow only the safe direction, a function without `restrict` where one with it is expected, as `const` can be added to what a pointer points to. It can come later without breaking code, which is why the strict rule is first.
+- C's rule, where `restrict` is dropped from a function type.
+
+#### A function of a C header has the `restrict` that every declaration of it has
+
+A function of a C header has a `restrict` on a parameter itself in its type when every declaration of it, in the headers that the file includes, has that `restrict`. If one of them lacks it, the parameter has none, as in C.
+
+With glibc, whose `memcpy` has `restrict` on both pointers:
+
+```c
+// copy.clm
+module string = #include "<string.h>";
+
+void*?(void*?, const void*?, size_t)* copy = string::memcpy; // error: mismatched types
+void*?(void*? restrict, const void*? restrict, size_t)* strict = string::memcpy; // fine: the type that glibc declares
+
+void fill(char* to, const char* from) {
+    string::memcpy(to, from, 8); // fine: a call is as before
+}
+```
+
+```
+error: mismatched types
+    ┌─ copy.clm:3:46
+  3 │  void*?(void*?, const void*?, size_t)* copy = string::memcpy; // error: mismatched types
+    │                                               ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void*? restrict, const void*? restrict, unsigned long)*`
+```
+
+The `restrict` in the declaration of `memcpy` is its documented contract (C23 7.26.2.1). Without it in the type, `copy(buf + 1, buf, 8)` would break the contract with nothing to say so, which is what the rule for Clam's own functions is there to stop.
+
+A header can declare a function more than once, with the `restrict` and without it, as C allows. Clang gives every later declaration the type of the first, so the compiler reads the parameters of each declaration, and keeps a `restrict` only where all of them have it:
 
 ```c
 // own.h
-int scale(int *restrict out, int n);
+int first(int *restrict out, int n);
+int first(int *out, int n);
+
+int second(int *out, int n);
+int second(int *restrict out, int n);
+
+int both(int *restrict out, int n);
+int both(int *restrict out, int n);
 ```
 
 ```c
 // main.clm
 module own = #include "own.h";
 
-int(int*?, int)* plain = &own::scale; // fine: C's type, where `restrict` on a parameter does not count
+int(int*?, int)* a = &own::first; // fine: the second declaration has no `restrict`
+int(int*?, int)* b = &own::second; // fine: nor has the first, in the other order
+int(int*? restrict, int)* c = &own::both; // fine: every declaration has it
 
-int(int*? restrict, int)* strict = &own::scale; // error: mismatched types
-
-int use(int* p) { return own::scale(p, 2); } // fine: as any call
+int(int*? restrict, int)* d = &own::first; // error: mismatched types
+int(int*?, int)* e = &own::both; // error: mismatched types
 ```
 
 ```
 error: mismatched types
-    ┌─ main.clm:5:36
-  5 │  int(int*? restrict, int)* strict = &own::scale; // error: mismatched types
-    │                                     ^^^^^^^^^^^ expected `int(int*? restrict, int)*`, found `int(int*?, int)*`
+    ┌─ main.clm:7:31
+  7 │  int(int*? restrict, int)* d = &own::first; // error: mismatched types
+    │                                ^^^^^^^^^^^ expected `int(int*? restrict, int)*`, found `int(int*?, int)*`
+error: mismatched types
+    ┌─ main.clm:8:22
+  8 │  int(int*?, int)* e = &own::both; // error: mismatched types
+    │                       ^^^^^^^^^^ expected `int(int*?, int)*`, found `int(int*? restrict, int)*`
 ```
+
+So the type never depends on which declaration comes first. The headers of all the modules of one file are one set of names, as the C files of a program share them, so a declaration without the `restrict` in any of them counts.
+
+A member of a module type with a `restrict` can now be matched by a module of a header whose declarations all have it:
+
+```c
+// types.clm, with the own.h above
+module type Strict { int both(int*? restrict out, int n); }
+
+module type Loose { int first(int*? restrict out, int n); }
+
+module a : Strict = #include "own.h"; // fine: every declaration of `both` has the `restrict`
+module b : Loose = #include "own.h"; // error: the second declaration of `first` has none
+```
+
+```
+error: `first` does not have the type that the module type gives it
+    ┌─ types.clm:6:20
+  6 │  module b : Loose = #include "own.h"; // error: the second declaration of `first` has none
+    │                     ^^^^^^^^^^^^^^^^ expected `int(int*? restrict, int)`, found `int(int*?, int)`
+```
+
+The cost: code that takes the address of `memcpy`, `strcpy`, `printf` and the like into a function pointer type writes the `restrict` there. A call is as before. The type is the one that the system's headers declare, so it can differ between systems where their headers differ.
+
+Only a function that the header declares gets this. A function type in a header that is not a declaration of a function, as in `typedef int (*printer)(const char *restrict, ...);`, in a member of a struct or in a parameter, still has C's type, without the `restrict`. An array parameter written `int a[restrict]` is read without its `restrict` too: libclang shows such a parameter as the array that it is written as, which has no qualifiers of its own, and not as the `int *restrict` that C makes of it.
 
 Alternatives not taken:
 
-- To allow only the safe direction, a function without `restrict` where one with it is expected, as `const` can be added to what a pointer points to. It can come later without breaking code, which is why the strict rule is first.
-- C's rule, where `restrict` is dropped from a function type.
+- C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted and the `restrict` version rejected, and a member of a module type with `restrict` could never be matched by a header function.
+- A `restrict` if any declaration has it. That adds a promise that some declaration does not make.
 
 ### Slices and strings
 
@@ -3929,7 +4000,7 @@ void put(Flags* f, int n) {
 
 ### The declarations of a function agree on what a caller sees
 
-The declarations of one function in Clam agree on everything that a caller can see. What only the body can see belongs to the definition alone. This holds for several declarations in one file, for the declaration in a `.clmi` and the definition in its `.clm`, and for a member of a module type and the function of a module that has the module type. A C header keeps C's rules, so none of this applies to what it declares.
+The declarations of one function in Clam agree on everything that a caller can see. What only the body can see belongs to the definition alone. This holds for several declarations in one file, for the declaration in a `.clmi` and the definition in its `.clm`, and for a member of a module type and the function of a module that has the module type. A C header keeps C's rules, so none of this applies to what it declares, except that a `restrict` on a parameter is in the type where every declaration has it (see "A function of a C header has the `restrict` that every declaration of it has").
 
 | What is written | Rule |
 |---|---|
@@ -4047,7 +4118,7 @@ error: `get` does not have the type that the module type gives it
     │                           ^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`
 ```
 
-This holds wherever a module is checked against a module type: `module m : Getter = a;`, `module m : Getter { ... }`, `module m : Getter;` in a `.clmi`, and the argument of a functor whose parameter has the module type. The error is where the module is given the module type, as for a type that differs. A caller of `viewed::get` sees only `Getter`, as a caller of a `.clm` sees only its `.clmi`, and two rules for one case would be a trap. A module of a C header is compared by the types alone, as any of its declarations is.
+This holds wherever a module is checked against a module type: `module m : Getter = a;`, `module m : Getter { ... }`, `module m : Getter;` in a `.clmi`, and the argument of a functor whose parameter has the module type. The error is where the module is given the module type, as for a type that differs. A caller of `viewed::get` sees only `Getter`, as a caller of a `.clm` sees only its `.clmi`, and two rules for one case would be a trap. A module of a C header is compared by the types alone, as any of its declarations is. Such a type has a `restrict` on a parameter where every declaration of the function has it.
 
 Only the interfaces are compared: the names and the types are in the interface of each function, so this needs no body of another module.
 

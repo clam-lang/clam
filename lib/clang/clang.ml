@@ -179,6 +179,10 @@ let name cursor = taken (F.spelling cursor)
 let place cursor = place_of (F.location cursor)
 let type_ = F.cursor_type
 
+let parameters cursor =
+  List.init (F.parameter_count cursor) (fun i ->
+      F.cursor_type (F.parameter cursor (Unsigned.UInt.of_int i)))
+
 (* A macro can go on after a backslash at the end of a line. The token after it
    then has the two in its text, and this takes them out. *)
 let without_line_splices text =

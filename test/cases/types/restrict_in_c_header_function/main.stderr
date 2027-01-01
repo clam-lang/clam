@@ -1,4 +1,4 @@
 error: mismatched types
-    ┌─ main.clm:5:36
-  5 │  int(int*? restrict, int)* strict = &own::scale; // error: mismatched types
-    │                                     ^^^^^^^^^^^ expected `int(int*? restrict, int)*`, found `int(int*?, int)*`
+    ┌─ main.clm:3:26
+  3 │  int(int*?, int)* plain = &own::scale; // error: mismatched types, as the header declares `out` as `restrict`
+    │                           ^^^^^^^^^^^ expected `int(int*?, int)*`, found `int(int*? restrict, int)*`

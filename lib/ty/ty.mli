@@ -244,6 +244,12 @@ val drop_outer_restrict : t -> t
     int* restrict*        int* restrict*     only behind the copied pointer
     v} *)
 
+val aliasing : t -> aliasing
+(** [aliasing t] is [Restrict] if [t] is itself a `restrict` pointer, or an
+    array of them: `int* restrict`, `int*? restrict` or `int* restrict[2]`. It
+    is [May_alias] for `int* restrict*`, whose `restrict` is behind the pointer.
+*)
+
 val pointer_to : slot -> t
 (** [pointer_to slot] is the type of the address of a place like [slot]. The
     access to the place becomes that of the pointer:
