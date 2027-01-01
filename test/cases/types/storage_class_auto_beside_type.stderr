@@ -38,97 +38,129 @@ error: cannot combine `auto` with `constexpr`
     │  `constexpr` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
+error: cannot combine `auto` with `static`
+    ┌─ storage_class_auto_beside_type.clm:9:8
+  9 │  static auto constexpr int F = 1;
+    │  ------ ^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+    = note: `auto` goes with another specifier only in the place of a type
+    = help: remove `auto`, as the type is written
+error: cannot combine `static` with `auto`
+    ┌─ storage_class_auto_beside_type.clm:10:6
+ 10 │  auto static constexpr int G = 1;
+    │  ---- ^^^^^^ not allowed with `auto`
+    │  │
+    │  `auto` here
+    = note: `auto` goes with another specifier only in the place of a type
+    = help: remove `auto`, as the type is written
+error: cannot combine `auto` with `static`
+    ┌─ storage_class_auto_beside_type.clm:11:18
+ 11 │  static constexpr auto int H = 1;
+    │  ------           ^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+    = note: `auto` goes with another specifier only in the place of a type
+    = help: remove `auto`, as the type is written
+error: `static` at module level is not implemented yet
+    ┌─ storage_class_auto_beside_type.clm:12:1
+ 12 │  static constexpr auto INFERRED = 1; // fine in C23, and not implemented yet
+    │  ^^^^^^ 
+error: `auto` at module level is not implemented yet
+    ┌─ storage_class_auto_beside_type.clm:12:18
+ 12 │  static constexpr auto INFERRED = 1; // fine in C23, and not implemented yet
+    │                   ^^^^ 
 error: cannot combine `auto` with `constexpr`
-    ┌─ storage_class_auto_beside_type.clm:8:32
-  8 │  module type Config { constexpr auto int SIZE = 1; }
+    ┌─ storage_class_auto_beside_type.clm:14:32
+ 14 │  module type Config { constexpr auto int SIZE = 1; }
     │                       --------- ^^^^ not allowed with `constexpr`
     │                       │
     │                       `constexpr` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `constexpr` with `auto`
-    ┌─ storage_class_auto_beside_type.clm:11:10
- 11 │      auto constexpr int N = 1;
+    ┌─ storage_class_auto_beside_type.clm:17:10
+ 17 │      auto constexpr int N = 1;
     │      ---- ^^^^^^^^^ not allowed with `auto`
     │      │
     │      `auto` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `constexpr`
-    ┌─ storage_class_auto_beside_type.clm:12:15
- 12 │      constexpr auto int M = 1;
+    ┌─ storage_class_auto_beside_type.clm:18:15
+ 18 │      constexpr auto int M = 1;
     │      --------- ^^^^ not allowed with `constexpr`
     │      │
     │      `constexpr` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `static`
-    ┌─ storage_class_auto_beside_type.clm:13:12
- 13 │      static auto int kept = 1;
+    ┌─ storage_class_auto_beside_type.clm:19:12
+ 19 │      static auto int kept = 1;
     │      ------ ^^^^ not allowed with `static`
     │      │
     │      `static` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `register` with `auto`
-    ┌─ storage_class_auto_beside_type.clm:14:10
- 14 │      auto register int fast = 1;
+    ┌─ storage_class_auto_beside_type.clm:20:10
+ 20 │      auto register int fast = 1;
     │      ---- ^^^^^^^^ not allowed with `auto`
     │      │
     │      `auto` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `thread_local` with `auto`
-    ┌─ storage_class_auto_beside_type.clm:15:10
- 15 │      auto thread_local int of_thread = 1;
+    ┌─ storage_class_auto_beside_type.clm:21:10
+ 21 │      auto thread_local int of_thread = 1;
     │      ---- ^^^^^^^^^^^^ not allowed with `auto`
     │      │
     │      `auto` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `extern`
-    ┌─ storage_class_auto_beside_type.clm:16:12
- 16 │      extern auto int elsewhere;
+    ┌─ storage_class_auto_beside_type.clm:22:12
+ 22 │      extern auto int elsewhere;
     │      ------ ^^^^ not allowed with `extern`
     │      │
     │      `extern` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `constexpr`
-    ┌─ storage_class_auto_beside_type.clm:17:15
- 17 │      constexpr auto const int APART = 1;
+    ┌─ storage_class_auto_beside_type.clm:23:15
+ 23 │      constexpr auto const int APART = 1;
     │      --------- ^^^^ not allowed with `constexpr`
     │      │
     │      `constexpr` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `constexpr`
-    ┌─ storage_class_auto_beside_type.clm:18:20
- 18 │      for (constexpr auto int I = 0; I > 1;) {}
+    ┌─ storage_class_auto_beside_type.clm:24:20
+ 24 │      for (constexpr auto int I = 0; I > 1;) {}
     │           --------- ^^^^ not allowed with `constexpr`
     │           │
     │           `constexpr` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `constexpr` with `auto`
-    ┌─ storage_class_auto_beside_type.clm:19:14
- 19 │      if (auto constexpr int C = 1) {}
+    ┌─ storage_class_auto_beside_type.clm:25:14
+ 25 │      if (auto constexpr int C = 1) {}
     │          ---- ^^^^^^^^^ not allowed with `auto`
     │          │
     │          `auto` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `constexpr`
-    ┌─ storage_class_auto_beside_type.clm:20:22
- 20 │      while (constexpr auto int W = 0) {}
+    ┌─ storage_class_auto_beside_type.clm:26:22
+ 26 │      while (constexpr auto int W = 0) {}
     │             --------- ^^^^ not allowed with `constexpr`
     │             │
     │             `constexpr` here
     = note: `auto` goes with another specifier only in the place of a type
     = help: remove `auto`, as the type is written
 error: cannot combine `auto` with `constexpr`
-    ┌─ storage_class_auto_beside_type.clm:21:23
- 21 │      switch (constexpr auto int S = 1) {
+    ┌─ storage_class_auto_beside_type.clm:27:23
+ 27 │      switch (constexpr auto int S = 1) {
     │              --------- ^^^^ not allowed with `constexpr`
     │              │
     │              `constexpr` here

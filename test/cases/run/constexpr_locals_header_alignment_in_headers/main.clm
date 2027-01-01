@@ -1,0 +1,69 @@
+// Constants in the headers of statements, whose types a typedef of a C header
+// gives more or less alignment: `wide` has 16 and `packed_uint` has 1.
+module virtio = #include "virtio.h";
+
+constexpr int in_for() {
+    int sum = 0;
+    int i = 0;
+    for (constexpr virtio::wide STEP = 2; i < 6; i += STEP) {
+        sum += STEP;
+    }
+    unsigned int j = 0;
+    for (constexpr virtio::packed_uint STEP = 3; j < 6; j += STEP) {
+        sum += (int)STEP;
+    }
+    return sum; // 6 + 6
+}
+
+constexpr int in_switch(int n) {
+    constexpr virtio::wide WIDE = 4;
+    constexpr virtio::packed_uint PACKED = 5;
+    switch (constexpr virtio::wide ADDED = 10; n) {
+        case WIDE: return ADDED;
+        case (int)PACKED: return ADDED + 1;
+        default: break;
+    }
+    switch (constexpr virtio::packed_uint ADDED = 20; n) {
+        case WIDE + 2: return (int)ADDED;
+        default: return 0;
+    }
+}
+
+constexpr int in_if() {
+    int sum = 0;
+    if (constexpr virtio::wide YES = 7) {
+        sum += YES;
+    }
+    if (constexpr virtio::packed_uint NO = 0) {
+        sum += 100;
+    } else {
+        sum += (int)NO + 1;
+    }
+    return sum; // 7 + 1
+}
+
+constexpr int in_struct() {
+    constexpr virtio::wide LENGTH = 3;
+    constexpr virtio::packed_uint LAST = 2;
+    type Cells = struct { char first; int[LENGTH] all; virtio::wide aligned; };
+    Cells cells = {};
+    cells.all[LAST] = LENGTH;
+    cells.aligned = 1;
+    return cells.all[LAST] + cells.aligned; // 3 + 1
+}
+
+constexpr int all() {
+    return in_for()
+        + in_switch(4)
+        + in_switch(5)
+        + in_switch(6)
+        + in_if()
+        + in_struct();
+}
+
+int[all()] at_compile_time = {}; // 12 + 10 + 11 + 20 + 8 + 4
+
+int main() {
+    constexpr int ALL = all();
+    return at_compile_time[..].len == 65 && ALL == 65 && all() == 65 ? 0 : 1;
+}
