@@ -1,0 +1,17 @@
+module string = #include "<string.h>";
+
+void*?(void*?, const void*?, size_t)* copy = string::memcpy; // error: mismatched types
+void*?(
+    void*? restrict,
+    const void*? restrict,
+    size_t
+)* strict = string::memcpy; // fine: glibc declares both pointers `restrict`
+void*?(void*? restrict, const void*?, size_t)* half = string::memcpy; // error: mismatched types, as `src` is `restrict` too
+
+char*?(char*? restrict, const char*? restrict)* duplicate = string::strcpy; // fine
+
+char*?(char*?, const char*?)* plain = string::strcpy; // error: mismatched types
+
+void* move(void* to, const void* from) {
+    return string::memmove(to, from, 4)!; // fine: `memmove` has no `restrict`, and a call is as before
+}

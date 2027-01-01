@@ -133,6 +133,12 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let offset = of_cursor "clang_Cursor_getOffsetOfField" llong
   let underlying = of_cursor "clang_getTypedefDeclUnderlyingType" Types.ty
   let enum_type = of_cursor "clang_getEnumDeclIntegerType" Types.ty
+  let parameter_count = of_cursor "clang_Cursor_getNumArguments" int
+
+  let parameter =
+    foreign "clang_Cursor_getArgument"
+      (Types.cursor @-> uint @-> returning Types.cursor)
+
   let enum_value = of_cursor "clang_getEnumConstantDeclValue" llong
 
   let enum_unsigned_value =

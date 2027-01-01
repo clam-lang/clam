@@ -1,0 +1,10 @@
+module own = #include "own.h";
+
+int(int*?, int)* first_plain = &own::restrict_first; // fine: the second declaration has no `restrict`
+int(int*? restrict, int)* first_strict = &own::restrict_first; // error: mismatched types
+
+int(int*?, int)* second_plain = &own::restrict_second; // fine: the first declaration has no `restrict`
+int(int*? restrict, int)* second_strict = &own::restrict_second; // error: mismatched types
+
+int(int*?, int)* both_plain = &own::restrict_both; // error: mismatched types, as both declarations have the `restrict`
+int(int*? restrict, int)* both_strict = &own::restrict_both; // fine

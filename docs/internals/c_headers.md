@@ -129,7 +129,7 @@ A `C_headers.t` has what the imports of one compiled module share. It gives each
 - The place of a body has the path of the file with links followed, as a header can be included by several paths.
 - The place alone is not enough, as a macro can declare several structs in one place.
 - A struct with no tag keeps its header for messages (`naming_header`). Two headers can each have an `Item`, and the error is then ``expected `<b/item.h>::Item*`, found `<a/item.h>::Item*` ``.
-- A function, a variable or a struct with a tag that two imports declare differently is an error in the second.
+- A function, a variable or a struct with a tag that two imports declare differently is an error in the second. A function that differs only in a `restrict` on a parameter is no error: see "A function has the `restrict` on a parameter that all its declarations have".
 - A typedef, an enum or a constant that differs is no error. Each import has its own, so with `typedef int num;` in one header and `typedef long num;` in another, `a::num` is an `int` and `b::num` a `long`.
 
 ### A header is one file, however it is written
@@ -185,11 +185,40 @@ start
 
 A `T*` of C is a `T*?`. It is a `T*` only if it is marked `_Nonnull`.
 
-### Qualifiers are kept, except those of a parameter itself
+### Qualifiers are kept, except `const` and `volatile` on a parameter itself
 
-`const`, `volatile` and `restrict` are as the header has them. Those of a parameter itself are not in the type of its function. So `char *restrict` in `strcpy` takes any `char*?`.
+`const`, `volatile` and `restrict` are as the header has them. A `const` or `volatile` on a parameter itself is not in the type of its function, as in C.
 
 Libclang gives a parameter the type that it is written with. C has an array or a function there be a pointer, so `parameter` in `c_headers.ml` makes one of it.
+
+### A function has the `restrict` on a parameter that all its declarations have
+
+A `restrict` on a parameter itself is a part of a function type in Clam ([DESIGN.md](../../DESIGN.md), "A function of a C header has the `restrict` that every declaration of it has"). A header can declare a function twice, once with it and once without:
+
+```c
+// own.h
+int first(int *restrict out, int n);
+int first(int *out, int n);
+```
+
+Clang gives the second declaration the type of the first, `int (int *restrict, int)`, so the type of a declaration is no help. Each parameter of a declaration still has the type written there, and `Clang.parameters` reads those:
+
+```
+declaration   Clang.type_                 Clang.parameters
+line 1        int (int *restrict, int)    [int *restrict; int]
+line 2        int (int *restrict, int)    [int *; int]
+```
+
+`declared_signature` makes the type of each declaration from them, with the `restrict`. `add_value` keeps one value for the name, and `combine` merges each later declaration into it: the two must agree without the `restrict`, or that is a conflict as before, and a parameter keeps the `restrict` only if both have it:
+
+```
+after line 1   int(int*? restrict, int)
+after line 2   int(int*?, int)
+```
+
+This is the same in either order, and costs one comparison of the parameters for each declaration. It goes on across imports, as they share the names, so a declaration in any header that the file includes counts.
+
+Only a declared function gets this. The function type in a typedef, a member or a parameter is made by `signature`, which drops the `restrict` as C does. An array parameter written `int a[restrict]` loses it as well: libclang shows a parameter as it is written, and for an array that is a type without qualifiers, where the `restrict` is in the brackets, which it does not show. glibc writes `posix_spawn`'s `argv` so.
 
 ### A struct has a body only if we can write one with its layout
 

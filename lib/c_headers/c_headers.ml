@@ -479,23 +479,30 @@ let rec slot import ty : Ty.slot =
   in
   Ty.qualify (qualifiers ty) unqualified
 
+(* The type of a function that a pointer points to, as in a typedef, a member or
+   a parameter. It has C's type, without a `restrict` on a parameter itself:
+   only a function that is declared keeps it ([declared_signature]). *)
 and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
   {
-    params = List.map (parameter import) params;
-    result = Ty.drop_outer_restrict (slot import result).ty;
+    params =
+      List.map (fun ty -> Ty.drop_outer_restrict (parameter import ty)) params;
+    result = returned import result;
     is_variadic;
   }
 
+and returned import ty = Ty.drop_outer_restrict (slot import ty).ty
+
+(* A parameter with the `restrict` on it, if there is one. *)
 and parameter import ty : Ty.t =
   match Clang.shape ty with
   | Array { element; _ } | Unsized_array element ->
       let element = slot import element |> Ty.inside (qualifiers ty).access in
-      Optional (Ty.pointer_to element |> Ty.drop_outer_restrict)
+      Optional (Ty.pointer_to element)
   | Function_type -> Optional (Ty.pointer_to (slot import ty))
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
   | Invalid | Unknown_shape ->
-      Ty.drop_outer_restrict (slot import ty).ty
+      (slot import ty).ty
 
 (* The struct or union at [cursor], with its body added to what is known if this
    is the first time that this import meets it. One that cannot be used in full
@@ -565,27 +572,58 @@ let not_implemented name reason : entry =
 let uses_type name text =
   not_implemented name (Format.asprintf "which uses the C type `%s`" text)
 
-let agree (a : Interface.kind) (b : Interface.kind) =
-  match (a, b) with
-  | Function a, Function b -> Ty.signatures_agree a.signature b.signature
-  | Variable a, Variable b -> Ty.slots_agree a b
-  | Constant _, Constant _ -> true
+(* [without_parameter_restrict signature] is [signature] without a `restrict` on
+   a parameter, which C leaves out when it compares two declarations. *)
+let without_parameter_restrict (signature : Ty.signature) =
+  { signature with params = List.map Ty.drop_outer_restrict signature.params }
+
+(* [restrict_in_both earlier later] is [earlier] with a `restrict` only on the
+   parameters that are `restrict` in both, which agree without it. So a
+   function of a header has the `restrict` that all its declarations have, in
+   whichever order they come: `int f(int* restrict p); int f(int* p);` declares
+   an `int(int*?)`, and so do the two in the other order. *)
+let restrict_in_both (earlier : Ty.signature) (later : Ty.signature) =
+  let parameter earlier later =
+    match (Ty.aliasing earlier, Ty.aliasing later) with
+    | Restrict, Restrict -> earlier
+    | Restrict, May_alias | May_alias, (Restrict | May_alias) ->
+        Ty.drop_outer_restrict earlier
+  in
+  { earlier with params = List.map2 parameter earlier.params later.params }
+
+(* What [earlier] and [later], two declarations of one value, declare together,
+   or [None] if they disagree. *)
+let combine (earlier : Interface.kind) (later : Interface.kind) :
+    Interface.kind option =
+  let if_ agrees = if agrees then Some earlier else None in
+  match (earlier, later) with
+  | Function a, Function b ->
+      if
+        Ty.signatures_agree
+          (without_parameter_restrict a.signature)
+          (without_parameter_restrict b.signature)
+      then
+        Some
+          (Function
+             { a with signature = restrict_in_both a.signature b.signature })
+      else None
+  | Variable a, Variable b -> if_ (Ty.slots_agree a b)
+  | Constant _, Constant _ -> if_ true
   | Expression a, Expression b ->
-      a.gives = b.gives && Ty.slots_agree a.slot b.slot
-  | (Function _ | Variable _ | Constant _ | Expression _), _ -> false
+      if_ (a.gives = b.gives && Ty.slots_agree a.slot b.slot)
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> None
 
 let add_value import symbol kind linkage =
+  let add (value : Interface.value) =
+    update_interface import (fun interface ->
+        { interface with values = Symbol.Map.add symbol value interface.values })
+  in
   match Symbol.Map.find_opt symbol import.shared.readings.interface.values with
-  | Some earlier when not (agree earlier.kind kind) ->
-      conflict import (Symbol.name symbol)
-  | Some _ -> ()
-  | None ->
-      let value : Interface.value = { kind; linkage } in
-      update_interface import (fun interface ->
-          {
-            interface with
-            values = Symbol.Map.add symbol value interface.values;
-          })
+  | Some earlier -> (
+      match combine earlier.kind kind with
+      | Some kind -> add { earlier with kind }
+      | None -> conflict import (Symbol.name symbol))
+  | None -> add { kind; linkage }
 
 (* The first declaration counts, and a definition from any import. *)
 let record_place import symbol cursor =
@@ -619,6 +657,19 @@ let from_header import cursor name ~params ~static kind =
   record_place import symbol cursor;
   symbol
 
+(* The type of the function that [cursor] declares, with a `restrict` on a
+   parameter where this declaration has it. [combine] keeps it only if every
+   declaration has it. *)
+let declared_signature import cursor : Ty.signature =
+  let { Clang.result; params = _; is_variadic } =
+    Clang.signature (Clang.type_ cursor)
+  in
+  {
+    params = List.map (parameter import) (Clang.parameters cursor);
+    result = returned import result;
+    is_variadic;
+  }
+
 let function_ import cursor name =
   let ty = Clang.type_ cursor in
   match unsupported_in_signature ~result:Result ~parameter:Value ty with
@@ -628,7 +679,7 @@ let function_ import cursor name =
       let static = Own_copies.of_function import.own_copies cursor in
       Function
         {
-          signature = signature import ty;
+          signature = declared_signature import cursor;
           constexpr = Not_constexpr;
           params = Declared_in_c;
         }

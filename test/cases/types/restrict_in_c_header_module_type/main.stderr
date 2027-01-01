@@ -1,0 +1,8 @@
+error: `loose` does not have the type that the module type gives it
+    ┌─ main.clm:8:20
+  8 │  module b : Loose = #include "own.h"; // error: the second declaration of `loose` has no `restrict`
+    │                     ^^^^^^^^^^^^^^^^ expected `int(int*? restrict, int)`, found `int(int*?, int)`
+error: `strict` does not have the type that the module type gives it
+    ┌─ main.clm:9:20
+  9 │  module c : Plain = #include "own.h"; // error: `strict` has the `restrict`, which `Plain` does not give it
+    │                     ^^^^^^^^^^^^^^^^ expected `int(int*?, int)`, found `int(int*? restrict, int)`

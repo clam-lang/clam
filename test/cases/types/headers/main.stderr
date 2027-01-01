@@ -99,7 +99,7 @@ error: this function takes at least 1 argument but 0 arguments were supplied
     ┌─ main.clm:39:5
  39 │      c::printf();
     │      ^^^^^^^^^^^ expected 1, found 0
-    = note: the function has type `int(const char*?, ...)`
+    = note: the function has type `int(const char*? restrict, ...)`
 error: mismatched types
     ┌─ main.clm:40:15
  40 │      c::printf("a");

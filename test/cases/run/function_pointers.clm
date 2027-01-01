@@ -100,7 +100,7 @@ int main() {
     greet();
     float(float, double)* mixed = scaled;
     c::printf(c"%g\n", (double)mixed(1.5, 2));
-    int(const char*?, ...)* print = c::printf;
+    int(const char*? restrict, ...)* print = c::printf;
     print(c"%d %s\n", 3, c"variable");
     int(int, int)*[2] both = { add, sub };
     both[0] = both[1];
