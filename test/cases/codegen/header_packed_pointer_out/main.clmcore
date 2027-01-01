@@ -1,0 +1,21 @@
+type struct held = struct { char; struct plain*; int*[2]; };
+type struct plain = struct { int*[2]; };
+
+int sum(int*[2] both) {
+  unsigned long %1 = #check_index(0, 2);
+  int* %2 = both[%1]!;
+  unsigned long %3 = #check_index(1, 2);
+  int* %4 = both[%3]!;
+  int %5 = *%2 + *%4;
+  return %5;
+}
+
+int inside(struct held* held) {
+  int %7 = sum(held->both);
+  return %7;
+}
+
+int outside(struct held* held) {
+  int %9 = sum(held->at->both);
+  return %9;
+}

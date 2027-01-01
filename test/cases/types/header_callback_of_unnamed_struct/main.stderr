@@ -1,0 +1,4 @@
+error: `each`, which uses the C type `struct (unnamed struct at ./callbacks.h:3:20)`, is not implemented yet
+    ┌─ main.clm:5:8
+  5 │      c::each(nullptr);
+    │         ^^^^ 

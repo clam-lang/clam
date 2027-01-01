@@ -1,15 +1,15 @@
 // An array of pointers is passed by value without more copies than needed, which would
 // not fit on the stack.
-int sum(int*?[110000] all, int n) { return *all[0]! + *all[n]!; }
+int sum(int*?[120000] all, int n) { return *all[0]! + *all[n]!; }
 
-int*?[110000] same(int*?[110000] all) { return all; }
+int*?[120000] same(int*?[120000] all) { return all; }
 
 int main() {
     int a = 1;
     int b = 2;
-    int*?[110000] all = {};
+    int*?[120000] all = {};
     all[0] = &a;
-    all[109999] = &b;
+    all[119999] = &b;
     auto again = same(all);
-    return sum(again, 109999) - 3;
+    return sum(again, 119999) - 3;
 }

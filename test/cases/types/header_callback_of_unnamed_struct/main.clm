@@ -1,0 +1,7 @@
+// Nothing outside of the parameter can name this struct, so no function can be given.
+module c = #include "callbacks.h";
+
+int main() {
+    c::each(nullptr);
+    return 0;
+}

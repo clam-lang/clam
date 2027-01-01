@@ -1,0 +1,10 @@
+int next(int n) {
+  int %1 = n + 1;
+  return %1;
+}
+
+void visit(int(int)* given) {
+  header::each(3, &next);
+  int(int)* %3 = given!;
+  header::each(4, %3);
+}
