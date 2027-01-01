@@ -1,0 +1,49 @@
+type Pair = struct { int first; int second; };
+
+constexpr int same(int n) { return n; }
+
+constexpr int more_arguments(int(int)* f) {
+    auto g = (int(int, int)*)f;
+    return g(1, 2); // error: `same` takes one `int`
+}
+
+constexpr int another_parameter(int(int)* f) {
+    auto g = (int(float)*)f;
+    return g(1.5f); // error: `same` takes an `int`
+}
+
+constexpr long another_result(int(int)* f) {
+    auto g = (long(int)*)f;
+    return g(1); // error: `same` returns an `int`, not a `long`
+}
+
+constexpr bool as_bool(int(int)* f) {
+    auto g = (bool(int)*)f;
+    return g(1); // error: `same` returns an `int`, not a `bool`
+}
+
+constexpr Pair as_pair(int(int)* f) {
+    auto g = (Pair(int)*)f;
+    return g(1); // error: `same` returns an `int`, not a `Pair`
+}
+
+constexpr int back_again(int(int)* f) {
+    auto g = (long(int)*)f;
+    auto h = (int(int)*)g;
+    return h(1); // fine: called as the type that `same` has
+}
+
+constexpr int first(int* restrict p) { return *p; }
+
+constexpr int without_restrict(int(int*)* f) {
+    int n = 4;
+    return f(&n); // fine: a `restrict` on a parameter is not part of the type
+}
+
+int a = more_arguments(same);
+int b = another_parameter(same);
+long c = another_result(same);
+bool d = as_bool(same);
+Pair e = as_pair(same);
+int f = back_again(same);
+int g = without_restrict(first);
