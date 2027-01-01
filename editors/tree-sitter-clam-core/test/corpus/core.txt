@@ -415,3 +415,67 @@ type Shape = enum union;
         (identifier))))
   (type_def
     (identifier)))
+
+================================================================================
+Structs of a C header with no tag
+================================================================================
+
+type struct shape = struct { struct@(tag shape.0); Size@(item.h:120); };
+type struct@(tag shape.0) = union { int; float; };
+
+void f() {
+  struct@(tag shape.0) corner = (struct@(tag shape.0)){1};
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (ty_tag
+      (path
+        (identifier)))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_name
+                (path
+                  (identifier)))))
+          (member
+            (type
+              (ty_name
+                (path
+                  (identifier)))))))))
+  (type_def
+    (identifier)
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic)))
+          (member
+            (type
+              (ty_basic)))))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier))))
+        (variable
+          (identifier)
+          (e_compound
+            (type_or_expr
+              (path
+                (identifier)))
+            (e_braced
+              (init_item
+                (e_lit
+                  (number))))))))))
