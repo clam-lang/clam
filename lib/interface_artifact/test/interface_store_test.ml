@@ -922,3 +922,360 @@ int get() { return a::eight; }
               Format.printf "%a = %a@." Symbol.pp symbol Z.pp_print value
           | _ -> print_endline "another value"));
   [%expect {| eight#5 = 8 |}]
+
+let%expect_test
+    "an error comes and goes in one of two modules that include the same one" =
+  let checks = start () in
+  let bad_with = ("bad.clm", "type Bad = struct { int[0] none; };\n") in
+  let bad_without = ("bad.clm", "type Bad = struct { int[1] one; };\n") in
+  let a =
+    ( "a.clm",
+      {|module bad = #include "bad";
+module rows = #include "rows";
+constexpr int a() { return rows::ROWS + 1; }
+constexpr int A = a();
+int[a()] cells = {};
+|}
+    )
+  in
+  let b =
+    ( "b.clm",
+      {|module rows = #include "rows";
+constexpr int b() { return rows::ROWS + 2; }
+constexpr int B = b();
+int[b()] cells = {};
+|}
+    )
+  in
+  let main first second =
+    ( "main.clm",
+      Format.asprintf
+        {|module %s = #include "%s";
+module %s = #include "%s";
+int[a::A] x = { 1, 2, 3, 4, 5, 6 };
+int[b::B] y = { 1, 2, 3, 4, 5, 6, 7 };
+|}
+        first first second second )
+  in
+  let run bad rows m = check checks [ bad; rows_of rows; a; b; m ] in
+  run bad_with "n / 2" (main "a" "b");
+  run bad_without "n / 2" (main "a" "b");
+  run bad_without "n / 2" (main "b" "a");
+  run bad_with "n / 2" (main "b" "a");
+  run bad_with "n / 4" (main "b" "a");
+  run bad_without "n / 4" (main "a" "b");
+  run bad_without "n / 0" (main "a" "b");
+  run bad_without "n / 2" (main "a" "b");
+  [%expect
+    {|
+    error 120..121: too many values for `int[6]`
+    bad.clm parsed
+    rows.clm parsed
+    a.clm parsed
+    b.clm parsed
+    main.clm parsed
+    error 81..82: too many values for `int[5]`
+    error 120..121: too many values for `int[6]`
+    bad.clm parsed
+    rows.clm kept
+    a.clm parsed
+    b.clm kept
+    main.clm parsed
+    error 81..82: too many values for `int[5]`
+    error 120..121: too many values for `int[6]`
+    rows.clm kept
+    b.clm kept
+    bad.clm kept
+    a.clm kept
+    main.clm parsed
+    error 120..121: too many values for `int[6]`
+    rows.clm kept
+    b.clm kept
+    bad.clm parsed
+    a.clm parsed
+    main.clm parsed
+    error 114..115: too many values for `int[4]`
+    rows.clm parsed
+    b.clm parsed
+    bad.clm kept
+    a.clm parsed
+    main.clm parsed
+    error 75..76: too many values for `int[3]`
+    error 114..115: too many values for `int[4]`
+    bad.clm parsed
+    rows.clm kept
+    a.clm parsed
+    b.clm kept
+    main.clm parsed
+    bad.clm kept
+    rows.clm parsed
+    a.clm parsed
+    b.clm parsed
+    main.clm parsed
+    error 81..82: too many values for `int[5]`
+    error 120..121: too many values for `int[6]`
+    bad.clm kept
+    rows.clm parsed
+    a.clm parsed
+    b.clm parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "a cycle of includes comes and goes" =
+  let checks = start () in
+  let calls back =
+    ( "calls.clm",
+      Format.asprintf
+        {|%s
+constexpr int two() { return 2; }
+constexpr int TWO = two();
+int[two()] pair = {};
+|}
+        (if back then {|module back = #include "back";|} else "") )
+  in
+  let back =
+    ( "back.clm",
+      {|module calls = #include "calls";
+constexpr int three() { return calls::TWO + 1; }
+constexpr int THREE = three();
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module calls = #include "calls";
+module back = #include "back";
+int[calls::TWO] numbers = { 1, 2, 3 };
+int[back::THREE] more = { 1, 2, 3, 4 };
+|}
+    )
+  in
+  let main2 =
+    ( "main.clm",
+      {|module back = #include "back";
+module calls = #include "calls";
+int[calls::TWO] numbers = { 1, 2, 3 };
+int[back::THREE] more = { 1, 2, 3, 4 };
+|}
+    )
+  in
+  check checks [ calls true; back; main ];
+  check checks [ calls false; back; main ];
+  check checks [ calls true; back; main ];
+  check checks [ calls true; back; main2 ];
+  check checks [ calls false; back; main2 ];
+  check checks [ calls false; back; main ];
+  check ~root:"back.clm" checks [ calls false; back; main ];
+  check ~root:"back.clm" checks [ calls true; back; main ];
+  check ~root:"calls.clm" checks [ calls true; back; main ];
+  check ~root:"calls.clm" checks [ calls false; back; main ];
+  check checks [ calls false; back; main ];
+  [%expect
+    {|
+    back.clm parsed
+    calls.clm parsed
+    main.clm parsed
+    error 98..99: too many values for `int[2]`
+    error 138..139: too many values for `int[3]`
+    calls.clm parsed
+    back.clm parsed
+    main.clm parsed
+    back.clm parsed
+    calls.clm parsed
+    main.clm parsed
+    calls.clm parsed
+    back.clm parsed
+    main.clm parsed
+    error 98..99: too many values for `int[2]`
+    error 138..139: too many values for `int[3]`
+    calls.clm parsed
+    back.clm parsed
+    main.clm parsed
+    error 98..99: too many values for `int[2]`
+    error 138..139: too many values for `int[3]`
+    calls.clm kept
+    back.clm kept
+    main.clm parsed
+    calls.clm kept
+    back.clm parsed
+    error 15..31: cycle detected when including a module
+    calls.clm parsed
+    back.clm parsed
+    error 14..29: cycle detected when including a module
+    back.clm parsed
+    calls.clm parsed
+    calls.clm parsed
+    error 98..99: too many values for `int[2]`
+    error 138..139: too many values for `int[3]`
+    calls.clm parsed
+    back.clm parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "the module that is checked changes" =
+  let checks = start () in
+  let lib ok =
+    ( "lib.clm",
+      Format.asprintf
+        {|constexpr int two() { return 2; }
+constexpr int TWO = two();
+int plain() { return %s; }
+constexpr int broken() { return %s; }
+|}
+        (if ok then "1" else "missing")
+        (if ok then "1" else "\"text\"") )
+  in
+  let main =
+    ( "main.clm",
+      {|module lib = #include "lib";
+int[lib::TWO] numbers = { 1, 2, 3 };
+|} )
+  in
+  check checks [ lib false; main ];
+  check ~root:"lib.clm" checks [ lib false; main ];
+  check checks [ lib false; main ];
+  check checks [ lib true; main ];
+  check ~root:"lib.clm" checks [ lib true; main ];
+  check checks [ lib true; main ];
+  [%expect
+    {|
+    error 61..62: too many values for `int[2]`
+    lib.clm parsed
+    main.clm parsed
+    error 82..89: cannot find `missing` in this scope
+    error 125..131: mismatched types
+    lib.clm parsed
+    error 61..62: too many values for `int[2]`
+    lib.clm parsed
+    main.clm parsed
+    error 61..62: too many values for `int[2]`
+    lib.clm parsed
+    main.clm parsed
+    lib.clm parsed
+    error 61..62: too many values for `int[2]`
+    lib.clm parsed
+    main.clm parsed
+    |}]
+
+let%expect_test "a functor behind an interface calls a constexpr function" =
+  let checks = start () in
+  let clmi =
+    ( "cells.clmi",
+      {|module type Any { type Key; }
+
+module type Cells {
+    int eight;
+
+    int count();
+}
+
+module cells(elem : Any) : Cells;
+
+type Row = struct { int[4] cells; };
+|}
+    )
+  in
+  let clm n =
+    ( "cells.clm",
+      Format.asprintf
+        {|constexpr int width(int n) { return %s * n; }
+int[width(1)] pair = {};
+module cells(elem : Any) {
+    int eight = width(4);
+    int[width(2)] more = {};
+    int count() {
+        switch (eight) {
+            case width(4):
+                return 1;
+            default: return 0;
+        }
+    }
+}
+|}
+        n )
+  in
+  let main =
+    ( "main.clm",
+      {|module cells = #include "cells";
+module ints { type Key = int; }
+module a = cells::cells(ints);
+int get() { return a::eight; }
+|}
+    )
+  in
+  check checks [ clmi; clm "2"; main ];
+  check checks [ clmi; clm "2"; main ];
+  check checks [ clmi; clm "0"; main ];
+  check checks [ clmi; clm "\"s\""; main ];
+  check checks [ clmi; clm "2"; main ];
+  check ~root:"cells.clm" checks [ clmi; clm "2"; main ];
+  check ~root:"cells.clm" checks [ clmi; clm "0"; main ];
+  check checks [ clmi; clm "0"; main ];
+  [%expect
+    {|
+    cells.clmi parsed
+    main.clm parsed
+    cells.clmi kept
+    main.clm parsed
+    cells.clmi kept
+    main.clm parsed
+    cells.clmi kept
+    main.clm parsed
+    cells.clmi kept
+    main.clm parsed
+    cells.clmi kept
+    cells.clm parsed
+    error 49..57: array length is not greater than zero
+    error 131..139: array length is not greater than zero
+    cells.clmi kept
+    cells.clm parsed
+    cells.clmi kept
+    main.clm parsed
+    |}]
+
+let%expect_test "errors stay in the order of the file with other limits" =
+  let checks = start () in
+  let lib =
+    ( "lib.clm",
+      {|type Late = int[late(0)];
+constexpr int deep(int n) { return n == 0 ? 1 : deep(n - 1) + 1; }
+int[deep(600)] a = {};
+constexpr int D = deep(30);
+type E = enum { A = deep(3), B = late(1) };
+constexpr int late(int n) { return 10 / n; }
+constexpr int loop(int n) {
+    int total = 0;
+    for (int i = 0; i < n; i++) {
+        total += 1;
+    }
+    return total;
+}
+int[loop(100000)] big = {};
+|}
+    )
+  in
+  let main =
+    ("main.clm", {|module lib = #include "lib";
+int[lib::D] numbers = { 1 };
+|})
+  in
+  let low = { options with constexpr_steps = 100 } in
+  let shallow = { options with constexpr_depth = 10 } in
+  check checks [ lib; main ];
+  check ~options:low checks [ lib; main ];
+  check ~options:shallow checks [ lib; main ];
+  check checks [ lib; main ];
+  check checks [ lib; main ];
+  [%expect
+    {|
+    lib.clm parsed
+    main.clm parsed
+    lib.clm parsed
+    main.clm parsed
+    lib.clm parsed
+    main.clm parsed
+    lib.clm parsed
+    main.clm parsed
+    lib.clm kept
+    main.clm parsed
+    |}]
