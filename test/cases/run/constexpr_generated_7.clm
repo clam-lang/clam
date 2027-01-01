@@ -1,0 +1,131 @@
+// clam-fmt: off, as it is generated
+module c = #include "<stdio.h>";
+
+constexpr int f2(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 4, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = -25;
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    p.a = ((((19 > 3 && 10 < 9) || 19 == 10 ? 1 : -2) % 1009) + p.b[1]) % 1009;
+    p.b[((v2) % 3 + 3) % 3] = (int)k + p.a;
+    v2 = ((v2 * ((int)(((long)((int)(signed char)(a * 3) % 1009) * 1000003L + (long)(((a & 65535) >> (v2 & 7)) % 1009)) % 997L) % 1009)) % 1009);
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+constexpr int f3(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 4, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = (((((((b & 15) << (-29 & 3)) % 1009) * 14) % 1009) / ((((b & 15) << (-32 & 3)) % 1009) % 7 + 8)) % 1009);
+    int[(m1::f0(-1, -5) % 1 + 5)] arr = { 1, 2, 3, 4, 5 };
+    v2 = ((((((((b & 15) << (-20 & 3)) % 1009) & 65535) >> (v0 & 7)) % 1009) | ((int)((unsigned long)b * 6364136223846793005uL >> 56) % 1009)) % 1009);
+    v0 = (arr[((((15 + ((((24 ^ b) % 1009) % (((-23 - v0) % 1009) % 7 + 8)) % 1009)) % 1009)) % 5 + 5) % 5] + v0) % 1009;
+    v2 = (((((8 < ((-4 - (m3::C4 % 1009)) % 1009) ? 8 : ((-4 - (m3::C4 % 1009)) % 1009)) % 1009) & 15) << (a & 3)) % 1009);
+    arr[((((((int)(short)(-1 * 77) % 1009) ^ b) % 1009)) % 5 + 5) % 5] = ((a + (m3::C4 % 1009)) % 1009);
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+int width_of_b7() {
+    m1::B7 x = {};
+    int n = ((f3(42, 27)) % 5 + 5) % 5 + 1;
+    x.w = (1u << (unsigned)n) - 1u;
+    return x.w == (1u << (unsigned)n) - 1u ? n : -1;
+}
+
+constexpr int f4(int a, int b) {
+    type P = struct { int a; int[3] b; };
+    type K = enum { X = 4, Y };
+    P p = { a % 1009, { 1, 2, 3 } };
+    K k = Y;
+    int v0 = a % 1009;
+    int v1 = b % 1009;
+    int v2 = -22;
+    int[5] arr = { 1, 2, 3, 4, 5 };
+    v2 = (f3(((((int)(unsigned char)((m3::C3 % 1009) - (((m3::C3 % 1009) % (a % 7 + 8)) % 1009)) % 1009) * ((int)((unsigned long)((int)((unsigned long)(m3::C3 % 1009) * 6364136223846793005uL >> 56) % 1009) * 6364136223846793005uL >> 56) % 1009)) % 1009) % 50, ((-8 % ((((((b > 3 && v1 < 9) || b == v1 ? 1 : -2) % 1009) * ((v0 | 38) % 1009)) % 1009) % 7 + 8)) % 1009) % 50) + v2) % 1009;
+    return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+}
+
+int G9 = f4(13, m3::C3 % 50);
+
+module m1 {
+    constexpr int f0(int a, int b) {
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 3, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((((b - b) % 1009) % (((int)(((unsigned)a * 2654435761u) >> 22) % 1009) % 7 + 8)) % 1009);
+        int[5] arr = { 1, 2, 3, 4, 5 };
+        for (int i0 = 0; i0 < 2; i0++) {
+            for (int i1 = 0; i1 < 2; i1++) {
+                v2 = b;
+                v2 = (arr[((((int)((unsigned long)((int)(signed char)(((-2 ^ b) % 1009) * 3) % 1009) * 6364136223846793005uL >> 56) % 1009)) % 5 + 5) % 5] + v2) % 1009;
+                v1 = (v1 + 1) % 1009;
+            }
+        }
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    type E5 = enum { E5_A = f2(-36, -39), E5_B };
+    type B7 = struct { unsigned w : ((f3(42, 27)) % 5 + 5) % 5 + 1; int[((f3(42, 27)) % 5 + 5) % 5 + 1] m; };
+     B7 b7 = {};
+    module m2 {
+        int[*] D0 = { [(m1::f0(27, 14)) * 0] = 1, 2 };
+        constexpr bool T2 = m3::f1(22, -24) > 0;
+        constexpr bool T6 = f3(-39, 18) > 0;
+        int[((f4(39, 23)) % 5 + 5) % 5 + 1] A8 = {};
+    }
+}
+
+module m3 {
+    type E1 = enum { E1_A = m1::f0(-41, -38), E1_B };
+    constexpr int f1(int a, int b) {
+        type P = struct { int a; int[3] b; };
+        type K = enum { X = 5, Y };
+        P p = { a % 1009, { 1, 2, 3 } };
+        K k = Y;
+        int v0 = a % 1009;
+        int v1 = b % 1009;
+        int v2 = ((int)((unsigned long)((((int)(unsigned char)(b - b) % 1009) | a) % 1009) * 6364136223846793005uL >> 56) % 1009);
+        int[(m1::f0(-8, 0) % 1 + 5)] arr = { 1, 2, 3, 4, 5 };
+        if (((int)((unsigned long)((b & v1) % 1009) * 6364136223846793005uL >> 56) % 1009) > ((((-33 & 16) % 1009) + -27) % 1009)) {
+            v1 = (arr[((((int)(unsigned char)(v1 - v0) % 1009)) % 5 + 5) % 5] + v1) % 1009;
+            v0 = (arr[((((int)(signed char)((((((-30 & 15) << (v0 & 3)) % 1009) % (((int)(unsigned char)(26 - v2) % 1009) % 7 + 8)) % 1009) * 3) % 1009)) % 5 + 5) % 5] + v0) % 1009;
+        } else {
+            for (int i1 = 0; i1 < 2; i1++) {
+                v0 = (v0 + 1) % 1009;
+                v1 = ((v0 / (((4 ^ ((4 * 6) % 1009)) % 1009) % 7 + 8)) % 1009);
+                v0 = (((((((-40 * 4) % 1009) & (((v1 > 3 && -15 < 9) || v1 == -15 ? 1 : -2) % 1009)) % 1009) > 3 && ((((i1 * v1) % 1009) % (((b < v2 ? b : v2) % 1009) % 7 + 8)) % 1009) < 9) || ((((-40 * 4) % 1009) & (((v1 > 3 && -15 < 9) || v1 == -15 ? 1 : -2) % 1009)) % 1009) == ((((i1 * v1) % 1009) % (((b < v2 ? b : v2) % 1009) % 7 + 8)) % 1009) ? 1 : -2) % 1009);
+                v1 = (v1 + 1) % 1009;
+            }
+            v2 = a;
+        }
+        v0 = (arr[((((((int)(unsigned char)(((v0 ^ v2) % 1009) - ((v2 - b) % 1009)) % 1009) & ((((26 % (v2 % 7 + 8)) % 1009) % (((-38 + -17) % 1009) % 7 + 8)) % 1009)) % 1009)) % 5 + 5) % 5] + v0) % 1009;
+        v2 = ((((((int)((unsigned long)31 * 6364136223846793005uL >> 56) % 1009) / (a % 7 + 8)) % 1009) ^ ((int)(((long)((int)(((long)-32 * 1000003L + (long)v2) % 997L) % 1009) * 1000003L + (long)(((v0 > 3 && 28 < 9) || v0 == 28 ? 1 : -2) % 1009)) % 997L) % 1009)) % 1009);
+        return (v0 + v1 * 3 + v2 * 5 + arr[2] + p.a + p.b[0] + p.b[2]) % 1009;
+    }
+    constexpr int C3 = m3::f1(-32, 4);
+    constexpr int C4 = m3::f1(7, -9);
+}
+
+int main() {
+    c::printf(c"D0 %d %d\n", (int)m1::m2::D0[..].len, (m1::f0(27, 14)) * 0 + 2);
+    c::printf(c"E1 %d %d\n", (int)m3::E1_B, (m1::f0(-41, -38)) + 1);
+    c::printf(c"T2 %d %d\n", (int)m1::m2::T2, (int)(m3::f1(22, -24) > 0));
+    c::printf(c"C3 %d %d\n", m3::C3, m3::f1(-32, 4));
+    c::printf(c"C4 %d %d\n", m3::C4, m3::f1(7, -9));
+    c::printf(c"E5 %d %d\n", (int)m1::E5_B, (f2(-36, -39)) + 1);
+    c::printf(c"T6 %d %d\n", (int)m1::m2::T6, (int)(f3(-39, 18) > 0));
+    c::printf(c"Bm7 %d %d\n", (int)m1::b7.m[..].len, ((f3(42, 27)) % 5 + 5) % 5 + 1);
+    c::printf(c"Bw7 %d %d\n", width_of_b7(), ((f3(42, 27)) % 5 + 5) % 5 + 1);
+    c::printf(c"A8 %d %d\n", (int)m1::m2::A8[..].len, ((f4(39, 23)) % 5 + 5) % 5 + 1);
+    c::printf(c"G9 %d %d\n", G9, f4(13, m3::C3 % 50));
+    return 0;
+}

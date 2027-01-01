@@ -1,0 +1,61 @@
+// What the compiler finds, beside what the program finds: each line has one value twice.
+module c = #include "<stdio.h>";
+
+constexpr long big(int n) { return (long)n * 1000000007L; }
+constexpr unsigned wrap(unsigned n) { return n * 2654435761u + 7u; }
+constexpr unsigned char narrow(int n) { return (unsigned char)(n * 37); }
+constexpr signed char snarrow(int n) { return (signed char)(n * 37); }
+constexpr double half(double x) { return x / 2.0 + 0.1; }
+constexpr float third(float x) { return x / 3.0f; }
+constexpr bool odd(int n) { return n % 2 != 0; }
+constexpr char letter(int n) { return (char)('a' + n); }
+constexpr short sh(int n) { return (short)(n * 40000); }
+constexpr unsigned long ul(int n) {
+    return (unsigned long)n * 18446744073709551557uL;
+}
+
+constexpr long BIG = big(7);
+constexpr unsigned WRAP = wrap(123456u);
+constexpr unsigned char NARROW = narrow(9);
+constexpr signed char SNARROW = snarrow(5);
+constexpr double HALF = half(5.0);
+constexpr float THIRD = third(10.0f);
+constexpr bool ODD = odd(7);
+constexpr char LETTER = letter(3);
+constexpr short SH = sh(3);
+constexpr unsigned long UL = ul(3);
+int[big(1) % 11L] a = {};
+int[wrap(3u) % 13u + 1u] b = {};
+int[narrow(9)] n = {};
+int[(int)half(9.0)] h = {};
+int[odd(3)] o = {};
+int[letter(1) - 'a' + 1] l = {};
+int[(int)(ul(3) % 17uL) + 1] u = {};
+type E = enum : unsigned char { EA = narrow(9), EB };
+type F = enum : long { FA = big(3), FB };
+type G = enum { GA = snarrow(5), GB };
+
+int main() {
+    int seven = 7;
+    c::printf(c"%ld %ld\n", BIG, big(seven));
+    c::printf(c"%u %u\n", WRAP, wrap(123456u));
+    c::printf(c"%d %d\n", (int)NARROW, (int)narrow(9));
+    c::printf(c"%d %d\n", (int)SNARROW, (int)snarrow(5));
+    c::printf(c"%.17g %.17g\n", HALF, half(5.0));
+    c::printf(c"%.9g %.9g\n", (double)THIRD, (double)third(10.0f));
+    c::printf(c"%d %d\n", (int)ODD, (int)odd(seven));
+    c::printf(c"%d %d\n", (int)LETTER, (int)letter(3));
+    c::printf(c"%d %d\n", (int)SH, (int)sh(3));
+    c::printf(c"%lu %lu\n", UL, ul(3));
+    c::printf(c"%d %d\n", (int)a[..].len, (int)(big(1) % 11L));
+    c::printf(c"%d %d\n", (int)b[..].len, (int)(wrap(3u) % 13u + 1u));
+    c::printf(c"%d %d\n", (int)n[..].len, (int)narrow(9));
+    c::printf(c"%d %d\n", (int)h[..].len, (int)half(9.0));
+    c::printf(c"%d %d\n", (int)o[..].len, (int)odd(3));
+    c::printf(c"%d %d\n", (int)l[..].len, (int)(letter(1) - 'a' + 1));
+    c::printf(c"%d %d\n", (int)u[..].len, (int)(ul(3) % 17uL) + 1);
+    c::printf(c"%d %d\n", (int)EB, (int)narrow(9) + 1);
+    c::printf(c"%ld %ld\n", (long)FB, big(3) + 1L);
+    c::printf(c"%d %d\n", (int)GB, (int)snarrow(5) + 1);
+    return 0;
+}
