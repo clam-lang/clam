@@ -667,28 +667,39 @@ let rec without_parameter_restrict (signature : Ty.signature) =
     result = in_pointed_to signature.result;
   }
 
-(* [restrict_in_both earlier later] is [earlier] with a `restrict` only on the
-   parameters that are `restrict` in both, which agree without it. So a
-   function of a header has the `restrict` that all its declarations have, in
-   whichever order they come: `int f(int* restrict p); int f(int* p);` declares
-   an `int(int*?)`, and so do the two in the other order. The same holds in a
-   function that a parameter or the result points to:
+(* Which `restrict` on a parameter two declarations of a function give it
+   together. *)
+type restrict_of =
+  | Both  (** one only where both have it, as all the declarations in a file *)
+  | Later  (** the one of the later, the new declaration *)
+
+(* [with_restrict_of restrict_of earlier later] is [earlier] with a `restrict`
+   on the parameters that [restrict_of] gives. [earlier] and [later] agree
+   without it. With [Both], a function of a header has the `restrict` that all
+   its declarations have, in whichever order they come:
+   `int f(int* restrict p); int f(int* p);` declares an `int(int*?)`, and so do
+   the two in the other order. The same holds in a function that a parameter or
+   the result points to:
 
      int apply(int ( *f)(char *restrict to));
      int apply(int ( *f)(char *to));              apply is an int(int(char*?)*?) *)
-let rec restrict_in_both (earlier : Ty.signature) (later : Ty.signature) =
+let rec with_restrict_of restrict_of (earlier : Ty.signature)
+    (later : Ty.signature) =
   let in_pointed_to earlier later =
     match (pointed_to earlier, pointed_to later) with
     | Some inner, Some other ->
-        with_pointed_to earlier (restrict_in_both inner other)
+        with_pointed_to earlier (with_restrict_of restrict_of inner other)
     | None, _ | _, None -> earlier
   in
   let parameter earlier later =
-    let earlier = in_pointed_to earlier later in
-    match (Ty.aliasing earlier, Ty.aliasing later) with
-    | Restrict, Restrict -> earlier
-    | Restrict, May_alias | May_alias, (Restrict | May_alias) ->
-        Ty.drop_outer_restrict earlier
+    let aliasing : Ty.aliasing =
+      match (restrict_of, Ty.aliasing earlier, Ty.aliasing later) with
+      | Both, Restrict, Restrict -> Restrict
+      | Both, Restrict, May_alias | Both, May_alias, (Restrict | May_alias) ->
+          May_alias
+      | Later, _, aliasing -> aliasing
+    in
+    Ty.with_outer_aliasing aliasing (in_pointed_to earlier later)
   in
   {
     earlier with
@@ -697,8 +708,9 @@ let rec restrict_in_both (earlier : Ty.signature) (later : Ty.signature) =
   }
 
 (* What [earlier] and [later], two declarations of one value, declare together,
-   or [None] if they disagree. *)
-let combine (earlier : Interface.kind) (later : Interface.kind) :
+   or [None] if they disagree. It is as [earlier] has it, with the `restrict`
+   on a parameter of a function that [restrict_of] gives. *)
+let combine restrict_of (earlier : Interface.kind) (later : Interface.kind) :
     Interface.kind option =
   let if_ agrees = if agrees then Some earlier else None in
   match (earlier, later) with
@@ -710,7 +722,10 @@ let combine (earlier : Interface.kind) (later : Interface.kind) :
       then
         Some
           (Function
-             { a with signature = restrict_in_both a.signature b.signature })
+             {
+               a with
+               signature = with_restrict_of restrict_of a.signature b.signature;
+             })
       else None
   | Variable a, Variable b -> if_ (Ty.slots_agree a b)
   | Constant _, Constant _ -> if_ true
@@ -732,26 +747,56 @@ let record_read_order import : Interface.linkage -> unit = function
 let with_value symbol value (interface : Interface.t) =
   { interface with values = Symbol.Map.add symbol value interface.values }
 
+let join_values (earlier : Interface.value) (later : Interface.value) =
+  match combine Both earlier.kind later.kind with
+  | Some kind -> { earlier with kind }
+  | None -> failwith "two imports that declare a value differently"
+
 let join_types (earlier : Interface.t) (later : Interface.t) =
-  let value _ (a : Interface.value) (b : Interface.value) =
-    match combine a.kind b.kind with
-    | Some kind -> Some { a with kind }
-    | None -> failwith "two imports that declare a value differently"
-  in
   {
     (Interface.union earlier { later with values = Symbol.Map.empty }) with
-    values = Symbol.Map.union value earlier.values later.values;
+    values =
+      Symbol.Map.union
+        (fun _ earlier later -> Some (join_values earlier later))
+        earlier.values later.values;
   }
+
+let rec same_restrict (a : Ty.signature) (b : Ty.signature) =
+  let in_pointed_to a b =
+    match (pointed_to a, pointed_to b) with
+    | Some a, Some b -> same_restrict a b
+    | None, _ | _, None -> true
+  in
+  let parameter a b = Ty.aliasing a = Ty.aliasing b && in_pointed_to a b in
+  Iarray.equal parameter a.params b.params && in_pointed_to a.result b.result
+
+let restrict_agrees (a : Interface.value) (b : Interface.value) =
+  match (a.kind, b.kind) with
+  | Function a, Function b -> same_restrict a.signature b.signature
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> true
 
 (* A value that an earlier import has too stays as that one has it, with the
    headers of that import, which the C of a module includes for it. A function
-   loses a `restrict` on a parameter that this declaration does not have. *)
+   has the `restrict` on a parameter that this import's own declarations give
+   it, as a file that reaches only this import sees them. What all imports
+   declare ([readings.interface]) keeps the first declaration, as it is only
+   there to find the conflicts, and these leave out the `restrict`:
+
+     plain.h    int f(int *out);             read first: an int(int*?)
+     strict.h   int f(int *restrict out);    f of this import is an
+                                             int(int*? restrict) *)
 let add_value import symbol kind linkage =
   match Symbol.Map.find_opt symbol import.shared.readings.interface.values with
   | Some earlier -> (
-      match combine earlier.kind kind with
-      | Some kind -> give_new import (with_value symbol { earlier with kind })
-      | None -> conflict import (Symbol.name symbol))
+      let own =
+        match Symbol.Map.find_opt symbol import.types.values with
+        | Some own -> combine Both own.kind kind
+        | None -> combine Later earlier.kind kind
+      in
+      match (combine Both earlier.kind kind, own) with
+      | Some _, Some own ->
+          give import (with_value symbol { earlier with kind = own })
+      | None, _ | _, None -> conflict import (Symbol.name symbol))
   | None ->
       give_new import (with_value symbol { kind; linkage });
       record_read_order import linkage

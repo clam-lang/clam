@@ -64,11 +64,11 @@ let array ({ ty; access } : slot) length : slot =
 (* [ty] with this aliasing on the pointer itself, or on each one in an array.
    With [Restrict], `int*` becomes `int* restrict` and `int*[2]` becomes
    `int* restrict[2]`. What the pointer points to is not changed. *)
-let rec aliased aliasing = function
+let rec with_outer_aliasing aliasing = function
   | Pointer pointer -> Pointer { pointer with aliasing }
-  | Optional ty -> Optional (aliased aliasing ty)
+  | Optional ty -> Optional (with_outer_aliasing aliasing ty)
   | Array { element; length } ->
-      Array { element = aliased aliasing element; length }
+      Array { element = with_outer_aliasing aliasing element; length }
   | ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
     | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ | Error ) as ty
     ->
@@ -81,12 +81,12 @@ let rec aliasing = function
   | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ | Error ->
       May_alias
 
-let drop_outer_restrict ty = aliased May_alias ty
+let drop_outer_restrict ty = with_outer_aliasing May_alias ty
 
 let qualify ({ access; aliasing } : qualifiers) (slot : slot) =
   let ty =
     match aliasing with
-    | Restrict -> aliased Restrict slot.ty
+    | Restrict -> with_outer_aliasing Restrict slot.ty
     | May_alias -> slot.ty
   in
   inside access { slot with ty }
@@ -136,7 +136,7 @@ and substitute_parts ({ whole = _; abstract; body } as substitution)
       array (substitute substitution (held element)) length
   | Pointer pointer ->
       let mapped = substitute substitution (pointee pointer) in
-      held (pointer_to mapped |> aliased pointer.aliasing)
+      held (pointer_to mapped |> with_outer_aliasing pointer.aliasing)
   | Slice slice -> held (slice_of (substitute substitution (element slice)))
   | Optional ty -> held (Optional (substitute substitution (mutable_ ty)).ty)
   | Function signature ->

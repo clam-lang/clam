@@ -14,14 +14,50 @@ type module_ = {
           import that it reaches gives a body *)
 }
 
+(* An answer for a module and a key, found when it is first asked and kept. *)
+module Asked (Keys : Map.S) : sig
+  type 'a t
+
+  val create : unit -> 'a t
+
+  val find_or_add : 'a t -> Module_id.t -> Keys.key -> (unit -> 'a) -> 'a
+  (** [find_or_add asked module_id key answer] is what [answer ()] gave when it
+      was first asked for [module_id] and [key]. *)
+end = struct
+  type 'a t = 'a Keys.t Module_id.Map.t ref
+
+  let create () = ref Module_id.Map.empty
+
+  let find_or_add asked module_id key answer =
+    let of_module () =
+      Module_id.Map.find_opt module_id !asked
+      |> Option.value ~default:Keys.empty
+    in
+    match Keys.find_opt key (of_module ()) with
+    | Some found -> found
+    | None ->
+        let found = answer () in
+        asked :=
+          Module_id.Map.add module_id (Keys.add key found (of_module ())) !asked;
+        found
+end
+
+module Asked_bodies = Asked (Body_id.Map)
+module Asked_values = Asked (Symbol.Map)
+
 type t = {
   prelude : Interface.t;
   mutable types : Interface.t;  (** of all that was added *)
   mutable imports : unit C_include.Map.t;  (** those added, by their headers *)
   mutable modules : module_ Module_id.Map.t;
-  mutable gives_body : bool Body_id.Map.t Module_id.Map.t;
-      (** whether a module reaches an import that gives the body of a struct,
-          for those that were asked *)
+  gives_body : bool Asked_bodies.t;
+      (** whether a module reaches an import that gives the body of a struct *)
+  mutable contested : Symbol.Set.t;
+      (** the functions that two imports give a `restrict` on different
+          parameters *)
+  reached_value : Interface.value option Asked_values.t;
+      (** a contested function as the imports that a module reaches give it, or
+          [None] if none does *)
 }
 
 let create ~prelude =
@@ -30,12 +66,28 @@ let create ~prelude =
     types = prelude;
     imports = C_include.Map.empty;
     modules = Module_id.Map.empty;
-    gives_body = Module_id.Map.empty;
+    gives_body = Asked_bodies.create ();
+    contested = Symbol.Set.empty;
+    reached_value = Asked_values.create ();
   }
+
+(* The values of [import] whose `restrict` differs from that of the imports
+   added before, which [types] joins. One that two of those disagree on is in
+   [contested] already. *)
+let contested_by (types : Interface.t) (import : C_headers.header_module)
+    contested =
+  Symbol.Map.fold
+    (fun symbol value contested ->
+      match Symbol.Map.find_opt symbol types.values with
+      | Some joined when not (C_headers.restrict_agrees joined value) ->
+          Symbol.Set.add symbol contested
+      | Some _ | None -> contested)
+    import.types.values contested
 
 let add_import t (import : C_headers.header_module) =
   if not (C_include.Map.mem import.headers t.imports) then begin
     t.imports <- C_include.Map.add import.headers () t.imports;
+    t.contested <- contested_by t.types import t.contested;
     t.types <- C_headers.join_types t.types import.types
   end
 
@@ -52,19 +104,37 @@ let rec reaches_body t { imports; includes } id =
   || List.exists (fun module_id -> module_reaches_body t module_id id) includes
 
 and module_reaches_body t module_id id =
-  let asked () =
-    Module_id.Map.find_opt module_id t.gives_body
-    |> Option.value ~default:Body_id.Map.empty
+  Asked_bodies.find_or_add t.gives_body module_id id (fun () ->
+      reaches_body t (module_of t module_id).reach id)
+
+(* [symbol] as the imports that [reach] reaches give it, joined, or [None] if
+   none does. Each module that it includes is asked once for each symbol, as
+   for the bodies of structs. *)
+let rec value_in_reach t { imports; includes } symbol =
+  let join joined (value : Interface.value) =
+    Some
+      (match joined with
+      | Some joined -> C_headers.join_values joined value
+      | None -> value)
   in
-  match Body_id.Map.find_opt id (asked ()) with
-  | Some gives -> gives
-  | None ->
-      let gives = reaches_body t (module_of t module_id).reach id in
-      t.gives_body <-
-        Module_id.Map.add module_id
-          (Body_id.Map.add id gives (asked ()))
-          t.gives_body;
-      gives
+  let of_imports =
+    List.fold ~init:None
+      (fun joined (import : C_headers.header_module) ->
+        match Symbol.Map.find_opt symbol import.types.values with
+        | Some value -> join joined value
+        | None -> joined)
+      imports
+  in
+  List.fold ~init:of_imports
+    (fun joined module_id ->
+      match value_in_module t module_id symbol with
+      | Some value -> join joined value
+      | None -> joined)
+    includes
+
+and value_in_module t module_id symbol =
+  Asked_values.find_or_add t.reached_value module_id symbol (fun () ->
+      value_in_reach t (module_of t module_id).reach symbol)
 
 (* The structs that [reach] names and gives no body, from those of its imports
    and of the modules that it includes. One that no import read so far gives is
@@ -95,39 +165,41 @@ let add_module t id own reach =
   t.types <- Interface.union own t.types;
   t.modules <- Module_id.Map.add id { own; reach; without_body } t.modules
 
-let without_bodies t without_body =
+let without_bodies without_body (types : Interface.t) =
   let hidden =
-    Body_id.Set.filter
-      (fun id -> Body_id.Map.mem id t.types.structs)
-      without_body
+    Body_id.Set.filter (fun id -> Body_id.Map.mem id types.structs) without_body
   in
-  if Body_id.Set.is_empty hidden then t.types
+  if Body_id.Set.is_empty hidden then types
   else
     {
-      t.types with
-      structs = Body_id.Set.fold Body_id.Map.remove hidden t.types.structs;
+      types with
+      structs = Body_id.Set.fold Body_id.Map.remove hidden types.structs;
     }
 
-let of_file t reach = without_bodies t (without_body_in t reach)
-let of_module t id = without_bodies t (module_of t id).without_body
+(* [t.types] with each contested function as [reached] gives it, if it gives
+   one. *)
+let with_reached_values t reached =
+  Symbol.Set.fold
+    (fun symbol (types : Interface.t) ->
+      match reached symbol with
+      | Some value ->
+          { types with values = Symbol.Map.add symbol value types.values }
+      | None -> types)
+    t.contested t.types
+
+let of_file t reach =
+  with_reached_values t (value_in_reach t reach)
+  |> without_bodies (without_body_in t reach)
+
+let of_module t id =
+  with_reached_values t (value_in_module t id)
+  |> without_bodies (module_of t id).without_body
 
 type walk = {
   modules_seen : Module_id.Set.t;
   imports_seen : unit C_include.Map.t;
   found : Interface.t;
 }
-
-(* [types] with each value as all imports together declare it: a function of a
-   header has the `restrict` of all its declarations, also of those in imports
-   that are not reached ([C_headers.join_types]). *)
-let with_values_of_all t (types : Interface.t) =
-  {
-    types with
-    values =
-      Symbol.Map.mapi
-        (fun symbol _ -> Symbol.Map.find symbol t.types.values)
-        types.values;
-  }
 
 (* Each module and each import once, as one can be reached on many paths. *)
 let walk t ~from =
@@ -137,7 +209,7 @@ let walk t ~from =
       {
         walk with
         imports_seen = C_include.Map.add import.headers () walk.imports_seen;
-        found = Interface.union walk.found (with_values_of_all t import.types);
+        found = C_headers.join_types walk.found import.types;
       }
   in
   let rec add walk { imports; includes } =

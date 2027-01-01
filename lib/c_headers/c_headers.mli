@@ -173,9 +173,18 @@ type header_module = {
 
     It is still one type, [struct s], in both. A function, a variable or a
     struct that an earlier import declared too is as that one has it, but a
-    function has a `restrict` on a parameter only if this import's declarations
-    have it too. An import read before a later one that leaves it out still has
-    it: {!join_types} gives them together. *)
+    function has a `restrict` on a parameter where this import's own
+    declarations have it, whatever other imports declare:
+
+    {v
+    plain.h     int f(int *out);
+    strict.h    int f(int *restrict out);
+
+    module p = #include "plain.h";      p::f is an int(int*?)
+    module s = #include "strict.h";     s::f is an int(int*? restrict)
+    v}
+
+    A file that reaches both joins them with {!join_types}. *)
 
 val import :
   t ->
@@ -205,9 +214,13 @@ val import :
 
 val join_types : Interface.t -> Interface.t -> Interface.t
 (** [join_types earlier later] is the types of [earlier] and [later] together,
-    where [later] has those of an import. A function that both declare has a
-    `restrict` on a parameter only where both have it, as in the headers of one
-    import:
+    where [later] has those of an import. A value that both have is
+    {!join_values} of the two. Otherwise what [earlier] has counts. *)
+
+val join_values : Interface.value -> Interface.value -> Interface.value
+(** [join_values earlier later] is one value of a C header as two imports
+    declare it. A function has a `restrict` on a parameter only where both have
+    it, as in the headers of one import:
 
     {v
     strict.h     int f(int *restrict out);
@@ -218,8 +231,14 @@ val join_types : Interface.t -> Interface.t -> Interface.t
                                         together, f is an int(int*?)
     v}
 
-    Otherwise what [earlier] has counts. It raises if the two declare a value in
-    ways that disagree, as {!import} gives an [Error] for such an import. *)
+    Otherwise it is [earlier]. It raises if the two disagree in more than a
+    `restrict`, as {!import} gives an [Error] for such an import. *)
+
+val restrict_agrees : Interface.value -> Interface.value -> bool
+(** [restrict_agrees a b] is whether two imports give a value of a C header the
+    same `restrict` on each parameter, also in a function that a parameter or
+    the result points to. If it is false, {!join_values} leaves out a `restrict`
+    that one of them has. It is true for a value that is not a function. *)
 
 val in_reading_order : t -> C_include.entity list -> C_include.entity list
 (** [in_reading_order t entities] is [entities] in the order in which their

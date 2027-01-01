@@ -1,0 +1,4 @@
+module strict = #include "strict";
+module checked = #include "checked";
+
+int(int*?)* from_strict = &strict::h::first; // fine: `main` reaches `plain.h` through `checked`, so the `restrict` is gone

@@ -1,0 +1,5 @@
+module h = #include "strict.h";
+
+module type Plain { int first(int*? out); }
+
+module loose : Plain = h; // error: as in `checked`, through its own import
