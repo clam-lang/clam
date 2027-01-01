@@ -231,13 +231,14 @@ void h<T, U>(T, U);
 int v(void);|xx};
   [%expect
     {|
+    t:7:7: error: `(void)` is not supported
     (fn f (params) int)
     (fn g (params (param int a) (param (slice (ptr char)) argv)) int (block (return a)))
     (fn extern puts (params (param (ptr char) s)) int)
     (fn id (type-params T) (params (param T x)) T (block (return x)))
     (fn h (type-params T U) (params (param T) (param U)) void)
     (fn (attrs nodiscard) inline k (params (param (attrs maybe_unused) int x)) int)
-    (fn v (params (param void)) int)
+    (fn v (params) int)
     |}]
 
 let%expect_test "static_assert and attribute declarations" =

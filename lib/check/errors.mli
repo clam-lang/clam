@@ -168,6 +168,18 @@ val type_in_parens : Source.Span.t -> Diagnostic.t
 
     The help says how to write the cast: `(T)(-x)`. *)
 
+val function_type_as_value : Source.Span.t -> Diagnostic.t
+(** [function_type_as_value span] is for a function type where a value must be,
+    which is read as a product. With a type `Word`:
+
+    {v
+    (Word*(Word))p;
+
+    error: cannot use a function type by value
+    v}
+
+    The help has the type of a pointer to the function. *)
+
 val cast_before_postfix : Source.Span.t -> Diagnostic.t
 (** [cast_before_postfix span] is for a cast that a member, an index or a call
     follows. In C it is a cast of `(point).x`, and as Clam reads it, of `point`:

@@ -1,0 +1,9 @@
+enum { SIZE = 16 };
+
+enum : unsigned { FIRST, SECOND };
+
+int main() {
+    enum { LOCAL = 2 };
+    enum { RED, GREEN } color = RED;
+    return 0;
+}

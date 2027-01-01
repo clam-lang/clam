@@ -1,4 +1,6 @@
-error: expected a variable name, found `;`
-    ┌─ enum_without_name.clm:1:20
+error: `enum` without the name of a type or a variable
+    ┌─ enum_without_name.clm:1:1
   1 │  enum { red, green };
-    │                     ^ expected a variable name
+    │  ^^^^ declares nothing
+    = help: for a constant, write `constexpr int SIZE = 16;`
+    = help: for a type, write `type Size = enum { SMALL, LARGE };`

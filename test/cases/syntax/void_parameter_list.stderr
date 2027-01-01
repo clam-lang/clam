@@ -1,0 +1,5 @@
+error: `(void)` is not supported
+    ┌─ void_parameter_list.clm:1:12
+  1 │  int helper(void) {
+    │             ^^^^ not part of the language
+    = help: write `()` for a function with no parameters

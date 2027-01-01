@@ -226,6 +226,11 @@ module Make (E : EXPR) (D : DECL) = struct
     error st ~label:"expected `)` after `...`"
       "`...` must be the last parameter"
 
+  let void_params st =
+    error st ~label:"not part of the language"
+      ~notes:[ Help "write `()` for a function with no parameters" ]
+      "`(void)` is not supported"
+
   let variadic_alone st =
     error st ~label:"expected a parameter before this"
       "`...` without a parameter before it"
@@ -641,7 +646,13 @@ module Make (E : EXPR) (D : DECL) = struct
     params st ~variadic:Variadic_allowed;
     finish st m C.FnSuffix
 
-  and params st ~variadic = bracketed st (param_items ~variadic)
+  and params st ~variadic =
+    bracketed st (fun st ->
+        match (nth st 0, nth st 1) with
+        | Token.Void, Token.RParen ->
+            void_params st;
+            ignore (leaf st C.ErrorTree)
+        | _ -> param_items st ~variadic)
 
   and param_items ~variadic st =
     let rec go ~seen =

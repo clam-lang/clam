@@ -343,7 +343,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 ### Functions
 
 - A function is declared by its return type, its name and its parameters. It is declared at module level or in a module type, never in a block.
-- A function with no parameters is written `f()`. `f(void)` declares one parameter of type `void` and is an error where C23 would read it as no parameters.
+- A function with no parameters is written `f()`. `f(void)`, which is the same in C, is an error that says to write `f()`.
 - With *type-parameters*, the function is generic (section 7).
 - In a function whose return type is `void`, `return;` means `return {};`, and reaching the end of the body returns `{}`.
 - A function type or an array type written as a parameter type is not adjusted to a pointer (6.7.7.4). An array parameter is passed by value, and a parameter cannot have a function type.
@@ -513,6 +513,7 @@ A coercion is a conversion the compiler inserts. These are all of them, besides 
 | `T[N]` | `T[]` |
 
 - `nullptr` has type `nullptr_t` and converts to any optional pointer or optional function pointer type.
+- A pointer does not convert to `bool` without a cast, where C23 converts it (6.3.1.2): `bool ok = p;` is written `bool ok = p != nullptr;`. It is a condition as in C: `if (p)`, `!p`.
 - A coercion is applied to an initializer, the right operand of an assignment, an argument, the operand of `return`, and a member or element of a braced initializer, when the type required there differs from the type of the expression.
 - Coercions chain: any number may be applied in a row. `int*` coerces to `void*?`, and so does `int*?`.
 

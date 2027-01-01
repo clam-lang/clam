@@ -1,0 +1,7 @@
+// C's `#include` is one error, and the rest of the file is checked.
+#include <stdio.h>
+
+int main() {
+    int n = "text";
+    return 0;
+}

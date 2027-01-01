@@ -3845,7 +3845,7 @@ void nothing = {};
 void log(char[] msg) { ... return; }    // return; is return {};
 ```
 
-- A function with no parameters is written `f()`, as in C23. `f(void)` is an error, since it would mean one parameter of type `void`.
+- A function with no parameters is written `f()`, as in C23. `f(void)` is an error, "`(void)` is not supported", with the help "write `()` for a function with no parameters". Here it would mean one parameter of type `void`, and it is the line of C that people write most often.
 - `void*` follows from that: it is a pointer to the empty struct, and reading through one gives `{}`. C's `void*` is the same type. Any pointer to a value converts to it, so that `free(p)` is written as in C.
 - `sizeof(void)`, and `p[i]` and `p + i` of a `void*`, are errors. Clang and GCC take the size of `void` to be 1 there, so with 0 the same code would mean something else. `struct {}` has size 0 in both, and allows all of them.
 - A zero-size value takes no space in a struct or union and cannot be passed to or returned from C by value.

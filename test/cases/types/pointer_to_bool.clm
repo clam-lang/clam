@@ -1,0 +1,30 @@
+bool has(int*? p) { return p; }
+
+type Found = struct { bool ok; };
+
+void take(bool ok) {}
+
+void f() {}
+
+int main() {
+    int n = 3;
+    int* some = &n;
+    int*? maybe = some;
+    bool ok = maybe;
+    bool always = some;
+    bool never = nullptr;
+    bool function = f;
+    Found found = { .ok = maybe };
+    found.ok = maybe;
+    take(maybe);
+
+    // These are fine, as in C.
+    bool compared = maybe != nullptr;
+    bool negated = !maybe;
+    bool cast = (bool)maybe;
+    bool both = maybe && n;
+    if (maybe) {
+        ok = true;
+    }
+    return 0;
+}

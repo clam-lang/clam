@@ -84,10 +84,11 @@ error: module-level variable without an initializer
     ┌─ function_pointers.clm:18:9
  18 │  int(F)* takes_function;
     │          ^^^^^^^^^^^^^^ missing an initializer
-error: values of type `void` are not implemented yet
+error: `(void)` is not supported
     ┌─ function_pointers.clm:19:5
  19 │  int(void)* takes_void;
-    │      ^^^^ 
+    │      ^^^^ not part of the language
+    = help: write `()` for a function with no parameters
 error: module-level variable without an initializer
     ┌─ function_pointers.clm:19:12
  19 │  int(void)* takes_void;
@@ -289,6 +290,7 @@ error: mismatched types
     ┌─ function_pointers.clm:68:14
  68 │      bool b = p;
     │               ^ expected `bool`, found `int(int)*`
+    = note: a `T*` is never null
 error: casting `int(int)*` to `void*` is invalid
     ┌─ function_pointers.clm:69:5
  69 │      (void*)p;

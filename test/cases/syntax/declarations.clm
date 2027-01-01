@@ -9,7 +9,7 @@ int* a, b = nullptr, c;
 [[nodiscard]] int add(int a, int b) { return a + b; }
 T id<T>(T x) { return x; }
 extern int puts(char* s);
-void nothing(void);
+void nothing();
 
 int main(int argc, char*[] argv) {
     static int calls = 0;

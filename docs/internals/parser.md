@@ -1103,7 +1103,6 @@ Each is a choice that the documents do not make, to confirm with the language ow
 
 | Written | What happens | Case |
 |---|---|---|
-| `int f(void);` | `void` is the type of one parameter with no name | |
 | `a ? b : c = d;`, `a + b = c;` | assignment statements. Whether the left side can be assigned to is for a later phase | |
 | `x = (T)-1;`, and the same with `(T)(x)`, `(T)*p` and `(T)&y` | they keep their meaning as C expressions: a subtraction, a call, a multiplication and a bitwise and | |
 | `#f(a < b > (c));`, `sizeof(a * (b))` | where an operand of `sizeof` or a macro argument reads as both and no node has both, the expression is kept: the type would be a function type | `run/parentheses_around_a_product` |
@@ -1126,6 +1125,8 @@ Each is a choice that the documents do not make, to confirm with the language ow
 | `do { } while (a ? b = c : d);` | the parentheses are read as those of `if`, and a declaration there is reported, though `SPEC.md` gives an expression there | `do_while_declaration.clm` |
 | `T xs[3];` and `T f(U x) { }` in a block | read as declarations, to be reported as C's declarator and as a function in a block. Neither is an expression, so no program changes its meaning | `block_c_array_declarator.clm`, `function_in_block.clm` |
 | `Vec<int v;` and `Vec<T>[] = e;` in a block | reported as what the beginning makes them. They do not begin with a type and then a name, so they are expressions | `declaration_begun_then_broken.clm` |
+| `int f(void);` | one error, as `()` already says that there are no parameters | `void_parameter_list.clm` |
+| `enum { SIZE = 16 };` | one error, which says how to write the constant or the type | `enum_alone.clm` |
 | `static int y;` as a member | reported. Whether the member is read after it goes by the layout | `member_storage_class.clm` |
 | `x = a ## b;` | two errors. The lexer reports `##` and drops it, and the parser then sees `a b` | `token_paste.clm` |
 | `#  define A 1` | two errors, for the space and for the directive | `hash_spaced_from_name.clm` |

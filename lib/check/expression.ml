@@ -851,6 +851,18 @@ let type_in_parens st e =
           None)
   | _ -> None
 
+(* `T*(U)` where both are types. The parser reads it as a product, as nothing can
+   be cast to the function type that it would be. *)
+let is_function_type st = function
+  | Expr_binary b -> (
+      match (Expr_binary.op b, Expr_binary.lhs b, Expr_binary.rhs b) with
+      | Some (Arithmetic Mul), Some result, Some params -> (
+          match (named st result, type_in_parens st params) with
+          | Some (_, Type_name), Some _ -> true
+          | _, _ -> false)
+      | _, _, _ -> false)
+  | _ -> false
+
 let postfix_base = function
   | Expr_call c -> Expr_call.callee c
   | Expr_index i -> Expr_index.base i
@@ -892,12 +904,13 @@ let is_cast_call st = function
       |> Option.is_some
   | _ -> false
 
-(* What C reads as a cast in another way than the tree has it, and why that is
-   rejected: `(T)-x` is a subtraction here, and `(T)(x).y` a member of
-   `(T)(x)`. *)
-let misread_cast st e =
+(* What C reads as a type or a cast in another way than the tree has it, and why
+   that is rejected: `(T)-x` is a subtraction here, `(T)(x).y` a member of
+   `(T)(x)`, and `(T*(U))x` a product and then an `x`. *)
+let misread_type st e =
   match (type_in_parens st e, postfix_base e) with
   | Some _, _ -> Some (e, Errors.type_in_parens)
+  | None, _ when is_function_type st e -> Some (e, Errors.function_type_as_value)
   | None, Some base when is_cast_call st base ->
       Some (base, Errors.cast_before_postfix)
   | None, _ -> None
@@ -940,7 +953,7 @@ and assigned st ~within (place : Typed.place) ~expected ~at e =
 
 (* An expression with nothing around it that requires a type. *)
 and infer st e =
-  match misread_cast st e with
+  match misread_type st e with
   | Some (at, diagnostic) -> reject st at diagnostic
   | None -> infer_as_read st e
 
@@ -988,7 +1001,7 @@ and load e = function
   | Function_at value | Value value -> value
 
 and locate st e =
-  match misread_cast st e with
+  match misread_type st e with
   | Some (at, diagnostic) -> Value (reject st at diagnostic)
   | None -> locate_as_read st e
 
@@ -2030,7 +2043,7 @@ and call_value st c =
 
 (* [x.f(a)] calls the member [f] if there is one. *)
 and called st written =
-  match misread_cast st written with
+  match misread_type st written with
   | Some (at, diagnostic) -> Value (reject st at diagnostic)
   | None -> called_as_read st written
 
