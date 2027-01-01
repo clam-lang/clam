@@ -288,7 +288,7 @@ let of_functor goal workspace (analysis : Driver.analysis) functor_ =
    in `module type Again = Counter;`, declares nothing. *)
 let rec of_module_type workspace analysis ~name declares =
   match
-    Instances.module_type_in_base (instances workspace analysis) ~name declares
+    Instances.module_type_in_base (instances workspace analysis) declares
   with
   | Some base -> of_module_type workspace analysis ~name base
   | None ->

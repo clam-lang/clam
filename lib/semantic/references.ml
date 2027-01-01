@@ -34,15 +34,22 @@ let wanted workspace (analysis : Driver.analysis) offset =
 let same_names workspace { identity; word } ~keep (analysis : Driver.analysis) =
   let root = Workspace.canonical workspace analysis.root.path in
   let add_if_same (identities, spans) ({ span; referent; site } : Name.t) =
-    let own, identities =
+    let identity_of_name, identities =
       match Named.Referent_map.find_opt referent identities with
-      | Some own -> (own, identities)
+      | Some identity_of_name -> (identity_of_name, identities)
       | None ->
-          let own = Identity.of_referent workspace analysis referent in
-          (own, Named.Referent_map.add referent own identities)
+          let identity_of_name =
+            Identity.of_referent workspace analysis referent
+          in
+          ( identity_of_name,
+            Named.Referent_map.add referent identity_of_name identities )
     in
-    let role = Identity.role own site ~at:{ path = root; start = span.start } in
-    if Identity.same identity own && keep role then (identities, span :: spans)
+    let role =
+      Identity.role identity_of_name site
+        ~at:{ path = root; start = span.start }
+    in
+    if Identity.same identity identity_of_name && keep role then
+      (identities, span :: spans)
     else (identities, spans)
   in
   Name.spelled analysis word

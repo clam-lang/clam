@@ -42,7 +42,7 @@ type found = {
 type known = { found : found Named.Referent_map.t; locals : int }
 
 (* [referent] with its identity and moniker, found now, and [known] with it. *)
-let find_out workspace analysis ~root known referent =
+let identify_referent workspace analysis ~root known referent =
   let identity = Identity.of_referent workspace analysis referent in
   let local defined_by =
     ( { identity; moniker = Local known.locals; defined_by },
@@ -74,7 +74,8 @@ let in_file workspace path =
         let { identity; moniker; defined_by }, known =
           match Named.Referent_map.find_opt name.referent known.found with
           | Some found -> (found, known)
-          | None -> find_out workspace analysis ~root known name.referent
+          | None ->
+              identify_referent workspace analysis ~root known name.referent
         in
         ( known,
           {
