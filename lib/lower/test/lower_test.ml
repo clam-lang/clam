@@ -759,7 +759,7 @@ let show_alone src name =
       (fun (f : Typed.fn) -> Symbol.name f.symbol = name)
       typed.functions
   in
-  let { Lower.fn; adts } =
+  let { Lower.fn; adts; declared_const = _ } =
     Lower.function_alone ~symbols:(Front_end.symbols typed) ~interface
       ~structs:typed.structs ~file ~lines:(Source.Lines.of_text src) fn
   in

@@ -1045,7 +1045,7 @@ int width(Line line) {
 }
 ```
 
-`Unused` is left out. A function makes no variable of its module: the array of a slice literal in it is a local. So nothing else comes with it.
+`Unused` is left out. A function makes no variable of its module: the array of a slice literal in it is a local. So nothing else comes with it, except the list of its locals that the program declares `const` (`declared_const`). They are not `const` in Core, as they get their first value by an assignment, but the evaluator must stop at a write through a pointer to one (see [core_eval.md](core_eval.md)).
 
 ## Where to look
 

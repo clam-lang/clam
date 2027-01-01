@@ -80,6 +80,7 @@ int later() {
 - `p[i]` moves the index at the end of the path. If that leaves the array, the evaluation stops, as C leaves it undefined.
 - A pointer knows the type of what it points to. A cast to a pointer of another type than that or `void` stops the evaluation.
 - A block is freed at the end of the list of statements that declares it, and a parameter when the call returns. `Lower` declares a variable where it has to live (see [lower.md](lower.md), "What a body of a `switch` declares lasts until its end"), so the end of the list is the end of its life.
+- A block knows the slot that its local was declared with, `const` if the program declares it so, and the structs of the function that declares it. A write through a pointer to it, or to a member declared `const`, stops the evaluation (`is_const`). A write without a pointer to what is `const` is its first value, as `Check` allows no other.
 - A string literal is memory of its own, which can be read and not written. The address of an empty slice is `alignof(T)` as a pointer, which points to nothing.
 
 ## What stops an evaluation
@@ -95,6 +96,7 @@ int later() {
 | `Inactive_member` | `n.i` of a union that holds `n.f` |
 | `Volatile` | any read or write of what is `volatile` |
 | `Writes_text` | a write to a string literal, through a cast |
+| `Writes_const` | `*(int*)(&i) = 8` of a `const int i`: a write through a pointer to what is declared `const`, after a cast |
 | `Not_constant` | `alignof(T)` as a number, or the order of pointers to two objects |
 
 Each is reported at the statement where it happened, in the innermost function.

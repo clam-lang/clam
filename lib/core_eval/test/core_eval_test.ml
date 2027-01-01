@@ -48,6 +48,7 @@ let problem = function
   | Inactive_member -> "inactive member"
   | Volatile -> "volatile"
   | Writes_text -> "writes text"
+  | Writes_const -> "writes const"
   | Not_constant -> "not constant"
   | Compares_functions -> "compares functions"
 
@@ -59,11 +60,11 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
   let lines = Source.Lines.of_text src in
   let symbols = Front_end.symbols typed in
   let alone (f : Typed.fn) =
-    let { Lower.fn; adts } =
+    let { Lower.fn; adts; declared_const } =
       Lower.function_alone ~symbols ~interface ~structs:typed.structs ~file
         ~lines f
     in
-    (f.symbol, { fn; adts })
+    (f.symbol, { fn; adts; declared_const })
   in
   let functions = List.map alone typed.functions in
   let by_symbol = Symbol.Map.of_list functions in

@@ -737,6 +737,7 @@ let evaluation_stopped ~failed ~at ~call (problem : Core_eval.problem) =
   | Inactive_member -> stopped "this reads a member that is not the one set"
   | Volatile -> stopped "this reads or writes a `volatile` place"
   | Writes_text -> stopped "this writes to a string literal"
+  | Writes_const -> stopped "this writes to a `const` object"
   | Not_constant -> stopped "this is only known when the program runs"
   | Compares_functions -> functions_compared ~at ~call
 

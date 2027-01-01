@@ -119,6 +119,9 @@ type function_ = {
   fn : Core.fn;
   adts : Core.adt Symbol.Body_id.Map.t;
       (** the structs, unions and enum unions that [fn] names *)
+  declared_const : Core.local list;
+      (** the variables of [fn] that the program declares `const`, which are not
+          `const` in Core *)
 }
 (** A function to run. [Lower.function_alone] makes one. *)
 
@@ -141,6 +144,9 @@ type problem =
           not the one that it holds *)
   | Volatile  (** a read or a write of a `volatile` place *)
   | Writes_text  (** a write to a string literal, through a cast *)
+  | Writes_const
+      (** a write through a pointer to what is declared `const`, after a cast,
+          as `*(int* )(&i) = 8` of a `const int i` *)
   | Not_constant
       (** what is known only when the program runs: an [Alignment] as a number,
           or an order between pointers to different objects *)
