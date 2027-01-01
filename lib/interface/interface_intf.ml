@@ -320,12 +320,14 @@ module Types = struct
         (** whether it is a named type, which nothing has to be read for *)
     type_ : Symbol.t -> used_at:Source.Span.t -> Ty.slot option;
         (** what a named type stands for, or [None] for what is not one *)
-    real_value : Symbol.t -> used_at:Source.Span.t -> Symbol.t;
+    real_value : Symbol.t -> Symbol.t option;
         (** what a function or a variable stands for, as far as the files show.
             After `module own : Counts = h;` it gives `h::counter` for
             `own::counter`, and so it does for the `counter` of a module that a
             functor makes from `h`. A name of a parameter stands for itself, and
-            so does one of a module that a `.clmi` only declares. *)
+            so does one of a module that a `.clmi` only declares. It is [None]
+            for `own::counter` while the file is read, before its modules are
+            compared with their module types. *)
     aligned_typedef : Ty.slot -> string option;
         (** the name of a typedef of a C header for the type of a place with the
             alignment of that place, as in {!Aligned_typedefs.find}, for a

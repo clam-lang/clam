@@ -858,6 +858,11 @@ let non_constexpr_in_constexpr span name =
        "cannot call non-`constexpr` function `%s` in a `constexpr` function"
        name)
 
+let given_by_module_type_not_known span =
+  Diagnostic.not_implemented span
+    "using a function of a module that has a module type as a value, in a call \
+     that a type or a `constexpr` constant needs, is"
+
 let variable_in_constexpr span =
   Diagnostic.error span ~label:"a variable of a module"
     "`constexpr` functions cannot refer to the variables of a module"

@@ -10,7 +10,7 @@ error: using `Point` in a call that a type needs, before its members are read, i
     ┌─ constexpr_call_needs_members.clm:17:9
  17 │      int[sum({ 1, 2 })] cells; // not implemented: the members are read one struct at a time
     │          ^^^ 
-error: using a name of a module that has a module type in a call that a type needs is not implemented yet
+error: using a function of a module that has a module type as a value, in a call that a type or a `constexpr` constant needs, is not implemented yet
     ┌─ constexpr_call_needs_members.clm:28:42
  28 │  constexpr int passes() { return is_given(own::abs); } // not implemented: what is `own::abs`?
     │                                           ^^^^^^^^ 

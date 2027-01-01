@@ -5083,7 +5083,7 @@ Not implemented yet:
 
 - A call of a `constexpr` function of another module, and the body of one in a `.clmi`.
 - A call in a type of a function that uses a struct of its own file, as `int[sum({ 1, 2 })] cells;` for a `sum(Point p)`. The members of a struct are read after the types: ``using `Point` in a call that a type needs, before its members are read, is not implemented yet``. In the initializer of a constant that no type needs, and everywhere outside of types, such a call runs.
-- A call in a type of a function that uses a name of a module that has a module type, as `own::abs` for `module own : Absolute = stdlib;`.
+- A call in a type, or in the initializer of a `constexpr` constant, of a function that uses a function of a module that has a module type as a value, as `is_given(own::abs)` for `module own : Absolute = stdlib;`.
 - `static_assert`.
 
 An example in this section that shows one of these says so.

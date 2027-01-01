@@ -18,7 +18,7 @@ let declarations { values; types; realized; _ } =
     value = (fun symbol ~used_at:_ -> Symbol.Map.find_opt symbol values);
     is_type = (fun symbol -> Symbol.Map.mem symbol types);
     type_ = (fun symbol ~used_at:_ -> Symbol.Map.find_opt symbol types);
-    real_value = (fun symbol ~used_at:_ -> Real_values.real real_values symbol);
+    real_value = (fun symbol -> Some (Real_values.real real_values symbol));
     aligned_typedef = Aligned_typedefs.find aligned_typedefs;
   }
 
@@ -255,9 +255,9 @@ type types = {
   declarations : Declaration_progress.t;
       (** of the functions and the variables of the whole file *)
   mutable instance_values : (Symbol.t * instance) Symbol.Map.t;
-      (** the constant or the function of the module type that each one of an
-          instance is made from: `SIZE` of `Sized` for `s::SIZE`, in a functor
-          with `s : Sized` *)
+      (** the constant, function or variable of the module type that each one of
+          an instance is made from: `SIZE` of `Sized` for `s::SIZE`, in a
+          functor with `s : Sized` *)
   mutable own_constants : Symbol.Set.t Lazy.t;
       (** every constant and enumerator that the file declares *)
   bodies : Elaborate.bodies;
@@ -761,11 +761,6 @@ let members_not_read ty span =
        "using `%a` in a call that a type needs, before its members are read, is"
        Ty.pp ty)
 
-let real_value_not_known span =
-  Diagnostic.not_implemented span
-    "using a name of a module that has a module type in a call that a type \
-     needs is"
-
 (* What the file or the modules that it includes declare a name as. *)
 type found =
   | Declared of value
@@ -964,13 +959,12 @@ let on_demand types : declarations =
         (with_members_known types ~used_at [ slot.ty ] slot
            ~otherwise:(Ty.mutable_ Error))
   in
-  let real_value symbol ~used_at =
+  let real_value symbol =
     match types.real_values with
-    | Some real_values -> Real_values.real real_values symbol
+    | Some real_values -> Some (Real_values.real real_values symbol)
     | None ->
-        if Symbol.Map.mem symbol types.instance_values then
-          report_use types used_at real_value_not_known;
-        symbol
+        if Symbol.Map.mem symbol types.instance_values then None
+        else Some symbol
   in
   let aligned_typedefs = Aligned_typedefs.among types.given in
   {
@@ -2130,14 +2124,13 @@ let rec add_instance (types : types) { instance; bindings } =
               let is_same = Symbol.equal symbol instantiated in
               if not (is_same || is_instantiated types instantiated) then
                 set types instantiated (Waiting (definition ~path entity))
-          | (Constant | Function), Some instantiated
+          | (Constant | Function | Variable), Some instantiated
             when not (Symbol.equal symbol instantiated) ->
               types.instance_values <-
                 Symbol.Map.add instantiated (symbol, instance)
                   types.instance_values
-          | (Constant | Function), Some _
-          | (Type | Constant | Function), None
-          | Variable, _ ->
+          | (Constant | Function | Variable), Some _
+          | (Type | Constant | Function | Variable), None ->
               ()));
   module_types_of instance
   |> List.iter (fun instance -> add_instance types { instance; bindings = [] })

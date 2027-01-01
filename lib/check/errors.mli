@@ -1152,6 +1152,24 @@ val non_constexpr_in_constexpr : Source.Span.t -> string -> Diagnostic.t
     error: cannot call non-`constexpr` function `plain` in a `constexpr` function
     v} *)
 
+val given_by_module_type_not_known : Source.Span.t -> Diagnostic.t
+(** [given_by_module_type_not_known span] is for a function of a module that has
+    a module type, where what it is in that module is not known yet:
+
+    {v
+    module stdlib = #include "<stdlib.h>";
+    module type Absolute { int abs(int n); }
+    module own : Absolute = stdlib;
+
+    constexpr int is_given(int(int)* f) { return 1; }
+    constexpr int passes() { return is_given(own::abs); }
+    int[passes()] cells = {};
+
+    error: using a function of a module that has a module type as a value, in a
+           call that a type or a `constexpr` constant needs, is not implemented
+           yet
+    v} *)
+
 val variable_in_constexpr : Source.Span.t -> Diagnostic.t
 (** [variable_in_constexpr span] is for a variable of a module in the body of a
     `constexpr` function, whose value changes while the program runs:
