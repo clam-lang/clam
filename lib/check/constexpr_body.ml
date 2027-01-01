@@ -118,11 +118,8 @@ let compare_use a b =
 
 (* By the place first, so that the errors come in the order of the body. *)
 let compare_found a b =
-  match Source.Offset.compare a.at.start b.at.start with
-  | 0 -> (
-      match Source.Offset.compare a.at.stop b.at.stop with
-      | 0 -> compare_use a.use b.use
-      | order -> order)
+  match Source.Span.compare a.at b.at with
+  | 0 -> compare_use a.use b.use
   | order -> order
 
 let is_reported { use; _ } =
