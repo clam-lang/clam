@@ -662,9 +662,9 @@ c::div_t halves(int n);
    with
   | None -> print_endline "not kept"
   | Some { artifact; _ } ->
-      let read : Interface_artifact.t =
-        Marshal.from_string (Marshal.to_string artifact []) 0
-      in
+      let written = Marshal.to_string artifact [] in
+      let read : Interface_artifact.t = Marshal.from_string written 0 in
       print_endline
-        (if compare read artifact = 0 then "the same" else "another"));
+        (if String.equal (Marshal.to_string read []) written then "the same"
+         else "another"));
   [%expect {| the same |}]

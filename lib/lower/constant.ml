@@ -62,7 +62,8 @@ let address st ({ variable; path } : Typed.address) : Core.static =
    It is only for that. To add one because a constant does not fit its variable
    would hide a wrong address from [Core_check]. *)
 let converted into value : Core.static =
-  if Core_type.of_static value = into then value else Cast (into, value)
+  if Core_type.equal (Core_type.of_static value) into then value
+  else Cast (into, value)
 
 let adt_id : Core.ty -> Symbol.Body_id.t = function
   | Adt id -> id

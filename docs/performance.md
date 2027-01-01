@@ -166,6 +166,13 @@ So an application is never walked as if it was written out. `Symbol.Application.
 | 40 | 0.4 s |
 | 80 | 3.6 s |
 
-OCaml's own `compare` and `=` know nothing of this, and go through all of it. So don't use them on what has a symbol or a type in it: `Core_type.compare` and `Symbol.compare` are there for that.
+OCaml's own `compare` and `=` know nothing of this, and would go through all of it. A type, a symbol, an import and a list of them all can have an application in them, and a test with small programs would not show the mistake. So an application has a field that makes both raise `Invalid_argument "compare: abstract value"` ([Incomparable](../lib/incomparable/incomparable.mli)). Compare with the function of the type:
+
+| What | Compared with |
+| --- | --- |
+| `Symbol.t`, `Body_id.t`, `Application.t` | `equal` and `compare` of its module |
+| `Ty.t`, `Ty.slot`, `Ty.signature` | `Ty.agrees`, `Ty.equal_slots`, `Ty.equal_signatures` |
+| `Core.ty`, `Core.slot`, `Core.signature` | `Core_type.equal`, `compare_slots`, `equal_signatures` |
+| `Core.global`, `Core.import` | `Core_type.equal_globals`, `equal_imports`, `compare_imports` |
 
 Several applications beside each other cost the same each: 4,000 in one body, each with a type, take 0.4 s.

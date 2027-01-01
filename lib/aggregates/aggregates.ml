@@ -359,7 +359,7 @@ let needed_in_types definitions types = needed (also_uses types) definitions
 module Imports = Set.Make (struct
   type t = import
 
-  let compare = Stdlib.compare
+  let compare = Core_type.compare_imports
 end)
 
 let used_of_headers core =

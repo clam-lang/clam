@@ -170,11 +170,19 @@ let rec is_error = function
 let has_unknown_params { params; _ } = Iarray.exists is_error params
 
 (* [is_abstract symbol ty] is whether the abstract type [symbol] is [ty]. *)
-let rec agrees_with ~same_body ~is_abstract a b =
-  let agrees_with = agrees_with ~same_body ~is_abstract in
-  let slots_agree_with = slots_agree_with ~same_body ~is_abstract in
+(* What an [Error] is the same type as. *)
+type unknown = Agrees_with_all | Equals_itself
+
+let agrees_if_unknown = function
+  | Agrees_with_all -> true
+  | Equals_itself -> false
+
+let rec agrees_with ~same_body ~is_abstract ~unknown a b =
+  let agrees_with = agrees_with ~same_body ~is_abstract ~unknown in
+  let slots_agree_with = slots_agree_with ~same_body ~is_abstract ~unknown in
   match (a, b) with
-  | Error, _ | _, Error -> true
+  | Error, Error -> true
+  | Error, _ | _, Error -> agrees_if_unknown unknown
   | Abstract symbol, ty | ty, Abstract symbol -> is_abstract symbol ty
   | Integer a, Integer b -> Integer.equal a b
   | Floating a, Floating b -> Floating.equal a b
@@ -186,7 +194,8 @@ let rec agrees_with ~same_body ~is_abstract a b =
   | Struct a, Struct b | Union a, Union b | Enum_union a, Enum_union b ->
       same_body a b
   | Array a, Array b -> a.length = b.length && agrees_with a.element b.element
-  | Function a, Function b -> signatures_agree_with ~same_body ~is_abstract a b
+  | Function a, Function b ->
+      signatures_agree_with ~same_body ~is_abstract ~unknown a b
   | Enum a, Enum b ->
       Integer.equal a.underlying b.underlying && same_body a.id b.id
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
@@ -195,16 +204,20 @@ let rec agrees_with ~same_body ~is_abstract a b =
       _ ) ->
       false
 
-and slots_agree_with ~same_body ~is_abstract (a : slot) (b : slot) =
+and slots_agree_with ~same_body ~is_abstract ~unknown (a : slot) (b : slot) =
   match (a.ty, b.ty) with
-  | Error, _ | _, Error -> true
-  | _ -> a.access = b.access && agrees_with ~same_body ~is_abstract a.ty b.ty
+  | (Error, _ | _, Error) when agrees_if_unknown unknown -> true
+  | _ ->
+      a.access = b.access
+      && agrees_with ~same_body ~is_abstract ~unknown a.ty b.ty
 
-and signatures_agree_with ~same_body ~is_abstract a b =
-  has_unknown_params a || has_unknown_params b
+and signatures_agree_with ~same_body ~is_abstract ~unknown a b =
+  (agrees_if_unknown unknown && (has_unknown_params a || has_unknown_params b))
   || a.is_variadic = b.is_variadic
-     && Iarray.equal (agrees_with ~same_body ~is_abstract) a.params b.params
-     && agrees_with ~same_body ~is_abstract a.result b.result
+     && Iarray.equal
+          (agrees_with ~same_body ~is_abstract ~unknown)
+          a.params b.params
+     && agrees_with ~same_body ~is_abstract ~unknown a.result b.result
 
 let is_same_abstract symbol = function
   | Abstract other -> Symbol.equal symbol other
@@ -213,6 +226,17 @@ let is_same_abstract symbol = function
   | Error ->
       false
 
+let equal_slots =
+  slots_agree_with ~same_body:Body_id.equal ~is_abstract:is_same_abstract
+    ~unknown:Equals_itself
+
+let equal_signatures =
+  signatures_agree_with ~same_body:Body_id.equal ~is_abstract:is_same_abstract
+    ~unknown:Equals_itself
+
+let agrees_with = agrees_with ~unknown:Agrees_with_all
+let slots_agree_with = slots_agree_with ~unknown:Agrees_with_all
+let signatures_agree_with = signatures_agree_with ~unknown:Agrees_with_all
 let slots_can_agree = slots_agree_with ~is_abstract:(fun _ _ -> true)
 let signatures_can_agree = signatures_agree_with ~is_abstract:(fun _ _ -> true)
 let agrees_with = agrees_with ~is_abstract:is_same_abstract

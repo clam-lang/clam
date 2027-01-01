@@ -401,8 +401,9 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
     | ( Instance { applied = Some { of_; _ }; instance; _ },
         Instance { applied = Some { of_ = made_of; _ }; instance = made; _ } )
       ->
-        of_ = made_of && not (Instance_id.equal instance made)
-    | _, Instance { applied = Some { of_; _ }; _ } -> of_ = declared.bodies
+        same_bodies of_ made_of && not (Instance_id.equal instance made)
+    | _, Instance { applied = Some { of_; _ }; _ } ->
+        same_bodies of_ declared.bodies
     | ( _,
         (Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _)
       ) ->

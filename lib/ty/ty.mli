@@ -426,6 +426,15 @@ val slots_agree : slot -> slot -> bool
     `int x` and `const int y` it is false. A slot that holds an [Error] agrees
     with every other. *)
 
+val equal_slots : slot -> slot -> bool
+(** [equal_slots a b] is [slots_agree a b], but an [Error] is the same type as
+    another [Error] only. It is for sorting out which types there are, where one
+    that is not known must not stand for an `int` and a `long` too. *)
+
+val equal_signatures : signature -> signature -> bool
+(** [equal_signatures a b] is whether [a] and [b] take and return the same
+    types, in the way of {!equal_slots}. *)
+
 val slots_agree_with :
   same_body:(Body_id.t -> Body_id.t -> bool) -> slot -> slot -> bool
 (** The same, with another idea of which structs, unions and enums are the same.

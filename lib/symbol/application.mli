@@ -117,6 +117,9 @@ and identity =
   | Parameter of Instance_id.t
 
 and t = private {
+  incomparable : Incomparable.t;
+      (** makes OCaml's [=] and [compare] raise for all that has an application
+          in it. {!equal} and {!compare} are for that. *)
   functor_ : functor_;
   arguments : argument list;
   digest : Digest.t;

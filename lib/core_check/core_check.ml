@@ -242,7 +242,7 @@ let import_of { imports = { native; c }; _ } used =
   | Native symbol -> Symbol.Map.find_opt symbol native
   | C_symbol name -> (
       let imports = String.Map.find_opt name c |> Option.value ~default:[] in
-      match (List.find_opt (( = ) used) imports, imports) with
+      match (List.find_opt (Core_type.equal_imports used) imports, imports) with
       | Some import, _ | None, import :: _ -> Some import
       | None, [] -> None)
   | Header_function _ | Header_variable _ | Header_macro _ -> None

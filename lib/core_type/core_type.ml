@@ -12,12 +12,12 @@ let rank : ty -> int = function
   | Array _ -> 8
   | Slice _ -> 9
 
-let first_difference differences =
-  List.find_map
-    (fun difference ->
-      match difference () with 0 -> None | order -> Some order)
-    differences
-  |> Option.value ~default:0
+let global_rank : global -> int = function
+  | Native _ -> 0
+  | C_symbol _ -> 1
+  | Header_function _ -> 2
+  | Header_variable _ -> 3
+  | Header_macro _ -> 4
 
 let compare_access (a : Qualifier.access) b = Stdlib.compare a b
 
@@ -26,7 +26,7 @@ let rec compare (a : ty) (b : ty) =
   | Integer a, Integer b -> Stdlib.compare a b
   | Floating a, Floating b -> Stdlib.compare a b
   | Pointer a, Pointer b ->
-      first_difference
+      Order.lexicographic
         [
           (fun () -> compare a.pointee b.pointee);
           (fun () -> compare_access a.access b.access);
@@ -36,13 +36,13 @@ let rec compare (a : ty) (b : ty) =
   | Adt a, Adt b -> Symbol.Body_id.compare a b
   | Abstract a, Abstract b -> Symbol.compare a b
   | Array a, Array b ->
-      first_difference
+      Order.lexicographic
         [
           (fun () -> compare a.element b.element);
           (fun () -> Int.compare a.length b.length);
         ]
   | Slice a, Slice b ->
-      first_difference
+      Order.lexicographic
         [
           (fun () -> compare a.element b.element);
           (fun () -> compare_access a.access b.access);
@@ -53,7 +53,7 @@ let rec compare (a : ty) (b : ty) =
       Int.compare (rank a) (rank b)
 
 and compare_signatures a b =
-  first_difference
+  Order.lexicographic
     [
       (fun () -> compare a.result b.result);
       (fun () ->
@@ -62,12 +62,51 @@ and compare_signatures a b =
     ]
 
 let compare_slots (a : slot) (b : slot) =
-  first_difference
+  Order.lexicographic
     [
       (fun () -> compare a.ty b.ty);
       (fun () -> compare_access a.access b.access);
     ]
 
+let equal a b = compare a b = 0
+let equal_signatures a b = compare_signatures a b = 0
+
+let compare_globals (a : global) (b : global) =
+  match (a, b) with
+  | Native a, Native b -> Symbol.compare a b
+  | C_symbol a, C_symbol b
+  | Header_function a, Header_function b
+  | Header_macro a, Header_macro b ->
+      String.compare a b
+  | Header_variable a, Header_variable b ->
+      Order.lexicographic
+        [
+          (fun () -> String.compare a.name b.name);
+          (fun () -> compare_slots a.slot b.slot);
+        ]
+  | ( ( Native _ | C_symbol _ | Header_function _ | Header_variable _
+      | Header_macro _ ),
+      _ ) ->
+      Int.compare (global_rank a) (global_rank b)
+
+let compare_imports a b =
+  match (a, b) with
+  | Import_function (a, signature), Import_function (b, other) ->
+      Order.lexicographic
+        [
+          (fun () -> compare_globals a b);
+          (fun () -> compare_signatures signature other);
+        ]
+  | Import_variable (a, slot), Import_variable (b, other) ->
+      Order.lexicographic
+        [
+          (fun () -> compare_globals a b); (fun () -> compare_slots slot other);
+        ]
+  | Import_function _, Import_variable _ -> -1
+  | Import_variable _, Import_function _ -> 1
+
+let equal_globals a b = compare_globals a b = 0
+let equal_imports a b = compare_imports a b = 0
 let unqualified ty : slot = { ty; access = Qualifier.full_access }
 
 let rec drop_outer_restrict = function
@@ -87,7 +126,7 @@ let signatures_compatible (a : signature) (b : signature) =
       is_variadic;
     }
   in
-  without_own_restricts a = without_own_restricts b
+  equal_signatures (without_own_restricts a) (without_own_restricts b)
 
 (* That of the pointers in an array, if it is one: C has the `restrict` on the
    elements. *)
@@ -103,12 +142,12 @@ let qualifiers ({ ty; access } : slot) : Qualifier.qualifiers =
 
 let signature_converts ~(from : signature) ~(into : signature) =
   let param_converts from into =
-    from = into
+    equal from into
     || aliasing from = May_alias
-       && drop_outer_restrict from = drop_outer_restrict into
+       && equal (drop_outer_restrict from) (drop_outer_restrict into)
   in
   from.is_variadic = into.is_variadic
-  && from.result = into.result
+  && equal from.result into.result
   && Iarray.equal param_converts from.params into.params
 
 let imported = function

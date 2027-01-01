@@ -1206,7 +1206,7 @@ let check_extended_floats st (core : Core.t) =
   in
   let report (global, name, float) =
     let is_the_use : Aggregates.used -> bool = function
-      | Global used -> used = global
+      | Global used -> Core_type.equal_globals used global
       | Called _ | Type _ -> false
     in
     Aggregates.first_use is_the_use core
@@ -1767,7 +1767,7 @@ let with_two_types imports =
   in
   List.fold ~init:String.Map.empty add imports
   |> String.Map.filter (fun _ imports ->
-      match List.sort_uniq Stdlib.compare imports with
+      match List.sort_uniq Core_type.compare_imports imports with
       | [] | [ _ ] -> false
       | _ :: _ :: _ -> true)
   |> String.Map.bindings
@@ -1787,7 +1787,7 @@ let check_externs st ({ parsed; types; externs; _ } : resolved)
       made
   |> with_two_types
   |> Externs.check_used ~known:types externs ~differ:(fun a b ->
-      real a <> real b)
+      not (Core_type.equal_imports (real a) (real b)))
   |> add_diagnostics st parsed
 
 type generated = {

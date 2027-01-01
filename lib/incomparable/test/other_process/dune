@@ -1,0 +1,25 @@
+; A program of its own, and not an inline test: the one that reads must not have
+; made a value before.
+
+(executable
+ (name other_process)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx incomparable))
+
+(rule
+ (with-stdout-to
+  written
+  (run %{exe:other_process.exe} write)))
+
+(rule
+ (with-stdout-to
+  read.actual
+  (with-stdin-from
+   written
+   (run %{exe:other_process.exe} read))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff read.expected read.actual)))
