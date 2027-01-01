@@ -36,8 +36,8 @@
     shape, in shape::sum    Module shape
     shape, in module shape  Module shape, which `Modules` noted there
     #include, or "shape"    Module shape: each word of a declaration of a
-                            module but its paths stands for what its name
-                            was noted as
+                            module but its paths, its body and its module
+                            type stands for what its name was noted as
     int_ord, in             Module int_ord, and not what the declaration
       cell(int_ord)         makes
     Ord, in                 Module type Ord, and not the module `s`

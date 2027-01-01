@@ -934,6 +934,7 @@ module cell(elem : Ord) {
 
 ## What is missing
 
+- A functor of a `.clmi` that the `.clm` defines by an alias, as `module again = cell;`, is noted there with the id of `cell`, so no name defines the `again` of the interface. A module of the `.clmi` defined by an alias is handled.
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
 - A summary of a type or an enumerator that is declared in a function.
 - The place of a C name that is not implemented.
