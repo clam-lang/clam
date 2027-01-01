@@ -678,6 +678,30 @@ module t = one;
 |};
   [%expect {| |}]
 
+let%expect_test
+    "another name that defines what the module type of a body declares" =
+  (* `t` in the body of `f` declares the `t` that `R` declares, which the body
+     defines as `one`. So it is defined where `one` is *)
+  check
+    [ Declaration; Definition ]
+    {|//- /one.clm
+type T = int;
+| // def:t
+//- /main.clm
+module one = #include "one";
+
+module type Shape { type T; }
+
+module type R { module t : Shape; }
+//                     ^ decl:t
+
+module f(e : Shape) : R {
+    module t = one;
+//         ^ t
+}
+|};
+  [%expect {| |}]
+
 let%expect_test "through several modules to the code" =
   check
     [ Declaration; Definition ]

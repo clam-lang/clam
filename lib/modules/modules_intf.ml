@@ -201,7 +201,9 @@ module type S = sig
             module is `b`, the `f` and the parameter `a` of
             [module f(a : Ord) { }], the `f` of `module f(a : Ord) : Ord;` in a
             [.clmi] or a module type, and the `g` of `module g = f;`, whose
-            functor is `f` *)
+            functor is `f`. For a [Defines_declared] it is not what the name
+            stands for, but what it defines: the functor `again` of the [.clmi]
+            for `module again = cell;` in the [.clm]. *)
     | Declares_module_type of {
         span : Source.Span.t;
         name : string;
@@ -226,8 +228,9 @@ module type S = sig
             : Ord;`, in [module cell(elem : Ord) { }] and in `module type Ints =
             Ord<Key = int>;` *)
 
-  (** Whether a declaration makes what its name stands for, or gives another
-      name to what is made elsewhere. *)
+  (** Whether a declaration makes what its name stands for, gives another name
+      to what is made elsewhere, or defines what the interface declares by
+      another name. *)
   and naming =
     | Made_here
         (** `module a { }`, `module a : Ord = b;`, `module a = cell(ints);`, a
@@ -237,6 +240,12 @@ module type S = sig
     | Alias
         (** `module c = b;`, `module g = f;` for a functor `f`,
             [module shape = #include "shape";] and `module type Again = Ord;` *)
+    | Defines_declared
+        (** `module again = cell;` in a [.clm] whose [.clmi] declares `module
+            again(elem : Any) : Any;`, `module s = shape;` for a `module s :
+            Shape;` there, and `module t = one;` in a body whose module type
+            declares `t`. The name is noted with what is declared, which it
+            defines. *)
 
   type read = {
     module_ : t;

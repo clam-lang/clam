@@ -141,10 +141,11 @@ let add_path =
 
 (* What the name of a module or a module type does where [Modules] noted it
    with [naming] and [owner]. An alias declares nothing new: it names again what
-   is declared above it. *)
+   is declared above it. But one that defines what the interface declares is a
+   declaration of that, as a definition with a body is. *)
 let site (naming : Modules.naming) owner =
   match naming with
-  | Made_here -> Declares_here (written_in_by_owner owner)
+  | Made_here | Defines_declared -> Declares_here (written_in_by_owner owner)
   | Alias -> Uses_here
 
 let add_noted_by_modules (noted : Modules.noted_name) names =

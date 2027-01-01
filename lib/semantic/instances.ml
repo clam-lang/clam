@@ -138,12 +138,13 @@ let of_ascription ?code naming : Modules.ascription -> t list = function
   | Without_body { base; result; at } ->
       with_modules_inside naming { base; result; at }
   | With_body { base; inherited; result; at } ->
-      with_modules_inside Nameless { base; result = inherited; at }
+      with_modules_inside ?code Nameless { base; result = inherited; at }
       @ Option.fold result ~none:[] ~some:(fun result ->
           with_modules_inside ?code naming { base; result; at })
   | Of_interface { declared; inherited; arguments = _; at }
   | Of_declaration { declared; inherited; at } ->
-      with_modules_inside Nameless { base = declared; result = inherited; at }
+      with_modules_inside ?code Nameless
+        { base = declared; result = inherited; at }
 
 (* What the module type of `module name : S { ... }` makes. *)
 let of_module_with_body naming
@@ -621,7 +622,46 @@ let functor_in_alias_target index functor_ =
 
 type beside = steps Lazy.t
 
-let beside_interface file = lazy (index_steps (defined_for_interface file))
+(* Each functor that the interface of [file] declares and [file] defines as
+   another, with a step to that one:
+
+     // coll.clmi
+     module again(elem : Any) : Any<Key = elem::Key>;
+     // coll.clm
+     module again = cell;               `again` goes to `cell`
+
+   Only what the interface declares itself is here. One in a module that it
+   declares by a module type is in [defined_for_interface], as its module is. *)
+let functors_defined_as_others (file : Driver.file) =
+  Modules.defined_by_others file.names
+  |> List.filter_map
+       (fun
+         ({ functor_id; path; application; _ } : Modules.defined_by_another) ->
+         match path with
+         | [] ->
+             Some
+               ( functor_id,
+                 {
+                   found =
+                     Symbol.Application.functor_applied
+                       application.application_id;
+                   bindings = [];
+                   bindings_around = [];
+                 } )
+         | _ :: _ -> None)
+
+let beside_interface file =
+  lazy
+    (let steps = index_steps (defined_for_interface file) in
+     {
+       steps with
+       functors =
+         List.fold_left
+           (fun functors (functor_, step) ->
+             first_of_functor functor_ step functors)
+           steps.functors
+           (functors_defined_as_others file);
+     })
 
 let definition_of beside symbol =
   Symbol.Map.find_opt symbol (Lazy.force beside).symbols

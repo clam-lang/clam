@@ -37,6 +37,8 @@ and segment = Name of string | Applied of t
 type user = Body_of of functor_ | Definition_of of functor_
 type step = { user : user; leads_to : functor_; given_to : functor_ option }
 
+let functor_applied { functor_; _ } = functor_
+
 let functor_of_user = function
   | Body_of functor_ | Definition_of functor_ -> functor_
 

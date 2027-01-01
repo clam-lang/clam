@@ -173,6 +173,25 @@ module again_keep = keep; // `again_keep`: Declares_module of the Functor `keep`
 
 A functor that a `.clmi` declares and its `.clm` writes with a body is one functor, with one id, as `functor_of_interface` gives the body the id of the declaration. So both names are noted with that id: `cell` in `module cell(elem : Ord) : Counter;` in the `.clmi`, and `cell` in `module cell(e : Ord) { int count() { return 1; } }` in the `.clm`. `add_or_define_module` notes the second after `define_functor` has bound the name.
 
+A `.clm` can also define what its `.clmi` declares by an alias. Then the name is noted with what the `.clmi` declares, and not with what it names, as `Defines_declared` (`note_definition_name`):
+
+```c
+// coll.clmi
+module type Any { type Key; }
+
+module cell(elem : Any) : Any<Key = elem::Key>;
+module again(elem : Any) : Any<Key = elem::Key>;
+```
+
+```c
+// coll.clm
+module cell(e : Any) { type Key = e::Key; } // `cell`: Declares_module of the Functor `cell` of `coll.clmi`, Made_here
+
+module again = cell; // `again`: Declares_module of the Functor `again` of `coll.clmi`, Defines_declared
+```
+
+After it, `again` in `coll.clm` stands for `cell`, which the functor of the `.clmi` is defined as (`defined_by_others`). But the name itself is the one declaration of `coll.clm` that defines `again`, so an editor needs it as one. The same holds for an alias in a body whose module type declares its name, as `t` in `module f(e : Shape) : R { module t = one; }` for a `module t : Shape;` of `R`. It costs what `note_module_name` costs: the same note, with another module in it.
+
 An editor goes to the first name that makes a module, as a path can only name what is declared above it, and an alias only names it again. A declaration that is rejected notes nothing, and neither does one whose module or functor is not known, as a functor with a body in a `.clmi`. Each costs a cons and a block of five fields, and there are few.
 
 The same list has the names of each path that the phase looks up itself, as the next section says.

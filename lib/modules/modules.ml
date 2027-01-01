@@ -45,7 +45,7 @@ type noted_name =
   | Module_path of module_ looked_up
   | Module_type_path of t looked_up
 
-and naming = Made_here | Alias
+and naming = Made_here | Alias | Defines_declared
 
 type read = {
   module_ : t;
@@ -537,6 +537,24 @@ let note_module_name ~naming name span st =
         (Declares_module { span; name; module_; owner = st.owner; naming })
         st
   | Some (Unknown | Unusable _) | None -> st
+
+(* Notes the name [name] at [span] of a definition of what the interface, or the
+   module type of the body, declares as [declared_as], once the definition is
+   bound, if it is known. An alias there, as `module again = cell;`, is noted
+   with what is declared, and not with `cell`, as it is the one declaration of
+   the [.clm] that defines `again`. Any other declaration is noted with what it
+   makes, as [note_module_name] does. *)
+let note_definition_name ~naming name span (declared_as : module_ entry) st =
+  match (naming, declared_as, Names.find_opt name st.module_.modules) with
+  | (Alias | Defines_declared), Known module_, Some (Known _) ->
+      note
+        (Declares_module
+           { span; name; module_; owner = st.owner; naming = Defines_declared })
+        st
+  | (Alias | Defines_declared), (Unknown | Unusable _), _
+  | (Alias | Defines_declared), Known _, (Some (Unknown | Unusable _) | None) ->
+      st
+  | Made_here, _, _ -> note_module_name ~naming name span st
 
 (* Notes that the name [name] at [span] declares the module type [entry], if
    that is known. *)
@@ -2171,7 +2189,7 @@ let add_or_define_module decl entry ~naming st =
         | Known (Plain _) | Unknown | Unusable _ ->
             define_awaited_module definition decl entry st
       in
-      note_module_name ~naming name span st
+      note_definition_name ~naming name span awaited.declared_as st
   | None ->
       let completeness = completeness_of_module entry decl in
       add_module (Module_decl.name decl) entry ~completeness ~naming st

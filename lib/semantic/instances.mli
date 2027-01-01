@@ -54,7 +54,8 @@ type t = {
   code : Modules.t option;
       (** what defines the names that a module type declares: `int_ord` for
           `module s : Ord = int_ord;`, and for a body in braces the names in
-          there. It is [None] if that is not in this file. *)
+          there, both for the instance that users see and for the one that the
+          body starts from. It is [None] if that is not in this file. *)
   functors : Modules.paired_functor list;
       (** each functor of the module type, with the one of the instance *)
   bindings : binding list;
@@ -231,8 +232,9 @@ type beside
 
 val beside_interface : Driver.file -> beside
 (** [beside_interface file] is what [file], a [.clm], defines what its interface
-    declares by a module type as. It is found the first time one of the
-    functions below asks. *)
+    declares by a module type as, and each functor of the interface that [file]
+    defines as another. It is found the first time one of the functions below
+    asks. *)
 
 val definition_of : beside -> Symbol.t -> Symbol.t step option
 (** [definition_of beside symbol] is what the [.clm] of [beside] defines
@@ -266,9 +268,11 @@ val functor_definition_of :
     [beside] defines [functor_] as, for one in a module that its interface
     declares by a module type: the `sorted` in the braces for `lib::c::sorted`,
     with `module c : Collections;` in `lib.clmi` and
-    [module c { module sorted(e : Ord) { ... } }] in `lib.clm`. It is [None] for
-    a functor that the `.clmi` declares itself, which is the same one in the
-    [.clm]. *)
+    [module c { module sorted(e : Ord) { ... } }] in `lib.clm`. A functor that
+    the `.clmi` declares itself and the [.clm] defines as another goes to that
+    one: `cell` for `again`, after `module again = cell;` in `lib.clm`. It is
+    [None] for one that the [.clm] writes with a body, which is the same functor
+    as in the `.clmi`. *)
 
 (** {1 What is given for a parameter}
 
