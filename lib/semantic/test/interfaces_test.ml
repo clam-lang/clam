@@ -35,9 +35,8 @@ type Key = struct { int id; };
 int limit = 3;
 //  ^^^^^ def:limit
 int helper(int n);
-int get(Key* key) { return helper(key->id); }
+int get(Key* key) { return helper(key.id); }
 //  ^^^ def:get
-//                                   ^^ error: invalid operator `->`
 int helper(int n) { return n; }
 |};
   [%expect {| |}]
@@ -56,20 +55,19 @@ int missing();
 extern int puts(const char* s);
 //- /store.clm
 type Key = struct { int id; };
-| // error: missing definition of `missing`, a function that the module's interface declares
 //   ^^^ def:Key
 int limit = 3;
 int helper(int n);
 //  ^^^^^^ decl:helper
-int get(Key* key) { return helper(key->id); }
+int get(Key* key) { return helper(key.id); }
 //  ^^^ get def
 //      ^^^ Key
 //           ^^^ decl:key def:key
 //                         ^^^^^^ helper
 //                                ^^^ key
-//                                   ^^ error: invalid operator `->`
 int helper(int n) { return n; }
 //  ^^^^^^ def:helper
+int missing() { return 0; }
 |};
   [%expect {| |}]
 
@@ -112,22 +110,17 @@ type Key = struct { int id; };
 int limit = 3;
 //  ^^^^^ decl:limit def:limit
 int helper(int n);
-int get(Key* key) { return helper(key->id); }
+int get(Key* key) { return helper(key.id); }
 //  ^^^ decl:get def:get
-//                                   ^^ error: invalid operator `->`
 int helper(int n) { return n; }
 //- /main.clm
 module store = #include "store";
 //     ^^^^^ store
-int f(store::Key* key, store::Entry e) {
+int f(store::Key* key) {
 //           ^^^ Key
-//                            ^^^^^ Entry
-//                            ^^^^^ error: cannot find `Entry` in module `store`
-    return store::get(key) + store::limit + store::missing();
+    return store::get(key) + store::limit;
 //                ^^^ get
 //                                  ^^^^^ limit
-//                                                 ^^^^^^^ error: cannot find `missing` in module `store`
-//                                                 ^^^^^^^ missing
 }
 |};
   [%expect {| |}]

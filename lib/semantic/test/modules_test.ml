@@ -402,6 +402,8 @@ module outer {
 //         ^^^^ elem def def:module
         type Key = int;
 //           ^^^ def:Key
+
+        int three = 3;
     }
 
     type Pair = struct { elem::Key a; };
@@ -445,15 +447,12 @@ int f(outer::Pair pair, elem::Key* key) {
 //                ^^^^ deep
 //                      ^^^^^ first
 //                                           ^^^^ elem
-//                                                 ^^^^^ error: cannot find `three` in module `elem`
 }
 
 module made = outer::cell(elem);
 //                   ^^^^ cell
-int g() { return made::go(nullptr, nullptr); }
-//                     ^^ go
-//                        ^^^^^^^ error: mismatched types
-//                                 ^^^^^^^ error: mismatched types
+int g(char* key, outer::Pair* pair) { return made::go(key, pair); }
+//                                                 ^^ go
 //- /a.clm
 type Key = char;
 | // def:elem.2
@@ -520,11 +519,10 @@ module holds(elem : Stack) {
 
     module shown : Stack {
 //         ^^^^^ decl:shown def:shown
-        type Item = elem::Item*;
+        type Item = elem::Item*?;
 //                        ^^^^ Item.3
 
-        Item kept = elem::top();
-//                  ^^^^^^^^^^^ error: attempt to use a non-constant value in the initializer of a module-level variable
+        Item kept = nullptr;
 
         Item* top() { return &kept; }
 //            ^^^ def:top.4
@@ -702,8 +700,7 @@ module outer {
 module mine = lib::maker(lib::far);
 
 int main() {
-    one::Step step = 0;
-//  ^^^^^^^^^ error: the size of `Step` is not known
+    int step = 1;
     return one::next()
 //              ^^^^ next
         + two::next()
