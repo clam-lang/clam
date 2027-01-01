@@ -4001,6 +4001,8 @@ int main() {
 
 A function marked `constexpr` can be called where a constant is needed, when its arguments are constants. The call is then run at compile time. It is still an ordinary function, and can be called at run time with any arguments.
 
+Not implemented yet: a call in a type, as an array length, in a `static_assert` and in the initializer of a `constexpr` constant comes in step 4. Until then each is ``calling a function in a type or a `constexpr` constant is not implemented yet``, and a call of a `constexpr` function of another module is not implemented either. A call in the initializer of a module's variable and in a `case` label runs now. The examples in this section that call a function in a type show what the design is, not what the compiler does today; each says so.
+
 ```c
 constexpr size_t rows(size_t n) {
     size_t total = 0;
@@ -4010,7 +4012,7 @@ constexpr size_t rows(size_t n) {
 
 size_t columns(size_t n) { return n + 1; }
 
-int[rows(3)] cells = {};    // fine: `rows(3)` runs at compile time, and this is an `int[6]`
+int[rows(3)] cells = {};    // fine: `rows(3)` runs at compile time, and this is an `int[6]` (not implemented yet: step 4)
 int[columns(3)] other = {}; // error: cannot call non-`constexpr` function `columns` in a constant expression
 
 size_t count(size_t k) {
@@ -4020,7 +4022,7 @@ size_t count(size_t k) {
 
 - Only a function marked `constexpr` runs at compile time. The mark is part of its declaration, so a `.clmi` shows it, and a user of the module knows that the function can be used in a constant.
 - Its body is checked against the mark where it is written, once. It can call only `constexpr` functions: `printf` in it is an error there, ``cannot call non-`constexpr` function `printf` in a `constexpr` function``, and not at some call that reaches it. So a change to the body of a function that is not `constexpr` never breaks a constant elsewhere.
-- A call is run at compile time where a constant expression is needed, as in C++: an array length, a `case` label, a `static_assert`, the initializer of a `constexpr` variable or of a module's variable. Elsewhere it is an ordinary call.
+- A call is run at compile time where a constant expression is needed, as in C++: an array length, a `case` label, a `static_assert`, the initializer of a `constexpr` variable or of a module's variable. Elsewhere it is an ordinary call. Of these, only a `case` label and the initializer of a module's variable run a call now; the others come in step 4.
 - A call that a check would stop at run time, such as an overflow or an index out of bounds, is an error where it is run at compile time: `evaluation of the length of an array failed`. This is the rule that already holds for `x / 0`.
 - C23 rejects `constexpr` on a function, so no C program changes its meaning.
 
@@ -4058,7 +4060,7 @@ size_t columns(size_t n) { return rows(n) + 1; } // `rows` is from `table.clmi`
 // main.clm
 module table = #include "table";
 
-int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi`
+int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi` (not implemented yet: step 4)
 
 int main() { return (int)table::columns(1) - 3; }
 ```
@@ -4094,8 +4096,8 @@ constexpr int triangle(int n) {
     return sum(values[..n]); // fine: a slice of a local array of the evaluation
 }
 
-int[triangle(3)] cells = {}; // fine: `int[6]`
-int[triangle(20)] more = {}; // error: evaluation of the length of an array failed, as `values[16]` is out of bounds
+int[triangle(3)] cells = {}; // fine: `int[6]` (not implemented yet: step 4)
+int[triangle(20)] more = {}; // error: evaluation of the length of an array failed, as `values[16]` is out of bounds (not implemented yet: step 4)
 
 int calls = 0;
 
