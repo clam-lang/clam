@@ -1279,3 +1279,82 @@ int[lib::D] numbers = { 1 };
     lib.clm kept
     main.clm parsed
     |}]
+
+let%expect_test "a length follows the members of a struct that a call uses" =
+  let checks = start () in
+  let rows cells =
+    ( "rows.clmi",
+      Format.asprintf
+        {|type Row = struct { int[%s] cells; Row*? next; };
+int sum(Row* row);
+|}
+        cells )
+  in
+  let clm =
+    ( "rows.clm",
+      {|int[width()] numbers = { 1, 2, 3 };
+constexpr int width() {
+    Row row = {};
+    return (int)row.cells[..].len;
+}
+int sum(Row* row) { return row.cells[0] + numbers[0]; }
+|}
+    )
+  in
+  let lib member =
+    ( "lib.clm",
+      Format.asprintf
+        {|type Table = struct { int[width()] cells; };
+constexpr int width() {
+    Pair pair = {};
+    return (int)pair.both[..].len + 1;
+}
+type Pair = struct { %s both; };
+constexpr int WIDTH = width();
+|}
+        member )
+  in
+  let main =
+    ( "main.clm",
+      {|module rows = #include "rows";
+module lib = #include "lib";
+lib::Table table = { { 1, 2, 3 } };
+int[lib::WIDTH] numbers = { 1, 2, 3 };
+|}
+    )
+  in
+  check ~root:"rows.clm" checks [ rows "3"; clm; lib "int[2]"; main ];
+  check ~root:"rows.clm" checks [ rows "2"; clm; lib "int[2]"; main ];
+  check checks [ rows "2"; clm; lib "int[2]"; main ];
+  check checks [ rows "2"; clm; lib "int[2]"; main ];
+  check checks [ rows "2"; clm; lib "int[1]"; main ];
+  check checks [ rows "2"; clm; lib "int[width()]"; main ];
+  check ~root:"lib.clm" checks [ lib "int[width()]" ];
+  check checks [ rows "2"; clm; lib "int[2]"; main ];
+  [%expect
+    {|
+    rows.clmi parsed
+    rows.clm parsed
+    error 31..32: too many values for `int[2]`
+    rows.clmi parsed
+    rows.clm parsed
+    rows.clmi kept
+    lib.clm parsed
+    main.clm parsed
+    rows.clmi kept
+    lib.clm kept
+    main.clm parsed
+    error 89..90: too many values for `int[2]`
+    error 130..131: too many values for `int[2]`
+    rows.clmi kept
+    lib.clm parsed
+    main.clm parsed
+    rows.clmi kept
+    lib.clm parsed
+    main.clm parsed
+    error 155..162: cycle detected when checking `width`
+    lib.clm parsed
+    rows.clmi parsed
+    lib.clm parsed
+    main.clm parsed
+    |}]
