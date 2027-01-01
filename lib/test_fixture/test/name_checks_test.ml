@@ -242,3 +242,60 @@ let%expect_test "a word that only the names of a file can check" =
 |}
     answers;
   [%expect {| main.clm: `local` is a word of Occurrence_checks |}]
+
+let%expect_test "the name at a question, or the one that ends there" =
+  (* The made-up name at a place is the word that starts there, or else the
+     one that ends there. *)
+  let answers ~word:_ ~text_of : Name_checks.query list =
+    [
+      Name_at
+        (fun question ->
+          let text = text_of question in
+          let rec start i =
+            if i > 0 && is_word text.[i - 1] then start (i - 1) else i
+          in
+          let first = start (Source.Offset.to_int question.offset) in
+          match word_at text (Source.Offset.of_int first) with
+          | "" -> None
+          | word ->
+              Some
+                {
+                  path = question.path;
+                  span =
+                    Source.Span.make
+                      (Source.Offset.of_int first)
+                      (Source.Offset.of_int (first + String.length word));
+                });
+    ]
+  in
+  check
+    {|int twice(int n) {
+//            ^ n
+//             | n
+//               | brace
+    return n + n;
+}
+|}
+    answers;
+  check {|int twice(int n) {
+//            ^ n
+//             | after
+}
+|}
+    answers;
+  [%expect
+    {|
+    The fixture as written:
+    int twice(int n) {
+    //            ^ n
+    //             | after
+    }
+
+    and as the answers have it:
+    int twice(int n) {
+    //            ^ after/n
+    //             | after
+    }
+
+    the answers are not those of the fixture
+    |}]

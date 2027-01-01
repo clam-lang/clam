@@ -115,22 +115,45 @@ int area(shape::Point* p) {
   { span = 100..103; referent = Symbol sum#1 }
 ```
 
-A `Name.t` is a name in the text, its `span`, and its `referent`, which is what it stands for (`Referent.t`): a symbol, a module, a functor, a module type or a member. These are other offsets in the same file, as the test in `lib/semantic/test/name_test.ml` prints them:
+A `Name.t` is a name in the text, its `span`, and its `referent`, which is what it stands for (`Referent.t`): a symbol, a module, a functor, a module type or a member. The test in `lib/semantic/test/name_test.ml` asks `Name.at` at the start of each mark of this fixture, or at its `|`, and checks that it finds the name under the mark with the same tag:
 
 ```
-7: `shape` at 7..12 is module shape
-18: `#include` at 15..23 is module shape
-52: `Point` at 50..55 is symbol Point#0
-75: `copy` at 71..75 is symbol copy#2
-86: nothing
-96: `shape` at 93..98 is module shape
-100: `sum` at 100..103 is symbol sum#1
-115: `x` at 114..115 is member x, the 0 of its body
+//- /shape.clmi
+type Point = struct { int x; int y; };
+int sum(Point* p);
+//- /main.clm
+module shape = #include "shape";
+//     ^^^^^ shape
+//             ^^^^^^^^ include
+
+int area(shape::Point* p) {
+//              ^^^^^ Point
+    auto copy = *p;
+//       ^^^^ copy
+//           | copy
+    return shape::sum(p) + copy.x;
+//  | return
+//         ^^^^^ shape
+//                ^^^ sum
+//                              ^ x
+}
 ```
 
-The offset 75 is just after `copy`, and gives that name: an editor has the cursor behind a word that was just typed. The offset 86 is on `return`, which is no name.
+What each tag stands for is printed:
 
-`Name.spelled analysis "copy"` gives both `copy`, at 71..75 and 109..113, each with the symbol `copy#2`.
+```
+shape: module shape
+include: module shape, and no word
+Point: symbol Point#0
+copy: symbol copy#2
+return: nothing
+sum: symbol sum#1
+x: member x, the 0 of its body
+```
+
+The `|` after `copy` is where an editor has the cursor behind a word that was just typed. `#include` stands for `shape`, but `Name.word_at` finds no word there.
+
+`Name.spelled analysis "copy"` gives both names `copy`, each with the symbol `copy#2`.
 
 `Name.all analysis` gives every name of the file, each token once, in the order of the text. A word that is no name is not one of them, though `Name.at` finds a referent there: `#include` and the `::` of a path.
 
@@ -644,6 +667,8 @@ int twice(int a) { return shape::sum(a, a); }
 ```
 
 Questions of one tag that get different answers are split into `sum`, `sum.2`, and so on: a `Key.2` in a test is another `Key`. A test can name them better by hand, as a tag is any word: `elem::Key` says which `Key` it is. The answers were lines and columns in an expect block before, which a reader could only check by counting.
+
+`name_test.ml` checks `Name.at` with the query `Name_checks.Name_at`: each question must find the name of its tag that is around it, as in "One name through `Name.at`". `queries_test.ml` keeps three tests that a fixture cannot write: the example above, which calls the API with an offset, a file that is not there, and one check for two paths to a file.
 
 ### The names of a file are checked the same way
 

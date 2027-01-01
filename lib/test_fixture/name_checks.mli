@@ -93,6 +93,12 @@ type query =
   | Highlights of (question -> place list)
       (** the names in its file that are the same thing: those of its tag in
           that file *)
+  | Name_at of (question -> place option)
+      (** the name at the question, or the one that ends there: a name of its
+          tag in its file that starts at or before the question, and ends at or
+          after it. So a [|] just after `copy`, with the tag of `copy`, asks
+          what an editor finds with its cursor after a word that was just typed.
+      *)
   | References of {
       including_declarations : question -> place list;
       excluding_declarations : question -> place list;

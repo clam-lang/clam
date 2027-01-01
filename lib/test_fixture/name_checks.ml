@@ -11,6 +11,7 @@ type diagnostic = Marks.diagnostic = {
 type query =
   | Targets of goal * (question -> place list)
   | Highlights of (question -> place list)
+  | Name_at of (question -> place option)
   | References of {
       including_declarations : question -> place list;
       excluding_declarations : question -> place list;
@@ -36,6 +37,7 @@ let answers query question =
   let sorted places = List.sort compare_place places in
   match query with
   | Targets (_, answer) | Highlights answer -> [ sorted (answer question) ]
+  | Name_at answer -> [ Option.to_list (answer question) ]
   | References { including_declarations; excluding_declarations } ->
       [
         sorted (including_declarations question);
@@ -110,6 +112,16 @@ let expected { names_of_tag; at_target } query { tag; question; _ } =
              (fun (place : place) -> Path.equal place.path question.path)
              of_tag);
       ]
+  | Name_at _ ->
+      [
+        Place_set.elements
+          (Place_set.filter
+             (fun (place : place) ->
+               Path.equal place.path question.path
+               && Source.Offset.compare place.span.start question.offset <= 0
+               && Source.Offset.compare question.offset place.span.stop <= 0)
+             of_tag);
+      ]
   | References _ ->
       [
         Place_set.elements of_tag;
@@ -146,7 +158,7 @@ let forget_answers asked tag labels query =
   match query with
   | Targets (goal, _) ->
       Place_map.map (remove_target { goal; of_tag = tag }) labels
-  | Highlights _ ->
+  | Highlights _ | Name_at _ ->
       Place_map.mapi
         (fun place label ->
           if is_asked_in place then remove_tag tag label else label)
@@ -164,7 +176,8 @@ let record_answers name labels (query, answers) =
   match (query, answers) with
   | Targets (goal, _), [ places ] ->
       add_to places (add_target { goal; of_tag = name }) labels
-  | Highlights _, [ places ] -> add_to places (add_tag name) labels
+  | (Highlights _ | Name_at _), [ places ] ->
+      add_to places (add_tag name) labels
   | References _, [ including; excluding ] ->
       let declaring =
         Place_set.elements
@@ -181,7 +194,7 @@ let record_answers name labels (query, answers) =
       |> add_to including (add_tag name)
       |> add_to declaring mark_declaring
   | Summaries _, [] -> labels
-  | (Targets _ | Highlights _ | References _ | Summaries _), _ ->
+  | (Targets _ | Highlights _ | Name_at _ | References _ | Summaries _), _ ->
       invalid_arg "an answer that is not of its query"
 
 (* [entries] in groups that have one [key], each group in the order of
@@ -195,15 +208,19 @@ let rec group_by equal key = function
       (first :: same) :: group_by equal key others
 
 (* Where the fixture asks [answered] as the answers have it: at its name, or at
-   a place before it, if the name is not in its own highlights or references. *)
+   a place before it, if the name is not in its own highlights or references,
+   or is not the name at its start. *)
 let asked_place queries { asked = { at; _ }; answers } =
   let own_names =
     List.concat
       (List.map2
          (fun query answers ->
            match (query, answers) with
-           | (Highlights _ | References _), names :: _ -> [ names ]
-           | (Targets _ | Highlights _ | References _ | Summaries _), _ -> [])
+           | (Highlights _ | Name_at _ | References _), names :: _ -> [ names ]
+           | ( ( Targets _ | Highlights _ | Name_at _ | References _
+               | Summaries _ ),
+               _ ) ->
+               [])
          queries answers)
   in
   if is_name at && not (List.for_all (List.exists (equal_place at)) own_names)
@@ -216,7 +233,8 @@ let numbered tag index =
 (* [labels] with [tag] written again from [answered], its questions. The
    questions that got the same answers are one tag: the first ones keep [tag],
    and the others are [TAG.2], [TAG.3], and so on. The highlights are compared
-   only in one file, as those of two files always differ. *)
+   only in one file, as those of two files always differ, and the name at each
+   question not at all, as it is the name of that question. *)
 let rewrite_tag queries tag answered labels =
   let asked = List.map (fun { asked; _ } -> asked) answered in
   let labels =
@@ -239,7 +257,8 @@ let rewrite_tag queries tag answered labels =
         match query with
         | Highlights _ -> if highlights then Some answer else None
         | Targets _ | References _ | Summaries _ ->
-            if highlights then None else Some answer)
+            if highlights then None else Some answer
+        | Name_at _ -> None)
   in
   let name_groups (next, named) group =
     let in_files =
@@ -340,7 +359,7 @@ let check (fixture : Fixture.t) ~diagnostics queries =
   List.iter
     (function
       | Summaries summary -> print_summaries fixture summary asked
-      | Targets _ | Highlights _ | References _ -> ())
+      | Targets _ | Highlights _ | Name_at _ | References _ -> ())
     queries;
   let said = said_by names in
   let is_wrong { asked; answers } =
