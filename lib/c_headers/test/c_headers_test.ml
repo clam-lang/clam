@@ -95,3 +95,71 @@ struct shape { char kind; long area; };
       from pair.h
     macros: CORNERS
     |}]
+
+let%expect_test "a typedef gives the place its alignment" =
+  Fs.with_temporary_directory ~prefix:"c-headers" @@ fun directory ->
+  Fs.write
+    Path.(directory / "own.h")
+    {|
+struct desc { long addr; int len; };
+typedef struct desc desc_t __attribute__((aligned(16)));
+typedef desc_t again;
+typedef desc_t less_than_that __attribute__((aligned(2)));
+typedef desc_t pair[2];
+typedef struct desc no_more __attribute__((aligned(8)));
+typedef struct { int a; } own __attribute__((aligned(4)));
+typedef const int *name __attribute__((aligned(32)));
+typedef int odd __attribute__((aligned(1)));
+struct unknown;
+typedef struct unknown hidden __attribute__((aligned(16)));
+
+struct all {
+  desc_t value;
+  desc_t *pointer;
+  again *alias;
+  less_than_that *less;
+  pair *both;
+  no_more *same;
+  own *untagged;
+  name text;
+  name *texts;
+  const odd *number;
+  odd *const *numbers;
+  void (*visit)(desc_t *at, desc_t by_value);
+  hidden *not_complete;
+  int member __attribute__((aligned(16)));
+};
+|};
+  let headers = C_headers.create ~project_root:directory () in
+  (match
+     C_headers.import headers configuration Compiled_module ~directory
+       [ "own.h" ]
+   with
+  | Error reasons -> List.iter print_endline reasons
+  | Ok { types = { structs; _ }; _ } ->
+      let print ({ name; slot; _ } : Ty.member) =
+        Format.printf "%s: %a@." (Option.value name ~default:"") Ty.pp_slot slot
+      in
+      Body_id.Map.iter
+        (fun _ body -> Iarray.iter print (Ty.members_of body))
+        structs);
+  [%expect
+    {|
+    value: alignas(16) struct desc
+    pointer: alignas(16) struct desc*?
+    alias: alignas(16) struct desc*?
+    less: alignas(2) struct desc*?
+    both: alignas(16) struct desc[2]*?
+    same: struct desc*?
+    untagged: own*?
+    text: const int*? alignas(32)
+    texts: const int*? alignas(32)*?
+    number: alignas(1) const int*?
+    numbers: alignas(1) int*? const*?
+    visit: void(alignas(16) struct desc*?, struct desc)*?
+    not_complete: struct unknown*?
+    member: int
+    addr: long
+    len: int
+    a: int
+    |}]

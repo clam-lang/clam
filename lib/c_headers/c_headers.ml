@@ -269,6 +269,10 @@ let aligned_by_typedef { alignments; _ } name ({ layout; _ } as members) =
       Some { members with layout = { layout with alignment } }
   | Some _ -> None
 
+let has_tag cursor =
+  Written_types.own_name cursor
+  |> Option.exists (fun name -> String.contains name ' ')
+
 let is_record cursor =
   match Clang.kind cursor with Struct | Union -> true | _ -> false
 
@@ -314,12 +318,12 @@ let rec unsupported records position ty =
         None
       else this
   | Record cursor, (Value | Result) ->
-      let alignment = Clang.alignment_with_typedefs ty in
-      if
-        is_complete records cursor
-        && can_be_in_array ~size:(Clang.size ty) ~alignment
-      then None
-      else this
+      let has_usable_alignment =
+        has_tag cursor
+        || can_be_in_array ~size:(Clang.size ty)
+             ~alignment:(Clang.alignment_with_typedefs ty)
+      in
+      if is_complete records cursor && has_usable_alignment then None else this
   | Array { length; element }, _ ->
       if length > 0 then unsupported records Value element else this
   (* No type of Clam says that a function does not return, and C takes it for
@@ -397,10 +401,6 @@ and complete records cursor =
           |> Option.map (fun layout -> { members; layout })
       | _ -> None)
   | Some _ | None -> None
-
-let has_tag cursor =
-  Written_types.own_name cursor
-  |> Option.exists (fun name -> String.contains name ' ')
 
 (* A header can be read by several paths. One of our own is in no file. *)
 let same_for_every_path shared file =
@@ -551,6 +551,37 @@ let qualifiers ty : Ty.qualifiers =
     aliasing = (if Clang.is_restrict ty then Restrict else May_alias);
   }
 
+(* The alignment that [ty] has in Clam if no typedef gives it another one. It is
+   [None] for what has no size. An array has that of its elements. *)
+let rec own_alignment import ty =
+  match Clang.shape ty with
+  | Record cursor -> (
+      let definition =
+        Clang.definition cursor |> Option.value ~default:cursor
+      in
+      let by_typedef =
+        Written_types.own_name definition
+        |> Option.and_then (fun name ->
+            String.Map.find_opt name import.alignments)
+      in
+      match (by_typedef, Clang.definition cursor) with
+      | Some _, _ -> by_typedef
+      | None, Some _ -> Some (Clang.alignment ty)
+      | None, None -> None)
+  | Array { element; _ } | Unsized_array element -> own_alignment import element
+  | Bool | Integer _ | Floating _ | Pointer _ | Enumeration _ ->
+      Some (Clang.alignment ty)
+  | Void | Function_type | Invalid | Unknown_shape -> None
+
+(* What the typedefs in [ty], as it is written, say about the alignment:
+
+     typedef struct desc desc_t __attribute__((aligned(16)));    desc_t    More 16
+     typedef desc_t ring_t[4];                                   ring_t    More 16 *)
+let alignment import ty : Ty.alignment =
+  own_alignment import ty
+  |> Option.fold ~none:Qualifier.Own ~some:(fun own ->
+      Qualifier.relative_alignment ~own (Clang.alignment_with_typedefs ty))
+
 (* Of a type that is supported. *)
 let rec slot import ty : Ty.slot =
   let unqualified : Ty.slot =
@@ -572,7 +603,7 @@ let rec slot import ty : Ty.slot =
     | Unsized_array _ | Invalid | Unknown_shape ->
         failwith "a C type that is not supported"
   in
-  Ty.qualify (qualifiers ty) unqualified
+  Ty.qualify (qualifiers ty) unqualified |> Ty.aligned (alignment import ty)
 
 (* The type of a function that a pointer points to, as in a typedef, a member or
    a parameter. It has the `restrict` on a parameter itself as it is written, as
@@ -641,7 +672,7 @@ and define import id kind { members; layout } =
         Clang.bit_width cursor
         |> Option.map (fun width : Ty.bits -> { width; laid_out_as = slot.ty });
       is_unaligned =
-        (let alignment = Clang.alignment ty in
+        (let alignment = Clang.alignment_with_typedefs ty in
          layout.alignment < alignment || offset mod (8 * alignment) <> 0);
     }
   in
@@ -979,11 +1010,16 @@ let unless_forbidden import cursor name (entry : unit -> entry) : entry =
   | Some forbidden -> Unusable (Forbidden forbidden)
   | None -> entry ()
 
+(* [ty] is what the typedef or the tag at [cursor] stands for. It is without the
+   alignment that the typedef itself gives, which is only in the type of
+   [cursor]. *)
 let type_entry import cursor name ty : entry =
   match unsupported import.records Pointee ty with
   | Some text -> uses_type name text
   | None ->
-      let slot = slot import ty in
+      let slot =
+        slot import ty |> Ty.aligned (alignment import (Clang.type_ cursor))
+      in
       let symbol =
         Symbol.of_c (Typedef { name; headers = import.headers }) name
       in

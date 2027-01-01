@@ -216,6 +216,21 @@ A `T*` of C is a `T*?`. It is a `T*` only if it is marked `_Nonnull`.
 
 Libclang gives a parameter the type that it is written with. C has an array or a function there be a pointer, so `parameter` in `c_headers.ml` makes one of it.
 
+### The alignment that a typedef gives is a part of the slot
+
+```c
+typedef struct desc desc_t __attribute__((aligned(16)));
+
+struct ring { unsigned int count; desc_t *first; };
+```
+
+Clang has two answers for a type: with the typedefs in it, 16 for `desc_t`, and without, 8 for the `struct desc` that it is. `alignment` in `c_headers.ml` compares them, for every type that it makes a slot of. So `first` is a pointer to a `More 16` `struct desc`, and `desc_t` itself is a type with that slot.
+
+- **Trap:** the type that a typedef is made of (`Clang.underlying`) is without the attribute of the typedef. That is only in the type of the declaration.
+- A struct with no tag is named by its typedef, so what that typedef says is its own alignment (`alignments_of_typedefs`).
+- A struct that the header only declares has none. GCC ignores the attribute there.
+- An attribute on a member or a variable itself is not in its type. It can only ask for more, and then the address is good for a pointer that promises less.
+
 ### A `va_list` is another type on each target
 
 It is what the header of the target says, as `long` is. On arm64 Linux it is a struct, and on x86-64 an array of one struct. C turns the array into a pointer where it is a parameter, and an array parameter of Clam is the whole array:
