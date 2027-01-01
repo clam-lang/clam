@@ -176,7 +176,7 @@ int x;
     a.clm: `opened` is not `saved` or `closed`
     |}]
 
-let%expect_test "the files on disk, in a new directory" =
+let%expect_test "the files on disk, in a directory" =
   let fixture =
     Fixture.parse
       {|//- /open.clm
@@ -187,7 +187,8 @@ int b;
 int c;
 |}
   in
-  Fixture.in_directory ~prefix:"fixture" fixture (fun directory ->
+  Fs.with_temporary_directory ~prefix:"fixture" (fun directory ->
+      Fixture.write fixture directory;
       List.iter
         (fun name ->
           let path = Path.(directory / name) in

@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx clam_lsp yojson unix threads.posix)
+ (libraries stdx fs source clam_lsp test_fixture yojson unix threads.posix)
  (preprocess
   (pps ppx_expect)))

@@ -233,8 +233,7 @@ let render { files; marks } =
     files;
   Buffer.contents buffer
 
-let in_directory ~prefix { files; _ } f =
-  Fs.with_temporary_directory ~prefix @@ fun directory ->
+let write { files; _ } directory =
   List.iter
     (fun ({ path; presence; text } : file) ->
       match presence with
@@ -243,5 +242,4 @@ let in_directory ~prefix { files; _ } f =
           let path = Path.join directory path in
           Option.iter Fs.make_directory (Path.parent path);
           Fs.write path text)
-    files;
-  f directory
+    files

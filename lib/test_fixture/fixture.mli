@@ -20,7 +20,7 @@
 
     A line [//- /PATH] starts a file, and the lines up to the next such line are
     its text. The path is from the directory that the test makes for the files
-    ({!in_directory}). A word after it says where the file is:
+    ({!write}). A word after it says where the file is:
 
     {v
     the line                     the file is
@@ -99,7 +99,6 @@ val is_open : presence -> bool
 (** [is_open presence] is whether a file that is [presence] is open in the
     editor: [Open] and [Saved] are. *)
 
-val in_directory : prefix:string -> t -> (Path.t -> 'a) -> 'a
-(** [in_directory ~prefix t f] makes a new directory, whose name starts with
-    [prefix], writes the files of [t] that are on disk there, and gives the
-    directory to [f]. The directory is removed when [f] returns or raises. *)
+val write : t -> Path.t -> unit
+(** [write t directory] writes the files of [t] that are on disk, [Saved] and
+    [Closed], in [directory], with the directories that their paths have. *)

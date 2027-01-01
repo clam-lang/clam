@@ -15,7 +15,8 @@ let is_clam path =
 
 let check queries text =
   let fixture = Fixture.parse text in
-  Fixture.in_directory ~prefix:"semantic" fixture @@ fun directory ->
+  Fs.with_temporary_directory ~prefix:"semantic" @@ fun directory ->
+  Fixture.write fixture directory;
   let workspace =
     Semantic.Workspace.make
       ~header_cache:(C_headers.Cache.create ())
