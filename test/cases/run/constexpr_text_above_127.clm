@@ -1,0 +1,27 @@
+// A byte of a text is a `char` at compile time as it is when the program runs: negative where
+// `char` is signed.
+int first(const char* text) { return text[0]; }
+
+constexpr int first_of_literal() {
+    const char* text = c"\xff";
+    return text[0];
+}
+
+constexpr char as_char() { return c"\xff"[0]; }
+
+int at_compile_time = first_of_literal();
+char character = as_char();
+char[2] both = { as_char(), 'a' };
+
+int kind(char c) {
+    switch (c) {
+        case as_char(): return 1;
+        default: return 0;
+    }
+}
+
+int main() {
+    bool same = at_compile_time == first(c"\xff");
+    char now = c"\xff"[0];
+    return same && character == now && both[0] == now && kind(now) == 1 ? 0 : 1;
+}

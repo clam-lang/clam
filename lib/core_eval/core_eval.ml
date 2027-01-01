@@ -142,6 +142,12 @@ let live_cell run block =
 
 (* {1 Numbers} *)
 
+(* Every integer that the evaluation itself makes is made here. One that its type
+   does not have, as 255 of a signed `char`, would only show as a wrong result. *)
+let integer ty value =
+  if Integer.fits ty value then Integer { Integer.ty; value }
+  else failwith "an integer that its type does not have"
+
 let int_of = function
   | Integer { value; _ } -> value
   | Bool b -> Z.of_int (Bool.to_int b)
@@ -251,7 +257,7 @@ let value_at run target path =
       let unit =
         if index < Iarray.length units then Iarray.get units index else 0
       in
-      Integer { ty = element; value = Z.of_int unit }
+      integer element (Integer.wrap element (Z.of_int unit))
   | Text _, _ -> failwith "a path into a string literal that is not an index"
   | Nowhere, _ -> undefined Out_of_bounds
 
@@ -262,7 +268,7 @@ let read (ty : Core.ty) value =
   | ( Filled Unset,
       (Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _) ) ->
       never_set ()
-  | Filled Zero, Integer ty -> Integer { ty; value = Z.zero }
+  | Filled Zero, Integer ty -> integer ty Z.zero
   | Filled Zero, Floating ty -> Floating { ty; value = Floating.zero }
   | Filled Zero, Bool -> Bool false
   | Filled Zero, (Pointer _ | Function_pointer _) -> Null
@@ -399,8 +405,8 @@ and location_value run = function
   | Part { target; path; slot } -> read slot.ty (value_at run target path)
   | Tag_of { target; path; ty } -> (
       match value_at run target path with
-      | Case { case; _ } -> Integer { ty; value = Z.of_int case }
-      | Filled Zero -> Integer { ty; value = Z.zero }
+      | Case { case; _ } -> integer ty (Z.of_int case)
+      | Filled Zero -> integer ty Z.zero
       | Filled Unset -> never_set ()
       | Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
       | Alignment _ | Parts _ | Union _ ->
@@ -680,7 +686,7 @@ let compare run (op : Operator.compare) a b =
 let cast (into : Core.ty) value =
   match (into, value) with
   | Integer ty, (Integer _ | Bool _) ->
-      Integer { ty; value = Integer.wrap ty (int_of value) }
+      integer ty (Integer.wrap ty (int_of value))
   | Floating ty, Floating { value; _ } ->
       Floating { ty; value = Floating.round ty value }
   | Floating ty, (Integer _ | Bool _) ->
@@ -705,7 +711,7 @@ let check_bound (kind : Core.bound_kind) value limit =
     | Index -> Z.lt value limit
     | Slice_end | Slice_start -> Z.leq value limit
   in
-  if fits then Integer { ty = Integer.size; value } else undefined Out_of_bounds
+  if fits then integer Integer.size value else undefined Out_of_bounds
 
 (* The indexes of the members of a struct that are not padding, which is what a
    [Make_struct] has a value for. *)
@@ -761,13 +767,13 @@ let rvalue run frame (rvalue : Core.rvalue) =
   | Cast (ty, o) -> cast ty (operand o)
   | In_range { ty; value; range; _ } ->
       let value = int_operand value in
-      if Integer.is_in range value then Integer { ty; value }
+      if Integer.is_in range value then integer ty value
       else undefined (Outside range)
   | Floating_to_integer { into; value; _ } ->
       let value =
         checked (Arithmetic.truncate into (floating_of (operand value)))
       in
-      Integer { ty = into; value }
+      integer into value
   | Assert_present { pointer; _ } -> (
       match operand pointer with
       | Null -> undefined Null_pointer
@@ -775,9 +781,8 @@ let rvalue run frame (rvalue : Core.rvalue) =
   | Arith { op; ty; lhs; rhs; _ } ->
       let a = int_operand lhs in
       let b = int_operand rhs in
-      Integer { ty; value = checked (Arithmetic.integer ty op a b) }
-  | Bit_not (ty, o) ->
-      Integer { ty; value = Integer.wrap ty (Z.lognot (int_operand o)) }
+      integer ty (checked (Arithmetic.integer ty op a b))
+  | Bit_not (ty, o) -> integer ty (Integer.wrap ty (Z.lognot (int_operand o)))
   | Floating_arith { op; ty; lhs; rhs } ->
       let a = floating_of (operand lhs) in
       let b = floating_of (operand rhs) in
