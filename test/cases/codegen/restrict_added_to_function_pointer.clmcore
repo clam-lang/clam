@@ -1,0 +1,9 @@
+int plain(int* a, int* b) {
+  int %2 = *a + *b;
+  return %2;
+}
+
+int(int* restrict, int* restrict)* strict() {
+  int(int* restrict, int* restrict)* %3 = (int(int* restrict, int* restrict)*)&plain;
+  return %3;
+}

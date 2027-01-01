@@ -3564,47 +3564,127 @@ type Handler = void(Request* req, Response* res)*;    // named
 
 #### `restrict` on a parameter is a part of the function type
 
-Two function types match exactly on a `restrict` on each parameter itself. `int(int* restrict, int* restrict, int)` and `int(int*, int*, int)` are two types, and a conversion between them in either direction is an error.
+A `restrict` on a parameter itself is a part of the function type: `int(int* restrict, int* restrict, int)` and `int(int*, int*, int)` are two types. A pointer to a function converts to a pointer to a function type that adds such a `restrict`, and never to one that drops it.
 
 ```c
-int sum(int* restrict a, int* restrict b, int n); // assumes `a` and `b` don't overlap
-
-int(int*, int*, int)* f = sum; // error: mismatched types (before: accepted, as C drops `restrict` from the type)
-
-int call(int* p) {
-    return f(p, p, 4); // what it would allow: nothing says `p` may not be passed twice, and `sum` has undefined behaviour
-}
-
 int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
+
+int plain(int* a, int* b, int n) { return *a + *b + n; }
+
+int(int*, int*, int)* f = sum; // error: mismatched types, the pointer would drop the `restrict` of `sum`
+int(int* restrict, int* restrict, int)* g = plain; // fine: the pointer adds a promise that `plain` does not need
+
+int call(int* p, int* q) {
+    return g(p, q, 4); // fine: a caller through `g` keeps the promise, and `plain` ignores it
+}
 ```
 
 ```
 error: mismatched types
-    ┌─ sum.clm:3:27
-  3 │  int(int*, int*, int)* f = sum; // error: mismatched types (before: accepted, as C drops `restrict` from the type)
+    ┌─ sum.clm:5:27
+  5 │  int(int*, int*, int)* f = sum; // error: mismatched types, the pointer would drop the `restrict` of `sum`
     │                            ^^^ expected `int(int*, int*, int)*`, found `int(int* restrict, int* restrict, int)*`
 ```
 
-C drops the `restrict` from the type of a function (C23 6.7.7.4), so a pointer of the second type can hold `sum`, and a call through it breaks a promise that nobody can see. With the `restrict` in the type, the promise travels with the pointer:
-
-```c
-int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
-
-int(int* restrict, int* restrict, int)* f = sum; // fine: the type says what `sum` assumes
-
-int call(int* p, int* q) {
-    return f(p, q, 4); // fine: an `int*` is passed to an `int* restrict`, as in a call of `sum`
-}
-```
+C drops the `restrict` from the type of a function (C23 6.7.7.4), so a pointer of the type of `f` can hold `sum`, and `f(p, p, 4)` breaks a promise that nobody can see. With the `restrict` in the type, the promise travels with the pointer. Adding it is safe, as `const` can be added to what a pointer points to: a caller through `g` promises more than `plain` needs.
 
 An argument is passed to an `int* restrict` as in any call: it is a copy, so an `int*` is fine there. This also makes a redeclaration without the `restrict` one of another type: `` `scale` redeclared with a different type`` (see "The declarations of a function agree on what a caller sees").
 
-A function of a C header has the `restrict` of its declarations too (see the next section).
+#### The pointer with `restrict` is the portable one
+
+glibc declares `memcpy`, `memmove` and `strcpy` with `restrict` on their pointers, and Apple's Libc without it. A function of a C header has the `restrict` of its declarations (see "A function of a C header has the `restrict` that every declaration of it has"), so `string::memcpy` has two types, one on each system. The type with the `restrict` accepts both:
+
+```c
+// copy.clm
+module string = #include "<string.h>";
+
+type Copy = void*?(void*? restrict, const void*? restrict, size_t);
+type Plain = void*?(void*?, const void*?, size_t);
+
+Copy* strict = string::memcpy; // fine on Linux (the same type) and on macOS (adds the `restrict`)
+Plain* plain = string::memcpy; // error on Linux: mismatched types, as it drops the `restrict`
+```
+
+On Linux:
+
+```
+error: mismatched types
+    ┌─ copy.clm:7:16
+  7 │  Plain* plain = string::memcpy; // error on Linux: mismatched types, as it drops the `restrict`
+    │                 ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void*? restrict, const void*? restrict, unsigned long)*`
+```
+
+The `restrict` is the documented contract of `memcpy` (C23 7.26.2.1), on every system, so the type that says it is the right one to write.
+
+#### Only the parameters of the converted pointer can gain a `restrict`
+
+The conversion looks at the parameters of the function that the pointer points to, and at the `restrict` on each of them itself. Behind a second pointer, and in a parameter that is itself a pointer to a function, the types must be the same:
+
+```c
+int sum(int* restrict a, int* restrict b) { return *a + *b; }
+
+int plain(int* a, int* b) { return *a + *b; }
+
+int(int*, int*)* loose = plain;
+int(int* restrict, int* restrict)** deep = &loose; // error: mismatched types
+
+int apply_strict(int(int* restrict, int* restrict)* f) { return 0; }
+
+int(int(int*, int*)*)* nested = apply_strict; // error: mismatched types, though this one is safe
+
+int twice(int* p) {
+    return loose(p, p); // what `deep` would allow after `*deep = sum;`: `sum` gets `p` twice
+}
+```
+
+```
+error: mismatched types
+    ┌─ deep.clm:6:44
+  6 │  int(int* restrict, int* restrict)** deep = &loose; // error: mismatched types
+    │                                             ^^^^^^ expected `int(int* restrict, int* restrict)**`, found `int(int*, int*)**`
+error: mismatched types
+    ┌─ deep.clm:10:33
+ 10 │  int(int(int*, int*)*)* nested = apply_strict; // error: mismatched types, though this one is safe
+    │                                  ^^^^^^^^^^^^ expected `int(int(int*, int*)*)*`, found `int(int(int* restrict, int* restrict)*)*`
+```
+
+`deep` is C's `char**` to `const char**`: through it, a function that needs the `restrict` can be stored where a caller does not keep it. `nested` is safe, as `apply_strict` calls what it is given with the promise, but a parameter turns the direction around: there, dropping the `restrict` is what is safe, and adding it is not. Allowing that is a possible later relaxation, which breaks no code. It is exact for now, as no use for it is known.
+
+#### A pointer to a function gains a `restrict` wherever a coercion applies
+
+It is a coercion, so it applies where the others do: an initializer, an assignment, an argument, a `return`, and a member of a braced initializer. Of two operands of `?:` that differ so, one must convert to the other, and the result has the type of the other. If neither does, the operands differ:
+
+```c
+int sum(int* restrict a, int* restrict b) { return *a + *b; }
+
+int plain(int* a, int* b) { return *a + *b; }
+
+int first(int* restrict a, int* b) { return *a + *b; }
+
+int second(int* a, int* restrict b) { return *a + *b; }
+
+int pick(bool b, int* p, int* q) {
+    auto either = b ? plain : sum; // fine: `plain` converts to the type of `sum`, which `either` has
+    auto neither = b ? first : second; // error: neither converts to the other
+    return either(p, q);
+}
+```
+
+```
+error: cannot apply `?:` to `int(int* restrict, int*)*` and `int(int*, int* restrict)*`
+    ┌─ pick.clm:11:20
+ 11 │      auto neither = b ? first : second; // error: neither converts to the other
+    │                     ^^^^^^^^^^^^^^^^^^ the operands have different types
+```
+
+A type for `neither` exists, `int(int* restrict, int* restrict)*`, to which both convert. But the compiler would have to make it up, where `?:` elsewhere takes the type of one operand, and no use for it is known.
+
+A cast converts any pointer to a function to any other, as in C, so `(int(int*, int*)*)sum` drops the `restrict` without a word. A redeclaration and the matching of a module against a module type compare the types exactly, as they did before (see "A module type is the first declaration of its module's functions").
 
 Alternatives not taken:
 
-- To allow only the safe direction, a function without `restrict` where one with it is expected, as `const` can be added to what a pointer points to. It can come later without breaking code, which is why the strict rule is first.
-- C's rule, where `restrict` is dropped from a function type.
+- Exact match, in both directions, which was the rule before. No type then accepts `string::memcpy` both on Linux and on macOS, so portable code needs a cast, which hides every other mistake too.
+- C's rule, where `restrict` is dropped from a function type, for a function of a header, or for all. The type is then portable, but the promise is lost, and `f(p, p, 4)` above is accepted.
 
 #### A function of a C header has the `restrict` that every declaration of it has
 
@@ -3655,15 +3735,11 @@ int(int*?, int)* a = &own::first; // fine: the second declaration has no `restri
 int(int*?, int)* b = &own::second; // fine: nor has the first, in the other order
 int(int*? restrict, int)* c = &own::both; // fine: every declaration has it
 
-int(int*? restrict, int)* d = &own::first; // error: mismatched types
+int(int*? restrict, int)* d = &own::first; // fine: the pointer adds the `restrict`
 int(int*?, int)* e = &own::both; // error: mismatched types
 ```
 
 ```
-error: mismatched types
-    ┌─ main.clm:7:31
-  7 │  int(int*? restrict, int)* d = &own::first; // error: mismatched types
-    │                                ^^^^^^^^^^^ expected `int(int*? restrict, int)*`, found `int(int*?, int)*`
 error: mismatched types
     ┌─ main.clm:8:22
   8 │  int(int*?, int)* e = &own::both; // error: mismatched types
@@ -3691,13 +3767,13 @@ error: `first` does not have the type that the module type gives it
     │                     ^^^^^^^^^^^^^^^^ expected `int(int*? restrict, int)`, found `int(int*?, int)`
 ```
 
-The cost: code that takes the address of `memcpy`, `strcpy`, `printf` and the like into a function pointer type writes the `restrict` there. A call is as before. The type is the one that the system's headers declare, so it can differ between systems where their headers differ.
+The cost: code that takes the address of `memcpy`, `strcpy`, `printf` and the like into a function pointer type writes the `restrict` there. A call is as before. The type is the one that the system's headers declare, so it can differ between systems where their headers differ. A pointer type with the `restrict` accepts the function on each of them (see "The pointer with `restrict` is the portable one").
 
 Only a function that the header declares gets this. A function type in a header that is not a declaration of a function, as in `typedef int (*printer)(const char *restrict, ...);`, in a member of a struct or in a parameter, still has C's type, without the `restrict`. An array parameter written `int a[restrict]` is read without its `restrict` too: libclang shows such a parameter as the array that it is written as, which has no qualifiers of its own, and not as the `int *restrict` that C makes of it.
 
 Alternatives not taken:
 
-- C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted and the `restrict` version rejected, and a member of a module type with `restrict` could never be matched by a header function.
+- C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted, and a member of a module type with `restrict` could never be matched by a header function.
 - A `restrict` if any declaration has it. That adds a promise that some declaration does not make.
 
 ### Slices and strings
@@ -4119,6 +4195,8 @@ error: `get` does not have the type that the module type gives it
 ```
 
 This holds wherever a module is checked against a module type: `module m : Getter = a;`, `module m : Getter { ... }`, `module m : Getter;` in a `.clmi`, and the argument of a functor whose parameter has the module type. The error is where the module is given the module type, as for a type that differs. A caller of `viewed::get` sees only `Getter`, as a caller of a `.clm` sees only its `.clmi`, and two rules for one case would be a trap. A module of a C header is compared by the types alone, as any of its declarations is. Such a type has a `restrict` on a parameter where every declaration of the function has it.
+
+The types are compared exactly, also for a `restrict` on a parameter, where a pointer to the function could add one. So `module strict : Getter = loose;` above is an error. This is for now: a caller of `strict::get` sees `Getter`, and keeps its promise, so a function that does not need the `restrict` would be safe there too. One consequence is that a member `void*? memcpy(void*? restrict dst, const void*? restrict src, size_t n);` is matched by the `memcpy` of glibc and not by that of Apple's Libc.
 
 Only the interfaces are compared: the names and the types are in the interface of each function, so this needs no body of another module.
 

@@ -1,0 +1,32 @@
+type Sum = int(int* restrict, int* restrict);
+type Plain = int(int*, int*);
+type First = int(int* restrict, int*);
+type Second = int(int*, int* restrict);
+
+int sum(int* restrict a, int* restrict b) { return *a + *b; }
+
+int plain(int* a, int* b) { return *a + *b; }
+
+int first(int* restrict a, int* b) { return *a + *b; }
+
+Plain* loose = &plain;
+Sum** deep = &loose; // error: mismatched types, through a second pointer `*deep = &sum` would put `sum` in `loose`
+Plain** also_deep = deep; // error: mismatched types, the other way too
+
+int apply(Plain* f) { return 0; }
+
+int apply_strict(Sum* f) { return 0; }
+
+int(int(Sum*)*)* nested = &apply; // error: mismatched types, `apply` could call the `Sum*` that it is given with one pointer twice
+int(int(Plain*)*)* nested_plain = &apply_strict; // error: mismatched types, a parameter that is a function pointer is compared exactly, though this is safe
+
+Second* swapped = &first; // error: mismatched types, the first parameter drops the `restrict`
+First* more = &plain; // fine: adds the `restrict` to one parameter
+
+int pick(bool b, int* p, int* q) {
+    auto either = b ? &plain : &sum; // fine: `&plain` converts to `Sum*`, which is the type of `either`
+    Plain* dropped = b ? &sum : &plain; // error: mismatched types, on `&sum`, as each operand converts to `Plain*`
+    auto neither = b ? &first : (Second*)&plain; // error: `?:` operands differ, neither converts to the other
+    Plain* cast = (Plain*)&sum; // fine: a cast between pointers to functions drops the `restrict`, as any cast between them may
+    return either(p, q) + cast(p, p);
+}

@@ -4,7 +4,7 @@ module loose {
     int get(int* out, int n) { return *out + n; }
 }
 
-module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module
+module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module, which only a pointer could add
 
 module own : Getter {
     int get(int* out, int n) { // error: as above

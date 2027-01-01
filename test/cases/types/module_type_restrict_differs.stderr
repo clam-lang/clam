@@ -1,6 +1,6 @@
 error: `get` does not have the type that the module type gives it
     ┌─ module_type_restrict_differs.clm:7:26
-  7 │  module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module
+  7 │  module viewed : Getter = loose; // error: `restrict` in the module type, and not in the module, which only a pointer could add
     │                           ^^^^^ expected `int(int* restrict, int)`, found `int(int*, int)`
 error: `get` does not have the type that the module type gives it
     ┌─ module_type_restrict_differs.clm:9:14
