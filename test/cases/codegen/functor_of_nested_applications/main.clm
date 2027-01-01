@@ -1,0 +1,34 @@
+// The text of Core writes each argument by how it is made. All of these types are a
+// `Key` of `lib`, so each is written with its arguments.
+module lib = #include "lib";
+module ints = #include "ints";
+module chars = #include "chars";
+module header = #include "key.h";
+
+module two = lib::pair(ints, chars);
+module of_two = lib::box(two); // an application of two arguments
+module with_header = lib::pair(header, ints);
+module of_header = lib::box(with_header); // a C header in an application
+module boxed = lib::box(ints);
+module of_member = lib::box(boxed::inner); // what an application makes
+module around = boxed::around(chars);
+module of_around = lib::box(around); // a functor that an application makes
+module box2 = lib::box(boxed);
+module box3 = lib::box(box2);
+module box4 = lib::box(box3);
+module box5 = lib::box(box4);
+module deep = lib::box(box5); // a number for what is furthest inside
+
+int main() {
+    of_two::Key a = { { 1, 'a' } };
+    of_header::Key b = { { 2, 3 } };
+    of_member::Key c = { { 4, 5 } };
+    of_around::Key d = { { 6, 'b' } };
+    deep::Key e = { { { { { { 7 } } } } } };
+    return a.only.first
+        + b.only.second
+        + c.only.first
+        + d.only.mine
+        + e.only.only.only.only.only.only
+        - 21;
+}

@@ -19,8 +19,9 @@ module.exports = grammar(clam, {
     // followed by a number: `x%1`, `f#0`, `Pair@46`. No space is before it. For a type
     // in a functor the arguments follow, as `Cell@30<ints,<stdio.h>>`. A struct of a C
     // header has in parentheses where it is: `struct@(tag shape.0)`, `Size@(item.h:120)`.
-    // An argument can be an application too, `Set@284<main::map(main::ints)::down>`, and
-    // the name of a file can have spaces and brackets in it.
+    // An argument is written by how it is made, `Set@284<main::map(main::ints)::down>`,
+    // with a number for what is far inside: `Set@284<a(b(c(d(#5d41402a))))>`. The name of a
+    // file can have spaces and brackets in it.
     identifier: (_) =>
       /[A-Za-z_][A-Za-z0-9_]*([%#][0-9]+|@[0-9]+(<([^<>\n]|<[^<>\n]*>)*>)?|@\(([^()\n]|\([^()\n]*\))*\))?|%[0-9]+/,
 

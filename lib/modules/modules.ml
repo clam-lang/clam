@@ -2972,7 +2972,8 @@ let of_interface id ~include_ file =
   let decls = File.decls file in
   declarations include_ ~place:Interface ~owner:(In_file []) ~origin:Interface
     ~first_named:(First_named.of_declarations decls)
-    ~definitions:Name_matching.nothing_declared (empty id) decls
+    ~definitions:(Name_matching.nothing_declared ())
+    (empty id) decls
   |> result
 
 (* The names of the interface are there from the start, but for the modules that
@@ -2988,7 +2989,7 @@ let of_implementation id ~interface ~include_ file =
   let before =
     start ~place:Implementation ~owner:(In_file []) ~origin:Implementation
       ~first_named:(First_named.of_declarations decls)
-      ~definitions:Name_matching.nothing_declared
+      ~definitions:(Name_matching.nothing_declared ())
       {
         interface with
         used = nothing_used;

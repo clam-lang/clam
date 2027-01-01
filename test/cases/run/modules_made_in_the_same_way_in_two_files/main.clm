@@ -1,0 +1,20 @@
+module coll = #include "coll";
+module ints = #include "ints";
+module left = #include "left";
+
+using module coll;
+
+module first = pair(ints, ints); // by the name that `using` gives
+module second = coll::pair(ints, ints);
+module other = second;
+module mixed = pair(first, other); // as `left::nested`, by three other names
+module boxes = counted(mixed);
+
+int main() {
+    boxes::Box box = left::give(); // one type in the two files
+    left::nested::Both both = { 1, 2 };
+    mixed::Both same = both;
+    mixed::count();
+    // `left::nested` counted to 2, and `mixed` has a variable of its own.
+    return box.key + same.second + mixed::made * 10 + left::nested::made - 21;
+}

@@ -1,0 +1,54 @@
+// `m::make` is known only where `use` is applied. What it makes is then the same
+// argument as what the functor that is given for it makes.
+
+module type Any { type Key; }
+
+module type Makes { module make(elem : Any) : Any<Key = elem::Key>; }
+
+module rev(elem : Any) {
+    type Key = elem::Key;
+}
+
+module makes {
+    module make(elem : Any) {
+        type Key = elem::Key;
+    }
+}
+
+module direct {
+    module make = rev; // the functor itself
+}
+
+module tree(elem : Any) {
+    type Set = struct { elem::Key*? least; };
+}
+
+module use(m : Makes, elem : Any) {
+    module k = m::make(elem);
+    module k2 = m::make(k);
+    module t = tree(k);
+    module t2 = tree(k2);
+    t::Set* same(t::Set* s) { return s; }
+}
+
+module ints {
+    type Key = int;
+}
+
+module u = use(direct, ints);
+module v = use(makes, ints);
+module r = rev(ints);
+module rr = rev(r);
+module tr = tree(r);
+module trr = tree(rr);
+module mr = makes::make(ints);
+module tm = tree(mr);
+
+u::t::Set* one(tr::Set* s) { return u::same(s); }
+u::t2::Set* two(trr::Set* s) { return s; }
+v::t::Set* three(tm::Set* s) { return v::same(s); }
+
+int main() {
+    tr::Set s = {};
+    return one(&s) == &s ? 0 : 1;
+}

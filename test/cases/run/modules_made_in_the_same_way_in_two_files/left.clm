@@ -1,0 +1,12 @@
+module coll = #include "coll";
+module ints = #include "ints";
+
+module own = coll::pair(ints, ints);
+module nested = coll::pair(own, own);
+module boxes = coll::counted(nested);
+
+boxes::Box give() {
+    nested::count();
+    nested::count();
+    return { 7 };
+}

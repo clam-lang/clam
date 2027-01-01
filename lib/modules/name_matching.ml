@@ -8,8 +8,8 @@ type definitions = { defined_as : becomes; awaited : awaited }
 let nothing_awaited =
   { instances = Instance_id.Set.empty; functors = Functor_set.empty }
 
-let nothing_declared =
-  { defined_as = Instance.nothing_becomes; awaited = nothing_awaited }
+let nothing_declared () =
+  { defined_as = Instance.nothing_becomes (); awaited = nothing_awaited }
 
 let await declared definitions =
   pair_with declared declared
@@ -44,6 +44,7 @@ let await declared definitions =
                  {
                    defined_as with
                    functors = Functor_map.remove functor_ defined_as.functors;
+                   made_inside = Symbol.Application.nothing_made_inside ();
                  };
                awaited =
                  {
@@ -81,7 +82,11 @@ let with_modules_around around definitions =
   match around with
   | None -> definitions
   | Some
-      ({ becomes = { instances; functors; given_arguments; names }; _ } :
+      ({
+         becomes =
+           { instances; functors; given_arguments; names; made_inside = _ };
+         _;
+       } :
         around) ->
       let of_around _ around _ = Some around in
       let { defined_as; _ } = definitions in
@@ -96,6 +101,7 @@ let with_modules_around around definitions =
               Instance_id.Map.union of_around given_arguments
                 defined_as.given_arguments;
             names = Symbol.Map.union of_around names defined_as.names;
+            made_inside = Symbol.Application.nothing_made_inside ();
           };
       }
 

@@ -1,0 +1,20 @@
+error: mismatched types
+    ┌─ modules_not_made_in_the_same_way.clm:41:12
+ 41 │      return set; // error: `ints` and `also_ints` are two modules with the same text
+    │             ^^^ expected `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::ints))::Set*`, found `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::also_ints))::Set*`
+error: mismatched types
+    ┌─ modules_not_made_in_the_same_way.clm:45:12
+ 45 │      return set; // error: `rev` and `same` are two functors with the same text
+    │             ^^^ expected `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::ints))::Set*`, found `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::same(modules_not_made_in_the_same_way::ints))::Set*`
+error: mismatched types
+    ┌─ modules_not_made_in_the_same_way.clm:49:12
+ 49 │      return set; // error: `rev(rev(ints))` is not `rev(ints)`
+    │             ^^^ expected `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::ints))::Set*`, found `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::ints)))::Set*`
+error: mismatched types
+    ┌─ modules_not_made_in_the_same_way.clm:53:12
+ 53 │      return set; // error: `hidden` has types of its own
+    │             ^^^ expected `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::rev(modules_not_made_in_the_same_way::ints))::Set*`, found `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::hidden)::Set*`
+error: mismatched types
+    ┌─ modules_not_made_in_the_same_way.clm:57:12
+ 57 │      return set; // error: so has `hidden_again`, other ones
+    │             ^^^ expected `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::hidden)::Set*`, found `modules_not_made_in_the_same_way::tree(modules_not_made_in_the_same_way::hidden_again)::Set*`

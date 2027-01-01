@@ -522,7 +522,7 @@ let counterpart pairs symbol =
 
 let rec bodies_have ~module_id bodies id =
   match (bodies, Body_id.instance id) with
-  | Instance { applied = Some { application; of_; in_body = _ }; _ }, _ ->
+  | Instance { applied = Some { application; of_ }; _ }, _ ->
       Body_id.application id
       |> Option.exists (Symbol.Application.equal application)
       && bodies_have ~module_id:application.functor_.module_id of_ id

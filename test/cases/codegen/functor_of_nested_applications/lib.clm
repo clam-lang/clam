@@ -1,0 +1,15 @@
+module type Any { type Key; }
+
+module pair(a : Any, b : Any) {
+    type Key = struct { a::Key first; b::Key second; };
+}
+
+module box(elem : Any) {
+    type Key = struct { elem::Key only; };
+
+    module inner = pair(elem, elem);
+
+    module around(other : Any) {
+        type Key = struct { elem::Key mine; other::Key its; };
+    }
+}

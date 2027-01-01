@@ -621,7 +621,7 @@ module b = cell(int_ord);
 
 - Types are shared, and variables are not (`DESIGN.md`, "Each application has its own variables, and shares its types"). So `b::Cell` is equal to `a::Cell`, and `b::checks` is not equal to `a::checks`.
 - An application (`Symbol.Application`) is a functor and its arguments. It does not say which file has it, so another file that applies `cell` to `int_ord` gets the same `Cell`.
-- An argument is known by the module that it is, never by its name (`Argument`). `a::own` and `b::own` are two modules, so `cell(a::own)` and `cell(b::own)` make two types.
+- An argument is known by the module that it is, never by its name (`Argument`). See "An argument is known by how it is made".
 - A body keeps the instance inside the functor that it is from. With a second `module own2 : Ord = elem;`, `a::own2::Key` is not `a::own::Key`.
 
 That the argument has the names that the module type asks for is checked here. The types are compared in `Interface`, for which `written_application` keeps the parameters with their arguments.
@@ -659,14 +659,16 @@ module own = cell(int_ord);
 In the body of `row`, `first` is made as `a` is, and its `Cell` has the application `cell(elem)`. In `a`, `first` is a module of the body like any other, so it is made again as an instance. Only its types are special: `cell(elem)` becomes `cell(int_ord)` (`application_inside` in `instance.ml`), and not a `cell(elem)` in a `row(int_ord)`. So `a::first::Cell` is equal to `own::Cell`.
 
 - An argument that is a parameter is marked as one (`Symbol.Application.Parameter`), also a module in a parameter. That is what an outer application replaces. Another argument is the same in each.
-- An argument that the body itself makes is known by the body, as below.
+- An argument that is an application, as `cell(reversed(elem))`, is gone through in the same way. One that is written in the body is known by its place there. See the next section.
 - A functor that is applied in its own body is found here by its id, so that an alias from another file does not hide it (`own_functor`). A circle through the bodies of other files can't be seen from here. `Mono` reports it ([mono.md](mono.md), "The queue comes to an end").
 
-### A module of a body is an argument by its place in the body
+### An argument is known by how it is made
 
 ```c
 // main.clm
-module type Any { type Key; }
+module type Any {
+    type Key;
+}
 
 module cell(elem : Any) {
     type Cell = struct { elem::Key key; };
@@ -677,34 +679,54 @@ module again(elem : Any) {
 }
 
 module row(elem : Any) {
-    module same = again(elem);
+    module same = again(elem);                    // made by an application
+    module hidden : Any<Key = elem::Key> = elem;  // a new module, as it has a module type
+
     module cells = cell(same);
+    module others = cell(hidden);
 }
 
-module ints { type Key = int; }
+module ints {
+    type Key = int;
+}
 
 module a = row(ints);
 module b = row(ints);
+module c = again(ints);
 
-a::cells::Cell first(b::cells::Cell cell) { return cell; }
+module by_c = cell(c);
+
+a::cells::Cell first(b::cells::Cell cell) {
+    return cell; // fine: both are `cell(again(ints))::Cell`
+}
+
+a::cells::Cell second(by_c::Cell cell) {
+    return cell; // fine: this one too
+}
+
+a::others::Cell third(b::others::Cell cell) {
+    return cell; // fine: both are `cell(row(ints)::hidden)::Cell`
+}
 ```
 
-`a::same` and `b::same` are two instances. If the argument of `cell` were that instance, the two `Cell`s would be two types. So the argument also says where the module is written, `written_in` in `Symbol.Application.identity`:
+`a::same`, `b::same` and `c` are three instances, each with variables of its own. If an argument was the instance, the `Cell`s would be three types. So `Symbol.Application.identity` says how the module is made:
 
-| | argument of `cell` | in a message, without the file |
+| Argument | Its identity | In a message, without the file |
 |---|---|---|
-| in the body of `row` | the instance `same` of the body, `Body_of row` | `cell(row::same)` |
-| in `a` and in `b` | the same instance, `Application row(ints)` | `cell(row(ints)::same)` |
-| `module c = cell(a::same);` in the file | the same instance, `Application row(ints)` | `cell(row(ints)::same)` |
-| `module d = cell(a);` in the file | the instance `a`, `File_top` | `cell(a)` |
+| `same`, in the body of `row` | `Made_by` `again(elem)` | `cell(again(elem))` |
+| `a::same`, `b::same` and `c` | `Made_by` `again(ints)` | `cell(again(ints))` |
+| `hidden`, in the body of `row` | `Module`: the instance of the body, in `Body_of row` | `cell(row::hidden)` |
+| `a::hidden` and `b::hidden` | `Module`: the same instance, in `Application row(ints)` | `cell(row(ints)::hidden)` |
+| `module s : Any = c;` in the file | `Module`: the instance `s`, in `File_top` | `cell(s)` |
 
-The instance is always the one in the body, which no application replaces. `Symbol.Application.inside` puts the application around it in the place of `Body_of row`, as it does for a functor in a functor (the next section).
-
-`a::same` is an instance of its own, so it keeps which argument it is: `in_body` of `applied` in `Module_contents`. `applied_with` in `Instance` sets it when `row` is applied, for each module in the body and in what that makes. The application itself, `a`, has none, and is another argument than `b`. A module with a module type is a new instance without an `in_body`, so `sealed::same` is another argument after `module sealed : S = a;`.
+- `Symbol.Application.inside` makes the second row from the first, and the fourth from the third. It puts the arguments of the outer application in, and that application in the place of `Body_of row`, as it does for a functor in a functor (the next section).
+- An instance that an application makes has the application in it, and which body of the functor it is from (`applied` in `Module_contents`). `Argument.of_module` reads the identity from that. The whole body gives `Made_by`, and a module in it gives `Module`.
+- `module inside = elem;` in a body is a module of its own, as it can show less than the argument (`DESIGN.md`, "A second name for a parameter is not an alias"). So it is known by its place, as `hidden` is.
+- A functor of a parameter, as `c::reversed`, becomes the one that is given for it, also in an argument: `cell(c::reversed(elem))` is `cell(coll::reversed(ints))` in the end. So `inside` takes the functors too (`functor_`).
 
 The names go the other way. `a::cells` has to call the functions of `a::same`, so an instance keeps which module each parameter really is (`given_arguments` in `becomes`), and what each name of the body has become (`names`). [mono.md](mono.md) uses the first to fill in the code.
 
-`Symbol.Application.compare` stops where two applications are one value in memory. A body with `f(down, down)` in it has the application around `down` twice in its argument, and a chain of such functors twice at each level. With `f(down, e)` it grows by 1.6 at each level: see [performance.md](../performance.md). A chain of functors that take one argument has no such growth.
+An application can be in another one many times. After `module m1 = f(m0, m0);` and `module m2 = f(m1, m1);`, the argument `m1` is twice in `m2`, and `m0` four times. So nothing goes through an application as if it was written out: see [performance.md](../performance.md).
 
 ### A functor in a functor knows which application it is from
 

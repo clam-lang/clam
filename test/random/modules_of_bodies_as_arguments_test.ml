@@ -14,13 +14,14 @@
    that is right, without the compiler, in Clam and in OCaml:
 
                                     Clam                  OCaml
-     a0::m1::T                      f0(f1(x)::m0)::T      f0(a0::m0)::T
-     a1::m1::T                      f0(f1(x)::m0)::T      f0(a1::m0)::T
-     a2::T                          f0(f1(x)::m0)::T      f0(a0::m0)::T
+     a0::m1::T                      f0(f0(x))::T          f0(a0::m0)::T
+     a1::m1::T                      f0(f0(x))::T          f0(a1::m0)::T
+     a2::T                          f0(f0(x))::T          f0(a0::m0)::T
 
-   In OCaml a module of a body is another one in each application, and so only
-   the first and the third are one type. In Clam all three are. Where the two
-   differ, it is only because of applications with the same arguments. *)
+   In OCaml each name is another module, and so only the first and the third are
+   one type. In Clam all three are, as what an application makes is known by the
+   functor and its arguments. Where the two differ, it is only because of modules
+   that are made in the same way. *)
 
 open Twin
 open Choice
@@ -40,6 +41,7 @@ module Meaning = struct
   type value =
     | Type_is of ty
     | Module_is of module_
+    | Parameter_is of module_
     | Another_name of string  (** of a module beside it *)
     | Functor_is of {
         identity : identity;
@@ -56,28 +58,31 @@ module Meaning = struct
         match (Names.find name names, rest) with
         | Another_name other, _ -> find names (other :: rest)
         | value, [] -> value
-        | Module_is { members; _ }, _ :: _ -> find members rest
+        | (Module_is { members; _ } | Parameter_is { members; _ }), _ :: _ ->
+            find members rest
         | (Type_is _ | Functor_is _), _ :: _ ->
             failwith "a path through what is no module")
 
   let module_at names path =
     match find names path with
-    | Module_is module_ -> module_
+    | Module_is module_ | Parameter_is module_ -> module_
     | Type_is _ | Functor_is _ | Another_name _ -> failwith "no module"
 
   let type_at names path =
     match find names path with
     | Type_is ty -> ty
-    | Module_is _ | Functor_is _ | Another_name _ -> failwith "no type"
+    | Module_is _ | Parameter_is _ | Functor_is _ | Another_name _ ->
+        failwith "no type"
 
-  (* [module_], as whoever made it calls it. In OCaml the modules in it are others
-     too, and in Clam they are what they are in every such application. *)
+  (* [module_] with another name. In OCaml the modules in it are others too, and in
+     Clam they are what they were. *)
   let rec called identity { members; _ } =
     let member name = function
       | Module_is ({ identity = { clam; _ }; _ } as inner) ->
           let { ocaml; _ } = inside identity name in
           Module_is (called { clam; ocaml } inner)
-      | (Type_is _ | Another_name _ | Functor_is _) as value -> value
+      | (Type_is _ | Another_name _ | Functor_is _ | Parameter_is _) as value ->
+          value
     in
     { identity; members = Names.mapi member members }
 
@@ -93,8 +98,13 @@ module Meaning = struct
       let with_ name value =
         (Names.add name value sees, Names.add name value members)
       in
-      let module_ name m =
-        with_ name (Module_is (called (inside modules_in name) m))
+      let module_ name m = with_ name (Module_is m) in
+      let new_module name m =
+        module_ name (called (inside modules_in name) m)
+      in
+      let another_name name ({ identity = { clam; _ }; _ } as m) =
+        let { ocaml; _ } = inside modules_in name in
+        module_ name (called { clam; ocaml } m)
       in
       match declaration with
       | Type { name; is = Same_type path } ->
@@ -111,18 +121,22 @@ module Meaning = struct
           with_ name (Functor_is { identity; parameters; body; sees })
       | Module { name; is = At [ other ] } when Names.mem other members ->
           with_ name (Another_name other)
-      | Module { name; is = At path } -> module_ name (module_at sees path)
+      | Module { name; is = At path } -> (
+          match find sees path with
+          | Parameter_is m -> new_module name m
+          | Module_is _ | Type_is _ | Functor_is _ | Another_name _ ->
+              another_name name (module_at sees path))
       | Module { name; is = Applied { functor_; arguments } } ->
           applied (find sees functor_)
             (List.map (module_at sees) arguments)
             ~ocaml:(inside modules_in name).ocaml
-          |> module_ name
+          |> another_name name
       | Module_with_key { name; is } ->
-          module_ name (as_any (module_at sees is))
+          new_module name (as_any (module_at sees is))
       | Written { name; body; module_type = _ } ->
           let modules_in = inside modules_in name in
           declared ~types_in:(inside types_in name) ~modules_in ~sees body
-          |> module_ name
+          |> new_module name
       | Go _ | Converts _ -> (sees, members)
       | Module_type _ | Module_with_type _ | Function _ | Using _ ->
           failwith "a declaration that no program here has"
@@ -146,12 +160,13 @@ module Meaning = struct
           }
         in
         let add sees parameter argument =
-          Names.add parameter (Module_is (as_any argument)) sees
+          Names.add parameter (Parameter_is (as_any argument)) sees
         in
         declared body ~types_in:application
           ~modules_in:{ application with ocaml }
           ~sees:(List.fold_left2 add sees parameters arguments)
-    | Type_is _ | Module_is _ | Another_name _ -> failwith "no functor"
+    | Type_is _ | Module_is _ | Parameter_is _ | Another_name _ ->
+        failwith "no functor"
 
   let file name members =
     let identity = { clam = name; ocaml = name } in
@@ -189,8 +204,8 @@ let rec paths kind (names : Meaning.value Names.t) =
       | Of_functor, Module_is { members; _ } ->
           List.map (List.cons name) (paths kind members)
       | Of_module, Another_name _ | Of_functor, Functor_is _ -> [ [ name ] ]
-      | Of_module, (Functor_is _ | Type_is _)
-      | Of_functor, (Another_name _ | Type_is _) ->
+      | Of_module, (Parameter_is _ | Functor_is _ | Type_is _)
+      | Of_functor, (Parameter_is _ | Another_name _ | Type_is _) ->
           [])
 
 let name_of_module = function
@@ -207,7 +222,8 @@ let application random ~sees ~modules =
   match Meaning.find sees functor_ with
   | Functor_is { parameters; _ } ->
       Applied { functor_; arguments = List.map argument parameters }
-  | Type_is _ | Module_is _ | Another_name _ -> failwith "no functor"
+  | Type_is _ | Module_is _ | Parameter_is _ | Another_name _ ->
+      failwith "no functor"
 
 (* The body of a functor with the [parameters]. [prefix] is for the names in it,
    which differ from those around it. *)
@@ -492,5 +508,6 @@ let%expect_test "which variables the modules of a functor's body use" =
   [%expect {| 40 accepted, 0 rejected |}]
 
 let%expect_test "every two types of modules in functors' bodies" =
-  check_every_two_types ~count:40;
-  [%expect {| 390 right, 3676 wrong |}]
+  (* Few programs have two arguments that are made in the same way in two places. *)
+  check_every_two_types ~count:150;
+  [%expect {| 2762 right, 23080 wrong |}]

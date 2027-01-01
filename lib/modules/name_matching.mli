@@ -33,8 +33,9 @@ type definitions = {
 }
 (** What a file knows so far of the modules that its interface declares. *)
 
-val nothing_declared : definitions
-(** For a file whose interface declares no module, or that has none. *)
+val nothing_declared : unit -> definitions
+(** [nothing_declared ()] is for a file whose interface declares no module, or
+    that has none. *)
 
 val await : Module_contents.t -> definitions -> definitions
 (** [await declared definitions] says that the interface declares [declared] by

@@ -554,3 +554,97 @@ int main::f() {
               (path
                 (identifier)))
             (identifier)))))))
+
+================================================================================
+Each form of the arguments of a functor
+================================================================================
+
+type lib::Key@162<ints> = struct;
+type lib::Key@162<main::named::in> = struct;
+type lib::Key@162<elem> = struct;
+type lib::Key@162<elem::sub> = struct;
+type lib::Key@162<ints,<stdio.h>> = struct;
+type lib::Key@162<<a.h>, <b.h>> = struct;
+type lib::Key@162<lib::pair(ints)> = struct;
+type lib::Key@162<lib::pair(ints, chars)> = struct;
+type lib::Key@162<lib::pair(<key.h>, ints),longs> = struct;
+type lib::Key@162<lib::box(lib::box(ints))> = struct;
+type lib::Key@162<lib::map(ints)::down> = struct;
+type lib::Key@162<lib::map(elem)::down> = struct;
+type lib::Key@162<lib::box(ints)::around(chars)> = struct;
+type lib::Key@162<lib::box(lib::box(lib::box(lib::pair(#9b33ea7e))))> = struct;
+
+int f(lib::Key@162<lib::box(lib::pair(ints, chars))>* p);
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (type_def
+    (path
+      (identifier)
+      (identifier)))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_name
+            (path
+              (identifier)
+              (identifier)))
+          (pointer_suffix))
+        (identifier)))))

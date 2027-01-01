@@ -1,0 +1,60 @@
+// Each of these uses compares the type somewhere in the compiler. Written out, the
+// argument in it has 2 to the 200 modules. So each has to take one step for it.
+module deep = #include "deep";
+
+type Box = deep::deep::Box;
+
+type Pair = struct { Box first; Box*? second; };
+
+type Choice = enum union {
+    void none;
+    Box some;
+};
+
+Box stored = { 1 };
+Box* to_stored = &stored;
+
+constexpr int key_at_compile_time() {
+    Box box = { 5 };
+    Box* at = &box;
+    return at.key;
+}
+
+int known = key_at_compile_time();
+
+int sum(const Box[] boxes) {
+    int total = 0;
+    for (size_t i = 0; i < boxes.len; i++) {
+        total += boxes[i].key;
+    }
+    return total;
+}
+
+int apply(Box*(Box*)* f, Box* box) { return f(box).key; }
+
+int main() {
+    Box local = { 2 };
+    Box[3] array = { { 1 }, { 2 }, { 3 } };
+    Pair pair = { local, &local };
+    pair.first = array[2];
+    local = deep::deep::copy(pair.first);
+    const Box* seen = &local;
+    Choice choice = { .some = local };
+    int total = sum(array)
+        + deep::key_of(local)
+        + deep::same(&local).key
+        + seen.key;
+    total += apply(&deep::deep::keep, to_stored) + known;
+    if (pair.second != nullptr) {
+        total += pair.second!.key;
+    }
+    switch (choice) {
+        case .some(box):
+            total += box.key;
+            break;
+        case .none:
+            total = 0;
+            break;
+    }
+    return total - 27;
+}
