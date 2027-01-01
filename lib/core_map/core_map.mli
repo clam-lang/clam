@@ -69,6 +69,10 @@ val adt : mapper -> Core.adt -> Core.adt
 (** [adt mapper struct_] is the struct, union or enum union [struct_], with the
     type of each member or payload replaced. *)
 
+val body : mapper -> Core.body -> Core.body
+(** [body mapper body] is [body], the members of a struct, a union or an enum
+    union, with the type of each member or payload replaced. *)
+
 val variable : mapper -> Core.variable -> Core.variable
 (** [variable mapper v] is the variable [v], with its type replaced and what it
     starts as. *)

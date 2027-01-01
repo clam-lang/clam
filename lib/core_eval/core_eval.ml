@@ -32,7 +32,7 @@ and step =
 
 type function_ = {
   fn : Core.fn;
-  adts : Core.adt Body_id.Map.t;
+  adts : Core.body Body_id.Map.t;
   declared_const : Core.local list;
 }
 
@@ -75,7 +75,7 @@ type cell = {
   declared : Core.slot;
       (** of the local, `const` if the program declares it so, as in `const int
           i = 7;` *)
-  adts : Core.adt Body_id.Map.t;  (** of the function that declares it *)
+  adts : Core.body Body_id.Map.t;  (** of the function that declares it *)
 }
 (** What a block holds, whether it still exists, and what it was declared as. *)
 
@@ -95,7 +95,7 @@ module Indexes = Set.Make (Int)
 
 type frame = {
   locals : (int, block) Hashtbl.t;  (** by the index of the local *)
-  adts : Core.adt Body_id.Map.t;
+  adts : Core.body Body_id.Map.t;
   declared_const : Indexes.t;  (** the indexes of the locals *)
 }
 
@@ -249,7 +249,7 @@ let read (ty : Core.ty) value =
 
 let adt frame id =
   match Body_id.Map.find_opt id frame.adts with
-  | Some { body; _ } -> body
+  | Some body -> body
   | None -> failwith "a struct that the function does not name"
 
 (* The step to a member of what has the type [outer]. *)
@@ -401,9 +401,8 @@ let step_slot run adts (outer : Core.slot) step : Core.slot =
     | None ->
         let slots =
           match Body_id.Map.find_opt id adts with
-          | Some ({ body = Struct decls | Union decls; _ } : Core.adt) ->
-              member_slots decls
-          | Some { body = Enum_union { payloads; _ }; _ } ->
+          | Some (Core.Struct decls | Union decls) -> member_slots decls
+          | Some (Enum_union { payloads; _ }) ->
               Array.of_list (List.map Option.some payloads)
           | None -> failwith "a struct that the function does not name"
         in

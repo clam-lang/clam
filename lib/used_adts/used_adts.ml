@@ -16,6 +16,7 @@ let ids go_through =
   !found
 
 let in_adt adt = ids (fun mapper -> ignore (Core_map.adt mapper adt))
+let in_body body = ids (fun mapper -> ignore (Core_map.body mapper body))
 
 let named ({ imports; variables; functions; _ } : Core.t) =
   ids (fun mapper ->
@@ -23,20 +24,24 @@ let named ({ imports; variables; functions; _ } : Core.t) =
       List.iter (fun v -> ignore (Core_map.variable mapper v)) variables;
       List.iter (fun f -> ignore (Core_map.fn mapper f)) functions)
 
-let reached_from ids ~find =
-  let rec add id adts =
-    if Body_id.Map.mem id adts then adts
+(* What [find] gives for [ids], and for the ids that [inside] finds in what it
+   gives, and so on. *)
+let reached_from ids ~find ~inside =
+  let rec add id found =
+    if Body_id.Map.mem id found then found
     else
       match find id with
-      | None -> adts
-      | Some adt ->
-          Body_id.Map.add id adt adts |> Body_id.Set.fold add (in_adt adt)
+      | None -> found
+      | Some definition ->
+          Body_id.Map.add id definition found
+          |> Body_id.Set.fold add (inside definition)
   in
   Body_id.Set.fold add ids Body_id.Map.empty
 
-let in_core ~find core = reached_from (named core) ~find
+let in_core ~find core = reached_from (named core) ~find ~inside:in_adt
+let bodies_in_core ~find core = reached_from (named core) ~find ~inside:in_body
 
 let in_types ~find types =
-  reached_from ~find
+  reached_from ~find ~inside:in_adt
     (ids (fun mapper ->
          List.iter (fun ty -> ignore (Core_map.ty mapper ty)) types))

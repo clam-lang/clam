@@ -38,7 +38,7 @@ let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
 
 module Body_id = Symbol.Body_id
 
-(* The declaration of a struct, a union or an enum union:
+(* The members of a struct, a union or an enum union, and its packing:
 
    {v
      type Flags = struct {
@@ -47,7 +47,7 @@ module Body_id = Symbol.Body_id
          int count;                Whole
      };
    v} *)
-let adt ~number id (body : Ty.body) : Core.adt =
+let adt_body (body : Ty.body) : Core.body * int option =
   let member_decl ({ name; slot = held; bits; is_unaligned = _ } : Ty.member) :
       Core.member_decl =
     match (bits, name) with
@@ -69,6 +69,10 @@ let adt ~number id (body : Ty.body) : Core.adt =
         in
         (Enum_union { tag; payloads }, None)
   in
+  (body, packing)
+
+let adt ~number id body : Core.adt =
+  let body, packing = adt_body body in
   { id; number; body; packing }
 
 (* No value has a type of a module type itself, only of a module of it. *)
@@ -252,15 +256,21 @@ let functors ~symbols ~interface ~file ~text
 
 type alone = {
   fn : Core.fn;
-  adts : Core.adt Body_id.Map.t;
+  bodies : Core.body Body_id.Map.t;
   declared_const : Core.local list;
 }
 
 let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
   let shared = State.create ~symbols ~interface ~structs ~file ~lines in
   let fn = function_ (start shared fn.span) fn in
-  let adts = adts_without is_of_module_type structs in
-  let find id = Body_id.Map.find_opt id adts in
+  let find id =
+    if is_of_module_type id then None
+    else
+      Body_id.Map.find_opt id structs
+      |> Option.map (fun held ->
+          let body, _packing = adt_body held in
+          body)
+  in
   let core : Core.t =
     {
       file;
@@ -273,6 +283,6 @@ let function_alone ~symbols ~interface ~structs ~file ~lines (fn : Typed.fn) =
   in
   {
     fn;
-    adts = Used_adts.in_core ~find core;
+    bodies = Used_adts.bodies_in_core ~find core;
     declared_const = State.declared_const shared;
   }

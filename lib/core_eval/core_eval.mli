@@ -117,8 +117,8 @@ and step =
 
 type function_ = {
   fn : Core.fn;
-  adts : Core.adt Symbol.Body_id.Map.t;
-      (** the structs, unions and enum unions that [fn] names *)
+  adts : Core.body Symbol.Body_id.Map.t;
+      (** the members of the structs, unions and enum unions that [fn] names *)
   declared_const : Core.local list;
       (** the variables of [fn] that the program declares `const`, which are not
           `const` in Core *)
