@@ -1273,13 +1273,19 @@ let add st (token : Token.t option) (kind : Modules.entity_kind) value
       add_extern st entity.symbol token.span value
   | _ -> ()
 
-(* [Modules] has reported an `extern` in the body of a functor. It is then as
-   any other declaration there, so that nothing more is said of it. *)
-let linkage st ~extern =
-  match (extern, Elaborate.owner st.elaborate) with
-  | true, (In_file _ | Module _ | Module_type | Parameter _ | Application _) ->
+(* [Modules] has reported an `extern` in the body of a functor, and one that
+   cannot be with the other [specifiers], as in `static extern int f();`. It is
+   then as any other declaration there, so that nothing more is said of it. *)
+let linkage st (specifiers : Modules.Storage_classes.t) ~extern =
+  match (extern, specifiers, Elaborate.owner st.elaborate) with
+  | ( true,
+      (Fit_together | Syntax_error),
+      (In_file _ | Module _ | Module_type | Parameter _ | Application _) ) ->
       C_symbol
-  | true, Functor _ | false, _ -> Native
+  | true, (Fit_together | Syntax_error), Functor _
+  | true, Wrong _, _
+  | false, _, _ ->
+      Native
 
 (* An abstract type is known where it is defined. So what a `.clmi` passes of its
    own is checked in the `.clm`, and what a module type does in the module that it
@@ -1333,7 +1339,11 @@ let result st decl =
 let function_ st decl =
   report_all st (Annotation.attributes (Fn_decl.attributes decl));
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
-  let linkage = linkage st ~extern:(Fn_decl.is_extern decl) in
+  let linkage =
+    linkage st
+      (Modules.Storage_classes.of_function decl)
+      ~extern:(Fn_decl.is_extern decl)
+  in
   let passed node ty =
     share st linkage node ty By_value;
     ty
@@ -1363,7 +1373,11 @@ let function_ st decl =
     ~params_at:(List.map Function_declarations.param_span written_params)
 
 let module_variables st decl =
-  let linkage = linkage st ~extern:(Var_decl.is_extern decl) in
+  let linkage =
+    linkage st
+      (Modules.Storage_classes.of_variables decl)
+      ~extern:(Var_decl.is_extern decl)
+  in
   let variables = Var_decl.variables decl in
   let typed =
     match Var_decl.ty decl with

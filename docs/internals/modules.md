@@ -1264,7 +1264,7 @@ The outer one comes first, as `other` and `Pair` can use what is known of it. `I
 
 ## A mistake is reported once
 
-A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.
+A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error. So is the name of a function, a variable or a constant whose specifiers cannot be together, as in `static extern int n;` (`declare_checked`): whether it is `extern` is not known, so it is not compared with an interface or a module type.
 
 When a module that is opened whole was not found, a name that is not in scope is not reported, as it could have been in that module. This program has one error, for `gone`:
 

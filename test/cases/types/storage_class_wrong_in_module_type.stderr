@@ -1,0 +1,35 @@
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_wrong_in_module_type.clm:3:12
+  3 │      static extern int SIZE = 1;
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_wrong_in_module_type.clm:4:12
+  4 │      static extern int get();
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: cannot combine `extern` with `constexpr`
+    ┌─ storage_class_wrong_in_module_type.clm:5:15
+  5 │      constexpr extern int LIMIT = 1;
+    │      --------- ^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_wrong_in_module_type.clm:22:12
+ 22 │      static extern int SIZE;
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: cannot combine `extern` with `static`
+    ┌─ storage_class_wrong_in_module_type.clm:23:12
+ 23 │      static extern int get();
+    │      ------ ^^^^^^ not allowed with `static`
+    │      │
+    │      `static` here
+error: `count` is `extern` in the module type
+    ┌─ storage_class_wrong_in_module_type.clm:35:29
+ 35 │  module not_checked : Of_c = native; // error: `count` is `extern` in the module type
+    │                              ^^^^^^ not `extern` in this module
+    = help: leave `extern` out of the module type, which allows a C function

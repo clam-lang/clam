@@ -1,0 +1,69 @@
+error: cannot combine `extern` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:2:11
+  2 │  constexpr extern int OF_C;
+    │  --------- ^^^^^^ not allowed with `constexpr`
+    │  │
+    │  `constexpr` here
+error: cannot combine `thread_local` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:3:11
+  3 │  constexpr thread_local int OF_THREAD;
+    │  --------- ^^^^^^^^^^^^ not allowed with `constexpr`
+    │  │
+    │  `constexpr` here
+error: duplicate `constexpr` specifier
+    ┌─ storage_class_constexpr_without_value.clm:4:11
+  4 │  constexpr constexpr int TWICE;
+    │  --------- ^^^^^^^^^ written again here
+    │  │
+    │  first written here
+    = help: remove one of them
+error: cannot combine `extern` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:7:15
+  7 │      constexpr extern int SIZE;
+    │      --------- ^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: cannot combine `thread_local` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:8:15
+  8 │      constexpr thread_local int LIMIT;
+    │      --------- ^^^^^^^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: cannot combine `extern` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:12:15
+ 12 │      constexpr extern int IN_FUNCTOR;
+    │      --------- ^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: cannot combine `thread_local` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:13:15
+ 13 │      constexpr thread_local int IN_THREAD;
+    │      --------- ^^^^^^^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: cannot combine `extern` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:19:15
+ 19 │      constexpr extern int N;
+    │      --------- ^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: cannot combine `thread_local` with `constexpr`
+    ┌─ storage_class_constexpr_without_value.clm:20:15
+ 20 │      constexpr thread_local int M;
+    │      --------- ^^^^^^^^^^^^ not allowed with `constexpr`
+    │      │
+    │      `constexpr` here
+error: mismatched types
+    ┌─ storage_class_constexpr_without_value.clm:22:17
+ 22 │      int other = "text"; // error: mismatched types
+    │                  ^^^^^^ expected `int`, found `const char[]`
+error: a constant needs a value
+    ┌─ storage_class_constexpr_without_value.clm:26:15
+ 26 │  constexpr int MISSING;
+    │                ^^^^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`
+error: a constant needs a value
+    ┌─ storage_class_constexpr_without_value.clm:29:19
+ 29 │      constexpr int ALSO_MISSING;
+    │                    ^^^^^^^^^^^^ missing a value
+    = help: give it its value here, as in `constexpr int N = 4;`

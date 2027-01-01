@@ -405,13 +405,22 @@ let add_unknown token st =
   | None -> st
 
 (* Specifiers that cannot be together are one mistake. So [check], which reports
-   what each of them asks of the declaration, is left out then: in
-   `static extern int a = 1;` the value is wrong only if the `extern` is meant. *)
-let declare_checked (specifiers : Storage_classes.t) ~check ~declare st =
+   what each of them asks of the declaration, is left out then, and the names
+   become unknown instead of what [declare] makes of them:
+
+     module type Config { static extern int SIZE = 1; }
+     module impl { int SIZE = 2; }
+     module checked : Config = impl;
+
+   The value is wrong, and so is that `impl` has no `extern`, only if the
+   `extern` is meant. *)
+let declare_checked (specifiers : Storage_classes.t) ~check ~names ~declare st =
   match specifiers with
   | Fit_together -> st |> check |> declare
   | Syntax_error -> declare st
-  | Wrong error -> st |> report error |> declare
+  | Wrong error ->
+      names
+      |> List.fold ~init:(report error st) (fun st name -> add_unknown name st)
 
 let function_ decl st =
   let name = Fn_decl.name decl in
@@ -433,7 +442,7 @@ let function_ decl st =
       in
       declare_checked
         (Storage_classes.of_function decl)
-        ~check
+        ~check ~names:[ name ]
         ~declare:(declare_token name ~kind:Function ~role)
         st
 
@@ -474,6 +483,7 @@ let variables decl st =
   |> declare_checked
        (Storage_classes.of_variables decl)
        ~check:(fun st -> st |> check_specifiers |> check_each)
+       ~names:(List.map Variable.name variables)
        ~declare:(each (fun v -> declare_token (Variable.name v) ~kind ~role))
 
 let abstract_type decl name st =
