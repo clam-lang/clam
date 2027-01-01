@@ -146,10 +146,15 @@ val with_unit :
 type importer = Compiled_module | Other_module
 
 type header_module = {
+  headers : C_include.t;
+      (** as the first import of these files wrote them. Two imports with the
+          same [headers] are one module. *)
   names : Modules.t;
   types : Interface.t;
       (** of what the headers declare, and the values of the constants. A
           {!Modules.t} only has the names. *)
+  without_body : Symbol.Body_id.Set.t;
+      (** the structs and unions that the headers name and give no body *)
 }
 (** The module of an `#include` of C headers.
 
@@ -161,7 +166,8 @@ type header_module = {
     h1.h     struct s;
     h2.h     struct s { int x; };
 
-    module one = #include "h1.h";     struct one::s has no body
+    module one = #include "h1.h";     struct one::s has no body, and is in
+                                      without_body
     module two = #include "h2.h";     struct two::s has one
     v}
 

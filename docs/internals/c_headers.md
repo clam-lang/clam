@@ -160,11 +160,21 @@ main.clm   module b = #include "b";              has one: main reaches defines.h
            module a = #include "a";
 ```
 
-So each import has its own types (`header_module.types`): what its headers declare, and the bodies of the structs that they define. The driver joins those of the imports of a file with what its includes reach, as for modules of Clam ([check.md](check.md), "A file is given the types of what it reaches, and no others").
+So each import has its own types (`header_module.types`): what its headers declare, and the bodies of the structs that they define. It also has the structs that its headers name and give no body (`header_module.without_body`), `struct s` for `declares.h`.
+
+The driver puts the types of every import in one table with those of the modules of Clam, as a file finds the rest only by their symbols ([check.md](check.md), "A file finds only the types of what it reaches"). The bodies of structs are the exception, so it takes out of the table for a file the body of each struct that the imports it reaches name and none of them gives (`Known_types`):
+
+| Module | Named with no body | Given by what it reaches | Has no body |
+| --- | --- | --- | --- |
+| `a` | `struct s` | | `struct s` |
+| `b` | | `struct s` | |
+| `main` | `struct s`, from `a` | `struct s`, by `b` | |
+
+Each module keeps that last column, made from those of the modules that it includes. Most structs in it have no body in any import, as `sqlite3` in `sqlite3.h`, and stay there without a look at what the module reaches. Only for a struct that another import defines does the driver look whether one that the module reaches gives it, and it keeps the answer for each module.
 
 - The body that an import gives is its own reading of the struct. If an earlier import gave one that is not the same, that is a conflict, as before.
 - A function or a variable that an earlier import declared too is as that import has it, with its headers, which the C of a module includes for it.
-- `C_headers.t` still keeps what all imports together declare (`readings.interface`), only to find the conflicts. A check never sees it.
+- `C_headers.t` still keeps what all imports together declare (`readings.interface`), only to find the conflicts. It has the types of imports that failed, so a check never sees it.
 - `Header_cache` keeps the types of each import with the rest of a reading, so a check that takes a reading from the cache gets them too.
 
 ### Every import has the same `-D` macros

@@ -16,6 +16,7 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 | Going through the whole file for each diagnostic | Find the line starts once (`Source.Lines`) |
 | Combining two large sets that are mostly the same one | Compare with `==` first (`join` in `lib/check/flow.ml`) |
 | Going through all types that are known for each file (`Interface.t` of everything that was read) | Look up what the file uses (`progress_of` in `lib/interface/interface.ml`) |
+| Joining for each file the types of all that it reaches, from those of each module that it includes | One table of all that was read, where a file finds what it reaches by its symbols (`Known_types` in the driver) |
 | Going through all that a type leads to, for each declaration that has it | Keep one set of the structs that were seen, for the whole file (`Passed_to_c.check`) |
 | Doing the same slow work for each module that asks | Remember the result by its inputs (`C_headers.import`) |
 
@@ -63,8 +64,8 @@ Some steps are quadratic and are left so for this reason:
 - a diagnostic with a related span far away, as Grace reads all the lines between
 - a C struct with many structs with no tag in it
 - taking a module's own types and structs out of those of all modules (`is_own` in `Interface.read`), which is about 0.2 s for 4000 modules
-- reading the `.clm` of a module that has a `.clmi`, which goes through the types of all modules that it reaches by its includes (`types_reached_from` in the driver). That is once for the module that is compiled, and once for each module whose `.clmi` declares a module or a functor by its module type and is used. It is quadratic only if each of those reaches most of the program
-- joining what each module reaches, with the types of the C headers that it imports, with what the modules that it includes reach (`add_interface` in the driver). That is a join for each `#include`, and it costs as much as the smaller side. It is quadratic only if many modules each include many modules that each reach most of the program
+- reading the `.clm` of a module that has a `.clmi`, and checking the functors of another module for their Core, which join the types of all modules and imports that the file reaches (`Known_types.reached` in the driver). That is once for the module that is compiled, once for each module whose `.clmi` declares a module or a functor by its module type and is used, and once for each module whose functors are applied. It is quadratic only if each of those reaches most of the program
+- a C struct that one import names with no body and another defines: each module keeps whether it reaches an import that gives the body, for each such struct that the imports it reaches name (`Known_types.without_body_in`). It is quadratic only if many modules each reach many such structs
 - a long chain of structs, where each has the one before it in it by value: the check for a type with no end, and `Ty.is_assignable`, go through all that is inside, for each struct and for each argument of a functor
 
 ## Functors that apply others

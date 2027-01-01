@@ -750,9 +750,9 @@ So `substitute_all` does the same to everything that was included, and `Interfac
 
 Only a module that has seen `stack.clmi` can have something of `stack`. So for a file whose module has no `.clmi`, and for a `.clmi` itself, this is skipped, and what was included stays as it is. Going through all of it for each file made a program of 2000 modules take seconds. For the same reason a type of another module gets its place in `progress` only when something asks for it (`progress_of`).
 
-### A file is given the types of what it reaches, and no others
+### A file finds only the types of what it reaches
 
-The driver gives `Interface.read` the types of what the file includes, what those include, and so on, with those of the C headers that they and the file import, and the prelude (`types_reached_from` in `driver.ml`). The file can name nothing else. Here `box.clmi` needs the members of `point::Point`, and reaches `point` only through `shape`:
+The driver keeps one table of the types of every module and every import of C headers read so far, with the prelude, and gives it to `Interface.read` (`Known_types` in `lib/driver`). Each module and each import is added to it once. A file still finds nothing but what it includes, what those include, and so on, and the C headers that they and the file import. Here `box.clmi` needs the members of `point::Point`, and reaches `point` only through `shape`:
 
 ```c
 // point.clmi
@@ -783,13 +783,18 @@ int main() {
 }
 ```
 
-It is not given the types of every module read so far. Those depend on the order in which the includes of the program led there, so what a file reads could depend on a module that only its sibling includes. With what it reaches, what a file reads of modules of Clam is the same wherever it is included from (test case `types/interface_sees_what_its_includes_reach`).
+A type of Clam is found by its symbol. A file has a symbol only from a module that it reaches, and the symbols of a module are its own, so the rest of the table is never looked at. What a file reads of modules of Clam is then the same wherever it is included from, and does not depend on a module that only its sibling includes (test case `types/interface_sees_what_its_includes_reach`). OCaml does the same: it keeps one table of the interfaces that were loaded, and finds one by the name of its module.
 
-Each module keeps what it reaches: its own types, those of the C headers that it imports (`header_types`, noted as each import is read), and what each module that it includes reaches. So a file joins only those of its own includes, and a long chain of includes is not walked again for each file. The `.clm` of a module that has a `.clmi` is given what its `.clmi` reaches too.
+A table for each file, of only what it reaches, was the alternative. Each module kept what it reached, joined from what its includes reached. A file that includes many modules then joins many tables that are mostly the same one. In a chain, where each module includes the one before it and `main` includes them all, that is quadratic: 0.7 M words more for 200 modules (`scaling/modules`).
 
-C headers are no exception. A struct that the headers of a file only declare has no size there, also if a module read before it imports a header that defines the struct (test cases `types/header_struct_defined_by_sibling_before` and `_after`). [c_headers.md](c_headers.md), "A file knows the bodies of structs that its own headers define", has an example.
+What goes through the whole table keeps only what belongs to the file (`is_own` in `Interface.read`), or makes an index that is asked by symbol (`Real_values`). Two files are given only what they reach (`Known_types.reached`), as `Interface.read`, `Check` and `Lower` go through all the types that they are given there:
 
-The checks of other modules' functors are given what that module reaches, in the same way. Only `Mono` and the C see the whole program, and they need no more than this. The Core of the functors of a file has the bodies of the structs that they use, as the check of that file knew them, and `Mono` takes what an abstract type of a `.clmi` is from its `.clm`. So `main.c` can have the body of a struct of C that `main.clm` cannot name.
+- the `.clm` of a module that has a `.clmi`, with what its `.clmi` reaches, as `substitute_all` changes all of it
+- another module whose functors are checked for their Core, as `Lower.functors` makes the structs that it knows into Core
+
+C headers are the exception. A struct has one symbol in all imports, as it has one key, and a file knows its body only if an import that it reaches gives it. A struct that the headers of a file only declare has no size there, also if a module read before it imports a header that defines the struct (test cases `types/header_struct_defined_by_sibling_before` and `_after`). So each module also keeps the structs that the imports it reaches name and none of them gives a body, and the file is given the table without those bodies. [c_headers.md](c_headers.md), "A file knows the bodies of structs that its own headers define", has an example.
+
+The checks of other modules' functors are given what that module reaches. Only `Mono` and the C see the whole program, and they need no more than this. The Core of the functors of a file has the bodies of the structs that they use, as the check of that file knew them, and `Mono` takes what an abstract type of a `.clmi` is from its `.clm`. So `main.c` can have the body of a struct of C that `main.clm` cannot name.
 
 ### So is a module that the interface only declares
 

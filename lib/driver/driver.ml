@@ -49,9 +49,6 @@ exception Failed of failure
 type interface = {
   file : file;  (** the one that they read *)
   types : Interface.t;  (** its own *)
-  reached : Interface.t;
-      (** its own, those of the C headers that it imports, and those that every
-          module that it includes reaches, but for the prelude *)
   externs : Externs.seen;
 }
 (** A module as those that include it see it. *)
@@ -86,8 +83,9 @@ type state = {
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable implementations : declared Ids.t;
       (** the `.clm` of each module that was asked for behind its `.clmi` *)
-  mutable header_types : Interface.t Path.Map.t;
-      (** of the C headers that each file read so far imports *)
+  mutable header_imports : C_headers.header_module list Path.Map.t;
+      (** of each file read so far *)
+  known : Known_types.t;  (** of all modules and imports read so far *)
   mutable trees : file list;  (** those of the modules read so far *)
   mutable applications_read : (Path.t * Interface.application) list;
       (** those in every file read so far, by the file. The last one is first.
@@ -99,36 +97,29 @@ type state = {
 
 (* The only one so far. *)
 let target = Target.host
-let with_prelude types = Interface.union types (Interface.prelude target)
 
-(* The types of the C headers that the file at [path] imports itself. *)
-let imported_header_types st path =
-  Path.Map.find_opt path st.header_types
-  |> Option.value ~default:Interface.empty
+(* The imports of C headers that the file at [path] writes. *)
+let header_imports_of st path =
+  Path.Map.find_opt path st.header_imports |> Option.value ~default:[]
 
-let record_header_types st path types =
-  st.header_types <-
-    Path.Map.add path
-      (Interface.union (imported_header_types st path) types)
-      st.header_types
+let record_header_import st path (import : C_headers.header_module) =
+  st.header_imports <-
+    Path.Map.add path (import :: header_imports_of st path) st.header_imports;
+  Known_types.add_import st.known import
 
-(* [into] with what each of [modules] reaches. Each module keeps that, so this
-   joins only those of [modules]. Walking all that they reach for each file
-   would be quadratic in a chain of includes. *)
-let with_reached st ~into modules =
-  List.fold ~init:into
-    (fun types id -> Interface.union types (Ids.find id st.interfaces).reached)
-    modules
+let reach_of st ~path modules : Known_types.reach =
+  { imports = header_imports_of st path; includes = modules }
 
-(* The types of [modules], of what they include, and so on, with the C headers
-   that the file at [path] and these modules import, and the prelude. A file can
-   name nothing else. What it reads must not depend on what else was read before
-   it, such as a module that only its sibling includes, or a header that only
-   its sibling imports.
+(* The types for the file at [path], which includes [modules]. It can name
+   nothing but what it reaches: [modules], what they include, and so on, the C
+   headers that the file and these modules import, and the prelude. What it
+   reads must not depend on what else was read before it, such as a module that
+   only its sibling includes, or a header that only its sibling imports
+   ([Known_types]).
 
-   The `.clm` of a module that has a `.clmi` can name no others either. Its
-   definitions are put in all of these, so they are not those of every module
-   that was read:
+   The `.clm` of a module that has a `.clmi` is given only what it reaches
+   ([Known_types.reached]). Its definitions are put in all of these, so they are
+   not those of every module that was read:
 
      main.clm     includes m0, m1, m2 and so on, and has `m0::s::Key`
      m0.clmi      module s : Ord;
@@ -136,14 +127,14 @@ let with_reached st ~into modules =
 
    `main` is only checked against `m0.clmi`, and `Mono` then follows its
    `m0::s::Key` to `key::Key`. *)
-let types_reached_from st ~path modules =
-  with_reached st ~into:(imported_header_types st path) modules |> with_prelude
+let types_for_file st ~path modules =
+  Known_types.of_file st.known (reach_of st ~path modules)
 
 let add_interface st id ~(file : file) ~includes ~types ~externs =
-  let own = Interface.union types (imported_header_types st file.path) in
-  let reached = with_reached st ~into:own includes in
-  let interface = { file; types; reached; externs } in
+  let interface = { file; types; externs } in
   st.interfaces <- Ids.add id interface st.interfaces;
+  Known_types.add_module st.known id types
+    (reach_of st ~path:file.path includes);
   interface
 
 (* The text that the editor has for a file, if it is open there. *)
@@ -295,8 +286,8 @@ let include_headers st ~from names =
     C_headers.import st.headers (header_configuration st) (importer st from)
       ~directory:(directory_of from) names
   with
-  | Ok { names; types } ->
-      record_header_types st from types;
+  | Ok ({ names; _ } as import) ->
+      record_header_import st from import;
       Modules.Included names
   | Error errors -> Modules.Headers_failed errors
 
@@ -413,10 +404,10 @@ and read_interface st ~including id path =
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
   let includes = includes_of st parsed in
-  let known_by_others = types_reached_from st ~path (module_ids includes) in
+  let known_by_others = types_for_file st ~path (module_ids includes) in
   let ( {
           Interface.own = types;
-          included;
+          included = _;
           externs;
           applications;
           member_declarations;
@@ -427,18 +418,21 @@ and read_interface st ~including id path =
       ~eval_const:(Check.eval_const target) parsed.file
   in
   let sources = extern_sources st ~interface:None ~own:externs includes in
+  let file = file_of parsed names (Lazy.from_val member_declarations) in
+  let interface =
+    add_interface st id ~file ~includes:(module_ids includes) ~types
+      ~externs:(Externs.seen sources)
+  in
   let extern_diagnostics =
     Externs.check
-      ~known:(Interface.union types included)
+      ~known:(Known_types.of_module st.known id)
       ~known_by_others sources
   in
   record_diagnostics st parsed
     (name_diagnostics @ type_diagnostics @ extern_diagnostics);
   record_applications st path applications;
-  let file = file_of parsed names (Lazy.from_val member_declarations) in
   st.trees <- file :: st.trees;
-  add_interface st id ~file ~includes:(module_ids includes) ~types
-    ~externs:(Externs.seen sources)
+  interface
 
 (* The interface of the module that is compiled, if it has a `.clmi`. *)
 let own_interface st id path =
@@ -478,9 +472,11 @@ let read_implementation st id path ~(interface : interface option) : declared =
   let includes = includes_of st parsed in
   let own_interface, known_by_others =
     match interface with
-    | None -> (None, types_reached_from st ~path (module_ids includes))
+    | None -> (None, types_for_file st ~path (module_ids includes))
     | Some ({ types; _ } : interface) ->
-        (Some types, types_reached_from st ~path (id :: module_ids includes))
+        ( Some types,
+          Known_types.reached st.known
+            (reach_of st ~path (id :: module_ids includes)) )
   in
   let ( { Interface.own; included; applications; externs; member_declarations },
         type_diagnostics ) =
@@ -599,7 +595,8 @@ let with_state ?header_cache (options : options) ~open_files ~compiled f =
       read = Sources.empty;
       interfaces = Ids.empty;
       implementations = Ids.empty;
-      header_types = Path.Map.empty;
+      header_imports = Path.Map.empty;
+      known = Known_types.create ~prelude:(Interface.prelude target);
       trees = [];
       applications_read = [];
       cycle_of_root = None;
@@ -653,11 +650,11 @@ let analyse_implementation st path =
 
 let analyse_interface st path =
   let id = id_of st path in
-  let { reached; _ } = read_interface st ~including:[] id path in
+  let (_ : interface) = read_interface st ~including:[] id path in
   match st.trees with
   | [] -> failwith "an interface that was read has no tree"
   | root :: _ ->
-      let types = with_prelude reached in
+      let types = Known_types.of_module st.known id in
       {
         root;
         files = st.trees;
@@ -956,8 +953,8 @@ type with_functors = {
 (* The `.clm` of a module that has been read, by itself or behind its `.clmi`. *)
 let implementation_with_functors st id =
   match Ids.find_opt id st.interfaces with
-  | Some { file = { origin = Implementation; _ } as file; reached; _ } ->
-      Some (file, with_prelude reached)
+  | Some { file = { origin = Implementation; _ } as file; _ } ->
+      Some (file, Known_types.reached_by_module st.known id)
   | Some { file = { origin = Interface; _ }; _ } ->
       implementation_behind st id
       |> Option.map
