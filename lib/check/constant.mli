@@ -130,7 +130,8 @@ val convert : Ty.t -> Typed.constant -> (Typed.constant, error) result
 val keeps_value : Typed.constant -> into:Ty.t -> bool
 (** [keeps_value value ~into] is whether C23 lets [value] be that of a
     `constexpr` constant of the type [into] (6.7.2): a number that [into] has
-    exactly, and no floating one for an integer type or `bool`.
+    exactly, and no floating one for an integer type or `bool`. It is `true` for
+    a type that is not arithmetic, which has the value as it is.
 
     {v
     constexpr unsigned char small = 200;    true
