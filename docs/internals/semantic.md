@@ -455,7 +455,7 @@ For the `main.clm` of "One name through `Name.at`", in a folder with `shape.clmi
 114..115 x        uses     shape.clmi:26
 ```
 
-The first `shape` uses the module that `shape.clm` defines, as its declaration here only gives it a name. `lib/semantic/test/occurrences_test.ml` prints this, and a longer file with a functor.
+The first `shape` uses the module that `shape.clm` defines, as its declaration here only gives it a name. `lib/semantic/test/occurrences_test.ml` prints this. Its other tests are fixtures, which show which names have one moniker with a tag under each name, and not the offsets (see "A test writes its answers under the code").
 
 ### The names come from one walk over the tokens
 
@@ -643,7 +643,34 @@ int twice(int a) { return shape::sum(a, a); }
 //                               ^^^ sum
 ```
 
-Questions of one tag that get different answers are split into `sum`, `sum.2`, and so on: a `Key.2` in a test is another `Key`. The answers were lines and columns in an expect block before, which a reader could only check by counting. `occurrences_test.ml` still prints offsets, as a moniker is an offset, and `name_test.ml` and `queries_test.ml` drive the API with offsets and paths of their own.
+Questions of one tag that get different answers are split into `sum`, `sum.2`, and so on: a `Key.2` in a test is another `Key`. A test can name them better by hand, as a tag is any word: `elem::Key` says which `Key` it is. The answers were lines and columns in an expect block before, which a reader could only check by counting.
+
+### The names of a file are checked the same way
+
+`Fixture_queries.check_occurrences` checks every name of each file, as `Occurrences.in_file` gives them, with `Occurrence_checks`. Each name has a mark, and the names of one tag have one moniker. `def` and `decl` are the role, and no word is `Uses`. `local` is on the first name of a local. `def:TAG` at a place says that the moniker of `TAG` is that place, or, for a local, that it is defined by it:
+
+```c
+module type Ord {
+//          ^^^ Ord def
+    type Key;
+//       ^^^ Key def def:elem::Key
+}
+
+module cell(elem : Ord) {
+//          | def:elem
+//                 ^^^ Ord
+    elem::Key keep(elem::Key key) { return key; }
+//  ^^^^ elem
+//        ^^^ elem::Key local
+//            ^^^^ keep def
+//                 ^^^^ elem
+//                       ^^^ elem::Key
+//                           ^^^ key local def
+//                                         ^^^ key
+}
+```
+
+`elem::Key` is a local of the file, defined by the `Key` of `Ord`, and `elem` is global: its moniker is the place of the parameter, whose name is no occurrence. The offsets of a moniker are in one test, "the example of occurrences.mli", which prints them as the table above.
 
 ## What is missing
 
@@ -668,4 +695,4 @@ Questions of one tag that get different answers are split into `sum`, `sum.2`, a
 8. `lib/semantic/members.mli` goes between the name of a member and its body.
 9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
 10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-11. `lib/semantic/test`: `name_test.ml` drives `Name.at` with offsets, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
+11. `lib/semantic/test`: `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

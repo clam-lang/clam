@@ -161,7 +161,8 @@ let span_under path { start; text } ({ column; width }, label) =
   in
   let characters = if width = 0 then text else without_newline text in
   match
-    (byte_of_column characters column, byte_of_column characters (column + width))
+    ( byte_of_column characters column,
+      byte_of_column characters (column + width) )
   with
   | Some first, Some stop ->
       Source.Span.make

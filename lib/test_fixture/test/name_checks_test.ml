@@ -41,7 +41,7 @@ let check ?(diagnostics = []) fixture queries =
   in
   let word question = word_at (text_of question) question.offset in
   try Name_checks.check fixture ~diagnostics (queries ~word ~text_of)
-  with Failure message -> print_endline message
+  with Failure message | Invalid_argument message -> print_endline message
 
 let text = {|int twice(int n) {
     return n + n;
@@ -232,3 +232,13 @@ let%expect_test "a diagnostic that the fixture has, and one that it has not" =
 
     the answers are not those of the fixture
     |}]
+
+let%expect_test "a word that only the names of a file can check" =
+  check
+    {|int twice(int n) {
+//            ^ n local def
+    return n + n;
+}
+|}
+    answers;
+  [%expect {| main.clm: `local` is a word of Occurrence_checks |}]

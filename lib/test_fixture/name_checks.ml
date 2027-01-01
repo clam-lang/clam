@@ -1,8 +1,8 @@
-type goal = Declaration | Definition
-type place = { path : Path.t; span : Source.Span.t }
-type question = { path : Path.t; offset : Source.Offset.t }
+type goal = Marks.goal = Declaration | Definition
+type place = Marks.place = { path : Path.t; span : Source.Span.t }
+type question = Marks.point = { path : Path.t; offset : Source.Offset.t }
 
-type diagnostic = {
+type diagnostic = Marks.diagnostic = {
   place : place;
   severity : Source.Diagnostic.severity;
   message : string;
@@ -17,131 +17,10 @@ type query =
     }
   | Summaries of (question -> string option)
 
-let compare_place (a : place) (b : place) =
-  match Path.compare a.path b.path with
-  | 0 -> (
-      match Source.Offset.compare a.span.start b.span.start with
-      | 0 -> Source.Offset.compare a.span.stop b.span.stop
-      | order -> order)
-  | order -> order
+open Marks
 
+let compare_place = Marks.compare_place
 let equal_place a b = compare_place a b = 0
-
-module Place_map = Map.Make (struct
-  type t = place
-
-  let compare = compare_place
-end)
-
-(* [def:TAG] says that a place is the definition of the names of TAG. *)
-type target = { goal : goal; of_tag : string }
-
-let compare_target a b =
-  match (a.goal, b.goal) with
-  | Declaration, Definition -> -1
-  | Definition, Declaration -> 1
-  | Declaration, Declaration | Definition, Definition ->
-      String.compare a.of_tag b.of_tag
-
-module Targets = Set.Make (struct
-  type t = target
-
-  let compare = compare_target
-end)
-
-(* What the label of a name says, or of a place that is no name, whose [tags]
-   are empty. A fixture gives a place one tag at most, and the answers can give
-   it more. *)
-type name_label = { tags : String.Set.t; targets : Targets.t }
-
-let no_label = { tags = String.Set.empty; targets = Targets.empty }
-
-type label =
-  | Name of name_label
-  | Diagnostic of Source.Diagnostic.severity * string
-
-(* {1 Labels as text} *)
-
-let target_of_word word ~own =
-  match String.split_on_char ':' word with
-  | [ "decl" ] -> Some (own Declaration)
-  | [ "def" ] -> Some (own Definition)
-  | [ "decl"; of_tag ] -> Some { goal = Declaration; of_tag }
-  | [ "def"; of_tag ] -> Some { goal = Definition; of_tag }
-  | _ -> None
-
-let name_label_of_words path words =
-  let fail format =
-    Format.kasprintf invalid_arg ("%a: " ^^ format) Path.pp path
-  in
-  let is_target word =
-    Option.is_some
-      (target_of_word word ~own:(fun goal -> { goal; of_tag = "" }))
-  in
-  let tag, words =
-    match words with
-    | first :: rest when not (is_target first) -> (Some first, rest)
-    | [] | _ :: _ -> (None, words)
-  in
-  let own goal =
-    match tag with
-    | Some of_tag -> { goal; of_tag }
-    | None -> fail "`decl` or `def` with no tag before it"
-  in
-  let target word =
-    match target_of_word word ~own with
-    | Some target -> target
-    | None -> fail "`%s` is not a word of a label" word
-  in
-  {
-    tags = Option.fold ~none:String.Set.empty ~some:String.Set.singleton tag;
-    targets = Targets.of_list (List.map target words);
-  }
-
-let label_of_mark ({ path; label; _ } : Fixture.mark) =
-  let message_after word =
-    String.trim (String.drop (String.length word) (String.trim label))
-  in
-  match String.split_on_char ' ' label |> List.filter (( <> ) "") with
-  | "error:" :: _ -> Diagnostic (Error, message_after "error:")
-  | "warning:" :: _ -> Diagnostic (Warning, message_after "warning:")
-  | words -> Name (name_label_of_words path words)
-
-let text_of_label { tags; targets } =
-  let own =
-    match String.Set.elements tags with
-    | [ tag ] -> Some tag
-    | [] | _ :: _ :: _ -> None
-  in
-  let is_own { of_tag; _ } =
-    Option.fold ~none:false ~some:(String.equal of_tag) own
-  in
-  let word ({ goal; of_tag } as target) =
-    let goal_word =
-      match goal with Declaration -> "decl" | Definition -> "def"
-    in
-    if is_own target then goal_word else goal_word ^ ":" ^ of_tag
-  in
-  let owned, others = List.partition is_own (Targets.elements targets) in
-  let tag_words =
-    match String.Set.elements tags with
-    | [] -> []
-    | tags -> [ String.concat "/" tags ]
-  in
-  String.concat " " (tag_words @ List.map word (owned @ others))
-
-let text_of_diagnostic { severity; message; _ } =
-  let severity =
-    match severity with
-    | Source.Diagnostic.Error -> "error"
-    | Warning -> "warning"
-  in
-  severity ^ ": " ^ String.concat " | " (String.split_on_char '\n' message)
-
-let compare_diagnostic a b =
-  match compare_place a.place b.place with
-  | 0 -> String.compare (text_of_diagnostic a) (text_of_diagnostic b)
-  | order -> order
 
 (* {1 Questions and answers} *)
 
@@ -194,7 +73,7 @@ let said_by names =
     | None -> Some (Place_set.singleton place)
   in
   List.fold_left
-    (fun { names_of_tag; at_target } (place, { tags; targets }) ->
+    (fun { names_of_tag; at_target } (place, { tags; targets; _ }) ->
       {
         names_of_tag =
           (if is_name place then
@@ -384,62 +263,20 @@ let rewrite_tag queries tag answered labels =
   in
   List.fold_left record labels named
 
-let marks_of_labels labels diagnostics =
-  let name_marks =
-    Place_map.bindings labels
-    |> List.filter_map (fun ((place : place), label) ->
-        match text_of_label label with
-        | "" -> None
-        | text ->
-            Some { Fixture.path = place.path; span = place.span; label = text })
-  in
-  let diagnostic_marks =
-    List.map
-      (fun ({ place; _ } as diagnostic) ->
-        {
-          Fixture.path = place.path;
-          span = place.span;
-          label = text_of_diagnostic diagnostic;
-        })
-      diagnostics
-  in
-  name_marks @ diagnostic_marks
-
 (* {1 The check} *)
 
-let tags_in_order asked =
-  List.fold_left
-    (fun tags { tag; _ } ->
-      if List.exists (String.equal tag) tags then tags else tags @ [ tag ])
-    [] asked
-
-let line_of (fixture : Fixture.t) { path; offset } =
-  let file =
-    List.find
-      (fun (file : Fixture.file) -> Path.equal file.path path)
-      fixture.files
-  in
-  (Source.Lines.position (Source.Lines.of_text file.text) offset).line
-
 let print_summaries fixture summary asked =
-  let show = Option.value ~default:"nothing" in
-  tags_in_order asked
-  |> List.iter (fun tag ->
-      let summaries =
-        List.filter_map
-          (fun { question; tag = of_tag; _ } ->
-            if String.equal tag of_tag then Some (question, summary question)
-            else None)
-          asked
-      in
-      match group_by (Option.equal String.equal) snd summaries with
-      | [ (_, text) :: _ ] -> Format.printf "%s: %s@." tag (show text)
-      | [] | [ [] ] | _ :: _ :: _ ->
-          List.iter
-            (fun (question, text) ->
-              Format.printf "%s (%a:%d): %s@." tag Path.pp question.path
-                (line_of fixture question) (show text))
-            summaries)
+  Marks.print_summaries fixture
+    (List.map
+       (fun { question; tag; _ } -> (tag, question, summary question))
+       asked)
+
+(* [label] without what only {!Occurrence_checks} checks. *)
+let name_label_of_mark path label =
+  if label.local then
+    invalid_arg
+      (Format.asprintf "%a: `local` is a word of Occurrence_checks" Path.pp path)
+  else label
 
 let check (fixture : Fixture.t) ~diagnostics queries =
   let paths files =
@@ -452,25 +289,22 @@ let check (fixture : Fixture.t) ~diagnostics queries =
          (fun (file : Fixture.file) -> Fixture.is_open file.presence)
          fixture.files)
   in
-  let labelled =
-    List.map
-      (fun (mark : Fixture.mark) ->
-        ({ path = mark.path; span = mark.span }, label_of_mark mark))
-      fixture.marks
+  let written, written_diagnostics = Marks.labels fixture in
+  let written =
+    Place_map.mapi
+      (fun (place : place) label -> name_label_of_mark place.path label)
+      written
   in
   let names =
-    List.filter_map
-      (function
-        | place, Name label -> Some (place, label) | _, Diagnostic _ -> None)
-      labelled
-  in
-  let written_diagnostics =
-    List.filter_map
-      (function
-        | place, Diagnostic (severity, message) ->
-            Some { place; severity; message }
-        | _, Name _ -> None)
-      labelled
+    List.fold_left
+      (fun (seen, names) (mark : Fixture.mark) ->
+        let place = { path = mark.path; span = mark.span } in
+        match Place_map.find_opt place written with
+        | Some label when not (Place_set.mem place seen) ->
+            (Place_set.add place seen, (place, label) :: names)
+        | Some _ | None -> (seen, names))
+      (Place_set.empty, []) fixture.marks
+    |> snd |> List.rev
   in
   let asked =
     List.concat_map
@@ -519,14 +353,11 @@ let check (fixture : Fixture.t) ~diagnostics queries =
     |> List.map (fun { asked; _ } -> asked.tag)
     |> String.Set.of_list
   in
-  let diagnostics = List.sort compare_diagnostic diagnostics in
-  let same_diagnostics =
-    List.equal
-      (fun a b -> compare_diagnostic a b = 0)
-      (List.sort compare_diagnostic written_diagnostics)
-      diagnostics
-  in
-  if not (String.Set.is_empty wrong_tags && same_diagnostics) then begin
+  if
+    not
+      (String.Set.is_empty wrong_tags
+      && Marks.same_labels written written_diagnostics written diagnostics)
+  then
     let labels =
       String.Set.fold
         (fun tag labels ->
@@ -535,12 +366,6 @@ let check (fixture : Fixture.t) ~diagnostics queries =
                (fun { asked; _ } -> String.equal asked.tag tag)
                answered)
             labels)
-        wrong_tags (Place_map.of_list names)
+        wrong_tags written
     in
-    let marks = marks_of_labels labels diagnostics in
-    Format.printf
-      "The fixture as written:@.%s@.and as the answers have it:@.%s@."
-      (Fixture.render fixture)
-      (Fixture.render { fixture with marks });
-    failwith "the answers are not those of the fixture"
-  end
+    Marks.fail_with_answers fixture labels diagnostics

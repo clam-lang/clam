@@ -21,12 +21,14 @@
 
     {1 Labels}
 
-    The first word of a label is a {e tag}, a word that the test makes up. The
-    names that have one tag are the same thing: each is in the highlights of the
-    others in its file, and in the references of all of them. Each name with a
-    tag in a file that is open is also a question: every query of the check is
-    asked at its start. A [|] with a tag asks at a place that is no name, as the
-    [(] after `twice`, or the keyword `return`.
+    The words of a label are those of {!Marks}, but for [local], which only
+    {!Occurrence_checks} checks. The first word is a {e tag}, a word that the
+    test makes up, as [sum] or [elem::Key]. The names that have one tag are the
+    same thing: each is in the highlights of the others in its file, and in the
+    references of all of them. Each name with a tag in a file that is open is
+    also a question: every query of the check is asked at its start. A [|] with
+    a tag asks at a place that is no name, as the [(] after `twice`, or the
+    keyword `return`.
 
     The words after the tag say where the questions of a tag go:
 
@@ -66,19 +68,19 @@
     what the check prints. *)
 
 (** The two goals of {!Targets}. *)
-type goal = Declaration | Definition
+type goal = Marks.goal = Declaration | Definition
 
-type place = {
+type place = Marks.place = {
   path : Path.t;  (** from the directory of the fixture *)
   span : Source.Span.t;
 }
 
-type question = {
+type question = Marks.point = {
   path : Path.t;  (** of a file that is open, from the directory *)
   offset : Source.Offset.t;
 }
 
-type diagnostic = {
+type diagnostic = Marks.diagnostic = {
   place : place;
   severity : Source.Diagnostic.severity;
   message : string;
