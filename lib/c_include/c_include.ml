@@ -62,10 +62,11 @@ let equal a b =
   && List.equal String.equal a.defines b.defines
 
 let imports entities =
-  List.fold ~init:[]
-    (fun found { headers; _ } ->
-      if List.exists (equal headers) found then found else headers :: found)
-    entities
-  |> List.rev
+  let add ((seen, found) as unchanged) { headers; _ } =
+    if Map.mem headers seen then unchanged
+    else (Map.add headers () seen, headers :: found)
+  in
+  let _, found = List.fold ~init:(Map.empty, []) add entities in
+  List.rev found
 
 let dialect = [ "-std=c23"; "-D_DEFAULT_SOURCE" ]

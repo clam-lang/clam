@@ -67,11 +67,11 @@ let fold_lines program arguments ~init ~f =
     (In_channel.fold_lines f init)
 
 let environment_with set =
+  let names = String.Set.of_list (List.map (fun (name, _) -> name) set) in
   let is_set variable =
-    List.exists
-      (fun (name, _) ->
-        String.starts_with ~prefix:(Format.asprintf "%s=" name) variable)
-      set
+    match String.index_opt variable '=' with
+    | Some equals -> String.Set.mem (String.take equals variable) names
+    | None -> false
   in
   let kept =
     Unix.environment () |> Array.to_list
