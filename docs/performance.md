@@ -40,6 +40,7 @@ nix develop -c dune exec --root . bench/bench.exe -- --json results.json
 
 - `stages` takes one program with something of everything through the parser, the names, the check, Core, the text of Core and C. Each stage does the work of those before it too, except that the one for C leaves out the text of Core.
 - `scaling` compiles three sizes of one construct, each twice the one before.
+- `recheck` checks `main.clm` again after an edit to one literal in it, as the language server does, and measures only that check. One program includes many interfaces of 100 declarations each, and the other has many functions.
 
 Compare allocations first: they are nearly the same in every run, and times are not. But they miss slow work that allocates nothing, such as searching a list, and all that libclang does.
 
