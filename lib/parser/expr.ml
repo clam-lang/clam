@@ -145,7 +145,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         | Some { shape = Type_only; stop = _ } -> true
         | Some { shape = Name_like | Call_like; stop } ->
             shows_type st (stop + 1)
-        | None -> false)
+        | Some { shape = Operator_like; stop = _ } | None -> false)
     | k -> operand_only_first k && not (asserts st position)
 
   let path_expr st =
@@ -369,7 +369,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     match Lookahead.type_before st (position st + 1) ~stop:closes_paren with
     | Some { shape = Name_like | Call_like; stop } ->
         postfix_first (kind_at st (stop + 1))
-    | Some { shape = Type_only; stop = _ } | None -> false
+    | Some { shape = Type_only | Operator_like; stop = _ } | None -> false
 
   (* All that is in the parentheses of `sizeof`, `alignof`, `typeof` or
      `alignas`. In `sizeof(a, b)` the comma would be the comma operator.
@@ -424,14 +424,16 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* What is in the parentheses starts with a name. A type there that is
      also an expression is a type only before `{`, and before what only a
-     cast would have after it. [shown] says that this is known to be there. *)
+     cast would have after it: [shown] says that this is known to be there.
+     What is [Operator_like] would be a function type, and nothing can be
+     cast to one. *)
   and paren_name st ~shown =
     match Lookahead.type_before st (position st + 1) ~stop:closes_paren with
     | Some { shape = Type_only; stop = _ } -> paren_type st
     | Some { shape = Name_like | Call_like; stop } ->
         if shown || shows_type st (stop + 1) then paren_neutral st ~stop
         else paren_expr st
-    | None -> paren_expr st
+    | Some { shape = Operator_like; stop = _ } | None -> paren_expr st
 
   (* [shows_type] holds for what is after the `)` at [stop]. *)
   and paren_neutral st ~stop =

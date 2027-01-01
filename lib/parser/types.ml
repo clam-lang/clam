@@ -733,7 +733,8 @@ module Make (E : EXPR) (D : DECL) = struct
       Expr_operand)
 
   (* An operand that starts with a name is a type when a type and then a
-     [stop] token are there, and an expression otherwise. *)
+     [stop] token are there, and an expression otherwise. What is
+     [Operator_like] is an expression, as in C where `a` is a variable. *)
   and name_operand st ~stop =
     match Lookahead.type_before st (position st) ~stop with
     | Some { shape = Type_only; stop = _ } ->
@@ -742,7 +743,7 @@ module Make (E : EXPR) (D : DECL) = struct
     | Some { shape = Name_like | Call_like; stop = _ } ->
         type_or_expr_node st;
         Either_operand
-    | None ->
+    | Some { shape = Operator_like; stop = _ } | None ->
         E.expr st;
         Expr_operand
 end

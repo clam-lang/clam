@@ -1,0 +1,9 @@
+type T = int;
+type F = T*(T);
+
+int main() {
+    auto of_type = (T*(int))nullptr;
+    auto of_names = (T*(T))nullptr;
+    auto size = (T*(T));
+    return 0;
+}

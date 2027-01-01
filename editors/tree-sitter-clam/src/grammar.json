@@ -1203,8 +1203,12 @@
       ]
     },
     "fn_suffix": {
-      "type": "SYMBOL",
-      "name": "_params"
+      "type": "PREC_DYNAMIC",
+      "value": -1,
+      "content": {
+        "type": "SYMBOL",
+        "name": "_params"
+      }
     },
     "_params": {
       "type": "SEQ",
@@ -1437,12 +1441,8 @@
       "type": "CHOICE",
       "members": [
         {
-          "type": "PREC_DYNAMIC",
-          "value": 1,
-          "content": {
-            "type": "SYMBOL",
-            "name": "type"
-          }
+          "type": "SYMBOL",
+          "name": "type"
         },
         {
           "type": "SYMBOL",
@@ -1605,7 +1605,7 @@
     },
     "var_decl": {
       "type": "PREC_DYNAMIC",
-      "value": 1,
+      "value": 100,
       "content": {
         "type": "SEQ",
         "members": [
@@ -1796,7 +1796,7 @@
     },
     "_condition_decl": {
       "type": "PREC_DYNAMIC",
-      "value": 1,
+      "value": 100,
       "content": {
         "type": "SEQ",
         "members": [

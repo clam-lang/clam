@@ -1,0 +1,27 @@
+error: cannot use a function type by value
+    ┌─ cast_to_function_type_of_a_name.clm:5:21
+  5 │      auto of_type = (T*(int))nullptr;
+    │                      ^^^^^^^ not a pointer
+    = help: use a pointer to the function: `int*(int)*`
+error: expected a value, found a type
+    ┌─ cast_to_function_type_of_a_name.clm:6:22
+  6 │      auto of_names = (T*(T))nullptr;
+    │                       ^ not a value
+error: expected a value, found a type
+    ┌─ cast_to_function_type_of_a_name.clm:6:24
+  6 │      auto of_names = (T*(T))nullptr;
+    │                         ^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: expected `;`, found `nullptr`
+    ┌─ cast_to_function_type_of_a_name.clm:6:28
+  6 │      auto of_names = (T*(T))nullptr;
+    │                             ^^^^^^^ expected `;`
+error: expected a value, found a type
+    ┌─ cast_to_function_type_of_a_name.clm:7:18
+  7 │      auto size = (T*(T));
+    │                   ^ not a value
+error: expected a value, found a type
+    ┌─ cast_to_function_type_of_a_name.clm:7:20
+  7 │      auto size = (T*(T));
+    │                     ^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`

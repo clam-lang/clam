@@ -7,7 +7,8 @@ let pp_shape ppf (shape : Lookahead.shape) =
     (match shape with
     | Type_only -> "only a type"
     | Name_like -> "like a name"
-    | Call_like -> "like a call")
+    | Call_like -> "like a call"
+    | Operator_like -> "like operators")
 
 (* The type each text starts with, and what else it could be. *)
 let types =
@@ -140,6 +141,61 @@ let%expect_test "function types" =
     f(a)::T y -> f(a)::T, only a type
     f(a)::m::T<int>* y -> f(a)::m::T<int>*, only a type
     f(a)::1 -> f(a)::, only a type
+    |}]
+
+(* An operator waits for an operand, which is in parentheses. *)
+let%expect_test "function types that could be a product or comparisons" =
+  types
+    [
+      "a * (b) y";
+      "a ** (b) y";
+      "a * (b * c) y";
+      "a * (b)[2] y";
+      "a * (b)(c) y";
+      "a * (b) * (c) y";
+      "a(b * c) y";
+      "a(b * (c), d) y";
+      "a < b > (c) y";
+      "a(b < c, d > (e)) y";
+      "a * y";
+      "a * (b) * y";
+      "a * () y";
+      "a * (int) y";
+      "a * (b c) y";
+      "a * (b*) y";
+      "a * const (b) y";
+      "a *[2] y";
+      "a * ([[maybe_unused]] b * c) y";
+      "const a * (b) y";
+      "a? (b) y";
+      "a * (b + c) y";
+      "a * (*b) y";
+    ];
+  [%expect
+    {|
+    a * (b) y -> a * (b), like operators
+    a ** (b) y -> a ** (b), like operators
+    a * (b * c) y -> a * (b * c), like operators
+    a * (b)[2] y -> a * (b)[2], like operators
+    a * (b)(c) y -> a * (b)(c), like operators
+    a * (b) * (c) y -> a * (b) * (c), like operators
+    a(b * c) y -> a(b * c), like operators
+    a(b * (c), d) y -> a(b * (c), d), like operators
+    a < b > (c) y -> a < b > (c), like operators
+    a(b < c, d > (e)) y -> a(b < c, d > (e)), like operators
+    a * y -> a *, only a type
+    a * (b) * y -> a * (b) *, only a type
+    a * () y -> a * (), only a type
+    a * (int) y -> a * (int), only a type
+    a * (b c) y -> a * (b c), only a type
+    a * (b*) y -> a * (b*), only a type
+    a * const (b) y -> a * const (b), only a type
+    a *[2] y -> a *[2], only a type
+    a * ([[maybe_unused]] b * c) y -> a * ([[maybe_unused]] b * c), only a type
+    const a * (b) y -> const a * (b), only a type
+    a? (b) y -> a? (b), only a type
+    a * (b + c) y -> no type
+    a * (*b) y -> a *, only a type
     |}]
 
 let%expect_test "keyword types are skipped by their brackets" =

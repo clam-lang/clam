@@ -484,6 +484,7 @@ type-argument:
 
 - If only a type can be written so, as in `(int)`, `(const T)` and `(T*)`, it is a cast, or a compound literal if `{` follows.
 - If it could be an expression too, as in `(T)` and `(m::T)`, it is a cast when a token follows that starts an operand and cannot continue an expression: a name, a literal, `~`, `sizeof`, `alignof`, a *macro-name*, or a `!` with one of these after it. It is also one when another cast or a compound literal follows, by these rules: `(T)(U)x`, `(T)(int)-1`, `(T)(U){ 1 }`.
+- `(a * (b))`, `(f(a * b))` and `(a < b > (c))` are always expressions. As types they would be function types, which nothing can be cast to. In `sizeof`, `typeof` and the other places that take a type or an expression, this form is an expression too: a function type is written there with a `type` declaration, as `type F = T*(U);`.
 - `(T)(x)` is otherwise a call, and is a cast if `T` names a type. It then takes one operand. It is an error if a postfix operator follows, as in `(T)(x).y`, which C23 reads as `(T)((x).y)`. That includes `(T)(U)(x)`, which is written `(T)((U)(x))`.
 - In anything else, as `(T)-x`, `(T)+x`, `(T)*x` and `(T)&x`, the parentheses are an expression. It is an error if `T` names a type, and the cast is written `(T)(-x)`.
 
