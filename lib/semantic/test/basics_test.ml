@@ -332,6 +332,171 @@ struct point { int x; };
     generic: nothing
     |}]
 
+let%expect_test "the paths of modules and module types" =
+  (* `Modules` notes these names where it looks them up: in a module
+     expression, in a `using`, in a module type that is a path, and in a
+     refinement, also in a functor that a `.clmi` declares. A path sees what is
+     above it: the second `elem` of `module elem = elem;` is the parameter, and
+     `inner` in `inner(third)` is the `inner` of `outer`, as the functor that it
+     is written in cannot be applied in its own body. `compare` in
+     `Ord<compare = int>` is an error, and still stands for the function. *)
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /coll.clmi
+module type Ord {
+| // decl:coll
+//          ^^^ decl:Ord def:Ord
+    type Key;
+//       ^^^ decl:Key def:Key
+    int compare(Key a, Key b);
+//      ^^^^^^^ decl:compare def:compare
+}
+
+module cell(elem : Ord) : { type Cell = struct { elem::Key key; }; };
+//     ^^^^ decl:cell
+
+module inner : { module deep : { int depth(); }; };
+
+module sorted(elem : Ord) : Ord<Key = elem::Key>;
+//                   ^^^ Ord
+//                          ^^^ Ord
+//                              ^^^ Key
+//- /coll.clm
+module cell(elem : Ord) : { type Cell = struct { elem::Key key; }; } {
+| // def:coll
+//     ^^^^ def:cell
+}
+
+module sorted(elem : Ord) : Ord<Key = elem::Key> {
+    type Key = elem::Key;
+
+    int compare(Key a, Key b) { return elem::compare(a, b); }
+}
+
+module inner {
+    module deep {
+        int depth() { return 1; }
+    }
+}
+//- /main.clm
+module coll = #include "coll";
+
+module int_ord {
+//     ^^^^^^^ decl:int_ord def:int_ord
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module b = coll::cell(int_ord);
+//     ^ decl:b def:b
+//         ^^^^ coll
+//               ^^^^ cell
+//                    ^^^^^^^ int_ord
+module c = b;
+//         ^ b
+
+using module int_ord;
+//           ^^^^^^^ int_ord
+using coll::inner;
+//    ^^^^ coll
+
+module s : coll::Ord<Key = int> = int_ord;
+//         ^^^^ coll
+//               ^^^ Ord
+//                   ^^^ Key
+//                                ^^^^^^^ int_ord
+module type Ints = coll::Ord<Key = long>;
+//          ^^^^ decl:Ints def:Ints
+//                 ^^^^ coll
+//                       ^^^ Ord
+//                           ^^^ Key
+module type Again = Ints;
+//                  ^^^^ Ints
+
+module pair(e : coll::Ord, f : Ints) {
+//              ^^^^ coll
+//                    ^^^ Ord
+//                             ^^^^ Ints
+    int both(e::Key a, f::Key b) { return e::compare(a, a) + b; }
+}
+
+module type Wrong = coll::Ord<compare = int>;
+//                            ^^^^^^^ compare
+//                            ^^^^^^^ error: cannot find type `compare` in this module type
+
+module keep(elem : coll::Ord) {
+//          ^^^^ decl:elem def:elem
+    module elem = elem;
+//                ^^^^ elem
+}
+
+module outer(o : coll::Ord) {
+    module inner(other : coll::Ord) {
+//         ^^^^^ decl:outer_inner def:outer_inner
+        int which() { return 1; }
+    }
+
+    module wrap(w : coll::Ord) {
+        module inner(third : coll::Ord) {
+            module made = inner(third);
+//                        ^^^^^ outer_inner
+        }
+    }
+}
+|};
+  [%expect
+    {|
+    Ord: module type Ord
+    Key: type Key;
+    coll: module coll
+    cell: module cell(elem : Ord)
+    int_ord: module int_ord
+    b: module b
+    Ints: module type Ints
+    compare: int compare(Key, Key)
+    elem: module elem
+    outer_inner: module inner(other : coll::Ord)
+    |}]
+
+let%expect_test "the paths of a module declaration that is rejected" =
+  (* A functor that is given too many arguments is rejected before they are
+     looked up, so they answer nothing, and its own path answers. A module that
+     is declared below is not seen, and answers nothing either. A module before
+     a name that is not found answers. *)
+  check [ Hover ]
+    {|//- /main.clm
+module type Any { type Key; }
+
+module ints {
+    type Key = int;
+}
+
+module f(e : Any) {
+    type T = e::Key;
+}
+
+module twice = f(ints, ints);
+//             ^ f
+//             ^^^^^^^^^^^^^ error: functor `f` takes 1 argument but 2 arguments were supplied
+//               ^^^^ nothing
+module early = later::inner;
+//             ^^^^^ error: `later` is used before it is defined
+//             ^^^^^ nothing
+module later {
+    module inner = ints;
+}
+module bad = later::missing;
+//           ^^^^^ later
+//                  ^^^^^^^ error: cannot find module `missing` in module `later`
+//                  ^^^^^^^ nothing
+|};
+  [%expect
+    {|
+    f: module f(e : Any)
+    nothing: nothing
+    later: module later
+    |}]
+
 let%expect_test "an alias of a module" =
   check [ Hover; Declaration ]
     {|//- /inner.clmi

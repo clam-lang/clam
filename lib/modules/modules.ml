@@ -2,7 +2,10 @@ include Module_contents
 
 include (
   Path_lookup :
-    Path_lookup_intf.Public with type t := t and type module_ := module_)
+    Path_lookup_intf.Public
+      with type t := t
+       and type module_ := module_
+       and type 'found looked_up = 'found Path_lookup.looked_up)
 
 open Ast
 open Errors
@@ -20,11 +23,15 @@ module Functor_steps = Functor_steps
 let as_argument = Argument.of_module
 let arguments_of_parameters = Argument.of_parameters
 
-type declared_name = { span : Source.Span.t; symbol : Symbol.t }
+type noted_name =
+  | Declares of { span : Source.Span.t; symbol : Symbol.t }
+  | Refines of { span : Source.Span.t; symbol : Symbol.t }
+  | Module_path of module_ looked_up
+  | Module_type_path of t looked_up
 
 type read = {
   module_ : t;
-  declared_names : declared_name list;
+  noted_names : noted_name list;
   diagnostics : Diagnostic.t list;
 }
 
@@ -101,7 +108,7 @@ type state = {
   outer : state option;
       (** what has been read of the file or the body around this, up to the body
           in braces or the parameters that this is *)
-  declared_names : declared_name list;  (** by this file, so far *)
+  noted_names : noted_name list;  (** in this file, so far *)
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 (** What has been read so far. Each function below that takes a declaration
@@ -109,6 +116,17 @@ type state = {
 
 let report diagnostic st =
   { st with diagnostics = diagnostic :: st.diagnostics }
+
+let note noted st = { st with noted_names = noted :: st.noted_names }
+
+(* Notes a path that was looked up, as [make_entry] makes it, if a name in it
+   was found. *)
+let note_path make_entry (looked_up : _ looked_up) st =
+  match looked_up with
+  | { found = Ok None | Error _; modules = []; _ } -> st
+  | { found = Ok (Some _); _ }
+  | { found = Ok None | Error _; modules = _ :: _; _ } ->
+      note (make_entry looked_up) st
 
 (* The functor whose body this is in. *)
 let functor_around { owner; _ } =
@@ -215,12 +233,12 @@ let record name declared symbol st =
   {
     st with
     declared = Names.add name declared st.declared;
-    declared_names = { span = declared.span; symbol } :: st.declared_names;
+    noted_names = Declares { span = declared.span; symbol } :: st.noted_names;
   }
 
 (* Only notes that the name of [declared] declares [symbol]. *)
 let note_declared_name ({ span; _ } : declared) symbol st =
-  { st with declared_names = { span; symbol } :: st.declared_names }
+  note (Declares { span; symbol }) st
 
 (* A definition stays the one on record, so that a second one clashes with it. *)
 let declare_again name ~earlier declared (entity : entity) st =
@@ -616,10 +634,20 @@ and included_by_module_type = function
   | Some (Mt_body body) -> List.concat_map included_modules (Mt_body.decls body)
   | Some (Mt_path _ | Mt_with _ | Mt_error _) | None -> []
 
+(* The module or functor at [segments], with the state that notes the path. *)
+let look_up_and_note_module segments st =
+  let looked_up =
+    module_of_path ~first_named:st.first_named segments st.module_
+  in
+  (looked_up.found, note_path (fun found -> Module_path found) looked_up st)
+
 let named_module path st =
-  let segments = path |> Option.fold ~none:[] ~some:Path.segments in
-  module_of_path ~first_named:st.first_named segments st.module_
-  |> known_or_report st
+  let found, st =
+    look_up_and_note_module
+      (path |> Option.fold ~none:[] ~some:Path.segments)
+      st
+  in
+  known_or_report st found
 
 (* What [expr] stands for where only a module can be. *)
 let without_functor expr (entry, st) =
@@ -724,11 +752,8 @@ let argument_module path st =
   match List.rev (Path.segments path) with
   | [] -> (Unknown, st)
   | last :: _ -> (
-      let found, st =
-        module_of_path ~first_named:st.first_named (Path.segments path)
-          st.module_
-        |> plain_module last |> known_or_report st
-      in
+      let found, st = look_up_and_note_module (Path.segments path) st in
+      let found, st = plain_module last found |> known_or_report st in
       match (found, span path) with
       | (Unknown | Not_implemented _), _ -> (Unknown, st)
       | Known named, _ -> (
@@ -976,10 +1001,7 @@ let application decl node st =
     (Me_apply.functor_ node, span node, declared_name (Module_decl.name decl))
   with
   | Some path, Some at, Some (name, _) -> (
-      let found =
-        module_of_path ~first_named:st.first_named (Path.segments path)
-          st.module_
-      in
+      let found, st = look_up_and_note_module (Path.segments path) st in
       match (own_functor path found st, found, span path) with
       | Some own, _, Some at ->
           (Unknown, report (applied_in_own_body own ~at st) st)
@@ -1051,12 +1073,14 @@ let taken_by_file st : Using_names.taken =
   }
 
 let use decl st =
-  let used, diagnostics =
+  let ({ used; diagnostics; module_path } : Using_names.brought_in) =
     Using_names.bring_in ~taken:(taken_by_file st) ~first_named:st.first_named
       decl st.module_
   in
   { st with module_ = { st.module_ with used } }
   |> List.fold_right report diagnostics
+  |> Option.fold module_path ~none:Fun.id ~some:(fun module_path ->
+      note_path (fun found -> Module_path found) module_path)
 
 (* Module types *)
 
@@ -1072,12 +1096,21 @@ type refined = {
   given : Source.Span.t Names.t;  (** the types that have been given *)
 }
 
-(* Takes one `N = T` of `S<N = T>`. `N` must be an abstract type of `S` that has
-   not been given yet, and is complete from here on. `T` is for `Interface`. *)
-let define_type binding ({ result; given }, st) =
+(* Notes what the name [span] in `S<N = T>` is in [base], which is `S`: an
+   abstract type, or what a wrong `N` names there. *)
+let note_refined base name span st =
+  match find name base with
+  | Some (Known { symbol; _ }) -> note (Refines { span; symbol }) st
+  | Some (Unknown | Not_implemented _) | None -> st
+
+(* Takes one `N = T` of `S<N = T>`, where [base] is `S`. `N` must be an abstract
+   type of `S` that has not been given yet, and is complete from here on. `T` is
+   for `Interface`. *)
+let define_type base binding ({ result; given }, st) =
   match declared_name (Type_binding.name binding) with
   | None -> ({ result; given }, st)
   | Some (name, span) -> (
+      let st = note_refined base name span st in
       let rejected diagnostic = ({ result; given }, report diagnostic st) in
       match (Names.find_opt name given, find name result) with
       | Some earlier, _ -> rejected (declared_twice name span ~earlier)
@@ -1097,8 +1130,11 @@ let define_type binding ({ result; given }, st) =
 
 let named_module_type path st =
   let segments = path |> Option.fold ~none:[] ~some:Path.segments in
-  module_type_of_path ~first_named:st.first_named segments st.module_
-  |> known_or_report st
+  let looked_up =
+    module_type_of_path ~first_named:st.first_named segments st.module_
+  in
+  let st = note_path (fun found -> Module_type_path found) looked_up st in
+  known_or_report st looked_up.found
 
 let refined node st =
   match named_module_type (Mt_with.path node) st with
@@ -1108,7 +1144,7 @@ let refined node st =
         Mt_with.bindings node
         |> List.fold
              ~init:({ result = instance; given = Names.empty }, st)
-             (fun refined binding -> define_type binding refined)
+             (fun refined binding -> define_type base binding refined)
       in
       (Known result, write_down node (Refined { base; result }) st)
   | ((Unknown | Not_implemented _) as entry), st -> (entry, st)
@@ -2089,7 +2125,7 @@ let start ?outer ~place ~owner ~origin ~first_named ~definitions module_ =
     wrong_definitions = Names.empty;
     first_named;
     outer;
-    declared_names = [];
+    noted_names = [];
     diagnostics = [];
   }
 
@@ -2156,7 +2192,7 @@ let after inner st =
         (fun comparison -> { comparison with defines = None })
         inner.comparisons
       @ st.comparisons;
-    declared_names = List.rev_append inner.declared_names st.declared_names;
+    noted_names = List.rev_append inner.noted_names st.noted_names;
     diagnostics = inner.diagnostics @ st.diagnostics;
   }
 
@@ -2853,7 +2889,7 @@ let of_headers ~files ~tags ~unusable_macros entries =
 let result st =
   {
     module_ = st.module_;
-    declared_names = st.declared_names;
+    noted_names = st.noted_names;
     diagnostics = List.rev st.diagnostics;
   }
 

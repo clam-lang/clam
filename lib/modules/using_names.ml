@@ -113,40 +113,67 @@ let rec all_but_last = function
   | [] | [ _ ] -> []
   | first :: rest -> first :: all_but_last rest
 
-let bring_in ~taken ~first_named decl module_ =
+type brought_in = {
+  used : used;
+  diagnostics : Diagnostic.t list;
+  module_path : module_ Path_lookup.looked_up option;
+}
+
+(* The module that a `using` reads names from, what is wrong with its path, and
+   the path as it was looked up. *)
+type read_from = {
+  from : source;
+  wrong : Diagnostic.t list;
+  looked_up : module_ Path_lookup.looked_up option;
+}
+
+let bring_in ~taken ~first_named decl (module_ : t) =
   let used = module_.used in
-  let source segments =
+  let read_from segments =
     let from contents =
       { contents; start = Path_lookup.start segments module_ }
     in
     match List.rev segments with
-    | [] -> (from None, [])
+    | [] -> { from = from None; wrong = []; looked_up = None }
     | last :: _ -> (
-        match
+        let looked_up =
           Path_lookup.module_of_path ~first_named segments module_
-          |> Path_lookup.plain_module last
-        with
-        | Ok contents -> (from contents, [])
-        | Error diagnostic -> (from None, [ diagnostic ]))
+        in
+        match Path_lookup.plain_module last looked_up.found with
+        | Ok contents ->
+            { from = from contents; wrong = []; looked_up = Some looked_up }
+        | Error diagnostic ->
+            {
+              from = from None;
+              wrong = [ diagnostic ];
+              looked_up = Some looked_up;
+            })
   in
   let names segments tokens =
     let module_name = Format.asprintf "%a" pp_segments segments in
-    let source, diagnostics = source segments in
-    tokens
-    |> List.fold ~init:(used, diagnostics)
-         (use_name module_.id ~taken source ~module_name)
+    let { from; wrong; looked_up } = read_from segments in
+    let used, diagnostics =
+      tokens
+      |> List.fold ~init:(used, wrong)
+           (use_name module_.id ~taken from ~module_name)
+    in
+    { used; diagnostics; module_path = looked_up }
   in
   match Using_decl.form decl with
-  | None -> (used, [])
+  | None -> { used; diagnostics = []; module_path = None }
   | Some (Using_module path) ->
       let segments = Path.segments path in
-      let source, diagnostics = source segments in
+      let { from; wrong; looked_up } = read_from segments in
       let path = Format.asprintf "%a" pp_segments segments in
-      ({ used with opened = used.opened @ [ { path; source } ] }, diagnostics)
+      {
+        used = { used with opened = used.opened @ [ { path; source = from } ] };
+        diagnostics = wrong;
+        module_path = looked_up;
+      }
   | Some (Using_names { path; names = tokens }) ->
       names (Path.segments path) tokens
   | Some (Using_name path) -> (
       let segments = Path.segments path in
       match (all_but_last segments, List.rev segments) with
-      | [], _ | _, [] -> (used, [])
+      | [], _ | _, [] -> { used; diagnostics = []; module_path = None }
       | (_ :: _ as segments), last :: _ -> names segments [ last ])

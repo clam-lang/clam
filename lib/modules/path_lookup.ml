@@ -291,25 +291,6 @@ let is_declared_there segments module_ =
   | Some { contents = Some container; _ } -> follow container segments
   | Some { contents = None; _ } | None -> false
 
-let modules_along path module_ =
-  let at_top token name =
-    module_at_top module_ token name |> Result.to_option |> Option.join
-  in
-  let inside module_ _ name =
-    match find_module name module_ with
-    | Some (Known m) -> Some m
-    | Some (Unknown | Not_implemented _) | None -> None
-  in
-  let rec from find = function
-    | [] -> []
-    | token :: rest -> (
-        match Token.name token |> Option.and_then (find token) with
-        | Some (Plain m as found) -> (token, found) :: from (inside m) rest
-        | Some (Functor _ as found) -> [ (token, found) ]
-        | None -> [])
-  in
-  from at_top (Path.segments path)
-
 let tag written module_ ~module_name (token : Token.t) name =
   match Names.find_opt name module_.tags with
   | Some { kind; entry } when kind = written -> of_entry token entry
@@ -336,11 +317,6 @@ let nested find ~missing module_ ~module_name (token : Token.t) name =
 
 let nested_module = nested find_module ~missing:no_module_in
 let nested_module_type = nested find_module_type ~missing:no_module_type_in
-
-let lookup_module_type path module_ =
-  (along (Path.segments path) module_ ~alone:module_type_at_top
-     ~last:nested_module_type)
-    .found |> Result.to_option |> Option.join
 
 (* What a name can be found as: a module, or a module type. *)
 type namespace = {
@@ -419,7 +395,9 @@ let module_below = below modules
 let module_type_below = below module_types
 
 let unless_below below lookup =
-  match below with Some diagnostic -> Error diagnostic | None -> lookup ()
+  match below with
+  | Some diagnostic -> { found = Error diagnostic; last = None; modules = [] }
+  | None -> lookup ()
 
 (* The module or functor a path stands for, with what has been read of the file so
    far. *)
@@ -430,7 +408,7 @@ let module_of_path ~first_named segments module_ =
     | first :: _ -> module_below first ~first_named module_
   in
   unless_below below @@ fun () ->
-  (along segments module_ ~alone:module_at_top ~last:nested_module).found
+  along segments module_ ~alone:module_at_top ~last:nested_module
 
 (* [last] is the last name of the path to [found]. *)
 let plain_module (last : Token.t) found =
@@ -449,5 +427,4 @@ let module_type_of_path ~first_named segments module_ =
     | first :: _ :: _ -> module_below first ~first_named module_
   in
   unless_below below @@ fun () ->
-  (along segments module_ ~alone:module_type_at_top ~last:nested_module_type)
-    .found
+  along segments module_ ~alone:module_type_at_top ~last:nested_module_type
