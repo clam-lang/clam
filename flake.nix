@@ -71,6 +71,7 @@
           packages = [
             pkgs.ocamlPackages.utop
             pkgs.ocamlformat
+            pkgs.tree-sitter
             (pkgs.ocamlPackages.buildDunePackage {
               pname = "ocaml-index";
               inherit (pkgs.ocamlPackages.merlin) version src;
