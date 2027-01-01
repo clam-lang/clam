@@ -221,7 +221,7 @@ module outer {
 }
 ```
 
-The phases look each path up where they read it, so they have that body at hand. So do they for the names that modules and module types declare: `Modules` notes each where it declares it, in the body that it is reading. `Name` used to find that body again from the token up, through the declarations that hold it.
+The phases look each path up where they read it, so they have that body at hand. So do they for the names that modules and module types declare: `Modules` notes each where it declares it, in the body that it is reading.
 
 ## A member is what the check found from the type
 
@@ -430,7 +430,7 @@ s::Key* first(s::Key* keys) { return keys; } // `s` uses the instance
 
 An alias only names again what is declared elsewhere (`Modules.naming`), so it is noted as a use, and `t` goes to `s`, and `Again` to `Ord`. Had it been a place, the alias in `module m = a::m;` in one file would be the first place of the `m` that `a.clmi` declares, if that file came first. The declaration is the first place, in the order of the files and of the text. A name that is declared in the braces of a module type is written `In_module_type` there, by the owner that `Modules` noted with it, as for a symbol.
 
-An alias in a module type, as `again` in `module type Holds { module order : Any; module again = order; }`, is a module of its own, as each parameter with the module type has its own `again`. It is still another name for `order` (`Modules.aliased`), so it goes to `order`. Before, it went to the start of the file.
+An alias in a module type, as `again` in `module type Holds { module order : Any; module again = order; }`, is a module of its own, as each parameter with the module type has its own `again`. It is still another name for `order` (`Modules.aliased`), so it goes to `order`.
 
 The code of a module can be a module that no name declares: the body in braces of `module one : Counter { ... }`, or the `cell(ints)` of `module made : Counter = cell(ints);`. Users see `one` and `made`, the instances of `Counter` that the names declare. So the search for a definition goes towards the code for as long as it finds places, and the last place is the answer, as for a symbol.
 
