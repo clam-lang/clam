@@ -50,7 +50,7 @@ type undefined = Arithmetic.undefined =
 type place_in_module = {
   function_ : string;
   file : Path.t;
-      (** of its `.clm`, as the file that is checked would include it *)
+      (** of its `.clm`, from the directory of the file that is checked *)
   position : Source.Lines.position;  (** in that file *)
 }
 (** A statement of a function of another module. *)
