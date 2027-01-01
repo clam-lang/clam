@@ -21,15 +21,15 @@
     thing, with one moniker. The words of a label ({!Marks}) say:
 
     {v
-    the label        the name                  the moniker of its tag
-    ---------------  ------------------------  -------------------------------
-    sum              uses it: Uses
-    sum decl         declares it: Declares
-    sum def          defines it: Defines       global: its place is here
-    a local          uses it                   local: only its file names it,
-                                               and its file has it once
-    def:sum          (a place of another tag)  global: its place is here too
-    def:cmp          (for a local tag cmp)     local, defined by this place
+    the label     what it says
+    ------------  ------------------------------------------------------
+    sum           the name uses what the tag stands for: [Uses]
+    sum decl      the name declares it: [Declares]
+    sum def       the name defines it: [Defines]. If the moniker of the
+                  tag is global, this name is at its place.
+    a local       the moniker of the tag is a local of the file
+    def:sum       the moniker of [sum] has this place, if it is global
+    def:cmp       the local [cmp] is defined here: its [defined_by]
     v}
 
     So a reader sees which name is the same thing as which, and where it is

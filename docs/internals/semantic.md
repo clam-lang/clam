@@ -610,7 +610,7 @@ A summary of a local looks up its type in a map of all the locals of the file, w
 
 ## A test writes its answers under the code
 
-The tests of the queries are fixtures of `Test_fixture` ([fixture.mli](../../lib/test_fixture/fixture.mli), [name_checks.mli](../../lib/test_fixture/name_checks.mli)), as rust-analyzer writes its tests: the files of a small project in one string, with marks under the lines. `Fixture_queries.check` in `lib/semantic/test` asks each query at each name with a tag, and compares what `Semantic` gives with the labels:
+The tests of the queries are fixtures of `Test_fixture` ([fixture.mli](../../lib/test_fixture/fixture.mli), [marks.mli](../../lib/test_fixture/marks.mli), [name_checks.mli](../../lib/test_fixture/name_checks.mli)), as rust-analyzer writes its tests: the files of a small project in one string, with marks under the lines. `Fixture_queries.check` in `lib/semantic/test` asks each query at each name with a tag, and compares what `Semantic` gives with the labels:
 
 ```ocaml
 let%expect_test "a function that the interface declares" =
@@ -629,19 +629,27 @@ int twice(int a) { return shape::sum(a, a); }
   [%expect {| sum: int sum(int, int) |}]
 ```
 
-A mark points at the bytes above its `^`, in the closest line that is no mark. The marks are not in the text that is checked, so its lines and offsets are those without them.
+A mark points at the characters above its `^`, in the closest line that is no mark. The marks are not in the text that is checked, so its lines and offsets are those without them.
 
 | The label | What it says |
 |---|---|
-| `sum` | a name of the tag `sum`. The names of one tag are the same thing: the highlights and the references of each. Each one in a file that is open is asked about. |
+| `sum` | a name of the tag `sum`. The names of one tag are the same thing: the highlights and the references of each. Each one in a file that is open is asked about. A tag is any word, as `elem::Key`. |
 | `sum decl`, `sum def` | the declaration, or the definition, of the names of its own tag |
 | `decl:shape`, `def:shape` | the same for the names of another tag, at a place that is no name of it, as the start of the file that `shape` includes |
 | `\|` in the place of `^` | a place between two bytes: the start of a file, or a question that is no name, as the keyword `return` |
 | `error: MESSAGE` | a diagnostic. Every diagnostic of each file of Clam must be in the fixture. |
 
-`//- /shape.clm` starts a file, open in the editor and not on disk. `saved` after it puts it on disk too, and `closed` only on disk. The hover is not in the marks: each tag gets a line in the `[%expect]`.
+`//- /shape.clm` starts a file, open in the editor and not on disk. `saved` after it puts it on disk too, and `closed` only on disk. `//- /link -> /real` makes a symbolic link. The hover is not in the marks: each tag gets a line in the `[%expect]`. A tag whose hovers differ gets its lines there, with the hover of each place under it:
 
-To write a test, write the program with a tag under each name to ask about, and run it. When the answers are not those of the fixture, it fails and prints the fixture as the answers have it, which is the test to keep once it has been read:
+```
+second, which differs:
+    t::second::Key n = 0;
+//     ^^^^^^ module t::second
+    tt::second::Key p = 0;
+//      ^^^^^^ module tt::second
+```
+
+To write a test, write the program with a tag under each name to ask about, and run it. When the answers are not those of the fixture, it fails and prints the fixture as the answers have it, which is the test to keep once it has been read. This is the test above without the marks in `shape.clmi` and `shape.clm`, after the hover of `sum`:
 
 ```
 The fixture as written:
@@ -657,6 +665,7 @@ int twice(int a) { return shape::sum(a, a); }
 and as the answers have it:
 //- /shape.clmi
 int sum(int a, int b);
+//  ^^^ decl:sum
 //- /shape.clm
 int sum(int a, int b) { return a + b; }
 //  ^^^ def:sum
@@ -668,7 +677,7 @@ int twice(int a) { return shape::sum(a, a); }
 
 Questions of one tag that get different answers are split into `sum`, `sum.2`, and so on: a `Key.2` in a test is another `Key`. A test can name them better by hand, as a tag is any word: `elem::Key` says which `Key` it is. The answers were lines and columns in an expect block before, which a reader could only check by counting.
 
-`name_test.ml` checks `Name.at` with the query `Name_checks.Name_at`: each question must find the name of its tag that is around it, as in "One name through `Name.at`". `queries_test.ml` keeps three tests that a fixture cannot write: the example above, which calls the API with an offset, a file that is not there, and one check for two paths to a file.
+`basics_test.ml` has the test above. `name_test.ml` checks `Name.at` with the query `Name_checks.Name_at`: each question must find the name of its tag that is around it, as in "One name through `Name.at`". `queries_test.ml` keeps three tests that a fixture cannot write: the example above, which calls the API with an offset, a file that is not there, and one check for two paths to a file.
 
 ### The names of a file are checked the same way
 

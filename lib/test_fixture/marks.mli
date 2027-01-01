@@ -7,10 +7,11 @@
     type Point = struct { int x; int y; };
     //   ^^^^^ Point decl def
     //- /main.clm
-    int first(int n) {
-    //            ^ n local def
-        return n +;
-    //            ^ error: expected an expression, found `;`
+    module shape = #include "shape";
+    int first(shape::Point p) {
+    //               ^^^^^ Point
+        return p.x +;
+    //              ^ error: expected an expression, found `;`
     }
     v}
 

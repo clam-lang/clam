@@ -415,3 +415,19 @@ int area(shape::Point* p) { return shape::sum(p); }
 //              ^^^^^ Point
 //                                        ^^^ sum
 |}
+
+let%expect_test "the example of docs/internals/semantic.md" =
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /shape.clmi
+int sum(int a, int b);
+//  ^^^ sum decl
+//- /shape.clm
+int sum(int a, int b) { return a + b; }
+//  ^^^ sum def
+//- /main.clm
+module shape = #include "shape";
+int twice(int a) { return shape::sum(a, a); }
+//                               ^^^ sum
+|};
+  [%expect {| sum: int sum(int, int) |}]
