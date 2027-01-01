@@ -218,7 +218,23 @@ after line 2   int(int*?, int)
 
 This is the same in either order, and costs one comparison of the parameters for each declaration. It goes on across imports, as they share the names, so a declaration in any header that the file includes counts.
 
-Only a declared function gets this. The function type in a typedef, a member or a parameter is made by `signature`, which drops the `restrict` as C does. An array parameter written `int a[restrict]` loses it as well: libclang shows a parameter as it is written, and for an array that is a type without qualifiers, where the `restrict` is in the brackets, which it does not show. glibc writes `posix_spawn`'s `argv` so.
+A function type that is not the type of a declared function, as in a typedef, a member of a struct or a parameter, is made by `signature`. It keeps the `restrict` on a parameter as it is written, as there is one declaration of it ([DESIGN.md](../../DESIGN.md), "A function type of a C header keeps the `restrict` that it is written with"). Clang shows that `restrict` in such a type, so nothing needs to be read from the declaration there:
+
+```c
+// own.h
+typedef int (*printer)(const char *restrict format, ...);    // int(const char*? restrict, ...)*?
+struct ops { int (*copy)(char *restrict to, const char *restrict from); };
+```
+
+A parameter of a declared function can be a pointer to a function, and two declarations can differ in its `restrict` too. `combine` compares them without the `restrict` at any depth, and keeps one there only where both have it, as for the parameters themselves:
+
+```c
+// own.h
+int twice(int (*f)(char *restrict to));
+int twice(int (*f)(char *to));               // twice is an int(int(char*?)*?)
+```
+
+An array parameter written `int a[restrict]` loses its `restrict`: libclang shows a parameter as it is written, and for an array that is a type without qualifiers, where the `restrict` is in the brackets, which it does not show. glibc writes `posix_spawn`'s `argv` so.
 
 ### A struct has a body only if we can write one with its layout
 

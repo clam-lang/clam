@@ -3774,12 +3774,76 @@ error: `both` does not have the type that the module type gives it
 
 The cost: code that takes the address of `memcpy`, `strcpy`, `printf` and the like into a function pointer type writes the `restrict` there. A call is as before. The type is the one that the system's headers declare, so it can differ between systems where their headers differ. A pointer type with the `restrict` accepts the function on each of them (see "The pointer with `restrict` is the portable one").
 
-Only a function that the header declares gets this. A function type in a header that is not a declaration of a function, as in `typedef int (*printer)(const char *restrict, ...);`, in a member of a struct or in a parameter, still has C's type, without the `restrict`. An array parameter written `int a[restrict]` is read without its `restrict` too: libclang shows such a parameter as the array that it is written as, which has no qualifiers of its own, and not as the `int *restrict` that C makes of it.
+An array parameter written `int a[restrict]` is read without its `restrict`: libclang shows such a parameter as the array that it is written as, which has no qualifiers of its own, and not as the `int *restrict` that C makes of it.
 
 Alternatives not taken:
 
 - C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted, and so would a member of a module type without the `restrict`, matched by `both`.
 - A `restrict` if any declaration has it. That adds a promise that some declaration does not make.
+
+#### A function type of a C header keeps the `restrict` that it is written with
+
+Decided (2027-01-01). A function type in a header that is not the type of a declared function keeps a `restrict` on a parameter itself as it is written: in a typedef of a function type or of a pointer to one, in a member of a struct, and in a parameter of a function that is a pointer to a function. Each of these has one declaration, so this is the rule of "every declaration" above, with one declaration.
+
+```c
+// own.h
+int say(const char *restrict format, ...);
+
+typedef int (*printer)(const char *restrict format, ...);
+typedef int (*plain_printer)(const char *format, ...);
+
+struct ops {
+    int (*copy)(char *restrict to, const char *restrict from);
+    int (*loose)(char *to, const char *from);
+};
+
+int twice(int (*f)(char *restrict to));
+int twice(int (*f)(char *to));
+```
+
+```c
+// main.clm
+module c = #include "own.h";
+
+int strict(char*? restrict to, const char*? restrict from) { return 0; }
+
+int loose(char*? to, const char*? from) { return 0; }
+
+int strict_one(char*? restrict to) { return 0; }
+
+c::printer a = c::say; // fine: the typedef has the `restrict` of `say`
+c::plain_printer b = c::say; // error: the typedef has no `restrict`, which `say` needs
+
+struct c::ops ops = { strict, loose }; // fine: each has the type of its member
+struct c::ops bad = { loose, strict }; // error: the member `loose` has no `restrict`, which `strict` needs
+
+int call() {
+    return c::twice(strict_one); // error: one declaration of `twice` gives `f` no `restrict`, so it has none
+}
+```
+
+```
+error: mismatched types
+    ┌─ main.clm:10:22
+ 10 │  c::plain_printer b = c::say; // error: the typedef has no `restrict`, which `say` needs
+    │                       ^^^^^^ expected `int(const char*?, ...)*?`, found `int(const char*? restrict, ...)*`
+error: mismatched types
+    ┌─ main.clm:13:30
+ 13 │  struct c::ops bad = { loose, strict }; // error: the member `loose` has no `restrict`, which `strict` needs
+    │                               ^^^^^^ expected `int(char*?, const char*?)*?`, found `int(char*? restrict, const char*? restrict)*`
+error: mismatched types
+    ┌─ main.clm:16:21
+ 16 │      return c::twice(strict_one); // error: one declaration of `twice` gives `f` no `restrict`, so it has none
+    │                      ^^^^^^^^^^ expected `int(char*?)*?`, found `int(char*? restrict)*`
+```
+
+So a typedef with the `restrict` of the functions that it is meant for takes them with no cast, as `printer` takes `say`, and the normal rules apply: a pointer adds a `restrict`, and never drops one. A parameter of a declared function that is a pointer to a function keeps the `restrict` only where every declaration has it, as the parameters themselves do. A function that calls `f` may then call it without the promise, so only a function that does not need it is accepted.
+
+In glibc this concerns the members `gl_stat` and `gl_lstat` of `glob_t`, and the variable `argp_program_version_hook`, whose types have `restrict` on their parameters. `stat` and `lstat`, declared with the `restrict`, can now be stored in `gl_stat` and `gl_lstat`, and a value read from them no longer converts to a type without it.
+
+Alternatives not taken:
+
+- C's type, without the `restrict`, as before. Then the typedef `printer` takes only a function without the `restrict`, so `c::say` needs a cast, and the cast hides every other mistake.
 
 ### Slices and strings
 

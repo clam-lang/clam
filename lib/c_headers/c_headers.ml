@@ -480,13 +480,17 @@ let rec slot import ty : Ty.slot =
   Ty.qualify (qualifiers ty) unqualified
 
 (* The type of a function that a pointer points to, as in a typedef, a member or
-   a parameter. It has C's type, without a `restrict` on a parameter itself:
-   only a function that is declared keeps it ([declared_signature]). *)
+   a parameter. It has the `restrict` on a parameter itself as it is written, as
+   it is written once:
+
+     typedef int ( *printer)(const char *restrict, ...);    int(const char*? restrict, ...)*?
+
+   A function that is declared has the `restrict` of all its declarations
+   ([declared_signature]). *)
 and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
   {
-    params =
-      List.map (fun ty -> Ty.drop_outer_restrict (parameter import ty)) params;
+    params = List.map (parameter import) params;
     result = returned import result;
     is_variadic;
   }
@@ -572,24 +576,74 @@ let not_implemented name reason : entry =
 let uses_type name text =
   not_implemented name (Format.asprintf "which uses the C type `%s`" text)
 
+(* [pointed_to ty] is the type of the function that [ty] points to, if it is a
+   pointer to one, and [with_pointed_to ty signature] is [ty] that points to a
+   function of type [signature] instead. *)
+let pointed_to : Ty.t -> Ty.signature option = function
+  | Pointer { pointee = Function signature; _ }
+  | Optional (Pointer { pointee = Function signature; _ }) ->
+      Some signature
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ | Error ->
+      None
+
+let with_pointed_to (ty : Ty.t) signature : Ty.t =
+  match ty with
+  | Pointer pointer -> Pointer { pointer with pointee = Function signature }
+  | Optional (Pointer pointer) ->
+      Optional (Pointer { pointer with pointee = Function signature })
+  | Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Function _
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
+      failwith "a function pointed to by what is no pointer"
+
 (* [without_parameter_restrict signature] is [signature] without a `restrict` on
-   a parameter, which C leaves out when it compares two declarations. *)
-let without_parameter_restrict (signature : Ty.signature) =
-  { signature with params = List.map Ty.drop_outer_restrict signature.params }
+   a parameter, which C leaves out when it compares two declarations. It is left
+   out in a function that a parameter or the result points to as well. *)
+let rec without_parameter_restrict (signature : Ty.signature) =
+  let in_pointed_to ty =
+    match pointed_to ty with
+    | Some inner -> with_pointed_to ty (without_parameter_restrict inner)
+    | None -> ty
+  in
+  {
+    signature with
+    params =
+      List.map
+        (fun ty -> in_pointed_to (Ty.drop_outer_restrict ty))
+        signature.params;
+    result = in_pointed_to signature.result;
+  }
 
 (* [restrict_in_both earlier later] is [earlier] with a `restrict` only on the
    parameters that are `restrict` in both, which agree without it. So a
    function of a header has the `restrict` that all its declarations have, in
    whichever order they come: `int f(int* restrict p); int f(int* p);` declares
-   an `int(int*?)`, and so do the two in the other order. *)
-let restrict_in_both (earlier : Ty.signature) (later : Ty.signature) =
+   an `int(int*?)`, and so do the two in the other order. The same holds in a
+   function that a parameter or the result points to:
+
+     int apply(int ( *f)(char *restrict to));
+     int apply(int ( *f)(char *to));              apply is an int(int(char*?)*?) *)
+let rec restrict_in_both (earlier : Ty.signature) (later : Ty.signature) =
+  let in_pointed_to earlier later =
+    match (pointed_to earlier, pointed_to later) with
+    | Some inner, Some other ->
+        with_pointed_to earlier (restrict_in_both inner other)
+    | None, _ | _, None -> earlier
+  in
   let parameter earlier later =
+    let earlier = in_pointed_to earlier later in
     match (Ty.aliasing earlier, Ty.aliasing later) with
     | Restrict, Restrict -> earlier
     | Restrict, May_alias | May_alias, (Restrict | May_alias) ->
         Ty.drop_outer_restrict earlier
   in
-  { earlier with params = List.map2 parameter earlier.params later.params }
+  {
+    earlier with
+    params = List.map2 parameter earlier.params later.params;
+    result = in_pointed_to earlier.result later.result;
+  }
 
 (* What [earlier] and [later], two declarations of one value, declare together,
    or [None] if they disagree. *)

@@ -1,0 +1,12 @@
+error: mismatched types
+    ┌─ main.clm:12:22
+ 12 │  c::plain_printer b = c::say; // error: the typedef has no `restrict`, which `say` needs
+    │                       ^^^^^^ expected `int(const char*?, ...)*?`, found `int(const char*? restrict, ...)*`
+error: mismatched types
+    ┌─ main.clm:17:30
+ 17 │  struct c::ops bad = { loose, strict }; // error: the member `loose` has no `restrict`
+    │                               ^^^^^^ expected `int(char*?, const char*?)*?`, found `int(char*? restrict, const char*? restrict)*`
+error: mismatched types
+    ┌─ main.clm:22:29
+ 22 │      return x + y + c::twice(strict_one); // error: so `f` has none
+    │                              ^^^^^^^^^^ expected `int(char*?)*?`, found `int(char*? restrict)*`
