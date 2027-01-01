@@ -91,7 +91,7 @@ let written_in_by_owner : Symbol.Owner.t -> written_in = function
 
 let body_written_in body_id =
   match Symbol.Body_id.position body_id with
-  | Written { place = In_function; _ } -> In_function
+  | Written { place = In_function _; _ } -> In_function
   | Written { place = Top_level _; _ } | C_declaration _ ->
       written_in_by_owner (Symbol.Body_id.owner body_id)
 

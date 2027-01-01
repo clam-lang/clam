@@ -62,9 +62,10 @@
     one module, and both can have a body at offset 13. *)
 type origin = Origin.t = Interface | Implementation
 
-(** Where the body is written. A function can only be in the `.clm`, so a
-    `struct` in one needs no file. *)
-type place = Top_level of origin | In_function
+(** Where the body is written: outside of functions, or in one, such as the body
+    of a `constexpr` function in the `.clmi`. Each is in one of the two files.
+*)
+type place = Top_level of origin | In_function of origin
 
 type written = { place : place; start : Source.Offset.t }
 (** A body of Clam: the first token, such as `struct`, is at the offset [start]
@@ -158,9 +159,10 @@ val equal : t -> t -> bool
 
 val compare : t -> t -> int
 (** [compare a b] orders the types of one module by their place, as the
-    constructors of {!place} are, and then by their offset. A struct of C comes
-    after those, in the order of {!C_key.compare_record}. So what another module
-    can see comes before what only the module itself knows. *)
+    constructors of {!place} and of {!origin} are, and then by their offset. A
+    struct of C comes after those, in the order of {!C_key.compare_record}. So
+    what another module can see comes before what only the module itself knows.
+*)
 
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t

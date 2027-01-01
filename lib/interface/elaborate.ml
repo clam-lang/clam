@@ -1743,7 +1743,7 @@ let check_array_sizes t =
   in
   let to_check =
     match t.place with
-    | In_function ->
+    | In_function _ ->
         let known, left = List.partition is_known arrays in
         bodies.arrays_left <- List.rev_append left bodies.arrays_left;
         known

@@ -88,6 +88,23 @@ val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
     also if it has another [owner], as neither [owner] nor [name] is looked at
     when two symbols are compared. [owner] is [In_file []] if it is left out. *)
 
+val in_function : Module_id.t -> Body_id.origin -> index:int -> string -> t
+(** [in_function module_id origin ~index name] is a parameter, a variable, a
+    type or an enumerator of a function in the file [origin] of [module_id]. No
+    other name in a function of that file can have the same index. One of the
+    other file can, as each file is resolved by itself:
+
+    {v
+    // table.clmi
+    constexpr int rows(int n) { int twice = n * 2; return twice; }
+
+    // table.clm
+    int columns(int n) { int next = n + 1; return next; }
+    v}
+
+    `twice` and `next` are never equal, also with one index. Neither is equal to
+    a symbol that {!make} gives. *)
+
 val of_c : C_key.t -> string -> t
 (** [of_c key name] is the declaration of a C header with this [key], in
     {!Module_id.c}. It is the same in every check that reads it, whatever was
