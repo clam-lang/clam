@@ -1,0 +1,16 @@
+// Types in a function that hold a struct whose members are being read.
+type Buf = struct { int[size()] cells; };
+constexpr int size() {
+    type Un = union { Buf b; int x; }; // error
+    type Eu = enum union {
+        Buf b;
+        void none;
+    }; // error
+    type Two = Buf[2];
+    type InAlias = struct { Two two; }; // error
+    type Alias = Buf;
+    type Fine = struct { Buf*? p; Alias*? q; };
+    Fine fine = {};
+    return 1;
+}
+Buf buf = {};

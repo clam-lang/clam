@@ -1,0 +1,46 @@
+// What the functor of another file makes of a struct, in a call that a type needs.
+module sigs = #include "sigs";
+
+// The instance holds the struct whose length needs it.
+type Buf = struct { int[length()] cells; };
+module bufs {
+    type Key = Buf;
+}
+module of_bufs = sigs::holds(bufs);
+constexpr int length() {
+    of_bufs::Box b = {}; // error
+    return 1;
+}
+
+// With a pointer it does not.
+type Fine = struct { int[fine()] cells; };
+module pointers {
+    type Key = Fine*?;
+}
+module of_pointers = sigs::holds(pointers);
+constexpr int fine() {
+    of_pointers::Pair p = {};
+    return p.a.key == nullptr ? 4 : 1;
+}
+Fine of_fine = {};
+int[4]* four = &of_fine.cells;
+
+module slices {
+    type Key = int[];
+}
+module of_slices = sigs::holds(slices);
+constexpr int of_slice() {
+    of_slices::Box b = {}; // error: a slice has no zero
+    return 1;
+}
+int[of_slice()] one = {};
+
+module large {
+    type Key = char[1000000000000000000];
+}
+module of_large = sigs::holds(large); // error: `Pair` is too large
+constexpr int of_large_pair() {
+    of_large::Pair pair = {};
+    return 0;
+}
+int[of_large_pair()] nothing_more = {}; // does not run

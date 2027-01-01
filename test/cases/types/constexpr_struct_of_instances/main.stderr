@@ -1,0 +1,15 @@
+error: cycle detected when computing the members of `Buf`
+    ┌─ main.clm:11:5
+ 11 │      of_bufs::Box b = {}; // error
+    │      ^^^^^^^^^^^^ this needs the members that it is a part of
+error: missing members in initializer of `Box`
+    ┌─ main.clm:33:24
+ 33 │      of_slices::Box b = {}; // error: a slice has no zero
+    │                         ^^ missing `key`, `more`, and `next`
+    = note: `{}` cannot make every member zero: `key` has type `int[]`, which has no zero
+error: type is too large
+    ┌─ main.clm:41:19
+ 41 │  module of_large = sigs::holds(large); // error: `Pair` is too large
+    │                    ^^^^^^^^^^^^^^^^^^ makes `sigs::holds(main::large)::Pair`, whose members are too large together
+    = note: the largest member has 1000000000000000016 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

@@ -1,0 +1,54 @@
+module sigs = #include "sigs";
+module middle = #include "mid";
+module c = #include "<stdio.h>";
+
+type Point = struct { int x; int y; };
+module points {
+    type Key = Point;
+}
+module boxes = sigs::holds(points);
+module again = sigs::holds(middle::ints);
+module made {
+    type Key = struct { int x; int y; };
+    type Cell = struct { Key key; int[3] more; };
+}
+module sized : sigs::Sized = made;
+
+int[in_box()] of_box = {};
+constexpr int in_box() {
+    boxes::Box b = { { 3, 4 }, { 1, 2 }, nullptr };
+    boxes::Box d = { { 1, 1 }, { 1, 2 }, &b };
+    boxes::Pair p = { b, d };
+    return p.a.key.y + d.more[1] + (d.next == nullptr ? 0 : d.next!.key.x);
+}
+int[shared()] of_shared = {};
+constexpr int shared() {
+    again::Box b = { 5, { 1, 2 }, nullptr };
+    middle::boxes::Box same = b;
+    middle::Mine m = { { same, b } };
+    return m.pair.a.key + m.pair.b.more[1];
+}
+int[of_type()] of_sealed = {};
+constexpr int of_type() {
+    sized::Cell cell = { { 1, 2 }, { 3, 4, 5 } };
+    return cell.key.y + cell.more[2];
+}
+// A struct whose length needs an instance that holds it behind a pointer.
+type Buf = struct { int[length()] cells; };
+module bufs {
+    type Key = Buf*?;
+}
+module of_bufs = sigs::holds(bufs);
+constexpr int length() {
+    of_bufs::Box b = {};
+    return b.key == nullptr ? 4 : 1;
+}
+Buf buf = {};
+int main() {
+    c::printf(c"%d %d\n", (int)of_box[..].len, in_box());
+    c::printf(c"%d %d\n", (int)of_shared[..].len, shared());
+    c::printf(c"%d %d\n", (int)of_sealed[..].len, of_type());
+    c::printf(c"%d %d\n", (int)buf.cells[..].len, length());
+    c::printf(c"%d\n", (int)middle::mid[..].len);
+    return 0;
+}

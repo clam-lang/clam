@@ -1,0 +1,22 @@
+error: the size of `struct opaque` is not known
+    ┌─ main.clm:5:5
+  5 │      struct own::opaque o = {}; // error
+    │      ^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: evaluation of the length of an array failed
+    ┌─ main.clm:17:18
+ 17 │      return w.n + w.v; // error: a `volatile` member
+    │                   ^^^ this reads or writes a `volatile` place
+ 18 │  }
+ 19 │  int[with_volatile()] of_volatile = {};
+    │      --------------- in this call
+error: cannot take the address of a value that may be unaligned
+    ┌─ main.clm:23:19
+ 23 │      int* value = &p.value; // error
+    │                    ^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cycle detected when computing the members of `Buf`
+    ┌─ main.clm:31:5
+ 31 │      Buf b = {}; // error
+    │      ^^^ this needs the members that it is a part of

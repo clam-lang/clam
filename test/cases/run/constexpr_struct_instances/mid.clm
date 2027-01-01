@@ -1,0 +1,12 @@
+module sigs = #include "sigs";
+module ints {
+    type Key = int;
+}
+module boxes = sigs::holds(ints);
+type Mine = struct { boxes::Pair pair; };
+int[in_mid()] mid = {};
+constexpr int in_mid() {
+    Mine m = {};
+    m.pair.a.key = 4;
+    return m.pair.a.key + (int)m.pair.b.more[..].len;
+}

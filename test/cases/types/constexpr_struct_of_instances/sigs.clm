@@ -1,0 +1,6 @@
+module type Any { type Key; }
+
+module holds(elem : Any) {
+    type Box = struct { elem::Key key; int[2] more; Box*? next; };
+    type Pair = struct { Box a; Box b; };
+}

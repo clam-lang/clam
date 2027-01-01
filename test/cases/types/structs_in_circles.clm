@@ -1,0 +1,25 @@
+// Structs that hold each other, in circles that share some of them. One member
+// of each circle is reported, in the last struct of it in the file.
+type P = struct { Q[2] q; };
+type Q = struct { P*[2] p; R r; };
+type R = struct { Q q; }; // error
+
+type F = struct { G g; F f; }; // error: `F` is also in itself without `G`
+type G = struct { F f; }; // error
+
+type H = struct { I i; J j; };
+type I = struct { H h; }; // error
+type J = struct { H h; }; // error
+
+type U = union { U[2] us; int x; }; // error
+type E = enum union {
+    E self;
+    void none;
+}; // error
+
+// An array behind a pointer needs the size of its elements.
+type K = struct { void(L[2]*)* call; };
+type L = struct { K k; }; // error
+
+// A slice and a pointer do not.
+type M = struct { M[2][] many; M*? one; M*[3] all; };

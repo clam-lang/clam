@@ -1358,3 +1358,123 @@ int[lib::WIDTH] numbers = { 1, 2, 3 };
     lib.clm parsed
     main.clm parsed
     |}]
+
+let%expect_test
+    "a call in a type uses a struct of another file, which is broken and \
+     repaired" =
+  let checks = start () in
+  let shapes member =
+    ( "shapes.clm",
+      Format.asprintf
+        {|type Shape = struct { %s sides; Shape*? next; };
+type Pair = struct { Shape a; Shape b; };
+|}
+        member )
+  in
+  let hidden member =
+    ( "hidden.clmi",
+      Format.asprintf {|type Key;
+type Cell = struct { %s more; Key*? key; };
+|}
+        member )
+  in
+  let hidden_clm =
+    ( "hidden.clm",
+      {|type Key = Cell;
+int[own()] cells = { 1, 2 };
+constexpr int own() {
+    Cell cell = {};
+    return (int)cell.more[..].len;
+}
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module shapes = #include "shapes";
+module hidden = #include "hidden";
+int[sides()] of_shape = { 1, 2 };
+constexpr int sides() {
+    shapes::Pair pair = {};
+    return (int)pair.b.sides[..].len;
+}
+int[more()] of_cell = { 1, 2 };
+constexpr int more() {
+    hidden::Cell cell = {};
+    return (int)cell.more[..].len;
+}
+|}
+    )
+  in
+  let two = "int[2]" in
+  let all ?(shape = two) ?(cell = two) () =
+    [ shapes shape; hidden cell; hidden_clm; main ]
+  in
+  check checks (all ());
+  print_endline "-- the struct of an included file";
+  check checks (all ~shape:"int[1]" ());
+  check checks (all ~shape:"int[0]" ());
+  check checks (all ~shape:"int*[2]" ());
+  check checks (all ~shape:"Pair" ());
+  check checks (all ());
+  print_endline "-- the struct of an interface";
+  check checks (all ~cell:"int[1]" ());
+  check checks (all ~cell:"int[0]" ());
+  check checks (all ~cell:"Missing" ());
+  check checks (all ());
+  print_endline "-- seen from the module of the interface";
+  check ~root:"hidden.clm" checks (all ());
+  check ~root:"hidden.clm" checks (all ~cell:"int[1]" ());
+  check ~root:"hidden.clm" checks (all ~cell:"Cell" ());
+  check ~root:"hidden.clm" checks (all ~cell:"Key[2]" ());
+  check ~root:"hidden.clm" checks (all ());
+  [%expect
+    {|
+    shapes.clm parsed
+    hidden.clmi parsed
+    main.clm parsed
+    -- the struct of an included file
+    error 99..100: too many values for `int[1]`
+    shapes.clm parsed
+    hidden.clmi kept
+    main.clm parsed
+    shapes.clm parsed
+    hidden.clmi kept
+    main.clm parsed
+    error 152..154: missing members in initializer of `Pair`
+    shapes.clm parsed
+    hidden.clmi kept
+    main.clm parsed
+    shapes.clm parsed
+    hidden.clmi kept
+    main.clm parsed
+    shapes.clm parsed
+    hidden.clmi kept
+    main.clm parsed
+    -- the struct of an interface
+    error 223..224: too many values for `int[1]`
+    shapes.clm kept
+    hidden.clmi parsed
+    main.clm parsed
+    shapes.clm kept
+    hidden.clmi parsed
+    main.clm parsed
+    shapes.clm kept
+    hidden.clmi parsed
+    main.clm parsed
+    shapes.clm kept
+    hidden.clmi parsed
+    main.clm parsed
+    -- seen from the module of the interface
+    hidden.clmi kept
+    hidden.clm parsed
+    error 41..42: too many values for `int[1]`
+    hidden.clmi parsed
+    hidden.clm parsed
+    hidden.clmi parsed
+    hidden.clm parsed
+    hidden.clmi parsed
+    hidden.clm parsed
+    hidden.clmi parsed
+    hidden.clm parsed
+    |}]

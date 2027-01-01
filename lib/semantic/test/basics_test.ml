@@ -784,6 +784,102 @@ let%expect_test "in a file with errors" =
     m: int m
     |}]
 
+let%expect_test "in a constexpr function that a type needs" =
+  (* `area` is checked while the types of the file are read, and not with the
+     other functions. *)
+  check
+    [ Hover; Definition; Highlight ]
+    {|int[area(2)] cells = {};
+
+constexpr int area(int n) {
+//                     ^ n def
+    Pair pair = { n, .b = 3 };
+//  ^^^^ Pair
+//       ^^^^ pair def
+//                ^ n
+//                    ^ b
+    type Inner = struct { Pair whole; };
+//       ^^^^^ Inner def
+//                        ^^^^ Pair
+//                             ^^^^^ whole def
+    Inner inner = { pair };
+//  ^^^^^ Inner
+//        ^^^^^ inner def
+//                  ^^^^ pair
+    return inner.whole.a * pair.b;
+//         ^^^^^ inner
+//               ^^^^^ whole
+//                     ^ a
+//                         ^^^^ pair
+//                              ^ b
+}
+
+type Pair = struct { int a; int b; };
+//   ^^^^ Pair def
+//                       ^ a def
+//                              ^ b def
+|};
+  [%expect
+    {|
+    n: int n
+    Pair: type Pair = struct {
+        int a;
+        int b;
+    };
+    pair: Pair pair
+    b: int b
+    Inner: nothing
+    whole: Pair whole
+    inner: Inner inner
+    a: int a
+    |}]
+
+let%expect_test
+    "in a constexpr function that a struct needs to know its members" =
+  check
+    [ Hover; Definition; Highlight ]
+    {|type Buf = struct { int[size()] cells; int used; };
+//   ^^^ Buf def
+//                      ^^^^ size
+//                              ^^^^^ cells def
+//                                         ^^^^ used def
+
+constexpr int size() {
+//            ^^^^ size def
+    Buf b = {};
+//  ^^^ Buf
+//  ^^^ error: cycle detected when computing the members of `Buf`
+//      ^ b def
+    Buf*? far = nullptr;
+//  ^^^ Buf
+//        ^^^ far def
+    int n = 1;
+//      ^ n def
+    return n;
+//         ^ n
+}
+
+int count(Buf* buf) { return buf.used; }
+//        ^^^ Buf
+//             ^^^ buf def
+//                           ^^^ buf
+//                               ^^^^ used
+|};
+  [%expect
+    {|
+    Buf: type Buf = struct {
+        _ cells;
+        int used;
+    };
+    size: constexpr int size()
+    cells: _ cells
+    used: int used
+    b: _ b
+    far: Buf*? far
+    n: int n
+    buf: Buf* buf
+    |}]
+
 let%expect_test "the example of lib/test_fixture/name_checks.mli" =
   check
     [ Declaration; Definition ]
