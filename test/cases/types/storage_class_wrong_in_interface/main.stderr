@@ -1,0 +1,42 @@
+error: cannot combine `extern` with `static`
+    ┌─ main.clmi:3:8
+  3 │  static extern int is_wrong();
+    │  ------ ^^^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+error: cannot combine `extern` with `static`
+    ┌─ main.clm:2:8
+  2 │  static extern int is_declared();
+    │  ------ ^^^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+error: cannot combine `extern` with `static`
+    ┌─ main.clm:3:8
+  3 │  static extern int is_extern();
+    │  ------ ^^^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+error: cannot combine `extern` with `constexpr`
+    ┌─ main.clm:5:11
+  5 │  constexpr extern int variable = 1;
+    │  --------- ^^^^^^ not allowed with `constexpr`
+    │  │
+    │  `constexpr` here
+error: cannot combine `extern` with `static`
+    ┌─ main.clm:9:8
+  9 │  static extern int passed(key::Key k);
+    │  ------ ^^^^^^ not allowed with `static`
+    │  │
+    │  `static` here
+error: the size of `Key` is not known
+    ┌─ main.clm:10:24
+ 10 │  extern int passed_to_c(key::Key k); // error: the size of `Key` is not known
+    │                         ^^^^^^^^ abstract type
+    = note: only `key.clm` knows its definition
+    = help: use it behind a pointer: `Key*`
+error: cannot combine `extern` with `static`
+    ┌─ main.clm:13:8
+ 13 │  static extern int later();
+    │  ------ ^^^^^^ not allowed with `static`
+    │  │
+    │  `static` here

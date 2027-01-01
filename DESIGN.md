@@ -4537,6 +4537,17 @@ outer: for (size_t i = 0; i < n; i++) {
   }
   ```
 
+  A wrong combination is one mistake. It is not known which of the specifiers is meant, so nothing else is said of what they ask for, and a use of the name is no second error:
+
+  ```c
+  constexpr extern int SIZE; // error: cannot combine `extern` with `constexpr`
+                             // and not that a constant needs a value
+
+  int main() {
+      return SIZE;           // no second error
+  }
+  ```
+
   A `constexpr` function is C++'s and not C23's, and there `constexpr` is not a storage class. So `extern constexpr int f();` is not this error, but one that says that it is not implemented.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.

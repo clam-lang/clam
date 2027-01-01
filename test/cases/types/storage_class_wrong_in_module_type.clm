@@ -1,0 +1,37 @@
+// The names of a wrong declaration are unknown, so they differ from nothing.
+module type Config {
+    static extern int SIZE = 1;
+    static extern int get();
+    constexpr extern int LIMIT = 1;
+}
+
+module impl {
+    int SIZE = 2;
+    int get() { return 2; }
+    int LIMIT = 2;
+}
+
+module checked : Config = impl;
+
+module type Plain {
+    int SIZE;
+    int get();
+}
+
+module wrong {
+    static extern int SIZE;
+    static extern int get();
+}
+
+module also_checked : Plain = wrong;
+
+// Other declarations are still compared.
+module type Of_c { extern int count; }
+
+module native {
+    int count = 1;
+}
+
+module not_checked : Of_c = native; // error: `count` is `extern` in the module type
+
+int main() { return checked::SIZE + checked::get() + also_checked::SIZE; }

@@ -1,0 +1,5 @@
+int is_declared();
+extern int is_extern();
+static extern int is_wrong();
+int variable;
+int main();

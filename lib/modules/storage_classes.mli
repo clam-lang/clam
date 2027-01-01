@@ -33,7 +33,8 @@
 type t =
   | Fit_together  (** `static constexpr int M = 4;` *)
   | Wrong of Source.Diagnostic.t
-      (** The error for the first that cannot be with one before it.:
+      (** The error for the first that cannot be with one before it. It is not
+          known what is meant, so outside of functions the name is unknown:
 
           {v
           static static int a = 1;       duplicate `static` specifier

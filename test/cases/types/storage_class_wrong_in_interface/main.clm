@@ -1,0 +1,15 @@
+// Nothing is said of an `extern` that is only on one side, if it cannot be there.
+static extern int is_declared();
+static extern int is_extern();
+int is_wrong() { return 1; }
+constexpr extern int variable = 1;
+
+// What is passed to C has a known size, and nobody knows whether this is.
+module key = #include "key";
+static extern int passed(key::Key k);
+extern int passed_to_c(key::Key k); // error: the size of `Key` is not known
+
+extern int later();
+static extern int later();
+
+int main() { return is_declared() + is_wrong() + variable + later(); }

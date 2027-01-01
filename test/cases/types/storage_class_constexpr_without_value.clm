@@ -1,0 +1,32 @@
+// A `constexpr` that cannot be there asks for no value.
+constexpr extern int OF_C;
+constexpr thread_local int OF_THREAD;
+constexpr constexpr int TWICE;
+
+module type Config {
+    constexpr extern int SIZE;
+    constexpr thread_local int LIMIT;
+}
+
+module holds(elem : Config) {
+    constexpr extern int IN_FUNCTOR;
+    constexpr thread_local int IN_THREAD;
+}
+
+int[OF_C] of_unknown_length = {}; // no second error
+
+void f() {
+    constexpr extern int N;
+    constexpr thread_local int M;
+    int[N] also = {};
+    int other = "text"; // error: mismatched types
+}
+
+// Here it can.
+constexpr int MISSING;
+
+void g() {
+    constexpr int ALSO_MISSING;
+}
+
+int main() { return 0; }
