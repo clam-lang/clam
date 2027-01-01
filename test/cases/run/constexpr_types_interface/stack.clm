@@ -1,0 +1,27 @@
+module log = #include "log";
+
+type Stack = struct { int depth; int[size()] cells; };
+
+constexpr int size() { return 3; }
+
+// `Holder` and `log::Entry` have a pointer to a `Stack`, which this file defines.
+constexpr int holder() {
+    Stack s = { 4, {} };
+    Holder h = { &s, 2 };
+    return h.stack.depth + h.n;
+}
+constexpr int entry() {
+    Stack s = { 5, {} };
+    log::Entry e = { &s, { 1, 2, 3 } };
+    return e.stack.depth + e.level[2];
+}
+constexpr int SIX = holder();
+constexpr int EIGHT = entry();
+
+int depth(Stack* stack) { return stack.depth + SIX; }
+
+int total() {
+    Stack s = { 1, {} };
+    int[2] counts = { 0, 100 };
+    return depth(&s) + EIGHT + log::count(&counts);
+}

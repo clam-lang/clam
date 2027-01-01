@@ -57,6 +57,8 @@ type inputs = {
   includes : include_ list;
 }
 
+type constexpr = { uses : Resolve.t; checked : Check.constexpr_functions }
+
 type contents = {
   names : Modules.t;
   types : Interface.t;
@@ -64,6 +66,7 @@ type contents = {
   applications : Interface.application list;
   included_modules : Symbol.Module_id.t list;
   externs : Externs.seen;
+  constexpr : constexpr;
   diagnostics : Source.Diagnostic.t list;
 }
 

@@ -103,6 +103,23 @@ type inputs = {
 }
 (** All that an artifact is made from. *)
 
+type constexpr = { uses : Resolve.t; checked : Check.constexpr_functions }
+(** The `constexpr` functions of a file, outside of its functors. [checked] is
+    their bodies and [uses] what each name in them stands for. A constant in a
+    functor of the file can call one of them, and the functor is checked only
+    when a module applies it:
+
+    {v
+    // cells.clm
+    constexpr int width(int n) { return 2 * n; }
+
+    module type Any { type Key; }
+
+    module cells(elem : Any) {
+        int[width(4)] held = {};        runs `width` for each module that
+    }                                   applies `cells`
+    v} *)
+
 type contents = {
   names : Modules.t;  (** what the file declares *)
   types : Interface.t;  (** the types of what the file declares, and no more *)
@@ -115,6 +132,7 @@ type contents = {
       (** the modules that the [includes] of its {!inputs} found, whose types it
           reaches *)
   externs : Externs.seen;  (** the `extern` declarations that the file sees *)
+  constexpr : constexpr;
   diagnostics : Source.Diagnostic.t list;
       (** of the file, from the parser to `Externs`, sorted by position *)
 }

@@ -1,0 +1,21 @@
+error: evaluation of the length of an array failed
+    ┌─ constexpr_call_failed_in_type.clm:1:45
+  1 │  constexpr int divide(int a, int b) { return a / b; }
+    │                                              ^^^^^ this divides by zero
+    ·  
+ 14 │  int[divide(1, 0)] division = {}; // error
+    │      ------------ in this call
+error: mismatched types
+    ┌─ constexpr_call_failed_in_type.clm:10:14
+ 10 │      int* n = true; // error: reported once, and not again for each call
+    │               ^^^^ expected `int*`, found `bool`
+error: evaluation of the length of an array failed
+    ┌─ constexpr_call_failed_in_type.clm:15:5
+ 15 │  int[forever()] steps = {}; // error: too many steps
+    │      ^^^^^^^^^ it takes more than 1048576 steps
+    = help: raise the limit with `-fconstexpr-steps=N`
+error: evaluation of the length of an array failed
+    ┌─ constexpr_call_failed_in_type.clm:16:5
+ 16 │  int[deeper(0)] depth = {}; // error: too many calls
+    │      ^^^^^^^^^ it nests more than 512 calls
+    = help: raise the limit with `-fconstexpr-depth=N`

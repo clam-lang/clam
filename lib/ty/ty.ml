@@ -181,6 +181,33 @@ let body_id = function
   | Abstract _ | Array _ | Slice _ | Function _ | Error ->
       None
 
+(* The types that a type is made of, one level down: `int*` for `int*[4]`. The
+   members of a struct are not among them. *)
+let direct_parts = function
+  | Pointer { pointee = ty; _ }
+  | Slice { element = ty; _ }
+  | Array { element = ty; _ }
+  | Optional ty ->
+      [ ty ]
+  | Function { params; result; is_variadic = _ } ->
+      result :: Iarray.to_list params
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Struct _ | Union _
+  | Enum_union _ | Abstract _ | Error ->
+      []
+
+let rec mentions_error ty =
+  match ty with
+  | Error -> true
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ ->
+      List.exists mentions_error (direct_parts ty)
+
+let rec find_body satisfies ty =
+  match body_id ty with
+  | Some id when satisfies id -> Some ty
+  | Some _ | None -> List.find_map (find_body satisfies) (direct_parts ty)
+
 let rec is_error = function
   | Error -> true
   | Array { element; _ } -> is_error element

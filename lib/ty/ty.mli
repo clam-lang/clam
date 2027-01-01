@@ -366,6 +366,15 @@ val body_id : t -> Body_id.t option
 (** [body_id ty] is which struct, union, enum or enum union [ty] is, or [None]
     for any other type. *)
 
+val mentions_error : t -> bool
+(** [mentions_error ty] is whether there is an [Error] anywhere in [ty] as it is
+    written, as in `int(Missing)*`. It does not look at members. *)
+
+val find_body : (Body_id.t -> bool) -> t -> t option
+(** [find_body satisfies ty] is the first struct, union, enum or enum union in
+    [ty] as it is written whose body [satisfies], or [None]: `Point` for the
+    body of `Point` and `int(Point*[4])`. It does not look at members. *)
+
 type substitution = {
   whole : t -> slot option;
       (** what to put for a type with all that is in it. It is asked of each

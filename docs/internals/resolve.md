@@ -160,10 +160,32 @@ error: cannot use `x` from another case of the `switch`
 | Name | Found by | Why |
 |---|---|---|
 | the types in declarations at the top level, with the names in their lengths | `Interface` | it reads those declarations, and asks `Resolve.in_initializer` for the names in a constant |
-| what is wrong with a name in the initializer of a `constexpr` constant, or in an index that the length of a `T[*]` is counted from | `Interface` | it evaluates them with `Resolve.in_initializer`, also in a `.clmi`, which never comes here. `Resolve.run` still finds those names, for an editor, but does not report them again |
+| what is wrong with a name in the initializer of a `constexpr` constant, or in an index that the length of a `T[*]` is counted from | `Interface` | it evaluates them with `Resolve.in_initializer`, also in a `.clmi`. `Resolve.run` still finds those names, for an editor, but does not report them again |
 | `width` in `size.width`, and methods | `Check` | the type of `size` has to be known |
 | `.circle` in `case .circle(r):` | `Check` | it is a case of the type of the operand. The `r` is declared here, in the body of the clause |
 | `outer` in `break outer;` | `Check` | a label is not an ordinary name |
+
+## Of an included module, only some functions are resolved
+
+This phase comes before `Interface`, as a type can call a `constexpr` function, whose body then has to be known:
+
+```c
+constexpr int twice(int n) { return 2 * n; }
+int[twice(2)] cells = {};
+int plain(int n) { return n; }
+
+module type Any {}
+module cell(elem : Any) {
+    int four = twice(2);
+}
+```
+
+| The file is | Resolved before `Interface.read` | Later |
+|---|---|---|
+| the one that is compiled | all of it (`Resolve.run`) | |
+| included | `twice` (`Resolve.constexpr_functions`) | `four`, if the functor is applied (`Resolve.functors`), and never `plain` |
+
+`Resolve.functors` goes on from the result for `twice`, so the numbers of the symbols stay unique in the file.
 
 ## Where to look
 

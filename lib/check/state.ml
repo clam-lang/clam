@@ -5,6 +5,12 @@ module Elaborate = Interface.Elaborate
 
 type local_type = Being_defined | Defined of Ty.slot
 
+type kept = {
+  locals : Ty.slot Symbols.t;
+  names : Named.name list;
+  next_label : int;
+}
+
 type t = {
   target : Target.t;
   resolved : Resolve.t;
@@ -19,13 +25,14 @@ type t = {
   mutable next_label : int;
   mutable names : Named.name list;
   flow : Flow.t;
-  addressed : Symbol.Set.t;
+  addressed : Symbol.Set.t Lazy.t;
   call : Constant.call;
 }
 
 let report st = Diagnostics.report st.diagnostics
 let report_all st = Diagnostics.report_all st.diagnostics
 let report_at st = Diagnostics.report_at st.diagnostics
+let bodies st = Elaborate.known_bodies st.elaborate
 let structs st = Elaborate.structs st.elaborate
 let enums st = Elaborate.enums st.elaborate
 let incomplete st ty = Elaborate.incomplete st.elaborate ty
@@ -36,16 +43,15 @@ let enumerators st ({ id; _ } : Ty.enum) =
   | None -> failwith "an enum with no body"
 
 let is_type st symbol =
-  Symbols.mem symbol st.local_types
-  || Option.is_some (st.declarations.type_ symbol)
+  Symbols.mem symbol st.local_types || st.declarations.is_type symbol
 
 let top_level st module_ (token : Token.t option) =
-  match Option.bind token Token.name with
-  | None -> None
-  | Some name -> (
+  match (token, Option.bind token Token.name) with
+  | None, _ | _, None -> None
+  | Some { span = used_at; _ }, Some name -> (
       match Modules.find name module_ with
       | Some (Known { symbol; _ }) ->
-          st.declarations.value symbol
+          st.declarations.value symbol ~used_at
           |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
       | Some (Unknown | Unusable _) | None -> None)
 
@@ -58,15 +64,16 @@ let named st path =
     report_at st (Ast.span path) diagnostic;
     unknown
   in
-  match Resolve.use path st.resolved with
-  | None -> unknown
-  | Some symbol -> (
-      match
-        (Symbols.find_opt symbol st.local_types, st.declarations.type_ symbol)
-      with
-      | Some (Defined ty), _ | None, Some ty -> ty
-      | Some Being_defined, _ -> reported Interface.defined_as_itself
-      | None, None -> reported Interface.not_a_type)
+  match (Resolve.use path st.resolved, Ast.span path) with
+  | None, _ | _, None -> unknown
+  | Some symbol, Some used_at -> (
+      match Symbols.find_opt symbol st.local_types with
+      | Some (Defined ty) -> ty
+      | Some Being_defined -> reported Interface.defined_as_itself
+      | None -> (
+          match st.declarations.type_ symbol ~used_at with
+          | Some ty -> ty
+          | None -> reported Interface.not_a_type))
 
 let declare_enumerator st (declared : Elaborate.declared) =
   match declared with
@@ -80,10 +87,15 @@ let declare_enumerator st (declared : Elaborate.declared) =
           let constant = Interface.Enumerator { enum; value } in
           st.constants <- Symbols.add symbol constant st.constants)
 
+let nothing_kept : kept = { locals = Symbols.empty; names = []; next_label = 0 }
+
+let kept ({ locals; names; next_label; _ } : t) : kept =
+  { locals; names; next_label }
+
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
-let create target module_id ~resolved ~declarations ~structs ~enums ~constant
-    ~call ~addressed =
+let create target module_id ~resolved ~declarations ~bodies ~constant ~call
+    ~addressed ~kept:({ locals; names; next_label } : kept) =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
@@ -94,19 +106,18 @@ let create target module_id ~resolved ~declarations ~structs ~enums ~constant
         module_id;
         diagnostics;
         elaborate =
-          Elaborate.create target module_id In_function ~diagnostics ~structs
-            ~enums
+          Elaborate.create target module_id In_function ~diagnostics ~bodies
             ~constant:(fun purpose e -> constant (Lazy.force st) purpose e)
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path)
             ~declare:(fun enumerator ->
               declare_enumerator (Lazy.force st) enumerator);
-        locals = Symbols.empty;
+        locals;
         local_types = Symbols.empty;
         constants = Symbols.empty;
         being_read = Symbols.empty;
-        next_label = 0;
-        names = [];
+        next_label;
+        names;
         flow = Flow.create ();
         addressed;
         call = (fun callee args ~at -> call (Lazy.force st) callee args ~at);
@@ -118,6 +129,17 @@ let owned_by st owner f =
   let outside = st.elaborate in
   st.elaborate <- Elaborate.owned_by outside owner;
   Fun.protect f ~finally:(fun () -> st.elaborate <- outside)
+
+let aside st owner f =
+  let outside = st.elaborate in
+  let within = Elaborate.aside outside in
+  st.elaborate <- Elaborate.owned_by within owner;
+  Fun.protect
+    (fun () -> Flow.aside st.flow f)
+    ~finally:(fun () ->
+      st.elaborate <- outside;
+      st.names <-
+        List.rev_append (Elaborate.member_declarations within) st.names)
 
 let is_in_functor st =
   match Elaborate.owner st.elaborate with
@@ -207,7 +229,7 @@ type found = {
   names : Named.name list;
 }
 
-let finish st =
+let finish (st : t) =
   {
     structs = structs st;
     diagnostics = Diagnostics.to_list st.diagnostics;

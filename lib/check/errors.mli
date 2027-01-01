@@ -1097,7 +1097,14 @@ val enumerator_not_constant :
     gives, with the help ``raise the limit with `-fconstexpr-depth=N` ``. A
     result that points to a local of the call is ``a constant cannot point to
     memory of its evaluation``. A function that is not `constexpr` cannot run at
-    all ({!not_constexpr_call}).
+    all:
+
+    {v
+    int one() { return 1; }
+    int start = one();
+
+    error: cannot call non-`constexpr` function `one` in a constant expression
+    v}
 
     Two pointers to functions are never compared, also to one function, as two
     names may be one function. A pointer to a function is still not null:
@@ -1117,17 +1124,6 @@ val enumerator_not_constant :
     that points to a variable of the module or is a slice that is not of a
     string literal, and a result that is a function of C. *)
 
-val not_constexpr_call : Source.Span.t -> string -> Diagnostic.t
-(** [not_constexpr_call span name] is for a call of the function [name], which
-    is not `constexpr`, where a constant is needed:
-
-    {v
-    int one() { return 1; }
-    int start = one();
-
-    error: cannot call non-`constexpr` function `one` in a constant expression
-    v} *)
-
 val only_called :
   Source.Span.t -> name:string -> type_in_c:string -> Diagnostic.t
 (** [only_called span ~name ~type_in_c] is for a function [name] of a C header
@@ -1143,19 +1139,6 @@ val only_called :
 
     "`next` as a value, with the C type `int (int) __attribute__((ms_abi))`, is
     not implemented yet". *)
-
-val call_in_type_not_implemented : Source.Span.t -> Diagnostic.t
-(** [call_in_type_not_implemented span] is for a call of a `constexpr` function
-    in a type or in the initializer of a `constexpr` constant, which needs the
-    body while the interface is read:
-
-    {v
-    constexpr int twice(int n) { return n * 2; }
-    int[twice(2)] cells = {};
-
-    error: calling a function in a type or a `constexpr` constant is not implemented yet
-      at `twice`
-    v} *)
 
 val non_constexpr_in_constexpr : Source.Span.t -> string -> Diagnostic.t
 (** [non_constexpr_in_constexpr span name] is for a call of the function [name],

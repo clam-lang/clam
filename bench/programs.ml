@@ -40,6 +40,19 @@ let locals n =
     (repeat n @@ fun i -> Format.asprintf "    int x%d = x%d + 1;" (i + 1) i)
     n
 
+(* The length of each array calls a function that is declared below it, and each
+   constant calls it with the one before. *)
+let constexpr_calls n =
+  let call i =
+    Format.asprintf
+      {|int[next_%d(1)] cells_%d = {};
+constexpr int next_%d(int n) { return n %% 7 + 1; }
+constexpr int VALUE_%d = next_%d(VALUE_%d);|}
+      i i i (i + 1) i i
+  in
+  Format.asprintf {|constexpr int VALUE_0 = 1;
+%s|} (repeat n call)
+
 let enum_values n =
   Format.asprintf {|type Code = enum : int {
 %s
@@ -411,6 +424,11 @@ let constructs =
       name = "locals";
       sizes = [ 500; 1000; 2000 ];
       program = (fun n -> compiles (main (locals n)));
+    };
+    {
+      name = "constexpr-calls";
+      sizes = [ 250; 500; 1000 ];
+      program = (fun n -> compiles (main (constexpr_calls n)));
     };
     {
       name = "enum-values";

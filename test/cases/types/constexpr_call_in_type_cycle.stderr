@@ -1,0 +1,32 @@
+error: cycle detected when computing the type of `row`
+    ┌─ constexpr_call_in_type_cycle.clm:4:33
+  4 │  constexpr int length() { return row[0]; } // error: through the type of `row`
+    │                                  ^^^ this needs the type that it is a part of
+error: cycle detected when evaluating `SELF`
+    ┌─ constexpr_call_in_type_cycle.clm:6:15
+  6 │  constexpr int SELF = itself(1); // error: a cycle, though the call never gets to `SELF`
+    │                ^^^^ its value needs itself
+error: cycle detected when evaluating `LATER`
+    ┌─ constexpr_call_in_type_cycle.clm:11:15
+ 11 │  constexpr int LATER = asked_first(); // error: the same, with the function first
+    │                ^^^^^ its value needs itself
+error: cycle detected when evaluating `MIDDLE`
+    ┌─ constexpr_call_in_type_cycle.clm:15:15
+ 15 │  constexpr int MIDDLE = other() + 1; // error: through two functions
+    │                ^^^^^^ its value needs itself
+error: cycle detected when evaluating `Second`
+    ┌─ constexpr_call_in_type_cycle.clm:22:37
+ 22 │  constexpr int kinds() { return (int)Second; } // error: through an enumerator
+    │                                      ^^^^^^ needs the enum that declares it
+error: type is defined as itself
+    ┌─ constexpr_call_in_type_cycle.clm:26:5
+ 26 │      Row cells = {}; // error: through a type
+    │      ^^^ refers to the type being defined
+error: cycle detected when checking `local`
+    ┌─ constexpr_call_in_type_cycle.clm:31:9
+ 31 │      int[local()] cells = {}; // error: through its own body
+    │          ^^^^^^^ the body of `local` needs this value
+error: cycle detected when checking `mutual`
+    ┌─ constexpr_call_in_type_cycle.clm:40:9
+ 40 │      int[mutual()] cells = {}; // error: through the body of `mutual`
+    │          ^^^^^^^^ the body of `mutual` needs this value

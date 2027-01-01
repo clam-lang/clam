@@ -10,6 +10,8 @@
   ast
   modules
   named
+  resolve
+  check
   interface
   externs
   c_headers))

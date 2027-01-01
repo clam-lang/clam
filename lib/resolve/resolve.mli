@@ -81,19 +81,26 @@ val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
     for what `Interface` reports. [m] is as {!Modules.of_implementation} gives
     it for the same [file]. *)
 
-val for_functors : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
-(** [for_functors m file] is what {!run} gives, but only for the bodies of the
-    functors in [file], and of the `constexpr` functions outside of them, which
-    a constant in a functor can call:
+val constexpr_functions : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
+(** [constexpr_functions m file] is what {!run} gives, but only for the
+    `constexpr` functions of [file] outside of its functors. It is for a module
+    that is included, as a constant that it declares can call one of them:
 
     {v
     constexpr int twice(int n) { return 2 * n; }    looked up
     int plain(int n) { return n; }                  not looked up
 
     module cell(elem : Any) {
-        int four = twice(2);                        looked up
+        int four = twice(2);                        not looked up
     }
     v} *)
+
+val functors : Modules.t -> Ast.file -> after:t -> t * Source.Diagnostic.t list
+(** [functors m file ~after] is [after] with what the names in the bodies of the
+    functors in [file] stand for, and what there is to report about those.
+    [after] is what {!constexpr_functions} gave for [m] and [file], and the
+    numbers of the symbols go on after the ones in it. In the example above,
+    `twice(2)` is looked up now. *)
 
 val in_initializer : Modules.t -> Ast.expr -> t * Source.Diagnostic.t list
 (** [in_initializer m e] looks up the names in [e], an expression at the top

@@ -1,0 +1,18 @@
+error: mismatched types
+    ┌─ main.clm:12:18
+ 12 │      return first(&plain);
+    │                   ^^^^^^ expected `alignas(16) struct desc*`, found `struct desc*`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:21:13
+ 21 │  int[is_null(any())] in_constant = {};
+    │              ^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*?`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`
+error: mismatched types
+    ┌─ main.clm:24:17
+ 24 │      int[is_null(any())] numbers = {};
+    │                  ^^^^^ expected `alignas(16) struct desc*?`, found `struct desc*?`
+    = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
+    = help: declare what it points to as a `desc_t`

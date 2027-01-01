@@ -1,0 +1,7 @@
+module stdio = #include "<stdio.h>";
+module stack = #include "stack";
+
+int main() {
+    stdio::printf(c"%d\n", stack::total());
+    return 0;
+}

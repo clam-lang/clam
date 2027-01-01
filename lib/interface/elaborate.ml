@@ -41,6 +41,21 @@ type instance = {
   sizes : checked_in;
 }
 
+type bodies = {
+  mutable structs : Ty.structs;
+  mutable enums : Ty.enums;
+  mutable unread : Body_id.Set.t;
+      (** the structs, unions and enum unions that were met, and whose members
+          are not known yet, or not checked *)
+  mutable has_reported : bool;
+}
+
+let bodies ~structs ~enums =
+  { structs; enums; unread = Body_id.Set.empty; has_reported = false }
+
+let has_reported { has_reported; _ } = has_reported
+let is_unread { unread; _ } id = Body_id.Set.mem id unread
+
 type t = {
   target : Target.t;
   module_id : Symbol.Module_id.t;
@@ -63,14 +78,13 @@ and store = {
       (** whose size is not checked yet, as an element can be waiting *)
   mutable reported : made_array list;
       (** those of instances that were too large *)
-  mutable structs : Ty.structs;
-  mutable enums : Ty.enums;
+  bodies : bodies;
   mutable member_declarations : Named.name list;
       (** the name of each member of a body that was written here, the last one
           first *)
 }
-(** What is known of the bodies in a file, whatever names are in scope where
-    they are written. *)
+(** What is left to do for the bodies that were met, whatever names are in scope
+    where they are written. *)
 
 and waiting = {
   id : Body_id.t;
@@ -80,8 +94,19 @@ and waiting = {
 }
 (** A body whose members have not been read. *)
 
-let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
-    ~tag ~declare =
+let store bodies =
+  {
+    waiting = [];
+    instances = Body_id.Map.empty;
+    left_to_others = Body_id.Set.empty;
+    arrays = [];
+    reported = [];
+    bodies;
+    member_declarations = [];
+  }
+
+let create target module_id place ~diagnostics ~bodies ~constant ~name ~tag
+    ~declare =
   {
     target;
     module_id;
@@ -91,32 +116,24 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
     tag;
     constant;
     declare;
-    store =
-      {
-        waiting = [];
-        instances = Body_id.Map.empty;
-        left_to_others = Body_id.Set.empty;
-        arrays = [];
-        reported = [];
-        structs;
-        enums;
-        member_declarations = [];
-      };
+    store = store bodies;
     diagnostics;
   }
 
+let aside t = { t with store = store t.store.bodies }
 let owner t = t.owner
 let owned_by t owner = { t with owner }
 
 let inside t owner ~constant ~name ~tag ~declare =
   { (owned_by t owner) with constant; name; tag; declare }
 
-let structs t = t.store.structs
-let enums t = t.store.enums
+let known_bodies t = t.store.bodies
+let structs t = t.store.bodies.structs
+let enums t = t.store.bodies.enums
 let member_declarations t = t.store.member_declarations
 
 let enumerators_of t id =
-  Body_id.Map.find_opt id t.store.enums |> Option.value ~default:[]
+  Body_id.Map.find_opt id t.store.bodies.enums |> Option.value ~default:[]
 
 let report t = Diagnostics.report t.diagnostics
 let report_all t = Diagnostics.report_all t.diagnostics
@@ -332,7 +349,7 @@ let incomplete t (ty : Ty.t) =
   | Abstract symbol -> incomplete_in_module symbol
   | (Struct id | Union id)
     when Symbol.Module_id.equal (Body_id.module_id id) Symbol.Module_id.c
-         && not (Body_id.Map.mem id t.store.structs) ->
+         && not (Body_id.Map.mem id t.store.bodies.structs) ->
       Some (incomplete_in_c ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
@@ -405,11 +422,16 @@ let basic t node =
       | None -> rejected t node (fun span -> not_a_type span name))
   | _ -> not_implemented t node (Format.asprintf "the type `%s` is" name)
 
+let wait_for_members t ({ id; _ } as body : waiting) =
+  let { bodies; waiting; _ } = t.store in
+  t.store.waiting <- body :: waiting;
+  bodies.unread <- Body_id.Set.add id bodies.unread
+
 let struct_ t ~name node : Ty.t =
   let body kind start =
     let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
     let members = Ty_struct.members node in
-    t.store.waiting <- { id; kind; members; within = t } :: t.store.waiting;
+    wait_for_members t { id; kind; members; within = t };
     id
   in
   match (Ty_struct.kind node, span node) with
@@ -430,8 +452,8 @@ let enum_union t fixed_type ~name node : Ty.t =
   | Some tag, Some { start; _ } ->
       let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
       let members = Ty_enum_union.members node in
-      let body = { id; kind = Enum_union_body { tag }; members; within = t } in
-      t.store.waiting <- body :: t.store.waiting;
+      wait_for_members t
+        { id; kind = Enum_union_body { tag }; members; within = t };
       Enum_union id
   | None, _ | _, None -> Error
 
@@ -559,7 +581,8 @@ let define_enum t (enum : Ty.enum) found =
   let named { name; known; _ } : Ty.enumerator =
     { name; value = known.value }
   in
-  t.store.enums <- Body_id.Map.add enum.id (List.map named found) t.store.enums;
+  t.store.bodies.enums <-
+    Body_id.Map.add enum.id (List.map named found) t.store.bodies.enums;
   found
   |> List.iter (fun { token; known; _ } ->
       t.declare (Read { token; enum; value = known.value }))
@@ -689,7 +712,7 @@ let several t node (slot : Ty.slot) =
   | Own | Less _ -> slot
   | More _ ->
       let layout =
-        Layout.of_type t.store.structs slot.ty
+        Layout.of_type t.store.bodies.structs slot.ty
         |> Layout.with_alignment slot.alignment
       in
       if Layout.can_be_in_array layout then slot
@@ -1174,12 +1197,20 @@ let without_itself t id { member; span; name_span = _ } : Ty.member =
   in
   let { slot = { ty; _ }; name; _ } : Ty.member = member in
   if Option.is_none name then member
-  else if Ty.holds_by_value t.store.structs id ty then without contains_itself
-  else if Ty.needs_first t.store.structs id ty then without array_of_itself
+  else if Ty.holds_by_value t.store.bodies.structs id ty then
+    without contains_itself
+  else if Ty.needs_first t.store.bodies.structs id ty then
+    without array_of_itself
   else member
 
 let set_body t id body =
-  t.store.structs <- Body_id.Map.add id body t.store.structs
+  t.store.bodies.structs <- Body_id.Map.add id body t.store.bodies.structs
+
+let replace_bodies t structs =
+  t.store.bodies.structs <-
+    Body_id.Map.union
+      (fun _ replacing _ -> Some replacing)
+      structs t.store.bodies.structs
 
 let define t { id; kind; _ } members =
   match kind with
@@ -1266,7 +1297,7 @@ let rec check_instantiated t substitution ~used_at (ty : Ty.t) =
    [Ord<Key = int>], [of_] is the [Pair] of [Ord] and [id] is a new one, which
    gets the members [int* first] and [int* second]. *)
 let define_instance t id { of_; substitution; used_at; sizes } =
-  match Body_id.Map.find_opt of_ t.store.structs with
+  match Body_id.Map.find_opt of_ t.store.bodies.structs with
   | None -> failwith "an instance of a body that is not known"
   | Some body ->
       let check ({ slot; _ } : Ty.member) =
@@ -1317,14 +1348,17 @@ let rec elaborate_waiting t done_ =
    file is the second, so that its size is checked here, and with this file's
    [substitution] so is that of each instance in it. *)
 let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
-  let { structs; enums; instances; left_to_others; _ } = t.store in
+  let { bodies; instances; left_to_others; _ } = t.store in
+  let { structs; enums; unread; _ } = bodies in
   let ask left_to_others =
+    bodies.unread <- Body_id.Set.add id unread;
     t.store.left_to_others <- left_to_others;
     t.store.instances <-
       Body_id.Map.add id { of_; substitution; used_at; sizes } instances
   in
   match Body_id.Map.find_opt of_ enums with
-  | Some enumerators -> t.store.enums <- Body_id.Map.add id enumerators enums
+  | Some enumerators ->
+      t.store.bodies.enums <- Body_id.Map.add id enumerators enums
   | None -> (
       let is_known =
         Body_id.Map.mem id structs || Body_id.Map.mem id instances
@@ -1402,8 +1436,17 @@ let type_of_body id : Ty.body -> Ty.t = function
   | Cases _ -> Enum_union id
 
 let check_sizes t bodies =
-  let layout_of = Layout.of_type t.store.structs in
-  let type_of id = type_of_body id (Body_id.Map.find id t.store.structs) in
+  let layout_of = Layout.of_type t.store.bodies.structs in
+  let type_of id =
+    type_of_body id (Body_id.Map.find id t.store.bodies.structs)
+  in
+  let is_wrong { id; declared; _ } =
+    Layout.is_too_large (layout_of (type_of id))
+    || List.exists
+         (fun { member; _ } -> Ty.mentions_error member.slot.ty)
+         declared
+  in
+  if List.exists is_wrong bodies then t.store.bodies.has_reported <- true;
   List.iter (check_body_size t layout_of ~type_of) bodies;
   List.rev t.store.arrays |> List.iter (check_array_size t layout_of);
   t.store.arrays <- []
@@ -1415,7 +1458,9 @@ let check_sizes t bodies =
      without_itself       a member that has its own struct in it becomes [Error]
      with_members         the body is stored again, without such members
      check_sizes          each body and array has a size now, and it can be
-                          worked out as none is without an end *)
+                          worked out as none is without an end
+
+   Only then is a body no longer [unread]. *)
 let finish t =
   let was_made_again { id; origin; _ } =
     match origin with
@@ -1429,13 +1474,17 @@ let finish t =
   |> List.map (fun ({ id; declared; _ } as defined) ->
       let members = List.map (without_itself t id) declared in
       let body =
-        Body_id.Map.find id t.store.structs
+        Body_id.Map.find id t.store.bodies.structs
         |> Ty.with_members (Iarray.of_list members)
       in
       set_body t id body;
       let with_member member declared = { declared with member } in
       { defined with declared = List.map2 with_member members declared })
-  |> check_sizes t
+  |> check_sizes t;
+  let { bodies; _ } = t.store in
+  List.iter
+    (fun { id; _ } -> bodies.unread <- Body_id.Set.remove id bodies.unread)
+    made
 
 type about_param = { qualifiers : Ty.qualifiers; alignment : Ty.alignment }
 

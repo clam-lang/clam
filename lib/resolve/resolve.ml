@@ -576,8 +576,9 @@ let run module_ file =
   functors st decls;
   finish st
 
-let constexpr_functions st bodies =
-  bodies
+let constexpr_functions module_ file =
+  let st = start_in_file module_ in
+  Modules.bodies_of_file (File.decls file) module_
   |> List.iter (fun ({ names; decls; owner = _ } : Modules.body) ->
       decls
       |> List.iter (function
@@ -586,13 +587,18 @@ let constexpr_functions st bodies =
         | Decl_fn _ | Decl_type _ | Decl_var _ | Decl_static_assert _
         | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
         | Decl_using _ | Decl_error _ ->
-            ()))
+            ()));
+  finish st
 
-let for_functors module_ file =
-  let st = start_in_file module_ in
-  let decls = File.decls file in
-  Modules.bodies_of_file decls module_ |> constexpr_functions st;
-  functors st decls;
+let functors module_ file ~after =
+  let st =
+    {
+      module_;
+      resolved = { after with next_index = after.next_index };
+      diagnostics = Diagnostics.create ();
+    }
+  in
+  functors st (File.decls file);
   finish st
 
 let definition (token : Token.t) t =

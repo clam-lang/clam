@@ -4,6 +4,19 @@
   (deps strict.h plain.h whole.h partial.h))
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source c_headers interface_artifact core_eval driver)
+ (libraries
+  stdx
+  fs
+  source
+  symbol
+  zarith
+  target
+  typed
+  resolve
+  check
+  c_headers
+  interface_artifact
+  core_eval
+  driver)
  (preprocess
   (pps ppx_expect)))

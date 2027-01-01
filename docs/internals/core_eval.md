@@ -7,7 +7,8 @@
         |
       Check            needs a constant here, finds a call of a `constexpr` function
         |
-      Check            checks `triangle`, if it has not yet
+      Check            checks `triangle`, if it has not yet: a constant in a
+                       type can come before it
       Lower            lowers `triangle` alone
         |
       Core_eval        runs its Core with the argument 3

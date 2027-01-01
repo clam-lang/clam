@@ -80,11 +80,6 @@ error: module-level variable without an initializer
     ┌─ array_types.clm:13:14
  13 │  int[good[0]] element;
     │               ^^^^^^^ missing an initializer
-error: cannot call non-`constexpr` function `f` in a constant expression
-    ┌─ array_types.clm:14:5
- 14 │  int[f()] called;
-    │      ^ `f` is not `constexpr`
-    = note: only a `constexpr` function can run at compile time
 error: module-level variable without an initializer
     ┌─ array_types.clm:14:10
  14 │  int[f()] called;

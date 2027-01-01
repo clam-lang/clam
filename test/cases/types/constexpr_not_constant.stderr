@@ -5,7 +5,7 @@ error: attempt to use a non-constant value in a constant
 error: cannot call non-`constexpr` function `one` in a constant expression
     ┌─ constexpr_not_constant.clm:6:22
   6 │  constexpr int CALL = one();
-    │                       ^^^ `one` is not `constexpr`
+    │                       ^^^^^ `one` is not `constexpr`
     = note: only a `constexpr` function can run at compile time
 error: evaluation of a constant failed
     ┌─ constexpr_not_constant.clm:7:26

@@ -1,0 +1,101 @@
+// Calls of `constexpr` functions in types and in `constexpr` constants.
+
+module c = #include "<stdio.h>";
+
+// Everything is used above its declaration.
+int[width(HALF)] row = {};
+constexpr int width(int n) { return 2 * n + extra::ROWS; }
+constexpr int HALF = half(LIMIT);
+constexpr int half(int n) { return n / 2; }
+constexpr int LIMIT = 8;
+
+module extra {
+    constexpr int ROWS = rows();
+    constexpr int rows() { return 2; }
+}
+
+type Size = enum {
+    Small = half(6),
+    Large = width(Small) + (int)Small,
+};
+
+type Flags = struct {
+    unsigned low : half(8);
+    unsigned high : extra::rows() + 1;
+};
+
+// Counted from an index that a call gives: 5 elements.
+int[*] counted = { 1, 2, 3, 4, [half(8)] = 7 };
+
+// A function gets a function, and has types of its own that need calls.
+constexpr int apply(int(int)* f, int n) { return f(n); }
+constexpr int sum_to(int n) {
+    type Cells = int[width(3)];
+    type Step = enum { One = half(2) };
+    Cells cells = {};
+    int sum = 0;
+    for (int i = 0; i <= n; i += (int)One) {
+        cells[i] = i;
+        sum += cells[i];
+    }
+    return sum;
+}
+constexpr int APPLIED = apply(half, sum_to(4));
+constexpr bool IS_LARGE = width(1) > 3;
+constexpr Size SIZE = larger(Small);
+constexpr Size larger(Size size) { return size == Small ? Large : size; }
+
+// The members of a struct are known when a constant that no type needs is
+// evaluated.
+type Point = struct { int x; int[half(4)] rest; };
+constexpr Point at(int x) {
+    Point p = { x, { x + 1, x + 2 } };
+    return p;
+}
+constexpr int sum(Point p) { return p.x + p.rest[1]; }
+constexpr int SUM = sum(at(1));
+
+module type Any { type Key; }
+module cell(elem : Any) {
+    int[width(1)] cells = {};
+    int count() {
+        int[half(6)] local = {};
+        return (int)(cells[..].len + local[..].len);
+    }
+}
+module ints {
+    type Key = int;
+}
+module of_ints = cell(ints);
+
+int kind(int n) {
+    switch (n) {
+        case half(2): {
+            return 10;
+        }
+        default: {
+            return 20;
+        }
+    }
+}
+
+int main() {
+    Flags flags = { 15, 7 };
+    c::printf(c"row %d, counted %d\n", (int)row[..].len, (int)counted[..].len);
+    c::printf(c"HALF %d, ROWS %d\n", HALF, extra::ROWS);
+    c::printf(
+        c"Small %d, Large %d, SIZE %d\n",
+        (int)Small,
+        (int)Large,
+        (int)SIZE
+    );
+    c::printf(c"low %d, high %d\n", (int)flags.low, (int)flags.high);
+    c::printf(
+        c"APPLIED %d, SUM %d, IS_LARGE %d\n",
+        APPLIED,
+        SUM,
+        (int)IS_LARGE
+    );
+    c::printf(c"of_ints %d, kind %d\n", of_ints::count(), kind(1));
+    return 0;
+}

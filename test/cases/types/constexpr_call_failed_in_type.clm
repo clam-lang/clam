@@ -1,0 +1,21 @@
+constexpr int divide(int a, int b) { return a / b; }
+
+constexpr int forever() {
+    loop {}
+}
+
+constexpr int deeper(int n) { return deeper(n + 1); }
+
+constexpr int wrong() {
+    int* n = true; // error: reported once, and not again for each call
+    return 1;
+}
+
+int[divide(1, 0)] division = {}; // error
+int[forever()] steps = {}; // error: too many steps
+int[deeper(0)] depth = {}; // error: too many calls
+int[wrong()] first = {};
+int[wrong()] second = {};
+constexpr int THIRD = wrong();
+
+int main() { return 0; }

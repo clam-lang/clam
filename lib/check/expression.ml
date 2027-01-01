@@ -117,22 +117,21 @@ type name =
   | Type_name
 
 (* What a symbol is. [None] when its declaration has been reported. *)
-let kind_of (st : State.t) symbol =
+let kind_of (st : State.t) symbol ~used_at =
+  let declared ({ kind; _ } : Interface.value) =
+    match kind with
+    | Variable slot -> Local_or_global slot
+    | Constant constant -> Constant_name constant
+    | Function { signature; _ } -> Function_name signature
+    | Expression { slot; gives } -> Expression_name { slot; gives }
+  in
   match
-    ( Symbols.find_opt symbol st.locals,
-      Symbols.find_opt symbol st.constants,
-      st.declarations.value symbol )
+    (Symbols.find_opt symbol st.locals, Symbols.find_opt symbol st.constants)
   with
-  | Some slot, _, _ | None, None, Some { kind = Variable slot; _ } ->
-      Some (Local_or_global slot)
-  | None, Some constant, _ | None, None, Some { kind = Constant constant; _ } ->
-      Some (Constant_name constant)
-  | None, None, Some { kind = Function { signature; _ }; _ } ->
-      Some (Function_name signature)
-  | None, None, Some { kind = Expression { slot; gives }; _ } ->
-      Some (Expression_name { slot; gives })
-  | None, None, None when is_type st symbol -> Some Type_name
-  | None, None, None -> None
+  | Some slot, _ -> Some (Local_or_global slot)
+  | None, Some constant -> Some (Constant_name constant)
+  | None, None when is_type st symbol -> Some Type_name
+  | None, None -> st.declarations.value symbol ~used_at |> Option.map declared
 
 (* Reports a use of something `static` of a C header that is in another C file
    than this code. [symbol] can be of a module like `own` after `module own :
@@ -143,8 +142,9 @@ let report_other_copy (st : State.t) e symbol =
       (Interface.Static_of_header.Functors, Interface.Static_of_header.in_body)
     else (File st.module_id, Interface.Static_of_header.through_another_file)
   in
-  let real = st.declarations.real_value symbol in
-  st.declarations.value real
+  let used_at = expr_span e in
+  let real = st.declarations.real_value symbol ~used_at in
+  st.declarations.value real ~used_at
   |> Option.and_then Interface.static
   |> Option.and_then
        (Interface.Static_of_header.other_copy user ~path:[]
@@ -161,7 +161,8 @@ let takes ({ params; is_variadic; _ } : Ty.signature) args =
 let named (st : State.t) e =
   Uses.named st.resolved e
   |> Option.and_then (fun symbol ->
-      kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
+      let used_at = expr_span (Uses.without_parens e) in
+      kind_of st symbol ~used_at |> Option.map (fun kind -> (symbol, kind)))
 
 (* What `&` on [e] reports when [e] has no place. A constant that Clam declares,
    other than an enumerator, is `constexpr`: C23 gives it an address, as it is
@@ -169,7 +170,9 @@ let named (st : State.t) e =
 let no_address_of (st : State.t) e =
   match
     Uses.named st.resolved e
-    |> Option.and_then (fun symbol -> st.declarations.value symbol)
+    |> Option.and_then (fun symbol ->
+        let used_at = expr_span (Uses.without_parens e) in
+        st.declarations.value symbol ~used_at)
   with
   | Some
       {
@@ -490,7 +493,7 @@ let rec narrowable (st : State.t) (e : Typed.expr) =
         },
       Optional _ )
     when Symbols.mem symbol st.locals
-         && not (Symbol.Set.mem symbol st.addressed) ->
+         && not (Symbol.Set.mem symbol (Lazy.force st.addressed)) ->
       Some symbol
   | _ -> None
 
@@ -609,7 +612,9 @@ let pointee (pointer : Typed.expr) =
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
   | Function_at { kind = Function symbol; _ } ->
-      st.declarations.value (st.declarations.real_value symbol)
+      let used_at = expr_span e in
+      let real = st.declarations.real_value symbol ~used_at in
+      st.declarations.value real ~used_at
       |> Option.and_then Interface.only_called
       |> Option.iter (fun type_in_c ->
           report_expr st e (fun span ->
@@ -1704,7 +1709,10 @@ and designated_member st ty id (token : Token.t) =
 
 and designated_index st e ~length ~shown =
   let value = index st ~within:(expr_span e) (Some e) in
-  match (value.ty, Constant.position value ~at_most:(length - 1)) with
+  match
+    ( value.ty,
+      Constant.required_position ~call:st.call value ~at_most:(length - 1) )
+  with
   | Error, _ -> None
   | _, Ok index -> Some index
   | _, Error (Undefined Out_of_bounds) ->

@@ -1,0 +1,4 @@
+type Stack;
+type Holder = struct { Stack* stack; int n; };
+int depth(Stack* stack);
+int total();

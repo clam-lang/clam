@@ -84,7 +84,7 @@ type constant = constant_purpose -> Ast.expr -> evaluated
     it finds `ZERO` as a constant of the module, and `ONE` as an enumerator that
     [declare] was given while the body is read.
 
-    It is made from [Check.constant], which has to be handed in, as `Check`
+    It is made from [Check.constexpr], which has to be handed in, as `Check`
     depends on this library. *)
 
 (** An enumerator, which [declare] is given twice. *)
@@ -118,24 +118,42 @@ val cycle_in_constant : string -> Source.Span.t -> Source.Diagnostic.t
     error: cycle detected when evaluating `A`
     v} *)
 
+type bodies
+(** The members of the structs and the enumerators of the enums that are known.
+    The types of a file and those in its functions share one, so that a function
+    that is checked while the types are still being read sees what is known by
+    then. *)
+
+val bodies : structs:Ty.structs -> enums:Ty.enums -> bodies
+(** [bodies ~structs ~enums] has those that are known from the start, as those
+    of the modules that the file includes. *)
+
+val is_unread : bodies -> Symbol.Body_id.t -> bool
+(** [is_unread bodies id] is whether [id] is a struct, a union or an enum union
+    that is written in the file, or is an instance of one, and whose members are
+    not known before {!finish}. *)
+
+val has_reported : bodies -> bool
+(** [has_reported bodies] is whether something was reported about the members of
+    a body that was written or made here: the type of one, or that they are too
+    large. Nothing can be evaluated with such a body. *)
+
 val create :
   Target.t ->
   Symbol.Module_id.t ->
   Symbol.Body_id.place ->
   diagnostics:Source.Diagnostics.t ->
-  structs:Ty.structs ->
-  enums:Ty.enums ->
+  bodies:bodies ->
   constant:constant ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** [create target module_id place ~diagnostics ~structs ~enums ~constant ~name
-     ~tag ~declare] is for the types that are written at [place] in [module_id].
+(** [create target module_id place ~diagnostics ~bodies ~constant ~name ~tag
+     ~declare] is for the types that are written at [place] in [module_id].
 
     - What is wrong is reported to [diagnostics].
-    - [structs] and [enums] are the bodies that are known already, as those of
-      the modules that the file includes.
+    - [bodies] gets each body that is written or made here.
     - [name t path] gives the type that a path such as `shape::Point` names. It
       has to report a path that names no type, and give an [Error].
     - [tag t node path] does the same for the path in `struct m::name`, a tag of
@@ -143,6 +161,12 @@ val create :
     - [constant] evaluates the constants in types, as the length of an array.
     - [declare] is called with each enumerator, when its enum begins to be read
       and when it is known. *)
+
+val aside : t -> t
+(** [aside t] is for types that are written in the same place as those of [t],
+    and that are read while those are not finished, as for a function that is
+    checked because the length of an array calls it. {!finish} with one leaves
+    what waits in the other alone. They share their bodies. *)
 
 val inside :
   t ->
@@ -328,6 +352,13 @@ val finish : t -> unit
 
     It also reports what can be found only now: a struct with itself in it by
     value, and an array or a body of 2^60 bytes or more. *)
+
+val known_bodies : t -> bodies
+(** [known_bodies t] is what [t] was made with. *)
+
+val replace_bodies : t -> Ty.structs -> unit
+(** [replace_bodies t structs] puts [structs] in the place of those with the
+    same ids that [t] knows, for bodies that are given and not written here. *)
 
 val structs : t -> Ty.structs
 (** [structs t] is every body that is known, with those given to [create]. The
