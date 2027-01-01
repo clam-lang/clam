@@ -3,4 +3,4 @@ module coll = #include "coll";
 module two : { module down : coll::Ord<Key = int>; };
 type S;
 S* get();
-int size(S* s);
+int size(S* k);

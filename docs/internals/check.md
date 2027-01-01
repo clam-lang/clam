@@ -289,7 +289,7 @@ error: mismatched types
 
 As in C, an array and its elements have the same access. So it is only on the slot that holds the array: an element in it, or a slice of it, takes it from there.
 
-A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`.
+A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`. A `restrict` on a parameter itself is not in the signature either, but a caller sees it, so it is kept beside it (see "The declarations of a function agree on what a caller sees").
 
 ### `restrict` is a part of the type of a pointer
 
@@ -518,6 +518,51 @@ error: `f` redeclared with a different type
 ```
 
 The parts that differ become `Ty.Error`, which agrees with every type. Here that is the second parameter, so the difference is reported once, and not again in the body or in a call.
+
+### The declarations of a function agree on what a caller sees
+
+Types that agree are not enough. The names of the parameters, and a `restrict` on a parameter itself, must be the same in each declaration too (`DESIGN.md`, "The declarations of a function agree on what a caller sees"):
+
+```c
+int scale(int* restrict out, int n);
+
+int scale(int* restrict dst, const int n) {
+    *dst = n;
+    return n;
+}
+```
+
+```
+error: `scale` redeclared with a different name for a parameter
+    ┌─ main.clm:3:25
+  1 │  int scale(int* restrict out, int n);
+    │                          --- first declared here
+  2 │
+  3 │  int scale(int* restrict dst, const int n) {
+    │                          ^^^ named `out` in the first declaration
+```
+
+Neither is in the type of the function: a `Ty.signature` has only the types of the parameters, and `Elaborate.param` leaves out the `const` of `n`, while `Interface.function_` takes away the `restrict` of `out` with `Ty.drop_outer_restrict`. So what a caller sees besides the types is kept beside the signature, in the `params` of `Interface.function_`:
+
+```
+signature   int(int*, int)
+params      Declared_in_clam [ { name = out; aliasing = Restrict };
+                               { name = n;   aliasing = May_alias } ]
+```
+
+`add_symbol` keeps the first declaration of each name, and compares each later one with it, first the types and then the rest (`Function_declarations.disagreements`). The `constexpr` of the two is compared there too.
+
+What the `.clmi` declares is in the file's values from the start, as if the `.clm` had declared it first. Its spans are of the `.clmi`, which is another file, so they are not in the value. The state has them in `params_at` for what this file declares first, and a function that is not there is one of the `.clmi`. Its mistake then has a note in place of a `-----`:
+
+```
+error: `scale` redeclared with a different name for a parameter
+    ┌─ lib.clm:1:25
+  1 │  int scale(int* restrict dst, const int n) {
+    │                          ^^^ named `out` in the first declaration
+    = note: the first declaration is in the `.clmi`
+```
+
+A function of a C header is `Declared_in_c`, and only its type is compared, as in C. Whether a module is what its module type says compares only the types as well (`Matching`).
 
 ### An abstract type is only known to its own module
 
@@ -1736,6 +1781,7 @@ For `Interface`:
 5. `constant_named` in `lib/interface/interface.ml`: what a name in a constant is, found on demand. Then `lib/interface/constant_progress.mli` for the `constexpr` constants, and `enumerators` in `elaborate.ml` for the values of one body.
 6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
 7. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
+8. `lib/interface/function_declarations.mli`: what the declarations of one function must say the same, which `add_symbol` in `interface.ml` asks.
 
 For `Check`:
 

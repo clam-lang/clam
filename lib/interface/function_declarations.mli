@@ -1,0 +1,75 @@
+(** What the declarations of one function in Clam must say the same. [Interface]
+    uses it for each function that a file declares, in a `.clm`, in a `.clmi`
+    and in a module type.
+
+    Declarations agree on all that a caller can see, and only the definition
+    says what only the body sees:
+
+    {v
+    int scale(int* restrict out, int n);
+
+    int scale(int* restrict out, const int n) {    fine: `const int n` is about the body only
+        *out = 2 * n;
+        return n;
+    }
+
+    int scale(int* out, int n);                    error: `restrict` differs
+    int scale(int* restrict dst, int n);           error: the name differs
+    v}
+
+    The second declaration can be the one of the `.clm` and the first that of
+    its `.clmi`, which is what a caller sees. The types are compared before, by
+    [Ty.signatures_agree]. What a C header declares keeps C's rules, which
+    compare only the types ([Declared_in_c]). *)
+
+open Interface_intf.Types
+
+(** {1 Declarations agree} *)
+
+(** Where the first declaration of a function is, as far as a later one that
+    differs can show it. *)
+type first =
+  | In_this_file of Source.Span.t option list
+      (** with a span for each parameter, as {!param_span} gives it *)
+  | In_the_interface
+      (** the `.clmi` of the module, which is another file than the `.clm` that
+          declares the function again *)
+
+val param_span : Ast.param -> Source.Span.t option
+(** [param_span p] is where a difference in the parameter [p] is shown: its
+    name, or the whole parameter if it has none. *)
+
+val disagreements :
+  string ->
+  Source.Span.t ->
+  earlier:function_ ->
+  first:first ->
+  later:function_ ->
+  params_at:Source.Span.t option list ->
+  Source.Diagnostic.t list
+(** [disagreements name span ~earlier ~first ~later ~params_at] is an error for
+    each thing that a later declaration [later] of the function [name], at
+    [span], says otherwise than its first declaration [earlier], which is at
+    [first]. [params_at] has a span for each parameter of [later], as
+    {!param_span} gives it, and [span] stands for one that has none. The types
+    of the two must agree, so that they have as many parameters.
+
+    Both must be `constexpr` or neither:
+
+    {v
+    int first(int n);
+    constexpr int first(int n) {      error: `constexpr` declaration of `first` follows a non-`constexpr` declaration
+        return n;
+    }
+    v}
+
+    Each parameter has the same name in both, or none in both, and is `restrict`
+    in both or in neither:
+
+    {v
+    int scale(int* restrict out, int n);
+    int scale(int* out, int n);             error: `scale` redeclared with a different `restrict` on a parameter
+    int scale(int* restrict dst, int n);    error: `scale` redeclared with a different name for a parameter
+    v}
+
+    Nothing is compared if either is declared by a C header. *)

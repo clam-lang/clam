@@ -1,0 +1,18 @@
+int scale(int* restrict out, const int* in, int n);
+
+int scale(int* restrict out, const int* in, const int n) { // fine: `const` only in the definition
+    *out = 2 * *in;
+    return n;
+}
+
+int scale(int* restrict out, const int* in, int n); // fine: as the first
+
+int fill(int* restrict* into, int);
+int fill(int* restrict* into, volatile int) { return 0; } // fine: unnamed in both
+
+int main() {
+    int x = 1;
+    int y = 0;
+    int* restrict z = &y;
+    return scale(&y, &x, 1) + fill(&z, 0);
+}

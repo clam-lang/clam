@@ -1,0 +1,6 @@
+int scale(int* restrict out, const int n) { // fine: `const` only in the definition
+    *out = n;
+    return n;
+}
+
+int count(const int) { return 0; } // fine: unnamed in both

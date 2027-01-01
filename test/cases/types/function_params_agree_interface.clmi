@@ -1,0 +1,2 @@
+int scale(int* restrict out, int n);
+int count(int);

@@ -721,7 +721,10 @@ and signature t node suffix result : Ty.signature =
   let result = structure t node ~name:None result |> not_function t node in
   {
     result = Ty.drop_outer_restrict result.ty;
-    params = List.map (param t) (Fn_suffix.params suffix);
+    params =
+      List.map
+        (fun p -> Ty.drop_outer_restrict (param t p))
+        (Fn_suffix.params suffix);
     is_variadic = Option.is_some (Fn_suffix.variadic suffix);
   }
 
@@ -731,7 +734,7 @@ and param t node =
   | None -> Error
   | Some ty ->
       without_enum t ty;
-      Ty.drop_outer_restrict (any t ty ~name:None |> object_ t ty).ty
+      (any t ty ~name:None |> object_ t ty).ty
 
 and any t node ~name =
   Type.structure node

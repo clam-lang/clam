@@ -6,11 +6,11 @@ let substitute_enum (substitution : Ty.substitution) (enum : Ty.enum) =
 let substitute (substitution : Ty.substitution) value =
   let kind =
     match value.kind with
-    | Function { signature; constexpr } ->
+    | Function ({ signature; _ } as function_) ->
         Function
           {
+            function_ with
             signature = Ty.substitute_signature substitution signature;
-            constexpr;
           }
     | Variable slot -> Variable (Ty.substitute substitution slot)
     | Expression { slot; gives } ->

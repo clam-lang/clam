@@ -191,8 +191,11 @@ val result : t -> Ast.type_ -> Ty.t
     the pointer itself is dropped, as the result is a copy. *)
 
 val param : t -> Ast.param -> Ty.t
-(** [param t written] is the type of a parameter. Its own `const` and `restrict`
-    are left out, as they mean nothing to a caller. See {!param_qualifiers}.
+(** [param t written] is the type of a parameter, with the `restrict` of the
+    pointer itself: `int* restrict` for [int* restrict out]. A caller has to
+    keep that promise, but the type of the function has none, so
+    [Ty.drop_outer_restrict] takes it away there. Its own `const` is left out,
+    as only the body sees it. See {!param_qualifiers}.
 
     It can be an abstract type, as the result can, since an interface may
     declare such a function. Only the module that knows the type can define or

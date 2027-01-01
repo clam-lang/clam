@@ -1,0 +1,9 @@
+int scale(int* restrict out, int n);
+
+int scale(int* restrict dst, int n) { // error: named `out` in the first declaration
+    *dst = n;
+    return n;
+}
+
+int scale(int* restrict out, int count); // error: named `n` in the first declaration
+int scale(int* restrict out, int n); // fine: the names of the first

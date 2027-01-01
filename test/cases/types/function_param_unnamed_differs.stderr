@@ -1,0 +1,12 @@
+error: `first` redeclared with a different name for a parameter
+    ┌─ function_param_unnamed_differs.clm:2:18
+  1 │  int first(int a, int b);
+    │                       - first declared here
+  2 │  int first(int a, int) { return a; } // error: named `b` in the first declaration
+    │                   ^^^ named `b` in the first declaration
+error: `second` redeclared with a different name for a parameter
+    ┌─ function_param_unnamed_differs.clm:5:16
+  4 │  int second(int, int b);
+    │             --- first declared here
+  5 │  int second(int a, int b) { return b; } // error: unnamed in the first declaration
+    │                 ^ unnamed in the first declaration
