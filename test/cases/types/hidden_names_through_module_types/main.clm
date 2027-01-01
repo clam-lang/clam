@@ -1,0 +1,125 @@
+module type Ord { type Key; }
+
+module type Inner { int f(); }
+
+module type Deep { module deep : Inner; }
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module inner : Inner;
+
+        module nest : Deep;
+
+        module type Same {
+            type K;
+
+            module x = inner;
+
+            module d = nest::deep;
+
+            module type In { module y = inner; }
+
+            module more(e : Ord) : {
+                module y = inner;
+
+                module type Far { module z = nest; }
+            };
+        }
+
+        module type Alias = Same;
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module inner {
+            int f() { return 3; }
+
+            int hidden() { return 4; }
+        }
+
+        module nest {
+            module deep {
+                int f() { return 5; }
+
+                int hidden() { return 6; }
+            }
+
+            int hidden() { return 7; }
+        }
+
+        module type Same {
+            type K;
+
+            module x = inner;
+
+            module d = nest::deep;
+
+            module type In { module y = inner; }
+
+            module more(e : Ord) : {
+                module y = inner;
+
+                module type Far { module z = nest; }
+            };
+        }
+
+        module type Alias = Same;
+
+        int hidden() { return 8; }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+
+module outer(d : Collections) {
+    module v = use(d);
+}
+
+module o = outer(coll);
+
+module type Top = u::made::Alias;
+
+module type Given = o::v::made::Same<K = int>;
+
+module take(p : Top, r : Given) {
+    module made = p::more(ints);
+
+    module far(t : made::Far) {
+        int ok() { return t::z::deep::f(); }
+
+        int a() { return t::z::hidden(); }
+
+        int b() { return t::z::deep::hidden(); }
+    }
+
+    int ok() { return p::x::f() + p::d::f() + r::x::f() + r::d::f(); }
+
+    int a() { return p::x::hidden(); }
+
+    int b() { return p::d::hidden(); }
+
+    int d() { return r::x::hidden(); }
+
+    int e() { return r::d::hidden(); }
+
+    int g() { return made::y::hidden(); }
+}
+
+using u::made::{inner, nest};
+
+int a() { return inner::hidden(); }
+
+int b() { return nest::hidden() + nest::deep::hidden(); }
+
+int c() { return o::v::made::inner::hidden() + o::v::made::hidden(); }
+
+int main() { return 0; }

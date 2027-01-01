@@ -1,0 +1,75 @@
+module c = #include "<stdio.h>";
+
+module type Ord { type Key; }
+
+module type Inner {
+    type Box;
+
+    Box* box();
+
+    int get(Box* box);
+}
+
+module type Made {
+    module inner : Inner;
+
+    module type Same { module x = inner; }
+}
+
+module type Collections { module sorted(elem : Ord) : Made; }
+
+module coll {
+    module sorted(elem : Ord) {
+        module inner {
+            type Hidden = struct { int n; };
+            type Box = struct { Hidden hidden; };
+
+            Box only = { { 0 } };
+
+            Box* box() {
+                only.hidden.n++;
+                return &only;
+            }
+
+            int get(Box* box) { return box.hidden.n; }
+
+            int hidden() { return only.hidden.n; }
+        }
+
+        module type Same { module x = inner; }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+
+// `u::made` shows a part of itself, and is given to another functor
+module through(m : Made) {
+    module again(p : m::Same) {
+        int get() { return p::x::get(m::inner::box()); }
+    }
+
+    module type Again = m::Same;
+}
+
+module t = through(u::made);
+
+module given {
+    module x = u::made::inner;
+}
+
+module a = t::again(given);
+module bound : t::Again = given;
+
+int main() {
+    u::made::inner::Box* box = bound::x::box(); // one type by both ways
+    c::printf(c"%d %d\n", u::made::inner::get(box), a::get());
+    return 0;
+}

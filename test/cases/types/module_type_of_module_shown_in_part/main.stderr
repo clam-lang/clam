@@ -1,0 +1,8 @@
+error: cannot find `hidden` in module `x`
+    ┌─ main.clm:48:28
+ 48 │      int g() { return p::x::hidden(); }
+    │                             ^^^^^^ not found in `x`
+error: cannot find `hidden` in module `y`
+    ┌─ main.clm:50:31
+ 50 │      int h() { return made::y::hidden(); }
+    │                                ^^^^^^ not found in `y`

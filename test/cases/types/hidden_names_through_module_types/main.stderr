@@ -1,0 +1,48 @@
+error: cannot find `hidden` in module `z`
+    ┌─ main.clm:99:32
+ 99 │          int a() { return t::z::hidden(); }
+    │                                 ^^^^^^ not found in `z`
+error: cannot find `hidden` in module `deep`
+    ┌─ main.clm:101:38
+101 │          int b() { return t::z::deep::hidden(); }
+    │                                       ^^^^^^ not found in `deep`
+error: cannot find `hidden` in module `x`
+    ┌─ main.clm:106:28
+106 │      int a() { return p::x::hidden(); }
+    │                             ^^^^^^ not found in `x`
+error: cannot find `hidden` in module `d`
+    ┌─ main.clm:108:28
+108 │      int b() { return p::d::hidden(); }
+    │                             ^^^^^^ not found in `d`
+error: cannot find `hidden` in module `x`
+    ┌─ main.clm:110:28
+110 │      int d() { return r::x::hidden(); }
+    │                             ^^^^^^ not found in `x`
+error: cannot find `hidden` in module `d`
+    ┌─ main.clm:112:28
+112 │      int e() { return r::d::hidden(); }
+    │                             ^^^^^^ not found in `d`
+error: cannot find `hidden` in module `y`
+    ┌─ main.clm:114:31
+114 │      int g() { return made::y::hidden(); }
+    │                                ^^^^^^ not found in `y`
+error: cannot find `hidden` in module `inner`
+    ┌─ main.clm:119:25
+119 │  int a() { return inner::hidden(); }
+    │                          ^^^^^^ not found in `inner`
+error: cannot find `hidden` in module `nest`
+    ┌─ main.clm:121:24
+121 │  int b() { return nest::hidden() + nest::deep::hidden(); }
+    │                         ^^^^^^ not found in `nest`
+error: cannot find `hidden` in module `deep`
+    ┌─ main.clm:121:47
+121 │  int b() { return nest::hidden() + nest::deep::hidden(); }
+    │                                                ^^^^^^ not found in `deep`
+error: cannot find `hidden` in module `inner`
+    ┌─ main.clm:123:37
+123 │  int c() { return o::v::made::inner::hidden() + o::v::made::hidden(); }
+    │                                      ^^^^^^ not found in `inner`
+error: cannot find `hidden` in module `made`
+    ┌─ main.clm:123:60
+123 │  int c() { return o::v::made::inner::hidden() + o::v::made::hidden(); }
+    │                                                             ^^^^^^ not found in `made`

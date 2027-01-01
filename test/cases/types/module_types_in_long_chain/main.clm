@@ -1,0 +1,127 @@
+module type Ord { type Key; }
+
+module type Inner { int f(); }
+
+module type Collections {
+    module sorted(elem : Ord) : {
+        module k0 : Inner;
+        module k1 : { module type S { module m0 = k0; } };
+        module k2 : { module type S { module m0 = k1; } };
+        module k3 : { module type S { module m0 = k2; } };
+        module k4 : { module type S { module m0 = k3; } };
+        module k5 : { module type S { module m0 = k4; } };
+        module k6 : { module type S { module m0 = k5; } };
+        module k7 : { module type S { module m0 = k6; } };
+        module k8 : { module type S { module m0 = k7; } };
+        module k9 : { module type S { module m0 = k8; } };
+        module k10 : { module type S { module m0 = k9; } };
+        module k11 : { module type S { module m0 = k10; } };
+        module k12 : { module type S { module m0 = k11; } };
+        module k13 : { module type S { module m0 = k12; } };
+        module k14 : { module type S { module m0 = k13; } };
+        module k15 : { module type S { module m0 = k14; } };
+        module k16 : { module type S { module m0 = k15; } };
+        module k17 : { module type S { module m0 = k16; } };
+        module k18 : { module type S { module m0 = k17; } };
+        module k19 : { module type S { module m0 = k18; } };
+        module k20 : { module type S { module m0 = k19; } };
+        module k21 : { module type S { module m0 = k20; } };
+        module k22 : { module type S { module m0 = k21; } };
+        module k23 : { module type S { module m0 = k22; } };
+        module k24 : { module type S { module m0 = k23; } };
+    };
+}
+
+module coll {
+    module sorted(elem : Ord) {
+        module k0 {
+            int f() { return 3; }
+
+            int hidden() { return 4; }
+        }
+        module k1 {
+            module type S { module m0 = k0; }
+        }
+        module k2 {
+            module type S { module m0 = k1; }
+        }
+        module k3 {
+            module type S { module m0 = k2; }
+        }
+        module k4 {
+            module type S { module m0 = k3; }
+        }
+        module k5 {
+            module type S { module m0 = k4; }
+        }
+        module k6 {
+            module type S { module m0 = k5; }
+        }
+        module k7 {
+            module type S { module m0 = k6; }
+        }
+        module k8 {
+            module type S { module m0 = k7; }
+        }
+        module k9 {
+            module type S { module m0 = k8; }
+        }
+        module k10 {
+            module type S { module m0 = k9; }
+        }
+        module k11 {
+            module type S { module m0 = k10; }
+        }
+        module k12 {
+            module type S { module m0 = k11; }
+        }
+        module k13 {
+            module type S { module m0 = k12; }
+        }
+        module k14 {
+            module type S { module m0 = k13; }
+        }
+        module k15 {
+            module type S { module m0 = k14; }
+        }
+        module k16 {
+            module type S { module m0 = k15; }
+        }
+        module k17 {
+            module type S { module m0 = k16; }
+        }
+        module k18 {
+            module type S { module m0 = k17; }
+        }
+        module k19 {
+            module type S { module m0 = k18; }
+        }
+        module k20 {
+            module type S { module m0 = k19; }
+        }
+        module k21 {
+            module type S { module m0 = k20; }
+        }
+        module k22 {
+            module type S { module m0 = k21; }
+        }
+        module k23 {
+            module type S { module m0 = k22; }
+        }
+        module k24 {
+            module type S { module m0 = k23; }
+        }
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module use(c : Collections) {
+    module made = c::sorted(ints);
+}
+
+module u = use(coll);
+
+int main() { return u::made::k0::f() - 3; }
