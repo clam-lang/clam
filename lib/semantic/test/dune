@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source symbol c_headers semantic driver)
+ (libraries stdx fs source symbol c_headers semantic driver test_fixture)
  (preprocess
   (pps ppx_expect)))

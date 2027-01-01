@@ -1,129 +1,133 @@
-open Places
+open Fixture_queries
 
-let store =
-  {|type Key;
+let%expect_test "another module, whose code is only on disk" =
+  check
+    [ Declaration; Definition ]
+    {|//- /store.clmi
+type Key;
+| // decl:store
+//   ^^^ Key decl
+type Entry = struct { int value; };
+//   ^^^^^ decl:Entry def:Entry
+int limit;
+//  ^^^^^ decl:limit
+int get(Key* key);
+//  ^^^ get decl
+int missing();
+//  ^^^^^^^ decl:missing def:missing
+extern int puts(const char* s);
+//- /main.clm
+module store = #include "store";
+//     ^^^^^ store
+int f(store::Key* key, store::Entry e) {
+//           ^^^ Key
+//                            ^^^^^ Entry
+    return store::get(key) + store::limit + store::missing();
+//                ^^^ get
+//                                  ^^^^^ limit
+//                                                 ^^^^^^^ missing
+}
+//- /store.clm closed
+type Key = struct { int id; };
+| // def:store
+| // error: missing definition of `missing`, a function that the module's interface declares
+//   ^^^ def:Key
+int limit = 3;
+//  ^^^^^ def:limit
+int helper(int n);
+int get(Key* key) { return helper(key->id); }
+//  ^^^ def:get
+//                                   ^^ error: invalid operator `->`
+int helper(int n) { return n; }
+|};
+  [%expect {| |}]
+
+let%expect_test "in the code of a module with an interface" =
+  check
+    [ Declaration; Definition ]
+    {|//- /store.clmi
+type Key;
+//   ^^^ decl:Key
 type Entry = struct { int value; };
 int limit;
 int get(Key* key);
+//  ^^^ decl:get
 int missing();
 extern int puts(const char* s);
-|}
-
-let store_code =
-  {|type Key = struct { int id; };
+//- /store.clm
+type Key = struct { int id; };
+| // error: missing definition of `missing`, a function that the module's interface declares
+//   ^^^ def:Key
 int limit = 3;
 int helper(int n);
+//  ^^^^^^ decl:helper
 int get(Key* key) { return helper(key->id); }
+//  ^^^ get def
+//      ^^^ Key
+//           ^^^ decl:key def:key
+//                         ^^^^^^ helper
+//                                ^^^ key
+//                                   ^^ error: invalid operator `->`
 int helper(int n) { return n; }
-|}
-
-let user =
-  {|module store = #include "store";
-int f(store::Key* key, store::Entry e) {
-    return store::get(key) + store::limit + store::missing();
-}
-|}
-
-let in_store =
-  [
-    place "main.clm" "store = ";
-    place "main.clm" "Key";
-    place "main.clm" "Entry";
-    place "main.clm" "get";
-    place "main.clm" "limit";
-    place "main.clm" "missing";
-  ]
-
-let%expect_test "another module, whose code is only on disk" =
-  let saved = [ ("store.clm", store_code) ] in
-  let files = [ ("store.clmi", store); ("main.clm", user) ] in
-  let places =
-    in_store @ [ place "store.clmi" "get"; place "store.clmi" "Key" ]
-  in
-  declaration ~saved files places;
-  [%expect
-    {|
-    store =  -> store.clmi:1:1-1:1
-    Key -> store.clmi:1:6-1:9
-    Entry -> store.clmi:2:6-2:11
-    get -> store.clmi:4:5-4:8
-    limit -> store.clmi:3:5-3:10
-    missing -> store.clmi:5:5-5:12
-    get -> store.clmi:4:5-4:8
-    Key -> store.clmi:1:6-1:9
-    |}];
-  definition ~saved files places;
-  [%expect
-    {|
-    store =  -> store.clm:1:1-1:1
-    Key -> store.clm:1:6-1:9
-    Entry -> store.clmi:2:6-2:11
-    get -> store.clm:4:5-4:8
-    limit -> store.clm:2:5-2:10
-    missing -> store.clmi:5:5-5:12
-    get -> store.clm:4:5-4:8
-    Key -> store.clm:1:6-1:9
-    |}]
-
-let%expect_test "in the code of a module with an interface" =
-  let files = [ ("store.clmi", store); ("store.clm", store_code) ] in
-  let places =
-    [
-      place "store.clm" "Key* key";
-      place "store.clm" "get";
-      place "store.clm" "helper(key";
-      place "store.clm" "key->id";
-    ]
-  in
-  declaration files places;
-  [%expect
-    {|
-    Key* key -> store.clmi:1:6-1:9
-    get -> store.clmi:4:5-4:8
-    helper(key -> store.clm:3:5-3:11
-    key->id -> store.clm:4:14-4:17
-    |}];
-  definition files places;
-  [%expect
-    {|
-    Key* key -> store.clm:1:6-1:9
-    get -> store.clm:4:5-4:8
-    helper(key -> store.clm:5:5-5:11
-    key->id -> store.clm:4:14-4:17
-    |}]
+//  ^^^^^^ def:helper
+|};
+  [%expect {| |}]
 
 let%expect_test "another module with no code" =
-  let files = [ ("store.clmi", store); ("main.clm", user) ] in
-  definition files in_store;
-  [%expect
-    {|
-    store =  -> store.clmi:1:1-1:1
-    Key -> store.clmi:1:6-1:9
-    Entry -> store.clmi:2:6-2:11
-    get -> store.clmi:4:5-4:8
-    limit -> store.clmi:3:5-3:10
-    missing -> store.clmi:5:5-5:12
-    |}]
+  check [ Definition ]
+    {|//- /store.clmi
+type Key;
+| // def:store
+//   ^^^ def:Key
+type Entry = struct { int value; };
+//   ^^^^^ def:Entry
+int limit;
+//  ^^^^^ def:limit
+int get(Key* key);
+//  ^^^ def:get
+int missing();
+//  ^^^^^^^ def:missing
+extern int puts(const char* s);
+//- /main.clm
+module store = #include "store";
+//     ^^^^^ store
+int f(store::Key* key, store::Entry e) {
+//           ^^^ Key
+//                            ^^^^^ Entry
+    return store::get(key) + store::limit + store::missing();
+//                ^^^ get
+//                                  ^^^^^ limit
+//                                                 ^^^^^^^ missing
+}
+|};
+  [%expect {| |}]
 
 let%expect_test "another module with no interface" =
-  let files = [ ("store.clm", store_code); ("main.clm", user) ] in
-  declaration files in_store;
-  [%expect
-    {|
-    store =  -> store.clm:1:1-1:1
-    Key -> store.clm:1:6-1:9
-    Entry -> nothing
-    get -> store.clm:4:5-4:8
-    limit -> store.clm:2:5-2:10
-    missing -> nothing
-    |}];
-  definition files in_store;
-  [%expect
-    {|
-    store =  -> store.clm:1:1-1:1
-    Key -> store.clm:1:6-1:9
-    Entry -> nothing
-    get -> store.clm:4:5-4:8
-    limit -> store.clm:2:5-2:10
-    missing -> nothing
-    |}]
+  check
+    [ Declaration; Definition ]
+    {|//- /store.clm
+type Key = struct { int id; };
+| // decl:store def:store
+//   ^^^ decl:Key def:Key
+int limit = 3;
+//  ^^^^^ decl:limit def:limit
+int helper(int n);
+int get(Key* key) { return helper(key->id); }
+//  ^^^ decl:get def:get
+//                                   ^^ error: invalid operator `->`
+int helper(int n) { return n; }
+//- /main.clm
+module store = #include "store";
+//     ^^^^^ store
+int f(store::Key* key, store::Entry e) {
+//           ^^^ Key
+//                            ^^^^^ Entry
+//                            ^^^^^ error: cannot find `Entry` in module `store`
+    return store::get(key) + store::limit + store::missing();
+//                ^^^ get
+//                                  ^^^^^ limit
+//                                                 ^^^^^^^ error: cannot find `missing` in module `store`
+//                                                 ^^^^^^^ missing
+}
+|};
+  [%expect {| |}]
