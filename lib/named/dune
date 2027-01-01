@@ -1,0 +1,5 @@
+(library
+ (name named)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source symbol modules))

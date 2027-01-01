@@ -18,7 +18,7 @@
     Two instances of a functor have one definition: what is written once in its
     body. But what is defined only in a module type has no code. Each module
     with the module type gives its own, so two such names are compared by what
-    they are, as {!Referent.same} does. *)
+    they are, as {!Named.same} does. *)
 
 type place = { path : Path.t; start : Source.Offset.t }
 (** Where a name is defined: the canonical path of its file
@@ -29,12 +29,12 @@ type t =
   | Defined_at of place list
       (** the places that {!Definition.of_referent} finds: one, or a header for
           each that a module of C headers names *)
-  | Declared_only of { referent : Referent.t; in_module_type : place list }
+  | Declared_only of { referent : Named.referent; in_module_type : place list }
       (** what is defined in the braces of a module type, as `elem::compare`
           above, with the places there that {!Definition.of_referent} finds, or
           what is defined nowhere that a search found, with none *)
 
-val of_referent : Workspace.t -> Driver.analysis -> Referent.t -> t
+val of_referent : Workspace.t -> Driver.analysis -> Named.referent -> t
 (** [of_referent workspace analysis referent] is the places where [referent],
     which a name in the root of [analysis] stands for, is defined, as
     {!Definition.of_referent} finds them. It is [Declared_only] if it is defined

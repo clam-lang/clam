@@ -17,6 +17,7 @@
   macro
   ty
   modules
+  named
   resolve
   interface
   size_errors

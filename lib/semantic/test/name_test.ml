@@ -4,13 +4,19 @@
 open Test_fixture
 open Fixture_queries
 
-let pp_referent ppf : Semantic.Referent.t -> unit = function
+let pp_referent (analysis : Driver.analysis) ppf : Named.referent -> unit =
+  function
   | Symbol symbol -> Format.fprintf ppf "symbol %a" Symbol.pp symbol
   | Module { name; _ } -> Format.fprintf ppf "module %s" name
   | Functor _ -> Format.fprintf ppf "a functor"
   | Module_type { name; _ } -> Format.fprintf ppf "module type %s" name
-  | Member { name; index; _ } ->
-      Format.fprintf ppf "member %s, the %d of its body" name index
+  | Member { body_id; index } ->
+      let name =
+        (List.nth (Ty.all_members analysis.structs body_id) index).name
+      in
+      Format.fprintf ppf "member %s, the %d of its body"
+        (Option.value name ~default:"with no name")
+        index
 
 type query = Name_at | Same_names | Referent
 
@@ -38,7 +44,7 @@ let check queries text =
                 Semantic.Name.all (analysis context question.path)
                 |> List.filter_map
                      (fun ({ name; _ } : Semantic.Name.spelled_name) ->
-                       if Semantic.Referent.same referent name.referent then
+                       if Named.same referent name.referent then
                          Some
                            ({ path = question.path; span = name.span }
                              : Name_checks.place)
@@ -53,7 +59,9 @@ let check queries text =
                     (analysis context question.path)
                     question.offset
                 in
-                Format.asprintf "%a%s" pp_referent referent
+                Format.asprintf "%a%s"
+                  (pp_referent (analysis context question.path))
+                  referent
                   (if Option.is_some word then "" else ", and no word")))
   in
   Name_checks.check fixture ~diagnostics:(diagnostics context)

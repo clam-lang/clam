@@ -14,6 +14,7 @@
   ty
   typed
   modules
+  named
   c_include
   c_headers
   interface

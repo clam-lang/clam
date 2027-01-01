@@ -328,3 +328,9 @@ val structs : t -> Ty.structs
 val enums : t -> Ty.enums
 (** [enums t] is the enumerators of every enum that is known. They are there as
     soon as the enum is read. *)
+
+val member_names : t -> Source.Span.t Named.Member_map.t
+(** [member_names t] is where the name of each member and case is, in the bodies
+    that [t] has read since {!create}: the `x` of
+    [type Point = struct { int x; int y; };] for the member 0 of that body. The
+    bodies given to {!create}, and those of instances, are not in it. *)

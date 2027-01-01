@@ -23,7 +23,8 @@ type t = {
   text : string;  (** what it stands for, as above *)
 }
 
-val of_referent : Workspace.t -> Driver.analysis -> Referent.t -> string option
+val of_referent :
+  Workspace.t -> Driver.analysis -> Named.referent -> string option
 (** [of_referent workspace analysis referent] is what [referent], which a name
     in the root of [analysis] stands for, is as a line of Clam, as above. A
     client that lists the names of a file gives each thing that they stand for

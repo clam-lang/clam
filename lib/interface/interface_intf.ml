@@ -248,6 +248,10 @@ module Types = struct
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
+    member_names : Source.Span.t Named.Member_map.t;
+        (** where the name of each member of a body that the module writes is,
+            for an editor. Those of the modules that it includes come through
+            their interfaces. *)
     realized : realized;  (** for `Mono` *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
@@ -262,11 +266,13 @@ module Types = struct
       it has this:
 
       {v
-      types      Point -> Struct id
-                 Pixel -> Struct id, the same one
-      values     area  -> Function int(Struct id), Native
-      structs    id    -> x: int, y: int
+      types         Point -> Struct id
+                    Pixel -> Struct id, the same one
+      values        area  -> Function int(Struct id), Native
+      structs       id    -> x: int, y: int
       enums
+      member_names  the member 0 of id -> 26..27, the `x`
+                    the member 1 of id -> 33..34, the `y`
       v} *)
 
   type file = {

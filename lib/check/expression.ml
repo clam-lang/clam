@@ -234,7 +234,8 @@ let rec find_member st id name =
       | (Some _ | None), _ -> None)
 
 let note_member st name = function
-  | Some { body_id; member; _ } -> name_member st name { body_id; member }
+  | Some { body_id; member = { index; _ }; _ } ->
+      name_member st name { body_id; index }
   | None -> ()
 
 (* Expressions *)

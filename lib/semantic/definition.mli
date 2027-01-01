@@ -48,7 +48,7 @@ val at : goal -> Workspace.t -> Path.t -> Source.Offset.t -> target list
     - A module of C headers goes to each header, which is why this is a list. *)
 
 val of_referent :
-  goal -> Workspace.t -> Driver.analysis -> Referent.t -> target list
+  goal -> Workspace.t -> Driver.analysis -> Named.referent -> target list
 (** [of_referent goal workspace analysis referent] is where [referent], which a
     name in the root of [analysis] stands for, is declared or defined, as for
     {!at}. Each step of the search is a lookup in what [workspace] has found

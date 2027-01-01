@@ -65,6 +65,8 @@ and store = {
       (** those of instances that were too large *)
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
+  mutable member_names : Source.Span.t Named.Member_map.t;
+      (** the name of each member of a body that was written here *)
 }
 (** What is known of the bodies in a file, whatever names are in scope where
     they are written. *)
@@ -97,6 +99,7 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
         reported = [];
         structs;
         enums;
+        member_names = Named.Member_map.empty;
       };
     diagnostics;
   }
@@ -109,6 +112,7 @@ let inside t owner ~constant ~name ~tag ~declare =
 
 let structs t = t.store.structs
 let enums t = t.store.enums
+let member_names t = t.store.member_names
 
 let enumerators_of t id =
   Body_id.Map.find_opt id t.store.enums |> Option.value ~default:[]
@@ -858,7 +862,13 @@ let either t node =
 
 (* Structs and unions *)
 
-type declared_member = { member : Ty.member; span : Source.Span.t }
+type declared_member = {
+  member : Ty.member;
+  span : Source.Span.t;
+  name_span : Source.Span.t option;
+      (** the `x` of `int x;`, and [None] for a member with no name or one of an
+          instance, which is not written there *)
+}
 
 let laid_out_as (ty : Ty.t) : Ty.t option =
   match ty with
@@ -918,13 +928,18 @@ let bit_field t kind slot node width =
       report_not_implemented t node "bit-fields are";
       None
   | (Struct_body | Union_body), Some span -> (
-      let name = Option.bind (Member_declarator.name node) Token.name in
+      let name_token = Member_declarator.name node in
+      let name = Option.bind name_token Token.name in
+      let name_span =
+        Option.map (fun (token : Token.t) -> token.span) name_token
+      in
       match (bits t ~name slot width, name) with
       | Some bits, Some _ ->
           Some
             {
               member = { name; slot; bits = Some bits; is_unaligned = false };
               span;
+              name_span;
             }
       | Some bits, None ->
           let slot = Ty.mutable_ slot.ty in
@@ -932,29 +947,35 @@ let bit_field t kind slot node width =
             {
               member = { name; slot; bits = Some bits; is_unaligned = false };
               span;
+              name_span;
             }
       (* It is still a member, so that its uses are not reported. *)
       | None, Some _ ->
           let slot = Ty.mutable_ Error in
           Some
-            { member = { name; slot; bits = None; is_unaligned = false }; span }
+            {
+              member = { name; slot; bits = None; is_unaligned = false };
+              span;
+              name_span;
+            }
       | None, None -> None)
 
 let member t kind slot node =
-  match
-    ( Member_declarator.width node,
-      Option.map Token.name (Member_declarator.name node) )
-  with
+  let name_token = Member_declarator.name node in
+  match (Member_declarator.width node, name_token) with
   | Some width, _ -> bit_field t kind slot node width
-  | None, Some (Some name) ->
-      span node
-      |> Option.map (fun span ->
-          {
-            member =
-              { name = Some name; slot; bits = None; is_unaligned = false };
-            span;
-          })
-  | None, (Some None | None) -> None
+  | None, Some ({ span = name_span; _ } as token) -> (
+      match (Token.name token, span node) with
+      | Some name, Some span ->
+          Some
+            {
+              member =
+                { name = Some name; slot; bits = None; is_unaligned = false };
+              span;
+              name_span = Some name_span;
+            }
+      | None, _ | _, None -> None)
+  | None, None -> None
 
 (* A case that holds nothing is `void`. *)
 let member_type t kind node =
@@ -983,6 +1004,7 @@ let anonymous t kind slot node =
         {
           member = { name = None; slot; bits = None; is_unaligned = false };
           span;
+          name_span = None;
         };
       ]
   | Enum_union_body _, Some _, Some span ->
@@ -1061,7 +1083,7 @@ let report_repeated t members =
    so it has to be a struct or a union:
 
      type Node = struct { struct { Node next; }; }; *)
-let without_itself t id { member; span } : Ty.member =
+let without_itself t id { member; span; name_span = _ } : Ty.member =
   if
     Option.is_some member.name
     && Ty.holds_by_value t.store.structs id member.slot.ty
@@ -1101,11 +1123,21 @@ type defined = {
   origin : body_origin;
 }
 
+let note_names t body_id members =
+  members
+  |> List.iteri (fun index { member; name_span; _ } ->
+      match (member.name, name_span) with
+      | Some _, Some span ->
+          t.store.member_names <-
+            Named.Member_map.add { body_id; index } span t.store.member_names
+      | None, _ | _, None -> ())
+
 let elaborate_body t body =
   let members = List.concat_map (members body.within body.kind) body.members in
   report_repeated t body.members;
   check_tags t body.kind members;
   define t body (List.map (fun { member; _ } -> member) members);
+  note_names t body.id members;
   { id = body.id; declared = members; origin = Written_body }
 
 (* An array in a type of an instance is not written there, so it gets here in
@@ -1153,7 +1185,7 @@ let define_instance t id { of_; substitution; used_at; sizes } =
       | Another_file -> ());
       let body = Ty.substitute_body substitution body in
       set_body t id body;
-      let declared member = { member; span = used_at } in
+      let declared member = { member; span = used_at; name_span = None } in
       {
         id;
         declared = List.map declared (Ty.members_of body);
@@ -1249,7 +1281,7 @@ let check_body_size t layout_of ~type_of { id; declared; origin } =
   let is_too_large ty = Layout.is_too_large (layout_of ty) in
   let largest =
     declared
-    |> List.map (fun { member; span } -> (layout_of member.slot.ty, span))
+    |> List.map (fun { member; span; _ } -> (layout_of member.slot.ty, span))
     |> List.fold ~init:None (fun largest (layout, span) ->
         match largest with
         | Some ((other : Layout.t), _) when Z.geq other.size layout.Layout.size
@@ -1308,8 +1340,8 @@ let finish t =
         Body_id.Map.find id t.store.structs |> Ty.with_members members
       in
       set_body t id body;
-      let with_span member { span; _ } = { member; span } in
-      { defined with declared = List.map2 with_span members declared })
+      let with_member member declared = { declared with member } in
+      { defined with declared = List.map2 with_member members declared })
   |> check_sizes t
 
 let param_qualifiers ~named node =

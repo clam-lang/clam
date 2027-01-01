@@ -115,7 +115,7 @@ int area(shape::Point* p) {
   { span = 100..103; referent = Symbol sum#1 }
 ```
 
-A `Name.t` is a name in the text, its `span`, and its `referent`, which is what it stands for (`Referent.t`): a symbol, a module, a functor, a module type or a member. The test in `lib/semantic/test/name_test.ml` asks `Name.at` at the start of each mark of this fixture, or at its `|`, and checks that it finds the name under the mark with the same tag:
+A `Name.t` is a name in the text, its `span`, and its `referent`, which is what it stands for (`Named.referent`, in `lib/named`): a symbol, a module, a functor, a module type or a member. The test in `lib/semantic/test/name_test.ml` asks `Name.at` at the start of each mark of this fixture, or at its `|`, and checks that it finds the name under the mark with the same tag:
 
 ```
 //- /shape.clmi
@@ -159,7 +159,7 @@ The `|` after `copy` is where an editor has the cursor behind a word that was ju
 
 ## The kind of name decides where its referent is found
 
-`Name.at` answers from what the check found. Where it looks depends on the kind of name:
+`Name.at` answers from what the check found. Where it looks depends on the kind of name. For a member, the phases note what it stands for while they resolve it, and `Name.at` only looks that up. For the others it finds the referent again from the syntax:
 
 | The name is | Example | Found in |
 |---|---|---|
@@ -170,8 +170,8 @@ The `|` after `copy` is where an editor has the cursor behind a word that was ju
 | a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
 | a module type | `Ord` in `module s : Ord = a;` | `Modules.lookup_module_type` |
 | what is given a type in one | `Key` in `Ord<Key = int>` | `Modules.find` in what `Ord` declares |
-| a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | the `members` that the check noted |
-| a member or a case that is declared | `x` in `struct { int x; }` | `Members.declared_by` |
+| a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | what the check noted (`Named.at`) |
+| a member or a case that is declared | `x` in `struct { int x; }` | what `Interface`, or the check for a body in a function, noted (`Named.at`) |
 
 In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what it names, and every other word for `m`, but not what is in its module type. A functor is a referent of its own (`Functors`), as it is no module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so its declaration is in the first and its definition in the second. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
@@ -201,7 +201,7 @@ The bodies that the name is in are found from its token up, through the declarat
 
 ## A member is what the check found from the type
 
-Which `x` the `x` of `copy.x` is depends on the type of `copy`, which only the check knows. So the check notes, for each name of a member or a case that it looks up, the body that has it and its index there (`Typed.named_member`). `Name.at` finds them by the offset of the name.
+Which `x` the `x` of `copy.x` is depends on the type of `copy`, which only the check knows. So the phases note what each name of a member or a case stands for, while they resolve it: the body that has it and its index there (`Named.member`).
 
 ```c
 type Point = struct {
@@ -217,11 +217,19 @@ int sum(Point p) {
 }
 ```
 
+| the name | who notes it | where |
+|---|---|---|
+| `x` and `depth` in the struct | `Interface.Elaborate`, when it reads the members of a body | `Interface.t.member_names` |
+| the same in a struct in a function | the same, through the check's `State.elaborate` | `Typed.t.names` |
+| `x` and `depth` in the function | the check, when it finds the member (`State.name_member`) | `Typed.t.names` |
+
+The driver puts what was noted in a file into a table of that file (`Driver.file.named`, a `Named.t`). It does this for the root, and for each `.clmi` that it reads, from the `member_names` of that interface. `Name.at` asks the table of the root at the start of the token (`Named.at`), which is a binary search.
+
 A member of an anonymous struct is one of that struct, as `depth` above, so its name is found in the inner body. A name in a function that the check stopped in before it reached the name stands for nothing.
 
 ## Two referents are compared only within one check
 
-`Referent.same` says whether two referents are one symbol, module, functor, module type or member. Two symbols are compared by their ids, and two members by their body and index. Two modules are compared as `Modules.same_module` does, which compares some of them by the value itself. Two checks of one file make two such values, so `Referent.same` is no equality across checks.
+`Named.same` says whether two referents are one symbol, module, functor, module type or member. Two symbols are compared by their ids, and two members by their body and index. Two modules are compared as `Modules.same_module` does, which compares some of them by the value itself. Two checks of one file make two such values, so `Named.same` is no equality across checks.
 
 ## A place comes from the syntax, as a `Modules.t` has none
 
@@ -241,7 +249,23 @@ What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` g
 
 ### A member goes to its name in the body
 
-A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds that token in the file and the name in the body that starts there (`Members.name_in_body`). Its declaration and its definition are the same place.
+A body is known by its module, its file and the offset of its first token, as `struct` (`Symbol.Body_id`). `Definition` finds the file of the module that the body is in, and asks its table where the member is declared (`Named.member_declaration`). Its declaration and its definition are the same place.
+
+```c
+// shape.clmi
+type Point = struct { int x; int y; };
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+int first(shape::Point p) {
+    return p.x; // the member 0 of the body at 13 of `shape.clmi`
+}
+```
+
+To check `main.clm`, the driver reads `shape.clmi`, and `Interface` notes there that the member 0 of the body at 13 is declared at 26..27. So the table of `shape.clmi` has it, and the definition of the `x` of `p.x` is a lookup there. A member of another module is found through its interface, as the check of `main.clm` reads nothing else of it.
 
 A body that a functor makes for an application is the one written in the functor. So `count` of `a::Box` and of `b::Box` below go to one line, and `References.in_file` finds them together, as it does `a::checks` and `b::checks`:
 
@@ -422,7 +446,7 @@ int total(int x) { return a::checks + b::checks + s::compare(x, x) + int_ord::co
 
 ### What only a module type defines is compared by what it is
 
-`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Referent.same`). The same holds for a name that the search finds no place for.
+`elem::compare` and `item::compare` both have their definition in `Ord`. But each stands for what its functor is given, and the two functors are not related. So a definition in the braces of a module type does not count (`Module_type_bodies`). There, two names are the same only if they stand for one symbol, module, functor or module type (`Named.same`). The same holds for a name that the search finds no place for.
 
 ### Only names spelled alike are looked at
 
@@ -433,7 +457,7 @@ Finding the definition of every name in the file would be wasted on names that c
 | 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
 | 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
 | 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
-| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.82 s |
+| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.14 s |
 
 So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
 
@@ -555,7 +579,7 @@ A local of a function, what a module has from its module type, and what no searc
 
 A local of a function is a variable, a parameter, or a type or an enumerator that a function declares. A member of a struct that a function declares is not one: it is known by its place, as every member is.
 
-The numbers are found by what the names stand for, as `Referent.same` compares them, each in a map: a symbol by its id, a functor and a member by what they are, a module in a `Modules.Module_map`, and a module type in a `Modules.Module_type_map`. `Module_map` knows a module by its file, or by its instance, which a module with braces and each instance of a module type have of their own.
+The numbers are found by what the names stand for, as `Named.same` compares them, each in a map: a symbol by its id, a functor and a member by what they are, a module in a `Modules.Module_map`, and a module type in a `Modules.Module_type_map`. `Module_map` knows a module by its file, or by its instance, which a module with braces and each instance of a module type have of their own.
 
 ## An index of SCIP
 
@@ -721,12 +745,11 @@ module cell(elem : Ord) {
 
 1. `lib/semantic/workspace.mli`: what a query reads, and what it remembers.
 2. `lib/semantic/name.mli`: `at`, `word_at` and `spelled`, and the walk from an offset to a referent. In `name.ml`, `referent` tries each kind of name in turn.
-3. `lib/semantic/referent.mli`: what a name can stand for, and `same`.
+3. `lib/named/named.mli`: what a name can stand for, and `same`, and the table of the names of a file that the phases noted.
 4. `lib/semantic/definition.mli`: the search for a declaration or a definition. `check_index.mli` has what it looks up.
 5. `lib/semantic/identity.mli` compares two referents by their definitions, and says the role of a name. `references.mli` uses it to find the names that are the same thing.
 6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker. `moniker.mli` says what a moniker is, and `local_numbers.mli` numbers the locals, with `Modules.Module_map` for the modules.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
-8. `lib/semantic/members.mli` goes between the name of a member and its body.
-9. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
-10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-11. `lib/semantic/test`: `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
+8. `lib/semantic/declarations.mli`, `instances.mli`, `module_types.mli`, `module_type_bodies.mli` and `functors.mli` find where things are written.
+9. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
+10. `lib/semantic/test`: `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

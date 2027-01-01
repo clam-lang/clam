@@ -317,7 +317,7 @@ let rec of_module goal workspace ({ analysis; followed; _ } as search) module_ =
    the one written in the functor. One of an instance is written in a module
    type, which nothing here finds, and one of a C header is not Clam. *)
 let of_member workspace (analysis : Driver.analysis)
-    ({ body_id; name; index = _ } : Members.declared) =
+    ({ body_id; index } : Named.member) =
   let written =
     match Ty.Body_id.unapply body_id with
     | Some (_, in_functor) -> in_functor
@@ -330,9 +330,8 @@ let of_member workspace (analysis : Driver.analysis)
   in
   let checked = Workspace.index workspace analysis in
   let in_file (file : Driver.file) =
-    Check_index.token_starting_at checked file (Ty.Body_id.start written)
-    |> Option.and_then (fun first -> Members.name_in_body first name)
-    |> Option.map (fun (name : Token.t) -> in_source file name.span)
+    Named.member_declaration file.named { body_id = written; index }
+    |> Option.map (in_source file)
   in
   match (Ty.Body_id.file written, Ty.Body_id.instance written) with
   | Module module_id, None ->
@@ -340,7 +339,8 @@ let of_member workspace (analysis : Driver.analysis)
       |> List.find_opt is_of_place |> Option.and_then in_file
   | Module _, Some _ | Header _, _ -> None
 
-let of_referent goal workspace analysis : Referent.t -> target list = function
+let of_referent goal workspace analysis : Named.referent -> target list =
+  function
   | Symbol symbol ->
       of_symbol goal workspace
         (search_from analysis ~followed:Symbol.Set.empty)

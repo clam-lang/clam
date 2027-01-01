@@ -1174,6 +1174,12 @@ A bit-field is a `Ty.member` with `bits`:
 
 A member that its packing leaves unaligned has `is_unaligned`. Nothing in it can be pointed to, unless its type can be at any address (`is_unaligned` in `expression.ml`).
 
+### Each name of a member is noted, for an editor
+
+Only the check knows which `real` the `real` of `v.real` above is, as it needs the type of `v`. So when it finds a member, it notes the name with the body and the index of the member (`State.name_member`), and `Typed.t.names` has these. When `Elaborate` reads the members of a body that is written, it notes where the name of each is: those of the top level in `Interface.t.member_names`, and those of a body in a function in `Typed.t.names` too.
+
+This is done in every compile, though only an editor and `clam-scip` read it ([semantic.md](semantic.md), "A member is what the check found from the type"). It is an entry for each name, in a growable array for the uses and a map for the declarations. A compile of `scaling/structs-passed-to-c` in `bench`, which is mostly members, allocates 2.6% more for it, and one of `stages/check` no more that can be seen.
+
 ## Check: numbers and conversions
 
 ### Arithmetic is C's, and is written out

@@ -26,6 +26,7 @@ type file = {
   tree : Ast.file;
   origin : Symbol.Body_id.origin;
   names : Modules.t;
+  named : Named.t;
 }
 
 type analysis = {
@@ -35,7 +36,6 @@ type analysis = {
   uses : Resolve.t;
   types : Interface.t;
   functions : Typed.fn list;
-  members : Typed.named_member Source.Offset.Map.t;
   structs : Ty.structs;
   header_places : C_headers.places Symbol.Map.t;
   headers_read : Path.t list;
@@ -64,6 +64,8 @@ type parsed = {
 type declared = {
   parsed : parsed;
   names : Modules.t;
+  member_names : Source.Span.t Named.Member_map.t;
+      (** of the bodies that the file writes outside of functions *)
   types : Interface.t;  (** its own and those of the modules that it reaches *)
   applications : Interface.application list;  (** those in the file *)
   includes : Module_id.t list;
@@ -171,8 +173,15 @@ let origin_of path : Symbol.Body_id.origin =
   | Some "clmi" -> Interface
   | Some _ | None -> Implementation
 
-let file_of ({ path; text; file; _ } : parsed) names =
-  { path; text; tree = file; origin = origin_of path; names }
+let file_of ({ path; text; file; _ } : parsed) names named =
+  {
+    path;
+    text;
+    tree = file;
+    origin = origin_of path;
+    names;
+    named = Named.of_names named;
+  }
 
 (* The module of a file, by the path without the extension. It is from the
    project's root, so that the names in the C are the same wherever the project
@@ -402,7 +411,9 @@ and read_interface st ~including id path =
   record_diagnostics st parsed
     (name_diagnostics @ type_diagnostics @ extern_diagnostics);
   record_applications st path applications;
-  let file = file_of parsed names in
+  let file =
+    file_of parsed names (Named.declaring_members types.member_names)
+  in
   st.trees <- file :: st.trees;
   let interface : interface =
     {
@@ -425,6 +436,8 @@ let own_interface st id path =
 type resolved = {
   parsed : parsed;
   names : Modules.t;
+  member_names : Source.Span.t Named.Member_map.t;
+      (** of the bodies that the file writes outside of functions *)
   uses : Resolve.t;
   types : Interface.t;  (** its own and those of the modules read so far *)
   applications : Interface.application list;
@@ -469,6 +482,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
   {
     parsed;
     names;
+    member_names = own.member_names;
     types;
     applications;
     includes = module_ids includes;
@@ -482,7 +496,16 @@ let resolve_module st path =
   require_implementation path;
   let id = id_of st path in
   let interface = own_interface st id path in
-  let { parsed; names; types; applications; includes; externs; diagnostics } =
+  let {
+    parsed;
+    names;
+    member_names;
+    types;
+    applications;
+    includes;
+    externs;
+    diagnostics;
+  } =
     read_implementation st id path ~interface
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
@@ -490,10 +513,16 @@ let resolve_module st path =
      what is found in its functions would be lost. *)
   if Option.is_none interface then
     add_interface st id
-      { file = file_of parsed names; includes; types; externs };
+      {
+        file = file_of parsed names (Named.declaring_members member_names);
+        includes;
+        types;
+        externs;
+      };
   {
     parsed;
     names;
+    member_names;
     uses;
     types;
     applications;
@@ -570,10 +599,12 @@ let diagnostics_of st path =
   |> Option.fold ~none:[] ~some:(fun (s : source) -> s.diagnostics)
 
 let analyse_implementation st path =
-  let { module_ = { parsed; names; uses; types; _ }; typed } =
+  let { module_ = { parsed; names; member_names; uses; types; _ }; typed } =
     check_module st path
   in
-  let root = file_of parsed names in
+  let root =
+    file_of parsed names (Named.declaring_members member_names @ typed.names)
+  in
   {
     root;
     files = root :: st.trees;
@@ -583,7 +614,6 @@ let analyse_implementation st path =
     functions =
       typed.functions
       @ List.concat_map (fun (f : Typed.functor_) -> f.functions) typed.functors;
-    members = typed.members;
     structs = typed.structs;
     header_places = C_headers.places st.headers;
     headers_read = C_headers.files st.headers;
@@ -603,7 +633,6 @@ let analyse_interface st path =
         uses = Resolve.empty;
         types;
         functions = [];
-        members = Source.Offset.Map.empty;
         structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;
@@ -896,8 +925,9 @@ let implementation_with_functors st id =
       Some (file, types_read st)
   | Some { file = { origin = Interface; _ }; _ } ->
       implementation_behind st id
-      |> Option.map (fun ({ parsed; names; types; _ } : declared) ->
-          (file_of parsed names, types))
+      |> Option.map
+           (fun ({ parsed; names; member_names; types; _ } : declared) ->
+             (file_of parsed names (Named.declaring_members member_names), types))
   | None -> failwith "a functor of a module that was not read"
 
 (* The bodies of the functors in another module. An error in one is found again
