@@ -173,7 +173,7 @@ The driver puts the types of every import in one table with those of the modules
 Each module keeps that last column, made from those of the modules that it includes. Most structs in it have no body in any import, as `sqlite3` in `sqlite3.h`, and stay there without a look at what the module reaches. Only for a struct that another import defines does the driver look whether one that the module reaches gives it, and it keeps the answer for each module.
 
 - The body that an import gives is its own reading of the struct. If an earlier import gave one that is not the same, that is a conflict, as before.
-- A function or a variable that an earlier import declared too is as that import has it, with its headers, which the C of a module includes for it.
+- A function or a variable that an earlier import declared too is as that import has it, with its headers, which the C of a module includes for it. A function loses a `restrict` on a parameter that the later import leaves out, but the types of the earlier import still have it. So the driver joins the types of imports with `C_headers.join_types`, which keeps a `restrict` only where both have it, and `Known_types.reached` takes each value from that join (see "A function has the `restrict` on a parameter that all its declarations have").
 - `C_headers.t` still keeps what all imports together declare (`readings.interface`), only to find the conflicts. It has the types of imports that failed, so a check never sees it.
 - `Header_cache` keeps the types of each import with the rest of a reading, so a check that takes a reading from the cache gets them too.
 
@@ -240,7 +240,13 @@ after line 1   int(int*? restrict, int)
 after line 2   int(int*?, int)
 ```
 
-This is the same in either order, and costs one comparison of the parameters for each declaration. It goes on across imports, as they share the names, so a declaration in any header that the file includes counts.
+This is the same in either order, and costs one comparison of the parameters for each declaration. It goes on across imports, as they share the names, so a declaration in any header that the file includes counts. An import keeps its own types, made before a later import could drop a `restrict`, so `Known_types` joins the types of all imports with `C_headers.join_types`, which merges their values with `combine` again:
+
+```
+strict.h      int f(int *restrict out);       read first: f is an int(int*? restrict)
+plain.h       int f(int *out);                read next: f is an int(int*?)
+together      int(int*?)                      in every file, also one that reaches only strict.h
+```
 
 A function type that is not the type of a declared function, as in a typedef, a member of a struct or a parameter, is made by `signature`. It keeps the `restrict` on a parameter as it is written, as there is one declaration of it ([DESIGN.md](../../DESIGN.md), "A function type of a C header keeps the `restrict` that it is written with"). Clang shows that `restrict` in such a type, so nothing needs to be read from the declaration there:
 

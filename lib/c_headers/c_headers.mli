@@ -172,7 +172,10 @@ type header_module = {
     v}
 
     It is still one type, [struct s], in both. A function, a variable or a
-    struct that an earlier import declared too is as that one has it. *)
+    struct that an earlier import declared too is as that one has it, but a
+    function has a `restrict` on a parameter only if this import's declarations
+    have it too. An import read before a later one that leaves it out still has
+    it: {!join_types} gives them together. *)
 
 val import :
   t ->
@@ -199,6 +202,24 @@ val import :
     Headers that were read before, in the same order, are the module from then,
     also if another path leads to the same files. That is an [Error] if a header
     includes other files by the new path. *)
+
+val join_types : Interface.t -> Interface.t -> Interface.t
+(** [join_types earlier later] is the types of [earlier] and [later] together,
+    where [later] has those of an import. A function that both declare has a
+    `restrict` on a parameter only where both have it, as in the headers of one
+    import:
+
+    {v
+    strict.h     int f(int *restrict out);
+    plain.h      int f(int *out);
+
+    module s = #include "strict.h";     s::f is an int(int*? restrict)
+    module p = #include "plain.h";      p::f is an int(int*?)
+                                        together, f is an int(int*?)
+    v}
+
+    Otherwise what [earlier] has counts. It raises if the two declare a value in
+    ways that disagree, as {!import} gives an [Error] for such an import. *)
 
 val in_reading_order : t -> C_include.entity list -> C_include.entity list
 (** [in_reading_order t entities] is [entities] in the order in which their

@@ -1,0 +1,6 @@
+module a = #include "a"; // reads `strict.h` first
+module b = #include "b";
+
+int(int*?)* from_a = &a::h::first; // fine: `plain.h` declares `first` without the `restrict`
+int(int*?)* from_b = &b::h::first; // fine: as above
+int(int*?)* both = &a::h::both; // error: mismatched types, as both headers have the `restrict`
