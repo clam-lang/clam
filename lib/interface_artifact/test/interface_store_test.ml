@@ -1599,6 +1599,138 @@ int[table::cells(2)] numbers = { 1, 2 };
     main.clm parsed
     |}]
 
+let%expect_test "a constexpr function of an interface gives a length" =
+  (* The checks of each file are on their own, as [check] compares one with that
+     before it. `main` reaches `table` only through `middle`. *)
+  let table ?(body = "n + OFFSET") ?(offset = 0) () =
+    ( "table.clmi",
+      Format.asprintf
+        {|constexpr int OFFSET = %d;
+constexpr int cells(int n) { return %s; }
+int plain();
+|}
+        offset body )
+  in
+  let implementation ?(plain = 1) () =
+    ( "table.clm",
+      Format.asprintf
+        {|int[cells(2)] numbers = { 1, 2 };
+int plain() { return %d; }
+|} plain
+    )
+  in
+  let middle =
+    ( "middle.clm",
+      {|module table = #include "table";
+constexpr int cells(int n) { return table::cells(n); }
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module middle = #include "middle";
+int[middle::cells(2)] numbers = { 1, 2 };
+|}
+    )
+  in
+  let user = start () and own = start () in
+  let check_with ?(table = table ()) ?(implementation = implementation ()) () =
+    let files = [ table; implementation; middle; main ] in
+    check user files;
+    check ~root:"table.clm" own files
+  in
+  check_with ();
+  check_with ();
+  print_endline "-- the implementation";
+  check_with ~implementation:(implementation ~plain:2 ()) ();
+  print_endline "-- the body of the function";
+  check_with ~table:(table ~body:"n - 1" ()) ();
+  check_with ();
+  print_endline "-- a constant there";
+  check_with ~table:(table ~offset:(-1) ()) ();
+  check_with ();
+  print_endline "-- a body that stops";
+  check_with ~table:(table ~body:"n / (n - 2)" ()) ();
+  check_with ();
+  print_endline "-- a body with an error";
+  check_with ~table:(table ~body:"missing" ()) ();
+  check_with ~table:(table ~body:"missing" ()) ();
+  check_with ();
+  [%expect
+    {|
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    table.clmi parsed
+    table.clm parsed
+    table.clmi kept
+    middle.clm kept
+    main.clm parsed
+    table.clmi kept
+    table.clm parsed
+    -- the implementation
+    table.clmi kept
+    middle.clm kept
+    main.clm parsed
+    table.clmi kept
+    table.clm parsed
+    -- the body of the function
+    error 72..73: too many values for `int[1]`
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    error 29..30: too many values for `int[1]`
+    table.clmi parsed
+    table.clm parsed
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    table.clmi parsed
+    table.clm parsed
+    -- a constant there
+    error 72..73: too many values for `int[1]`
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    error 29..30: too many values for `int[1]`
+    table.clmi parsed
+    table.clm parsed
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    table.clmi parsed
+    table.clm parsed
+    -- a body that stops
+    error 39..55: evaluation of the length of an array failed
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    error 4..12: evaluation of the length of an array failed
+    table.clmi parsed
+    table.clm parsed
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    table.clmi parsed
+    table.clm parsed
+    -- a body with an error
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    table.clmi parsed
+    table.clm parsed
+    table.clmi kept
+    middle.clm kept
+    main.clm parsed
+    table.clmi kept
+    table.clm parsed
+    table.clmi parsed
+    middle.clm parsed
+    main.clm parsed
+    table.clmi parsed
+    table.clm parsed
+    |}]
+
 let%expect_test "files with other contents call the functions of one file" =
   let checks = start () in
   let low = ("low.clm", {|constexpr int divide(int n) { return 8 / n; }
