@@ -150,11 +150,10 @@ let remove_target target label =
 (* [labels] without what they say that [query] gives the questions of [tag],
    which are in the files of [asked]. *)
 let forget_answers asked tag labels query =
-  let is_asked_in (place : place) =
-    List.exists
-      (fun { question; _ } -> Path.equal question.path place.path)
-      asked
+  let asked_in =
+    Path.Set.of_list (List.map (fun { question; _ } -> question.path) asked)
   in
+  let is_asked_in (place : place) = Path.Set.mem place.path asked_in in
   match query with
   | Targets (goal, _) ->
       Place_map.map (remove_target { goal; of_tag = tag }) labels
@@ -265,16 +264,19 @@ let rewrite_tag queries tag answered labels =
       group_by Path.equal (fun { asked; _ } -> asked.question.path) group
       |> List.map (group_by equal_answers (answers_of ~highlights:true))
     in
-    let most =
-      List.fold_left
-        (fun most groups -> max most (List.length groups))
-        0 in_files
+    (* The groups of each file are numbered from [next], and the next tag
+       comes after the most that a file has. *)
+    let name_file (most, named) groups =
+      let count, in_file =
+        List.fold_left
+          (fun (index, in_file) group ->
+            (index + 1, (numbered tag (next + index), group) :: in_file))
+          (0, []) groups
+      in
+      (max most count, named @ List.rev in_file)
     in
-    ( next + most,
-      named
-      @ List.concat_map
-          (List.mapi (fun index group -> (numbered tag (next + index), group)))
-          in_files )
+    let most, named = List.fold_left name_file (0, named) in_files in
+    (next + most, named)
   in
   let _, named =
     group_by equal_answers (answers_of ~highlights:false) answered
