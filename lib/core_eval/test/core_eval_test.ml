@@ -436,3 +436,35 @@ let%expect_test "one past the end is not compared with another local" =
     |}
     "compared" [];
   [%expect {| not constant at `end == &b[0]` |}]
+
+(* A program has such a text only where `char` is signed, which it is not on every
+   machine, so it is an argument here. *)
+let%expect_test "a unit of a text is a value of the type of its characters" =
+  let text element : value =
+    Pointer
+      {
+        target = Text { element; units = Iarray.of_list [ 0xff ] };
+        path = [ Element { index = 0; length = 2 } ];
+        pointee = Integer element;
+      }
+  in
+  run
+    {|
+    int first(const signed char* text) {
+        return text[0];
+    }
+    |}
+    "first"
+    [ text (Ranked (Char, Signed)) ];
+  run
+    {|
+    int first(const unsigned char* text) {
+        return text[0];
+    }
+    |}
+    "first"
+    [ text (Ranked (Char, Unsigned)) ];
+  [%expect {|
+    -1
+    255
+    |}]
