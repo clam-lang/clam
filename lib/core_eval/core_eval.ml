@@ -696,7 +696,8 @@ let cast (into : Core.ty) value =
   | (Integer _ | Function_pointer _), Alignment _ -> stop Not_constant
   | (Pointer _ | Function_pointer _), Null -> Null
   | Pointer { pointee = Void; _ }, Pointer _ -> value
-  | Pointer { pointee; _ }, Pointer pointer when pointer.pointee = pointee ->
+  | Pointer { pointee; _ }, Pointer pointer
+    when Core_type.equal pointer.pointee pointee ->
       value
   | Function_pointer _, Function _ -> value
   | (Integer _ | Pointer _ | Function_pointer _), _ -> stop Reinterpreted

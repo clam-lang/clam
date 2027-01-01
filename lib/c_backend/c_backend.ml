@@ -430,7 +430,8 @@ let index : index -> C_ast.expr = function
    C could not say that a `const` is lost by mistake. *)
 let is_implicit ~from ~into =
   match (from, into) with
-  | Function_pointer _, Function_pointer _ -> from = into
+  | Function_pointer from, Function_pointer into ->
+      Core_type.equal_signatures from into
   (* Until C23, a pointer to an `int[2]` was not converted to one to a
      `const int[2]`, and compilers can still warn. *)
   | Pointer { pointee = Array _; access; _ }, Pointer into
@@ -438,8 +439,9 @@ let is_implicit ~from ~into =
       false
   | Pointer from, Pointer into ->
       (into.pointee = Void
-      || Core_type.drop_outer_restrict into.pointee
-         = Core_type.drop_outer_restrict from.pointee)
+      || Core_type.equal
+           (Core_type.drop_outer_restrict into.pointee)
+           (Core_type.drop_outer_restrict from.pointee))
       && Qualifier.both_access from.access into.access = into.access
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
       | Adt _ | Abstract _ | Array _ | Slice _ ),

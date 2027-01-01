@@ -229,11 +229,41 @@ module Representation = struct
       same types, and so has what a functor makes of either. It is [None] for
       `a` and `b`, which are two arguments. *)
 
+  let compare_braces a b =
+    Order.lexicographic
+      [
+        (fun () -> Symbol.Module_id.compare a.module_id b.module_id);
+        (fun () -> Stdlib.compare a.origin b.origin);
+        (fun () -> Stdlib.compare a.span b.span);
+        (fun () ->
+          Option.compare Symbol.Instance_id.compare a.inherited b.inherited);
+      ]
+
+  (** An instance has one owner, one way to be made and one place where it is
+      written, so its id says which it is. *)
+  let compare_bodies a b =
+    match (a, b) with
+    | Of_file, Of_file -> 0
+    | Written_in a, Written_in b -> compare_braces a b
+    | Module_body { instance = a; _ }, Module_body { instance = b; _ }
+    | Instance { instance = a; _ }, Instance { instance = b; _ } ->
+        Symbol.Instance_id.compare a b
+    | Of_file, (Written_in _ | Module_body _ | Instance _)
+    | Written_in _, (Module_body _ | Instance _)
+    | Module_body _, Instance _ ->
+        -1
+    | Written_in _, Of_file
+    | Module_body _, (Of_file | Written_in _)
+    | Instance _, (Of_file | Written_in _ | Module_body _) ->
+        1
+
+  let same_bodies a b = compare_bodies a b = 0
+
   (** By where a module type is written, or which instance it is. *)
   module Module_types = Map.Make (struct
     type t = bodies
 
-    let compare = Stdlib.compare
+    let compare = compare_bodies
   end)
 
   type t = {

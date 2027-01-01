@@ -1,0 +1,7 @@
+// `a` has a type that is not known, which agrees with any. The types of `b` and
+// `c` still differ from each other.
+module a = #include "a";
+module b = #include "b";
+module c = #include "c";
+
+int main() { return 0; }

@@ -184,7 +184,7 @@ let retyped st into value =
    v} *)
 let address_of st place ~as_ =
   let address : Core.rvalue = Address_of place in
-  if Core_type.of_rvalue address = as_ then pure address
+  if Core_type.equal (Core_type.of_rvalue address) as_ then pure address
   else retyped st as_ address
 
 let pointer_to st place ~element =
@@ -192,7 +192,7 @@ let pointer_to st place ~element =
   Build.operand st.supply address
 
 let convert st ~(from : Ty.t) ~(into : Ty.t) value ~at =
-  if ty from = ty into then pure value
+  if Core_type.equal (ty from) (ty into) then pure value
   else
     match (from, into) with
     | Floating from, (Integer into | Enum { underlying = into; _ }) ->
@@ -261,5 +261,5 @@ let check_bound st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
 let coerce st ~from ~into (value : Core.rvalue) =
   match value with
   | Use (Constant (Null _)) -> pure (constant_value (Null (ty into)))
-  | _ when ty from = ty into -> pure value
+  | _ when Core_type.equal (ty from) (ty into) -> pure value
   | _ -> retyped st (ty into) value

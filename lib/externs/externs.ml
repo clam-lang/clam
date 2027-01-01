@@ -31,6 +31,12 @@ let stands_for_another id =
 let same_body a b =
   Symbol.Body_id.equal a b || stands_for_another a || stands_for_another b
 
+let equal (a : Interface.kind) (b : Interface.kind) =
+  match (a, b) with
+  | Function a, Function b -> Ty.equal_signatures a.signature b.signature
+  | Variable a, Variable b -> Ty.equal_slots a b
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> false
+
 let can_agree (a : Interface.kind) (b : Interface.kind) =
   match (a, b) with
   | Function a, Function b ->
@@ -137,7 +143,10 @@ let check ~known ~known_by_others ({ interface; included; _ } as sources) =
   (* Many modules can declare one symbol, and only a few in different ways. So one
      of each type is kept. *)
   let has_type_of { symbol; _ } { symbol = earlier; _ } =
-    kind known symbol = kind known earlier
+    match (kind known symbol, kind known earlier) with
+    | Some a, Some b -> equal a b
+    | None, None -> true
+    | Some _, None | None, Some _ -> false
   in
   let conflicts found =
     let add (earlier, errors) found =

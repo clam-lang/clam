@@ -1,0 +1,8 @@
+(library
+ (name incomparable)
+ (flags
+  (:standard -open Stdx))
+ (foreign_stubs
+  (language c)
+  (names incomparable_stubs))
+ (libraries stdx))

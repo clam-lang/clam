@@ -16,7 +16,8 @@ let once imports =
     | Native symbol -> ((Symbol.Set.add symbol symbols, c), import :: imports)
     | C_symbol name ->
         let others = String.Map.find_opt name c |> Option.value ~default:[] in
-        if List.exists (( = ) import) others then ((symbols, c), imports)
+        if List.exists (Core_type.equal_imports import) others then
+          ((symbols, c), imports)
         else
           ( (symbols, String.Map.add name (import :: others) c),
             import :: imports )

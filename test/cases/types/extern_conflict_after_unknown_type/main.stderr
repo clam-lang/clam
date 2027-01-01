@@ -1,0 +1,9 @@
+error: cannot find `Nope` in this scope
+    ┌─ a.clm:1:8
+  1 │  extern Nope f(int a);
+    │         ^^^^ not found in this scope
+error: `f` is declared `extern` with different types
+    ┌─ main.clm:5:12
+  5 │  module c = #include "c";
+    │             ^^^^^^^^^^^^ `c` declares it as `long(int)`
+    = note: `b` declares it as `int(int)`

@@ -51,6 +51,26 @@ val compare_slots : Core.slot -> Core.slot -> int
 (** [compare_slots a b] is such an order for places: two are equal if they hold
     the same type, as [compare] says, and have the same access. *)
 
+val equal : Core.ty -> Core.ty -> bool
+(** [equal a b] is whether [a] and [b] are one type with the same qualifiers, as
+    for [compare]. OCaml's [=] raises for a type of an application
+    ([Incomparable]). *)
+
+val equal_signatures : Core.signature -> Core.signature -> bool
+(** [equal_signatures a b] is whether [a] and [b] have the same types, as
+    [equal] says, and both or neither end in `...`. *)
+
+val compare_imports : Core.import -> Core.import -> int
+(** [compare_imports a b] is an order in which two imports are equal if they
+    declare the same function or variable with the same type. *)
+
+val equal_imports : Core.import -> Core.import -> bool
+(** [equal_imports a b] is whether [compare_imports a b] is 0. *)
+
+val equal_globals : Core.global -> Core.global -> bool
+(** [equal_globals a b] is whether [a] and [b] are one function, variable or
+    macro. A variable of a C header also has to have the same type in both. *)
+
 val drop_outer_restrict : Core.ty -> Core.ty
 (** [drop_outer_restrict ty] is the type of what is read from a place that holds
     a [ty]. As in C, a copy of a `restrict` pointer is not `restrict`. With the

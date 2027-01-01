@@ -20,6 +20,7 @@ and identity =
   | Parameter of Instance_id.t
 
 and t = {
+  incomparable : Incomparable.t;
   functor_ : functor_;
   arguments : argument list;
   digest : Digest.t;
@@ -307,6 +308,7 @@ let make functor_ arguments =
   {
     functor_;
     arguments;
+    incomparable = Incomparable.make ();
     digest = digest_of functor_ arguments;
     text_digest = text_of_arguments functor_ arguments |> Digest.string;
     depth = List.fold ~init:0 (fun depth t -> max depth (t.depth + 1)) inside;
