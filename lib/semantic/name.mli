@@ -53,8 +53,15 @@
     the offset of `elem` gives the parameter, also if the file has a module
     `elem`. *)
 
-type t = { span : Source.Span.t; referent : Named.referent }
-(** A name in the text, and what it stands for. *)
+type t = {
+  span : Source.Span.t;
+  referent : Named.referent;
+  site : Named.site;
+      (** whether the name declares [referent], as the phases noted it. A word
+          of a declaration of a module that is no name of it, as `#include` in
+          [module shape = #include "shape";], uses the module. *)
+}
+(** A name in the text, what it stands for, and whether it declares that. *)
 
 val at : Driver.analysis -> Source.Offset.t -> t option
 (** [at analysis offset] is the name at [offset] in the root of [analysis], and

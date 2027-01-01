@@ -81,8 +81,6 @@ type member = {
 (** A member or a case, as `x` of [type Point = struct { int x; int y; };] is
     the member 0 of the body of `Point`. *)
 
-module Member_map : Map.S with type key = member
-
 (** What a name stands for. *)
 type referent =
   | Symbol of Symbol.t  (** `copy` in `auto copy = *p;`, or `sum` *)
@@ -106,6 +104,23 @@ val same : referent -> referent -> bool
     It is no equality across checks: [a] and [b] must come from one check.
     {!Modules.same_module} compares some modules by the value itself, and two
     checks of one file make two such values, which are then not the same. *)
+
+(** A map by referent, in which two referents are one key where {!same} says
+    they are one: a symbol by its id, a functor as
+    {!Symbol.Application.compare_functors} orders it, a member by its body and
+    index, a module in a {!Modules.Module_map}, and a module type in a
+    {!Modules.Module_type_map}. The [name] of a module or a module type is not
+    part of the key.
+
+    It holds the declarations of {!places}, and a client can keep what it found
+    for each referent in one, as [Semantic.Occurrences] does. *)
+module Referent_map : sig
+  type 'a t
+
+  val empty : 'a t
+  val find_opt : referent -> 'a t -> 'a option
+  val add : referent -> 'a -> 'a t -> 'a t
+end
 
 (** {1 The names of a file} *)
 

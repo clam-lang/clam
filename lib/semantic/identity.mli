@@ -46,14 +46,20 @@ val same : t -> t -> bool
     referent. Something that has no place is the same only as its own referent.
 *)
 
-(** What a name does with what it stands for. It is decided only by where the
-    searches of {!Definition.of_referent} end. So the name in a declaration of a
-    module defines or declares that module only where the module is its own, and
-    uses it where it is another name for a module:
+val is_defined_at : t -> place -> bool
+(** [is_defined_at identity place] is whether [place] is one of the places of
+    [identity]: where {!Definition.of_referent} found the definition, or the
+    place in the braces of a module type that declares it. *)
+
+(** What a name does with what it stands for. A name that the phases noted as a
+    declaration ({!Named.site}) defines it where {!is_defined_at} says, and
+    declares it anywhere else. Any other name uses it. So the name in the
+    declaration of a module defines or declares that module only where the
+    module is its own, and uses it where it is another name for a module:
 
     {v
-    module same = ints;                       same    Uses: ints is defined
-    module shape = #include "shape";          shape   Uses: the file defines it
+    module same = ints;                       same    Uses: an alias
+    module shape = #include "shape";          shape   Uses: names the file
     module pair(m : Has) {
         module alias = m::inner;              alias   Declares: a module of
     }                                                 its own, whose definition
@@ -61,16 +67,17 @@ val same : t -> t -> bool
     v} *)
 type role =
   | Defines
-      (** the name is where {!Definition.of_referent} finds the definition: the
+      (** the name declares what it stands for, at a place of its identity: the
           `sum` of [int sum(Point* p) { return p.x + p.y; }] in `shape.clm`, a
           local where it is declared, and the `compare` of
           [module type Ord { int compare(Key a, Key b); }] *)
   | Declares
-      (** the name is where the declaration is, and the definition is elsewhere:
+      (** the name declares what it stands for, and the definition is elsewhere:
           the `sum` of `int sum(Point* p);` in `shape.clmi` *)
   | Uses  (** any other name, as `sum` in `shape::sum(p)` *)
 
-val role : Workspace.t -> Driver.analysis -> Name.t -> role
-(** [role workspace analysis name] is what [name], in the root of [analysis],
-    does with what it stands for. It searches for the definition, and then for
-    the declaration, as {!Definition.of_referent} does. *)
+val role : t -> Named.site -> at:place -> role
+(** [role identity site ~at] is what a name at [at] does with what it stands
+    for, whose identity is [identity], where the phases noted [site] for the
+    name. It searches nothing, so a client that has the identity of each
+    referent pays for the role of each name only a comparison of places. *)

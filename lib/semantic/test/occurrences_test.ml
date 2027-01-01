@@ -299,6 +299,48 @@ module t = one;
 |};
   [%expect {| |}]
 
+let%expect_test "a module type by another name, before its own name" =
+  (* `w::Alias` and `o::In` are one module type, whose identity is found for
+     the first name, `w::Alias`. Its search finds no place, as it looks in what
+     `w` is made from for a module type of the name `Alias`. So `o::In` is not
+     defined by the `In` of `Outer` either (docs/internals/semantic.md, "What is
+     missing"). *)
+  check_occurrences
+    {|module type Outer {
+//          ^^^^^ Outer def
+    module type In { int get(); }
+//              ^^ In def
+//                       ^^^ get def
+
+    module type Wrap { module type Alias = In; }
+//              ^^^^ Wrap def def:o::Wrap
+//                                 ^^^^^ In
+//                                         ^^ In
+}
+
+module user(o : Outer, w : o::Wrap, d : w::Alias, i : o::In) {
+//     ^^^^ user def
+//          ^ o def
+//              ^^^^^ Outer
+//                     ^ w def
+//                         ^ o
+//                            ^^^^ o::Wrap local
+//                                  ^ d def
+//                                      ^ w
+//                                         ^^^^^ w::Alias local
+//                                                ^ i def
+//                                                    ^ o
+//                                                       ^^ w::Alias
+    int go() { return d::get() + i::get(); }
+//      ^^ go def
+//                    ^ d
+//                       ^^^ d::get local
+//                               ^ i
+//                                  ^^^ i::get local
+}
+|};
+  [%expect {| |}]
+
 let%expect_test "two folders with a file of one name have two monikers" =
   check_occurrences ~folders:[ "a"; "b" ]
     {|//- /a/x.clm saved

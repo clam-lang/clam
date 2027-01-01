@@ -34,7 +34,7 @@
     v}
 
     The first `shape` uses the module that the file `shape.clm` defines, as the
-    declaration only gives it another name ({!Identity.role}).
+    declaration is an alias, which declares nothing ({!Identity.role}).
     [lib/semantic/test/occurrences_test.ml] has a longer file, with a functor.
 
     What only a module type defines is known by its place in the braces, where
@@ -50,6 +50,25 @@
     module cell(elem : Ord) {
         int same(elem::Key a, elem::Key b)  Key   Uses     local 2,
                                                   defined by main.clm:61
+    }
+    v}
+
+    What only the file can name is numbered from 0, in the order in which its
+    names first stand for each: a local of a function, what a module has from
+    its module type, and what no search finds a place for. A member of a struct
+    that a function declares is no local: it is known by its place, as every
+    member is. The names in the functor of the `main.clm` of
+    [lib/semantic/test/occurrences_test.ml] get these numbers, after the
+    parameters `a` and `b` of `int_ord::compare` above it got 0 and 1:
+
+    {v
+    module cell(elem : Ord) {
+        int checks = 0;
+
+        int same(elem::Key a, elem::Key b) {     elem::Key 2, a 3, b 4
+            checks++;
+            return elem::compare(a, b);          elem::compare 5, a 3, b 4
+        }
     }
     v}
 
@@ -75,6 +94,7 @@ val in_file : Workspace.t -> Path.t -> t list
     something, in the order of the text, as {!Name.all} finds them. It is empty
     if the file could not be checked.
 
-    Each name costs one or two searches ({!Definition.of_referent}) for its
-    role, and any but a local of a function one more for its moniker. Each
-    search is a few lookups. *)
+    The identity and the moniker of each referent are found once, for its first
+    name, with one search ({!Definition.of_referent}), and kept in a
+    {!Named.Referent_map}. Each other name of it costs a lookup there, and its
+    role a comparison of places ({!Identity.role}). *)
