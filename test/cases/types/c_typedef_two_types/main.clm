@@ -1,0 +1,11 @@
+module ints = #include "ints.h";
+module longs = #include "longs.h";
+
+using module ints;
+using module longs;
+
+ints::num small = 1; // fine: the path says which
+longs::num large = 2;
+num either = 3; // error: `num` is `int` in one and `long` in the other
+
+int main() { return 0; }

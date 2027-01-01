@@ -1,0 +1,9 @@
+module stdio = #include "<stdio.h>";
+module stdlib = #include "<stdlib.h>";
+
+stdlib::size_t twice(stdlib::size_t n) { return n * 2; }
+
+int main() {
+    stdio::size_t n = 3;
+    return (int)twice(n) - 6; // fine: both `size_t` are `unsigned long`
+}

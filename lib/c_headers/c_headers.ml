@@ -7,15 +7,20 @@ module Structs = Body_id.Map
    `int puts(const char* s);` is [Linked "puts"] in every import, as the linker
    has one `puts`. If two headers declare it differently, that is a conflict.
 
-   A typedef, a constant and an enumerator are no more than what they stand for.
-   So `typedef int Id;` in one header and `typedef long Id;` in another have two
-   keys and are two types, and no conflict. *)
+   A constant and an enumerator are no more than what they stand for. So
+   `#define SIZE 4` in one header and `#define SIZE 8` in another have two keys,
+   and no conflict.
+
+   A typedef, as `typedef int Id;`, or a tag is a name of a type, and each import
+   has its own, as for a macro. A type has no typedef in it, so the symbol is
+   only for the name. Where two imports are opened, [Modules.same_entity] takes
+   two with the same type as one name, as C does. *)
 module Key = struct
   type t =
     | Linked of string  (** a function or a variable *)
     | Evaluated of { name : string; headers : C_include.t }
         (** a macro, or what is not the same in every C file *)
-    | Typedef of { name : string; slot : Ty.slot }
+    | Typedef of { name : string; headers : C_include.t }
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
     | Untagged of {
@@ -568,7 +573,8 @@ and define import id kind { members; packing } =
 
 type entry = Modules.entity Modules.entry
 
-let known kind symbol : entry = Known { symbol; kind; completeness = Complete }
+let known kind symbol : entry =
+  Known { symbol; kind; completeness = Complete; sameness = Same_symbol }
 
 let not_implemented name reason : entry =
   Not_implemented (Format.asprintf "`%s`, %s, is" name reason)
@@ -760,11 +766,19 @@ let type_entry import cursor name ty : entry =
   | Some text -> uses_type name text
   | None ->
       let slot = slot import ty in
-      let symbol = symbol import (Typedef { name; slot }) name in
+      let symbol =
+        symbol import (Typedef { name; headers = import.headers }) name
+      in
       update_interface import (fun interface ->
           { interface with types = Symbol.Map.add symbol slot interface.types });
       record_place import symbol cursor;
-      known Type symbol
+      Known
+        {
+          symbol;
+          kind = Type;
+          completeness = Complete;
+          sameness = Same_c_type slot;
+        }
 
 let typedef import cursor name =
   type_entry import cursor name (Clang.underlying cursor)
