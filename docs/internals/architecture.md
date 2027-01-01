@@ -8,8 +8,8 @@ The compiler takes a file of Clam through a row of phases, each of which makes s
    Lexer         v   tokens
    Parser        v   tree                       is it Clam at all?
    Modules       v   names of the top level     what does the file declare?
-   Interface     v   their types
    Resolve       v   names in functions         what does each name stand for?
+   Interface     v   types of the top level
    Check         v   typed tree                 do the types fit?
    Lower         v   Core                       what happens, step by step?
    Mono          v   Core                       what is each name really?
@@ -76,13 +76,13 @@ Each thing that is declared gets a symbol, which is a module and a number. From 
 62 uses add:i#3
 ```
 
-Between the two, `Interface` reads the types of the top level: `add` takes a `long`, an `int[]` and an `int`, and gives a `long`.
+After `Resolve`, `Interface` reads the types of the top level: `add` takes a `long`, an `int[]` and an `int`, and gives a `long`.
 
 | Phase | Document | Code |
 |---|---|---|
 | `Modules` | [modules.md](modules.md) | [lib/modules](../../lib/modules/modules.mli) |
-| `Interface` | [check.md](check.md) | [lib/interface](../../lib/interface/interface.mli) |
 | `Resolve` | [resolve.md](resolve.md) | [lib/resolve](../../lib/resolve/resolve.mli) |
+| `Interface` | [check.md](check.md) | [lib/interface](../../lib/interface/interface.mli) |
 
 ### Typed tree
 

@@ -58,7 +58,7 @@ let only_called { linkage; _ } =
 let in_constant { kind; _ } : name_in_constant =
   match kind with
   | Constant constant -> Has_value constant
-  | Function { constexpr; _ } -> Function_name (Some constexpr)
+  | Function { constexpr; _ } -> Function_name constexpr
   | Variable _ | Expression _ -> Not_constant
 
 let enumerator_being_read value : name_in_constant =

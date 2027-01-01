@@ -9,7 +9,7 @@ int[twice(2)] in_type = {}; // not implemented: in a type
 constexpr int CONSTANT = twice(3); // not implemented: in a `constexpr` constant
 int[twice] not_called = {}; // error: the function is no constant
 int[inner::two()] qualified = {}; // not implemented: the same as `twice(2)`
-int[inner::plain()] not_read = {}; // not implemented: `plain` is read later
+int[inner::plain()] plain = {}; // error: `plain` is not `constexpr`
 constexpr int QUALIFIED = inner::two(); // not implemented: in a `constexpr` constant
 
 int main() {

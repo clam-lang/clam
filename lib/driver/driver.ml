@@ -697,7 +697,16 @@ let require_implementation path =
   | Some _ | None ->
       raise (Failed (Format.asprintf "`%a` is not a `.clm` file" Path.pp path))
 
-let read_implementation st id path ~(interface : interface option) : declared =
+(* The `.clm` of a module with the names that it declares and includes. *)
+type with_names = {
+  parsed : parsed;
+  names : Modules.t;
+  noted_names : Modules.noted_name list;
+  includes : include_ list;
+  diagnostics : Source.Diagnostic.t list;
+}
+
+let names_of_implementation st id path ~(interface : interface option) =
   let parsed = parse_file st path in
   (* What it includes can include its interface, which was read before. If it has
      none, that would be this file, and a cycle. *)
@@ -705,8 +714,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
     if Option.is_some interface then Including.empty
     else Including.add id Including.empty
   in
-  let ( ({ module_ = names; noted_names; diagnostics = name_diagnostics } :
-          Modules.read),
+  let ( ({ module_ = names; noted_names; diagnostics } : Modules.read),
         { modules = followed; noted = _ } ) =
     following_includes ~earlier:[] (follow_include st ~including ~from:path)
     @@ fun include_ ->
@@ -715,6 +723,11 @@ let read_implementation st id path ~(interface : interface option) : declared =
       ~include_ parsed.file
   in
   let includes = includes_of st parsed ~followed in
+  { parsed; names; noted_names; includes; diagnostics }
+
+let read_implementation st id path ~interface
+    { parsed; names; noted_names; includes; diagnostics = name_diagnostics }
+    : declared =
   let own_interface, known_by_others =
     match interface with
     | None -> (None, types_for_file st ~path (module_ids includes))
@@ -754,21 +767,14 @@ let resolve_module st path =
   require_implementation path;
   let id = id_of st path in
   let interface = own_interface st id path in
-  let {
-    parsed;
-    names;
-    noted_names;
-    noted;
-    own;
-    types;
-    applications;
-    includes;
-    externs;
-    diagnostics;
-  } =
-    read_implementation st id path ~interface
+  let ({ parsed; names; noted_names; _ } as with_names) =
+    names_of_implementation st id path ~interface
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
+  let ({ noted; own; types; applications; includes; externs; diagnostics; _ }
+        : declared) =
+    read_implementation st id path ~interface with_names
+  in
   (* Kept so that this file is not read again for a module that includes it, as
      what is found in its functions would be lost. *)
   if Option.is_none interface then
@@ -1338,7 +1344,8 @@ let implementation_behind st id =
   | None, Some path when exists st path ->
       let interface = Ids.find_opt id st.interfaces in
       let ({ parsed; diagnostics; _ } as implementation : declared) =
-        read_implementation st id path ~interface
+        names_of_implementation st id path ~interface
+        |> read_implementation st id path ~interface
       in
       record_diagnostics st parsed diagnostics;
       st.implementations <- Ids.add id implementation st.implementations;
@@ -1448,7 +1455,7 @@ let at_definition st ({ parsed; names; _ } : resolved) module_ids find =
       |> Module_id.Set.to_list |> List.find_map in_other
 
 (* [error], which is in [file], with what the other files of the circle say. *)
-let with_types_of_circle st resolved circle (file : parsed)
+let with_types_of_circle st (resolved : resolved) circle (file : parsed)
     (error : Source.Diagnostic.t) =
   let modules = List.map Symbol.module_id circle |> Module_id.Set.of_list in
   let files =
