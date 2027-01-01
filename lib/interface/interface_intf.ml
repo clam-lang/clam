@@ -93,26 +93,25 @@ module Types = struct
     | Not_constant
         (** a variable, as `n` in `int[n]`, or a macro of a C header that is not
             a constant *)
-    | Function_name of constexpr option
+    | Function_name of constexpr
         (** `twice` in `twice(2)`, which a constant can call if it is
-            `constexpr`. It is [None] if the declaration of the function is read
-            later, as that of `inner::two` is for `int[inner::two()]` after
-            [module inner { constexpr int two() { return 2; } }]: the functions
-            of a module are read after the types around it. *)
+            `constexpr` *)
     | Type_name  (** `Colour` in `(Colour)1` *)
     | Reported  (** what is wrong with it has been reported *)
 
   type names_in_constant = Ast.path -> name_in_constant
   (** A function that says what each path in a constant expression stands for.
       It finds a constant that is not evaluated yet, and evaluates it first, so
-      that a constant can name another below it:
+      that a constant can name another below it. In the same way it reads the
+      declarations of a function:
 
       {v
       constexpr int HALF = LIMIT / 2;   asks for LIMIT, which is evaluated now
       constexpr int LIMIT = 64;
       v}
 
-      A constant that needs itself is reported, and is [Reported]. *)
+      A constant or the type of a function that needs itself is reported, and is
+      [Reported]. *)
 
   type evaluated_constant = {
     found : constant option;  (** [None] when what is wrong was reported *)
@@ -453,8 +452,8 @@ module type S = sig
       - [constant] evaluates the constants in types, and [eval_const] the value
         of each `constexpr` constant that [file] declares. Both find what a name
         stands for on demand: a constant is evaluated, and the type whose body
-        declares an enumerator is read, when one is needed. So the order of the
-        declarations does not matter:
+        declares an enumerator or the declarations of a function are read, when
+        one is needed. So the order of the declarations does not matter:
 
       {v
       int[(int)LARGE] table = {};                 int[4]

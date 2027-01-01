@@ -19,9 +19,9 @@
           |                  +-- the C headers it includes
           |                      names declared twice, files not found
           |
-      Interface.read             types of what is declared at the top level
-          |
       Resolve                    names in functions that stand for nothing
+          |
+      Interface.read             types of what is declared at the top level
           |                                           ... [resolve] ends here
           |
       Check                      wrong types

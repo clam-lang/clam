@@ -14,10 +14,11 @@ error: calling a function in a type or a `constexpr` constant is not implemented
     ┌─ constexpr_call_in_type.clm:11:5
  11 │  int[inner::two()] qualified = {}; // not implemented: the same as `twice(2)`
     │      ^^^^^^^^^^ 
-error: calling a function in a type or a `constexpr` constant is not implemented yet
+error: cannot call non-`constexpr` function `plain` in a constant expression
     ┌─ constexpr_call_in_type.clm:12:5
- 12 │  int[inner::plain()] not_read = {}; // not implemented: `plain` is read later
-    │      ^^^^^^^^^^^^ 
+ 12 │  int[inner::plain()] plain = {}; // error: `plain` is not `constexpr`
+    │      ^^^^^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
 error: calling a function in a type or a `constexpr` constant is not implemented yet
     ┌─ constexpr_call_in_type.clm:13:27
  13 │  constexpr int QUALIFIED = inner::two(); // not implemented: in a `constexpr` constant

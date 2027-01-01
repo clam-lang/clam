@@ -410,6 +410,7 @@ A type can be read before a declaration that it needs, as the order of declarati
 | a `constexpr` constant of the file | by evaluating it, if it is still `Waiting` ([below](#a-constexpr-constant-is-evaluated-when-the-interface-is-read)) |
 | an enumerator of a body that is being read | by evaluating its value in that body, if it has none yet |
 | an enumerator of a `type` of the file | by reading that type, which reads the body |
+| a function of the file | by reading its declarations, which say whether it is `constexpr` |
 | a constant of a module that has a module type, as `s::SIZE` for `s : Sized` | as the constant of the module type |
 | a constant of another module, or a macro of a C header | in what that module gave |
 
@@ -439,6 +440,19 @@ error: cycle detected when evaluating `A`
     ┌─ main.clm:2:25
   2 │  type Lengths = int[(int)A];
     │                          ^ needs the enum that declares it
+```
+
+So is a function whose type needs a call of the function. All the declarations of a name are read together, in the order of the file, when the first thing needs it (`Declaration_progress`). `f` is asked for here while it is being read:
+
+```c
+constexpr int f(int[f(1)]* p) { return 1; }
+```
+
+```
+error: cycle detected when computing the type of `f`
+    ┌─ main.clm:1:21
+  1 │  constexpr int f(int[f(1)]* p) { return 1; }
+    │                      ^ this needs the type that it is a part of
 ```
 
 The members of a struct are read only at the end ([above](#the-members-of-a-struct-wait-until-every-name-is-known)), and the type of a variable where the variable is declared. So an enumerator in a struct, or in the type of a variable, cannot be named in a type before then. That is not implemented: it would need one body to be read on demand, with a mark of its own for a cycle, which `sizeof` will need as well.
