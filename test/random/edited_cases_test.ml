@@ -180,6 +180,7 @@ let edited_in_editor random ~names files { name; text } =
   let doc =
     Document.analyse Utf8
       ~header_cache:(C_headers.Cache.create ())
+      ~interface_store:(Interface_artifact.Store.create ())
       ~open_files
       (open_file { name; text })
   in

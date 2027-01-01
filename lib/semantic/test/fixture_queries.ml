@@ -34,6 +34,7 @@ let with_workspace ?(folders = []) text f =
       workspace =
         Semantic.Workspace.make
           ~header_cache:(C_headers.Cache.create ())
+          ~interface_store:(Interface_artifact.Store.create ())
           ~folders ~analysed:[]
           (List.filter_map
              (fun ({ path; presence; text } : Fixture.file) ->

@@ -10,6 +10,7 @@ type t = {
   files_read : files_read;
   open_files : open_file list;
   header_cache : C_headers.Cache.t;
+  interface_store : Interface_artifact.Store.t;
 }
 
 let path_of_uri uri = Path.of_string (Types.DocumentUri.to_path uri)
@@ -33,9 +34,9 @@ let workspace_files open_files =
       { path = path_of_uri uri; text })
     open_files
 
-let analyse encoding ~header_cache ~open_files { uri; text } =
+let analyse encoding ~header_cache ~interface_store ~open_files { uri; text } =
   let analysis =
-    Semantic.Workspace.check ~header_cache
+    Semantic.Workspace.check ~header_cache ~interface_store
       ~open_files:(workspace_files open_files)
       (path_of_uri uri)
   in
@@ -46,12 +47,14 @@ let analyse encoding ~header_cache ~open_files { uri; text } =
     files_read = files_read_by analysis;
     open_files;
     header_cache;
+    interface_store;
   }
 
 let path { uri; _ } = path_of_uri uri
 
-let workspace ~folders { uri; analysis; open_files; header_cache; _ } =
-  Semantic.Workspace.make ~header_cache ~folders
+let workspace ~folders
+    { uri; analysis; open_files; header_cache; interface_store; _ } =
+  Semantic.Workspace.make ~header_cache ~interface_store ~folders
     ~analysed:[ (path_of_uri uri, analysis) ]
     (workspace_files open_files)
 

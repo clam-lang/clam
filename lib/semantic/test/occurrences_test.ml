@@ -367,6 +367,7 @@ int area(shape::Point* p) {
   let workspace =
     Semantic.Workspace.make
       ~header_cache:(C_headers.Cache.create ())
+      ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[ directory ] ~analysed:[] []
   in
   print_occurrences ~directory workspace Path.(directory / "main.clm") main;

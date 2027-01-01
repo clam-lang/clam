@@ -2,6 +2,7 @@ type open_file = { path : Path.t; text : string }
 
 type t = {
   header_cache : C_headers.Cache.t;
+  interface_store : Interface_artifact.Store.t;
   open_files : open_file list;
   module_files : open_file list Lazy.t;
   analyses : (Path.t, (Driver.analysis, Driver.failure) result) Hashtbl.t;
@@ -37,10 +38,10 @@ let catching path f =
             backtrace);
       Error (Format.asprintf "internal error: %s" reason)
 
-let check ~header_cache ~open_files path =
+let check ~header_cache ~interface_store ~open_files path =
   let open_files = List.map (fun { path; text } -> (path, text)) open_files in
   catching path (fun () ->
-      Driver.analyse ~header_cache options ~open_files path)
+      Driver.analyse ~header_cache ~interface_store options ~open_files path)
 
 let canonical_in table path =
   Remembered.find_or_add table path (fun () ->
@@ -80,10 +81,11 @@ let list_module_files ~canonical ~folders open_files =
   |> Path.Map.bindings
   |> List.map (fun (_, file) -> file)
 
-let make ~header_cache ~folders ~analysed open_files =
+let make ~header_cache ~interface_store ~folders ~analysed open_files =
   let canonical = Hashtbl.create 4 in
   {
     header_cache;
+    interface_store;
     open_files;
     module_files =
       lazy
@@ -103,7 +105,8 @@ let canonical t path = canonical_in t.canonical path
 
 let analysis t path =
   Remembered.find_or_add t.analyses (canonical t path) (fun () ->
-      check ~header_cache:t.header_cache ~open_files:t.open_files path)
+      check ~header_cache:t.header_cache ~interface_store:t.interface_store
+        ~open_files:t.open_files path)
 
 let implementation t (interface : Driver.file) =
   analysis t (Path.with_extension "clm" interface.path) |> Result.to_option

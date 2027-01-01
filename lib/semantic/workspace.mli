@@ -26,13 +26,16 @@ type t
 
 val check :
   header_cache:C_headers.Cache.t ->
+  interface_store:Interface_artifact.Store.t ->
   open_files:open_file list ->
   Path.t ->
   (Driver.analysis, Driver.failure) result
-(** [check ~header_cache ~open_files path] is what [Driver.analyse] finds in the
-    [.clm] or [.clmi] at [path]. The files in [open_files] are read from there,
-    and the others from disk. C headers that an earlier check read in the same
-    order come from [header_cache].
+(** [check ~header_cache ~interface_store ~open_files path] is what
+    [Driver.analyse] finds in the [.clm] or [.clmi] at [path]. The files in
+    [open_files] are read from there, and the others from disk. C headers that
+    an earlier check read in the same order come from [header_cache], and each
+    interface that it includes from [interface_store] if neither it nor what it
+    includes has changed.
 
     It is for a client that checks a file outside of any workspace, as the
     language server does in [Document.analyse] for the diagnostics of an open
@@ -44,14 +47,16 @@ val check :
 
 val make :
   header_cache:C_headers.Cache.t ->
+  interface_store:Interface_artifact.Store.t ->
   folders:Path.t list ->
   analysed:(Path.t * (Driver.analysis, Driver.failure) result) list ->
   open_file list ->
   t
-(** [make ~header_cache ~folders ~analysed open_files] is a workspace with the
-    files in [open_files], and the modules on disk under [folders]. [analysed]
-    has checks that the client made already of these files, by the path that
-    each was checked at, so that they are not checked again.
+(** [make ~header_cache ~interface_store ~folders ~analysed open_files] is a
+    workspace with the files in [open_files], and the modules on disk under
+    [folders]. Its checks use [header_cache] and [interface_store] as {!check}
+    does. [analysed] has checks that the client made already of these files, by
+    the path that each was checked at, so that they are not checked again.
 
     A file is known by its canonical path ({!canonical}), so a file that is
     reached by two paths, as through a symbolic link, is checked once. *)

@@ -147,7 +147,7 @@ let scaling directory ({ name; sizes; program } : Programs.construct) =
    editor has, and the other of the two texts each time. So every run is the
    check after an edit, and the first check, before the edit, is the one that
    [check] makes. The C headers that were read stay in the cache between runs,
-   as in the server. *)
+   and what was made of each interface in the store, as in the server. *)
 let recheck directory ({ name; sizes; program; edited_main } : Programs.edited)
     =
   sizes
@@ -162,11 +162,12 @@ let recheck directory ({ name; sizes; program; edited_main } : Programs.edited)
        [| Fs.read Path.(directory / "main.clm"); edited_main size |]
      in
      let header_cache = C_headers.Cache.create () in
+     let interface_store = Interface_artifact.Store.create () in
      let runs = ref 0 in
      let run () =
        let text = texts.(!runs mod 2) in
        incr runs;
-       Semantic.Workspace.check ~header_cache
+       Semantic.Workspace.check ~header_cache ~interface_store
          ~open_files:[ { path = main; text } ]
          main
        |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->

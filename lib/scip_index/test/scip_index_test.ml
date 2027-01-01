@@ -89,6 +89,7 @@ let print_index ?(root = fun directory -> directory) directory =
   let workspace =
     Semantic.Workspace.make
       ~header_cache:(C_headers.Cache.create ())
+      ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[ root ] ~analysed:[] []
   in
   let relative path =
