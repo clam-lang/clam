@@ -401,13 +401,16 @@ and parameter_differences strictness compared (wanted : applicable)
       matched = Lazy.map within compared.matched;
     }
   in
-  let wanted_count = List.length wanted.takes
-  and found_count = List.length found.takes in
+  let wanted_count = Iarray.length wanted.takes
+  and found_count = Iarray.length found.takes in
   if wanted_count <> found_count then
     Another_number { wanted = wanted_count; found = found_count }
   else
     let with_parameters, differences =
-      List.fold_left2 difference (compared, []) wanted.takes found.takes
+      Iarray.combine wanted.takes found.takes
+      |> Iarray.fold_left
+           (fun so_far (wanted, found) -> difference so_far wanted found)
+           (compared, [])
     in
     Compared { with_parameters; differences = List.rev differences }
 

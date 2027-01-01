@@ -728,7 +728,7 @@ let rec has_unknown_module ~(wanted : t) given =
       | _, _ -> false)
 
 and has_reported_parameter { takes; _ } =
-  List.exists (function Reported -> true | Module_of _ -> false) takes
+  Iarray.exists (function Reported -> true | Module_of _ -> false) takes
 
 (* Compares the arguments with the module types of the parameters, one after the
    other, as in
@@ -775,7 +775,7 @@ let matched_arguments ~around takes paths st =
               { st with comparisons = comparison :: st.comparisons } ))
     | _ -> (None, st)
   in
-  List.combine takes paths |> List.fold ~init:(Some [], st) match_one
+  Iarray.combine takes paths |> Iarray.fold_left match_one (Some [], st)
 
 (* The parameters of [declared], as the arguments of [found]. It is [None] if one
    of them was reported. *)
@@ -786,7 +786,9 @@ let parameters_as_arguments ~(declared : applicable) ~(found : applicable) ~at =
         Some (Argument.make ~parameter ~given ~at)
     | Reported, _ | _, Reported -> None
   in
-  let arguments = List.map2 argument declared.takes found.takes in
+  let arguments =
+    Iarray.map2 argument declared.takes found.takes |> Iarray.to_list
+  in
   if List.exists Option.is_none arguments then None
   else Some (List.filter_map Fun.id arguments)
 
@@ -885,8 +887,8 @@ and definition_by_another ({ path; declared; other = found } : paired_functor)
 
 let apply_functor node ~at ~name ({ takes; functor_; around; _ } as applicable)
     st =
-  let paths = Me_apply.args node in
-  let wanted = List.length takes and found = List.length paths in
+  let paths = Iarray.of_list (Me_apply.args node) in
+  let wanted = Iarray.length takes and found = Iarray.length paths in
   (* The parser has reported an application to nothing. *)
   if found = 0 then (Unknown, st)
   else if wanted <> found then
@@ -1549,12 +1551,12 @@ let compare_parameter ?around ~asked_by ~name ~at ~declared ~taken
         compare_again comparison st )
 
 (* [declared] are the parameters in the interface, and [taken] what the [params]
-   of the definition are. *)
+   of the definition are, one for each. *)
 let compare_parameters ~asked_by ~name ~span params ~declared ~taken st =
-  let wanted = List.length declared and found = List.length params in
+  let wanted = Iarray.length declared and found = Iarray.length taken in
   if wanted = found then
-    List.combine declared taken
-    |> List.combine params
+    Iarray.combine declared taken
+    |> Iarray.to_list |> List.combine params
     |> List.fold
          ~init:({ arguments = []; has_mismatch = false }, st)
          (fun (compared, st) (param, (declared, taken)) ->
@@ -1586,7 +1588,8 @@ let compare_parameters ~asked_by ~name ~span params ~declared ~taken st =
    it defines. *)
 let compare_parameters_of ~asked_by ~name ~(declared : applicable)
     ~(found : applicable) ~at st =
-  let wanted = List.length declared.takes and given = List.length found.takes in
+  let wanted = Iarray.length declared.takes
+  and given = Iarray.length found.takes in
   if wanted <> given then
     ( { arguments = []; has_mismatch = true },
       report
@@ -1594,9 +1597,8 @@ let compare_parameters_of ~asked_by ~name ~(declared : applicable)
            ~declared:wanted ~found:given)
         st )
   else
-    List.combine declared.takes found.takes
-    |> List.fold
-         ~init:({ arguments = []; has_mismatch = false }, st)
+    Iarray.combine declared.takes found.takes
+    |> Iarray.fold_left
          (fun (compared, st) -> function
            | Module_of { result = declared; _ }, Module_of { result = taken; _ }
              ->
@@ -1604,6 +1606,7 @@ let compare_parameters_of ~asked_by ~name ~(declared : applicable)
                  ~name:(parameter_name taken) ~at ~declared ~taken compared st
            | Reported, _ | _, Reported ->
                ({ compared with has_mismatch = true }, st))
+         ({ arguments = []; has_mismatch = false }, st)
 
 let ascribe decl ~name ~at base implementation st =
   let owner = Symbol.Owner.inside st.owner name in
@@ -2776,7 +2779,7 @@ and parameters include_ functor_ ~(whole : Source.Span.t) st params =
          ~definitions:st.definitions
   in
   let scope, takes = List.fold ~init:(scope, []) (parameter include_) params in
-  (scope, List.rev takes)
+  (scope, Iarray.of_list (List.rev takes))
 
 (* Each parameter is seen by the module types of those after it. *)
 and parameter include_ (st, takes) param =
