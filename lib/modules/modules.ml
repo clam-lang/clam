@@ -341,12 +341,11 @@ let each_specifier tokens ~constexpr st =
             (Format.asprintf "`%a` at module level is" Token.pp_kind kind)
             st)
 
-(* Those that cannot be together are one mistake, so nothing more is said about
-   each of them. *)
-let specifiers tokens ~declares ~constexpr st =
-  match Storage_classes.first_error tokens ~declares with
-  | Some error -> report error st
-  | None -> each_specifier tokens ~constexpr st
+(* Specifiers that cannot be together are one mistake. So [check], which reports
+   what each of them asks of the declaration, is left out then: in
+   `static extern int a = 1;` the value is wrong only if the `extern` is meant. *)
+let if_combined wrong_specifier check st =
+  match wrong_specifier with Some error -> report error st | None -> check st
 
 (* A function runs at compile time where it is defined, in a `.clm` or in a
    `.clmi`. The module type of a functor's parameter is not decided
@@ -426,13 +425,18 @@ let function_ decl st =
   | [] ->
       let extern = Fn_decl.is_extern decl in
       let role = function_role decl st.place ~extern in
+      let specifiers = Fn_decl.storage_specifiers decl in
+      let check st =
+        each_specifier specifiers
+          ~constexpr:(function_constexpr decl ~extern st)
+          st
+        |> misplaced_body decl ~extern
+        |> extern_in_functor decl ~extern
+      in
       st
-      |> specifiers
-           (Fn_decl.storage_specifiers decl)
-           ~declares:Function
-           ~constexpr:(function_constexpr decl ~extern st)
-      |> misplaced_body decl ~extern
-      |> extern_in_functor decl ~extern
+      |> if_combined
+           (Storage_classes.first_error specifiers ~declares:Function)
+           check
       |> declare_token name ~kind:Function ~role
 
 let variable_role st ~extern =
@@ -451,28 +455,36 @@ let constant variable st =
   in
   declare_token (Variable.name variable) ~kind:Constant ~role:Defines st
 
-let variable variable ~extern ~role st =
-  st
-  |> misplaced_initializer variable ~extern
-  |> declare_token (Variable.name variable) ~kind:Variable ~role
-
 let variables decl st =
   let extern = Var_decl.is_extern decl in
+  let is_constexpr = Var_decl.is_constexpr decl in
+  let variables = Var_decl.variables decl in
+  let check_specifiers =
+    each_specifier
+      (Var_decl.storage_specifiers decl)
+      ~constexpr:Makes_a_constant
+  in
+  let check_places st =
+    variables
+    |> List.fold ~init:(extern_in_functor decl ~extern st) (fun st v ->
+        misplaced_initializer v ~extern st)
+  in
+  let check st =
+    let st = check_specifiers st in
+    if is_constexpr then st else check_places st
+  in
   let st =
     st
-    |> specifiers
-         (Var_decl.storage_specifiers decl)
-         ~declares:(Storage_classes.variable decl)
-         ~constexpr:Makes_a_constant
+    |> if_combined (wrong_variable_specifier decl) check
     |> enumerators (Var_decl.ty decl)
   in
-  if Var_decl.is_constexpr decl then
-    Var_decl.variables decl |> List.fold ~init:st (fun st v -> constant v st)
-  else
-    let role = variable_role st ~extern in
-    Var_decl.variables decl
-    |> List.fold ~init:(extern_in_functor decl ~extern st) (fun st v ->
-        variable v ~extern ~role st)
+  let declare =
+    if is_constexpr then constant
+    else
+      let role = variable_role st ~extern in
+      fun v -> declare_token (Variable.name v) ~kind:Variable ~role
+  in
+  variables |> List.fold ~init:st (fun st v -> declare v st)
 
 let abstract_type decl name st =
   match (st.place, span decl) with
