@@ -46,6 +46,7 @@ type unset = No_value | Maybe_value
 type env = {
   subject : subject;
   adts : adt Body_id.Map.t;
+  is_assignable : slot -> bool;  (** [Core_type.is_assignable] of [adts] *)
   imports : imports;
   result : ty;  (** of the function *)
   locals : local Indices.t;  (** those in scope *)
@@ -588,7 +589,7 @@ let assigned env target volatility =
           disagrees "an assignment to a part of a temporary";
         (env, place env target)
   in
-  if not (is_mutable_local target || Core_type.is_assignable env.adts slot) then
+  if not (is_mutable_local target || env.is_assignable slot) then
     disagrees "assignment to what is `const`: `%a`" Core_text.pp_slot slot;
   (match (access.volatility, (volatility : Qualifier.volatility)) with
   | Stable, Stable | Volatile, Volatile -> ()
@@ -893,6 +894,7 @@ let run subject ({ adts; imports; variables; functions; _ } as core) =
     {
       subject;
       adts;
+      is_assignable = Core_type.is_assignable adts;
       imports = by_global imports;
       result = Void;
       locals = Indices.empty;

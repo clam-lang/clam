@@ -304,15 +304,27 @@ let declaration_of ({ id; number; body; layout = _ } : adt) : declaration =
   in
   { id; number; adt_kind }
 
-let rec is_assignable adts ({ ty; access; alignment = _ } : slot) =
-  match (access.constness, ty) with
-  | Const, _ -> false
-  | Mutable, Adt id ->
-      Symbol.Body_id.Map.find_opt id adts
-      |> Option.fold ~none:[] ~some:(fun { body; _ } -> slots_of body)
-      |> List.for_all (is_assignable adts)
-  | Mutable, Array { element; _ } -> is_assignable adts (unqualified element)
-  | ( Mutable,
-      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
-      | Abstract _ | Slice _ ) ) ->
-      true
+let is_assignable adts =
+  let known = ref Symbol.Body_id.Map.empty in
+  let rec holds ({ ty; access; alignment = _ } : slot) =
+    match (access.constness, ty) with
+    | Const, _ -> false
+    | Mutable, Adt id -> adt_holds id
+    | Mutable, Array { element; _ } -> holds (unqualified element)
+    | ( Mutable,
+        ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+        | Abstract _ | Slice _ ) ) ->
+        true
+  and adt_holds id =
+    match Symbol.Body_id.Map.find_opt id !known with
+    | Some answer -> answer
+    | None ->
+        let answer =
+          Symbol.Body_id.Map.find_opt id adts
+          |> Option.fold ~none:[] ~some:(fun { body; _ } -> slots_of body)
+          |> List.for_all holds
+        in
+        known := Symbol.Body_id.Map.add id answer !known;
+        answer
+  in
+  holds
