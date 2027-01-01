@@ -7,7 +7,11 @@ type t = {
   defined_by : Moniker.t option;
 }
 
-let is_declared_in_function (analysis : Driver.analysis) :
+(* Whether the table of the root declares [referent], which makes it a local of
+   a function: only [Resolve] notes where a symbol is declared so far. Once the
+   declarations outside of functions are noted too, this has to ask something
+   else, or every symbol of the root becomes a local. *)
+let is_declared_in_root_table (analysis : Driver.analysis) :
     Named.referent -> bool = function
   | Symbol _ as symbol ->
       Option.is_some (Named.declaration (Lazy.force analysis.root.named) symbol)
@@ -32,7 +36,7 @@ let monikers workspace analysis ~declared numbers referent =
     let number, numbers = Local_numbers.number numbers referent in
     ({ moniker = Local number; defined_by }, numbers)
   in
-  if is_declared_in_function analysis referent then local None
+  if is_declared_in_root_table analysis referent then local None
   else
     match Identity.of_referent workspace analysis referent with
     | Defined_at places ->

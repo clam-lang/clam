@@ -13,7 +13,6 @@
   symbol
   integer
   ty
-  typed
   modules
   named
   c_include
