@@ -1,0 +1,12 @@
+// A `constexpr` function of a `.clmi` runs for the file that knows its types, with
+// the alignment that they have there.
+module lib = #include "lib";
+
+int[lib::flags({ 1, 2, 5 })] five = {};
+
+int main() {
+    lib::Key* second = lib::either(lib::key(0), lib::key(1), false);
+    return lib::is_aligned() && five[..].len == 5 && second == lib::key(1)
+        ? 0
+        : 1;
+}

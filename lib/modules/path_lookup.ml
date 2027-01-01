@@ -180,7 +180,7 @@ let entity_at_top module_ (token : Token.t) name =
            {
              symbol;
              kind = Type;
-             completeness = Complete;
+             completeness = Defined;
              sameness = Same_symbol;
            })
   | None, None ->

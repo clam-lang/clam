@@ -1,0 +1,24 @@
+module table = #include "table";
+module only = #include "only";
+module other = #include "other";
+module c = #include "<stdio.h>";
+
+int[table::rows(4)] cells = {};
+type Kind = enum { NINE = only::squared(3) };
+constexpr int HALF = table::applied(table::halved, 9);
+int(int)* by_pointer = table::picked(false);
+int(int)* not_constexpr = table::picked(true);
+
+int main() {
+    size_t n = 4;
+    c::printf(c"%zu %zu\n", cells[..].len, table::rows(n));
+    c::printf(c"%zu %zu\n", table::columns(1), table::rows(1) + 1);
+    c::printf(c"%d %d\n", (int)NINE, only::squared(3));
+    c::printf(c"%d %d\n", HALF, table::applied(table::halved, 9));
+    c::printf(c"%d %d\n", by_pointer(8), not_constexpr(8));
+    c::printf(
+        c"%s\n",
+        other::address() == only::squared ? c"one address" : c"two addresses"
+    );
+    return 0;
+}

@@ -80,6 +80,17 @@ val body_in_interface : Source.Span.t -> Diagnostic.t
     error: function defined in an interface
     v} *)
 
+val constexpr_without_body_in_interface : Source.Span.t -> Diagnostic.t
+(** [constexpr_without_body_in_interface span] is for the `constexpr` at [span]
+    of a function that a `.clmi` only declares.
+
+    {v
+    // main.clmi
+    constexpr int twice(int n);
+
+    error: `constexpr` function declared without a body in an interface
+    v} *)
+
 val body_in_module_type : Source.Span.t -> Diagnostic.t
 (** [body_in_module_type span] is for the body at [span] of a function in a
     module type.

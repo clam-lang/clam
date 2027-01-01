@@ -1,0 +1,6 @@
+// What is wrong in `wrong` and `always` is said where they are written, and not
+// again here.
+int[wrong()] cells = {};
+int[always(1)] more = {};
+
+int at_run_time() { return wrong() + always(2); }

@@ -1,0 +1,7 @@
+module lib = #include "lib";
+module c = #include "<stdio.h>";
+
+int main() {
+    c::printf(c"%d %d %d\n", lib::a(4), lib::b(3), lib::lengths());
+    return 0;
+}

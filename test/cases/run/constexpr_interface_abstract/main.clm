@@ -1,0 +1,22 @@
+module table = #include "table";
+module c = #include "<stdio.h>";
+
+int[table::through(nullptr)] of_none = {};
+
+constexpr int count(table::Key*? key) {
+    table::Entry made = table::entry(key, 3);
+    return made.count;
+}
+int[count(nullptr)] of_struct = {};
+
+int main() {
+    c::printf(c"%zu %d\n", of_none[..].len, table::through(nullptr));
+    c::printf(c"%zu %d\n", of_struct[..].len, count(table::first()));
+    c::printf(c"%d %d\n", table::own_length(), table::own_now());
+    c::printf(
+        c"%d %d\n",
+        table::through(table::first()),
+        (int)table::is_none(table::first())
+    );
+    return 0;
+}

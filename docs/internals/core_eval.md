@@ -108,7 +108,7 @@ constexpr int ratio(int n) { return divide(n, 0); }
 int none = ratio(1); // in `ratio`: `divide(n, 0)`, in `divide`: `a / b`
 ```
 
-`Check` needs all of them, as the innermost can be in another file, and an error has to be in the file that is checked ([check.md](check.md), "A call can lead to the functions of other modules").
+`Check` needs all of them, as the innermost can be in another file, and an error has to be in the file that is checked ([check.md](check.md), "A call can lead to the functions of other files").
 
 An evaluation also stops when it takes more steps than it may (`Too_many_steps`), so that a loop that never ends stops the compiler, and when it nests more calls than it may (`Too_deep`), so that a recursion that never ends stops before the stack of the compiler is full. If the stack is full first, with a limit that was raised, that is `Stack_full`. And it stops where it calls a function that the caller cannot give it (`Stopped`), as one with an error.
 

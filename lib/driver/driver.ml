@@ -1911,6 +1911,18 @@ type generated = {
       (** the code of all applications in the module, if it has any *)
 }
 
+(* The `constexpr` functions that the `.clmi` of the module [id] defines, for the
+   C of its `.clm`, which puts the types of [real] in them. *)
+let inherited_functions st ~symbols ~real id =
+  match (real, Ids.find_opt id st.interfaces) with
+  | Some real, Some { file = { path; text; _ }; constexpr; _ } ->
+      Check.functions_without_errors constexpr.checked
+      |> Lower.inherited ~symbols
+           ~interface:(Known_types.of_module st.known id)
+           ~real ~file:path ~text
+  | None, _ -> Lower.nothing_inherited
+  | Some _, None -> failwith "a `.clmi` that was not read"
+
 (* From a file to the Core that the C is made of, or [None] if there is an
    error. *)
 let generate st goal path =
@@ -1925,8 +1937,12 @@ let generate st goal path =
       Symbol.Supply.create typed.module_id ~next_index:typed.next_index
     in
     let { path; text; _ } = parsed in
+    let inherited =
+      inherited_functions st ~symbols ~real:checked.module_.real
+        (Modules.id names)
+    in
     let core =
-      Lower.run ~symbols ~interface:types ~file:path ~text typed
+      Lower.run ~symbols ~interface:types ~file:path ~text ~inherited typed
       |> checked_core st Module
     in
     let instance_ids =

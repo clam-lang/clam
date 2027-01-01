@@ -5081,7 +5081,6 @@ A function marked `constexpr` can be called where a constant is needed, when its
 
 Not implemented yet:
 
-- A `constexpr` function in a `.clmi`, with its body, and so a call of one from another module. A call of one in a module that has no `.clmi` works.
 - A call in a type, or in the initializer of a `constexpr` constant, of a function that uses a function of a module that has a module type as a value, as `is_given(own::abs)` for `module own : Absolute = stdlib;`.
 - `static_assert`.
 
@@ -5144,7 +5143,7 @@ size_t columns(size_t n) { return rows(n) + 1; } // `rows` is from `table.clmi`
 // main.clm
 module table = #include "table";
 
-int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi` (not implemented yet)
+int[table::rows(4)] cells = {}; // fine: `int[8]`, from the body in `table.clmi`
 
 int main() { return (int)table::columns(1) - 3; }
 ```

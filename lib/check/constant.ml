@@ -11,7 +11,7 @@ type undefined = Arithmetic.undefined =
   | Outside of Integer.range
   | Null_pointer
 
-type place_in_module = {
+type place_in_file = {
   function_ : string;
   file : Path.t;
   position : Source.Lines.position;
@@ -21,11 +21,11 @@ type call_failure =
   | Not_constexpr of string
   | Being_checked of Symbol.t
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
-  | Stopped_in_module of {
+  | Stopped_in_another_file of {
       problem : Core_eval.problem;
       at : Source.Span.t;
       called : string;
-      inside : place_in_module;
+      inside : place_in_file;
     }
   | Too_many_steps of int
   | Too_deep of int

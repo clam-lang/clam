@@ -1,0 +1,3 @@
+module only = #include "only";
+
+int(int)* address() { return only::squared; }

@@ -1,0 +1,3 @@
+type Key = struct { int value; };
+
+int columns(int n) { return rows(n) + 1; }

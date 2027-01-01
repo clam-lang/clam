@@ -1,0 +1,8 @@
+size_t columns(size_t n) { return rows(n) + 1; } // `rows` is from `table.clmi`
+
+int[rows(2)] own = {};
+
+int plain(int n) { return n + 100; }
+
+constexpr size_t both(size_t n) { return rows(n) + rows(1); }
+int[both(3)] more = {};

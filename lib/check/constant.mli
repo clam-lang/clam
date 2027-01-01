@@ -47,13 +47,14 @@ type undefined = Arithmetic.undefined =
   | Outside of Integer.range
   | Null_pointer
 
-type place_in_module = {
+type place_in_file = {
   function_ : string;
   file : Path.t;
-      (** of its `.clm`, from the directory of the file that is checked *)
+      (** the `.clm` or the `.clmi` that it is in, from the directory of the
+          file that is checked *)
   position : Source.Lines.position;  (** in that file *)
 }
-(** A statement of a function of another module. *)
+(** A statement of a function of another file. *)
 
 (** Why a call of a function, where a constant is needed, has no value. *)
 type call_failure =
@@ -66,15 +67,17 @@ type call_failure =
   | Stopped_at of { problem : Core_eval.problem; at : Source.Span.t }
       (** the evaluation stopped at the statement [at] of a function of this
           file *)
-  | Stopped_in_module of {
+  | Stopped_in_another_file of {
       problem : Core_eval.problem;
       at : Source.Span.t;
           (** in this file: the call, or a statement of a function that it led
               to *)
-      called : string;  (** the function of another module that [at] calls *)
-      inside : place_in_module;
+      called : string;  (** the function of another file that [at] calls *)
+      inside : place_in_file;
           (** where it stopped, in [called] or in a function that it led to *)
-    }  (** the evaluation stopped in a function of another module *)
+    }
+      (** the evaluation stopped in a function of another file, which is also
+          one that the `.clmi` of the module defines *)
   | Too_many_steps of int  (** it needs more than that many steps *)
   | Too_deep of int  (** it nests more calls than that *)
   | Stack_full of int

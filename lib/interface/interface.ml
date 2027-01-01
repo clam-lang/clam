@@ -1204,14 +1204,20 @@ let redeclare st symbol span ~(earlier : value) ~(later : value) ~params_at =
      int fill(int* restrict out, int n);          the `.clmi`
 
      int fill(int* out, int n);                   fine in the `.clm`
-     int fill(int* restrict out, int n) { ... }   error: redeclared with a different type *)
+     int fill(int* restrict out, int n) { ... }   error: redeclared with a different type
+
+   A `constexpr` function is defined in the `.clmi`, so [Modules] has reported
+   [later]. *)
 let implement st symbol span ~(interface : value) ~(later : value) ~params_at =
-  match Symbol.Map.find_opt symbol !(st.first_in_implementation) with
-  | Some earlier when not (agree earlier.kind later.kind) ->
+  match
+    (interface.kind, Symbol.Map.find_opt symbol !(st.first_in_implementation))
+  with
+  | Function { constexpr = Constexpr; _ }, _ -> ()
+  | _, Some earlier when not (agree earlier.kind later.kind) ->
       report st
         (type_differs (Symbol.name symbol) span ~earlier:earlier.kind
            ~later:later.kind)
-  | Some _ | None ->
+  | _, (Some _ | None) ->
       st.first_in_implementation :=
         Symbol.Map.update symbol
           (fun first -> Some (Option.value first ~default:later))
@@ -1654,8 +1660,7 @@ let given_and_defined base bindings =
         ( declared_symbol base (Type_binding.name binding),
           Type_binding.ty binding )
       with
-      | ( Some
-            ({ kind = Type; completeness = Complete; symbol; sameness = _ }, _),
+      | ( Some ({ kind = Type; completeness = Defined; symbol; sameness = _ }, _),
           Some _ ) ->
           Some symbol
       | (Some _ | None), _ -> None)
@@ -2088,9 +2093,9 @@ let rec add_instance (types : types) { instance; bindings } =
     | [], Needs_definition, Some written ->
         let role = Completes_abstract in
         Written { name; written; role; within = instance.within }
-    | [], Complete, Some written ->
+    | [], (Defined | Extern), Some written ->
         Written { name; written; role = New; within = instance.within }
-    | [], (Needs_definition | Complete), None | _ :: _, _, _ ->
+    | [], (Needs_definition | Defined | Extern), None | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
   Paired_names.pairs instance.names

@@ -2,8 +2,8 @@ let show src =
   let { Front_end.interface; typed } = Front_end.check src in
   let file = Path.of_string "main.clm" in
   let core =
-    Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
-      typed
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface
+      ~inherited:Lower.nothing_inherited ~file ~text:src typed
   in
   Core_check.run Module core |> Result.iter_error print_endline;
   Format.printf "%a" Core_text.pp core
@@ -655,8 +655,8 @@ let show_spans src =
   let { Front_end.interface; typed } = Front_end.check src in
   let file = Path.of_string "main.clm" in
   let core =
-    Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
-      typed
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface
+      ~inherited:Lower.nothing_inherited ~file ~text:src typed
   in
   let rec show_stmt ({ kind; span } as stmt : Core.stmt) =
     match kind with
@@ -769,8 +769,8 @@ let show_alone src name =
   in
   (* The declarations of the structs, from the module. *)
   let { Core.adts; _ } =
-    Lower.run ~symbols:(Front_end.symbols typed) ~interface ~file ~text:src
-      typed
+    Lower.run ~symbols:(Front_end.symbols typed) ~interface
+      ~inherited:Lower.nothing_inherited ~file ~text:src typed
   in
   Format.printf "%a" Core_text.pp
     {

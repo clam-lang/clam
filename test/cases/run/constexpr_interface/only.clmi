@@ -1,0 +1,1 @@
+constexpr int squared(int n) { return n * n; }

@@ -1,0 +1,24 @@
+error: `declared` is already defined by the module's interface
+    ┌─ constexpr_interface_again.clm:1:5
+  1 │  int declared(int n);
+    │      ^^^^^^^^ defined again here
+error: `defined` is already defined by the module's interface
+    ┌─ constexpr_interface_again.clm:2:5
+  2 │  int defined(int n) { return n; }
+    │      ^^^^^^^ defined again here
+error: `defined_as_constexpr` is already defined by the module's interface
+    ┌─ constexpr_interface_again.clm:3:15
+  3 │  constexpr int defined_as_constexpr(int n) { return n; }
+    │                ^^^^^^^^^^^^^^^^^^^^ defined again here
+error: `of_c` is already defined by the module's interface
+    ┌─ constexpr_interface_again.clm:4:12
+  4 │  extern int of_c(int n);
+    │             ^^^^ defined again here
+error: `a_type` is declared as a function in the module's interface
+    ┌─ constexpr_interface_again.clm:5:6
+  5 │  type a_type = int;
+    │       ^^^^^^ expected a function
+error: `constexpr` declaration of `not_constexpr` follows a non-`constexpr` declaration
+    ┌─ constexpr_interface_again.clm:7:15
+  7 │  constexpr int not_constexpr(int n) { return n; }
+    │                ^^^^^^^^^^^^^ the first declaration is not `constexpr`

@@ -1,0 +1,7 @@
+int declared(int n);
+int defined(int n) { return n; }
+constexpr int defined_as_constexpr(int n) { return n; }
+extern int of_c(int n);
+type a_type = int;
+
+constexpr int not_constexpr(int n) { return n; }

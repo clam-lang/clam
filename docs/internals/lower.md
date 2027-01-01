@@ -1074,6 +1074,32 @@ A statement has as its span the innermost expression or statement of the program
 
 `State.within` gives the state for a smaller part of the source, and `Core_build.emit` puts the span on each statement that it makes.
 
+## What the interface defines is lowered with it
+
+```c
+// table.clmi
+type Key;
+
+constexpr bool is_none(Key*? key) { return key == nullptr; }
+```
+```c
+// table.clm
+type Key = int;
+```
+
+The Core of `table` has the function, though nothing in `table.clm` uses it, as other modules call it at run time and only declare it:
+
+```
+bool is_none(int* key) {
+  bool %1 = key == nullptr;
+  return %1;
+}
+```
+
+`Lower.inherited` makes it from the function that the check of the `.clmi` left. That function has the types that the `.clmi` knows, so it is lowered with those, and then `with_types` puts an `int` for `Key` everywhere in its Core. `Lower.run` puts what comes out before the functions of the `.clm`. Its positions are in `table.clmi`, for `#line` and for the messages of checks that fail.
+
+There is one definition, so the function has one address in the whole program. The alternative, a `static` copy in each module that calls it, would give it as many addresses as there are copies.
+
 ## A function can be lowered alone
 
 `Check` runs a `constexpr` function where a constant is needed, which can be while the types of the module are still being read, so `Lower` must not need the rest. `Lower.function_alone` lowers one checked function. It asks only what a name of the module is declared as, as `Lower.run` does for each function:

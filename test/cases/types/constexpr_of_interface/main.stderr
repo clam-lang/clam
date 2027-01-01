@@ -1,9 +1,0 @@
-error: a `constexpr` function in an interface is not implemented yet
-    ┌─ numbers.clmi:1:1
-  1 │  constexpr int twice(int n) { return 2 * n; } // not implemented: in an interface
-    │  ^^^^^^^^^ 
-error: function defined in an interface
-    ┌─ numbers.clmi:1:28
-  1 │  constexpr int twice(int n) { return 2 * n; } // not implemented: in an interface
-    │                             ^^^^^^^^^^^^^^^^^ defined here
-    = help: define it in the `.clm` file

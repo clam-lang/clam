@@ -1,0 +1,14 @@
+type Key = struct { int[BASE] cells; int x; };
+
+Key one = { {}, 7 };
+Key* first() { return &one; }
+
+constexpr int own() {
+    Key key = { {}, 4 };
+    Entry made = entry(&key, 5);
+    return through(&key) * 10 + made.count + (same(&key) ?? &key).x;
+}
+int[own()] sized = {};
+
+int own_length() { return (int)sized[..].len; }
+int own_now() { return own(); }

@@ -1,0 +1,1 @@
+constexpr int ten_more(int n) { return n + 10; }

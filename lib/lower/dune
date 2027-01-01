@@ -18,6 +18,7 @@
   typed
   core
   core_build
+  core_map
   core_type
   mono
   aggregates

@@ -1,0 +1,5 @@
+module lib = #include "lib";
+
+int[lib::always(1)] cells = {}; // nothing more is said of `always`
+
+int main() { return 0; }

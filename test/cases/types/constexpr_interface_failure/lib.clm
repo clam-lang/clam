@@ -1,0 +1,1 @@
+constexpr int through(int n) { return share(n); }

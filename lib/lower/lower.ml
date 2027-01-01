@@ -204,6 +204,14 @@ let realized
     adts = adts_without is_of_module_type structs;
   }
 
+type inherited = {
+  functions : Core.fn list;
+  used : Interface.value Symbols.t;
+      (** as [State.used] gives it, with the types that the `.clmi` knows *)
+}
+
+let nothing_inherited = { functions = []; used = Symbols.empty }
+
 type definitions = {
   variables : Typed.variable list;
   functions : Typed.fn list;
@@ -214,7 +222,7 @@ type definitions = {
 (* The variables come before the functions, so that all the arrays of slices in
    them are there when the variables of the module are put together. What is
    imported is only known at the end, when everything has been lowered. *)
-let core shared ~file { variables; functions; adts } : Core.t =
+let core shared ~file ~inherited { variables; functions; adts } : Core.t =
   let variables =
     List.map
       (fun (v : Typed.variable) -> variable (start shared v.span) v)
@@ -224,7 +232,12 @@ let core shared ~file { variables; functions; adts } : Core.t =
   let functions =
     List.map (fun (f : Typed.fn) -> function_ (start shared f.span) f) functions
   in
-  let used = Symbols.bindings (State.used shared) in
+  let used =
+    Symbols.union
+      (fun _ value _ -> Some value)
+      (State.used shared) inherited.used
+    |> Symbols.bindings
+  in
   let imports =
     used
     |> List.filter_map (fun (symbol, value) -> import symbol value)
@@ -238,7 +251,7 @@ let core shared ~file { variables; functions; adts } : Core.t =
     imports;
     headers;
     variables = arrays @ variables;
-    functions;
+    functions = inherited.functions @ functions;
   }
 
 let is_assignable_among structs =
@@ -247,7 +260,30 @@ let is_assignable_among structs =
 let value_in ({ values; _ } : Interface.t) symbol =
   Symbols.find_opt symbol values
 
-let run ~symbols ~interface ~file ~text
+let with_types ({ abstract; body; whole = _ } : Ty.substitution) =
+  Core_map.fn
+    {
+      abstract = (fun symbol -> slot (abstract symbol));
+      body;
+      global = Fun.id;
+      constant = Fun.id;
+    }
+
+let inherited ~symbols ~interface ~real ~file ~text functions : inherited =
+  let { structs; _ } : Interface.t = interface in
+  let shared =
+    State.create ~symbols ~value:(value_in interface) ~structs
+      ~is_assignable:(is_assignable_among structs)
+      ~file
+      ~lines:(Source.Lines.of_text text)
+  in
+  let function_ (fn : Typed.fn) =
+    function_ (start shared fn.span) fn |> with_types real
+  in
+  let functions = List.map function_ functions in
+  { functions; used = State.used shared }
+
+let run ~symbols ~(interface : Interface.t) ~file ~text ~inherited
     ({ functions; variables; structs; _ } : Typed.t) =
   let lines = Source.Lines.of_text text in
   let is_assignable = is_assignable_among structs in
@@ -255,7 +291,12 @@ let run ~symbols ~interface ~file ~text
     State.create ~symbols ~value:(value_in interface) ~structs ~is_assignable
       ~file ~lines
   in
-  core shared ~file { variables; functions; adts = adts_of_module structs }
+  let declared_here symbol _ = Symbols.find symbol interface.values in
+  let inherited : inherited =
+    { inherited with used = Symbols.mapi declared_here inherited.used }
+  in
+  core shared ~file ~inherited
+    { variables; functions; adts = adts_of_module structs }
 
 (* The file knows the structs of every module that has been read. The body has
    only those that it uses, as this is done for each functor. *)
@@ -269,7 +310,10 @@ let functors ~symbols ~interface ~file ~text
       State.create ~symbols ~value:(value_in interface) ~structs ~is_assignable
         ~file ~lines
     in
-    let body = core shared ~file { variables; functions; adts } in
+    let body =
+      core shared ~file ~inherited:nothing_inherited
+        { variables; functions; adts }
+    in
     { body with adts = Aggregates.used_in_core body }
   in
   functors
@@ -285,8 +329,6 @@ let function_alone ~symbols ~value ~structs ~is_assignable ~file ~lines
   in
   let fn = function_ (start shared fn.span) fn in
   { fn; declared_const = State.declared_const shared }
-
-let slot = slot
 
 let body_alone held =
   let body, _layout = adt_body held in

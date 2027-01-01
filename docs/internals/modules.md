@@ -179,29 +179,34 @@ The same list has the names of each path that the phase looks up itself, as the 
 
 ## What is declared must be defined
 
-Each name is `Complete` or `Needs_definition`. What still needs a definition at the end of the `.clm` is an error.
+Each name is `Defined`, `Extern` or `Needs_definition`. What still needs a definition at the end of the `.clm` is an error.
 
 | Declaration | In a `.clmi` | In a `.clm` |
 |---|---|---|
 | `int area(int side);` | needs a definition | needs a definition |
-| `int count;` | needs a definition | complete, but `Check` rejects it without an initializer |
+| `int count;` | needs a definition | defined, but `Check` rejects it without an initializer |
 | `type Canvas;`, an abstract type | needs a definition | an error |
-| `type Id = int;` | complete | complete |
-| `constexpr int LIMIT = 64;` | complete | complete |
-| `extern int putchar(int c);` | complete, as C has it | complete |
+| `type Id = int;` | defined | defined |
+| `constexpr int LIMIT = 64;` | defined | defined |
+| `constexpr int twice(int n) { return n * 2; }` | defined | defined |
+| `extern int putchar(int c);` | extern, as C has it | extern |
 
-A `constexpr` constant has its value where it is declared, so it is a `Constant` that is defined there, as an enumerator is. A `.clm` inherits one of its `.clmi`, and a module one of its module type. Writing it again is the error that a type gets:
+A `constexpr` constant has its value where it is declared, so it is a `Constant` that is defined there, as an enumerator is. A `constexpr` function in a `.clmi` has its body there. A `.clm` inherits both of its `.clmi`, and a module a constant of its module type. Writing one again is the error that a type gets, also without the body or without `constexpr`:
 
 ```c
 // main.clmi
 constexpr int LIMIT = 64;
+constexpr int twice(int n) { return n * 2; }
 ```
 ```c
 // main.clm
-constexpr int LIMIT = 64; // error: `LIMIT` is already defined by the module's interface
+constexpr int LIMIT = 64;    // error: `LIMIT` is already defined by the module's interface
+int twice(int n);            // error: `twice` is already defined by the module's interface
 
 int main() { return LIMIT; }
 ```
+
+`Extern` is apart from `Defined` for the message only: an `extern` declaration of the `.clmi` can be written again in the `.clm`, if it is `extern` there too.
 
 Without a value it is `a constant needs a value`, also in a module type: no module could give it one there (`DESIGN.md`, "No constant depends on the parameter").
 
@@ -212,15 +217,15 @@ error: missing definition of `blank`, a function that the module's interface dec
     = in main.clm
 ```
 
-## A `constexpr` function runs at compile time where it is defined in a `.clm`
+## A `constexpr` function runs at compile time where a file defines it
 
-`Modules` decides where `constexpr` on a function does something (`function_constexpr` in `modules.ml`). It does in a `.clm`, in a function with a body, at the top of the file or in a module written in it. Everywhere else the mark is reported at the keyword, and the function is then an ordinary one:
+`Modules` decides where `constexpr` on a function does something (`function_constexpr` in `modules.ml`). It does in a function with a body, at the top of a `.clm` or a `.clmi`, or in a module written in a `.clm`. Everywhere else the mark is reported at the keyword, and the function is then an ordinary one:
 
 | Where | What is reported |
 |---|---|
 | in a module type | `a \`constexpr\` function in a module type is not supported`, as the language has not decided it (`DESIGN.md`, "`constexpr` functions") |
-| in a `.clmi` | not implemented yet: the `.clmi` will define it, with its body |
-| without a body, as `constexpr int later(int n);` | not implemented yet |
+| in a `.clmi`, without a body | `` `constexpr` function declared without a body in an interface ``, as the files that include it need the body |
+| in a `.clm`, without a body, as `constexpr int later(int n);` | not implemented yet |
 | in a functor | not implemented yet |
 | with `extern`, a function of C | not implemented yet |
 

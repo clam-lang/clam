@@ -1813,7 +1813,7 @@ error: evaluation of the initializer of a module-level variable failed
 
 `Check` runs the evaluator, and not `Constant.eval` over the typed tree, so that loops, pointers and locals are done once, on Core, where they are already plain.
 
-### A call can lead to the functions of other modules
+### A call can lead to the functions of other files
 
 A module with no `.clmi` is its own interface, so the bodies of its `constexpr` functions are a part of that (`DESIGN.md`, "A `constexpr` function of an interface is defined there"):
 
@@ -1838,7 +1838,7 @@ int none = table::ratio(0);     // error, below
 `main` never opens the other two files. What travels is the `Typed.fn` of each function, as it was checked in its own module:
 
 1. The check of `low.clm` gives its checked functions (`Check.constexpr_functions`). The driver keeps them with the types of `low`, and so does `Interface_artifact`.
-2. The driver gives the check of `main` a function `of_modules`, from the id of a module to its functions. Here `ratio` has the id of `table`, and `divide` that of `low`.
+2. The driver gives the check of `main` a function `of_modules`, from the id of a module to the functions of its interface. Here `ratio` has the id of `table`, and `divide` that of `low`.
 3. The first evaluation that calls `ratio` lowers it (`Lowered_functions.find`), with the types that `table` knows. So the Core is the same for each file that calls it, and is made once for all of them. A function that no constant calls is never lowered.
 4. `Core_eval.call` runs `ratio`, and asks for `divide` in the same way. Both count for the one limit on steps and the one on nested calls.
 
@@ -1858,7 +1858,7 @@ error: evaluation of the initializer of a module-level variable failed
     = note: in `divide`, at low.clm:1:45: this divides by zero
 ```
 
-The last place here can also be a statement of a `constexpr` function of `main.clm` that called `ratio`, or that a function of another module called through a pointer (`stopped` in `constexpr_functions.ml`).
+The last place here can also be a statement of a `constexpr` function of `main.clm` that called `ratio`, or that a function of another file called through a pointer (`stopped` in `constexpr_functions.ml`).
 
 **The file knows more about its own types than the others do**, if it has a `.clmi`:
 
@@ -1887,6 +1887,31 @@ int[has_none() ? 1 : 2] two = {};
 ```
 
 The evaluator compares types, and would say that `is_none` reads a pointer as one of another type. So `as_seen_here` puts the struct for `main::Key` in the Core of `is_none`, for this file only. That is the substitution that `Interface` itself uses to compare a `.clm` with its `.clmi` (`declarations.real`).
+
+### What a `.clmi` defines is checked there, and is in the C of its `.clm`
+
+```c
+// table.clmi
+type Key;
+
+constexpr bool is_none(Key*? key) { return key == nullptr; }
+```
+```c
+// table.clm
+type Key = struct { int[is_none(nullptr) ? 2 : 1] cells; };
+
+bool has_one(Key* key) { return !is_none(key); }
+```
+
+1. The `.clmi` is read as an interface, and `is_none` is checked then, as any `constexpr` function of a file. In it `Key` is an abstract type. Its errors are those of `table.clmi`, and are reported once however many files include it.
+2. For the `.clm`, `is_none` is a function of another file. `is_of_file` in `constexpr_functions.ml` tells it from those that the `.clm` defines. A constant gets it from `of_modules`, with the id of the module itself, and `as_seen_here` puts the struct for `Key` in it, as above.
+3. Nobody compiles a `.clmi` by itself, so the C of `table.clm` defines `is_none` ([lower.md](lower.md), "What the interface defines is lowered with it").
+
+An operation in it that is certain to fail is reported in step 1, as no later step looks at the body (`always_fails`).
+
+The two files are of one module, so an id that had only the module and a number could be that of two things. A local and a struct of a function have the file in their id (`Symbol.Body_id.origin`), so the `S` of a function in the `.clmi` is never that of one in the `.clm`, also if both start at the same offset.
+
+The alternative was to check the body again in the `.clm`, with its types. That would report each error twice, and could accept a body there that the `.clmi` rejects.
 
 ### A check that is certain to fail is an error
 

@@ -1,0 +1,4 @@
+type Key;
+
+constexpr int rows(int n) { return n * 2; }
+constexpr bool is_none(Key*? key) { return key == nullptr; }

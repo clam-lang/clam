@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ constexpr_interface_body_errors.clmi:1:32
+  1 │  constexpr int wrong() { return "a"; }
+    │                                 ^^^ expected `int`, found `const char[]`
+error: this operation will fail at run time
+    ┌─ constexpr_interface_body_errors.clmi:2:40
+  2 │  constexpr int always(int n) { return n / 0; }
+    │                                         ^ this divides by zero
