@@ -1,0 +1,11 @@
+// Clang still reads the format and the texts where `??` has an escape in the C.
+module stdio = #include "<stdio.h>";
+
+int main() {
+    int n = 1;
+    stdio::printf(c"%s\n", n == n ? c"yes?" : c"no??/");
+    if (n == 2) {
+        stdio::printf(c"what??/ %d\n", c"text??/");
+    }
+    return 0;
+}

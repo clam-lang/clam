@@ -1,0 +1,71 @@
+// `%p` takes every type of pointer, for `printf` and for `sscanf`.
+module h = #include "ptr.h";
+module stdio = #include "<stdio.h>";
+
+type Point = struct { int x; int y; };
+type Shape = union { int i; float f; };
+type Colour = enum { RED, GREEN };
+
+void on(int n) {}
+
+int main() {
+    int n = 1;
+    const int fixed = 2;
+    Point point = { 1, 2 };
+    Shape shape = { .i = 1 };
+    Colour colour = RED;
+    int[4] numbers = { 1, 2, 3, 4 };
+    int* p = &n;
+    int*? maybe = &n;
+    int** pp = &p;
+    const char* text = c"text";
+    void* raw = (void*)p;
+    const void* fixed_raw = (const void*)p;
+    struct h::known known = { 1 };
+    h::known_ptr named = &known;
+    char[256] out = {};
+    auto count = stdio::snprintf(
+        &out[0],
+        256,
+        c"%p %p %p %p %p %p %p %p %p %p %p %p %p %p %p %p %p\n",
+        &n,
+        &fixed,
+        &point,
+        &point.y,
+        &shape,
+        &colour,
+        &numbers,
+        &numbers[2],
+        p,
+        maybe,
+        pp,
+        text,
+        raw,
+        fixed_raw,
+        &known,
+        named,
+        h::hidden()
+    );
+    stdio::printf(c"%d\n", count > 17 ? 1 : 0);
+    stdio::fprintf(
+        stdio::stdout,
+        c"%d\n",
+        stdio::snprintf(&out[0], 256, c"%p %p %p", on, h::no_handler(), main)
+                > 5
+            ? 1
+            : 0
+    );
+    stdio::sprintf(&out[0], c"%p", &p);
+    int*? read = nullptr;
+    void*? read_raw = nullptr;
+    Point*? read_point = nullptr;
+    stdio::sscanf(
+        c"0x10 0x20 0x30",
+        c"%p %p %p",
+        &read,
+        &read_raw,
+        &read_point
+    );
+    stdio::printf(c"%d\n", read == nullptr ? 0 : 1);
+    return 0;
+}

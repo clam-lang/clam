@@ -1,0 +1,31 @@
+// `lib.clm` reaches the header of `lib.clmi` by three more paths, and a struct or a
+// function of it is the same by each.
+module lib = #include "lib";
+module h = #include "h.h";
+module stdio = #include "<stdio.h>";
+
+module type Thing { int thing(); }
+
+module twice(by : Thing) {
+    int get() { return by::thing() * 2; }
+}
+
+module a = twice(h);
+module b = twice(lib::h);
+module c = twice(lib::alias);
+module d = twice(lib::inner);
+
+int main() {
+    h::Point p = lib::origin();
+    lib::alias::Point q = lib::inner::origin();
+    stdio::printf(
+        c"%d %d %d %d %d %d\n",
+        p.x,
+        q.x,
+        a::get(),
+        b::get(),
+        c::get(),
+        d::get()
+    );
+    return 0;
+}

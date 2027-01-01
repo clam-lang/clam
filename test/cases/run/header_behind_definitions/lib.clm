@@ -1,0 +1,12 @@
+module again = #include "h.h";
+module w = #include "wrap.h";
+
+module inner {
+    module mine = #include "./h.h";
+
+    mine::Point origin() { return (w::Point){ 3 }; }
+
+    int thing() { return mine::thing(); }
+}
+
+again::Point origin() { return (inner::mine::Point){ alias::thing() }; }

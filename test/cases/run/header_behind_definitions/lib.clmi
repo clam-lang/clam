@@ -1,0 +1,11 @@
+module h = #include "h.h";
+
+module type Origin {
+    h::Point origin();
+    int thing();
+}
+
+module inner : Origin;
+module alias = h;
+
+h::Point origin();

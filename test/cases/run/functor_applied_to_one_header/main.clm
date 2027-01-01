@@ -1,0 +1,18 @@
+// `h` and `lib::h` are one argument, as both are of `h.h`, so `make` gives them one
+// type. That of `w` is an argument of its own, as it is another import.
+module h = #include "h.h";
+module w = #include "wrap.h";
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+module mine = lib::make(h);
+module theirs = lib::make(lib::h);
+module wrapped = lib::make(w);
+
+int main() {
+    lib::made::T a = mine::get();
+    mine::T b = theirs::get();
+    theirs::T c = lib::made::get();
+    stdio::printf(c"%d %d %d\n", a.value, b.value, c.value);
+    return 0;
+}
