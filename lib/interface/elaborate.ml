@@ -65,8 +65,9 @@ and store = {
       (** those of instances that were too large *)
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
-  mutable member_names : Source.Span.t Named.Member_map.t;
-      (** the name of each member of a body that was written here *)
+  mutable member_declarations : Named.name list;
+      (** the name of each member of a body that was written here, the last one
+          first *)
 }
 (** What is known of the bodies in a file, whatever names are in scope where
     they are written. *)
@@ -99,7 +100,7 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
         reported = [];
         structs;
         enums;
-        member_names = Named.Member_map.empty;
+        member_declarations = [];
       };
     diagnostics;
   }
@@ -112,7 +113,7 @@ let inside t owner ~constant ~name ~tag ~declare =
 
 let structs t = t.store.structs
 let enums t = t.store.enums
-let member_names t = t.store.member_names
+let member_declarations t = t.store.member_declarations
 
 let enumerators_of t id =
   Body_id.Map.find_opt id t.store.enums |> Option.value ~default:[]
@@ -1123,13 +1124,16 @@ type defined = {
   origin : body_origin;
 }
 
-let note_names t body_id members =
+let note_member_declarations t body_id members =
   members
   |> List.iteri (fun index { member; name_span; _ } ->
       match (member.name, name_span) with
       | Some _, Some span ->
-          t.store.member_names <-
-            Named.Member_map.add { body_id; index } span t.store.member_names
+          let declaration : Named.name =
+            { span; referent = Member { body_id; index }; site = Declares_here }
+          in
+          t.store.member_declarations <-
+            declaration :: t.store.member_declarations
       | None, _ | _, None -> ())
 
 let elaborate_body t body =
@@ -1137,7 +1141,7 @@ let elaborate_body t body =
   report_repeated t body.members;
   check_tags t body.kind members;
   define t body (List.map (fun { member; _ } -> member) members);
-  note_names t body.id members;
+  note_member_declarations t body.id members;
   { id = body.id; declared = members; origin = Written_body }
 
 (* An array in a type of an instance is not written there, so it gets here in

@@ -31,12 +31,6 @@ let same a b =
 type site = Declares_here | Uses_here
 type name = { span : Source.Span.t; referent : referent; site : site }
 
-let declaring_members member_names =
-  Member_map.fold
-    (fun member span names ->
-      { span; referent = Member member; site = Declares_here } :: names)
-    member_names []
-
 type t = {
   by_start : name array;
   member_declarations : Source.Span.t Member_map.t;
@@ -44,27 +38,23 @@ type t = {
 
 let starts_before a b = Source.Offset.compare a.span.start b.span.start
 
-let is_sorted names =
-  let rec from i =
-    i + 1 >= Array.length names
-    || (starts_before names.(i) names.(i + 1) <= 0 && from (i + 1))
-  in
-  from 0
-
-(* Two names at one start are one name, recorded twice, as a check can look at
+(* Sorts [names] and drops the repeats in place, and gives how many are kept.
+   Two names at one start are one name, recorded twice, as a check can look at
    an expression twice. *)
-let without_repeats names =
-  let kept = Dynarray.create () in
+let sort_without_repeats names =
+  Array.stable_sort starts_before names;
+  let kept = ref 0 in
   names
   |> Array.iter (fun name ->
-      match Dynarray.find_last kept with
-      | Some last when starts_before last name = 0 ->
-          if not (same last.referent name.referent) then
-            invalid_arg
-              (Format.asprintf "Named.of_names: two referents at %a"
-                 Source.Span.pp name.span)
-      | Some _ | None -> Dynarray.add_last kept name);
-  Dynarray.to_array kept
+      if !kept > 0 && starts_before names.(!kept - 1) name = 0 then (
+        if not (same names.(!kept - 1).referent name.referent) then
+          invalid_arg
+            (Format.asprintf "Named.of_names: two referents at %a"
+               Source.Span.pp name.span))
+      else (
+        names.(!kept) <- name;
+        incr kept));
+  !kept
 
 let add_declaration declarations { span; referent; site } =
   match (site, referent) with
@@ -74,9 +64,11 @@ let add_declaration declarations { span; referent; site } =
       invalid_arg "Named.of_names: only members are recorded where declared"
 
 let of_names names =
-  let names = Array.of_list names in
-  if not (is_sorted names) then Array.stable_sort starts_before names;
-  let by_start = without_repeats names in
+  let all = Array.of_list names in
+  let kept = sort_without_repeats all in
+  let by_start =
+    if kept = Array.length all then all else Array.sub all 0 kept
+  in
   {
     by_start;
     member_declarations =

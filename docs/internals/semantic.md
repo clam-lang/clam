@@ -219,11 +219,11 @@ int sum(Point p) {
 
 | the name | who notes it | where |
 |---|---|---|
-| `x` and `depth` in the struct | `Interface.Elaborate`, when it reads the members of a body | `Interface.t.member_names` |
+| `x` and `depth` in the struct | `Interface.Elaborate`, when it reads the members of a body | the `member_declarations` that `Interface.read` gives beside the interface |
 | the same in a struct in a function | the same, through the check's `State.elaborate` | `Typed.t.names` |
 | `x` and `depth` in the function | the check, when it finds the member (`State.name_member`) | `Typed.t.names` |
 
-The driver puts what was noted in a file into a table of that file (`Driver.file.named`, a `Named.t`). It does this for the root, and for each `.clmi` that it reads, from the `member_names` of that interface. `Name.at` asks the table of the root at the start of the token (`Named.at`), which is a binary search.
+Each phase conses what it notes onto a list. The driver keeps the list of each file that it reads, the root and each interface, and makes a table of it (`Driver.file.named`, a `Named.t`) only when that is forced. So a compile pays a cons for each name, and an editor sorts the names of a file once, the first time that it asks. `Name.at` asks the table of the root at the start of the token (`Named.at`), which is then a binary search.
 
 A member of an anonymous struct is one of that struct, as `depth` above, so its name is found in the inner body. A name in a function that the check stopped in before it reached the name stands for nothing.
 
@@ -457,7 +457,7 @@ Finding the definition of every name in the file would be wasted on names that c
 | 22,500 lines, a local `i` in each of 2,500 functions | 12,500 | 0.11–0.17 s |
 | 90,000 lines, the same with 10,000 functions | 50,000 | 0.32 s |
 | 2,000 modules that one functor makes, and `checks` of each | 2,001 | 0.03 s |
-| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.14 s |
+| 60,000 lines, a member `x` of a struct in each of 10,000 functions, with `p.x`, `q.x`, `s.x` and `.x = 1` there | 50,000 | 0.16 s |
 
 So the `again` of `module again = a;` is not marked from `a`, though it is another name for the same module. A word that is no name, as `#include` in `module shape = #include "shape";`, marks nothing.
 

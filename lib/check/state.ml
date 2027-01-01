@@ -17,7 +17,7 @@ type t = {
   mutable constants : Interface.constant Symbols.t;
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
-  names : Named.name Dynarray.t;
+  mutable names : Named.name list;
   flow : Flow.t;
   addressed : Symbol.Set.t;
 }
@@ -91,7 +91,7 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
         constants = Symbols.empty;
         being_read = Symbols.empty;
         next_label = 0;
-        names = Dynarray.create ();
+        names = [];
         flow = Flow.create ();
         addressed;
       }
@@ -179,8 +179,10 @@ let reject st e diagnostic =
   invalid (expr_span e)
 
 let name_member st (name : Token.t) member =
-  Dynarray.add_last st.names
-    { Named.span = name.span; referent = Member member; site = Uses_here }
+  let use : Named.name =
+    { span = name.span; referent = Member member; site = Uses_here }
+  in
+  st.names <- use :: st.names
 
 type found = {
   structs : Ty.structs;
@@ -193,6 +195,5 @@ let finish st =
     structs = structs st;
     diagnostics = Diagnostics.to_list st.diagnostics;
     names =
-      Named.declaring_members (Elaborate.member_names st.elaborate)
-      @ Dynarray.to_list st.names;
+      List.rev_append (Elaborate.member_declarations st.elaborate) st.names;
   }
