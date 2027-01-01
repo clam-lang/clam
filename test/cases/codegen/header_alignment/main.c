@@ -13,8 +13,10 @@ CLAM_LINE_MARKERS_BEGIN
 # 14 "" 2
 CLAM_LINE_MARKERS_END
 
+struct clam_slice_aligned16_header__C__struct_desc;
 typedef struct desc clam_aligned1_header__C__struct_desc __attribute__((aligned(1)));
 typedef struct desc clam_aligned16_header__C__struct_desc __attribute__((aligned(16)));
+struct clam_slice_aligned16_header__C__struct_desc { clam_aligned16_header__C__struct_desc* clam_0; unsigned long clam_1; };
 typedef unsigned int clam_aligned1_uint __attribute__((aligned(1)));
 CLAM_CHECK_LAYOUT(struct desc, 16, 8);
 CLAM_CHECK_OFFSET(struct desc, addr, 0);
@@ -23,9 +25,12 @@ CLAM_CHECK_OFFSET(struct desc, len, 8);
 CLAM_CHECK_TYPE(&(*(struct desc*)0).len, unsigned int*);
 static_assert(alignof(clam_aligned1_header__C__struct_desc) == 1);
 static_assert(alignof(clam_aligned16_header__C__struct_desc) == 16);
+CLAM_CHECK_LAYOUT(struct clam_slice_aligned16_header__C__struct_desc, 16, 8);
 static_assert(alignof(clam_aligned1_uint) == 1);
 extern void clam_main_send(struct desc);
 extern unsigned int clam_main_length(const clam_aligned1_header__C__struct_desc*);
+extern struct clam_slice_aligned16_header__C__struct_desc clam_main_none;
+struct clam_slice_aligned16_header__C__struct_desc clam_main_none = {((clam_aligned16_header__C__struct_desc*)alignof(clam_aligned16_header__C__struct_desc)), 0UL};
 
 void clam_main_send(struct desc clam_0_desc_given)
 {

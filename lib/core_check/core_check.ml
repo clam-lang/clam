@@ -404,7 +404,7 @@ let address_of env ({ projections; _ } as p) slot =
 
 let constant env = function
   | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
-  | Align_of ty -> expect_value env.subject ty
+  | Align_of { ty; _ } -> expect_value env.subject ty
   | Function { global = (Native _ | C_symbol _) as global; signature } ->
       expect_function env global signature
   | Function { global = Header_variable _; _ } ->

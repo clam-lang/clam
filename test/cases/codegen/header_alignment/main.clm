@@ -6,3 +6,6 @@ unsigned int length(const own::packed_desc* at) {
     const own::packed_uint* len = &at.len;
     return *len;
 }
+
+// No element, and the address has the alignment of one.
+own::desc_t[] none = {};

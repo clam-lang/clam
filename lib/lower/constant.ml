@@ -87,10 +87,8 @@ let aligned_as ({ alignment; _ } : Core.slot) : Core.static -> Core.static =
 
 (* The number that an empty slice has as its pointer: an address that is aligned
    for an [element], and not null. *)
-let aligned_address (element : Core.slot) : Core.constant =
-  match element.alignment with
-  | Own | Less _ -> Align_of element.ty
-  | More bytes -> size bytes
+let aligned_address ({ ty; alignment; _ } : Core.slot) : Core.constant =
+  Align_of { (Core_type.unqualified ty) with alignment }
 
 let rec static st (into : Core.ty) : Typed.constant -> Core.static = function
   | Int_value { ty; value } -> Constant (Integer_value { ty; value })

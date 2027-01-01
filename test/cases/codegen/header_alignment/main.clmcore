@@ -1,5 +1,7 @@
 type struct desc = struct { unsigned long; unsigned int; };
 
+alignas(16) struct desc[] none = (alignas(16) struct desc[]){.ptr = (alignas(16) struct desc*)alignof(alignas(16) struct desc), .len = 0};
+
 void send(alignas(16) struct desc desc) {
   alignas(16) struct desc* %1 = &desc;
   header::publish(%1);

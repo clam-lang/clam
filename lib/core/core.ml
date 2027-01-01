@@ -258,9 +258,10 @@ type constant =
   | Zero of ty
       (** an array, a struct, a union or [Void] with only zeros in it, as
           [(Point){}] *)
-  | Align_of of ty
-      (** a `size_t`, `alignof(int)`. An empty slice has it as the address that
-          it points to, as that is aligned and not null. *)
+  | Align_of of slot
+      (** a `size_t`, `alignof(int)`: what the address of such a place is a
+          multiple of. An empty slice has it as the address that it points to,
+          as that is aligned for its elements and not null. *)
 
 (** Which bound a [Check_bound] checks. For `xs[1..n]`, the end `n` is checked
     first, against the length, and then the start 1 against that end:

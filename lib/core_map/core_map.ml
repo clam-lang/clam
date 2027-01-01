@@ -70,7 +70,7 @@ let constant mapper (value : constant) =
       Function
         { global = mapper.global called; signature = signature mapper its }
   | Zero held -> Zero (ty mapper held)
-  | Align_of held -> Align_of (ty mapper held)
+  | Align_of held -> Align_of (slot mapper held)
   | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> value
 
 let index mapper = function

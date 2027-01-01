@@ -1,0 +1,69 @@
+// The functions give the same in a type, where the compiler runs them, as when
+// the program runs.
+module c = #include "<stdio.h>";
+
+module virtio = #include "virtio.h";
+
+constexpr int sum(virtio::desc_t one) {
+    virtio::desc_t copy = one;
+    virtio::desc_t* at = &copy;
+    at.len += 1;
+    return (int)(copy.addr + at.len + one.flags);
+}
+
+constexpr int make() {
+    virtio::desc_t d = { 1, 2, 3 };
+    return sum(d);
+}
+
+constexpr int table() {
+    virtio::desc_t[3] many = {};
+    virtio::desc_t[] part = many;
+    for (int i = 0; i < 3; i++) {
+        part[i].len = (unsigned int)i;
+    }
+    virtio::desc_t* second = &part[1];
+    second.flags = 5;
+    return (int)(many[1].flags + many[2].len);
+}
+
+constexpr int empty() {
+    virtio::desc_t[] none = {};
+    return (int)none.len + 2;
+}
+
+constexpr int literal() {
+    virtio::desc_t[] two = { { 1, 2, 3 }, { 4, 5, 6 } };
+    return (int)two[1].len;
+}
+
+constexpr int wide(virtio::wide w) {
+    virtio::wide mine = w;
+    virtio::wide* p = &mine;
+    *p += 1;
+    virtio::wide* q = p;
+    return *q + 16;
+}
+
+constexpr int odd() {
+    virtio::packed_desc d = { 1, 2, 3 };
+    virtio::packed_uint* len = &d.len;
+    *len = 9;
+    struct virtio::tight t = { 'c', 4, { 5, 6 } };
+    return (int)(d.len + t.more[1]);
+}
+
+int[make()] a = {};
+int[table()] b = {};
+int[empty()] c = {};
+int[literal()] d = {};
+int[wide(4)] e = {};
+int[odd()] f = {};
+
+int main() {
+    c::printf(c"%d %d %d\n", make(), table(), empty());
+    c::printf(c"%d %d %d\n", (int)a[..].len, (int)b[..].len, (int)c[..].len);
+    c::printf(c"%d %d %d\n", literal(), wide(4), odd());
+    c::printf(c"%d %d %d\n", (int)d[..].len, (int)e[..].len, (int)f[..].len);
+    return 0;
+}
