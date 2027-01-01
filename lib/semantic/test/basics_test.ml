@@ -561,10 +561,10 @@ int total() { return shape::square::size() + one::size(); }
 
 let%expect_test "the declaration of a module that no name of its own declares" =
   (* An alias in a module type, as `again`, is another name for `order`, so it
-     goes to `order`, and so does `e::again`. Before, both went to the start of
-     the file. The application in `module made : Counter = cell(ints);` is a
-     module that no name declares: users see `made`, the instance of `Counter`,
-     and that is where its definition is. *)
+     goes to `order`, and so does `e::again`. The application in
+     `module made : Counter = cell(ints);` is a module that no name declares:
+     users see `made`, the instance of `Counter`, and that is where its
+     definition is. *)
   check
     [ Hover; Declaration; Definition ]
     {|//- /main.clm
