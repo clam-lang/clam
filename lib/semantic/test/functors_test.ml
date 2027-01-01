@@ -913,8 +913,10 @@ let%expect_test "the declarations of functors" =
      `coll.clm`, which are one functor. The `make` of `Makes` is declared in
      the module type, and `m::make` goes there. `pick` is another name for
      `cell`, and declares nothing. `wrong` has a body in the interface, which
-     is rejected, so its name stands for nothing. Just after `Ord` in the
-     parameters is `Ord`, and not `cell`. *)
+     is rejected, so its name stands for nothing. A name that ends at the
+     cursor comes before a word there that is no name: just after `Ord` in the
+     parameters is `Ord`, and not `cell`, just after `Counter` is `Counter`,
+     and so it is after `cell` in `pick` and after `Ord` in `order`. *)
   check
     [ Hover; Declaration; Definition ]
     {|//- /coll.clmi
@@ -922,11 +924,13 @@ module type Ord { type Key; }
 //          ^^^ decl:Ord def:Ord
 
 module type Counter { int count(); }
+//          ^^^^^^^ decl:Counter def:Counter
 
 module cell(elem : Ord) : Counter;
 //     ^^^^ cell decl
 //          ^^^^ elem decl def
 //                    | Ord
+//                               | Counter
 
 module wrong(elem : Ord) { }
 //     ^^^^^ wrong
@@ -944,6 +948,8 @@ module type Makes {
     module make(elem : coll::Ord) : coll::Counter;
 //         ^^^^ make decl def
 //              ^^^^ elem.2 decl def
+    module order : coll::Ord;
+//                          | Ord
 }
 
 module ints { type Key = int; }
@@ -964,6 +970,7 @@ module own(elem : coll::Ord) {
 module pick = coll::cell;
 //     ^^^^ cell
 //                  ^^^^ cell
+//                      | cell
 module a = pick(ints);
 //         ^^^^ cell
 module b = coll::cell(ints);
@@ -978,6 +985,7 @@ int total() { return a::count() + b::count() + c::count(); }
     cell: module cell(elem : Ord)
     elem: module elem
     Ord: module type Ord
+    Counter: module type Counter
     wrong: nothing
     e: module e
     make: module make(elem : coll::Ord)

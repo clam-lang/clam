@@ -8,10 +8,6 @@ let is_within ({ start; stop } : Source.Span.t) (token : Token.t) =
 
 let is_in node token = span node |> Option.exists (fun at -> is_within at token)
 
-let is_in_parameters decl token =
-  Module_decl.parameters_span decl
-  |> Option.exists (fun at -> is_within at token)
-
 let is_in_ascription decl token =
   Module_decl.ascription decl
   |> Option.exists (fun ascription -> is_in ascription token)
@@ -39,18 +35,14 @@ let is_in_body decl token =
 (* The module that a declaration names, at a word of it other than its name:
    `#include` and `"shape"` in [module shape = #include "shape";]. It is what
    the name of the declaration was noted as, and nothing at a word in the
-   braces of a body, in its module type, in the parameters of a functor, or in
-   a path, as `b` in `module c = b;`, which stands for what `Modules` noted
-   that it names. So the `)` of [module cell(elem : Ord) { }] stands for
-   nothing, and {!at} gives the `Ord` before it, where an editor has its cursor
-   after the word. *)
+   braces of a body, in its module type, or in a path, as `b` in
+   `module c = b;`, which stands for what `Modules` noted that it names. *)
 let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
   | Some (Decl_module decl)
     when not
            (is_in_body decl at.token
            || is_in_ascription decl at.token
-           || is_in_parameters decl at.token
            || Option.is_some (Ast.path at.owner)) ->
       Module_decl.name decl |> Option.and_then (noted analysis)
   | Some
@@ -75,13 +67,28 @@ let covering (analysis : Driver.analysis) offset =
   |> Option.and_then (fun (at : Cst.Node.token) ->
       referent analysis at |> Option.map (fun referent -> (at, referent)))
 
+(* The name that ends at [offset], with what it stands for. *)
+let name_ending_at analysis offset =
+  if Source.Offset.compare offset Source.Offset.start_of_file > 0 then
+    match covering analysis (Source.Offset.add offset (-1)) with
+    | Some ((at, _) as found)
+      when Option.is_some (Token.name at.token)
+           && Source.Offset.equal at.token.span.stop offset ->
+        Some found
+    | Some _ | None -> None
+  else None
+
+(* A name at [offset] comes first, then a name that ends there, and then a word
+   at [offset] that is no name. So in `module cell(elem : Any) : Cell;` the
+   offset of the `;` gives `Cell`, though the `;` stands for `cell`, and the
+   offset of `#include` in [module shape = #include "shape";] gives `shape`. *)
 let token_at analysis offset =
   match covering analysis offset with
-  | Some found -> Some found
-  | None ->
-      if Source.Offset.compare offset Source.Offset.start_of_file > 0 then
-        covering analysis (Source.Offset.add offset (-1))
-      else None
+  | Some ((at, _) as found) when Option.is_some (Token.name at.token) ->
+      Some found
+  | Some found ->
+      Some (Option.value (name_ending_at analysis offset) ~default:found)
+  | None -> name_ending_at analysis offset
 
 let at analysis offset =
   token_at analysis offset

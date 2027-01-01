@@ -176,6 +176,8 @@ shape: module shape
 colon: nothing
 ```
 
+A word that is no name but stands for something, as the `;` of `module s : Ord;`, which stands for `s`, gives way to a name that ends where it starts. So the cursor just after `Ord` gives `Ord`, and just after `Counter` in `module cell(elem : Ord) : Counter;` gives `Counter`. The `)` of `module cell(elem : Ord) { }` stands for `cell`, but the cursor there gives `Ord` too (`Name.token_at`).
+
 Before, the `::` stood for the whole path, here `Point`. That came from finding the referent of the path from the syntax, at any token in it. Now each name of a path is noted by itself, and the `::` between them is not.
 
 ## The kind of name decides where its referent is found
@@ -197,7 +199,7 @@ Before, the `::` stood for the whole path, here `Point`. That came from finding 
 | a member or a case that is used | `x` in `copy.x`, `.x = 1` and `case .number(n):` | what the check noted (`Named.at`) |
 | a member or a case that is declared | `x` in `struct { int x; }` | what `Interface`, or the check for a body in a function, noted (`Named.at`) |
 
-In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for what the name `m` was noted as, but not what is in its module type or in the parameters of a functor. So the `)` of `module cell(elem : Ord) { }` stands for nothing, and the offset there gives `Ord`, the word just before it. This is the one answer that looks at the syntax: it finds the declaration around the word, and asks the table what its name is. A functor is a referent of its own (`Named.Functor`), as it is no module, and `Modules` notes its name where it declares it, as for a module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so the table of the first has its declaration and that of the second its definition. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` and `module m = f(a::b);` each name in a path stands for what `Modules` noted that it names, or for nothing, and every other word for what the name `m` was noted as, but not what is in its module type. This is the one answer that looks at the syntax: it finds the declaration around the word, and asks the table what its name is. A functor is a referent of its own (`Named.Functor`), as it is no module, and `Modules` notes its name where it declares it, as for a module. One that a `.clmi` declares is written there and in the `.clm`, with one id, so the table of the first has its declaration and that of the second its definition. One that a module type declares has an id for each module or parameter with that module type, and `Instances.functor_declared_as` goes back to what is written.
 
 ## A name is looked up from the innermost body around it
 

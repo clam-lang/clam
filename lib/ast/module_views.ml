@@ -23,7 +23,6 @@ module Module_decl = struct
   let params n =
     child Cst.FunctorParams n |> Option.map (children Cst.FunctorParam)
 
-  let parameters_span n = child Cst.FunctorParams n |> Option.and_then span
   let ascription n = child Cst.ModuleAscription n
   let body n = child Cst.ModuleBody n
   let bound n = n |> after Token.Eq |> first module_expr
