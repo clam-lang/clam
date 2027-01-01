@@ -109,6 +109,13 @@ module Functions (F : Ctypes.FOREIGN) = struct
       (Types.cursor @-> Types.cursor @-> returning uint)
 
   let hash = of_cursor "clang_hashCursor" uint
+  let availability = of_cursor "clang_getCursorAvailability" int
+
+  let platform_availability =
+    foreign "clang_getCursorPlatformAvailability"
+      (Types.cursor @-> ptr int @-> ptr Types.cx_string @-> ptr int
+     @-> ptr Types.cx_string @-> ptr void @-> int @-> returning int)
+
   let printing_policy = of_cursor "clang_getCursorPrintingPolicy" (ptr void)
 
   let dispose_printing_policy =

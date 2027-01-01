@@ -1,0 +1,95 @@
+error: cannot use `before`, which its C header marks as `unavailable`
+    ┌─ main.clm:8:26
+  8 │  module sealed : Before = old;
+    │                           ^^^ marked as `unavailable`
+    = note: the header says: use `next`
+error: cannot use `wide`, which its C header marks as `error`
+    ┌─ main.clm:14:27
+ 14 │  module widened = by_width(old);
+    │                            ^^^ marked as `error`
+    = note: the header says: too wide
+error: cannot use `before`, which its C header marks as `unavailable`
+    ┌─ main.clm:17:10
+ 17 │      old::before(1);
+    │           ^^^^^^ marked as `unavailable`
+    = note: the header says: use `next`
+error: cannot use `silent`, which its C header marks as `unavailable`
+    ┌─ main.clm:18:10
+ 18 │      old::silent(1);
+    │           ^^^^^^ marked as `unavailable`
+error: cannot use `wrong_size`, which its C header marks as `error`
+    ┌─ main.clm:19:10
+ 19 │      old::wrong_size(1);
+    │           ^^^^^^^^^^ marked as `error`
+    = note: the header says: the "size" is wrong
+error: cannot use `wide`, which its C header marks as `error`
+    ┌─ main.clm:20:10
+ 20 │      old::wide(1);
+    │           ^^^^ marked as `error`
+    = note: the header says: too wide
+error: cannot use `late`, which its C header marks as `unavailable`
+    ┌─ main.clm:21:10
+ 21 │      old::late(1);
+    │           ^^^^ marked as `unavailable`
+    = note: the header says: found later
+error: cannot use `count`, which its C header marks as `unavailable`
+    ┌─ main.clm:22:10
+ 22 │      old::count = 1;
+    │           ^^^^^ marked as `unavailable`
+    = note: the header says: no longer set
+error: cannot use `old_int`, which its C header marks as `unavailable`
+    ┌─ main.clm:23:10
+ 23 │      old::old_int n = 1;
+    │           ^^^^^^^ marked as `unavailable`
+    = note: the header says: use `int`
+error: cannot use `struct old_pair`, which its C header marks as `unavailable`
+    ┌─ main.clm:24:17
+ 24 │      struct old::old_pair* pair = nullptr;
+    │                  ^^^^^^^^ marked as `unavailable`
+    = note: the header says: use `pair`
+error: cannot use `GREEN`, which its C header marks as `unavailable`
+    ┌─ main.clm:25:22
+ 25 │      int green = old::GREEN;
+    │                       ^^^^^ marked as `unavailable`
+    = note: the header says: use `RED`
+error: the size of `struct half` is not known
+    ┌─ main.clm:27:5
+ 27 │      struct old::half half;
+    │      ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct half*`
+error: cannot use `before`, which its C header marks as `unavailable`
+    ┌─ main.clm:29:26
+ 29 │      auto function = old::before;
+    │                           ^^^^^^ marked as `unavailable`
+    = note: the header says: use `next`
+error: cannot use `ALIAS`, a macro that uses `before`
+    ┌─ main.clm:30:10
+ 30 │      old::ALIAS(1);
+    │           ^^^^^ uses `before`
+    = note: the C header marks `before` as `unavailable`
+    = note: the header says: use `next`
+error: cannot use `AGAIN`, a macro that uses `before`
+    ┌─ main.clm:31:10
+ 31 │      old::AGAIN(1);
+    │           ^^^^^ uses `before`
+    = note: the C header marks `before` as `unavailable`
+    = note: the header says: use `next`
+error: cannot use `GREEN_TWICE`, a macro that uses `GREEN`
+    ┌─ main.clm:33:16
+ 33 │          + old::GREEN_TWICE
+    │                 ^^^^^^^^^^^ uses `GREEN`
+    = note: the C header marks `GREEN` as `unavailable`
+    = note: the header says: use `RED`
+error: cannot use `AREA`, a macro that uses `wide`
+    ┌─ main.clm:34:16
+ 34 │          + old::AREA
+    │                 ^^^^ uses `wide`
+    = note: the C header marks `wide` as `error`
+    = note: the header says: too wide
+error: cannot use `NARROW`, a macro that uses `old_int`
+    ┌─ main.clm:35:16
+ 35 │          + old::NARROW;
+    │                 ^^^^^^ uses `old_int`
+    = note: the C header marks `old_int` as `unavailable`
+    = note: the header says: use `int`

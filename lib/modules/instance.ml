@@ -109,7 +109,7 @@ let follow_alias becomes = function
   | Known (Functor functor_) as entry ->
       functor_became becomes functor_
       |> Option.fold ~none:entry ~some:(fun made -> Known (Functor made))
-  | (Unknown | Not_implemented _) as entry -> entry
+  | (Unknown | Unusable _) as entry -> entry
 
 (* The first counts. Of `use(coll)`, where the body of `use(c : Collections)` has
    `module again = c;`, the first is that `c::sorted` is `coll::sorted`. The
@@ -128,7 +128,7 @@ let add_names ~from ~into names =
   let add name entry names =
     match (entry, Names.find_opt name into.entities) with
     | Known { symbol; _ }, Some became -> Symbol.Map.add symbol became names
-    | Known _, None | (Unknown | Not_implemented _), _ -> names
+    | Known _, None | (Unknown | Unusable _), _ -> names
   in
   Names.fold add from.entities names
 
@@ -196,7 +196,7 @@ let nested_in_order (made : progress) whole (base : t) =
         failwith "a declared module that is not an instance"
     | Some (Known (Functor functor_)) ->
         Some (name, Declared_functor functor_, functor_.makes)
-    | Some (Unknown | Not_implemented _) | None -> None
+    | Some (Unknown | Unusable _) | None -> None
   in
   let bound (name, entry) =
     match entry with
@@ -208,7 +208,7 @@ let nested_in_order (made : progress) whole (base : t) =
         name_in_functor nested
         |> Option.map (fun own_name ->
             (name, Module_of_functor { name = own_name }, nested))
-    | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> None
+    | Known (Plain _ | Functor _) | Unknown | Unusable _ -> None
   in
   let module_type (name, entry) =
     match entry with
@@ -216,7 +216,7 @@ let nested_in_order (made : progress) whole (base : t) =
       when is_made_in whole nested
            || Module_types.mem nested.bodies made.module_types ->
         Some (name, Nested_module_type, nested)
-    | Known _ | Unknown | Not_implemented _ -> None
+    | Known _ | Unknown | Unusable _ -> None
   in
   let place (_, _, { first_index; bodies; _ }) =
     match bodies with
@@ -283,7 +283,7 @@ let rec add_made ~from ~into made =
     match (entry, find_module_type name into) with
     | Known from, Some (Known into) ->
         Module_types.add from.bodies into module_types
-    | (Known _ | Unknown | Not_implemented _), _ -> module_types
+    | (Known _ | Unknown | Unusable _), _ -> module_types
   in
   let module_ name entry made =
     match (entry, find_module name into) with
@@ -292,7 +292,7 @@ let rec add_made ~from ~into made =
       when Option.is_some nested.alias_of
            || String.Set.mem name from.undefined_modules ->
         add_made ~from:nested ~into made
-    | (Known _ | Unknown | Not_implemented _), _ -> made
+    | (Known _ | Unknown | Unusable _), _ -> made
   in
   {
     made with
@@ -312,7 +312,7 @@ let rec functor_at path m =
       | Some (Known (Plain inner)), _ :: _ -> functor_at rest inner
       | Some (Known (Functor _)), _ :: _
       | Some (Known (Plain _)), []
-      | (Some (Unknown | Not_implemented _) | None), _ ->
+      | (Some (Unknown | Unusable _) | None), _ ->
           None)
 
 (* The functor that is given for [functor_], one of a parameter. [in_] is the
@@ -373,7 +373,7 @@ let rec showing_only made ~functor_ ~owner shown m =
     | Known (Functor shown), Some (Known (Functor found)) ->
         let result, made = functor_ made ~owner shown ~found in
         (Names.add name (Known (Functor result)) modules, made, false)
-    | (Known _ | Unknown | Not_implemented _), Some entry ->
+    | (Known _ | Unknown | Unusable _), Some entry ->
         (Names.add name entry modules, made, is_same)
   in
   let modules, made, is_same =
@@ -427,7 +427,7 @@ let declared_in base ~symbols =
         (fun name ->
           match find_module name base with
           | Some (Known (Functor _)) -> false
-          | Some (Known (Plain _) | Unknown | Not_implemented _) | None -> true)
+          | Some (Known (Plain _) | Unknown | Unusable _) | None -> true)
         base.undefined_modules
 
 (* What an application in the body of a functor is, once that is applied:
@@ -567,7 +567,7 @@ let rec moved_inside made ~(outer : around) ({ made_in; _ } as moved : around) =
       let module_ (m : t) =
         match follow_alias made.becomes (Known (Plain m)) with
         | Known (Plain m) -> m
-        | Known (Functor _) | Unknown | Not_implemented _ ->
+        | Known (Functor _) | Unknown | Unusable _ ->
             failwith "a module that has become something else"
       in
       let module_type (m : t) =
@@ -579,7 +579,7 @@ let rec moved_inside made ~(outer : around) ({ made_in; _ } as moved : around) =
         | Known { symbol; _ } ->
             Symbol.Map.find_opt symbol made.becomes.names
             |> Option.value ~default:entry
-        | Unknown | Not_implemented _ -> entry
+        | Unknown | Unusable _ -> entry
       in
       let of_the_application _ _of_body moved = Some moved in
       {
@@ -655,7 +655,7 @@ let bound_inside made =
   let functor_inside = bound_functor_inside made in
   function
   | Known (Functor applicable) -> Known (Functor (functor_inside applicable))
-  | (Known (Plain _) | Unknown | Not_implemented _) as entry ->
+  | (Known (Plain _) | Unknown | Unusable _) as entry ->
       follow_alias made.becomes entry
 
 (* A module type can have an alias of a parameter, which is then the argument. A
@@ -737,7 +737,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
     | Known entity ->
         ( Names.add name (instantiate_known entity name ~index) entities,
           index + 1 )
-    | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
+    | Unknown | Unusable _ -> (Names.add name entry entities, index)
   in
   let instantiate_nested ({ modules; types; own_aliases; made } as inside)
       (name, kind, nested) =
@@ -944,7 +944,7 @@ and show_functors made modules ~whole ~id ~owner ~symbols =
                 in
                 (Names.add name (Known (Functor in_result)) modules, made)
             | None -> (modules, made))
-        | Known (Plain _) | Unknown | Not_implemented _ -> (modules, made)
+        | Known (Plain _) | Unknown | Unusable _ -> (modules, made)
       in
       Names.fold show modules (modules, made)
 

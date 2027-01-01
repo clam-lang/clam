@@ -20,7 +20,7 @@ let explained ~otherwise name (token : Token.t) modules =
 let of_entry (token : Token.t) = function
   | Known found -> Ok (Some found)
   | Unknown -> Ok None
-  | Not_implemented what -> Error (Diagnostic.not_implemented token.span what)
+  | Unusable reason -> Error (unusable reason token.span)
 
 let entry_or_missing token missing = function
   | Some entry -> of_entry token entry
@@ -63,9 +63,9 @@ and through module_name (token : Token.t) ~last ~along next rest ~missing =
         modules = (token, found) :: along;
       }
   | Some Unknown -> { found = Ok None; last = None; modules = along }
-  | Some (Not_implemented what) ->
+  | Some (Unusable reason) ->
       {
-        found = Error (Diagnostic.not_implemented token.span what);
+        found = Error (unusable reason token.span);
         last = None;
         modules = along;
       }
@@ -243,7 +243,7 @@ let rec scope_of_module name module_ =
       let start =
         match entry with
         | Known (Plain start) -> Some start
-        | Known (Functor _) | Unknown | Not_implemented _ -> None
+        | Known (Functor _) | Unknown | Unusable _ -> None
       in
       Some { contents = Some module_; start }
   | None, Some { source; _ } -> Some source
@@ -284,8 +284,7 @@ let is_declared_there segments module_ =
           |> Option.and_then (fun name -> find_module name container)
         with
         | Some (Known (Plain inside)) -> follow inside rest
-        | Some (Known (Functor _) | Unknown | Not_implemented _) | None -> false
-        )
+        | Some (Known (Functor _) | Unknown | Unusable _) | None -> false)
   in
   match first_scope segments module_ with
   | Some { contents = Some container; _ } -> follow container segments

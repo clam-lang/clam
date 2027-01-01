@@ -9,6 +9,7 @@ type kind =
   | Endless_recursion
   | Null_argument
   | Deprecated
+  | Marked_call
 
 (* What clang is asked for: only what is about the program and not about the way
    that we write C. The C has to be that of the standard, or [wrong_c] raises. *)
@@ -126,6 +127,12 @@ let diagnostic span kind texts =
   | Deprecated ->
       Diagnostic.warning span "use of a deprecated name of a C header"
         ~notes:(clang_says ())
+  | Marked_call ->
+      Diagnostic.warning span "call of a function that its C header warns of"
+        ~notes:
+          (List.map
+             (fun text -> Diagnostic.Note ("the header says: " ^ text))
+             texts)
 
 (* What was found, by the part of the source and the kind. A deferred statement
    is in the C once for each exit, and clang warns about each copy. *)
@@ -145,9 +152,14 @@ let diagnostics configuration ~root ~header source_map ~core c =
     let add found = Some (diagnostic :: Option.value ~default:[] found) in
     Path.Map.update file add by_file
   in
+  let marked_calls =
+    Marked_calls.find core
+    |> List.map (fun (place, text) -> { place; kind = Marked_call; text })
+  in
   read configuration ~root ~header c
   |> List.filter (fun warning -> not (is_about_type core warning))
   |> List.filter_map (locate source_map)
+  |> List.append marked_calls
   |> List.fold ~init:About.empty (fun about { place; kind; text } ->
       About.update (place, kind) (add_text text) about)
   |> About.bindings

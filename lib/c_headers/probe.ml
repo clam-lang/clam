@@ -11,7 +11,9 @@ let value_name = Format.asprintf "clam_value_%d"
 (* The variable has a name that no header has: in `int value = (value);` the
    second one is the first. *)
 let value_probe i name =
-  Format.asprintf "void %s(void) { __auto_type clam_value = (%s); }\n"
+  Format.asprintf
+    "__attribute__((unavailable)) void %s(void) { __auto_type clam_value = \
+     (%s); }\n"
     (value_name i) name
 
 (* The type of the variable is a pointer, as a struct can be one that C only

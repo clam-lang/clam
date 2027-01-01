@@ -935,6 +935,7 @@ warning: suspicious format string
 - The text is ours. Clang's is a note where it says more, as for a format or a `deprecated` name. It knows the C only, so for a `lib::Total*` it can say `int *`, though `lib.clmi` hides that a `Total` is an `int`. That is accepted.
 - A `deprecated` name of a header is found where the C has it: a function, a variable and a member. There is no warning about a type, as the C names one in many places where the program does not (`C_warnings.is_about_type`), or about an enumerator, which is a number in the C.
 - After `#define LIMIT limit`, `old::LIMIT` is another name for the variable `limit`, and the C has `limit`. So there is a warning if `limit` is deprecated. There is none for what any other macro uses, such as `(limit + 1)`, as its line is the header's.
+- Clang does not say that a header warns of a call (`__attribute__((warning("careful")))`), as it only reads the C. `Marked_calls` finds such calls in Core.
 - The deferred statement is in the C twice, once for each way out. Both copies have one span, so the warning is shown once.
 - Such a flag is also turned off for `cc`, as it is up to the program (`C_backend.compiler_flags`). `-Wformat` also turns on `-Wnonnull`, so that has a text too.
 - An error in the C, a warning about a line that no part of the module asked for, or a flag that is not known raises. Each is a bug in the compiler.

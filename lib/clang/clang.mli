@@ -207,6 +207,17 @@ val source : 'unit cursor -> string
     `static int area = 7`. An enumerator that is used is only its name, whatever
     its value. *)
 
+val head : 'unit cursor -> string
+(** [head function_] is the declaration of [function_] as C, without its body
+    and with its attributes, whatever macro they are from:
+    `__attribute__((cold)) int fail(int code)`. *)
+
+val unavailable : 'unit cursor -> string option
+(** [unavailable cursor] is what the declaration says of why it must not be
+    used: [Some "use `next`"] after `__attribute__((unavailable("use `next`")))
+    int before(int n);`, and [Some ""] if it does not say. It is [None] if it
+    can be used. *)
+
 val definition : 'unit cursor -> 'unit cursor option
 (** [definition cursor] is the declaration that says what [cursor] is, wherever
     it is in the unit: that of a struct or an enum with the members, or that of
@@ -237,6 +248,11 @@ end
 val referenced : 'unit cursor -> 'unit cursor
 (** [referenced cursor] is the declaration that a [Reference] or a
     [Type_reference] names. *)
+
+val named_by : 'unit cursor -> 'unit cursor option
+(** [named_by cursor] is the declaration that any [cursor] names, and not what
+    is inside of it: `b` for the whole of `pair->b`. It is [None] for `1 + 2`.
+*)
 
 val is_function_like : 'unit cursor -> bool
 (** [is_function_like cursor] is whether a [Macro] has parameters, as `SQUARE`

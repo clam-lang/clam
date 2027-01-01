@@ -36,6 +36,7 @@ type entity = {
   use : use;
   static : static option;
   only_called : string option;
+  call_warning : string option;
   enums : enum list;
   extended_float : extended_float option;
 }

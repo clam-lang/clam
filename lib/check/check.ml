@@ -33,7 +33,7 @@ let top_level (st : State.t) module_ (token : Token.t option) =
       | Some (Known { symbol; _ }) ->
           Symbols.find_opt symbol st.interface.values
           |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
-      | Some (Unknown | Not_implemented _) | None -> None)
+      | Some (Unknown | Unusable _) | None -> None)
 
 (* For a body whose end can be reached. *)
 let check_end st ~(result : Ty.t) body =
@@ -371,7 +371,7 @@ let defined_symbol names decl =
   | Some name -> (
       match Modules.find name names with
       | Some (Known { symbol; _ }) -> Some symbol
-      | Some (Unknown | Not_implemented _) | None -> None)
+      | Some (Unknown | Unusable _) | None -> None)
 
 (* The `constexpr` functions that [bodies] define. *)
 let constexpr_definitions bodies =

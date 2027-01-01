@@ -146,6 +146,30 @@ struct stdio::tm* t;
   - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
   - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
   - Macros with parameters, and macros whose body is not an expression, are not imported. A C function can wrap one that always takes the same types, as `WIFEXITED(status)` does. One that takes any type, as `MAX(a, b)` does, or a type or a member, as `offsetof` does, cannot be used for now.
+- What a header forbids is an error at the use, with the text of the header. What it warns of is a warning:
+
+  ```c
+  // old.h
+  __attribute__((unavailable("use `next`"))) int before(int n);
+  __attribute__((error("too wide"))) int wide(int n);
+  __attribute__((warning("careful"))) int reset(int n);
+  ```
+
+  ```c
+  module old = #include "old.h";
+
+  int main() {
+      old::before(1);          // error: cannot use `before`, which its C header marks as `unavailable`
+                               //   note: the header says: use `next`
+      auto f = old::wide;      // error: cannot use `wide`, which its C header marks as `error`
+                               //   GCC would only have an error for a call
+      auto g = old::reset;     // fine: this is no call
+      return old::reset(1);    // warning: call of a function that its C header warns of
+                               //   note: the header says: careful
+  }
+  ```
+
+  C compilers give an error for a call of `wide` only if the call is still there when the code is optimized. Whether a program is valid can't depend on that, so every use of such a name is an error. An optimizer does not decide about the warning either.
 - A C name spelled like a keyword is written in backticks, as in Swift: ``ev.`type` ``. Any name can be written this way.
 
 #### The C uses the struct of the header, and an array in it is still a value

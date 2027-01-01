@@ -1929,7 +1929,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } :
           file_error st parsed
             ~notes:[ Note "expected `int()` or `int(char*[] args)`" ]
             "`main` function has the wrong type")
-  | Some (Unknown | Not_implemented _) | None ->
+  | Some (Unknown | Unusable _) | None ->
       file_error st parsed "`main` function not found"
 
 (* One module compiled *)

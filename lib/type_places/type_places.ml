@@ -10,7 +10,7 @@ let written names decl =
         |> Option.and_then (fun name -> Modules.find name names)
       with
       | Some (Known { symbol; _ }) -> [ (symbol, Written at) ]
-      | Some (Unknown | Not_implemented _) | None -> [])
+      | Some (Unknown | Unusable _) | None -> [])
   | (Some _ | None), _ -> []
 
 (* The types in the [declared] modules of [pairs]. *)
@@ -98,8 +98,7 @@ let body_behind decls file decl ~seen =
             |> Option.and_then (fun name -> Modules.find_module name seen)
           with
           | Some (Known (Modules.Plain module_)) -> in_braces module_
-          | Some (Known (Functor _) | Unknown | Not_implemented _) | None ->
-              None))
+          | Some (Known (Functor _) | Unknown | Unusable _) | None -> None))
 
 let of_module_in_file decls file ~path =
   let bound decl =

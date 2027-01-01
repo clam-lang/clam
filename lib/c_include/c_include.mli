@@ -90,6 +90,9 @@ type entity = {
   only_called : string option;
       (** the C type of a function that no type of Clam has, so that it can be
           called and not be a value: `int (int) __attribute__((ms_abi))` *)
+  call_warning : string option;
+      (** what a call of this function is warned of with. It is "careful" for
+          one with `__attribute__((warning("careful")))`. *)
   enums : enum list;
       (** those in the type of a value, and in the members of a struct. One that
           C has no way to write is left out. *)
