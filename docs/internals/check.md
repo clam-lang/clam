@@ -231,9 +231,26 @@ After `type Pixel = Point;`, `Pixel` is only another name for what `Point` is. `
 
 A struct is known by the place of its body (`Symbol.Body_id`): the module, whether it is in the `.clmi`, at the top level of the `.clm` or in a function, and the offset. An enum is known by the place of its body too. Two bodies are two types, also if they have the same members.
 
-### The members of a struct wait until every name is known
+### The members of a struct wait until they are needed
 
-A struct can have a pointer to itself, so its members are not a part of the `Ty.t`. They are in a separate map, and are read after the names are bound (`Elaborate.finish`).
+A struct can have a pointer to itself, so its members are not a part of the `Ty.t`. They are in a separate map. Most are read after the names are bound (`Elaborate.finish`). A call in a type can need some earlier ([below](#a-call-in-a-type-can-use-the-structs-of-the-file)).
+
+`Body_progress` says how far each struct is, and in which order they are read. A struct is known once every struct that it holds is known:
+
+```c
+type Line = struct { Point from; Point to; };
+type Point = struct { int x; int y; };
+```
+
+```
+Line     waiting -> being read -> read ................. -> known
+                                   |                     ^
+                                   | needs `Point`       |
+                                   v                     |
+Point    waiting -> being read -> read -> known ---------+
+```
+
+What can only be found with the members of others is found in the last step, once for each struct: that it is too large, or that something is wrong with what it holds. So it makes no difference whether a call or `finish` was the first to need it.
 
 A member that has its own struct in it by value is reported:
 
@@ -250,7 +267,7 @@ error: recursive type has infinite size
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 ```
 
-A pointer to an array of itself has an end, but C can't declare it. `struct Node (*next)[3];` needs the size of a `Node`, which is not known before the `}`. So it is an error too (`Ty.needs_first`):
+A pointer to an array of itself has an end, but C can't declare it. `struct Node (*next)[3];` needs the size of a `Node`, which is not known before the `}`. So it is an error too (`Ty.bodies_needed_first`):
 
 ```c
 type Node = struct { int n; Node[3]* next; };
@@ -266,6 +283,8 @@ error: the elements of an array need the type that is being defined
 ```
 
 The type of that member becomes `Ty.Error`. So later phases can walk the members of a struct without a check for cycles.
+
+Structs that need each other are found as the groups of Tarjan's algorithm, which goes through each struct once. Asking of each struct whether it is in itself would be quadratic for a chain of them: 8000 structs, each with the one before in it, took 24 seconds that way, and take 0.15 now. Of a group, the last struct in the file is reported, whichever was needed first.
 
 ### `const` is about a place, or about what a pointer points to
 
@@ -494,6 +513,8 @@ Everything that is found on demand has a mark while it is being found, so needin
 | a type | `Being_defined` | `type is defined as itself` |
 | an enumerator, in a function that its enum needs | `Being_defined`, of the enum | ``cycle detected when evaluating `A` `` |
 | the body of a function | `Being_checked` | ``cycle detected when checking `f` `` |
+| the members of a struct | `Being_read`, in `Body_progress` | ``cycle detected when computing the members of `Buf` `` |
+| an enumerator in a struct, in a function that its enum needs | `Item_being_read`, of the member | ``cycle detected when evaluating `A` `` |
 
 A constant and a function that need each other are reported at the constant, whichever was asked for first:
 
@@ -507,37 +528,87 @@ constexpr int size(bool is_large) {
 
 If `size` comes first, `N` is evaluated while `size` is `Being_checked`. `Check` then says so (`Needs_function_being_checked`), and `Interface`, which knows the name of the constant, reports it.
 
-#### A call in a type cannot use the structs of the file
-
-The members of a struct are read when every `type` has a type, and a length can be asked for before that. So a function that a type needs cannot name a struct of the file. That is reported where the struct comes into the function, and the function does not run:
+#### A call in a type can use the structs of the file
 
 ```c
-type Point = struct { int x; int y; };
-
-constexpr int sum() {
-    Point p = { 1, 2 };
-    return p.x + p.y;
+int[area(2, 3)] cells = {};               // an `int[6]`
+constexpr int area(int a, int b) {
+    Pair p = { a, b };                    // the members of `Pair` are read here
+    return p.a * p.b;
 }
+type Pair = struct { int a; int b; };
+```
 
-int[sum()] cells = {};
+`Check` asks for the members where a value is used, and not where the type is named (`State.without_size`): at a variable, a parameter, a result, `*p`, `p.a` and `xs[0]`. So a pointer alone does not need them:
+
+```c
+type Buf = struct { int[size(nullptr)] cells; };
+
+constexpr int size(Buf*? other) {
+    return other == nullptr ? 4 : 1;      // fine: `Buf` is being read, but nothing in it is needed
+}
+```
+
+With a value it is a cycle, which is reported at the use. The type there becomes an `Error`, so nothing more is said about it:
+
+```c
+type Buf = struct { int[size()] cells; };
+
+constexpr int size() {
+    Buf b = {};
+    return 1;
+}
 ```
 
 ```
-error: using `Point` in a call that a type needs, before its members are read, is not implemented yet
+error: cycle detected when computing the members of `Buf`
     ┌─ main.clm:4:5
-  4 │      Point p = { 1, 2 };
-    │      ^^^^^ 
+  4 │      Buf b = {};
+    │      ^^^ this needs the members that it is a part of
 ```
 
-`constexpr int THREE = sum();` alone is fine, and so is `int three = sum();`. A constant that no type needs is evaluated after the members are read. `Elaborate.is_unread` says which structs are left, and a struct that is written in the function itself is not one of them. The structs of the module's own interface count as unread until the types that it leaves abstract are put in them.
+C++ has the same rule: a class is incomplete until its `}`, and a pointer to it is fine before that. In C++ a class that comes later in the file is incomplete too. Here the order does not matter.
 
-#### What is reported in a struct stops every call
+- If something asks for `size` before `Buf`, as `int[size()] cells;` does, the circle is closed at the other end: ``cycle detected when checking `size` ``, at the call in `Buf`.
+- A function is lowered with the members of the structs that it has values of. A struct that is not known then can only be behind a pointer, and is left out (`Elaborate.is_usable`).
+- A struct of the module's own interface has to be read as well, as the types that the interface leaves abstract are put in its members (`Elaborate.wait_for_given`). The same goes for a struct that an application of a functor makes, which has the members of another.
+- An array in a function can have elements of a struct that is being read, as `Buf[2]*`. Whether it is too large is found at the end of the file.
 
-A type that was reported is an `Error`, which cannot be lowered. `Constexpr_body` looks for one in the types of a function. It does not look into the structs that the function names, as going through them for each function would be quadratic. Instead no function runs after something was reported about a member (`Elaborate.has_reported`), and nothing more is said about the calls.
+#### What is reported in a struct stops the calls that use it
 
-### Some enumerators cannot be named before they are read
+A type that was reported is an `Error`, which cannot be lowered. `Constexpr_body` looks for one in the types of a function, and asks `Elaborate.is_wrong` about the structs in them:
 
-The members of a struct are read only at the end ([above](#the-members-of-a-struct-wait-until-every-name-is-known)), and the type of a variable where the variable is declared. So an enumerator in a struct, or in the type of a variable, cannot be named in a type before then. That is not implemented: it would need one body to be read on demand, with a mark of its own for a cycle, which `sizeof` will need as well.
+```c
+type Bad = struct { int[0 - 1] n; int ok; }; // error: array length is not greater than zero
+type Holds = struct { Bad bad; };
+
+constexpr int held() {
+    Holds h = {};
+    return 0;
+}
+constexpr int pointed(Bad*? bad) { return 0; }
+
+int[held()] a = {};          // nothing more is said
+int[pointed(nullptr)] b = {}; // error: array length is not greater than zero
+```
+
+Each struct is marked once, when it is known, and a struct that holds a marked one is marked too. So a function does not go through the members of its structs. A call that uses others runs, and that does not depend on which struct was read first.
+
+#### An enumerator in a struct needs only its own member
+
+```c
+type Door = struct {
+    enum { SHUT, OPEN } state;
+    int[width()] sizes;
+};
+constexpr int width() { return (int)OPEN + 1; }
+```
+
+An enumerator in a struct belongs to the module, as in C. If `OPEN` needed all of `Door`, it would depend on the order whether this is a cycle: not if `Door` is read first, as `state` is read before `sizes` then. So the members are read one by one, and `OPEN` needs only the first (`Elaborate.read_enumerator`).
+
+### An enumerator of a variable cannot be named before the variable is read
+
+The type of a variable is read where the variable is declared, so an enumerator in it, as the `ON` of `enum { OFF, ON } light = OFF;`, cannot be named in a type before then. That is not implemented.
 
 ### A `constexpr` constant is evaluated when the interface is read
 
@@ -645,7 +716,7 @@ Each holds what one phase needs, so they are not merged. Their docs say more.
 
 ### A type must be smaller than 2^60 bytes
 
-Some C compilers accept nothing larger: clang 21 rejects a struct of 2^60 bytes, and an array of 2^61. `Elaborate.finish` checks each body, and each array that was written. That waits until the bodies are known, as an array can be of a struct that comes later. `Layout` works out the size and the alignment that C gives a type.
+Some C compilers accept nothing larger: clang 21 rejects a struct of 2^60 bytes, and an array of 2^61. `Elaborate` checks each body when it is known, and each array that was written in `finish`, as an array can be of a struct that comes later. `Layout` works out the size and the alignment that C gives a type.
 
 Only the innermost type that is too large is reported, and not what it is in. In a function, `State.elaborated` calls `finish` after each type that is read.
 
@@ -2097,7 +2168,7 @@ For `Interface`:
 
 1. `lib/ty/ty.mli`: the types, and where a `const` is kept.
 2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
-3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
+3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`. Then `lib/interface/body_progress.mli` for the order in which the members of structs are read.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
 5. `found` in `lib/interface/interface.ml`: what a name is, found on demand for a constant or for a `constexpr` function. Then `lib/interface/constant_progress.mli` for the `constexpr` constants, `declaration_progress.mli` for the functions and the variables, and `enumerators` in `elaborate.ml` for the values of one body.
 6. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.

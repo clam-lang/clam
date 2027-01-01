@@ -1,0 +1,7 @@
+// `first` is asked for before `Buf`, so the error is at the call in the struct.
+int[first()] cells = {};
+constexpr int first() {
+    Buf b = {};
+    return 1;
+}
+type Buf = struct { int[first()] cells; }; // error

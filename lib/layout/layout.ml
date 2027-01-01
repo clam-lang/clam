@@ -82,7 +82,7 @@ let of_header ({ size; alignment; offsets = _ } : C_include.layout) =
 
 (* [known] has the layout of each struct that was asked for, so that one which
    many others have in them is worked out once. *)
-let of_type structs =
+let of_type body_of =
   let known = ref Body_id.Map.empty in
   let rec of_type : Ty.t -> t = function
     | Integer ty | Enum { underlying = ty; _ } -> of_integer ty
@@ -100,7 +100,7 @@ let of_type structs =
     match Body_id.Map.find_opt id !known with
     | Some layout -> layout
     | None ->
-        let layout = of_body (Body_id.Map.find id structs) in
+        let layout = of_body (body_of id) in
         known := Body_id.Map.add id layout !known;
         layout
   and of_body : Ty.body -> t = function

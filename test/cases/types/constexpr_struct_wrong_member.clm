@@ -1,0 +1,40 @@
+// A call does not run if something was reported about a struct that it uses.
+type Bad = struct { int[0 - 1] n; int ok; }; // error
+type Holds = struct { Bad bad; int ok; };
+type Points = struct { Bad*? bad; int ok; };
+type Large = struct {
+    int[1152921504606846975] a;
+    int[1152921504606846975] b;
+}; // error: twice
+type Sum = struct {
+    char[1000000000000000000] a;
+    char[1000000000000000000] b;
+}; // error
+
+constexpr int direct(Bad bad) { return bad.ok == 0 ? zero() : 1; }
+constexpr int held() {
+    Holds h = {};
+    return zero();
+}
+constexpr int followed(Bad*? bad) { return bad != nullptr ? bad.ok : zero(); }
+constexpr int listed(Large*? all) {
+    return all != nullptr ? (int)all[1].a[0] : zero();
+}
+constexpr int sum() {
+    Sum sum = {};
+    return zero();
+}
+constexpr int zero() { return 0; }
+
+int[direct({})] a = {};
+int[held()] b = {};
+int[followed(nullptr)] c = {};
+int[listed(nullptr)] d = {};
+int[sum()] e = {};
+
+// Others do, also one that only has a pointer to it.
+constexpr int points() {
+    Points p = {};
+    return p.ok;
+}
+int[points()] f = {}; // error

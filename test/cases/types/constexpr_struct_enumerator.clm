@@ -1,0 +1,31 @@
+// An enumerator in a struct is found in any order, and needs only its own member.
+int[width({ ON })] sizes = {};
+int[3]* three = &sizes;
+constexpr int width(Lamp lamp) { return lamp.state == ON ? 3 : 1; }
+type Lamp = struct { enum { OFF, ON } state; };
+
+type Door = struct {
+    int[(int)AJAR] before;
+    enum { SHUT, OPEN, AJAR } state;
+    int[wider()] after;
+    struct { enum : unsigned char { IN = 4, OUT } side; }*? inner;
+};
+constexpr int wider() { return (int)AJAR + (int)OUT; }
+Door door = {};
+int[2]* two = &door.before;
+int[7]* seven = &door.after;
+int[(int)HELD] of_held = {};
+type Holder = struct { enum { HELD = 5 } kind; };
+int[5]* five = &of_held;
+
+type Self = struct {
+    enum { A = (int)A_TOO } kind;
+    enum { A_TOO = after() } other;
+};
+constexpr int after() {
+    Self s = {}; // error: needs all of `Self`, and so `A_TOO`
+    return 1;
+}
+
+type Loop = struct { enum { FIRST = second() } first; };
+constexpr int second() { return (int)FIRST + 1; } // error: needs the enum of `FIRST`

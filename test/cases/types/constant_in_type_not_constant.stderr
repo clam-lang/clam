@@ -23,11 +23,7 @@ error: a type name in the value of a constant is not implemented yet
     ┌─ constant_in_type_not_constant.clm:13:6
  13 │  int[(Colour)1] cast = {};
     │       ^^^^^^ 
-error: an enumerator of a struct or of the type of a variable, used before it is read, is not implemented yet
-    ┌─ constant_in_type_not_constant.clm:14:10
- 14 │  int[(int)HELD] in_struct = {}; // the members of `Holder` are read at the end
-    │           ^^^^ 
-error: an enumerator of a struct or of the type of a variable, used before it is read, is not implemented yet
+error: an enumerator of the type of a variable, used before it is read, is not implemented yet
     ┌─ constant_in_type_not_constant.clm:15:10
  15 │  int[(int)V1] before_variable = {};
     │           ^^ 

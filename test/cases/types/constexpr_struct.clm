@@ -1,0 +1,80 @@
+// A function that a type needs can use the structs of the file, in every order.
+int[area(2, 3)] cells = {};
+int[6]* six = &cells;
+
+constexpr int area(int a, int b) {
+    Pair p = { a, b };
+    return p.a * p.b;
+}
+
+type Pair = struct { int a; int b; };
+
+// A struct whose members need a call, which uses another one.
+type Grid = struct { int[count({ { 1, 2 }, { 3, 4 } })] cells; Grid*? next; };
+type Line = struct { Pair from; Pair to; };
+constexpr int count(Line line) { return line.from.a + line.to.b; }
+Grid grid = {};
+int[5]* five = &grid.cells;
+
+// A union and an enum union.
+type Number = union { int whole; double real; };
+type Shape = enum union {
+    int side;
+    Number number;
+    void none;
+};
+constexpr int sides(Shape shape) {
+    switch (shape) {
+        case .side(n): return n;
+        case .number(n): return n.whole;
+        case .none: return 1;
+    }
+}
+int[sides({ .side = 2 })] of_side = {};
+int[sides({ .number = { .whole = 3 } })] of_number = {};
+int[2]* two = &of_side;
+int[3]* three = &of_number;
+
+// A pointer to a struct that is being read can be passed on and compared.
+type Buf = struct {
+    int[size({ nullptr, nullptr }, nullptr)] bytes;
+    Buf*? next;
+};
+type Chain = struct { Buf*? first; Buf*?[2]*? both; };
+constexpr bool is_same(Buf*? a, Buf*? b) { return a == b; }
+constexpr int size(Chain chain, void(Buf*)*? visit) {
+    Chain[1] chains = { chain };
+    Chain[] all = chains;
+    Buf*? first = all[0].first;
+    return is_same(first, chain.first) && visit == nullptr ? 4 : 1;
+}
+Buf buf = {};
+int[4]* four = &buf.bytes;
+
+// What a functor and a module type make of a struct.
+module type Any { type Key; }
+module holds(elem : Any) {
+    type Box = struct { elem::Key key; int[elem_count] more; };
+    constexpr int elem_count = 2;
+}
+module pairs {
+    type Key = Pair;
+}
+module boxes = holds(pairs);
+constexpr int in_box() {
+    boxes::Box box = { { 3, 4 }, { 1, 2 } };
+    return box.key.b + (int)box.more[..].len;
+}
+int[in_box()] boxed = {};
+int[6]* of_box = &boxed;
+
+// A struct in a function that holds one of the file.
+constexpr int nested() {
+    type Both = struct { Pair one; Later two; };
+    Both both = { { 1, 2 }, { { 3, 4, 5 } } };
+    Pair[2]*? none = nullptr;
+    return none == nullptr ? both.one.a + both.two.c[2] : 0;
+}
+int[nested()] of_nested = {};
+type Later = struct { int[3] c; };
+int[6]* six_again = &of_nested;

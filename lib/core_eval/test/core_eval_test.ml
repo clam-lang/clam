@@ -62,7 +62,9 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
     let { Lower.fn; bodies = adts; declared_const } =
       Lower.function_alone ~symbols
         ~value:(fun symbol -> Symbol.Map.find_opt symbol interface.values)
-        ~structs:typed.structs ~file ~lines f
+        ~structs:typed.structs
+        ~is_usable:(fun _ -> true)
+        ~file ~lines f
     in
     (f.symbol, { fn; adts; declared_const })
   in

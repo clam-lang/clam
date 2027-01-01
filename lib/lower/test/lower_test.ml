@@ -762,7 +762,9 @@ let show_alone src name =
   let { Lower.fn; bodies; declared_const = _ } =
     Lower.function_alone ~symbols:(Front_end.symbols typed)
       ~value:(fun symbol -> Symbol.Map.find_opt symbol interface.values)
-      ~structs:typed.structs ~file ~lines:(Source.Lines.of_text src) fn
+      ~structs:typed.structs
+      ~is_usable:(fun _ -> true)
+      ~file ~lines:(Source.Lines.of_text src) fn
   in
   (* The declarations of the structs whose bodies it has, from the module. *)
   let { Core.adts; _ } =

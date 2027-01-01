@@ -1,0 +1,23 @@
+error: array length is not greater than zero
+    ┌─ constexpr_struct_wrong_member.clm:2:25
+  2 │  type Bad = struct { int[0 - 1] n; int ok; }; // error
+    │                          ^^^^^ expected at least one element
+error: type is too large
+    ┌─ constexpr_struct_wrong_member.clm:6:9
+  6 │      int[1152921504606846975] a;
+    │          ^^^^^^^^^^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ constexpr_struct_wrong_member.clm:7:9
+  7 │      int[1152921504606846975] b;
+    │          ^^^^^^^^^^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
+    ┌─ constexpr_struct_wrong_member.clm:10:31
+ 10 │      char[1000000000000000000] a;
+    │                                ^ the largest member, of 1000000000000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: array length is not greater than zero
+    ┌─ constexpr_struct_wrong_member.clm:40:5
+ 40 │  int[points()] f = {}; // error
+    │      ^^^^^^^^ expected at least one element

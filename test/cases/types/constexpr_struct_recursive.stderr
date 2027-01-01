@@ -1,0 +1,20 @@
+error: recursive type has infinite size
+    ┌─ constexpr_struct_recursive.clm:3:21
+  3 │  type B = struct { A a; int[two()] c; }; // error
+    │                      ^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: recursive type has infinite size
+    ┌─ constexpr_struct_recursive.clm:5:21
+  5 │  type D = struct { D d; int x; }; // error
+    │                      ^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: the elements of an array need the type that is being defined
+    ┌─ constexpr_struct_recursive.clm:6:26
+  6 │  type E = struct { E[2]*? more; int x; }; // error
+    │                           ^^^^ recursive through an array
+    = note: as in C, an array needs the size of its elements, also behind a pointer
+    = help: use a pointer to an element or a slice, `T*` or `T[]`
+error: this operation will fail at run time
+    ┌─ constexpr_struct_recursive.clm:12:38
+ 12 │  constexpr int uses_a(A a) { return 1 / 0; } // not run, as `A` holds a wrong `B`
+    │                                       ^ this divides by zero

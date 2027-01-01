@@ -1,0 +1,4 @@
+error: cycle detected when computing the members of `Buf`
+    ┌─ constexpr_struct_of_functor_cycle.clm:15:5
+ 15 │      boxes::Box box = {}; // error
+    │      ^^^^^^^^^^ this needs the members that it is a part of

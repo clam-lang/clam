@@ -3,21 +3,25 @@ open Typed
 type body = Complete | Has_reported_part
 type t = { errors : Source.Diagnostic.t list; body : body }
 
-(* A name in the body that may not be there, or a part of it that has been
-   reported, and where. *)
-type use = Called of Symbol.t | Named of Symbol.t | Reported
-type found = { at : Source.Span.t; use : use }
+(* What the body has that can be wrong: a name that may not be there, the type
+   of an expression, a local variable or what a pointer leads to, and a part
+   that has been reported. *)
+type part =
+  | Called of Symbol.t
+  | Named of Symbol.t
+  | Has_type of Ty.t
+  | Reported
 
-let reported_if is_reported at =
-  if is_reported then [ { at; use = Reported } ] else []
+type found = { at : Source.Span.t; part : part }
 
-let rec expr (e : expr) =
-  reported_if (Ty.mentions_error e.ty) e.span @ parts_of e
+let typed at ty = { at; part = Has_type ty }
+
+let rec expr (e : expr) = typed e.span e.ty :: parts_of e
 
 and parts_of e =
   match e.kind with
   | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes -> []
-  | Invalid -> [ { at = e.span; use = Reported } ]
+  | Invalid -> [ { at = e.span; part = Reported } ]
   | Load { place = p; _ } | Address_of p | Step { target = { place = p; _ }; _ }
     ->
       place e.span p
@@ -37,7 +41,7 @@ and parts_of e =
       List.concat_map expr values
   | Case_of { payload; _ } -> option payload
   | Call { callee = { kind = Function symbol; span; _ }; args } ->
-      { at = span; use = Called symbol } :: List.concat_map expr args
+      { at = span; part = Called symbol } :: List.concat_map expr args
   | Call { callee; args } -> List.concat_map expr (callee :: args)
   | Compare { lhs; rhs; _ }
   | Arith { lhs; rhs; _ }
@@ -55,17 +59,24 @@ and option e = Option.fold ~none:[] ~some:expr e
 
 (* [at] is the span of the expression that the place is in. *)
 and place at = function
-  | Variable symbol -> [ { at; use = Named symbol } ]
-  | Deref pointer -> expr pointer
+  | Variable symbol -> [ { at; part = Named symbol } ]
+  | Deref pointer -> pointee pointer :: expr pointer
   | Member (inner, _) -> place at inner
   | Element { base; index; _ } -> sequence at base @ expr index
 
 and sequence at = function
   | In_array { place = p; _ } -> place at p
-  | In_slice e | At_pointer e -> expr e
+  | In_slice e | At_pointer e -> pointee e :: expr e
+
+(* Of a pointer or a slice, whose own type says nothing of the members of what it
+   leads to. *)
+and pointee (e : expr) =
+  match e.ty with
+  | Pointer { pointee = ty; _ } | Slice { element = ty; _ } -> typed e.span ty
+  | _ -> failwith "a pointer of another type"
 
 let local ({ initializer_; slot; span; _ } : local) =
-  reported_if (Ty.mentions_error slot.ty) span @ option initializer_
+  typed span slot.ty :: option initializer_
 
 let header { declared; condition } =
   List.concat_map local declared @ expr condition
@@ -85,57 +96,58 @@ let rec stmt ({ kind; span } : stmt) =
   | Switch { header = h; clauses; _ } ->
       header h
       @ List.concat_map (fun ({ body; _ } : clause) -> stmts body) clauses
-  | Invalid_stmt -> [ { at = span; use = Reported } ]
+  | Invalid_stmt -> [ { at = span; part = Reported } ]
   | Break _ | Continue _ -> []
 
 and stmts body = List.concat_map stmt body
 
-(* [value] does not know a local, only the names outside of functions. *)
-let error ~value { at; use } =
-  let kind symbol =
-    value symbol |> Option.map (fun (value : Interface.value) -> value.kind)
-  in
-  match use with
-  | Called symbol -> (
-      match kind symbol with
-      | Some (Function { constexpr = Not_constexpr; _ }) ->
-          Some (Errors.non_constexpr_in_constexpr at (Symbol.name symbol))
-      | Some (Expression _) -> Some (Errors.variable_in_constexpr at)
-      | Some (Function { constexpr = Constexpr; _ } | Variable _ | Constant _)
-      | None ->
-          None)
-  | Named symbol -> (
-      match kind symbol with
-      | Some (Variable _) -> Some (Errors.variable_in_constexpr at)
-      | Some (Function _ | Constant _ | Expression _) | None -> None)
-  | Reported -> None
-
-let compare_use a b =
-  match (a, b) with
-  | Called a, Called b | Named a, Named b -> Symbol.compare a b
-  | Reported, Reported -> 0
-  | Called _, (Named _ | Reported) | Named _, Reported -> -1
-  | Named _, Called _ | Reported, (Called _ | Named _) -> 1
+type name_use = { used_at : Source.Span.t; is_called : bool; symbol : Symbol.t }
 
 (* By the place first, so that the errors come in the order of the body. *)
-let compare_found a b =
-  match Source.Span.compare a.at b.at with
-  | 0 -> compare_use a.use b.use
+let compare_name_use a b =
+  match Source.Span.compare a.used_at b.used_at with
+  | 0 -> (
+      match Bool.compare b.is_called a.is_called with
+      | 0 -> Symbol.compare a.symbol b.symbol
+      | order -> order)
   | order -> order
 
-let is_reported { use; _ } =
-  match use with Reported -> true | Called _ | Named _ -> false
+let name_use { at; part } =
+  match part with
+  | Called symbol -> Some { used_at = at; is_called = true; symbol }
+  | Named symbol -> Some { used_at = at; is_called = false; symbol }
+  | Has_type _ | Reported -> None
 
-let check ~value ({ params; result; body; span; _ } : fn) =
-  let types =
+(* [value] does not know a local, only the names outside of functions. *)
+let error ~value { used_at; is_called; symbol } =
+  value symbol
+  |> Option.and_then (fun ({ kind; _ } : Interface.value) ->
+      match kind with
+      | Function { constexpr = Not_constexpr; _ } when is_called ->
+          Some (Errors.non_constexpr_in_constexpr used_at (Symbol.name symbol))
+      | Expression _ when is_called ->
+          Some (Errors.variable_in_constexpr used_at)
+      | Variable _ when not is_called ->
+          Some (Errors.variable_in_constexpr used_at)
+      | Function _ | Constant _ | Expression _ | Variable _ -> None)
+
+let check ~value ~is_wrong ({ params; result; body; span; _ } : fn) =
+  let header =
     result :: List.map (fun ({ slot; _ } : param) -> slot.ty) params
+    |> List.map (typed span)
   in
-  let found =
-    reported_if (List.exists Ty.mentions_error types) span @ stmts body
-    |> List.sort_uniq compare_found
+  let found = header @ stmts body in
+  let is_reported { part; _ } =
+    match part with
+    | Reported -> true
+    | Has_type ty -> is_wrong ty
+    | Called _ | Named _ -> false
   in
   {
-    errors = List.filter_map (error ~value) found;
+    errors =
+      List.filter_map name_use found
+      |> List.sort_uniq compare_name_use
+      |> List.filter_map (error ~value);
     body =
       (if List.exists is_reported found then Has_reported_part else Complete);
   }

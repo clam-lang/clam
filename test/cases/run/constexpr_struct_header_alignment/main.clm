@@ -1,0 +1,39 @@
+// The members of a struct of the file that a typedef of a C header aligns, where
+// a call in a type reads them.
+module virtio = #include "virtio.h";
+
+constexpr virtio::packed_uint ODD = 3;
+int[ODD] c = {};
+constexpr virtio::wide WIDE = 5;
+int[WIDE] d = {};
+
+type Aligned = struct {
+    char before;
+    virtio::desc_t one;
+    int[other({ 2, 1, 1 })] rest;
+};
+
+constexpr int twice(virtio::wide n) {
+    virtio::wide mine = n;
+    Aligned all = { 'a', { 1, 2, 3 }, { 4, 5 } };
+    virtio::desc_t* p = &all.one;
+    return mine * 2 + (int)p.len + all.rest[1];
+}
+
+constexpr int other(virtio::desc_t d) { return (int)d.addr; }
+
+int[twice(WIDE)] many = {};
+
+int main() {
+    type Local = struct {
+        char before;
+        virtio::desc_t one;
+        int[other({ 3, 1, 1 })] n;
+    };
+    Local l = {};
+    virtio::desc_t* p = &l.one;
+    Aligned all = {};
+    virtio::desc_t* q = &all.one;
+    bool ok = virtio::is(p, 16) != 0 && virtio::is(q, 16) != 0;
+    return ok && many[..].len == 17 && l.n[..].len == 3 ? 0 : 1;
+}

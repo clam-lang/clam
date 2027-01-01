@@ -394,6 +394,7 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` fu
 - Every declaration of a function is `constexpr`, or none is, as its declarations agree on all that a caller sees (see Redeclaration): ``` `constexpr` declaration of `f` follows a non-`constexpr` declaration``` and ``` non-`constexpr` declaration of `f` follows a `constexpr` declaration```.
 - In the body, a parameter is not a constant expression, also while a call is evaluated at compile time.
 - The value of a `constexpr` constant must not need a call of a function whose body names that constant, itself or through other functions and constants, also if the call does not reach the name: ``cycle detected when evaluating `N` ``.
+- The members of a struct, a union or an enum union must not need a call of a function that needs them, itself or through other functions: ``cycle detected when computing the members of `S` ``. A function needs the members of a type if it has a value of it, follows a pointer to it, or indexes a slice of it. A pointer that is only copied, passed or compared does not need them.
 - An evaluation that takes more steps than the limit, 1048576 unless `-fconstexpr-steps=N` says otherwise, is an error.
 - An evaluation that nests more calls than the limit, 512 unless `-fconstexpr-depth=N` says otherwise, is an error.
 - The body must not refer to a variable of a module, and must not allocate. It may use pointers and slices into the objects of the evaluation. The value of a constant expression must not point into those objects.

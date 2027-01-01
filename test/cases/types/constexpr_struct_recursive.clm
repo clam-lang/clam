@@ -1,0 +1,19 @@
+// A struct with itself in it is reported once, also if a call needs it early.
+type A = struct { int n; B b; };
+type B = struct { A a; int[two()] c; }; // error
+type C = struct { D d; };
+type D = struct { D d; int x; }; // error
+type E = struct { E[2]*? more; int x; }; // error
+
+constexpr int two() {
+    C c = {};
+    return 2;
+}
+constexpr int uses_a(A a) { return 1 / 0; } // not run, as `A` holds a wrong `B`
+constexpr int uses_e() {
+    E e = {};
+    return e.x;
+}
+int[uses_a({})] of_a = {};
+int[uses_e()] of_e = {};
+int[two()] of_two = {};

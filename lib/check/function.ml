@@ -39,7 +39,7 @@ let body (st : State.t) ~result block =
 
 (* What a body takes and returns must have a size. *)
 let sized st node ty =
-  match State.incomplete st ty with
+  match State.without_size st ty with
   | Some diagnostic ->
       report_at st (Option.bind node span) diagnostic;
       Ty.Error

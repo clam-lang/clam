@@ -48,7 +48,8 @@ let not_assignable ~at ~name ty =
 
 let no_array structs ~at ~name (slot : Ty.slot) =
   let ({ size; alignment } as layout : Layout.t) =
-    Layout.of_type structs slot.ty |> Layout.with_alignment slot.alignment
+    Layout.of_type (fun id -> Ty.Body_id.Map.find id structs) slot.ty
+    |> Layout.with_alignment slot.alignment
   in
   if Layout.can_be_in_array layout then None
   else

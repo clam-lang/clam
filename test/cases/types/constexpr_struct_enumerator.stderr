@@ -1,0 +1,8 @@
+error: cycle detected when computing the members of `Self`
+    ┌─ constexpr_struct_enumerator.clm:26:5
+ 26 │      Self s = {}; // error: needs all of `Self`, and so `A_TOO`
+    │      ^^^^ this needs the members that it is a part of
+error: cycle detected when evaluating `FIRST`
+    ┌─ constexpr_struct_enumerator.clm:31:38
+ 31 │  constexpr int second() { return (int)FIRST + 1; } // error: needs the enum of `FIRST`
+    │                                       ^^^^^ needs the enum that declares it

@@ -1,0 +1,76 @@
+// Each of these structs needs its own members for the length of one of them.
+type Buf = struct { int[size()] cells; };
+constexpr int size() {
+    Buf b = {}; // error: a variable
+    return 1;
+}
+
+type Param = struct { int[of_param({})] cells; }; // error: a parameter
+constexpr int of_param(Param p) { return 1; }
+
+type Result = struct { int[of_result()] cells; };
+constexpr Result make() { return {}; }
+constexpr int of_result() {
+    auto made = make(); // error: a result
+    return 1;
+}
+
+type Followed = struct { int[follows(nullptr)] cells; };
+constexpr int follows(Followed*? p) {
+    return p == nullptr ? 1 : p.cells[0]; // error: a member behind a pointer
+}
+
+type Copied = struct { int[copies(nullptr)] cells; };
+constexpr int copies(Copied*? p) {
+    if (p != nullptr) *p = {}; // error: a value behind a pointer
+    return 1;
+}
+
+type Indexed = struct { int[indexes(nullptr)] cells; };
+type Many = struct { Indexed[] all; };
+constexpr int indexes(Many*? many) {
+    return many == nullptr ? 1 : many.all[0].cells[0]; // error: an element of a slice
+}
+
+type Listed = struct { int[lists()] cells; };
+constexpr int lists() {
+    Listed[] all = { {}, {} }; // error: the elements of a slice
+    return 1;
+}
+
+type Literal = struct { int[literal()] cells; };
+constexpr int literal() {
+    auto made = (Literal){}; // error: a compound literal
+    return 1;
+}
+
+type Two = struct { int[pair()] cells; };
+constexpr int pair() {
+    Two one, two; // error: once for both
+    return 1;
+}
+
+// Through another struct, which is not wrong by itself.
+type Inner = struct { int[outer()] cells; };
+type Outer = struct { Inner inner; };
+constexpr int outer() {
+    Outer o = {}; // error: needs the members of `Inner`
+    return 1;
+}
+constexpr int not_in_it(Outer o) { return 2; }
+int[not_in_it({})] fine = {};
+
+type Kind = enum union {
+    int[kind()] one;
+    void none;
+};
+constexpr int kind() {
+    Kind k = { .none = {} }; // error: an enum union
+    return 1;
+}
+
+type Either = union { int[either()] cells; int one; };
+constexpr int either() {
+    Either e = { .one = 1 }; // error: a union
+    return 1;
+}

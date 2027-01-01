@@ -1,0 +1,7 @@
+type Point = struct { int x; int y; };
+constexpr Point at(int n) { return { n, n }; }
+constexpr int x_of(Point p) { return p.x; }
+
+int[x_of(at(2))] fine = {};
+int[2]* two = &fine;
+int[at(1).x] of_result = {}; // error: a member of a value is no constant

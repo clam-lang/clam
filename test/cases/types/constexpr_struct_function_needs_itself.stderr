@@ -1,0 +1,4 @@
+error: cycle detected when checking `first`
+    ┌─ constexpr_struct_function_needs_itself.clm:7:25
+  7 │  type Buf = struct { int[first()] cells; }; // error
+    │                          ^^^^^^^ the body of `first` needs this value

@@ -1,0 +1,11 @@
+// A struct of the interface is used with what this file defines the `Key` as.
+int[sum()] cells = {};
+int[7]* seven = &cells;
+
+constexpr int sum() {
+    Key key = 5;
+    Node node = { &key, 2 };
+    return *node.key + node.count;
+}
+type Key = int;
+int total(Node* node) { return node.count; }

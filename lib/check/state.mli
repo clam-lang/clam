@@ -141,11 +141,20 @@ val enums : t -> Ty.enums
 (** [enums st] has the enumerators of each enum: those of the interface and
     those met in functions so far. *)
 
-val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
-(** [incomplete st ty] is the error for the use of a [ty] where a type must have
-    a size, if it has none: an abstract type of another module or of a module
-    type, or a C struct whose members are not known. It is [None] if [ty] has a
-    size. *)
+val layout_of : t -> Ty.t -> Layout.t
+(** [layout_of st ty] is the size and the alignment of a [ty] whose members are
+    known, as {!Interface.Elaborate.layout_of} says. *)
+
+val without_size : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
+(** [without_size st ty] is the error for the use of a [ty] where a type must
+    have a size, if it has none: an abstract type of another module or of a
+    module type, a C struct whose members are not known, or a struct that needs
+    its own members. It is [None] if [ty] has a size.
+
+    It reads the members of what a [ty] holds, if nothing has needed them yet.
+    So it has to be asked before {!structs} is used for the members of a type
+    that the function did not write itself: that of a parameter, of a variable
+    of the module, and of what a pointer or a slice leads to. *)
 
 val enumerators : t -> Ty.enum -> Ty.enumerator list
 (** [enumerators st enum] is the enumerators of [enum], in the order written. *)

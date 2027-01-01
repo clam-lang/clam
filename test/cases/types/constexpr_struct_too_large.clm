@@ -1,0 +1,22 @@
+// A type that is too large is found before a call uses it, and reported once.
+type Huge = struct { int[1000000000] a; Mid[1000000000] b; }; // error
+type Mid = struct { int[1000000000] a; };
+
+constexpr int by_value() {
+    Huge h = {};
+    return 0;
+}
+constexpr int by_pointer(Huge*? h) { return h == nullptr ? 2 : 1; }
+constexpr int array_in_function() {
+    Mid[1000000000]*? m = nullptr; // error
+    return m == nullptr ? 2 : 1;
+}
+constexpr int of_itself() {
+    Self[1000000000000000000]*? s = nullptr; // error: known once `Self` is
+    return 2;
+}
+type Self = struct { int[of_itself()] cells; };
+int[by_value()] a = {};
+int[by_pointer(nullptr)] b = {};
+int[2]* two = &b;
+int[array_in_function()] c = {};
