@@ -9,7 +9,7 @@ let%expect_test "in the body of a functor" =
 }
 
 module pick(elem : Ord) {
-//     ^^^^ pick
+//     ^^^^ pick def
     elem::Key larger(elem::Key a, elem::Key b) {
 //                             ^ def:a
         elem::Key best = a;
@@ -24,7 +24,7 @@ module pick(elem : Ord) {
 |};
   [%expect
     {|
-    pick: nothing
+    pick: module pick(elem : Ord)
     a: Key a
     compare: int compare(Key, Key)
     best: Key best
@@ -543,13 +543,7 @@ int compare(int a, int b) { return a - b; }
 |};
   [%expect
     {|
-    max, which differs:
-    //- /main.clm
-    module b = coll::max(int_ord);
-    //               ^^^ module max(elem : Ord)
-    //- /coll.clm
-    module own = max(int_ord);
-    //           ^^^ module max(e : Ord)
+    max: module max(elem : Ord)
     Held: type Held;
     max.2: int max(int, int)
     Ord: module type Ord
@@ -912,3 +906,84 @@ int main() {
 }
 |};
   [%expect {| |}]
+
+let%expect_test "the declarations of functors" =
+  (* `Modules` notes the name of each functor where it declares it, as it
+     does for a module. `cell` is declared in `coll.clmi` and defined in
+     `coll.clm`, which are one functor. The `make` of `Makes` is declared in
+     the module type, and `m::make` goes there. `pick` is another name for
+     `cell`, and declares nothing. `wrong` has a body in the interface, which
+     is rejected, so its name stands for nothing. Just after `Ord` in the
+     parameters is `Ord`, and not `cell`. *)
+  check
+    [ Hover; Declaration; Definition ]
+    {|//- /coll.clmi
+module type Ord { type Key; }
+//          ^^^ decl:Ord def:Ord
+
+module type Counter { int count(); }
+
+module cell(elem : Ord) : Counter;
+//     ^^^^ cell decl
+//          ^^^^ elem decl def
+//                    | Ord
+
+module wrong(elem : Ord) { }
+//     ^^^^^ wrong
+//                       ^^^ error: functor defined in an interface
+//- /coll.clm
+module cell(e : Ord) {
+//     ^^^^ cell def
+//          ^ e decl def
+    int count() { return 1; }
+}
+//- /main.clm
+module coll = #include "coll";
+
+module type Makes {
+    module make(elem : coll::Ord) : coll::Counter;
+//         ^^^^ make decl def
+//              ^^^^ elem.2 decl def
+}
+
+module ints { type Key = int; }
+
+module use(m : Makes) {
+//     ^^^ use decl def
+//         ^ m decl def
+    module made = m::make(ints);
+//                   ^^^^ make
+}
+
+module own(elem : coll::Ord) {
+//     ^^^ own decl def
+//         ^^^^ elem.3 decl def
+    int count() { return 2; }
+}
+
+module pick = coll::cell;
+//     ^^^^ cell
+//                  ^^^^ cell
+module a = pick(ints);
+//         ^^^^ cell
+module b = coll::cell(ints);
+//               ^^^^ cell
+module c = own(ints);
+//         ^^^ own
+
+int total() { return a::count() + b::count() + c::count(); }
+|};
+  [%expect
+    {|
+    cell: module cell(elem : Ord)
+    elem: module elem
+    Ord: module type Ord
+    wrong: nothing
+    e: module e
+    make: module make(elem : coll::Ord)
+    elem.2: module elem
+    use: module use(m : Makes)
+    m: module m
+    own: module own(elem : coll::Ord)
+    elem.3: module elem
+    |}]

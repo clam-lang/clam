@@ -21,24 +21,14 @@ val instances : t -> Instances.index
 val declared : t -> Named.referent -> (Driver.file * Source.Span.t) list
 (** [declared t referent] is each name that declares [referent] outside of
     functions, in the order of the files and then of the text: a symbol, a
-    module or a module type. It asks the table of each file ({!Named.places}),
-    which is made the first time. *)
+    module, a functor or a module type. It asks the table of each file
+    ({!Named.places}), which is made the first time. *)
 
 val files_of_module : t -> Symbol.Module_id.t -> Driver.file list
 (** [files_of_module t module_id] is the files of the module [module_id] that
     the check read: its [.clmi], its [.clm], or both, in the order of the files.
 *)
 
-val written_functors : t -> Symbol.Application.functor_ -> Functors.t list
-(** [written_functors t functor_] is each place where [functor_] is written, as
-    {!Functors.in_files} finds them. *)
-
 val beside_interface : t -> Instances.beside
 (** [beside_interface t] is what the root of the check, a [.clm], defines the
     modules and the functors of its interface as. *)
-
-val in_module_type : t -> Driver.file -> Source.Offset.t -> bool
-(** [in_module_type t file offset] is whether [offset] is in the braces of a
-    module type in [file], as {!Module_type_bodies.holds} says. {!Identity} asks
-    it only of a name that the table of [file] does not note so far: that of a
-    functor. *)

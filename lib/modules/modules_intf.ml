@@ -171,6 +171,7 @@ module type S = sig
       int area(Point corner);          area    Declares
       module a = coll::cell(ints);     a       Declares_module
                                        coll, cell and ints   Module_path
+      module cell(elem : Ord) { }      cell and elem   Declares_module
       module type Ord { type Key; }    Ord     Declares_module_type
       using module shape;              shape   Module_path
       module s : Ord<Key = int>;       Ord     Module_type_path
@@ -183,16 +184,19 @@ module type S = sig
     | Declares_module of {
         span : Source.Span.t;
         name : string;
-        module_ : t;
+        module_ : module_;
         owner : Symbol.Owner.t;
             (** of what the declarations beside it declare: [Module_type] in the
                 braces of a module type *)
         naming : naming;
       }
-        (** a name that declares a module, and the module that the name stands
+        (** a name that declares a module or a functor, and what the name stands
             for from there on: the `a` of `module a = coll::cell(ints);`, of
             `module a { }`, of `module a : Ord;`, of `module a = b;`, whose
-            module is `b`, and the parameter `a` of [module f(a : Ord) { }] *)
+            module is `b`, the `f` and the parameter `a` of
+            [module f(a : Ord) { }], the `f` of `module f(a : Ord) : Ord;` in a
+            [.clmi] or a module type, and the `g` of `module g = f;`, whose
+            functor is `f` *)
     | Declares_module_type of {
         span : Source.Span.t;
         name : string;
@@ -223,10 +227,11 @@ module type S = sig
     | Made_here
         (** `module a { }`, `module a : Ord = b;`, `module a = cell(ints);`, a
             parameter, [module own = elem;] for a parameter `elem`, which is a
-            module of its own, and `module type Ord { type Key; }` *)
+            module of its own, a functor, as [module f(a : Ord) { }], and
+            `module type Ord { type Key; }` *)
     | Alias
-        (** `module c = b;`, [module shape = #include "shape";] and `module type
-            Again = Ord;` *)
+        (** `module c = b;`, `module g = f;` for a functor `f`,
+            [module shape = #include "shape";] and `module type Again = Ord;` *)
 
   type read = {
     module_ : t;
@@ -238,17 +243,17 @@ module type S = sig
             defined is there twice, with one symbol, and so is a name of the
             [.clmi] that the [.clm] declares again, with the symbol of the
             [.clmi]. A name that is declared twice wrongly, which is reported,
-            declares the symbol of the first. Each name that declares a module
-            or a module type is there, if the declaration is accepted and what
-            it names is known, but the name of a functor is not, so far. Each
-            path of a module or a module type is there as it was looked up, if a
-            name in it was found, and each name that a refinement gives, if its
-            module type has it. A path in a declaration that is rejected before
-            its paths are looked up is not. A compile pays a cons and a block of
-            two fields for each name of a symbol, a cons and a block of five for
-            each name of a module or a module type, and a cons and a block of
-            one field for each path, around the lookup that it made anyway. Only
-            an editor reads them. *)
+            declares the symbol of the first. Each name that declares a module,
+            a functor or a module type is there, if the declaration is accepted
+            and what it names is known. Each path of a module or a module type
+            is there as it was looked up, if a name in it was found, and each
+            name that a refinement gives, if its module type has it. A path in a
+            declaration that is rejected before its paths are looked up is not.
+            A compile pays a cons and a block of two fields for each name of a
+            symbol, a cons and a block of five for each name of a module, a
+            functor or a module type, and a cons and a block of one field for
+            each path, around the lookup that it made anyway. Only an editor
+            reads them. *)
     diagnostics : Source.Diagnostic.t list;
   }
   (** What a file declares, where it declares it, and what there is to report.

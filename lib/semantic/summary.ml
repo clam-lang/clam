@@ -101,6 +101,32 @@ let member_named (analysis : Driver.analysis)
         |> Option.map (fun name -> Format.asprintf "%a %s" Ty.pp_slot slot name))
   else None
 
+(* How the functor whose name is at [target] is declared, without its body:
+   `module cell(elem : Ord)`. *)
+let functor_header ({ span; written_in; _ } : Definition.target) =
+  match written_in with
+  | Clam file -> (
+      let written span = Source.Span.text file.text span in
+      let declaration =
+        Cst.Node.token_at_offset span.start (Ast.syntax file.tree)
+        |> Option.and_then (fun at ->
+            List.find_map Ast.decl (Cst.Node.token_ancestors at))
+      in
+      match declaration with
+      | Some (Decl_module decl) ->
+          Ast.Module_decl.params decl
+          |> Option.map (fun params ->
+              List.filter_map Ast.span params
+              |> List.map written |> String.concat ", "
+              |> Format.asprintf "module %s(%s)" (written span))
+      | Some
+          ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
+          | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_using _
+          | Decl_error _ )
+      | None ->
+          None)
+  | C_header -> None
+
 let of_referent workspace analysis : Named.referent -> string option = function
   | Symbol s -> symbol analysis s
   | Module { name; module_ } -> Some (module_named name module_)
@@ -115,13 +141,9 @@ let of_referent workspace analysis : Named.referent -> string option = function
                   Token.name at.token)
           | C_header -> None)
       |> Option.map (Format.asprintf "module type %s")
-  | Functor functor_ -> (
-      let index = Workspace.index workspace analysis in
-      Instances.functor_declared_as (Check_index.instances index) functor_
-      |> Check_index.written_functors index
-      |> function
-      | [] -> None
-      | written :: _ -> Some (Functors.header written))
+  | Functor functor_ ->
+      Definition.of_referent Declaration workspace analysis (Functor functor_)
+      |> List.find_map functor_header
   | Member member -> member_named analysis member
 
 let at workspace path offset =

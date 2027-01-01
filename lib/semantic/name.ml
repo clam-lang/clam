@@ -2,23 +2,28 @@ open Ast
 
 type t = { span : Source.Span.t; referent : Named.referent }
 
-let is_in node (token : Token.t) =
-  span node
-  |> Option.exists (fun ({ start; stop } : Source.Span.t) ->
-      Source.Offset.compare start token.span.start <= 0
-      && Source.Offset.compare token.span.stop stop <= 0)
+let is_within ({ start; stop } : Source.Span.t) (token : Token.t) =
+  Source.Offset.compare start token.span.start <= 0
+  && Source.Offset.compare token.span.stop stop <= 0
+
+let is_in node token = span node |> Option.exists (fun at -> is_within at token)
+
+let is_in_parameters decl token =
+  Module_decl.parameters_span decl
+  |> Option.exists (fun at -> is_within at token)
 
 let is_in_ascription decl token =
   Module_decl.ascription decl
   |> Option.exists (fun ascription -> is_in ascription token)
 
-(* What the phases noted that the token stands for: so far, the member of `x`
+(* What the phases noted that the token stands for: the member of `x`
    in `copy.x`, `.x = 1` and `struct { int x; }`, the variable of `copy` in
    `auto copy = *p;` and `copy.x`, the function of `sum` in
    `int sum(Point* p);`, the module of `shape` and the function of `sum` in
    `shape::sum(p)`, in a function and in a type, the functor of `cell` in
-   `module a = cell(ints);`, the module of `a` there, and the module type of
-   `Ord` in `module type Ord { type Key; }`. *)
+   `module a = cell(ints);` and in [module cell(elem : Ord) { }], the module of
+   `a` in the first and of `elem` in the second, and the module type of `Ord`
+   in `module type Ord { type Key; }`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
   | Some { span; referent; site = _ } when Source.Span.equal span token.span ->
@@ -34,14 +39,18 @@ let is_in_body decl token =
 (* The module that a declaration names, at a word of it other than its name:
    `#include` and `"shape"` in [module shape = #include "shape";]. It is what
    the name of the declaration was noted as, and nothing at a word in the
-   braces of a body, in its module type, or in a path, as `b` in
-   `module c = b;`, which stands for what `Modules` noted that it names. *)
+   braces of a body, in its module type, in the parameters of a functor, or in
+   a path, as `b` in `module c = b;`, which stands for what `Modules` noted
+   that it names. So the `)` of [module cell(elem : Ord) { }] stands for
+   nothing, and {!at} gives the `Ord` before it, where an editor has its cursor
+   after the word. *)
 let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
   match List.find_map Ast.decl (Cst.Node.token_ancestors at) with
   | Some (Decl_module decl)
     when not
            (is_in_body decl at.token
            || is_in_ascription decl at.token
+           || is_in_parameters decl at.token
            || Option.is_some (Ast.path at.owner)) ->
       Module_decl.name decl |> Option.and_then (noted analysis)
   | Some

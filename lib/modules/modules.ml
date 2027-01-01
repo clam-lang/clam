@@ -28,7 +28,7 @@ type noted_name =
   | Declares_module of {
       span : Source.Span.t;
       name : string;
-      module_ : t;
+      module_ : module_;
       owner : Symbol.Owner.t;
       naming : naming;
     }
@@ -502,15 +502,15 @@ let declaring token st ~can_declare ~add =
       | Ok () -> add name span
       | Error diagnostic -> report diagnostic st)
 
-(* Notes that the name [name] at [span] declares the module that it stands for
-   in [st] from here on, if that is known and is no functor. *)
+(* Notes that the name [name] at [span] declares the module or the functor that
+   it stands for in [st] from here on, if that is known. *)
 let note_module_name ~naming name span st =
   match Names.find_opt name st.module_.modules with
-  | Some (Known (Plain module_)) ->
+  | Some (Known module_) ->
       note
         (Declares_module { span; name; module_; owner = st.owner; naming })
         st
-  | Some (Known (Functor _) | Unknown | Unusable _) | None -> st
+  | Some (Unknown | Unusable _) | None -> st
 
 (* Notes that the name [name] at [span] declares the module type [entry], if
    that is known. *)
@@ -2130,7 +2130,7 @@ let define_awaited_module ({ name; span; _ } as definition) decl entry st =
 
 let add_or_define_module decl entry ~naming st =
   match awaited_definition decl st with
-  | Some ({ name; span; awaited } as definition) -> (
+  | Some ({ name; span; awaited } as definition) ->
       let st =
         {
           st with
@@ -2138,12 +2138,14 @@ let add_or_define_module decl entry ~naming st =
           declared_modules = Names.add name span st.declared_modules;
         }
       in
-      match awaited.declared_as with
-      | Known (Functor declared) ->
-          define_functor definition ~declared decl entry st
-      | Known (Plain _) | Unknown | Unusable _ ->
-          define_awaited_module definition decl entry st
-          |> note_module_name ~naming name span)
+      let st =
+        match awaited.declared_as with
+        | Known (Functor declared) ->
+            define_functor definition ~declared decl entry st
+        | Known (Plain _) | Unknown | Unusable _ ->
+            define_awaited_module definition decl entry st
+      in
+      note_module_name ~naming name span st
   | None ->
       let completeness = completeness_of_module entry decl in
       add_module (Module_decl.name decl) entry ~completeness ~naming st
