@@ -1,3 +1,14 @@
+type t = { parameters : bool list; result : bool }
+
+let after prefix text =
+  if String.starts_with ~prefix text then
+    Some (String.drop (String.length prefix) text)
+  else None
+
+(* `[[gnu::nonnull]]` is `__attribute__((nonnull))`. *)
+let without_gnu attribute =
+  after "gnu::" attribute |> Option.value ~default:attribute
+
 (* What the attribute `nonnull` of a function says must not be null. *)
 type marked = Every_pointer | Numbered of int list  (** from 1 *)
 
@@ -7,13 +18,7 @@ type marked = Every_pointer | Numbered of int list  (** from 1 *)
      nonnull(1, 3)))     Numbered [1; 3]
      gnu::nonnull]]      Every_pointer *)
 let nonnull_of attribute =
-  let after prefix text =
-    if String.starts_with ~prefix text then
-      Some (String.drop (String.length prefix) text)
-    else None
-  in
-  let attribute = after "gnu::" attribute |> Option.value ~default:attribute in
-  match after "nonnull" attribute with
+  match after "nonnull" (without_gnu attribute) with
   | None -> None
   | Some rest
     when List.exists
@@ -74,10 +79,18 @@ let marks_in head function_ =
       || List.exists (is_marked_by_function (index + 1)) marked)
     parameters
 
+let is_result_in head =
+  Attributes.in_head head
+  |> List.exists (fun attribute ->
+      Option.is_some (after "returns_nonnull" (without_gnu attribute)))
+
 (* Most functions have no mark, and to have clang write each parameter takes
    time. *)
-let parameters function_ =
+let of_function function_ =
   let head = Clang.head function_ in
   let has part = Option.is_some (String.find ~from:0 part head) in
-  if has "nonnull" || (has "[" && has "static ") then marks_in head function_
-  else List.map (fun _ -> false) (Clang.parameters function_)
+  let parameters =
+    if has "nonnull" || (has "[" && has "static ") then marks_in head function_
+    else List.map (fun _ -> false) (Clang.parameters function_)
+  in
+  { parameters; result = has "returns_nonnull" && is_result_in head }

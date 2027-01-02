@@ -1,0 +1,28 @@
+error: `maybe` does not have the type that the module type gives it
+    ┌─ main.clm:12:26
+ 12 │  module strict : Strict = own; // error: `maybe` is not marked
+    │                           ^^^ expected `char*()`, found `char*?()`
+error: mismatched types
+    ┌─ main.clm:16:21
+ 16 │  char*()* unmarked = own::maybe; // error: mismatched types
+    │                      ^^^^^^^^^^ expected `char*()*`, found `char*?()*`
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:25:12
+ 25 │      sum += *own::chosen()(); // error: its result may be null
+    │             ^^^^^^^^^^^^^^^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:26:12
+ 26 │      sum += *own::maybe(); // error: may be null
+    │             ^^^^^^^^^^^^^ `char*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:27:12
+ 27 │      sum += *own::other(own::name()); // error: only the parameter is marked
+    │             ^^^^^^^^^^^^^^^^^^^^^^^^ `char*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:28:18
+ 28 │      return sum + *own::old(); // error: the text of `deprecated` is no mark
+    │                   ^^^^^^^^^^^ `char*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

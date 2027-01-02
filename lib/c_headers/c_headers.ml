@@ -746,8 +746,8 @@ let may_be_null : Ty.t -> bool = function
       false
 
 (* A caller promises two things about a pointer that is a parameter: a `restrict`
-   on it, and that it is not null. C leaves both out when it compares two
-   declarations. [without_promises signature] is [signature] without them. They
+   on it, and that it is not null. The function can promise that its result is
+   not null. C leaves all of them out when it compares two declarations. [without_promises signature] is [signature] without them. They
    are left out in a function that a parameter or the result points to as well. *)
 let rec without_promises (signature : Ty.signature) =
   let in_pointed_to ty =
@@ -761,7 +761,7 @@ let rec without_promises (signature : Ty.signature) =
       Iarray.map
         (fun ty -> in_pointed_to (never_null (Ty.drop_outer_restrict ty)))
         signature.params;
-    result = in_pointed_to signature.result;
+    result = in_pointed_to (never_null signature.result);
   }
 
 (* Which promises two declarations of a function ask for together. *)
@@ -771,11 +771,11 @@ type promises_of =
           says so, as all the declarations in a file *)
   | Later  (** those of the later, the new declaration *)
 
-(* [with_promises_of which earlier later] is [earlier] with the promises about
-   the parameters that [which] gives. [earlier] and [later] agree without them.
+(* [with_promises_of which earlier later] is [earlier] with the promises that
+   [which] gives. [earlier] and [later] agree without them.
    With [Both], a function of a header has the `restrict` that all its
-   declarations have, and is given no null where one of them forbids it, in
-   whichever order they come:
+   declarations have, and is given no null where one of them forbids it, and gives
+   none if one of them says so, in whichever order they come:
 
      int f(int *restrict p);   int f(int *p);                            int(int*?)
      int g(int *p);            int g(int *p) __attribute__((nonnull));   int(int* )
@@ -791,6 +791,14 @@ let rec with_promises_of which (earlier : Ty.signature) (later : Ty.signature) =
         with_pointed_to earlier (with_promises_of which inner other)
     | None, _ | _, None -> earlier
   in
+  let with_null_of earlier later pointer =
+    let is_optional =
+      match which with
+      | Both -> may_be_null earlier && may_be_null later
+      | Later -> may_be_null later
+    in
+    if is_optional then Ty.Optional pointer else pointer
+  in
   let parameter earlier later =
     let aliasing : Ty.aliasing =
       match (which, Ty.aliasing earlier, Ty.aliasing later) with
@@ -799,26 +807,22 @@ let rec with_promises_of which (earlier : Ty.signature) (later : Ty.signature) =
           May_alias
       | Later, _, aliasing -> aliasing
     in
-    let is_optional =
-      match which with
-      | Both -> may_be_null earlier && may_be_null later
-      | Later -> may_be_null later
-    in
-    let pointer =
-      never_null (in_pointed_to earlier later)
-      |> Ty.with_outer_aliasing aliasing
-    in
-    if is_optional then Ty.Optional pointer else pointer
+    never_null (in_pointed_to earlier later)
+    |> Ty.with_outer_aliasing aliasing
+    |> with_null_of earlier later
+  in
+  let result earlier later =
+    never_null (in_pointed_to earlier later) |> with_null_of earlier later
   in
   {
     earlier with
     params = Iarray.map2 parameter earlier.params later.params;
-    result = in_pointed_to earlier.result later.result;
+    result = result earlier.result later.result;
   }
 
 (* What [earlier] and [later], two declarations of one value, declare together,
-   or [None] if they disagree. It is as [earlier] has it, with the promises about
-   the parameters of a function that [which] gives. *)
+   or [None] if they disagree. It is as [earlier] has it, with the promises of
+   a function that [which] gives. *)
 let combine which (earlier : Interface.kind) (later : Interface.kind) :
     Interface.kind option =
   let if_ agrees = if agrees then Some earlier else None in
@@ -881,7 +885,9 @@ let rec same_promises (a : Ty.signature) (b : Ty.signature) =
     && may_be_null a = may_be_null b
     && in_pointed_to a b
   in
-  Iarray.equal parameter a.params b.params && in_pointed_to a.result b.result
+  Iarray.equal parameter a.params b.params
+  && may_be_null a.result = may_be_null b.result
+  && in_pointed_to a.result b.result
 
 let promises_agree (a : Interface.value) (b : Interface.value) =
   match (a.kind, b.kind) with
@@ -956,23 +962,21 @@ let from_header import cursor name ~static ~only_called ~call_warning
   record_place import symbol cursor;
   symbol
 
-(* The type of the function that [cursor] declares, with the promises about its
-   parameters that this declaration asks for. [combine] puts those of all
+(* The type of the function that [cursor] declares, with the promises that
+   this declaration has. [combine] puts those of all
    declarations together. *)
 let declared_signature import cursor : Ty.signature =
   let { Clang.result; params = _; is_variadic } =
     Clang.signature (Clang.type_ cursor)
   in
-  let declared ty is_marked =
-    let ty = parameter import ty in
-    if is_marked then never_null ty else ty
-  in
+  let marked = Never_null.of_function cursor in
+  let unless_marked is_marked ty = if is_marked then never_null ty else ty in
+  let declared ty is_marked = unless_marked is_marked (parameter import ty) in
   {
     params =
-      List.map2 declared (Clang.parameters cursor)
-        (Never_null.parameters cursor)
+      List.map2 declared (Clang.parameters cursor) marked.parameters
       |> Iarray.of_list;
-    result = returned import result;
+    result = unless_marked marked.result (returned import result);
     is_variadic;
   }
 

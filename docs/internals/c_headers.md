@@ -215,6 +215,7 @@ A `T*` of C is a `T*?`. It is a `T*` only if the header marks it ([DESIGN.md](..
 __attribute__((nonnull(1, 3))) int f(int *a, int *b, int *c);
 int g(int *a __attribute__((nonnull)), int *b);
 int h(int a[static 2], int *b);
+__attribute__((returns_nonnull)) int *i(int *a);
 ```
 
 ```
@@ -222,6 +223,7 @@ declaration   Clang.head, and the attributes in it            not null
 f             nonnull(1, 3)                                   a, c
 g             nonnull, which is also in the head of `a`       a
 h             none, and the head of `a` is `int a[static 2]`  a
+i             returns_nonnull                                 the result
 ```
 
 The head of `g` looks as if the mark was about the whole function. So the marks in the heads of the parameters are taken out of those of the function first. Most functions have no mark at all, and for those only the head of the function is written.
@@ -299,7 +301,7 @@ after line 1   int(int*? restrict, int)
 after line 2   int(int*?, int)
 ```
 
-A mark that a parameter is not null is the other way round: one declaration that has it is enough, as the caller has to keep what each of them asks for.
+A mark that a parameter or the result is not null is the other way round: one declaration that has it is enough, as the caller has to keep what each of them asks for, and can rely on what each of them says.
 
 ```
 int first(int *p);                            int(int*?)
@@ -307,7 +309,7 @@ int first(int *p) __attribute__((nonnull));   int(int*)
 together                                      int(int*)
 ```
 
-This is the same in either order, and costs one comparison of the parameters for each declaration. The code calls both the promises of a caller (`without_promises`, `with_promises_of`).
+This is the same in either order, and costs one comparison of the parameters for each declaration. The code calls these the promises of a function (`without_promises`, `with_promises_of`).
 
 Across imports, a declaration counts only in a file that reaches it, as for the body of a struct. Each import has the promises of its own declarations in its types. For the first declaration in an import of a function that an earlier import declared, `add_value` takes the earlier value, as the symbol and its headers are that one's, with the promises of the new declaration (`combine Later`). `readings.interface` keeps the first, as it only finds conflicts, and those leave out the promises:
 

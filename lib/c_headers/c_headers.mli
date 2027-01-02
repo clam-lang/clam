@@ -225,8 +225,8 @@ val join_types : Interface.t -> Interface.t -> Interface.t
 val join_values : Interface.value -> Interface.value -> Interface.value
 (** [join_values earlier later] is one value of a C header as two imports
     declare it. A function has a `restrict` on a parameter only where both have
-    it, and a parameter that is never null where one of them says so, as in the
-    headers of one import:
+    it, and a parameter or a result that is never null where one of them says
+    so, as in the headers of one import:
 
     {v
     strict.h     int f(int *restrict out);
@@ -242,10 +242,10 @@ val join_values : Interface.value -> Interface.value -> Interface.value
 
 val promises_agree : Interface.value -> Interface.value -> bool
 (** [promises_agree a b] is whether two imports give a value of a C header the
-    same `restrict` on each parameter, and the same parameters that are never
-    null, also in a function that a parameter or the result points to. If it is
-    false, {!join_values} can differ from both. It is true for a value that is
-    not a function. *)
+    same `restrict` on each parameter, and the same parameters and results that
+    are never null, also in a function that a parameter or the result points to.
+    If it is false, {!join_values} can differ from both. It is true for a value
+    that is not a function. *)
 
 val in_reading_order : t -> C_include.entity list -> C_include.entity list
 (** [in_reading_order t entities] is [entities] in the order in which their
