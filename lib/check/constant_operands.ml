@@ -11,7 +11,7 @@ type name =
 type names = {
   named : expr -> name;
   cast : expr -> cast option;
-  has_value : expr -> bool;
+  has_value : cast -> bool;
 }
 
 type literal = Integer | Floating | Pointer
@@ -126,11 +126,11 @@ let rec forbidden names context e : Constant.forbidden option =
      with an [Expr_error] has been reported. *)
   | Expr_sizeof _ | Expr_alignof _ | Expr_error _ -> None
 
-and in_cast names context e { into; operand } =
+and in_cast names context e ({ into; operand } as cast) =
   let found operand = Some { Constant.at = State.expr_span e; operand } in
   match (context, into) with
   | Integer_constant _, Integer _ when is_floating_literal operand ->
-      if names.has_value e then None else found Does_not_fit
+      if names.has_value cast then None else found Does_not_fit
   | Integer_constant { whole }, Floating _ -> found (Floating_operand { whole })
   | (Integer_constant _ | Argument), _ -> forbidden names context operand
 

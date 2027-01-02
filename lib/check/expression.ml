@@ -1416,26 +1416,21 @@ and written_type st : operand option -> Ty.t = function
 
 (* Constants *)
 
-(* The cast that [e] is, whose type was read when [e] was checked. What is wrong
-   with the type was reported then. *)
+(* The cast that [e] is, which was checked before. *)
 and cast_written (st : State.t) e : Constant_operands.cast option =
-  let cast_to ty operand =
-    let into, _ =
-      Diagnostics.collecting st.diagnostics (fun () -> converted_to st ty)
-    in
-    Some { Constant_operands.into; operand }
+  let cast_to ~at operand : Constant_operands.cast =
+    { into = type_of_cast st ~at; operand }
   in
   match e with
-  | Expr_cast c -> (
-      match (Expr_cast.ty c, Expr_cast.operand c) with
-      | Some ty, Some operand -> cast_to ty operand
-      | None, _ | _, None -> None)
+  | Expr_cast c ->
+      Expr_cast.operand c |> Option.map (cast_to ~at:(operator_span c))
   | Expr_call c -> (
       match
         ( Expr_call.callee c |> Option.and_then (type_in_parens st),
           Expr_call.args c )
       with
-      | Some (_, ty), [ operand ] -> cast_to (Operand_type_or_expr ty) operand
+      | Some (parens, _), [ operand ] ->
+          Some (cast_to ~at:(operator_span parens) operand)
       | Some _, ([] | _ :: _ :: _) | None, _ -> None)
   | _ -> None
 
@@ -1460,11 +1455,11 @@ and check_valid_operands st e ~whole =
         function_ symbol ~used_at:(expr_span (without_parens e))
     | Some (_, Type_name) | None -> Other
   in
-  let has_value e =
-    let value, _ =
-      Diagnostics.collecting st.diagnostics (fun () -> infer st e)
+  let has_value ({ into; operand } : Constant_operands.cast) =
+    let literal, _ =
+      Diagnostics.collecting st.diagnostics (fun () -> infer st operand)
     in
-    Result.is_ok (Constant.eval value)
+    Result.bind (Constant.eval literal) (Constant.convert into) |> Result.is_ok
   in
   Constant_operands.check { named; cast = cast_written st; has_value } ~whole e
 
@@ -1520,6 +1515,7 @@ and to_enum st e into (value : Typed.expr) ~at =
   | _, _ -> reject st e (fun span -> Errors.not_to_enum span into)
 
 and cast st e into (value : Typed.expr) ~at =
+  note_cast st ~at into;
   let from = value.ty in
   match (from, into) with
   | Error, _ | _, Error -> invalid (expr_span e)

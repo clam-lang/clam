@@ -26,6 +26,7 @@ val compare : t -> t -> int
 (** [compare a b] orders spans by their start, and then by their stop. *)
 
 module Set : Set.S with type elt = t
+module Map : Map.S with type key = t
 
 val contains : t -> Offset.t -> bool
 (** [contains span offset] is whether the byte at [offset] is in [span]. The
