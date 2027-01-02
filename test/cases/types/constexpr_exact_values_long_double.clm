@@ -2,6 +2,7 @@
 constexpr double TENTH = 0.1L;
 constexpr double TINY = 1e-400L;
 constexpr double HUGE = 1e400L;
+constexpr unsigned long LARGEST = 18446744073709551615.0L;
 constexpr double HALF = 0.5L; // fine
 constexpr long double MORE = 0.1; // fine
 

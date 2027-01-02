@@ -1,0 +1,21 @@
+// From 2 to the power 63 on, a decimal literal needs a `u`.
+constexpr unsigned long LARGE = 1e19;
+constexpr unsigned long POWER = 9223372036854775808.0;
+constexpr unsigned long BELOW = 4611686018427387904.0; // needs no `u`
+
+// What the helps say is fine.
+constexpr unsigned long LARGE_WRITTEN = 10000000000000000000u;
+constexpr unsigned long POWER_WRITTEN = 9223372036854775808u;
+constexpr unsigned long BELOW_WRITTEN = 4611686018427387904;
+
+// The largest integers are one less than a number that a floating type has.
+constexpr float OF_INT = 2147483647;
+constexpr float OF_UNSIGNED = 0xffffffff;
+constexpr double OF_UNSIGNED_LONG = 18446744073709551615u;
+constexpr float OF_SMALLEST_INT = -2147483647 - 1; // fine
+
+int main() {
+    constexpr unsigned long large = 1e19;
+    constexpr float of_int = 2147483647;
+    return 0;
+}

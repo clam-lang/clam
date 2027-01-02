@@ -667,7 +667,9 @@ val constexpr_rounded :
 
 (** What to write instead of a floating value, where an integer is needed. *)
 type integer_help =
-  | Write_integer of Z.t  (** the 2 for the literal `2.0` *)
+  | Write_integer of string
+      (** the literal to write: `2` for `2.0`, and `10000000000000000000u` for
+          `1e19`, which has no type without the `u` *)
   | Write_cast  (** `(int)(...)`, for `2.5` and for what is not a literal *)
   | No_integer
       (** nothing, as the type does not have the value: `1e30` as an `int` *)
@@ -689,7 +691,7 @@ val constexpr_from_floating :
     v}
 
     The label is ``expected `int`, found `double` ``. The [help] here is
-    [Write_integer 2]. *)
+    [Write_integer "2"]. *)
 
 val constant_has_no_value : Source.Span.t -> Ty.t -> Diagnostic.t
 (** [constant_has_no_value span ty] is for a constant that not even a cast could

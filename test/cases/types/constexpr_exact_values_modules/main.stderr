@@ -1,0 +1,24 @@
+error: constant cannot be represented exactly in `float`
+    ┌─ main.clm:14:30
+ 14 │      constexpr float NARROW = elem::WIDE; // error
+    │                               ^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant does not fit in `int`
+    ┌─ main.clm:15:28
+ 15 │      constexpr int SIGNED = elem::MOST; // error
+    │                             ^^^^^^^^^^ would become `-1`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(int)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ main.clm:23:28
+ 23 │  constexpr float OF_MACRO = own::TENTH; // error
+    │                             ^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant does not fit in `unsigned int`
+    ┌─ main.clm:24:40
+ 24 │  constexpr unsigned OF_NEGATIVE_MACRO = own::NEG; // error
+    │                                         ^^^^^^^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
