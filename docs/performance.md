@@ -64,6 +64,7 @@ Some steps are quadratic and are left so for this reason:
 
 - finding a member of a struct
 - evaluating the operands of a long chain of operators in `Failures`
+- the span of each operator in a long chain, as `Cst.Node.span` goes down to the first token of `a + b + c` for each `+`. A sum of 2000 calls takes about 0.2 s, and one of 8000 about 2 s
 - a diagnostic with a related span far away, as Grace reads all the lines between
 - a C struct with many structs with no tag in it
 - taking a module's own types and structs out of those of all modules (`is_own` in `Interface.read`), which is about 0.2 s for 4000 modules

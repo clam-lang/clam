@@ -353,6 +353,10 @@ constexpr int twice(int n) {
 int[%s] cells = {};|}
     sum
 
+let nested_parentheses n =
+  Format.asprintf "constexpr int ONE = 1;\n\nint[%sONE%s] cells = {};"
+    (String.make n '(') (String.make n ')')
+
 let nested_arguments n =
   String.concat "\n\n"
     [
@@ -508,6 +512,11 @@ let constructs =
       name = "long-constant-expression";
       sizes = [ 500; 1000; 2000 ];
       program = (fun n -> compiles (main (long_constant_expression n)));
+    };
+    {
+      name = "nested-parentheses";
+      sizes = [ 1000; 2000; 4000 ];
+      program = (fun n -> compiles (main (nested_parentheses n)));
     };
     {
       name = "nested-struct-uses";
