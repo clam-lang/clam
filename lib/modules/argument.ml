@@ -44,6 +44,7 @@ let of_module m : Symbol.Application.argument =
 let of_place : t place -> Symbol.Application.argument = function
   | Here m -> of_module m
   | File module_id -> { identity = File module_id; inside = [] }
+  | Headers { files; _ } -> { identity = C_headers files; inside = [] }
 
 let make ~loaded ~parameter ~given ~at =
   let identity { path; other; _ } = (path, of_module other) in

@@ -310,16 +310,22 @@ let header_configuration st : C_headers.configuration =
   | Ok system_paths -> { include_paths; system_paths; defines }
   | Error reason -> raise (Failed reason)
 
-let importer st path : C_headers.importer =
-  if Module_id.equal (id_of st path) (id_of st st.compiled) then Compiled_module
+let importer st module_id : C_headers.importer =
+  if Module_id.equal module_id (id_of st st.compiled) then Compiled_module
   else Other_module
 
 let import_headers st ~from names =
+  let included_by = id_of st from in
   let imported =
-    C_headers.import st.headers (header_configuration st) (importer st from)
-      ~directory:(directory_of from) names
+    C_headers.import st.headers (header_configuration st)
+      (importer st included_by) ~directory:(directory_of from) names
   in
-  Result.iter (record_header_import st from) imported;
+  Result.iter
+    (fun (import : C_headers.header_module) ->
+      record_header_import st from import;
+      st.loaded <-
+        Modules.Loaded.add_headers ~included_by import.names st.loaded)
+    imported;
   imported
 
 let included_headers :
@@ -451,8 +457,8 @@ type followed_includes = {
 }
 (** What all the includes of a file gave. *)
 
-(* What `Modules` is told of an `#include`. A file of Clam is in the table that
-   [st] has now, also if it was followed for the artifact before. *)
+(* What `Modules` is told of an `#include`. The module is in the table that [st]
+   has now, also if it was followed for the artifact before. *)
 let found_by_include st (written : Modules.file) :
     Modules.t Modules.included -> Modules.found_module Modules.included =
   function
@@ -461,7 +467,8 @@ let found_by_include st (written : Modules.file) :
         (match written with
         | Module _ ->
             File_module { module_id = Modules.id names; loaded = st.loaded }
-        | Headers _ -> C_module names)
+        | Headers _ ->
+            C_module { files = Modules.header_files names; loaded = st.loaded })
   | Not_found -> Not_found
   | Cycle ids -> Cycle ids
   | Leads_to_root -> Leads_to_root

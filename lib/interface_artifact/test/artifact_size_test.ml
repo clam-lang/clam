@@ -46,15 +46,9 @@ let big ~structs =
     "type Key = int;\n\nmodule type S {\n    type Item;\n}\n\n"
     ^ String.concat "" (List.init structs struct_) )
 
-(* How many words the names of `user.clm`, which has [text], grow by when
-   `big.clm` goes from 2 structs to 202. *)
-let print_growth text =
-  let words structs =
-    words_of_names ~root:"user.clm"
-      [
-        big ~structs;
-        ( "lib.clm",
-          {|module type Any {
+let lib =
+  ( "lib.clm",
+    {|module type Any {
     type Key;
 }
 
@@ -62,12 +56,32 @@ module id(elem : Any) {
     module same = elem;
 }
 |}
-        );
-        ("user.clm", text);
-      ]
+  )
+
+(* How many words the names of `user.clm`, which has [text], grow by when what
+   it includes goes from 2 structs to 202. [including ~structs] makes that, and
+   gives the files of Clam in it. *)
+let print_growth_of ~including text =
+  let words structs =
+    words_of_names ~root:"user.clm"
+      (including ~structs @ [ lib; ("user.clm", text) ])
     |> String.Map.find "user.clm"
   in
   Format.printf "%d words@." (words 202 - words 2)
+
+(* The growth with `big.clm`. *)
+let print_growth = print_growth_of ~including:(fun ~structs -> [ big ~structs ])
+
+(* The growth with a C header, `big.h`. Clang reads it, so it is on the disk. *)
+let print_header_growth =
+  print_growth_of ~including:(fun ~structs ->
+      let struct_ = Format.asprintf "struct T%d { int x; };\n" in
+      let typedef i = Format.asprintf "typedef struct T%d U%d;\n" i i in
+      Fs.write (Path.of_string "big.h")
+        ("typedef int Key;\n"
+        ^ String.concat "" (List.init structs struct_)
+        ^ String.concat "" (List.init structs typedef));
+      [])
 
 let%expect_test "a file that includes a larger one is not larger" =
   print_growth {|module big = #include "big";
@@ -207,3 +221,58 @@ module twice(e : lib::Any, f : Ids) {
 module t = twice(big, lib);
 |};
   [%expect {| 0 words |}]
+
+let%expect_test "a file that includes a larger C header is not larger" =
+  print_header_growth {|module big = #include "big.h";
+|};
+  [%expect {| 0 words |}]
+
+let%expect_test "what a `using` opens of a C header is not in the file" =
+  print_header_growth {|module big = #include "big.h";
+
+using module big;
+|};
+  [%expect {| 0 words |}]
+
+let%expect_test "a name of a C header does not contain the header" =
+  print_header_growth {|module big = #include "big.h";
+
+using big::Key;
+|};
+  [%expect {| 0 words |}]
+
+let%expect_test "another name for a C header does not contain it" =
+  print_header_growth {|module big = #include "big.h";
+
+module again = big;
+|};
+  [%expect {| 0 words |}]
+
+let%expect_test "a C header that is given for a parameter is not in the file" =
+  print_header_growth
+    {|module big = #include "big.h";
+module lib = #include "lib";
+
+module made = lib::id(big);
+|};
+  [%expect {| 0 words |}]
+
+let%expect_test "a C header that is given a module type is not in the file" =
+  print_header_growth
+    {|module big = #include "big.h";
+module lib = #include "lib";
+
+module m : lib::Any = big;
+|};
+  [%expect {| 0 words |}]
+
+(* As with a file of Clam. *)
+let%expect_test "a C header that a module type names has an instance there" =
+  print_header_growth
+    {|module big = #include "big.h";
+
+module type Mine {
+    module b = big;
+}
+|};
+  [%expect {| 24000 words |}]

@@ -630,6 +630,99 @@ int f() {
     main.clm parsed
     |}]
 
+(* The artifact of `mid.clmi` names the header only by its file, and has to be
+   made again all the same. *)
+let%expect_test "a header that changes is seen through two files" =
+  let low = ("low.clmi", {|module h = #include "through.h";
+|}) in
+  let mid =
+    ( "mid.clmi",
+      {|module low = #include "low";
+
+module again = low::h;
+
+again::T value;
+|}
+    )
+  in
+  let main =
+    ( "main.clm",
+      {|module mid = #include "mid";
+
+int f() {
+    return mid::value.x;
+}
+|} )
+  in
+  let header = Path.of_string "through.h" in
+  let checks = start () in
+  Fs.write header {|typedef struct { int x; } T;
+|};
+  check checks [ low; mid; main ];
+  [%expect
+    {|
+    low.clmi parsed
+    mid.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ low; mid; main ];
+  [%expect {|
+    low.clmi kept
+    mid.clmi kept
+    main.clm parsed
+    |}];
+  Fs.write header {|typedef struct { int other; } T;
+|};
+  check checks [ low; mid; main ];
+  [%expect
+    {|
+    error 62..63: no member `x` on type `T`
+    low.clmi parsed
+    mid.clmi parsed
+    main.clm parsed
+    |}];
+  Fs.remove header
+
+(* Each C file has its own copy of `counter`. Whose it is has to be known also
+   when `lib.clmi` comes from the store, which has no names of the header. *)
+let%expect_test "a `static` variable belongs to a file that was kept" =
+  let lib = ("lib.clmi", {|module h = #include "static.h";
+|}) in
+  let main =
+    ( "main.clm",
+      {|module h = #include "static.h";
+module lib = #include "lib";
+
+int own() {
+    return h::counter;
+}
+
+int other() {
+    return lib::h::counter;
+}
+|}
+    )
+  in
+  let header = Path.of_string "static.h" in
+  let checks = start () in
+  Fs.write header {|static int counter = 0;
+|};
+  check checks [ lib; main ];
+  [%expect
+    {|
+    error 125..140: using a `static` variable of a C header through another file is not supported
+    lib.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ lib; main ];
+  [%expect
+    {|
+    error 125..140: using a `static` variable of a C header through another file is not supported
+    lib.clmi kept
+    main.clm parsed
+    |}];
+  Fs.remove header
+
 let artifact_of checks name : Interface_artifact.t =
   match
     Interface_artifact.Store.find checks.interface_store

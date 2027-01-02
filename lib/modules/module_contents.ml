@@ -19,6 +19,7 @@ let empty id =
   {
     id;
     header_files = [];
+    included_by = None;
     entities = Names.empty;
     modules = Names.empty;
     undefined_modules = String.Set.empty;
@@ -54,41 +55,104 @@ let pp_name ppf m =
 
 let header_files m = m.header_files
 
+module Header_imports = Map.Make (struct
+  type t = header_import
+
+  let compare (a : header_import) (b : header_import) =
+    match Module_id.compare a.included_by b.included_by with
+    | 0 -> List.compare Symbol.Header_id.compare a.files b.files
+    | order -> order
+end)
+
+(* The names of a header are the same in every file, and each remembers which
+   file includes it. *)
+let as_included_by module_id m =
+  let remember : entity entry -> entity entry = function
+    | Known ({ symbol; _ } as entity) ->
+        Known { entity with symbol = Symbol.include_by symbol module_id }
+    | (Unknown | Unusable _) as entry -> entry
+  in
+  {
+    m with
+    included_by = Some module_id;
+    entities = Names.map remember m.entities;
+  }
+
 module Loaded = struct
-  type modules = t Module_id.Map.t
-  type t = modules
+  type module_ = t
 
-  let empty = Module_id.Map.empty
+  type t = {
+    files : module_ Module_id.Map.t;
+    headers : module_ Lazy.t Header_imports.t;
+        (* A header can have thousands of names, and most files that reach one
+           never look into it. *)
+  }
 
-  let add m =
-    Module_id.Map.update m.id (function
+  let empty = { files = Module_id.Map.empty; headers = Header_imports.empty }
+
+  let add m loaded =
+    let add_once = function
       | None -> Some m
-      | Some _ -> failwith "a file that was read before")
+      | Some _ -> failwith "a file that was read before"
+    in
+    { loaded with files = Module_id.Map.update m.id add_once loaded.files }
 
-  let has m loaded =
-    match Module_id.Map.find_opt m.id loaded with
-    | Some file -> file == m
-    | None -> false
+  let add_headers ~included_by m loaded =
+    let add_once = function
+      | None -> Some (lazy (as_included_by included_by m))
+      | Some _ as before -> before
+    in
+    let import = { files = m.header_files; included_by } in
+    {
+      loaded with
+      headers = Header_imports.update import add_once loaded.headers;
+    }
 
   let file module_id loaded =
-    match Module_id.Map.find_opt module_id loaded with
+    match Module_id.Map.find_opt module_id loaded.files with
     | Some m -> m
     | None -> failwith "a file that was not read"
 
+  let header_import import loaded =
+    match Header_imports.find_opt import loaded.headers with
+    | Some m -> Lazy.force m
+    | None -> failwith "C headers that were not read"
+
+  let headers ~files ~included_by = header_import { files; included_by }
+
   let at place loaded =
-    match place with Here m -> m | File module_id -> file module_id loaded
+    match place with
+    | Here m -> m
+    | File module_id -> file module_id loaded
+    | Headers import -> header_import import loaded
+
+  (* Where [loaded] has the very value [m], if it does. *)
+  let find_place m loaded =
+    match m.included_by with
+    | Some included_by ->
+        let import = { files = m.header_files; included_by } in
+        Header_imports.find_opt import loaded.headers
+        |> Option.and_then (fun found ->
+            if Lazy.is_val found && Lazy.force found == m then
+              Some (Headers import)
+            else None)
+    | None ->
+        Module_id.Map.find_opt m.id loaded.files
+        |> Option.and_then (fun found ->
+            if found == m then Some (File m.id) else None)
 end
 
-(* [Loaded.has] asks whether it is the same value. That decides only how it is
-   kept: a copy of a file would be kept as it is, and mean the same. *)
+(* [Loaded.find_place] asks whether it is the same value. That decides only how
+   it is kept: a copy of a file would be kept as it is, and mean the same. *)
 let place ~loaded m =
   match m.bodies with
-  | Of_file when Loaded.has m loaded -> File m.id
-  | Of_file | Written_in _ | Module_body _ | Instance _ -> Here m
+  | Of_file -> Loaded.find_place m loaded |> Option.value ~default:(Here m)
+  | Written_in _ | Module_body _ | Instance _ -> Here m
 
 let entry_at ~loaded = function
   | Known (Here module_) -> Known module_
   | Known (File module_id) -> Known (Plain (Loaded.file module_id loaded))
+  | Known (Headers import) -> Known (Plain (Loaded.header_import import loaded))
   | (Unknown | Unusable _) as entry -> entry
 
 let place_entry ~loaded = function
@@ -96,6 +160,7 @@ let place_entry ~loaded = function
       Known
         (match place ~loaded m with
         | File module_id -> File module_id
+        | Headers import -> Headers import
         | Here _ -> Here module_)
   | Known (Functor _ as module_) -> Known (Here module_)
   | (Unknown | Unusable _) as entry -> entry
@@ -707,18 +772,19 @@ let rec aliased ~loaded m =
   | None -> m
   | Some { module_; _ } -> aliased ~loaded (Loaded.at module_ loaded)
 
-(* What [aliased] gives, as far as it says which module that is. A file is no alias
-   and has an id, so nothing is looked up. *)
+(* What [aliased] gives, as far as it says which module that is. A file and C
+   headers are no alias and have an id, so nothing is looked up. *)
 let rec key_of_aliased m =
   match m.alias_of with
   | None -> Module_key.of_module m
   | Some { module_ = File module_id; _ } -> File module_id
+  | Some { module_ = Headers { files; _ }; _ } -> Headers files
   | Some { module_ = Here m; _ } -> key_of_aliased m
 
 let rec bodies_of_aliased m =
   match m.alias_of with
   | None -> m.bodies
-  | Some { module_ = File _; _ } -> Of_file
+  | Some { module_ = File _ | Headers _; _ } -> Of_file
   | Some { module_ = Here m; _ } -> bodies_of_aliased m
 
 let same_aliased a b = Module_key.equal (key_of_aliased a) (key_of_aliased b)

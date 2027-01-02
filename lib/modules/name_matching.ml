@@ -265,7 +265,7 @@ let is_own_in_parameter wanted found =
   let is_in_module_type = function
     | Here { bodies = Instance { owner = Module_type; _ }; _ } -> true
     | Here { bodies = Instance _ | Of_file | Written_in _ | Module_body _; _ }
-    | File _ ->
+    | File _ | Headers _ ->
         false
   in
   match (wanted, found) with

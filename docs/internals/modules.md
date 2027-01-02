@@ -15,7 +15,7 @@
      Resolve  Interface   an editor (Named)
 ```
 
-Function bodies are not read. A `Modules.t` has no links to a syntax tree, and it does not contain the files that it includes: see "An included file is known by its id" below.
+Function bodies are not read. A `Modules.t` has no links to a syntax tree, and it does not contain what it includes: see "An included file is known by its id" below.
 
 ## Two modules, step by step
 
@@ -383,7 +383,7 @@ main      shape -> File "shape"            Loaded.t
 
 To find `shape::point::Point`, `lookup` takes each of the two from the table. So what is known of a file is as large whatever it includes, and whatever that includes. That matters for its artifact ([interface_artifacts.md](interface_artifacts.md)), which would otherwise have a copy of each file below it.
 
-- A `place` says where a module is: `File id`, or `Here m` for one that is no file, as the body of `module m { ... }`, an instance, or what a functor makes. C headers are `Here` too.
+- A `place` says where a module is: `File id`, or `Here m` for one that is no file, as the body of `module m { ... }`, an instance, or what a functor makes. C headers are `Headers`: see "An import of C headers is known by its files and its includer" below.
 - What is kept for a later phase has places: the modules by their names, what a `using` opens, what an alias stands for, and what is given for a parameter or a module type. `find_module`, `lookup` and `pair_with` give the modules themselves. Only for an argument and the pairs of an application does a caller look them up, with `Loaded.at` and `pairs_at`.
 - The table is an argument, `~loaded`, of each function that can go from a module to another one, as `find_module`, `lookup` and `pair_with`. It is a value. Each `#include` gives the table with all that was read so far (`found_module`).
 - A module is a `File` only if the table has that very value (`Module_contents.place`). A `.clm` has the id of its `.clmi`, and the table has the `.clmi`. So what only the `.clm` declares is never looked for there.
@@ -391,6 +391,42 @@ To find `shape::point::Point`, `lookup` takes each of the two from the table. So
 - A module type of another file, as in `module type Mine = shape::S;`, is kept as it is, and not its file.
 
 The alternative was one table for the whole compiler, as the persistent environment of `ocamlc`. Then it would not show which functions read it, and two checks in a language server would have to take turns.
+
+## An import of C headers is known by its files and its includer
+
+```c
+// counter.h
+static int counter = 0;
+```
+
+```c
+// lib.clm
+module h = #include "counter.h";
+```
+
+```c
+// main.clm
+module h = #include "counter.h";
+module lib = #include "lib";
+
+int main() {
+    h::counter = 1; // the copy of `main`
+    return lib::h::counter; // error: using a `static` variable of a C header through another file is not supported
+}
+```
+
+Both files include one header, and `counter` is one symbol. But each C file has its own copy of a `static` variable, so each name of a header remembers the file that included it (`Symbol.include_by`). A `place` for headers says both:
+
+```
+main      h   -> Headers { counter.h, included by main }
+lib       h   -> Headers { counter.h, included by lib }
+```
+
+- The driver adds each import to the `Loaded.t` when it follows the `#include`, also for a file whose artifact it uses.
+- The names with the includer in them are made when something first asks for them, as `<stdio.h>` has hundreds and most files that reach it never look into it.
+- The `.clmi` and the `.clm` of a module have one id. If both include a header, that is one import.
+
+The alternative was to keep only the files, and to add the includer to each name that is looked up. Then each place that reads the names of a module has to do that, and one that forgets it still compiles.
 
 ## An alias is the module itself
 
