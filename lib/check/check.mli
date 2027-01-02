@@ -147,9 +147,10 @@ val constexpr :
 
     {1 A `constexpr` constant}
 
-    [eval_const scope ~named ~declared e] is the value of the initializer [e] of
-    a `constexpr` constant. [e] is checked as the initializer of a module's
-    variable is, in a module that has only the values of the names in it:
+    [eval_const scope ~named ~name ~declared e] is the value of the initializer
+    [e] of the `constexpr` constant at [name]. [e] is checked as the initializer
+    of a module's variable is, in a module that has only the values of the names
+    in it:
 
     {v
     module limits = #include "limits";      limits::LIMIT is 64

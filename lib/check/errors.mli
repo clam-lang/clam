@@ -1007,16 +1007,19 @@ val constexpr_local_changes :
     error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
     v} *)
 
-val volatile_constexpr : Source.Span.t -> Diagnostic.t
-(** [volatile_constexpr span] is for the name at [span] of a constant in a
-    function that is `volatile` too, which C23 does not allow (6.7.2) and a
-    module does.
+val qualified_constexpr :
+  Source.Span.t -> [ `Volatile | `Restrict ] -> Diagnostic.t
+(** [qualified_constexpr span qualifier] is for the name at [span] of a
+    `constexpr` constant whose type has a [qualifier] that C23 does not allow
+    there (6.7.2), also through a typedef:
 
     {v
     constexpr volatile int N = 1;
 
-    error: a `volatile` `constexpr` constant in a function is not implemented yet
-    v} *)
+    error: a `constexpr` constant cannot be `volatile`
+    v}
+
+    The label is ``this is `volatile` ``. *)
 
 val address_of_constexpr : Source.Span.t -> Diagnostic.t
 (** [address_of_constexpr span] is for `&` on a `constexpr` constant. C23 gives

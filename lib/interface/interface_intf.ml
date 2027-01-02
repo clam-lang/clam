@@ -136,14 +136,16 @@ module Types = struct
   type eval_const =
     Modules.t ->
     named:names_in_constant ->
+    name:Source.Span.t ->
     declared:Ty.slot ->
     Ast.expr ->
     evaluated_constant
   (** A function that evaluates the initializer of a `constexpr` constant.
-      [eval_const scope ~named ~declared e] is the value of [e], as the type
-      [declared], and what there is to report about it. [scope] has the names
-      that [e] can have in it: those of the module or the module type that
-      declares the constant. [named] says what they are.
+      [eval_const scope ~named ~name ~declared e] is the value of [e], as the
+      type [declared] of the constant at [name], and what there is to report
+      about it. [scope] has the names that [e] can have in it: those of the
+      module or the module type that declares the constant. [named] says what
+      they are.
 
       See {!checks}. *)
 

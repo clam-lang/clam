@@ -1,0 +1,20 @@
+module own = #include "own.h";
+
+constexpr volatile int N = 1;
+constexpr const volatile int BOTH = 1;
+constexpr own::reg_t THROUGH_TYPEDEF = 1;
+constexpr volatile int[2] ARRAY = { 1, 2 };
+constexpr int* restrict POINTER = nullptr;
+constexpr const int CONST = 1; // fine
+
+void f() {
+    constexpr volatile int n = 1;
+    constexpr volatile auto inferred = 1;
+    constexpr own::reg_t through_typedef = 1;
+    constexpr volatile int[2] array = { 1, 2 };
+    constexpr int*? restrict pointer = nullptr;
+    constexpr const int fine = 1; // fine
+    int[n] no_second_error = {};
+}
+
+int main() { return 0; }
