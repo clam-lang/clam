@@ -1,0 +1,44 @@
+module io = #include "<stdio.h>";
+
+type Colour = enum { red, green, blue, white };
+
+type Bits = struct {
+    unsigned small : 3;
+    int one : 1;
+    long wide : 40;
+    unsigned long most : 63;
+    bool flag : 1;
+    Colour colour : 2;
+    unsigned char narrow : 2;
+};
+
+int main() {
+    Bits bits = {};
+    int n = 9;
+    long big = 1L << 45;
+    bits.small = (unsigned)7; // the largest that fits in 3 bits
+    bits.one = (int)-1; // a signed bit-field of one bit
+    bits.wide = (long)(1L << 38);
+    bits.most = (unsigned long)5;
+    bits.small = (unsigned)(n & 7);
+    bits.one = (int)-(n & 1);
+    bits.wide = (long)(big >> 10);
+    bits.most = (unsigned long)n;
+    bits.flag = (bool)n;
+    bits.colour = white;
+    bits.narrow = (unsigned char)3;
+    bits.narrow = (unsigned char)(n & 3);
+    bits.small = (unsigned)(n - 8);
+    bits.one = (int)false;
+    io::printf(
+        c"%u %d %ld %lu %d %d %d\n",
+        bits.small,
+        bits.one,
+        bits.wide,
+        bits.most,
+        (int)bits.flag,
+        (int)bits.colour,
+        (int)bits.narrow
+    );
+    return 0;
+}

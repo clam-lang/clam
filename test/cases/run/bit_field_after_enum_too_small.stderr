@@ -1,0 +1,2 @@
+bit_field_after_enum_too_small.clm:16:15: check failed: the value does not fit in the bit-field
+exit status 134

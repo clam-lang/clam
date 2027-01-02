@@ -1,0 +1,140 @@
+module io = #include "<stdio.h>";
+module h = #include "own.h";
+
+type Shade = enum { dark, mid, light, white };
+type Sign = enum { minus = -1, zero, plus };
+type Small = enum : unsigned char { low, high = 200 };
+type Long = enum : long { least = -5, most = 1L << 38 };
+
+type Inner = struct { Shade shade : 2; unsigned : 3; Sign sign : 2; };
+
+type Bits = struct {
+    unsigned char lead : 3;
+    unsigned : 5; // padding without a name
+    Shade shade : 2;
+    unsigned long : 0; // the next one starts a new unit
+    unsigned long forty : 40;
+    int : 7;
+    Sign sign : 2;
+    long most : 64;
+    Small small : 8;
+    unsigned : 1;
+    Long long_one : 40;
+    Inner inner;
+    Shade last : 3;
+    unsigned long after : 63;
+    bool flag : 1;
+};
+
+type Either = union {
+    Shade shade : 2;
+    unsigned long forty : 40;
+    Sign sign : 3;
+};
+
+void show(Bits* b) {
+    io::printf(
+        c"%d %d %lu %d %ld %d %ld %d %d %d %lu %d\n",
+        (int)b.lead,
+        (int)b.shade,
+        b.forty,
+        (int)b.sign,
+        b.most,
+        (int)b.small,
+        (long)b.long_one,
+        (int)b.inner.shade,
+        (int)b.inner.sign,
+        (int)b.last,
+        b.after,
+        (int)b.flag
+    );
+}
+
+int main() {
+    int n = 3;
+    unsigned long big = (1UL << 40) - 1;
+    Shade shade = #to_enum(Shade, n);
+    Sign sign = #to_enum(Sign, n - 4);
+    Bits a = {
+        7,
+        white,
+        big,
+        minus,
+        -(1L << 62),
+        high,
+        most,
+        { light, minus },
+        white,
+        (1UL << 63) - 1,
+        true
+    }; // 7 3 1099511627775 -1 ... 200 274877906944 2 -1 3 ... 1
+    show(&a);
+    Bits b = a;
+    b.lead = (unsigned char)(n + 2);
+    b.shade = shade;
+    b.forty = big - 1;
+    b.sign = sign;
+    b.most = 1L << 62;
+    b.small = #to_enum(Small, n + 197);
+    b.long_one = #to_enum(Long, n - 8);
+    b.inner.shade = #to_enum(Shade, n - 1);
+    b.inner.sign = plus;
+    b.last = #to_enum(Shade, n - 2);
+    b.after = big << 20;
+    b.flag = n == 3;
+    show(&b); // 5 3 1099511627774 -1 4611686018427387904 200 -5 2 1 1 1152921504605798400 1
+    auto c = (Bits){
+        1,
+        shade,
+        big >> 1,
+        sign,
+        9,
+        low,
+        least,
+        (Inner){ shade, sign },
+        shade,
+        5,
+        false
+    };
+    show(&c); // 1 3 549755813887 -1 9 0 -5 3 -1 3 5 0
+    Bits* at = &b;
+    at.shade = mid;
+    at.inner = (Inner){ dark, zero };
+    at.forty = 1UL << 39;
+    show(at); // 5 1 549755813888 -1 ... 200 -5 0 0 1 ... 1
+    Either e = { .forty = big };
+    io::printf(c"%lu\n", e.forty); // 1099511627775
+    e.shade = shade;
+    io::printf(c"%d\n", (int)e.shade); // 3
+    e.sign = sign;
+    io::printf(c"%d\n", (int)e.sign); // -1
+    e.forty = big - 5;
+    io::printf(c"%lu\n", e.forty); // 1099511627770
+    struct h::packed_bits p = { 6, h::white, big, h::minus, h::light };
+    io::printf(
+        c"%d %d %lu %d %d\n",
+        (int)p.lead,
+        (int)p.shade,
+        p.forty,
+        (int)p.sign,
+        (int)p.last
+    ); // 6 3 1099511627775 -1 2
+    p.shade = (unsigned)(n - 1);
+    p.forty = big - 2;
+    p.sign = n - 2;
+    p.last = h::white;
+    io::printf(
+        c"%d %d %lu %d %d\n",
+        (int)p.lead,
+        (int)p.shade,
+        p.forty,
+        (int)p.sign,
+        (int)p.last
+    ); // 6 2 1099511627773 1 3
+    union h::either_bits u = { .forty = big };
+    u.forty = big - 7;
+    io::printf(c"%lu\n", u.forty); // 1099511627768
+    u.shade = h::light;
+    io::printf(c"%d\n", (int)u.shade); // 2
+    return 0;
+}

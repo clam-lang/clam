@@ -1,0 +1,2 @@
+main.clm:47:20: check failed: the operand of `!` is null
+exit status 134

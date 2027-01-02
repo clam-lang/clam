@@ -1,0 +1,13 @@
+warning: comparison with a string literal
+    ┌─ comparisons_always_the_same.clm:34:9
+ 34 │      if (text == c"red") { // the addresses are compared
+    │          ^^^^^^^^^^^^^^ compares addresses, not text
+warning: comparison with a string literal
+    ┌─ comparisons_always_the_same.clm:37:9
+ 37 │      if (c"a" == c"a") {
+    │          ^^^^^^^^^^^^ compares addresses, not text
+warning: suspicious format string
+    ┌─ comparisons_always_the_same.clm:40:5
+ 40 │      io::printf(text); // a format that is no literal
+    │      ^^^^^^^^^^^^^^^^ 
+    = note: clang says: format string is not a string literal (potentially insecure)
