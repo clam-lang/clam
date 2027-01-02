@@ -1,0 +1,18 @@
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:15:16
+ 15 │      int bad1 = mid::h::counter;
+    │                 ^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:16:16
+ 16 │      int bad2 = mid::lib::h::counter;
+    │                 ^^^^^^^^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`
+error: using a `static` variable of a C header through another file is not supported
+    ┌─ main.clm:17:16
+ 17 │      int bad3 = far::counter;
+    │                 ^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: `lib` includes the header, and is another C file than this one
+    = help: include the header here for a copy of its own, or use `counter` in a function of `lib`

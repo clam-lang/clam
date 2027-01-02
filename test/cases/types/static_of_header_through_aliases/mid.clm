@@ -1,0 +1,8 @@
+module lib = #include "lib";
+module h = lib::h;
+module own = #include "counter.h";
+
+int mid_bump() {
+    own::counter += 10;
+    return own::counter + lib::bump();
+}

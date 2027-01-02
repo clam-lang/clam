@@ -1,0 +1,16 @@
+module sealed = #include "counter.h";
+
+module wide {
+    module h = #include "counter.h";
+}
+
+module outer {
+    module third = #include "counter.h";
+}
+
+int use() {
+    raw::counter += 1;
+    outer::again::counter += 1;
+    outer::third::counter += 1;
+    return sealed::limit + wide::g::doubled(raw::counter);
+}

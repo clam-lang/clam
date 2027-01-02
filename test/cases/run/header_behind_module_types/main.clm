@@ -1,0 +1,37 @@
+module lib = #include "lib";
+module io = #include "<stdio.h>";
+module h = #include "counter.h";
+
+module sums(by : lib::Fixed) {
+    int all() { return by::limit + by::doubled(3); }
+}
+
+module a = sums(lib::sealed);
+module b = sums(lib::wide::h);
+module c = sums(lib::wide::g);
+module d = sums(lib::outer::again);
+module e = sums(lib::outer::third);
+module f : lib::Fixed = lib::raw;
+module w : lib::Wide = lib::wide;
+
+struct h::point same(
+    struct lib::raw::point p,
+    struct lib::outer::again::point q
+) {
+    return p;
+}
+
+int main() {
+    io::printf(
+        c"%d %d %d %d %d %d %d %d\n",
+        a::all(),
+        b::all(),
+        c::all(),
+        d::all(),
+        e::all(),
+        f::limit,
+        lib::use(),
+        w::g::limit
+    );
+    return 0;
+}

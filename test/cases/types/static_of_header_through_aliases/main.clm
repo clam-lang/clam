@@ -1,0 +1,21 @@
+module mid = #include "mid";
+module h = #include "counter.h";
+module far = mid::lib::h;
+
+struct h::point make(
+    struct mid::h::point p,
+    struct far::point q,
+    struct mid::own::point r
+) {
+    return p;
+}
+
+int main() {
+    h::counter = 1;
+    int bad1 = mid::h::counter;
+    int bad2 = mid::lib::h::counter;
+    int bad3 = far::counter;
+    int bad4 = mid::own::doubled(2);
+    int fine = mid::own::limit + far::LIMIT_MACRO;
+    return mid::mid_bump() + bad1 + bad2 + bad3 + bad4 + fine;
+}
