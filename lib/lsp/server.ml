@@ -184,6 +184,11 @@ class server ~sw ~background =
     method! config_hover = Some (`Bool true)
     method! config_definition = Some (`Bool true)
 
+    (* A `:` asks too, as the protocol has only single characters here. The
+       answer is empty unless it is the second of a `::`. *)
+    method! config_completion =
+      Some (Types.CompletionOptions.create ~triggerCharacters:[ ":" ] ())
+
     method! config_modify_capabilities capabilities =
       {
         capabilities with
@@ -210,6 +215,11 @@ class server ~sw ~background =
     method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_
         ~partialResultToken:_ _ =
       self#locations Semantic.Definition.Definition uri pos
+
+    method! on_req_completion ~notify_back:_ ~id:_ ~uri ~pos ~ctx:_
+        ~workDoneToken:_ ~partialResultToken:_ _ =
+      self#query uri (fun workspace document ->
+          `CompletionList (Completion.at workspace document pos))
 
     method private locations goal uri position : Types.Locations.t option =
       self#query uri (fun workspace document ->

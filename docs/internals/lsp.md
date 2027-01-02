@@ -1,6 +1,6 @@
 # Language server
 
-`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, marks the other names in the file that stand for the same thing (highlight), finds those in all the files of the workspace (references), renames a name in all of them, and formats a file.
+`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), goes from a name to its declaration or its definition, marks the other names in the file that stand for the same thing (highlight), finds those in all the files of the workspace (references), renames a name in all of them, offers the names that can follow a `::` (completion), and formats a file.
 
 It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages, over Eio (`Eio_io`). The checks run on a domain of their own, so messages are read while one runs.
 
@@ -164,7 +164,7 @@ main.clm, line 4, character 19 Text_pos.offset: the offset 101
 a Location                 <-  Document.uri_of, Text_pos.range
 ```
 
-Each request has its own `Semantic.Workspace`. It has the files that are open when the request is answered, and the last check of the file of the request, which is not made again. That check is up to date with every file that it read, and other open files may have changed since. So a file that a query checks in the workspace, such as the `.clm` beside a `.clmi`, or another file for the references, has the newest text of the editor. Each request has one adapter of a few lines: `Hover`, `Definition`, `Highlight`, `References` and `Rename`.
+Each request has its own `Semantic.Workspace`. It has the files that are open when the request is answered, and the last check of the file of the request, which is not made again. That check is up to date with every file that it read, and other open files may have changed since. So a file that a query checks in the workspace, such as the `.clm` beside a `.clmi`, or another file for the references, has the newest text of the editor. Each request has one adapter of a few lines: `Hover`, `Definition`, `Highlight`, `References`, `Rename` and `Completion`.
 
 A hover is the summary of the name (`Semantic.Summary`), a line of Clam, in a block of Markdown.
 
@@ -236,6 +236,50 @@ A client may be told that the server prepares renames only if it says that it ca
 ### The edits are in the text that the editor has
 
 Each range is counted in the text that the rename read the file at. For an open file that is its text in the editor, saved or not, as `Document.workspace` gives the open files to `Semantic`. A file that is not open is read from disk. The edits are in `changes`, by URI, which every client takes. `documentChanges` would add the version of each open file, so that the editor refuses an edit of a file that changed since the rename read it. It was not taken, as the workspace of a request has no versions yet, and a client may not take it (`workspaceEdit.documentChanges`).
+
+## A completion is asked at each `:`
+
+An editor asks for a completion (`textDocument/completion`) when the user writes the start of a word, or one of the trigger characters that the server names. Those are single characters, so the server names `:`, and `Semantic.Completion` gives nothing unless there is a `::` before the word ([semantic.md](semantic.md), "A completion asks the compiler with a name that nothing has"). An answer with nothing in it is an empty list and no error.
+
+Here `lib.clm` is open, and the user has just written `lib::`:
+
+```c
+// lib.clm
+int `type` = 1;
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+int f() { return lib::; }
+```
+
+The answer, as the server sent it:
+
+```
+{
+  "isIncomplete": false,
+  "items": [
+    {
+      "kind": 6,
+      "label": "type",
+      "textEdit": {
+        "newText": "`type`",
+        "range": {
+          "end": { "character": 22, "line": 1 },
+          "start": { "character": 22, "line": 1 }
+        }
+      }
+    }
+  ]
+}
+```
+
+- `isIncomplete` is false: all names of the module are there, so the editor filters them as the user goes on, and does not ask again.
+- The range of the edit is the word at the cursor, which is empty here. A `label` is what the editor shows and filters by, and `newText` has the backticks that a name needs if it is a keyword.
+- The protocol has no kind for a type, a functor or a module type. They get the closest one: `Struct`, `Module` and `Interface`.
+
+As for any request, the answer is about the text that the editor has at that moment, so the request waits for the check of that change. Then the file is checked once more, with a name at the cursor. In a file of 4,000 functions that uses a module with 4,000 names, the second check and the answer take about 95 ms, of which 80 are the check. In a small file that uses the same module it is 0.5 ms.
 
 ## Formatting is `clam-fmt` with the editor's indentation
 
@@ -309,6 +353,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 3. `lib/lsp/client_files.mli`: the open files and the folders of the editor, and the URI of a file. `lib/lsp/document.mli`: an open file with what its check found and read, and the workspace of a request about it. `lib/lsp/dependencies.mli` is the graph of what each read.
 4. `lib/lsp/hover.mli`, `definition.mli`, `highlight.mli` and `references.mli` convert a request to a query of `lib/semantic` and its answer back. The queries are in [semantic.md](semantic.md).
 5. `lib/lsp/rename.mli` answers the two requests of a rename, and `TextDocumentPrepareRename` and `TextDocumentRename` in `on_request_unhandled` of `server.ml` give them the workspace. `lib/semantic/rename.mli` has what a rename changes and refuses.
-6. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text. `lib/line_diff/line_diff.mli` finds the lines that changed.
-7. `analyse` in `lib/driver/driver.mli` does the check.
-8. `lib/lsp/test/server_test.ml` talks to the server as an editor does: the diagnostics, changes in the editor and on disk, the URIs of files, formatting, and one case for each request about a name, with text before the names that UTF-16 counts differently from bytes, and a client that offers UTF-8. What the queries find is tested in `lib/semantic/test` ([semantic.md](semantic.md), "A test writes its answers under the code"). `Client.check` asks the requests about names at the tags of such a fixture through the protocol, and checks the answers and the diagnostics against its marks. A column of a mark is a character, so a mark lines up under text after `é` or `𝑥`, and the client turns it into UTF-16 code units, or bytes for a client that offers UTF-8. A line `//- /link -> /real` in a fixture makes a symbolic link. The cases of diagnostics over several changes, and of formatting, print lines and columns, as an edit or a sequence of changes is no place under a line. `rename_test.ml` asks prepare and rename at the tags of a fixture with `Client.check_rename`, and checks the edits against its marks with `Rename_checks`.
+6. `lib/lsp/completion.mli` answers a completion, from `on_req_completion` in `server.ml`. What is offered is in `lib/semantic/completion.mli`.
+7. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text. `lib/line_diff/line_diff.mli` finds the lines that changed.
+8. `analyse` in `lib/driver/driver.mli` does the check.
+9. `lib/lsp/test/server_test.ml` talks to the server as an editor does: the diagnostics, changes in the editor and on disk, the URIs of files, formatting, and one case for each request about a name, with text before the names that UTF-16 counts differently from bytes, and a client that offers UTF-8. What the queries find is tested in `lib/semantic/test` ([semantic.md](semantic.md), "A test writes its answers under the code"). `Client.check` asks the requests about names at the tags of such a fixture through the protocol, and checks the answers and the diagnostics against its marks. A column of a mark is a character, so a mark lines up under text after `é` or `𝑥`, and the client turns it into UTF-16 code units, or bytes for a client that offers UTF-8. A line `//- /link -> /real` in a fixture makes a symbolic link. The cases of diagnostics over several changes, and of formatting, print lines and columns, as an edit or a sequence of changes is no place under a line. `rename_test.ml` asks prepare and rename at the tags of a fixture with `Client.check_rename`, and checks the edits against its marks with `Rename_checks`. `completion_test.ml` asks for completions at the cursors of a fixture with `Client.check_completion`, and checks them with `Completion_checks`.
