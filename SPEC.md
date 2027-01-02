@@ -116,7 +116,7 @@ type:
     type [ ]
     type [ constant-expression ]
     type [ * ]
-    type ( parameter-type-list(opt) )
+    type ( parameter-type-list(opt) ) attribute-specifier-sequence(opt)
 
 type-specifier:
     void
@@ -297,7 +297,7 @@ function-definition:
     attribute-specifier-sequence(opt) function-header compound-statement
 
 function-header:
-    type identifier type-parameters(opt) ( parameter-list(opt) )
+    type identifier type-parameters(opt) ( parameter-list(opt) ) attribute-specifier-sequence(opt)
 
 parameter-list:
     parameter-declaration
@@ -358,6 +358,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 - A function type or an array type written as a parameter type is not adjusted to a pointer (6.7.7.4). An array parameter is passed by value, and a parameter cannot have a function type.
 - In a function with any other return type, the end of the body must not be reachable, or it is an error. This includes `main`, where C23 returns 0 (5.1.2.3.4).
 - The end of a block is reachable when the end of each of its statements is. The end of a statement is taken to be reachable, except for:
+  - one that always evaluates a call of a `noreturn` function (see Attributes);
   - `return`, `break` and `continue`;
   - a `loop`, or a loop whose controlling expression is missing or is a constant expression that is true, when no `break` that can be reached leaves it;
   - an `if` with an `else`, when neither branch's end is reachable;
@@ -385,11 +386,34 @@ The declarations of a function in Clam agree on all that a caller can see. This 
 - `const` or `volatile` on a parameter itself only concerns the body, and need not agree. In a declaration without a body it is a warning: ``` `const` on a parameter has no effect in a declaration without a body```. A qualifier of the elements of an array parameter counts as one of the parameter.
 - `const`, `volatile` or `restrict` on the result itself is a warning, with or without a body: ``` `const` on the result of a function has no effect```.
 - The same holds for a parameter and the result of a function type, which has no body: `void(const int)*` is a warning, ``` `const` on a parameter of a function type has no effect```, and so is `const int(int)*`, ``` `const` on the result of a function has no effect```. `void(const int*)*` is not, as its `const` is about what the pointer points to.
-- `inline`, `_Noreturn` and attributes are to agree too, once they are implemented.
+- The attributes `noreturn`, `nodiscard` and `deprecated` of a function, and `nodiscard` and `deprecated` of anything else that is declared more than once, are on the first declaration. They hold for all. A later one can leave them out and must not add one: ``` `f` redeclared with a new `nodiscard` attribute```. A module and its module type follow another rule (see Attributes).
+- `inline` and `_Noreturn` are to agree too, once they are implemented.
 
 ### Attributes
 
-Attribute syntax is C23's (6.7.13). One attribute is added: `[[export("name")]]` (section 9). Attributes appear where C23 allows them. The C23 standard attributes `deprecated`, `nodiscard`, `maybe_unused`, `noreturn`, `unsequenced`, `reproducible` and `fallthrough` (section 5) are kept.
+Attribute syntax is C23's (6.7.13). Clam has the attributes of C23, and `[[export("name")]]` (section 9). A name with `__` around it is the same attribute, and `_Noreturn` is `noreturn`. Any other attribute, with or without a prefix, is an error, where C23 ignores it: ``cannot find attribute `nodiscrad` ``. Attributes in a C header are not concerned.
+
+| Attribute | Argument | Where |
+|---|---|---|
+| `deprecated` | a string literal, or none | the definition of a type, a variable, a parameter, a function, a member, an enumerator, a case of an enum union, a module, a functor, a module type |
+| `nodiscard` | a string literal, or none | a function, the definition of a struct, a union, an enum or an enum union, and an abstract type |
+| `noreturn` | none | a function |
+| `maybe_unused` | none | as `deprecated`, and a label of a statement |
+| `unsequenced`, `reproducible` | none | after the parameters of a function or of a function type |
+| `fallthrough` | none | a declaration of its own in a `switch` (section 5) |
+
+- Any other place is an error: ``misplaced `noreturn` attribute``. So is an argument that the table does not have. An attribute that is written twice for one declaration is a warning.
+- An attribute before a declaration of several variables is for each of them. After a name, where C23 allows one too, it is an error, except for an enumerator.
+- `maybe_unused`, `unsequenced` and `reproducible` have no effect. They are no part of a type, and need not agree between declarations.
+
+**`deprecated`.** Each use of the name is a warning, ``use of deprecated function `f` ``, with the text. A use in a declaration that is `deprecated` itself is none. A second name, as in `module b = a;` or `type B = A;`, is a use of the first, and is not deprecated by it. A `using` is not a use.
+
+**`nodiscard`.** A call is a *nodiscard call* if it names a function with the attribute, or if the type of its result is one with it. A warning is given if its result is ignored: where the call is an expression statement, an expression in the first or the last part of a `for`, or an operand after the `?` of a conditional expression in such a place, with or without parentheses. A cast to `void` is no such place. On a function that returns `void` the attribute has no effect, which is a warning.
+
+**`noreturn`.** What follows a call that names a function with the attribute cannot be reached, if the call is evaluated whenever control reaches it. In such a function a `return`, and an end of the body that can be reached, are errors. A call through a pointer can return. A function that a C header declares as `noreturn`, `_Noreturn` or `__attribute__((noreturn))` has the attribute.
+
+Where a module is matched against a module type (see Ascription), its function must be `noreturn` if the member is. The other attributes need not agree: what counts for a use is what the module type says, if the module is used through one. It is a warning if the module has `deprecated` on a name and the member has not. A `.clm` and its `.clmi` follow the rule for a redeclaration instead, and the `.clmi` is the first.
+
 ### `constexpr`
 
 Constant expressions and `constexpr` are C23's (6.6, 6.7.2), with `constexpr` functions added as in C++. Nothing else is evaluated at compile time.
