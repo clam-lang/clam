@@ -1,0 +1,15 @@
+module h2 = #include "counter.h";
+module hidden = #include "counter.h";
+module io = #include "<stdio.h>";
+
+struct h::point origin() {
+    struct h2::point p = { 1, 2 };
+    return p;
+}
+
+int bump() {
+    h::counter += 1;
+    h2::counter += 1;
+    hidden::counter += 1;
+    return h::counter;
+}

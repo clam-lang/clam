@@ -1,0 +1,11 @@
+module h = #include "counter.h";
+
+module type Fixed {
+    const int limit;
+    int doubled(int n);
+}
+
+module hidden : Fixed;
+
+struct h::point origin();
+int bump();

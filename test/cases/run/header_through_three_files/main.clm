@@ -1,0 +1,20 @@
+module mid = #include "mid";
+module h = #include "counter.h";
+module far = mid::lib::h;
+module stdio = #include "<stdio.h>";
+
+struct h::point make(
+    struct mid::h::point p,
+    struct far::point q,
+    struct mid::own::point r
+) {
+    q.x = r.x;
+    return p;
+}
+
+int main() {
+    h::counter = 1;
+    struct h::point p = { 3, 4 };
+    stdio::printf(c"%d %d %d\n", mid::mid_bump(), h::counter, make(p, p, p).y);
+    return 0;
+}

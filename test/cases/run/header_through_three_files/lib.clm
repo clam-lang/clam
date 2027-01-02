@@ -1,0 +1,6 @@
+module h = #include "counter.h";
+
+int bump() {
+    h::counter += 1;
+    return h::counter;
+}

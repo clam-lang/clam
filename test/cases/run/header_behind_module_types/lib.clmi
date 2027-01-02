@@ -1,0 +1,22 @@
+module type Fixed {
+    const int limit;
+    int doubled(int n);
+}
+
+module type Wide {
+    module h : Fixed;
+    module g = h;
+}
+
+module raw = #include "counter.h";
+
+module type Outer {
+    module again = raw;
+    module third : Fixed;
+}
+
+module sealed : Fixed;
+module wide : Wide;
+module outer : Outer;
+
+int use();
