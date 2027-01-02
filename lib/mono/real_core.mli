@@ -26,12 +26,25 @@ val make : names -> Core.t -> Core.t
 (** [make names core] is [core] with [names] in it. Its [adts] are the structs
     that it uses then, also those that [core] did not have. One that another
     module hides is only [declared] if nothing here needs its size, so no more
-    is read for it. A function or a variable is imported once. *)
+    is read for it. A function or a variable is imported once for each type that
+    it is used with. *)
 
 val once : Core.import list -> Core.import list
-(** [once imports] is [imports] with one import for each of Clam's functions and
-    variables, and none for one of a C header.
+(** [once imports] is [imports] with one import for each function or variable
+    and type, and none for one of a C header.
 
-    An `extern` one can be there twice, and with two types if one of them has an
-    abstract type in it. Two modules that declare the same `extern` function
-    give that without [Mono] too, and the C backend names them. *)
+    A function can be there with two types, as it can stand for members of two
+    module types, of which one has a `restrict` that it leaves out:
+
+    {v
+    module type Strict { int f(int* restrict p); }
+    module type Plain { int f(int* p); }
+
+    module a : Strict = impl;           import int impl::f(int* restrict);
+    module b : Plain = impl;            import int impl::f(int* );
+    v}
+
+    The C compiler then sees both, and that they are compatible. An `extern` one
+    can also have two types if one of them has an abstract type in it. Two
+    modules that declare the same `extern` function give that without [Mono]
+    too, and the C backend names them. *)

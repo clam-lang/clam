@@ -1,0 +1,32 @@
+// One function that two module types show with two types, in one file
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+module both(s : lib::Strict, p : lib::Plain) {
+    int all() {
+        int n = 10;
+        return s::next(&n) + p::next(&n);
+    }
+}
+
+// This file has the function itself too
+module here {
+    int next(int* p) { return *p + 2; }
+}
+
+module strict : lib::Strict = here;
+module plain : lib::Plain = here;
+
+module of_lib = both(lib::a, lib::b);
+module of_here = both(strict, plain);
+
+int main() {
+    stdio::printf(c"%d %d\n", of_lib::all(), of_here::all());
+    int n = 1;
+    stdio::printf(
+        c"%d %d\n",
+        lib::a::next(&n) + lib::b::next(&n),
+        strict::next(&n) + plain::next(&n)
+    );
+    return 0;
+}

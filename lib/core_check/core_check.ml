@@ -31,10 +31,14 @@ let within pp part f =
   | exception Disagrees reason ->
       raise (Found (Format.asprintf "%s in `%a`" reason pp part))
 
-(* The first import of each, and for a C symbol all of them: two modules can
-   declare it with types that only C sees a difference in. What is from a header has none: a variable has its
-   slot with it, and a function its signature in the constant that points to it. *)
-type imports = { native : import Symbol.Map.t; c : import list String.Map.t }
+(* All the imports of each function and variable: two uses of one can have types
+   that C has no difference between. What is from a header has none: a variable
+   has its slot with it, and a function its signature in the constant that points
+   to it. *)
+type imports = {
+  native : import list Symbol.Map.t;
+  c : import list String.Map.t;
+}
 
 module Indices = Map.Make (Int)
 
@@ -221,16 +225,14 @@ let iter_pairs ~what f expected found =
 
 (* Globals *)
 
-(* From the right, so that the first import of a name replaces the others, or is
-   before them. *)
+(* From the right, so that the first import of a name is before the others. *)
 let by_global imports =
   let add import ({ native; c } as others) =
+    let add_first found = Some (import :: Option.value ~default:[] found) in
     match Core_type.imported import with
     | Native symbol ->
-        { others with native = Symbol.Map.add symbol import native }
-    | C_symbol name ->
-        let add_first found = Some (import :: Option.value ~default:[] found) in
-        { others with c = String.Map.update name add_first c }
+        { others with native = Symbol.Map.update symbol add_first native }
+    | C_symbol name -> { others with c = String.Map.update name add_first c }
     | Header_function _ | Header_variable _ | Header_macro _ -> others
   in
   List.fold_right add imports
@@ -239,13 +241,15 @@ let by_global imports =
 (* The import that declares what is used as [used] says, or else another one of
    the same function or variable. *)
 let import_of { imports = { native; c }; _ } used =
+  let same_type_or_first imports =
+    let imports = Option.value imports ~default:[] in
+    match (List.find_opt (Core_type.equal_imports used) imports, imports) with
+    | Some import, _ | None, import :: _ -> Some import
+    | None, [] -> None
+  in
   match Core_type.imported used with
-  | Native symbol -> Symbol.Map.find_opt symbol native
-  | C_symbol name -> (
-      let imports = String.Map.find_opt name c |> Option.value ~default:[] in
-      match (List.find_opt (Core_type.equal_imports used) imports, imports) with
-      | Some import, _ | None, import :: _ -> Some import
-      | None, [] -> None)
+  | Native symbol -> Symbol.Map.find_opt symbol native |> same_type_or_first
+  | C_symbol name -> String.Map.find_opt name c |> same_type_or_first
   | Header_function _ | Header_variable _ | Header_macro _ -> None
 
 let expect_variable env global slot =
@@ -799,15 +803,22 @@ and scope env body =
   let ({ after; _ } as flow) = stmts env body in
   { flow with after = { after with locals = env.locals } }
 
-(* The types of the function must be those that it is imported with, as every
-   other module calls it with those. *)
+(* The type of the function must convert to each that it is imported with, as
+   every other module calls it with one of those. *)
 let function_ env ({ symbol; params; result; body; _ } : fn) =
-  let types = List.map (parameter env) params in
-  (match Symbol.Map.find_opt symbol env.imports.native with
-  | Some (Import_function (_, signature)) ->
-      arguments (Iarray.to_list signature.params) types ~extra:Not_allowed;
-      expect signature.result result
-  | Some (Import_variable _) | None -> ());
+  List.iter (fun param -> ignore (parameter env param)) params;
+  let params_of_type = List.map (fun ({ slot; _ } : local) -> slot.ty) params in
+  let defined : signature =
+    { params = Iarray.of_list params_of_type; result; is_variadic = false }
+  in
+  let fits = function
+    | Import_function (_, imported) ->
+        if not (Core_type.signature_converts ~from:defined ~into:imported) then
+          expect (Function_pointer imported) (Function_pointer defined)
+    | Import_variable _ -> ()
+  in
+  Symbol.Map.find_opt symbol env.imports.native
+  |> Option.value ~default:[] |> List.iter fits;
   let env = List.fold ~init:{ env with result } declare params in
   ignore (stmts env body)
 
