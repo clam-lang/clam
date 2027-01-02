@@ -57,7 +57,8 @@ let only_called { linkage; _ } =
 
 let in_constant { kind; _ } : name_in_constant =
   match kind with
-  | Constant (Floating_constant { usable = Not_in_constant; _ }) -> Not_constant
+  | Constant (Floating_constant { origin = C_macro Not_in_constant; _ }) ->
+      Not_constant
   | Constant constant -> Has_value constant
   | Function function_ -> Function_name function_
   | Variable _ | Expression _ -> Not_constant

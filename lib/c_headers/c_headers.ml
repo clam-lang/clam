@@ -1087,7 +1087,9 @@ let constant_key name : Interface.constant -> C_key.t = function
   | Integer_constant { ty; value } ->
       let ty = Format.asprintf "%a" Integer.pp ty in
       Constant { name; ty; value = Z.to_string value; usable = Everywhere }
-  | Floating_constant { ty; value; usable } ->
+  | Floating_constant { origin = Clam_constant; _ } ->
+      failwith "a macro of C's that Clam declares"
+  | Floating_constant { ty; value; origin = C_macro usable } ->
       let ty = Format.asprintf "%a" Floating.pp ty in
       Constant
         {
@@ -1402,7 +1404,7 @@ let macro_constant import i probe : Interface.constant option =
           let usable : Interface.usable =
             if is_valid constexpr_probe then Everywhere else Not_in_constant
           in
-          Interface.Floating_constant { ty; value; usable })
+          Interface.Floating_constant { ty; value; origin = C_macro usable })
   | Pointer pointee when Clang.shape pointee = Void && is_null () -> Some Null
   | Unknown_shape when is_null () -> Some Null
   | _ ->

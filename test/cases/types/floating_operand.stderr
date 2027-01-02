@@ -1,0 +1,132 @@
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:5:11
+  5 │  int[(int)(1.5 + 2)] of_sum = {};
+    │            ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:6:11
+  6 │  int[(int)-2.5 + 4] of_negated = {};
+    │            ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:7:10
+  7 │  int[(int)(float)2.5] of_two_casts = {};
+    │           ^^^^^^^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:8:10
+  8 │  int[(int)(double)3] of_integer = {};
+    │           ^^^^^^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:9:10
+  9 │  int[(int)HALF + 1] of_constant = {};
+    │           ^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:10:5
+ 10 │  int[HALF > 0] of_comparison = {};
+    │      ^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:11:18
+ 11 │  int[(int)(true ? 2.0 : 3.0)] of_choice = {};
+    │                   ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:12:6
+ 12 │  int[!0.5 + 1] of_not = {};
+    │       ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:13:11
+ 13 │  int[(bool)2.5] of_bool = {};
+    │            ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr bool` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:16:10
+ 16 │  int[1 || 0.5 > 0] of_or = {};
+    │           ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:17:22
+ 17 │  int[true ? 2 : (int)(1.5 + 1)] of_unchosen = {};
+    │                       ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: evaluation of the length of an array failed
+    ┌─ floating_operand.clm:18:10
+ 18 │  int[1 || (int)1e300] of_too_large = {};
+    │           ^^^^^^^^^^ this does not fit in the type it is converted to
+error: attempt to use a non-constant value in the length of an array
+    ┌─ floating_operand.clm:19:11
+ 19 │  int[1 || !nullptr] of_pointer = {};
+    │            ^^^^^^^ non-constant value
+error: cannot use a floating operand in an enumerator
+    ┌─ floating_operand.clm:21:27
+ 21 │  type Kind = enum { KIND = 1e300 * 1e300 > 1.0 };
+    │                            ^^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the width of a bit-field
+    ┌─ floating_operand.clm:23:47
+ 23 │  type Bits = struct { unsigned int low : (int)(1.5 + 2); };
+    │                                                ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the index of a designator
+    ┌─ floating_operand.clm:25:28
+ 25 │  int[1] by_index = { [(int)(0.5 + 0)] = 1 };
+    │                             ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the index of a designator
+    ┌─ floating_operand.clm:26:27
+ 26 │  int[*] counted = { [(int)(1.5 + 2)] = 1 };
+    │                            ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ floating_operand.clm:29:15
+ 29 │      int[(int)(1.5 + 2)] local = {};
+    │                ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the index of a designator
+    ┌─ floating_operand.clm:30:37
+ 30 │      int[1] by_local_index = { [(int)HALF] = 1 };
+    │                                      ^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in a `case` label
+    ┌─ floating_operand.clm:32:20
+ 32 │          case (int)(1.5 + 2): return 1;
+    │                     ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in a `case` label
+    ┌─ floating_operand.clm:33:19
+ 33 │          case 7 + (HALF != HALF): return 2;
+    │                    ^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: attempt to use a non-constant value in a `case` label
+    ┌─ floating_operand.clm:34:19
+ 34 │          case 1 || counter: return 3;
+    │                    ^^^^^^^ non-constant value
+error: cannot use a floating operand in a `case` label
+    ┌─ floating_operand.clm:41:20
+ 41 │          case (int)(0.5 - 2): return 1;
+    │                     ^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here

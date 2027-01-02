@@ -21,6 +21,8 @@
 open Ast
 open State
 
+let ( let* ) = Result.bind
+
 (* Literals *)
 
 type literal =
@@ -173,7 +175,7 @@ let report_other_copy (st : State.t) e symbol name use =
 let literal_of span (constant : Interface.constant) =
   match constant with
   | Integer_constant { ty; value } -> typed span (Int value) (Integer ty)
-  | Floating_constant { ty; value; usable = _ } ->
+  | Floating_constant { ty; value; origin = _ } ->
       typed span (Floating value) (Floating ty)
   | Bool_constant value -> typed span (Bool value) Bool
   | Enumerator { enum; value } | Enum_constant { enum; value } ->
@@ -1412,6 +1414,51 @@ and written_type st : operand option -> Ty.t = function
   | Some (Operand_expr e) -> (reject st e Interface.not_a_type).ty
   | None -> Error
 
+(* Constants *)
+
+(* The cast that [e] is, whose type was read when [e] was checked. What is wrong
+   with the type was reported then. *)
+and cast_written (st : State.t) e : Constant_operands.cast option =
+  let cast_to ty operand =
+    let into, _ =
+      Diagnostics.collecting st.diagnostics (fun () -> converted_to st ty)
+    in
+    Some { Constant_operands.into; operand }
+  in
+  match e with
+  | Expr_cast c -> (
+      match (Expr_cast.ty c, Expr_cast.operand c) with
+      | Some ty, Some operand -> cast_to ty operand
+      | None, _ | _, None -> None)
+  | Expr_call c -> (
+      match
+        ( Expr_call.callee c |> Option.and_then (type_in_parens st),
+          Expr_call.args c )
+      with
+      | Some (_, ty), [ operand ] -> cast_to (Operand_type_or_expr ty) operand
+      | Some _, ([] | _ :: _ :: _) | None, _ -> None)
+  | _ -> None
+
+and check_operands st e ~whole =
+  let named e : Constant_operands.name =
+    match named st e with
+    | Some (_, Constant_name constant) -> Constant constant
+    | Some (_, (Local_or_global _ | Expression_name _)) -> Variable
+    | Some (_, (Function_name _ | Type_name)) | None -> Other
+  in
+  let has_value e =
+    let value, _ =
+      Diagnostics.collecting st.diagnostics (fun () -> infer st e)
+    in
+    Result.is_ok (Constant.eval value)
+  in
+  Constant_operands.check { named; cast = cast_written st; has_value } ~whole e
+
+and required_integer st e ~written_as value =
+  let* constant = Constant.required ~call:st.call value in
+  let* () = check_operands st e ~whole:written_as in
+  Ok constant
+
 (* Conversions *)
 
 (* A value is cast to `void` to be dropped. *)
@@ -1790,10 +1837,14 @@ and designated_member st ty id (token : Token.t) =
 
 and designated_index st e ~length ~shown =
   let value = index st ~within:(expr_span e) (Some e) in
-  match
-    ( value.ty,
-      Constant.required_position ~call:st.call value ~at_most:(length - 1) )
-  with
+  let position =
+    let* position =
+      Constant.required_position ~call:st.call value ~at_most:(length - 1)
+    in
+    let* () = check_operands st e ~whole:value.ty in
+    Ok position
+  in
+  match (value.ty, position) with
   | Error, _ -> None
   | _, Ok index -> Some index
   | _, Error (Undefined Out_of_bounds) ->

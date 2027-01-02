@@ -965,17 +965,41 @@ let variable_in_constexpr span =
   Diagnostic.error span ~label:"a variable of a module"
     "`constexpr` functions cannot refer to the variables of a module"
 
+let non_constant_value what span =
+  Diagnostic.error span ~label:"non-constant value"
+    (Format.asprintf "attempt to use a non-constant value in %s" what)
+
+let no_value what span undefined =
+  Diagnostic.error span
+    ~label:(undefined_label undefined)
+    (Format.asprintf "evaluation of %s failed" what)
+
+let named_as_constexpr ty : Diagnostic.note =
+  Help
+    (Format.asprintf
+       "declare a `constexpr %a` with this value, and use the constant here"
+       Ty.pp ty)
+
+let forbidden_operand what ({ at; operand } : Constant.forbidden) =
+  match operand with
+  | Not_a_constant -> non_constant_value what at
+  | Does_not_fit -> no_value what at Does_not_fit
+  | Floating_operand { whole } ->
+      Diagnostic.error at ~label:"floating operand"
+        ~notes:
+          [
+            Note
+              "only a literal can be floating there, and only as the operand \
+               of a cast to an integer type, as in `(int)2.5`";
+            named_as_constexpr whole;
+          ]
+        (Format.asprintf "cannot use a floating operand in %s" what)
+
 let must_be_constant what span (error : Constant.error) =
   match error with
-  | Not_constant ->
-      Some
-        (Diagnostic.error span ~label:"non-constant value"
-           (Format.asprintf "attempt to use a non-constant value in %s" what))
-  | Undefined undefined ->
-      Some
-        (Diagnostic.error span
-           ~label:(undefined_label undefined)
-           (Format.asprintf "evaluation of %s failed" what))
+  | Not_constant -> Some (non_constant_value what span)
+  | Forbidden forbidden -> Some (forbidden_operand what forbidden)
+  | Undefined undefined -> Some (no_value what span undefined)
   | Call_failed { call; failure } -> Some (call_failed what call failure)
   | Already_reported -> None
 

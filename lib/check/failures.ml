@@ -4,7 +4,9 @@ type t = { at : Source.Span.t; undefined : Constant.undefined }
 
 let failure at = function
   | Error (Constant.Undefined undefined) -> [ { at; undefined } ]
-  | Ok _ | Error (Not_constant | Already_reported | Call_failed _) -> []
+  | Ok _ | Error (Not_constant | Forbidden _ | Already_reported | Call_failed _)
+    ->
+      []
 
 (* The failures of an operation. If an operand has one, that is the mistake, and
    the operation is not looked at: in `(1 / 0) + 1` only the `/` is reported. *)

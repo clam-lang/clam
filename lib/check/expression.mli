@@ -109,6 +109,19 @@ val unconverted_expr : State.t -> expected:Ty.t -> Ast.expr -> unconverted
     So nothing is said about a number that does not fit, as the 300 of `unsigned
     char c = 300;`. *)
 
+val required_integer :
+  State.t ->
+  Ast.expr ->
+  written_as:Ty.t ->
+  Typed.expr ->
+  (Typed.constant, Constant.error) result
+(** [required_integer st e ~written_as value] is the value of [e], which must be
+    an integer constant expression, as the length of an array and the label of a
+    `case` are: {!Constant.required} and then {!Constant_operands.check}.
+    [value] is [e] as it was checked, and [written_as] is the type that [e] had
+    before it was converted: `int` for a label `3` where the operand of the
+    `switch` is a `long`. *)
+
 val literal_of : Source.Span.t -> Interface.constant -> Typed.expr
 (** [literal_of span constant] is [constant] as the literal that a use of its
     name at [span] stands for. *)

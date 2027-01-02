@@ -718,6 +718,26 @@ int main() {
 
 The rule for all else is `Constant.conversion`, which lets a `float` round and `-1` fit an `unsigned`. The two are apart, as only a constant must keep its value (`DESIGN.md`, "It has exactly the value that is written").
 
+### An integer constant has a value first, and then its operands are checked
+
+`3` is the value of `(int)(1.5 + 2)`, and the expression cannot be the length of an array, as it computes with floating numbers (`DESIGN.md`, "An integer constant expression computes with integers"). So a length, an enumerator, a width, an index of a designator and a `case` label take two steps, in `Expression.required_integer`:
+
+```c
+constexpr double HALF = 0.5;
+
+int[1 / 0] zero = {};            // error: evaluation of the length of an array failed
+int[1 || HALF > 0] one = {};     // error: cannot use a floating operand in the length of an array
+```
+
+1. `Constant.required` evaluates the typed tree. `1 / 0` ends here.
+2. `Constant_operands.check` looks for an operand that is not allowed, also in what is not evaluated. It finds `HALF`.
+
+The second step comes last, as its help is to give the value to a `constexpr` constant. That works only if there is a value.
+
+It walks the syntax and not the typed tree, which has only `Int 2` for `(int)2.5` and for `(int)(float)2.5`, where C allows the first alone. The type of a cast is then read a second time, and what that reports is dropped (`cast_written` in `expression.ml`).
+
+A floating constant has its `origin`, so that a macro of a C header counts as its value and a `constexpr double` does not. An integer macro has none, as it is a number like each other.
+
 ### The constant of a module is compared with its module type
 
 A module is compared with its module type by the type of each constant, and then by its value:

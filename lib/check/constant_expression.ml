@@ -10,7 +10,9 @@ let not_a_constant (purpose : Interface.Elaborate.constant_purpose) =
 
 let integer_constant st purpose e : Integer.typed_value option =
   let value = Expression.infer st e in
-  match (value.ty, Constant.required ~call:st.call value) with
+  match
+    (value.ty, Expression.required_integer st e ~written_as:value.ty value)
+  with
   | Integer ty, Ok constant -> Some { ty; value = Constant.int_of constant }
   | Bool, Ok constant ->
       Some { ty = Integer.int; value = Constant.int_of constant }
@@ -39,7 +41,7 @@ let constant_of_value ~(declared : Ty.t) (value : Typed.constant) :
   | Enum enum, Int_value { value; _ } -> Enum_constant { enum; value }
   | _, Int_value { ty; value } -> Integer_constant { ty; value }
   | _, Floating_value { ty; value } ->
-      Floating_constant { ty; value; usable = Everywhere }
+      Floating_constant { ty; value; origin = Clam_constant }
   | _, Bool_value value -> Bool_constant value
   | _, Null_value _ -> Null
   | ( _,
@@ -190,8 +192,8 @@ let initializer_value st ~name ~declared e : Interface.evaluation =
   | Error (Call_failed { failure = Being_checked _; _ }) ->
       Needs_function_being_checked
   | Error
-      ((Not_constant | Undefined _ | Already_reported | Call_failed _) as error)
-    ->
+      (( Not_constant | Forbidden _ | Undefined _ | Already_reported
+       | Call_failed _ ) as error) ->
       report_not_constant st e error;
       Evaluation_reported
 
