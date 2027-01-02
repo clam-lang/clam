@@ -1,6 +1,6 @@
 module stdio = #include "<stdio.h>";
 
-// GCC gives AFTER the type `int` again. Clang does not.
+// AFTER fits in an `int`, and has the type of the enum all the same, which is `long`.
 type Low = enum { BEFORE = -2147483649, AFTER, TWICE = AFTER * 2 };
 
 int main() {

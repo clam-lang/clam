@@ -14,7 +14,7 @@
     Clang does not warn of such a call until it makes the machine code, and it
     is only asked to read the C. So the calls are looked for in Core, where each
     functor is applied: a call of `by::f` in its body is one of `old::f` there.
-    A call through a pointer is not found, and GCC does not warn of it either.
+    A call through a pointer is not found, and clang does not warn of it either.
 *)
 
 val find : Core.t -> (Source_map.place * string) list

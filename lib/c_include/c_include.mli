@@ -125,8 +125,8 @@ val imports : entity list -> t list
 
 val compiler : string
 (** The program that compiles the C that we generate, and that knows where the
-    headers of C are: `clang`. It is not `clang`, which is another compiler on
-    most Linux systems. *)
+    headers of C are: `clang`. It is not `cc`, which is another compiler on most
+    Linux systems. *)
 
 val dialect : string list
 (** The options that say which C this is. The headers are read with them, and

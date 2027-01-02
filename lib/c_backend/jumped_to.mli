@@ -13,9 +13,8 @@
     }
     v}
 
-    A label there would be the last thing in the C of `pick`. GCC then takes the
-    end of the function for one that can be reached, at `-O0` with the address
-    sanitizer, and warns that nothing is returned. *)
+    So the C of `pick` has no label after its `switch`. For the same reason,
+    [Shallow] knows that nothing goes on after it. *)
 
 type t
 
