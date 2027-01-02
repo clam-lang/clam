@@ -79,6 +79,16 @@ let%expect_test "what is not about the program" =
   [%expect
     {| clang cannot read line 1 of the generated C: use of undeclared identifier 'b' |}]
 
+let%expect_test "a pointer to a function of another type" =
+  show ~without_text:Is_shown
+    {|typedef void visit(__attribute__((noescape)) int *at);
+void add(int *at);
+visit *right = add;
+void wrong(long *at);
+void (*f)(int *) = wrong;|};
+  [%expect
+    {| clang warns about line 5 of the generated C: incompatible function pointer types initializing 'void (*)(int *)' with an expression of type 'void (long *)' [-Wincompatible-function-pointer-types] |}]
+
 (* The pragma turns a warning on that [C_warnings] does not ask for, so it has no
    text for it. A new clang can have such a one in a group that is on. *)
 let%expect_test "a warning without a text" =
