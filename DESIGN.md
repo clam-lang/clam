@@ -4443,6 +4443,27 @@ int first(int *p) __attribute__((nonnull));
 
 `first` is an `int(int*)` here, in either order of the two. In a file that reaches only a header with the first declaration, it is an `int(int*?)`. A `restrict` is the other way round, and has to be in every declaration (see "A function of a C header has the `restrict` that every declaration of it has"): without it in one of them, C lets a caller do more.
 
+**A result** is a `T*` if the header marks it, with `_Nonnull` or the attribute `returns_nonnull`. C leaves it undefined if such a function returns a null, and compilers remove a check for it:
+
+```c
+// names.h
+__attribute__((returns_nonnull)) const char *name(int id);
+const char *nickname(int id);
+```
+
+```c
+// names.clm
+module names = #include "names.h";
+
+char initial(int id) {
+    const char*? short_name = names::nickname(id); // a `const char*?`: the header says nothing
+    if (short_name != nullptr) return *short_name;
+    return *names::name(id); // fine: a `const char*`, which needs no check
+}
+
+const char*?(int)* find = names::name; // fine: a caller through `find` checks for a null that never comes
+```
+
 **What is not in the type.**
 
 - An argument for the `...` has no parameter. `text::print(c"%s", nullptr)` is accepted with a warning, where clang sees the null, and one that is only null when the program runs is not found.

@@ -1,0 +1,12 @@
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+int*?()* may_be_null = own::shared; // as the type of a function that may return a null
+
+int main() {
+    int* p = own::shared(); // no check is needed
+    *p += 1;
+    int*? q = may_be_null();
+    stdio::printf(c"%d %d %d\n", *p, *q!, own::chosen()(p));
+    return 0;
+}

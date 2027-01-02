@@ -1,0 +1,29 @@
+// A result that a header marks as never null is a `T*`
+module own = #include "own.h";
+
+module type Named { char* name(); }
+
+module type Maybe { char*? name(); }
+
+module type Strict { char* maybe(); }
+
+module named : Named = own; // fine: its own type
+module unsure : Maybe = own; // fine: a caller checks for no reason
+module strict : Strict = own; // error: `maybe` is not marked
+
+char*()* direct = own::name; // fine
+char*?()* checked = own::name; // fine
+char*()* unmarked = own::maybe; // error: mismatched types
+
+int all() {
+    int sum = *own::name()
+        + *own::title()
+        + *own::label()
+        + *own::both(own::name()); // fine
+    sum += *own::first() + *own::second(); // fine
+    own::chosen()(); // fine: a function that is not null
+    sum += *own::chosen()(); // error: its result may be null
+    sum += *own::maybe(); // error: may be null
+    sum += *own::other(own::name()); // error: only the parameter is marked
+    return sum + *own::old(); // error: the text of `deprecated` is no mark
+}
