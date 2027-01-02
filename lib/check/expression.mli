@@ -305,6 +305,10 @@ val assigned :
     If `n` is 256, the first fails. The second stores 0, as the cast says that
     only the low 8 bits are meant. *)
 
+val slice_member_names : string list
+(** [slice_member_names] is the members that `.` finds in a slice: `ptr` and
+    `len`. *)
+
 val find_member : State.t -> Ty.Body_id.t -> string -> found option
 (** [find_member st id name] is the member [name] of the struct or union [id],
     or the case [name] of an enum union. It also looks in anonymous members:

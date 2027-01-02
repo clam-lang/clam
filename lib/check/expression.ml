@@ -253,24 +253,14 @@ type found = {
   body_id : Ty.Body_id.t;  (** of the struct or union that has [member] *)
 }
 
-let rec find_member st id name =
-  Ty.all_members (structs st) id
-  |> Iarray.find_mapi (fun index ({ slot; _ } as member : Ty.member) ->
-      match (member.name, slot.ty) with
-      | Some other, _ when String.equal other name ->
-          Some
-            {
-              through = [];
-              member = typed_member index member;
-              slot;
-              body_id = id;
-            }
-      | None, (Struct inner | Union inner) ->
-          find_member st inner name
-          |> Option.map (fun found ->
-              let through = (typed_member index member, slot) in
-              { found with through = through :: found.through })
-      | (Some _ | None), _ -> None)
+let find_member st id name =
+  let typed (index, ({ slot; _ } as member : Ty.member)) =
+    (typed_member index member, slot)
+  in
+  Ty.find_member (structs st) id name
+  |> Option.map (fun ({ index; member; body_id; outer } : Ty.named_member) ->
+      let member, slot = typed (index, member) in
+      { through = List.rev_map typed outer; member; slot; body_id })
 
 let note_member st name = function
   | Some { body_id; member = { index; _ }; _ } ->
@@ -581,10 +571,15 @@ type located =
   | Function_at of Typed.expr  (** a function, by a pointer to it *)
   | In_place of Typed.place * Ty.slot
   | Value of Typed.expr  (** in no place of its own, as what a call returns *)
+  | Without_value of Ty.t
+      (** a variable that may have no value yet, or a part of one, where that
+          was reported. It is read as an [Error]. The type is the declared one,
+          for [note_unknown_member]. *)
 
 type sequence =
   | Sequence of Typed.sequence * Ty.slot  (** and what each element is *)
   | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
+  | Elements_without_value of Ty.t  (** as [Without_value], of one element *)
 
 (* The next types are for braced initializers. This is what happens to `b`:
 
@@ -672,33 +667,47 @@ let report_only_called (st : State.t) e = function
       |> Option.iter (fun type_in_c ->
           report_expr st e (fun span ->
               Errors.only_called span ~name:(Symbol.name symbol) ~type_in_c))
-  | Function_at _ | In_place _ | Value _ -> ()
+  | Function_at _ | In_place _ | Value _ | Without_value _ -> ()
 
-let located_ty = function
+let located_ty : located -> Ty.t = function
   | In_place (_, { ty; _ }) -> Ty.drop_outer_restrict ty
   | Value { ty; _ } -> ty
   | Function_at pointer -> pointee pointer
+  | Without_value _ -> Error
+
+(* Notes that [token] is no member of [base]. *)
+let note_unknown_member st token base =
+  let base =
+    match base with
+    | Without_value ty -> ty
+    | In_place _ | Value _ | Function_at _ -> located_ty base
+  in
+  State.note_unknown_member st token ~base
 
 type slice_member = Length | First
 
-let slice_member_of = function
-  | "len" -> Some Length
-  | "ptr" -> Some First
-  | _ -> None
+let slice_members = [ First; Length ]
+let name_of_slice_member = function First -> "ptr" | Length -> "len"
+let slice_member_names = List.map name_of_slice_member slice_members
+
+let slice_member_of name =
+  List.find_opt
+    (fun member -> String.equal (name_of_slice_member member) name)
+    slice_members
 
 (* Whether [x.f(a)] can only be a method call, for the type of [x]: one with a
    module of its own that has no member of that name. *)
-let rec is_method st (token : Token.t) (ty : Ty.t) =
+let is_method st (token : Token.t) (ty : Ty.t) =
+  let ty = Ty.through_pointers ty in
   match (ty, Token.name token) with
-  | Pointer { pointee; _ }, _ -> is_method st token pointee
   | (Struct id | Union id), Some name ->
       Option.is_none (without_size st ty)
       && Option.is_none (find_member st id name)
   | Slice _, Some name -> Option.is_none (slice_member_of name)
   | Abstract _, _ -> true
-  | ( ( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
-      | Union _ | Enum_union _ | Function _ | Enum _ | Array _ | Slice _ | Error
-        ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Union _ | Enum_union _ | Function _ | Enum _ | Array _
+      | Slice _ | Error ),
       _ ) ->
       false
 
@@ -1084,6 +1093,7 @@ and load e = function
         (Ty.drop_outer_restrict slot.ty)
   (* As in C, a function that is used as a value is a pointer to it. *)
   | Function_at value | Value value -> value
+  | Without_value _ -> invalid (expr_span e)
 
 and locate st e =
   match misread_type st e with
@@ -1099,11 +1109,13 @@ and locate_as_read st e =
   | Expr_paren p ->
       Expr_paren.inner p
       |> Option.fold ~none:(Value (invalid (node_span p))) ~some:(locate st)
-  | Expr_prefix p when Expr_prefix.op p = Some Dereference ->
-      let pointer =
-        infer_opt st ~within:(node_span p) (Expr_prefix.operand p)
-      in
-      dereference st e pointer
+  | Expr_prefix p when Expr_prefix.op p = Some Dereference -> (
+      match Expr_prefix.operand p with
+      | None -> Value (invalid (node_span p))
+      | Some operand -> (
+          match locate st operand with
+          | Without_value (Pointer { pointee; _ }) -> Without_value pointee
+          | pointer -> dereference st e (load operand pointer)))
   | Expr_member f -> locate_member st f
   | Expr_index i -> locate_element st i
   | _ -> Value (infer st e)
@@ -1124,8 +1136,8 @@ and locate_name st e use =
   | Some (symbol, Local_or_global { ty; _ }) when Flow.is_unset st.flow symbol
     ->
       Flow.assign st.flow symbol;
-      Value
-        (reject st e (fun span -> Errors.unset span (Symbol.name symbol) ty))
+      report_expr st e (fun span -> Errors.unset span (Symbol.name symbol) ty);
+      Without_value ty
   | Some (symbol, Local_or_global ({ ty = Optional ty; _ } as slot))
     when Flow.is_present st.flow symbol ->
       let present = Ty.mutable_ ty |> Ty.inside slot.access in
@@ -1181,7 +1193,7 @@ and through_pointers st e located =
   match located with
   | In_place (_, { ty = Pointer _; _ }) | Value { ty = Pointer _; _ } ->
       through_pointers st e (dereference st e (load e located))
-  | In_place _ | Function_at _ | Value _ -> located
+  | In_place _ | Function_at _ | Value _ | Without_value _ -> located
 
 and locate_member st f =
   match (Expr_member.base f, Expr_member.name f) with
@@ -1191,19 +1203,42 @@ and locate_member st f =
 
 (* [span] is that of the member, with its base. *)
 and member_at st base token located ~span =
-  let located = through_pointers st base located in
-  match located_ty located with
-  | Slice slice ->
-      let element = Ty.element slice in
-      Value (slice_member st token (load base located) element ~span)
-  | ty -> member_of st base token located ty ~span
+  let reached = through_pointers st base located in
+  let found =
+    match (reached, located_ty reached) with
+    | Without_value ty, _ -> member_without_value st token ty
+    | (In_place _ | Value _ | Function_at _), Slice slice ->
+        let element = Ty.element slice in
+        slice_member st token (load base reached) element ~span
+        |> Option.map (fun part -> Value part)
+    | (In_place _ | Value _ | Function_at _), ty ->
+        member_of st base token reached ty ~span
+  in
+  match found with
+  | Some member -> member
+  | None ->
+      note_unknown_member st token located;
+      Value (invalid span)
+
+(* The variable was reported, so what is wrong with its member is not. This does
+   not read the members of a struct, as [without_size] would: that can report a
+   cycle, which would be another mistake in the same place. *)
+and member_without_value st token ty =
+  match (Ty.through_pointers ty, Token.name token) with
+  | (Struct id | Union id), Some name when members_are_known st id ->
+      find_member st id name
+      |> Option.map (fun { slot; _ } -> Without_value slot.ty)
+  | _ -> None
 
 and member_of st base token located ty ~span =
   match (member st base token ty, located) with
-  | None, _ -> Value (invalid span)
-  | Some _, Function_at _ -> failwith "a member of a function"
+  | None, _ -> None
+  | Some _, (Function_at _ | Without_value _) ->
+      failwith "a member of a function, or of what has no value"
   | Some { through; member; slot; body_id = _ }, (In_place _ | Value _) ->
-      List.fold ~init:located (step_into st ~span) (through @ [ (member, slot) ])
+      Some
+        (List.fold ~init:located (step_into st ~span)
+           (through @ [ (member, slot) ]))
 
 (* As in C, a member of what is `const` or `volatile` is so too. *)
 and step_into st ~span located (member, (slot : Ty.slot)) =
@@ -1217,18 +1252,21 @@ and step_into st ~span located (member, (slot : Ty.slot)) =
         (typed span
            (Member_of { value; member })
            (Ty.drop_outer_restrict slot.ty))
-  | Function_at _ -> failwith "a member of a function"
+  | Function_at _ | Without_value _ ->
+      failwith "a member of a function, or of what has no value"
 
 and slice_member st (token : Token.t) slice element ~span =
   match Token.name token with
-  | None -> invalid span
+  | None -> None
   | Some name -> (
       match slice_member_of name with
-      | Some Length -> typed span (Length_of slice) (Integer Integer.size)
-      | Some First -> typed span (Pointer_of slice) (Ty.pointer_to element)
+      | Some Length ->
+          Some (typed span (Length_of slice) (Integer Integer.size))
+      | Some First ->
+          Some (typed span (Pointer_of slice) (Ty.pointer_to element))
       | None ->
           report st (Errors.no_slice_member token.span name);
-          invalid span)
+          None)
 
 and locate_element st i =
   match Expr_index.base i with
@@ -1242,6 +1280,7 @@ and locate_element st i =
           In_place (Element { base; index; at }, element)
       | Some (Array_alone (array, element)) ->
           Value (typed (node_span i) (Element_of { array; index; at }) element)
+      | Some (Elements_without_value element) -> Without_value element
       | None -> Value (invalid (node_span i)))
 
 (* What is indexed or sliced:
@@ -1265,6 +1304,7 @@ and sequence st e ~otherwise =
         Some (Sequence (base, element))
   in
   match (ty, located) with
+  | _, Without_value ty -> elements_without_value ty
   | _, In_place (place, ({ ty = Array { element; length }; _ } as array)) ->
       let element = Parts.element (layout_of_complete st) ~array element in
       Some (Sequence (In_array { place; length }, element))
@@ -1287,6 +1327,15 @@ and sequence st e ~otherwise =
       _ ) ->
       rejected (fun span -> otherwise span ty)
   | Error, _ -> None
+
+and elements_without_value = function
+  | Array { element = ty; _ }
+  | Slice { element = ty; _ }
+  | Pointer { pointee = ty; _ } ->
+      Some (Elements_without_value ty)
+  | Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Function _
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Error ->
+      None
 
 (* As in C, an index can have any integer type. *)
 and index st ~within e =
@@ -1317,7 +1366,7 @@ and slice st s =
             (Part { base; low; high; at = operator_span s })
             (Ty.slice_of element)
       | Some (Array_alone _) -> reject st written Errors.slice_of_value
-      | None -> invalid (node_span s))
+      | Some (Elements_without_value _) | None -> invalid (node_span s))
 
 (* The member that a token names in a value of type [ty], which [base] has. *)
 and member st base (token : Token.t) (ty : Ty.t) =
@@ -1348,7 +1397,7 @@ and place st e ~otherwise = place_of st e (locate st e) ~otherwise
 and place_of st e located ~otherwise =
   match (located, without_parens e) with
   | In_place (place, slot), _ -> Some (place, slot)
-  | Value { ty = Error; _ }, _ -> None
+  | (Value { ty = Error; _ } | Without_value _), _ -> None
   | Value { kind = Length_of _ | Pointer_of _; _ }, _ ->
       report_expr st e Errors.part_of_slice;
       None
@@ -1933,7 +1982,8 @@ and selection st ~within = function
   | Some e -> (
       match locate st e with
       | In_place (_, slot) as located -> (load e located, Some slot)
-      | (Function_at _ | Value _) as located -> (load e located, None))
+      | (Function_at _ | Value _ | Without_value _) as located ->
+          (load e located, None))
 
 and infer_non_void st ~within e =
   let value : Typed.expr = infer_opt st ~within e in
@@ -2210,10 +2260,11 @@ and called_as_read st written =
       match (Expr_member.base f, Expr_member.name f) with
       | Some base, Some token ->
           let located = locate st base in
-          if is_method st token (located_ty located) then
+          if is_method st token (located_ty located) then (
+            note_unknown_member st token located;
             Value
               (reject st written (fun span ->
-                   Diagnostic.not_implemented span "method calls are"))
+                   Diagnostic.not_implemented span "method calls are")))
           else member_at st base token located ~span:(node_span f)
       | _ -> Value (invalid (node_span f)))
   | Expr_path _ -> locate_name st written Called

@@ -134,6 +134,9 @@ let known_body { structs; progress; _ } id =
   if Body_progress.is_known progress id then Body_id.Map.find_opt id !structs
   else failwith "the members of a struct that are still being read"
 
+let members_are_known { structs; progress; _ } id =
+  Body_progress.is_known progress id && Body_id.Map.mem id !structs
+
 let bodies ~structs ~enums =
   let rec bodies =
     lazy

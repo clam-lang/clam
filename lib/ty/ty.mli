@@ -236,6 +236,33 @@ val members : structs -> Body_id.t -> (int * member) list
     padding, each with its index there. For `Reading` above the indexes are 0, 1
     and 3. It raises where [all_members] does. *)
 
+type named_member = {
+  index : int;  (** its index in [body_id], as in {!all_members} *)
+  member : member;
+  body_id : Body_id.t;  (** the struct or union that it is declared in *)
+  outer : (int * member) list;
+      (** the anonymous members that it is in, the innermost first, each with
+          its index *)
+}
+(** A member that `.` finds by its name. *)
+
+val find_member : structs -> Body_id.t -> string -> named_member option
+(** [find_member structs id name] is the member [name] of the struct or union
+    [id], or of an anonymous one in it, or the case [name] of an enum union. For
+    `part` of `Reading` above, the [outer] is the union, at index 3. It raises
+    where [all_members] does. *)
+
+val member_names : structs -> Body_id.t -> string list
+(** [member_names structs id] is each name that {!find_member} finds in [id], in
+    the order that they are declared: `name`, `kind`, `whole` and `part` for
+    `Reading` above. A name that is declared twice, which is an error, is there
+    twice. It raises where [all_members] does. *)
+
+val through_pointers : t -> t
+(** [through_pointers t] is where `.` looks for a member of a [t]: for a
+    `Point**` it is `Point`. It does not go through an [Optional]: a `Point*?*`
+    gives the `Point*?`. *)
+
 val has_any_alignment : t -> bool
 (** [has_any_alignment t] is whether a value of type [t] can be at every
     address: a `bool`, an integer of 8 bits, or an array of these. A member of a

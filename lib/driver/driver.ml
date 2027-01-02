@@ -39,6 +39,7 @@ type analysis = {
   types : Interface.t;
   locals : Ty.slot Symbol.Map.t;
   constants : Interface.constant Symbol.Map.t;
+  unknown_members : Check.unknown_member list;
   structs : Ty.structs;
   header_places : C_headers.places Symbol.Map.t;
   headers_read : Path.t list;
@@ -1025,7 +1026,7 @@ let analyse_implementation st path =
   let {
     module_ =
       { parsed; names; noted_names; noted; constexpr = { uses; _ }; types; _ };
-    checked = { typed; constants; diagnostics = _ };
+    checked = { typed; constants; unknown_members; diagnostics = _ };
   } =
     check_module st path
   in
@@ -1041,6 +1042,7 @@ let analyse_implementation st path =
     types;
     locals = typed.locals;
     constants;
+    unknown_members;
     structs = typed.structs;
     header_places = C_headers.places st.headers;
     headers_read = C_headers.files st.headers;
@@ -1063,6 +1065,7 @@ let analyse_interface st path =
         types;
         locals = Check.locals checked;
         constants = Check.constants checked;
+        unknown_members = Check.unknown_members checked;
         structs = types.structs;
         header_places = C_headers.places st.headers;
         headers_read = C_headers.files st.headers;
@@ -1669,7 +1672,7 @@ let check_functors_of st id =
          let resolved, name_diagnostics =
            Resolve.functors ~loaded:st.loaded names tree ~after:uses
          in
-         let { Check.typed; diagnostics; constants = _ } =
+         let { Check.typed; diagnostics; constants = _; unknown_members = _ } =
            Check.functors_of target ~loaded:st.loaded names ~resolved
              ~interface:types ~real ~constexpr:checked
              ~of_modules:(of_modules st) { path; text } tree
