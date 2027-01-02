@@ -29,7 +29,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | `Identity.of_referent workspace analysis referent` | what a referent is, in a form that `Identity.same` compares, also with a name of another file |
 | `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
 | `Occurrences.in_file workspace path` | every name in the file, with what it stands for, its role and its moniker |
-| `Rename.at workspace path offset` | the names that a rename of the name at the offset changes, in every file, or why it is refused |
+| `Rename.at workspace path offset ~new_name` | the names that a rename of the name at the offset to `new_name` changes, in every file, or why it is refused |
 
 With the three files of the next section open (`shape_interface`, `shape` and `main` are their texts), this goes to the definition of `sum` in `shape::sum`, at the offset 100 of `main.clm`:
 
@@ -154,7 +154,7 @@ The `|` after `copy` is where an editor has the cursor behind a word that was ju
 
 `Name.spelled analysis "copy"` gives both names `copy`, each with the symbol `copy#2`.
 
-`Name.all analysis` gives every name of the file, each token once, in the order of the text. A word that is no name is not one of them, though `Name.at` finds a referent there: `#include`, and the other words of `module shape = #include "shape";`.
+`Name.all analysis` gives every name of the file, each token once for each thing that it stands for, in the order of the text. A word that is no name is not one of them, though `Name.at` finds a referent there: `#include`, and the other words of `module shape = #include "shape";`.
 
 ## Only names answer
 
@@ -398,6 +398,25 @@ A path that is not looked up has no names that answer. These were answered from 
 A name in the path of a module that is not found used to stand for the module that the declaration declares, as `missing` did for `a` in `module a = missing;`. Now a name in a path stands for what `Modules` noted, or for nothing. The first byte of such a name still gets `m`, from the `(` or the `=` just before it, as every word of the declaration but its paths stands for `m` (see "The kind of name decides where its referent is found").
 
 A name that answers now, and did not before, is the module of a `using module shape;` and of `using shape::{Point};`, and each name that a `using` gives one by one, as `Point` there, which uses the `Point` of `shape` ([modules.md](modules.md), "A `using` is only for its own file").
+
+Such a name can stand for several things at once, as an entity, a module and a module type can have one name. Here `inner` of the `using` stands for the variable and the module:
+
+```c
+// lib.clm
+int inner = 3;
+
+module inner { int depth = 1; }
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+using lib::inner; // `inner` is the variable and the module
+
+int twice() { return inner + inner::depth; } // the variable, then the module
+```
+
+So the table keeps a name once for each thing that it stands for, and `Named.at` and `Name.at` give a list, which is one name but at such a `using`. Highlight and the references of the `using` are those of both, and going to a definition gives both.
 
 Each name of a module, a functor or a module type also says where it is bound: the module that has it among its names (`Named.name.bound_in`, and [modules.md](modules.md), "A name of a module is known by the module that binds it"). Only a rename asks this (see "A rename follows what is matched by name").
 
@@ -850,7 +869,9 @@ Each file is checked once, and gives its links once. A link between a node in th
 | a name of a C header, or of the compiler, as `size_t` | those files are not the user's |
 | a declaration in a module outside the workspace | the rename would change a file that the editor does not have |
 | a member of a struct in a module type | it is not decided yet what renames it |
-| a new name that is no identifier, or a keyword | `Rename.check_new_name` asks the lexer |
+| a name of a module whose binding is not known | the rename could change it or not |
+| a `using` that brings in a thing that is renamed, and one that is not, by one name | renaming the `using` breaks the second, and leaving it breaks the first |
+| a new name that is no identifier, or a keyword | `Rename.at` asks the lexer |
 
 Each is a `Rename.refusal`, with its message in `Rename.refusal_message`.
 
@@ -1148,7 +1169,7 @@ int positive(int n) {
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
 - A rename of a member of a struct that a module type declares.
-- A rename that would give a name to two things in one scope is not refused.
+- A rename does not check capture: that the new name clashes with another in one scope, or hides one. A later change adds this.
 
 ## Where to look
 

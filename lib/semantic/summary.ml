@@ -156,9 +156,16 @@ let of_referent workspace analysis : Named.referent -> string option = function
 
 let at workspace path offset =
   match Workspace.analysis workspace path with
-  | Ok analysis ->
-      Name.at analysis offset
-      |> Option.and_then (fun ({ span; referent; _ } : Name.t) ->
-          of_referent workspace analysis referent
-          |> Option.map (fun text -> { span; text }))
+  | Ok analysis -> (
+      let names = Name.at analysis offset in
+      let texts =
+        List.filter_map
+          (fun ({ referent; _ } : Name.t) ->
+            of_referent workspace analysis referent)
+          names
+      in
+      match (names, texts) with
+      | { span; _ } :: _, _ :: _ ->
+          Some { span; text = String.concat "\n" texts }
+      | [], _ | _ :: _, [] -> None)
   | Error _ -> None

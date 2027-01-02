@@ -31,8 +31,9 @@ type taken = {
 
 (** A name in the braces of a `using`, or the last of `using shape::Point;`, as
     a path of one name that is found in the module that the `using` takes it
-    from, with what it brings in. A name that brings in an entity and a module
-    at once is the entity here. *)
+    from, with one thing that it brings in. A name that brings in an entity and
+    a module at once, as `inner` after [int inner = 3;] and
+    [module inner { int depth = 1; }], is two of these. *)
 type name_named =
   | Entity_named of Module_contents.entity Path_lookup.looked_up
       (** `Point` in `using shape::{Point};` *)
@@ -50,7 +51,8 @@ type brought_in = {
           up: `shape` in `using shape::Point;` and in `using module shape;`. It
           is [None] if the `using` has no such path. *)
   names_named : name_named list;
-      (** each name that it brings in, if that is known *)
+      (** each name that it brings in, once for each thing that it brings in and
+          that is known *)
 }
 
 val bring_in :

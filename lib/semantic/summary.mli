@@ -37,6 +37,8 @@ val of_referent :
 
 val at : Workspace.t -> Path.t -> Source.Offset.t -> t option
 (** [at workspace path offset] is the name at [offset] in the file at [path],
-    with its summary, as {!of_referent} gives it. It is [None] where {!Name.at}
-    finds nothing, where {!of_referent} has no summary, and if the file could
-    not be checked. *)
+    with its summary, as {!of_referent} gives it. A name of a `using` that
+    brings in several things has the summary of each, on a line of its own, as
+    [int inner] and [module inner]. It is [None] where {!Name.at} finds nothing,
+    where {!of_referent} has no summary, and if the file could not be checked.
+*)

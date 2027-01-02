@@ -15,42 +15,56 @@ let contains ~word text =
   in
   from 0
 
-(* The name that the references are of: its identity, and how it is spelled. *)
-type wanted = { identity : Identity.t; word : string }
+(* The name that the references are of: the identity of each thing that it
+   stands for, which is one but for a name of a `using`, and how it is
+   spelled. *)
+type wanted = { identities : Identity.t list; word : string }
 
 let wanted workspace (analysis : Driver.analysis) offset =
   match (Name.at analysis offset, Name.word_at analysis offset) with
-  | Some named, Some word ->
+  | (_ :: _ as names), Some word ->
       Some
         {
-          identity = Identity.of_referent workspace analysis named.referent;
+          identities =
+            List.map
+              (fun ({ referent; _ } : Name.t) ->
+                Identity.of_referent workspace analysis referent)
+              names;
           word;
         }
-  | Some _, None | None, _ -> None
+  | [], _ | _ :: _, None -> None
 
 (* The names in the root of [analysis] that are spelled as [wanted] is and are
-   the same thing, and whose role [keep] is true for. The identity of each
-   referent is found once, for its first name. *)
-let same_names workspace { identity; word } ~keep (analysis : Driver.analysis) =
+   one of the things that it stands for, and whose role [keep] is true for. The
+   identity of each referent is found once, for its first name. A name that
+   stands for several of them is there once: its names are next to each other
+   in [Name.spelled]. *)
+let same_names workspace { identities; word } ~keep (analysis : Driver.analysis)
+    =
   let root = Workspace.canonical workspace analysis.root.path in
-  let add_if_same (identities, spans) ({ span; referent; site; _ } : Name.t) =
-    let identity_of_name, identities =
-      match Named.Referent_map.find_opt referent identities with
-      | Some identity_of_name -> (identity_of_name, identities)
+  let add_if_same (known, spans) ({ span; referent; site; _ } : Name.t) =
+    let identity_of_name, known =
+      match Named.Referent_map.find_opt referent known with
+      | Some identity_of_name -> (identity_of_name, known)
       | None ->
           let identity_of_name =
             Identity.of_referent workspace analysis referent
           in
           ( identity_of_name,
-            Named.Referent_map.add referent identity_of_name identities )
+            Named.Referent_map.add referent identity_of_name known )
     in
     let role =
       Identity.role identity_of_name site
         ~at:{ path = root; start = span.start }
     in
-    if Identity.same identity identity_of_name && keep role then
-      (identities, span :: spans)
-    else (identities, spans)
+    let is_last =
+      match spans with last :: _ -> Source.Span.equal last span | [] -> false
+    in
+    if
+      List.exists (Identity.same identity_of_name) identities
+      && keep role && not is_last
+    then (known, span :: spans)
+    else (known, spans)
   in
   Name.spelled analysis word
   |> List.fold_left add_if_same (Named.Referent_map.empty, [])

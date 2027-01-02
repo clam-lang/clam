@@ -61,17 +61,20 @@ let site_name : Named.site -> string = function
   | Declares_here In_module_type -> "declared in a module type"
   | Uses_here -> "used"
 
-let print_at named offset =
-  match Named.at named (Source.Offset.of_int offset) with
-  | None -> Format.printf "%d: nothing@." offset
-  | Some { span; referent = Member { index; _ }; site; _ } ->
+let print_name offset : Named.name -> unit = function
+  | { span; referent = Member { index; _ }; site; _ } ->
       Format.printf "%d: %a, the member %d, %s@." offset Source.Span.pp span
         index (site_name site)
-  | Some { span; referent = Symbol symbol; site; _ } ->
+  | { span; referent = Symbol symbol; site; _ } ->
       Format.printf "%d: %a, %a, %s@." offset Source.Span.pp span Symbol.pp
         symbol (site_name site)
-  | Some { referent = Module _ | Functor _ | Module_type _; _ } ->
+  | { referent = Module _ | Functor _ | Module_type _; _ } ->
       Format.printf "%d: a module@." offset
+
+let print_at named offset =
+  match Named.at named (Source.Offset.of_int offset) with
+  | [] -> Format.printf "%d: nothing@." offset
+  | names -> List.iter (print_name offset) names
 
 let print_declaration named what referent =
   match Named.places named referent with
@@ -121,10 +124,15 @@ let%expect_test "what is declared in another file is not declared here" =
     |}]
 
 let%expect_test "two names at one offset that stand for different things" =
-  (match Named.of_names [ x_used; { x_used with referent = member 1 } ] with
-  | _ -> print_endline "kept"
-  | exception Invalid_argument message -> print_endline message);
-  [%expect {| Named.of_names: two referents at 69..70 |}]
+  (* as the name of a `using` that brings in two things, and once each where it
+     is noted twice *)
+  let other = { x_used with referent = member 1 } in
+  print_at (Named.of_names [ x_used; other; x_used; other ]) 69;
+  [%expect
+    {|
+    69: 69..70, the member 0, used
+    69: 69..70, the member 1, used
+    |}]
 
 (* The names of
 

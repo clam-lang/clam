@@ -1,5 +1,4 @@
-type file_edits = { path : Path.t; text : string; spans : Source.Span.t list }
-type t = { word : string; files : file_edits list }
+type file_edits = { path : Path.t; spans : Source.Span.t list }
 
 type refusal =
   | No_name
@@ -9,8 +8,21 @@ type refusal =
   | Built_in of string
   | Outside_workspace of { word : string; module_ : Path.t }
   | Member_in_module_type of string
+  | Binding_unknown of { word : string; path : Path.t }
+  | Brings_in_another of {
+      word : string;
+      path : Path.t;
+      other : Named.referent;
+    }
   | Not_an_identifier of string
   | Keyword of string
+
+let kind_of : Named.referent -> string = function
+  | Symbol _ -> "entity"
+  | Module _ -> "module"
+  | Functor _ -> "functor"
+  | Module_type _ -> "module type"
+  | Member _ -> "member"
 
 let refusal_message = function
   | No_name -> "there is no name here to rename"
@@ -31,6 +43,14 @@ let refusal_message = function
       Format.sprintf
         "cannot rename `%s`, a member of a struct that a module type declares"
         word
+  | Binding_unknown { word; path } ->
+      Format.asprintf
+        "cannot rename `%s`: the module that binds a `%s` in `%a` is not known"
+        word word Path.pp path
+  | Brings_in_another { word; path; other } ->
+      Format.asprintf
+        "cannot rename `%s`: a `using` in `%a` also brings in the %s `%s`" word
+        Path.pp path (kind_of other) word
   | Not_an_identifier name -> Format.sprintf "`%s` is not an identifier" name
   | Keyword name -> Format.sprintf "`%s` is a keyword" name
 
@@ -276,20 +296,65 @@ let rec check_files workspace st =
                (Ok { st with checked = analysis :: st.checked })
           |> fun st -> Result.bind st (check_files workspace))
 
-let spans_renamed { word; renamed; _ } (analysis : Driver.analysis) =
-  Name.spelled analysis word
-  |> List.filter_map (fun (name : Name.t) ->
-      match node_of_name ~word name with
-      | Some node when Node_map.mem node renamed -> Some name.span
-      | Some _ | None -> None)
+(* The names spelled [word] in the root of [analysis], with the names of one
+   token together: a name of a `using` stands for each thing that it brings in,
+   and those names are next to each other in [Name.spelled]. *)
+let tokens_spelled analysis word =
+  List.fold_right
+    (fun (name : Name.t) tokens ->
+      match tokens with
+      | (first :: _ as same_token) :: rest
+        when Source.Span.equal (first : Name.t).span name.span ->
+          (name :: same_token) :: rest
+      | _ -> [ name ] :: tokens)
+    (Name.spelled analysis word)
+    []
+
+(* [f] of each item of [items], or the first error that it gives. *)
+let map_all f items =
+  List.fold_right
+    (fun item mapped ->
+      Result.bind (f item) (fun value ->
+          Result.map (fun rest -> value :: rest) mapped))
+    items (Ok [])
+
+(* Whether the rename changes the token of [names], which stand for the things
+   of one token. It is refused if one of them is a name of a module whose
+   binding is not known, as that could be renamed, or if the token stands for a
+   thing that is renamed and one that is not. *)
+let changes_token { word; renamed; _ } path (names : Name.t list) =
+  let renamed_or_not (name : Name.t) =
+    match node_of_name ~word name with
+    | Some node -> Ok (name, Node_map.mem node renamed)
+    | None -> Error (Binding_unknown { word; path })
+  in
+  Result.bind (map_all renamed_or_not names) (fun names ->
+      match List.partition (fun (_, is_renamed) -> is_renamed) names with
+      | [], _ -> Ok false
+      | _ :: _, [] -> Ok true
+      | _ :: _, ((other : Name.t), _) :: _ ->
+          Error (Brings_in_another { word; path; other = other.referent }))
+
+let spans_renamed st (analysis : Driver.analysis) =
+  tokens_spelled analysis st.word
+  |> map_all (fun names ->
+      Result.map
+        (fun changes ->
+          match (changes, names) with
+          | true, (first : Name.t) :: _ -> Some first.span
+          | true, [] | false, _ -> None)
+        (changes_token st analysis.root.path names))
+  |> Result.map (List.filter_map Fun.id)
 
 let edits st =
   List.rev st.checked
-  |> List.filter_map (fun (analysis : Driver.analysis) ->
-      match spans_renamed st analysis with
-      | [] -> None
-      | spans ->
-          Some { path = analysis.root.path; text = analysis.root.text; spans })
+  |> map_all (fun (analysis : Driver.analysis) ->
+      Result.map
+        (fun spans -> { path = analysis.root.path; spans })
+        (spans_renamed st analysis))
+  |> Result.map
+       (List.filter (fun { spans; _ } ->
+            match spans with [] -> false | _ :: _ -> true))
 
 (* Whether [referent] is declared in a function of the root, which is then the
    one file that can name it. *)
@@ -325,21 +390,24 @@ let from_seed workspace path (analysis : Driver.analysis) ~word (name : Name.t)
     |> add_file workspace root
   in
   match node_of_name ~word name with
-  | None -> Error No_name
+  | None -> Error (Binding_unknown { word; path })
   | Some seed when is_member_in_module_type seed ->
       Error (Member_in_module_type word)
   | Some seed when is_local analysis name.referent ->
       Ok { start with renamed = Node_map.add seed () start.renamed }
   | Some seed -> rename_nodes workspace [ seed ] start
 
-let at workspace path offset =
+let at workspace path offset ~new_name =
+  Result.bind (check_new_name new_name) @@ fun () ->
   match Workspace.analysis workspace path with
   | Error failure -> Error (Not_checked { path; failure })
   | Ok analysis -> (
       match (Name.at analysis offset, Name.word_at analysis offset) with
-      | Some name, Some word ->
+      | [ name ], Some word ->
           Result.bind
             (from_seed workspace path analysis ~word name)
             (check_files workspace)
-          |> Result.map (fun st -> { word; files = edits st })
-      | Some _, None | None, _ -> Error No_name)
+          |> fun st -> Result.bind st edits
+      | _ :: (other : Name.t) :: _, Some word ->
+          Error (Brings_in_another { word; path; other = other.referent })
+      | [], _ | _ :: _, None -> Error No_name)

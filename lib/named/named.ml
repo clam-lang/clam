@@ -217,20 +217,27 @@ type t = { by_start : name array; declarations : place list Referent_map.t }
 
 let starts_before a b = Source.Offset.compare a.span.start b.span.start
 
+(* Whether [name] is a repeat of one of the names that start where it does,
+   among the first [kept] of [names], which are sorted. There are at most three
+   of those, as a name stands for at most an entity, a module and a module
+   type. *)
+let rec is_repeat names ~kept name =
+  kept > 0
+  && starts_before names.(kept - 1) name = 0
+  && (same names.(kept - 1).referent name.referent
+     || is_repeat names ~kept:(kept - 1) name)
+
 (* Sorts [names] and drops the repeats in place, and gives how many are kept.
-   Two names at one start are one name, recorded twice, as a check can look at
-   an expression twice. *)
+   Two names at one start that stand for one thing are one name, recorded twice,
+   as a check can look at an expression twice. Two that stand for different
+   things are both kept, as a `using` can bring in an entity and a module by
+   one name. *)
 let sort_without_repeats names =
   Array.stable_sort starts_before names;
   let kept = ref 0 in
   names
   |> Array.iter (fun name ->
-      if !kept > 0 && starts_before names.(!kept - 1) name = 0 then (
-        if not (same names.(!kept - 1).referent name.referent) then
-          invalid_arg
-            (Format.asprintf "Named.of_names: two referents at %a"
-               Source.Span.pp name.span))
-      else (
+      if not (is_repeat names ~kept:!kept name) then (
         names.(!kept) <- name;
         incr kept));
   !kept
@@ -257,8 +264,9 @@ let of_names names =
     declarations = Array.fold_right add_declaration by_start Referent_map.empty;
   }
 
-(* The last name that starts at [offset] or before, by a binary search. *)
-let last_starting_by { by_start; _ } offset =
+(* The index after the last name that starts at [offset] or before, by a
+   binary search. *)
+let after_last_starting_by { by_start; _ } offset =
   let rec search ~low ~high =
     if low >= high then low
     else
@@ -267,14 +275,23 @@ let last_starting_by { by_start; _ } offset =
         search ~low:(middle + 1) ~high
       else search ~low ~high:middle
   in
-  match search ~low:0 ~high:(Array.length by_start) with
-  | 0 -> None
-  | after -> Some by_start.(after - 1)
+  search ~low:0 ~high:(Array.length by_start)
+
+(* The names among the first [after] of [by_start] that start where the last of
+   them does, which is at [start], with [found]. *)
+let rec starting_at by_start ~after start found =
+  if after > 0 && Source.Offset.equal by_start.(after - 1).span.start start then
+    starting_at by_start ~after:(after - 1) start (by_start.(after - 1) :: found)
+  else found
 
 let at t offset =
-  match last_starting_by t offset with
-  | Some name when Source.Offset.compare offset name.span.stop < 0 -> Some name
-  | Some _ | None -> None
+  match after_last_starting_by t offset with
+  | 0 -> []
+  | after ->
+      let last = t.by_start.(after - 1) in
+      if Source.Offset.compare offset last.span.stop < 0 then
+        starting_at t.by_start ~after last.span.start []
+      else []
 
 let places { declarations; _ } referent =
   Referent_map.find_opt referent declarations |> Option.value ~default:[]
