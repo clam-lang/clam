@@ -681,3 +681,57 @@ let check_rename ?(encoding = Utf_16) ?folders ?(new_name = "renamed") text =
         | Ok edit -> Renamed (places_of_edit edit))
   in
   Rename_checks.check fixture ~diagnostics rename
+
+(* The words of [Test_fixture.Completion_checks] for a kind of the protocol. *)
+let word_of_completion_kind = function
+  | 3 -> "function"
+  | 6 -> "variable"
+  | 8 -> "module type"
+  | 9 -> "module"
+  | 21 -> "constant"
+  | 22 -> "type"
+  | kind -> Format.kasprintf failwith "an item of the kind %d" kind
+
+(* Check what the server answers to [textDocument/completion] at the cursors of
+   a fixture of [Test_fixture], against its labels
+   ([Test_fixture.Completion_checks]). The answer must be complete, and its
+   edits must all replace the same range. The client counts the characters of a
+   position as [encoding] says. *)
+let check_completion ?(encoding = Utf_16) text =
+  let open Test_fixture in
+  with_fixture ~encoding text @@ fun fixture { text_of; diagnostics; ask; _ } ->
+  let complete (point : Marks.point) : Completion_checks.answer option =
+    match ask "textDocument/completion" point with
+    | Error error -> failwith (Json.to_string error)
+    | Ok list -> (
+        if Get.to_bool (Get.member "isIncomplete" list) then
+          failwith "a list that is not complete";
+        let edit item = Get.member "textEdit" item in
+        let range item = Get.member "range" (edit item) in
+        match Get.to_list (Get.member "items" list) with
+        | [] -> None
+        | first :: _ as items ->
+            if
+              not
+                (List.for_all
+                   (fun item -> Json.equal (range item) (range first))
+                   items)
+            then failwith "edits of several ranges";
+            Some
+              {
+                replaces =
+                  span_of_range ~encoding (text_of point.path) (range first);
+                items =
+                  List.map
+                    (fun item : Completion_checks.item ->
+                      {
+                        inserted =
+                          Get.to_string (Get.member "newText" (edit item));
+                        kind =
+                          word_of_completion_kind
+                            (Get.to_int (Get.member "kind" item));
+                      })
+                    items;
+              })
+  in
+  Completion_checks.check fixture ~diagnostics complete
