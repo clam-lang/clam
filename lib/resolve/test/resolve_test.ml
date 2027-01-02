@@ -23,7 +23,8 @@ let elaborate elaborate_file src =
 (* Resolve [src] as the module [main]. [included] are the [.clmi] files it can
    include, by name. *)
 let show ?interface ?(included = []) src =
-  let include_ (file : Modules.file) =
+  let loaded = ref Modules.Loaded.empty in
+  let include_ (file : Modules.file) : _ Modules.included =
     let src =
       match file with
       | Module (Beside name) ->
@@ -31,24 +32,30 @@ let show ?interface ?(included = []) src =
       | Module (In_include_paths _) | Headers _ -> None
     in
     match src with
-    | None -> Modules.Not_found
+    | None -> Not_found
     | Some (name, src) ->
         let id = file_module name in
-        Modules.Included
-          (elaborate
-             (Modules.of_interface id ~include_:(fun _ -> Not_found))
-             src)
+        let m =
+          elaborate
+            (Modules.of_interface id ~loaded:!loaded ~include_:(fun _ ->
+                 Not_found))
+            src
+        in
+        loaded := Modules.Loaded.add m !loaded;
+        Included (Modules.File_module { module_id = id; loaded = !loaded })
   in
   let id = file_module "main" in
   let interface =
-    interface |> Option.map (elaborate (Modules.of_interface id ~include_))
+    interface
+    |> Option.map
+         (elaborate (Modules.of_interface id ~loaded:!loaded ~include_))
   in
   let file = parse src in
   let ({ module_ = m; diagnostics; _ } : Modules.read) =
-    Modules.of_implementation id ~interface ~include_ file
+    Modules.of_implementation id ~interface ~loaded:!loaded ~include_ file
   in
   print_diagnostics diagnostics;
-  let resolved, diagnostics = Resolve.run m file in
+  let resolved, diagnostics = Resolve.run ~loaded:!loaded m file in
   print_diagnostics diagnostics;
   Format.printf "%a" Resolve.pp resolved
 

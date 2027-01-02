@@ -104,6 +104,7 @@ val for_others :
 
 val constexpr :
   Target.t ->
+  loaded:Modules.Loaded.t ->
   Modules.t ->
   resolved:Resolve.t ->
   calls:calls ->
@@ -112,10 +113,10 @@ val constexpr :
   Ast.file ->
   Interface.on_demand ->
   constexpr_functions Interface.checks
-(** [constexpr target module_ ~resolved ~calls ~of_modules source file] is what
-    [Interface.read] needs for [file], the file of [module_], as its [checks].
-    [source] is the path and the text of [file]. [resolved] has what each name
-    in the `constexpr` functions of [file] means, and [of_modules] the
+(** [constexpr target ~loaded module_ ~resolved ~calls ~of_modules source file]
+    is what [Interface.read] needs for [file], the file of [module_], as its
+    [checks]. [source] is the path and the text of [file]. [resolved] has what
+    each name in the `constexpr` functions of [file] means, and [of_modules] the
     `constexpr` functions of other files.
 
     {1 A constant in a type}
@@ -186,6 +187,7 @@ type checked_module = {
 
 val run :
   Target.t ->
+  loaded:Modules.Loaded.t ->
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
@@ -195,13 +197,14 @@ val run :
   source ->
   Ast.file ->
   checked_module
-(** [run target module_ ~resolved ~interface ~real ~constexpr ~of_modules source
-     file] type checks [file], the [.clm] of [module_], as [Modules] read it.
-    [resolved] has what each name in it means, and [interface] the types of its
-    own names and of those of the modules it includes. [real] is that of
-    [Interface.file]. [constexpr] is what [Interface.read] gave with
-    {!val-constexpr}: these functions are not checked again. [of_modules] is as
-    it was there. [source] is the path and the text of [file].
+(** [run target ~loaded module_ ~resolved ~interface ~real ~constexpr
+     ~of_modules source file] type checks [file], the [.clm] of [module_], as
+    [Modules] read it. [resolved] has what each name in it means, and
+    [interface] the types of its own names and of those of the modules it
+    includes. [real] is that of [Interface.file]. [constexpr] is what
+    [Interface.read] gave with {!val-constexpr}: these functions are not checked
+    again. [of_modules] is as it was there. [source] is the path and the text of
+    [file].
 
     Where a constant is needed, a call of a `constexpr` function runs at compile
     time, as {!val-constexpr} was told. The function is lowered alone for the
@@ -220,6 +223,7 @@ val run :
 
 val functors_of :
   Target.t ->
+  loaded:Modules.Loaded.t ->
   Modules.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
@@ -229,7 +233,7 @@ val functors_of :
   source ->
   Ast.file ->
   checked_module
-(** [functors_of target module_ ~resolved ~interface ~real ~constexpr
+(** [functors_of target ~loaded module_ ~resolved ~interface ~real ~constexpr
      ~of_modules source file] is what {!run} gives, without what is outside of
     the functors of [file]. Only their bodies are checked. It is for the code of
     an application in another module. [resolved] is as {!Resolve.functors} gives

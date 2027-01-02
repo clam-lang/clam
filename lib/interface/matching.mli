@@ -35,6 +35,7 @@ type names = {
 }
 
 type known = {
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   wanted : names;  (** of the module type *)
   found : names;  (** of everything, also of what is in other modules *)
   body : Symbol.Body_id.t -> Symbol.Body_id.t;

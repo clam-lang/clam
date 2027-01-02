@@ -23,32 +23,32 @@ let declared_types pairs =
       | Type -> Some symbol
       | Function | Variable | Constant -> None)
 
-let by_module ~declared ~implementation at =
-  Modules.pair_with declared implementation
+let by_module ~loaded ~declared ~implementation at =
+  Modules.pair_with ~loaded declared implementation
   |> declared_types
   |> List.map (fun symbol -> (symbol, By_module at))
 
-let of_module file decl =
+let of_module ~loaded file decl =
   let ascribed =
-    match Modules.written_module_with_type decl file with
+    match Modules.written_module_with_type ~loaded decl file with
     | Some (Ascribed { result; implementation; at; base = _ }) ->
-        by_module ~declared:result ~implementation at
+        by_module ~loaded ~declared:result ~implementation at
     | Some (Named_parameter _ | Declared _) | None -> []
   in
   let of_interface =
-    Modules.written_definition decl file
+    Modules.written_definition ~loaded decl file
     |> Option.fold ~none:[]
          ~some:(fun
              ({ declared; implementation; at; _ } : Modules.defined_module) ->
-           by_module ~declared ~implementation at)
+           by_module ~loaded ~declared ~implementation at)
   in
   ascribed @ of_interface
 
 (* A type of a functor that the `.clmi` declares has a name there, and another one
    in the body that defines it. *)
-let of_interface_functor places ({ defines; _ } : Modules.functor_) =
+let of_interface_functor ~loaded places ({ defines; _ } : Modules.functor_) =
   let of_definition ({ declared; shown; _ } : Modules.functor_definition) =
-    let pairs = Modules.pair_with declared shown in
+    let pairs = Modules.pair_with ~loaded declared shown in
     declared_types pairs
     |> List.filter_map (fun symbol ->
         Modules.counterpart pairs symbol
@@ -80,7 +80,7 @@ let is_same_module a b =
 
      module outer { module inner = b::t; }
      module s = outer;                            *)
-let body_behind decls file decl ~seen =
+let body_behind ~loaded decls file decl ~seen =
   let in_braces implementation =
     Modules.bodies_of_file decls file
     |> List.find_opt (fun ({ names; _ } : Modules.body) ->
@@ -89,18 +89,19 @@ let body_behind decls file decl ~seen =
   match Modules.written_module decl ~seen file with
   | Some { body; _ } -> Some body
   | None -> (
-      match Modules.written_module_with_type decl file with
+      match Modules.written_module_with_type ~loaded decl file with
       | Some (Ascribed { implementation; _ }) -> in_braces implementation
       | Some (Named_parameter _ | Declared _) -> None
       | None -> (
           match
             Module_decl.name decl |> Option.and_then Token.name
-            |> Option.and_then (fun name -> Modules.find_module name seen)
+            |> Option.and_then (fun name ->
+                Modules.find_module ~loaded name seen)
           with
           | Some (Known (Modules.Plain module_)) -> in_braces module_
           | Some (Known (Functor _) | Unknown | Unusable _) | None -> None))
 
-let of_module_in_file decls file ~path =
+let of_module_in_file ~loaded decls file ~path =
   let bound decl =
     match Module_decl.form decl with
     | Some (Module_bound expr) -> module_expr_span expr
@@ -114,7 +115,7 @@ let of_module_in_file decls file ~path =
   let rec innermost decl ~seen ~at = function
     | [] -> at
     | name :: inside -> (
-        match body_behind decls file decl ~seen with
+        match body_behind ~loaded decls file decl ~seen with
         | None -> at
         | Some { names; decls; owner = _ } -> (
             match find_module_decl name decls with
@@ -129,7 +130,7 @@ let of_module_in_file decls file ~path =
   | name :: inside ->
       find_module_decl name decls
       |> Option.and_then (fun decl ->
-          Modules.written_definition decl file
+          Modules.written_definition ~loaded decl file
           |> Option.map (fun ({ at; _ } : Modules.defined_module) ->
               innermost decl ~seen:file ~at inside))
 
@@ -186,12 +187,12 @@ let in_braces decls ~at ~path =
   find_braces at decls
   |> Option.fold ~none:here ~some:(fun decls -> innermost_from decls here)
 
-let in_file decls file =
+let in_file ~loaded decls file =
   let in_body ({ names; decls; owner = _ } : Modules.body) =
     List.concat_map
       (function
         | Decl_type decl -> written names decl
-        | Decl_module decl -> of_module file decl
+        | Decl_module decl -> of_module ~loaded file decl
         | Decl_fn _ | Decl_var _ | Decl_static_assert _ | Decl_macro _
         | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
             [])
@@ -205,6 +206,6 @@ let in_file decls file =
         functors
     |> List.concat_map in_body |> Symbol.Map.of_list
   in
-  List.concat_map (of_interface_functor places) functors
+  List.concat_map (of_interface_functor ~loaded places) functors
   |> List.fold ~init:places (fun places (symbol, place) ->
       Symbol.Map.add symbol place places)

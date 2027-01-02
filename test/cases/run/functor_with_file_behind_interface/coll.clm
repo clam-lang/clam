@@ -1,0 +1,19 @@
+module private = #include "private";
+
+module cell(e : Ord) {
+    module hidden = #include "private";
+    type Key = e::Key;
+    type Cell = struct { hidden::Hidden h; Key* key; };
+    int weigh(Key* k) {
+        return e::compare(k, k)
+            + hidden::tools::scale(1)
+            + e::p::norm({ 1, 2 });
+    }
+    module ops = hidden::tools::p::ops;
+}
+
+module tools = private::tools;
+
+module more {
+    module inner = private::tools;
+}

@@ -56,13 +56,14 @@ type brought_in = {
 }
 
 val bring_in :
+  loaded:Module_contents.Loaded.t ->
   taken:taken ->
   first_named:First_named.t ->
   Ast.using_decl ->
   Module_contents.t ->
   brought_in
-(** [bring_in ~taken ~first_named decl m] is what the `using`s of [m] bring in,
-    with [decl] added, and what is wrong with [decl].
+(** [bring_in ~loaded ~taken ~first_named decl m] is what the `using`s of [m]
+    bring in, with [decl] added, and what is wrong with [decl].
 
     Naming the same thing twice is fine. A name that was not found is brought in
     as one that has been reported, so that its uses are not reported too. *)

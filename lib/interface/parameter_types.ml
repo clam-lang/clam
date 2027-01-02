@@ -1,6 +1,7 @@
 module Body_id = Symbol.Body_id
 
 type t = {
+  loaded : Modules.Loaded.t;
   pairs : Modules.paired list;
   type_of : Symbol.t -> Ty.slot;
   body_of : Body_id.t -> Body_id.t option;
@@ -105,7 +106,7 @@ let name_of_body t id =
     t.pairs
     |> List.filter (fun ({ path; _ } : Modules.paired) -> List.is_empty path)
     |> List.concat_map (fun ({ declared; _ } : Modules.paired) ->
-        Modules.pair_with declared declared)
+        Modules.pair_with ~loaded:t.loaded declared declared)
     |> List.concat_map (fun ({ declared; _ } : Modules.paired) ->
         types_of declared)
     |> List.filter is_in

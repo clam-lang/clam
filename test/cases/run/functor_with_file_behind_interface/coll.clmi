@@ -1,0 +1,24 @@
+module point = #include "point";
+
+module type Ord {
+    module p = point;
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    int weigh(Key* k);
+    module ops : { int twice(int n); };
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key>;
+
+module type Tools { int scale(int n); }
+
+module tools : Tools;
+module more : {
+    module inner : Tools;
+    module pt = point;
+};

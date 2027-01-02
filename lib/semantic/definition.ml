@@ -55,8 +55,9 @@ let declared_in referent checked =
 
 (* The start of each file of [module_], or of the module that it is another
    name for, as `again` is for `order` in [module type S { module again = order; }]. *)
-let module_in module_ checked =
-  Check_index.files_of_module checked (Modules.id (Modules.aliased module_))
+let module_in ~loaded module_ checked =
+  Check_index.files_of_module checked
+    (Modules.id (Modules.aliased ~loaded module_))
   |> List.map (fun file ->
       ( file,
         in_source file
@@ -297,8 +298,9 @@ let rec of_module_type workspace analysis ~name declares =
         (Workspace.index workspace analysis)
       |> first |> Option.map snd
 
-let of_file goal workspace analysis module_ =
-  in_files goal workspace analysis (module_in module_) |> Option.to_list
+let of_file goal workspace (analysis : Driver.analysis) module_ =
+  in_files goal workspace analysis (module_in ~loaded:analysis.loaded module_)
+  |> Option.to_list
 
 (* Where [module_] is declared: at the start of its file, and not where it is
    included, at that of its C headers, or at the first name that declares it.
@@ -306,8 +308,8 @@ let of_file goal workspace analysis module_ =
    in braces of `module one : Counter { ... }`, or the `cell(ints)` of
    `module b : Counter = cell(ints);`: users see `one` and `b` as the instance
    of `Counter`, which the name declares. *)
-let of_module_here goal workspace analysis ~name module_ =
-  let module_ = Modules.aliased module_ in
+let of_module_here goal workspace (analysis : Driver.analysis) ~name module_ =
+  let module_ = Modules.aliased ~loaded:analysis.loaded module_ in
   match (Modules.header_files module_, Modules.instance_id module_) with
   | [], Some _ ->
       of_instance workspace analysis ~name module_
@@ -336,7 +338,7 @@ let module_step workspace search module_ =
    from the module that it names, so that it is defined where `t` is. *)
 let rec of_module goal workspace ({ analysis; followed; _ } as search) ~name
     module_ =
-  let module_ = Modules.aliased module_ in
+  let module_ = Modules.aliased ~loaded:analysis.loaded module_ in
   let here () = of_module_here goal workspace analysis ~name module_ in
   match (goal, Modules.instance_id module_) with
   | Declaration, _ | Definition, None -> here ()

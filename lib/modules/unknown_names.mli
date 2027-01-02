@@ -13,15 +13,16 @@
 
 open Module_contents
 
-val add_from : t -> t -> t
-(** [add_from implementation declared] is [declared] with each name that only
-    [implementation] has as [Unknown], so that a use of it is not reported. In
-    the example it is `s` with an unknown `width`. A module that both have gets
-    the unknown names of the one in [implementation]. *)
+val add_from : loaded:Loaded.t -> t -> t -> t
+(** [add_from ~loaded implementation declared] is [declared] with each name that
+    only [implementation] has as [Unknown], so that a use of it is not reported.
+    In the example it is `s` with an unknown `width`. A module that both have
+    gets the unknown names of the one in [implementation]. *)
 
-val with_any_name : t -> t
-(** [with_any_name declared] is [declared], in which each name that it does not
-    have is [Unknown], for one that is defined as nothing that is known:
+val with_any_name : loaded:Loaded.t -> t -> t
+(** [with_any_name ~loaded declared] is [declared], in which each name that it
+    does not have is [Unknown], for one that is defined as nothing that is
+    known:
 
     {v
     module s = #include "missing";

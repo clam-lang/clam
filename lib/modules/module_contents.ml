@@ -54,6 +54,52 @@ let pp_name ppf m =
 
 let header_files m = m.header_files
 
+module Loaded = struct
+  type modules = t Module_id.Map.t
+  type t = modules
+
+  let empty = Module_id.Map.empty
+
+  let add m =
+    Module_id.Map.update m.id (function
+      | None -> Some m
+      | Some _ -> failwith "a file that was read before")
+
+  let has m loaded =
+    match Module_id.Map.find_opt m.id loaded with
+    | Some file -> file == m
+    | None -> false
+
+  let file module_id loaded =
+    match Module_id.Map.find_opt module_id loaded with
+    | Some m -> m
+    | None -> failwith "a file that was not read"
+
+  let at place loaded =
+    match place with Here m -> m | File module_id -> file module_id loaded
+end
+
+(* [Loaded.has] asks whether it is the same value. That decides only how it is
+   kept: a copy of a file would be kept as it is, and mean the same. *)
+let place ~loaded m =
+  match m.bodies with
+  | Of_file when Loaded.has m loaded -> File m.id
+  | Of_file | Written_in _ | Module_body _ | Instance _ -> Here m
+
+let entry_at ~loaded = function
+  | Known (Here module_) -> Known module_
+  | Known (File module_id) -> Known (Plain (Loaded.file module_id loaded))
+  | (Unknown | Unusable _) as entry -> entry
+
+let place_entry ~loaded = function
+  | Known (Plain m as module_) ->
+      Known
+        (match place ~loaded m with
+        | File module_id -> File module_id
+        | Here _ -> Here module_)
+  | Known (Functor _ as module_) -> Known (Here module_)
+  | (Unknown | Unusable _) as entry -> entry
+
 let entry_of name m names =
   match (Names.find_opt name names, m.other_names) with
   | (Some _ as entry), _ -> entry
@@ -61,7 +107,10 @@ let entry_of name m names =
   | None, Not_declared -> None
 
 let find name m = entry_of name m m.entities
-let find_module name m = entry_of name m m.modules
+
+let find_module ~loaded name m =
+  entry_of name m m.modules |> Option.map (entry_at ~loaded)
+
 let find_module_type name m = entry_of name m m.module_types
 let within ~around (m : t) = { m with around = Some around }
 let next_index m = m.next_index
@@ -107,9 +156,10 @@ let written_refinement node m =
   | None ->
       None
 
-let written_module_with_type decl m : module_with_type option =
+let written_module_with_type ~loaded decl m : module_with_type option =
   match written_at (span decl) m with
   | Some (Ascribed { base; result; implementation; at }, _) ->
+      let implementation = Loaded.at implementation loaded in
       Some (Ascribed { base; result; implementation; at })
   | Some (Named_parameter { parameter; result; at }, _) ->
       Some (Named_parameter { parameter; result; at })
@@ -122,12 +172,13 @@ let written_module_with_type decl m : module_with_type option =
       None
 
 (* It is found by the name, as the declaration itself can be [Ascribed]. *)
-let written_definition decl m =
+let written_definition ~loaded decl m =
   let name_span =
     Module_decl.name decl |> Option.map (fun (name : Token.t) -> name.span)
   in
   match written_at name_span m with
   | Some (Defined { declared; implementation; at; asked_by }, _) ->
+      let implementation = Loaded.at implementation loaded in
       Some { declared; implementation; at; asked_by }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Named_parameter _ | Declared _
@@ -282,7 +333,7 @@ let entities m =
 let module_names (m : t) =
   Names.bindings m.modules
   |> List.filter_map (function
-    | name, Known (_ : module_) -> Some name
+    | name, Known (_ : module_ place) -> Some name
     | _, (Unknown | Unusable _) -> None)
 
 let known_module_types (m : t) =
@@ -354,10 +405,20 @@ module Module_keys = Map.Make (Module_key)
 let same_declaration a b =
   Module_key.equal (Module_key.of_module a) (Module_key.of_module b)
 
+let pairs_at ~loaded =
+  List.map (fun ({ path; declared; other } : kept_pair) ->
+      { path; declared; other = Loaded.at other loaded })
+
+let place_pairs ~loaded =
+  List.map (fun { path; declared; other } : kept_pair ->
+      { path; declared; other = place ~loaded other })
+
 (* The modules inside come in the order in which they are written. *)
-let rec nested_pairs path declared other =
+let rec nested_pairs ~loaded path declared other =
   let nested name =
-    match (find_module name declared, find_module name other) with
+    match
+      (find_module ~loaded name declared, find_module ~loaded name other)
+    with
     | Some (Known (Plain declared)), Some (Known (Plain other)) ->
         Some (name, declared, other)
     | _ -> None
@@ -368,23 +429,23 @@ let rec nested_pairs path declared other =
     |> List.stable_sort (fun (_, a, _) (_, b, _) ->
         Int.compare a.first_index b.first_index)
     |> List.concat_map (fun (name, declared, other) ->
-        nested_pairs (path @ [ name ]) declared other)
+        nested_pairs ~loaded (path @ [ name ]) declared other)
   in
   { path; declared; other } :: inside
 
-let pair_with declared other = nested_pairs [] declared other
+let pair_with ~loaded declared other = nested_pairs ~loaded [] declared other
 
-let pair_instance base result =
-  pair_with result base
+let pair_instance ~loaded base result =
+  pair_with ~loaded result base
   |> List.map (fun { path; declared = result; other = base } ->
       { path; declared = base; other = result })
 
-let pair_module_types pairs =
+let pair_module_types ~loaded pairs =
   let module_type_of { path; other; _ } name wanted =
     match (wanted, find_module_type name other) with
     | Known wanted, Some (Known found) when not (same_declaration wanted found)
       ->
-        Some (nested_pairs (path @ [ name ]) wanted found)
+        Some (nested_pairs ~loaded (path @ [ name ]) wanted found)
     | _ -> None
   in
   pairs
@@ -392,10 +453,12 @@ let pair_module_types pairs =
       Names.bindings pair.declared.module_types
       |> List.filter_map (fun (name, wanted) -> module_type_of pair name wanted))
 
-let paired_functors ({ path; declared; other } : paired) =
+let paired_functors ~loaded ({ path; declared; other } : paired) =
   String.Set.elements declared.undefined_modules
   |> List.filter_map (fun name ->
-      match (find_module name declared, find_module name other) with
+      match
+        (find_module ~loaded name declared, find_module ~loaded name other)
+      with
       | Some (Known (Functor declared)), Some (Known (Functor other)) ->
           Some ({ path = path @ [ name ]; declared; other } : paired_functor)
       | _ -> None)
@@ -406,18 +469,20 @@ let parameter_name module_ =
   | In_file _ | Module _ | Module_type | Functor _ | Application _ ->
       failwith "a parameter that is not one"
 
-let pair_parameters ({ path; declared; other } : paired_functor) =
+let pair_parameters ~loaded ({ path; declared; other } : paired_functor) =
   let pair_parameter declared other =
     match (declared, other) with
     | Module_of { result = declared; _ }, Module_of { result = other; _ } ->
-        nested_pairs (path @ [ parameter_name declared ]) declared other
+        nested_pairs ~loaded (path @ [ parameter_name declared ]) declared other
     | Reported, _ | _, Reported -> []
   in
   Iarray.map2 pair_parameter declared.takes other.takes
   |> Iarray.to_list |> List.concat
 
-let pair_functor ({ path; declared; other } as functors : paired_functor) =
-  pair_parameters functors @ nested_pairs path declared.makes other.makes
+let pair_functor ~loaded
+    ({ path; declared; other } as functors : paired_functor) =
+  pair_parameters ~loaded functors
+  @ nested_pairs ~loaded path declared.makes other.makes
 
 let with_hidden m = Option.value m.whole ~default:m
 
@@ -445,7 +510,8 @@ type made_by_body = Made of paired | By_functor_of_parameter of paired
 
    An alias of a module of the functor around it, as `mine` in {!around}, is not
    made by this application. *)
-let made_by_body functor_ ~inside_of contents result : made_by_body list =
+let made_by_body ~loaded functor_ ~inside_of contents result : made_by_body list
+    =
   let is_of_functor { bodies; _ } =
     match bodies with
     | Instance { owner = Functor { functor_ = of_; _ }; _ }
@@ -480,13 +546,13 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
         false
   in
   let rec pairs path contents result =
-    nested_pairs path contents result
+    nested_pairs ~loaded path contents result
     |> List.concat_map (fun ({ path; declared; other } as pair) ->
         Made pair :: made_inside path declared other)
   and made_inside path contents result =
     Names.bindings contents.modules
     |> List.concat_map (fun (name, entry) ->
-        match (entry, find_module name result) with
+        match (entry_at ~loaded entry, find_module ~loaded name result) with
         | Known (Plain declared), Some (Known (Plain other))
           when is_of_functor declared
                && not (String.Set.mem name contents.undefined_modules) ->
@@ -498,7 +564,7 @@ let made_by_body functor_ ~inside_of contents result : made_by_body list =
     in
     let declared = inside_of declared and other = inside_of other in
     if is_given_functor then
-      nested_pairs path declared other
+      nested_pairs ~loaded path declared other
       |> List.map (fun pair -> By_functor_of_parameter pair)
     else if is_made_from declared other then pairs path declared other
     else []
@@ -517,9 +583,10 @@ let made_by_application m =
   | Instance { applied = None; _ } | Of_file | Written_in _ | Module_body _ ->
       None
 
-let application (application_id : Symbol.Application.t) ~contents ~around
-    ~arguments ~result ~applied_again ~shown_functors ~given_functors ~at =
-  let made_by_body = made_by_body application_id.functor_ in
+let application ~loaded (application_id : Symbol.Application.t) ~contents
+    ~around ~arguments ~result ~applied_again ~shown_functors ~given_functors
+    ~at =
+  let made_by_body = made_by_body ~loaded application_id.functor_ in
   let made, by_functors_of_parameters =
     made_by_body ~inside_of:with_hidden contents result
     |> List.partition_map (function
@@ -542,10 +609,10 @@ let application (application_id : Symbol.Application.t) ~contents ~around
     arguments;
     around;
     result = { result with given_functors; shown_functors };
-    pairs;
-    named_parameters;
-    by_functors_of_parameters;
-    shown;
+    pairs = place_pairs ~loaded pairs;
+    named_parameters = place_pairs ~loaded named_parameters;
+    by_functors_of_parameters = place_pairs ~loaded by_functors_of_parameters;
+    shown = place_pairs ~loaded shown;
     applied_again;
     at;
   }
@@ -635,8 +702,26 @@ let instance_body m id =
   | Of_file | Written_in _ | Module_body _ ->
       failwith "a module type that is not an instance"
 
-let rec aliased m =
-  match m.alias_of with None -> m | Some { module_; _ } -> aliased module_
+let rec aliased ~loaded m =
+  match m.alias_of with
+  | None -> m
+  | Some { module_; _ } -> aliased ~loaded (Loaded.at module_ loaded)
+
+(* What [aliased] gives, as far as it says which module that is. A file is no alias
+   and has an id, so nothing is looked up. *)
+let rec key_of_aliased m =
+  match m.alias_of with
+  | None -> Module_key.of_module m
+  | Some { module_ = File module_id; _ } -> File module_id
+  | Some { module_ = Here m; _ } -> key_of_aliased m
+
+let rec bodies_of_aliased m =
+  match m.alias_of with
+  | None -> m.bodies
+  | Some { module_ = File _; _ } -> Of_file
+  | Some { module_ = Here m; _ } -> bodies_of_aliased m
+
+let same_aliased a b = Module_key.equal (key_of_aliased a) (key_of_aliased b)
 
 (* Headers share one set of names, so what is not implemented is the same as
    anything else of C's by its name. *)
@@ -683,13 +768,13 @@ let same_functor a b =
    file. *)
 let same_module a b =
   match (a, b) with
-  | Known (Plain a), Known (Plain b) -> same_declaration (aliased a) (aliased b)
+  | Known (Plain a), Known (Plain b) -> same_aliased a b
   | Known (Functor a), Known (Functor b) -> same_functor a b
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
       false
   | (Known _ | Unknown | Unusable _), _ -> true
 
-let equal_module_types a b = same_declaration (aliased a) (aliased b)
+let equal_module_types = same_aliased
 
 (* By where the module type is written, or which instance it is, as [made] keeps
    them in [Instance]. *)
@@ -697,21 +782,17 @@ module Module_type_map = struct
   type 'a t = 'a Module_types.t
 
   let empty = Module_types.empty
-  let add m value map = Module_types.add (aliased m).bodies value map
-  let mem m map = Module_types.mem (aliased m).bodies map
-  let find_opt m map = Module_types.find_opt (aliased m).bodies map
+  let add m value map = Module_types.add (bodies_of_aliased m) value map
+  let mem m map = Module_types.mem (bodies_of_aliased m) map
+  let find_opt m map = Module_types.find_opt (bodies_of_aliased m) map
 end
 
 module Module_map = struct
   type 'a t = 'a Module_keys.t
 
   let empty = Module_keys.empty
-
-  let add m value map =
-    Module_keys.add (Module_key.of_module (aliased m)) value map
-
-  let find_opt m map =
-    Module_keys.find_opt (Module_key.of_module (aliased m)) map
+  let add m value map = Module_keys.add (key_of_aliased m) value map
+  let find_opt m map = Module_keys.find_opt (key_of_aliased m) map
 end
 
 let same_module_type a b =

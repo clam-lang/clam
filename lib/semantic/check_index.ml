@@ -15,12 +15,15 @@ let files_of_modules files =
   |> Symbol.Module_id.Map.map List.rev
 
 let make (analysis : Driver.analysis) =
-  let instances = lazy (Instances.in_files analysis.files) in
+  let instances =
+    lazy (Instances.in_files ~loaded:analysis.loaded analysis.files)
+  in
   {
     instances;
     files = analysis.files;
     modules = lazy (files_of_modules analysis.files);
-    beside = lazy (Instances.beside_interface analysis.root);
+    beside =
+      lazy (Instances.beside_interface ~loaded:analysis.loaded analysis.root);
   }
 
 let instances t = Lazy.force t.instances

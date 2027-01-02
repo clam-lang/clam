@@ -2,7 +2,12 @@ open Ast
 
 type origin = From of Modules.t | Second_name_of_argument of Modules.t
 type naming = Named | Nameless
-type binding = { parameter : Modules.t; given : Modules.t }
+
+type binding = {
+  parameter : Modules.t;
+  given : Modules.t;
+  loaded : Modules.Loaded.t;
+}
 
 type t = {
   naming : naming;
@@ -20,14 +25,15 @@ type 'a step = {
   bindings_around : binding list;
 }
 
-let bindings_of =
-  List.map (fun ({ parameter; given; _ } : Modules.argument) ->
-      { parameter; given })
+let binding_of ~loaded ({ parameter; given; _ } : Modules.argument) =
+  { parameter; given = Modules.Loaded.at given loaded; loaded }
 
-let bindings_around around =
+let bindings_of ~loaded = List.map (binding_of ~loaded)
+
+let bindings_around ~loaded around =
   Modules.applications_around around
   |> List.concat_map (fun ({ arguments; _ } : Modules.application_around) ->
-      bindings_of arguments)
+      bindings_of ~loaded arguments)
 
 (* For a pair of [pairs] whose declared module is another name, as `again` of
 
@@ -40,10 +46,10 @@ let bindings_around around =
    the module of [pairs] that is paired with what it is another name for: `e::order`
    for `e::again`. The instance has a module of its own for each name, so only
    this pairing says that the two are one. *)
-let alias_targets pairs =
+let alias_targets ~loaded pairs =
   (* [Modules.aliased] gives the module itself for one that is no other name.
      [Modules.t] is abstract here, so its [alias_of] can't be read. *)
-  let is_alias module_ = not (Modules.aliased module_ == module_) in
+  let is_alias module_ = not (Modules.aliased ~loaded module_ == module_) in
   let of_declared =
     List.fold_left
       (fun map ({ declared; other; _ } : Modules.paired) ->
@@ -60,19 +66,19 @@ let alias_targets pairs =
 (* The instance called [name], whose definitions are in [code], and each module in
    it, which has no name of its own here. So have the parameters and the results of
    the functors in them. *)
-let rec of_pairs ?code ?(bindings = []) naming pairs =
+let rec of_pairs ~loaded ?code ?(bindings = []) naming pairs =
   let of_functors pair =
-    Modules.paired_functors pair
+    Modules.paired_functors ~loaded pair
     |> List.concat_map (fun functors ->
         let parameters =
-          Modules.pair_parameters functors
+          Modules.pair_parameters ~loaded functors
           |> List.map (fun ({ declared; other; _ } : Modules.paired) ->
-              { parameter = declared; given = other })
+              { parameter = declared; given = other; loaded })
         in
-        Modules.pair_functor functors
-        |> of_pairs ~bindings:(parameters @ bindings) Nameless)
+        Modules.pair_functor ~loaded functors
+        |> of_pairs ~loaded ~bindings:(parameters @ bindings) Nameless)
   in
-  let alias_target = alias_targets pairs in
+  let alias_target = alias_targets ~loaded pairs in
   pairs
   |> List.concat_map
        (fun
@@ -84,16 +90,16 @@ let rec of_pairs ?code ?(bindings = []) naming pairs =
            module_;
            origin = From base;
            code = (if is_outermost then code else None);
-           functors = Modules.paired_functors pair;
+           functors = Modules.paired_functors ~loaded pair;
            bindings;
            alias_target = alias_target pair;
          }
          :: of_functors pair)
 
 (* `s` and `s::order` for `module s : S = a;`, where `S` declares `order`. *)
-let with_modules_inside ?code naming
+let with_modules_inside ~loaded ?code naming
     ({ base; result; at = _ } : Modules.instantiated) =
-  Modules.pair_instance base result |> of_pairs ?code naming
+  Modules.pair_instance ~loaded base result |> of_pairs ~loaded ?code naming
 
 (* `u::pick` for `module u = use(coll);`, if the body of `use` has `module pick =
    c::sorted;`, and each functor in what that makes. *)
@@ -124,57 +130,64 @@ let of_named_parameter ~bindings ({ declared; other; _ } : Modules.paired) =
   }
 
 (* What a functor makes, and each module in that which has a module type. *)
-let of_application (file : Driver.file) naming node =
+let of_application ~loaded (file : Driver.file) naming node =
   match Modules.written_application node file.names with
   | None -> []
   | Some ({ shown; named_parameters; arguments; around; _ } as application) ->
-      let bindings = bindings_of arguments @ bindings_around around in
-      of_pairs ~bindings naming shown
-      @ List.map (of_named_parameter ~bindings) named_parameters
+      let bindings =
+        bindings_of ~loaded arguments @ bindings_around ~loaded around
+      in
+      of_pairs ~loaded ~bindings naming (Modules.pairs_at ~loaded shown)
+      @ List.map
+          (of_named_parameter ~bindings)
+          (Modules.pairs_at ~loaded named_parameters)
       @ List.concat_map
           (of_shown_functor ~bindings)
           (Modules.shown_functors application)
 
 (* What the module type of a body makes: an instance for the users, which can have
    a name, and the one that the body starts from. *)
-let of_ascription ?code naming : Modules.ascription -> t list = function
+let of_ascription ~loaded ?code naming : Modules.ascription -> t list = function
   | Without_body { base; result; at } ->
-      with_modules_inside naming { base; result; at }
+      with_modules_inside ~loaded naming { base; result; at }
   | With_body { base; inherited; result; at } ->
-      with_modules_inside ?code Nameless { base; result = inherited; at }
+      with_modules_inside ~loaded ?code Nameless
+        { base; result = inherited; at }
       @ Option.fold result ~none:[] ~some:(fun result ->
-          with_modules_inside ?code naming { base; result; at })
+          with_modules_inside ~loaded ?code naming { base; result; at })
   | Of_interface { declared; inherited; arguments = _; at }
   | Of_declaration { declared; inherited; at } ->
-      with_modules_inside ?code Nameless
+      with_modules_inside ~loaded ?code Nameless
         { base = declared; result = inherited; at }
 
 (* What the module type of `module name : S { ... }` makes. *)
-let of_module_with_body naming
+let of_module_with_body ~loaded naming
     ({ ascription; body = { names; _ } } : Modules.module_with_body) =
-  Option.fold ascription ~none:[] ~some:(of_ascription ~code:names naming)
+  Option.fold ascription ~none:[]
+    ~some:(of_ascription ~loaded ~code:names naming)
 
 (* Whether the declaration has a name: an error without one names nothing. *)
 let naming_of = function Some (_ : Token.t) -> Named | None -> Nameless
 
-let rec of_decl (file : Driver.file) ~around = function
+let rec of_decl ~loaded (file : Driver.file) ~around = function
   | Decl_module decl ->
       let naming = naming_of (Module_decl.name decl) in
       let with_type =
-        match Modules.written_module_with_type decl file.names with
+        match Modules.written_module_with_type ~loaded decl file.names with
         | Some (Ascribed { base; result; at; implementation = code }) ->
-            with_modules_inside ~code naming { base; result; at }
+            with_modules_inside ~loaded ~code naming { base; result; at }
         | Some (Named_parameter { parameter = base; result; at }) ->
-            with_modules_inside ~code:base naming { base; result; at }
-        | Some (Declared made) -> with_modules_inside naming made
+            with_modules_inside ~loaded ~code:base naming { base; result; at }
+        | Some (Declared made) -> with_modules_inside ~loaded naming made
         | None -> []
       in
       let made =
         match Module_decl.form decl with
-        | Some (Module_bound (Me_apply node)) -> of_application file naming node
+        | Some (Module_bound (Me_apply node)) ->
+            of_application ~loaded file naming node
         | Some (Module_with_body _) ->
             Modules.written_module decl ~seen:around file.names
-            |> Option.fold ~none:[] ~some:(of_module_with_body naming)
+            |> Option.fold ~none:[] ~some:(of_module_with_body ~loaded naming)
         | Some
             ( Module_bound (Me_path _ | Me_macro _ | Me_switch _ | Me_error _)
             | Functor_with_body _ | Functor_declared _ | Module_declared )
@@ -185,41 +198,44 @@ let rec of_decl (file : Driver.file) ~around = function
         Module_decl.ascription decl
         |> Option.and_then Module_ascription.module_type
       in
-      of_module_type file ~around ascription @ made @ with_type
+      of_module_type ~loaded file ~around ascription @ made @ with_type
   | Decl_module_type decl ->
-      of_module_type file ~around (Module_type_decl.module_type decl)
+      of_module_type ~loaded file ~around (Module_type_decl.module_type decl)
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_attr _ | Decl_using _ | Decl_error _ ->
       []
 
-and of_module_type (file : Driver.file) ~around = function
+and of_module_type ~loaded (file : Driver.file) ~around = function
   | Some (Mt_with node) ->
       Modules.written_refinement node file.names
-      |> Option.fold ~none:[] ~some:(with_modules_inside Nameless)
+      |> Option.fold ~none:[] ~some:(with_modules_inside ~loaded Nameless)
   | Some (Mt_body body) ->
-      List.concat_map (of_decl file ~around) (Mt_body.decls body)
+      List.concat_map (of_decl ~loaded file ~around) (Mt_body.decls body)
   | Some (Mt_path _ | Mt_error _) | None -> []
 
-let of_body file ({ names; decls; owner = _ } : Modules.body) =
-  List.concat_map (of_decl file ~around:names) decls
+let of_body ~loaded file ({ names; decls; owner = _ } : Modules.body) =
+  List.concat_map (of_decl ~loaded file ~around:names) decls
 
-let of_functor (file : Driver.file)
+let of_functor ~loaded (file : Driver.file)
     ({ parameters; ascription; body; _ } as functor_ : Modules.functor_) =
   let of_parameter ({ syntax; module_type; seen } : Modules.parameter) =
-    of_module_type file ~around:seen (Functor_param.module_type syntax)
-    @ with_modules_inside (naming_of (Functor_param.name syntax)) module_type
+    of_module_type ~loaded file ~around:seen (Functor_param.module_type syntax)
+    @ with_modules_inside ~loaded
+        (naming_of (Functor_param.name syntax))
+        module_type
   in
   let code = Option.map (fun ({ names; _ } : Modules.body) -> names) body in
   List.concat_map of_parameter parameters
-  @ Option.fold ~none:[] ~some:(of_ascription ?code Nameless) ascription
-  @ List.concat_map (of_body file)
+  @ Option.fold ~none:[] ~some:(of_ascription ~loaded ?code Nameless) ascription
+  @ List.concat_map (of_body ~loaded file)
       (Modules.bodies_of_functor functor_ file.names)
 
-let all_in_files files =
+let all_in_files ~loaded files =
   let in_file (file : Driver.file) =
     let decls = File.decls file.tree in
-    List.concat_map (of_body file) (Modules.bodies_of_file decls file.names)
-    @ List.concat_map (of_functor file)
+    List.concat_map (of_body ~loaded file)
+      (Modules.bodies_of_file decls file.names)
+    @ List.concat_map (of_functor ~loaded file)
         (Modules.written_functors decls file.names)
   in
   List.concat_map in_file files
@@ -230,8 +246,10 @@ let all_in_files files =
      module top(elem : Any) {
          module a = cell(below);        `a::Cell` in `top` and in `top(x)`
      } *)
-let other_counterpart declared other symbol =
-  match Modules.counterpart (Modules.pair_with declared other) symbol with
+let other_counterpart ~loaded declared other symbol =
+  match
+    Modules.counterpart (Modules.pair_with ~loaded declared other) symbol
+  with
   | Some found when not (Symbol.equal found symbol) -> Some found
   | Some _ | None -> None
 
@@ -240,21 +258,21 @@ let other_counterpart declared other symbol =
 
      m::make    make(elem : Any)       the search is at what this makes
      tools      make(e : Any)          and goes on here, where `e` is `elem` *)
-let rec steps_inside ?(bindings = []) ?(around = []) pairs =
+let rec steps_inside ~loaded ?(bindings = []) ?(around = []) pairs =
   let of_functors (functors : Modules.paired_functor) =
     let parameters =
-      Modules.pair_parameters functors
+      Modules.pair_parameters ~loaded functors
       |> List.map (fun ({ declared; other; _ } : Modules.paired) ->
-          { parameter = other; given = declared })
+          { parameter = other; given = declared; loaded })
     in
-    Modules.pair_functor functors
-    |> steps_inside ~bindings:(parameters @ bindings)
-         ~around:(bindings_around functors.other.around @ around)
+    Modules.pair_functor ~loaded functors
+    |> steps_inside ~loaded ~bindings:(parameters @ bindings)
+         ~around:(bindings_around ~loaded functors.other.around @ around)
   in
   pairs
   |> List.concat_map (fun pair ->
       { found = pair; bindings; bindings_around = around }
-      :: List.concat_map of_functors (Modules.paired_functors pair))
+      :: List.concat_map of_functors (Modules.paired_functors ~loaded pair))
 
 (* The first of [steps] in which [counterpart] finds something. *)
 let first_counterpart counterpart steps =
@@ -263,8 +281,9 @@ let first_counterpart counterpart steps =
       counterpart pair |> Option.map (fun found -> { step with found }))
     steps
 
-let symbol_counterpart symbol ({ declared; other; _ } : Modules.paired) =
-  other_counterpart declared other symbol
+let symbol_counterpart ~loaded symbol ({ declared; other; _ } : Modules.paired)
+    =
+  other_counterpart ~loaded declared other symbol
 
 let is_same_instance a b =
   Option.is_some (Modules.instance_id a)
@@ -276,8 +295,8 @@ let module_counterpart module_ ({ declared; other; _ } : Modules.paired) =
   then Some other
   else None
 
-let functor_counterpart functor_ pair =
-  Modules.paired_functors pair
+let functor_counterpart ~loaded functor_ pair =
+  Modules.paired_functors ~loaded pair
   |> List.find_map (fun ({ declared; other; _ } : Modules.paired_functor) ->
       if
         Symbol.Application.equal_functors declared.functor_ functor_
@@ -288,15 +307,16 @@ let functor_counterpart functor_ pair =
 (* The modules that the interface of [file] declares by a module type, and what
    the functors in it make, each with the one that [file] defines it as, and those
    inside them. *)
-let defined_for_interface (file : Driver.file) =
+let defined_for_interface ~loaded (file : Driver.file) =
   let decls = File.decls file.tree in
   let of_module = function
     | Decl_module decl ->
-        Modules.written_definition decl file.names
+        Modules.written_definition ~loaded decl file.names
         |> Option.fold ~none:[]
              ~some:(fun
                  ({ declared; implementation; _ } : Modules.defined_module) ->
-               Modules.pair_with declared implementation |> steps_inside)
+               Modules.pair_with ~loaded declared implementation
+               |> steps_inside ~loaded)
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
     | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_error _ ->
         []
@@ -305,23 +325,25 @@ let defined_for_interface (file : Driver.file) =
     Option.fold defines ~none:[]
       ~some:(fun
           ({ arguments; declared; shown; _ } : Modules.functor_definition) ->
-        Modules.pair_with declared shown
-        |> steps_inside ~bindings:(bindings_of arguments))
+        Modules.pair_with ~loaded declared shown
+        |> steps_inside ~loaded ~bindings:(bindings_of ~loaded arguments))
   in
   List.concat_map of_module decls
   @ List.concat_map of_functor (Modules.written_functors decls file.names)
 
-let steps_to_given { parameter; given } =
-  Modules.pair_with parameter given |> steps_inside
+let steps_to_given { parameter; given; loaded } =
+  Modules.pair_with ~loaded parameter given |> steps_inside ~loaded
 
 let given_for binding symbol =
-  steps_to_given binding |> first_counterpart (symbol_counterpart symbol)
+  steps_to_given binding
+  |> first_counterpart (symbol_counterpart ~loaded:binding.loaded symbol)
 
 let module_given_for binding module_ =
   steps_to_given binding |> first_counterpart (module_counterpart module_)
 
 let functor_given_for binding functor_ =
-  steps_to_given binding |> first_counterpart (functor_counterpart functor_)
+  steps_to_given binding
+  |> first_counterpart (functor_counterpart ~loaded:binding.loaded functor_)
 
 (* {1 Indexes}
 
@@ -363,7 +385,7 @@ type steps = {
 }
 
 (* Where [first_counterpart] finds each symbol, module and functor in [steps]. *)
-let index_steps steps =
+let index_steps ~loaded steps =
   let add index
       ({ found = ({ declared; other; _ } : Modules.paired); _ } as step) =
     let symbols =
@@ -371,7 +393,7 @@ let index_steps steps =
         (fun symbol found symbols ->
           if Symbol.equal found symbol then symbols
           else first_of_symbol symbol { step with found } symbols)
-        (counterparts (Modules.pair_with declared other))
+        (counterparts (Modules.pair_with ~loaded declared other))
         index.symbols
     in
     let modules =
@@ -390,7 +412,7 @@ let index_steps steps =
               { step with found = other.functor_ }
               functors)
         index.functors
-        (Modules.paired_functors step.found)
+        (Modules.paired_functors ~loaded step.found)
     in
     { symbols; modules; functors }
   in
@@ -419,13 +441,13 @@ type index = {
   in_alias_targets : steps Lazy.t;
 }
 
-let steps_in_code instances =
+let steps_in_code ~loaded instances =
   instances
   |> List.concat_map (fun { module_; code; _ } ->
       Option.fold code ~none:[] ~some:(fun code ->
-          Modules.pair_with module_ code |> steps_inside))
+          Modules.pair_with ~loaded module_ code |> steps_inside ~loaded))
 
-let symbols_in_base instances =
+let symbols_in_base ~loaded instances =
   List.fold_left
     (fun index { module_; origin; bindings; _ } ->
       match origin with
@@ -434,7 +456,7 @@ let symbols_in_base instances =
             (fun symbol found index ->
               if Symbol.equal found symbol then index
               else first_of_symbol symbol (in_base ~found ~bindings) index)
-            (counterparts (Modules.pair_with module_ base))
+            (counterparts (Modules.pair_with ~loaded module_ base))
             index
       | Second_name_of_argument _ -> index)
     Symbol.Map.empty instances
@@ -526,25 +548,26 @@ let module_types_in_base instances =
       | Second_name_of_argument _ -> index)
     Modules.Module_type_map.empty instances
 
-let steps_in_alias_targets instances =
+let steps_in_alias_targets ~loaded instances =
   instances
   |> List.concat_map (fun { module_; alias_target; _ } ->
       Option.fold alias_target ~none:[] ~some:(fun target ->
-          Modules.pair_with module_ target |> steps_inside))
+          Modules.pair_with ~loaded module_ target |> steps_inside ~loaded))
 
-let index_of instances =
+let index_of ~loaded instances =
   {
-    in_code = lazy (index_steps (steps_in_code instances));
-    symbols_in_base = lazy (symbols_in_base instances);
+    in_code = lazy (index_steps ~loaded (steps_in_code ~loaded instances));
+    symbols_in_base = lazy (symbols_in_base ~loaded instances);
     modules_in_base = lazy (modules_in_base instances);
     named = lazy (named instances);
     functors_copied = lazy (functors_copied instances);
     functors_in_body = lazy (functors_in_body instances);
     module_types_in_base = lazy (module_types_in_base instances);
-    in_alias_targets = lazy (index_steps (steps_in_alias_targets instances));
+    in_alias_targets =
+      lazy (index_steps ~loaded (steps_in_alias_targets ~loaded instances));
   }
 
-let in_files files = index_of (all_in_files files)
+let in_files ~loaded files = index_of ~loaded (all_in_files ~loaded files)
 
 let rec declared_as index symbol =
   match Symbol.Map.find_opt symbol (Lazy.force index.symbols_in_base) with
@@ -653,9 +676,9 @@ let functors_defined_as_others (file : Driver.file) =
                  } )
          | _ :: _ -> None)
 
-let beside_interface file =
+let beside_interface ~loaded file =
   lazy
-    (let steps = index_steps (defined_for_interface file) in
+    (let steps = index_steps ~loaded (defined_for_interface ~loaded file) in
      {
        steps with
        functors =
@@ -683,41 +706,42 @@ let pairs_of steps = List.map (fun { found; _ } -> found) steps
 
 (* [module_] with what it is made from, with its code, and with the module that
    it is another name for in its instance. *)
-let pairs_of_instance { module_; origin; code; alias_target; _ } =
+let pairs_of_instance ~loaded { module_; origin; code; alias_target; _ } =
   let base =
     match origin with From base | Second_name_of_argument base -> base
   in
   let inside other =
     Option.fold other ~none:[] ~some:(fun other ->
-        Modules.pair_with module_ other |> steps_inside |> pairs_of)
+        Modules.pair_with ~loaded module_ other
+        |> steps_inside ~loaded |> pairs_of)
   in
   ({ path = []; declared = base; other = module_ } : Modules.paired)
   :: (inside code @ inside alias_target)
 
-let pairs_of_arguments arguments =
+let pairs_of_arguments ~loaded arguments =
   List.concat_map
-    (fun ({ parameter; given; _ } : Modules.argument) ->
-      steps_to_given { parameter; given } |> pairs_of)
+    (fun argument -> binding_of ~loaded argument |> steps_to_given |> pairs_of)
     arguments
 
 (* What the interface says that a functor makes, with what the one makes that
    the file defines it as, and the parameters of the first with the arguments
    that it gives the second. *)
-let pairs_of_defined_by_another
+let pairs_of_defined_by_another ~loaded
     ({ definition = { declared; shown; _ }; application; _ } :
       Modules.defined_by_another) =
-  (Modules.pair_with declared shown |> steps_inside |> pairs_of)
-  @ pairs_of_arguments application.arguments
+  (Modules.pair_with ~loaded declared shown |> steps_inside ~loaded |> pairs_of)
+  @ pairs_of_arguments ~loaded application.arguments
 
-let matched_by_name (file : Driver.file) =
+let matched_by_name ~loaded (file : Driver.file) =
   let pairs =
-    List.concat_map pairs_of_instance (all_in_files [ file ])
+    List.concat_map (pairs_of_instance ~loaded) (all_in_files ~loaded [ file ])
     @ List.concat_map
         (fun ({ arguments; _ } : Modules.application) ->
-          pairs_of_arguments arguments)
+          pairs_of_arguments ~loaded arguments)
         (Modules.applications file.names)
-    @ List.concat_map pairs_of_defined_by_another
+    @ List.concat_map
+        (pairs_of_defined_by_another ~loaded)
         (Modules.defined_by_others file.names)
-    @ pairs_of (defined_for_interface file)
+    @ pairs_of (defined_for_interface ~loaded file)
   in
-  pairs @ List.concat (Modules.pair_module_types pairs)
+  pairs @ List.concat (Modules.pair_module_types ~loaded pairs)

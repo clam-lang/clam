@@ -6,10 +6,12 @@ let unknown_beside declared names =
     declared
     (Names.map (fun _ -> Unknown) names)
 
-let rec with_any_name declared =
-  let inside = function
-    | Known (Plain inside) -> Known (Plain (with_any_name inside))
-    | (Known (Functor _) | Unknown | Unusable _) as entry -> entry
+let rec with_any_name ~loaded declared =
+  let inside entry =
+    match entry_at ~loaded entry with
+    | Known (Plain inside) ->
+        Known (Here (Plain (with_any_name ~loaded inside)))
+    | Known (Functor _) | Unknown | Unusable _ -> entry
   in
   {
     declared with
@@ -17,14 +19,17 @@ let rec with_any_name declared =
     other_names = Not_known;
   }
 
-let rec add_from implementation declared =
-  let add_inside name = function
-    | Known (Plain inside) as entry -> (
-        match find_module name implementation with
-        | Some (Known (Plain other)) -> Known (Plain (add_from other inside))
-        | Some (Unknown | Unusable _) -> Known (Plain (with_any_name inside))
+let rec add_from ~loaded implementation declared =
+  let add_inside name entry =
+    match entry_at ~loaded entry with
+    | Known (Plain inside) -> (
+        match find_module ~loaded name implementation with
+        | Some (Known (Plain other)) ->
+            Known (Here (Plain (add_from ~loaded other inside)))
+        | Some (Unknown | Unusable _) ->
+            Known (Here (Plain (with_any_name ~loaded inside)))
         | Some (Known (Functor _)) | None -> entry)
-    | (Known (Functor _) | Unknown | Unusable _) as entry -> entry
+    | Known (Functor _) | Unknown | Unusable _ -> entry
   in
   {
     declared with

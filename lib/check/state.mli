@@ -42,6 +42,7 @@ type kept = {
 type t = {
   target : Target.t;
   resolved : Resolve.t;  (** the symbol of each name *)
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   declarations : Interface.declarations;
       (** what the module's own names are, and those of what it includes *)
   module_id : Symbol.Module_id.t;  (** the file that is checked *)
@@ -82,6 +83,7 @@ val nothing_kept : kept
 val create :
   Target.t ->
   Symbol.Module_id.t ->
+  loaded:Modules.Loaded.t ->
   resolved:Resolve.t ->
   declarations:Interface.declarations ->
   bodies:Interface.Elaborate.bodies ->
@@ -90,14 +92,15 @@ val create :
   addressed:Symbol.Set.t Lazy.t ->
   kept:kept ->
   t
-(** [create target module_id ~resolved ~declarations ~bodies ~constant ~call
-     ~addressed ~kept] is the state for checking functions of [module_id] after
-    those that left [kept]. [bodies] has those of the types in [declarations],
-    and gets those of the functions. [constant st] evaluates the length of an
-    array and the value of an enumerator in a function, with the names that [st]
-    knows, as for [Interface.Elaborate.create]. [call st] runs a call of a
-    `constexpr` function where a constant is needed, which can check that
-    function with [st] first. *)
+(** [create target module_id ~loaded ~resolved ~declarations ~bodies ~constant
+     ~call ~addressed ~kept] is the state for checking functions of [module_id]
+    after those that left [kept]. [loaded] has the files that the module
+    reaches. [bodies] has those of the types in [declarations], and gets those
+    of the functions. [constant st] evaluates the length of an array and the
+    value of an enumerator in a function, with the names that [st] knows, as for
+    [Interface.Elaborate.create]. [call st] runs a call of a `constexpr`
+    function where a constant is needed, which can check that function with [st]
+    first. *)
 
 val is_in_functor : t -> bool
 (** [is_in_functor st] is whether the body of a functor is being checked, as

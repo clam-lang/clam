@@ -37,22 +37,31 @@ val nothing_declared : unit -> definitions
 (** [nothing_declared ()] is for a file whose interface declares no module, or
     that has none. *)
 
-val await : Module_contents.t -> definitions -> definitions
-(** [await declared definitions] says that the interface declares [declared] by
-    its module type, and that the file has no definition of it, or none that is
-    right. That goes for each module that is declared in it too. *)
+val await :
+  loaded:Module_contents.Loaded.t ->
+  Module_contents.t ->
+  definitions ->
+  definitions
+(** [await ~loaded declared definitions] says that the interface declares
+    [declared] by its module type, and that the file has no definition of it, or
+    none that is right. That goes for each module that is declared in it too. *)
 
 val define :
+  loaded:Module_contents.Loaded.t ->
   declared:Module_contents.t ->
   implementation:Module_contents.t ->
   definitions ->
   definitions
-(** [define ~declared ~implementation definitions] says that [declared], with
-    each module that is declared in it, is what [implementation] has. *)
+(** [define ~loaded ~declared ~implementation definitions] says that [declared],
+    with each module that is declared in it, is what [implementation] has. *)
 
-val follow : definitions -> Module_contents.t -> Module_contents.t
-(** [follow definitions m] is the module that [m] is really, if the file defines
-    [m], or what that is defined as in turn:
+val follow :
+  loaded:Module_contents.Loaded.t ->
+  definitions ->
+  Module_contents.t ->
+  Module_contents.t
+(** [follow ~loaded definitions m] is the module that [m] is really, if the file
+    defines [m], or what that is defined as in turn:
 
     {v
     lib.clmi    module t : Shape;
@@ -73,37 +82,40 @@ val with_modules_around :
     them. *)
 
 val mismatches :
+  loaded:Module_contents.Loaded.t ->
   asked_by:Module_contents_intf.Types.asked_by ->
   at:Source.Span.t ->
   definitions:definitions ->
   module_type:Module_contents.t ->
   implementation:Module_contents.t ->
   Source.Diagnostic.t list
-(** [mismatches ~asked_by ~at ~definitions ~module_type ~implementation] is what
-    is wrong with giving [module_type] to [implementation], which is written at
-    [at]. It is empty if nothing is, so far as [definitions] can say. All that
-    is missing is in one error. The errors say that [asked_by] asks for the
-    names. *)
+(** [mismatches ~loaded ~asked_by ~at ~definitions ~module_type ~implementation]
+    is what is wrong with giving [module_type] to [implementation], which is
+    written at [at]. It is empty if nothing is, so far as [definitions] can say.
+    All that is missing is in one error. The errors say that [asked_by] asks for
+    the names. *)
 
 val depends_on_awaited :
+  loaded:Module_contents.Loaded.t ->
   at:Source.Span.t ->
   definitions:definitions ->
   module_type:Module_contents.t ->
   implementation:Module_contents.t ->
   bool
-(** [depends_on_awaited ~at ~definitions ~module_type ~implementation], for two
-    that have no {!mismatches}, is whether that is only so because a module is
-    still awaited. *)
+(** [depends_on_awaited ~loaded ~at ~definitions ~module_type ~implementation],
+    for two that have no {!mismatches}, is whether that is only so because a
+    module is still awaited. *)
 
 val asked_for_more :
+  loaded:Module_contents.Loaded.t ->
   definitions:definitions ->
   asked:Module_contents.t ->
   declared:Module_contents.t ->
   Errors.difference option
-(** [asked_for_more ~definitions ~asked ~declared] is the first name that the
-    parameter [asked] of a functor asks for and that [declared], the one in the
-    `.clmi`, does not promise. It is [None] if whatever fits [declared] fits
-    [asked] too, as far as names can say.
+(** [asked_for_more ~loaded ~definitions ~asked ~declared] is the first name
+    that the parameter [asked] of a functor asks for and that [declared], the
+    one in the `.clmi`, does not promise. It is [None] if whatever fits
+    [declared] fits [asked] too, as far as names can say.
 
     {v
     // coll.clmi

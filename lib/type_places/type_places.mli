@@ -18,19 +18,24 @@ type t =
   | By_module of Source.Span.t
       (** what is given to a module with a module type, which has the type *)
 
-val in_file : Ast.decl list -> Modules.t -> t Symbol.Map.t
-(** [in_file decls m] is the place of each type that the file with [decls]
-    defines, where [m] has the names of the file. Those in the modules and the
-    functors that are written there are included. A type of a functor that the
-    `.clmi` declares has the place of the one in the body here. Those of a
-    module that a functor makes are not included, as the functor says what they
-    are. *)
+val in_file :
+  loaded:Modules.Loaded.t -> Ast.decl list -> Modules.t -> t Symbol.Map.t
+(** [in_file ~loaded decls m] is the place of each type that the file with
+    [decls] defines, where [m] has the names of the file and [loaded] the files
+    that it reaches. Those in the modules and the functors that are written
+    there are included. A type of a functor that the `.clmi` declares has the
+    place of the one in the body here. Those of a module that a functor makes
+    are not included, as the functor says what they are. *)
 
 val of_module_in_file :
-  Ast.decl list -> Modules.t -> path:string list -> Source.Span.t option
-(** [of_module_in_file decls m ~path] is where the file with [decls] defines a
-    module that its `.clmi` declares by a module type, or one inside it. It is
-    the `two` of `module s = two;` above for [[ "s" ]].
+  loaded:Modules.Loaded.t ->
+  Ast.decl list ->
+  Modules.t ->
+  path:string list ->
+  Source.Span.t option
+(** [of_module_in_file ~loaded decls m ~path] is where the file with [decls]
+    defines a module that its `.clmi` declares by a module type, or one inside
+    it. It is the `two` of `module s = two;` above for [[ "s" ]].
 
     For a module inside, it goes as far into the braces of this file as it can:
 

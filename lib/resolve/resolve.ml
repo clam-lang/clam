@@ -39,13 +39,15 @@ let origin t = t.origin
 
 type state = {
   module_ : Modules.t;
+  loaded : Modules.Loaded.t;
   resolved : t;  (** of the whole file *)
   diagnostics : Diagnostics.t;
 }
 
-let start module_ origin ~next_index =
+let start ~loaded module_ origin ~next_index =
   {
     module_;
+    loaded;
     resolved = resolving origin ~next_index;
     diagnostics = Diagnostics.create ();
   }
@@ -154,12 +156,13 @@ let record_found st p (looked_up : _ Modules.looked_up) =
   | Ok _, _ -> ()
   | Error diagnostic, _ -> report st diagnostic
 
-let in_module st p = Modules.lookup p st.module_ |> record_found st p
+let in_module st p =
+  Modules.lookup ~loaded:st.loaded p st.module_ |> record_found st p
 
 let tag st node =
   Ty_tag.path node
   |> Option.iter (fun p ->
-      Modules.lookup_tag node st.module_ |> record_found st p)
+      Modules.lookup_tag ~loaded:st.loaded node st.module_ |> record_found st p)
 
 (* A path of one name can be a local's. *)
 let path st scope p =
@@ -502,8 +505,8 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
 (* One expression at the top level *)
 
-let in_initializer module_ origin e =
-  let st = start module_ origin ~next_index:0 in
+let in_initializer ~loaded module_ origin e =
+  let st = start ~loaded module_ origin ~next_index:0 in
   expr st outside_functions e;
   finish st
 
@@ -576,18 +579,18 @@ let functors st decls =
   |> List.iter (fun functor_ ->
       Modules.bodies_of_functor functor_ st.module_ |> List.iter (body st))
 
-let start_in_file module_ origin =
-  start module_ origin ~next_index:(Modules.next_index module_)
+let start_in_file ~loaded module_ origin =
+  start ~loaded module_ origin ~next_index:(Modules.next_index module_)
 
-let run module_ file =
-  let st = start_in_file module_ Implementation in
+let run ~loaded module_ file =
+  let st = start_in_file ~loaded module_ Implementation in
   let decls = File.decls file in
   Modules.bodies_of_file decls module_ |> List.iter (body st);
   functors st decls;
   finish st
 
-let constexpr_functions module_ origin file =
-  let st = start_in_file module_ origin in
+let constexpr_functions ~loaded module_ origin file =
+  let st = start_in_file ~loaded module_ origin in
   Modules.bodies_of_file (File.decls file) module_
   |> List.iter (fun ({ names; decls; owner = _ } : Modules.body) ->
       decls
@@ -600,10 +603,11 @@ let constexpr_functions module_ origin file =
             ()));
   finish st
 
-let functors module_ file ~after =
+let functors ~loaded module_ file ~after =
   let st =
     {
       module_;
+      loaded;
       resolved = { after with next_index = after.next_index };
       diagnostics = Diagnostics.create ();
     }

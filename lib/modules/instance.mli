@@ -64,35 +64,41 @@ type made = {
 }
 
 val make :
+  loaded:Module_contents.Loaded.t ->
   ?arguments:Module_contents.argument list ->
   Module_contents.t ->
   id:Symbol.Module_id.t ->
   owner:Symbol.Owner.t ->
   next_index:int ->
   made
-(** [make ?arguments base ~id ~owner ~next_index] is an instance of the module
-    type [base], in the file of the module [id]. Its symbols belong to [owner],
-    and are numbered from [next_index].
+(** [make ~loaded ?arguments base ~id ~owner ~next_index] is an instance of the
+    module type [base], in the file of the module [id]. Its symbols belong to
+    [owner], and are numbered from [next_index].
 
     [arguments] is for a [base] that can name the parameters of a functor. Where
     it has a module type of a parameter, the instance has that of the argument.
 *)
 
 val alias :
-  Module_contents.alias -> id:Symbol.Module_id.t -> next_index:int -> made
-(** [alias of_ ~id ~next_index] is what an alias of the module in [of_] stands
-    for in a module type. It has the same symbols, and
+  loaded:Module_contents.Loaded.t ->
+  Module_contents.alias ->
+  id:Symbol.Module_id.t ->
+  next_index:int ->
+  made
+(** [alias ~loaded of_ ~id ~next_index] is what an alias of the module in [of_]
+    stands for in a module type. It has the same symbols, and
     {!Module_contents.aliased} gives that module. The other arguments are as for
     {!make}. *)
 
 val of_parameter :
+  loaded:Module_contents.Loaded.t ->
   Module_contents.t ->
   id:Symbol.Module_id.t ->
   owner:Symbol.Owner.t ->
   next_index:int ->
   made
-(** [of_parameter parameter ~id ~owner ~next_index] is the module that a second
-    name for [parameter] stands for, in the body of a functor. The other
+(** [of_parameter ~loaded parameter ~id ~owner ~next_index] is the module that a
+    second name for [parameter] stands for, in the body of a functor. The other
     arguments are as for {!make}.
 
     {v
@@ -118,6 +124,7 @@ type applied = {
 }
 
 val apply :
+  loaded:Module_contents.Loaded.t ->
   Module_contents.t ->
   around:Module_contents.around option ->
   arguments:Module_contents.argument list ->
@@ -127,11 +134,11 @@ val apply :
   owner:Symbol.Owner.t ->
   next_index:int ->
   applied
-(** [apply contents ~around ~arguments ~application ~at ~id ~owner ~next_index]
-    is the module that a functor makes at [at], whose body declares [contents].
-    [around] is for a functor in a module that another application made. It is
-    in the file of the module [id], where its functions and variables belong to
-    [owner] and are numbered from [next_index].
+(** [apply ~loaded contents ~around ~arguments ~application ~at ~id ~owner
+     ~next_index] is the module that a functor makes at [at], whose body
+    declares [contents]. [around] is for a functor in a module that another
+    application made. It is in the file of the module [id], where its functions
+    and variables belong to [owner] and are numbered from [next_index].
 
     {v
     module cell(elem : Ord) {         module a = cell(int_ord);
@@ -162,14 +169,17 @@ val functor_became :
     is still itself. *)
 
 val add_becomes :
-  Module_contents.paired -> Module_contents.becomes -> Module_contents.becomes
-(** [add_becomes pair becomes] says that the module [pair.declared] is
+  loaded:Module_contents.Loaded.t ->
+  Module_contents.paired ->
+  Module_contents.becomes ->
+  Module_contents.becomes
+(** [add_becomes ~loaded pair becomes] says that the module [pair.declared] is
     [pair.other] now, and each functor that it declares is the one of that name
     there. The module itself stays what it is if it is a whole file. *)
 
 val follow_alias :
   Module_contents.becomes ->
-  Module_contents.module_ Module_contents.entry ->
-  Module_contents.module_ Module_contents.entry
+  Module_contents.module_ Module_contents.place Module_contents.entry ->
+  Module_contents.module_ Module_contents.place Module_contents.entry
 (** [follow_alias becomes entry] is what [entry] has become, or [entry] if it
     stayed the same. *)

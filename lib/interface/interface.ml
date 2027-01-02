@@ -234,6 +234,7 @@ type enumerator_type = {
 
 type types = {
   module_ : Modules.t;
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   defined : Defined_modules.t;
   mutable functors : functors option;
       (** those of the interface that this file defines. It is [None] until it
@@ -418,6 +419,7 @@ and body_of_argument types ~cyclic ~incomplete arguments id =
    one of the definition. *)
 and parameter_types types ~cyclic ~incomplete parameters : Parameter_types.t =
   {
+    loaded = types.loaded;
     pairs = parameters;
     type_of = type_of types ~cyclic;
     body_of = body_of_argument types ~cyclic ~incomplete parameters;
@@ -725,10 +727,12 @@ let note_path types (looked_up : _ Modules.looked_up) =
   looked_up.found
 
 let named types names (_ : Elaborate.t) path =
-  Modules.lookup path names |> note_path types |> type_found types path
+  Modules.lookup ~loaded:types.loaded path names
+  |> note_path types |> type_found types path
 
 let tagged types names (_ : Elaborate.t) node path =
-  Modules.lookup_tag node names |> note_path types |> type_found types path
+  Modules.lookup_tag ~loaded:types.loaded node names
+  |> note_path types |> type_found types path
 
 (* The module's symbol for a name that a file declares. [None] when the
    declaration has been reported. *)
@@ -906,7 +910,10 @@ and evaluated types symbol : Constant_progress.progress -> constant option =
 (* What [path] stands for in a constant expression that is written where
    [names] are seen. [Modules] and [Resolve] report a path that names nothing. *)
 and named_in_constant types names path : name_in_constant =
-  match (Modules.lookup path names |> note_path types, span path) with
+  match
+    ( Modules.lookup ~loaded:types.loaded path names |> note_path types,
+      span path )
+  with
   | Ok (Some { kind = Function | Constant; symbol; _ }), Some used_at -> (
       match found types symbol ~used_at with
       | Declared value -> Value.in_constant value
@@ -1048,7 +1055,7 @@ let give_up_undefined types =
         set types symbol (Defined (Ty.mutable_ Error))
     | Some (Defined _ | Waiting _ | Being_defined) | None -> ()
   in
-  Modules.pair_with types.module_ types.module_
+  Modules.pair_with ~loaded:types.loaded types.module_ types.module_
   |> List.iter (fun ({ declared; _ } : Modules.paired) ->
       List.iter give_up (Modules.entities declared))
 
@@ -1533,9 +1540,9 @@ let compared_with : Modules.asked_by -> Mismatch.compared_with = function
   | Functor_in_interface | Module_in_interface -> Definition
 
 (* The modules that the interface declares, where this file defines them. *)
-let defined_modules module_ decls =
+let defined_modules ~loaded module_ decls =
   let defined decl =
-    Modules.written_definition decl module_
+    Modules.written_definition ~loaded decl module_
     |> Option.map
          (fun
            ({ declared; implementation; at; asked_by } : Modules.defined_module)
@@ -1554,8 +1561,8 @@ let defined_modules module_ decls =
     | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_error _ ->
         None)
 
-let types_in ({ result; implementation; _ } : matched) =
-  Modules.pair_with result implementation
+let types_in ~loaded ({ result; implementation; _ } : matched) =
+  Modules.pair_with ~loaded result implementation
   |> List.concat_map (fun ({ declared; other; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.filter_map (fun ({ kind; symbol; _ } : Modules.entity) ->
@@ -1565,8 +1572,8 @@ let types_in ({ result; implementation; _ } : matched) =
               |> Option.map (fun real -> (symbol, real))
           | Function | Variable | Constant -> None))
 
-let define_as_real types matched =
-  types_in matched
+let define_as_real (types : types) matched =
+  types_in ~loaded:types.loaded matched
   |> List.iter (fun (symbol, real) ->
       set types symbol (Waiting (Stands_for real)))
 
@@ -1579,7 +1586,7 @@ let define_as_real types matched =
      lib.clm      module shape = #include "shape";
                   module s = shape;                 `s::Q` is an `s::Q*` *)
 let check_real_types (types : types) ({ at; _ } as matched) =
-  types_in matched
+  types_in ~loaded:types.loaded matched
   |> List.iter (fun (symbol, _) ->
       ignore (type_of types ~cyclic:(cyclic_at types at) symbol))
 
@@ -1608,14 +1615,15 @@ let check_real_names (types : types) ({ type_of; _ } : names) matched =
   in
   matched
   |> List.iter (fun ({ at; _ } as matched) ->
-      types_in matched
+      types_in ~loaded:types.loaded matched
       |> List.iter (fun (first, _) ->
           ignore (follow ~first ~at ~seen:Symbol.Set.empty first)))
 
-let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
-    ?inherited_by ({ base; result; at } : Modules.instantiated) within =
+let instance_of ~loaded ?(given = []) ?(arguments = [])
+    ?(parameters = Of_this_file) ?inherited_by
+    ({ base; result; at } : Modules.instantiated) within =
   {
-    names = Modules.pair_instance base result |> Paired_names.create;
+    names = Modules.pair_instance ~loaded base result |> Paired_names.create;
     arguments;
     by_functors_of_parameters = [];
     parameters;
@@ -1628,8 +1636,8 @@ let instance_of ?(given = []) ?(arguments = []) ?(parameters = Of_this_file)
     within;
   }
 
-let paired_argument ({ parameter; given; _ } : Modules.argument) =
-  Modules.pair_with parameter given
+let paired_argument ~loaded ({ parameter; given; _ } : Modules.argument) =
+  Modules.pair_with ~loaded parameter (Modules.Loaded.at given loaded)
 
 (* The arguments of the applications around the functor that is applied. *)
 let arguments_around around =
@@ -1637,27 +1645,29 @@ let arguments_around around =
   |> List.concat_map (fun ({ arguments; _ } : Modules.application_around) ->
       arguments)
 
-let outer_of around =
+let outer_of ~loaded around =
   match Modules.applications_around around with
   | [] -> None
   | { application_id; _ } :: _ ->
       let argument_of =
-        Modules.arguments_of_parameters (arguments_around around)
+        Modules.arguments_of_parameters ~loaded (arguments_around around)
       in
       Some { application = application_id; argument_of }
 
 (* What an application makes, in which [pairs] become the names of the result. *)
-let instance_of_application pairs within
+let instance_of_application ~loaded pairs within
     ({ application_id; arguments; around; by_functors_of_parameters; at; _ } :
       Modules.application) =
   {
     names = Paired_names.create pairs;
     arguments =
-      List.concat_map paired_argument (arguments @ arguments_around around);
-    by_functors_of_parameters;
+      List.concat_map (paired_argument ~loaded)
+        (arguments @ arguments_around around);
+    by_functors_of_parameters =
+      Modules.pairs_at ~loaded by_functors_of_parameters;
     parameters = Of_this_file;
     application = Some application_id;
-    outer = outer_of around;
+    outer = outer_of ~loaded around;
     inherited_by = None;
     given = [];
     same_bodies = Symbol.Body_id.Map.empty;
@@ -1698,20 +1708,26 @@ let with_names_inside (instance : instance) pairs =
          int size(ints::Set* set) { ... }
      }
      module u = use(coll);              `u::ints` is of `coll::sorted(int_ord)` *)
-let rec made_by application within =
+let rec made_by ~loaded application within =
   let { pairs; applied_again; _ } : Modules.application = application in
-  let instance = instance_of_application pairs within application in
-  List.concat_map (fun application -> made_by application within) applied_again
-  @ made_by_given (Modules.given_functors application) within
+  let instance =
+    instance_of_application ~loaded
+      (Modules.pairs_at ~loaded pairs)
+      within application
+  in
+  List.concat_map
+    (fun application -> made_by ~loaded application within)
+    applied_again
+  @ made_by_given ~loaded (Modules.given_functors application) within
   @ Instantiated { instance; bindings = [] }
     :: List.concat_map
-         (shown_functor instance ~in_module:None)
+         (shown_functor ~loaded instance ~in_module:None)
          (Modules.shown_functors application)
 
-and made_by_given functors within =
+and made_by_given ~loaded functors within =
   List.concat_map
     (fun ({ application; _ } : Modules.defined_by_another) ->
-      made_by application within)
+      made_by ~loaded application within)
     functors
 
 (* `u::pick`, for a `module pick = c::sorted;` in the body, takes what `c::sorted`
@@ -1721,7 +1737,7 @@ and made_by_given functors within =
    If the body names it in a module, as `a::inner`, its parameters are made in two
    steps: `m::outer::inner` is as in the module type, `a::inner` as in the body, and
    `u::a::inner` as in the application. [in_module] is for the first. *)
-and shown_functor instance ~in_module
+and shown_functor ~loaded instance ~in_module
     ({
        of_parameter;
        in_module = named;
@@ -1732,7 +1748,7 @@ and shown_functor instance ~in_module
       Modules.shown_functor) =
   let path = [ in_result.functor_.name ] in
   let parameters declared (other : Modules.applicable) =
-    Modules.pair_parameters { path; declared; other }
+    Modules.pair_parameters ~loaded { path; declared; other }
   in
   let in_module, of_body, instances =
     match named with
@@ -1746,11 +1762,11 @@ and shown_functor instance ~in_module
                 instance with
                 names = Paired_names.create [];
                 arguments =
-                  List.concat_map paired_argument
+                  List.concat_map (paired_argument ~loaded)
                     (arguments_around (Some around));
                 by_functors_of_parameters = [];
                 application = None;
-                outer = outer_of (Some around);
+                outer = outer_of ~loaded (Some around);
               }
         in
         let in_module =
@@ -1760,13 +1776,13 @@ and shown_functor instance ~in_module
   in
   let pairs = parameters of_body in_result in
   let within =
-    pairs @ Modules.pair_with of_parameter.makes in_result.makes
+    pairs @ Modules.pair_with ~loaded of_parameter.makes in_result.makes
     |> with_names_inside instance
   in
   List.map
     (fun instance -> Instantiated { instance; bindings = [] })
     (instances @ [ with_names_inside instance pairs ])
-  @ made_by application instance.within
+  @ made_by ~loaded application instance.within
   @ Applied
       {
         application;
@@ -1775,18 +1791,18 @@ and shown_functor instance ~in_module
         path;
         within = None;
       }
-    :: List.concat_map (shown_functor within ~in_module) inside
+    :: List.concat_map (shown_functor ~loaded within ~in_module) inside
 
 (* `module max = impl::max;` for a functor of the interface: what it declares is
    compared with what `impl::max` makes of its parameters. *)
-let defined_by_another elaborate
+let defined_by_another ~loaded elaborate
     ({ functor_id; path; within; is_sealed; definition; application } :
       Modules.defined_by_another) =
   let applied_by = Some (Symbol.Application.Definition_of functor_id) in
   let functor_ : Defined_functors.defined =
     { functor_id; definition; given_functors = [] }
   in
-  made_by application elaborate
+  made_by ~loaded application elaborate
   @ [
       Applied { application; applied_by; elaborate; within; path };
       Defined_functor { functor_; inherited = None; path; within; is_sealed };
@@ -1863,15 +1879,18 @@ and parts_of_module_type types names elaborate = function
       | Some refined ->
           let bindings = Mt_with.bindings node in
           let given = given_and_defined refined.base bindings in
-          let instance = instance_of ~given refined elaborate in
+          let instance =
+            instance_of ~loaded:types.loaded ~given refined elaborate
+          in
           [ Instantiated { instance; bindings } ]
       | None -> [])
   | Mt_path _ | Mt_error _ -> []
 
 and ascribed types elaborate decl =
-  match Modules.written_module_with_type decl types.module_ with
+  let loaded = types.loaded in
+  match Modules.written_module_with_type ~loaded decl types.module_ with
   | Some (Ascribed { base; result; implementation; at }) ->
-      let instance = instance_of { base; result; at } elaborate in
+      let instance = instance_of ~loaded { base; result; at } elaborate in
       [
         Instantiated { instance; bindings = [] };
         Matched { result; implementation; at; compared_with = Implementation };
@@ -1880,7 +1899,7 @@ and ascribed types elaborate decl =
   | Some (Declared declared) ->
       [
         Instantiated
-          { instance = instance_of declared elaborate; bindings = [] };
+          { instance = instance_of ~loaded declared elaborate; bindings = [] };
       ]
   | None -> []
 
@@ -1899,7 +1918,7 @@ and applied ?applied_by types elaborate decl =
   match application with
   | None -> []
   | Some application ->
-      made_by application elaborate
+      made_by ~loaded:types.loaded application elaborate
       @ [
           Applied
             { application; applied_by; elaborate; path = []; within = None };
@@ -1924,7 +1943,7 @@ and in_functor types elaborate decl
       | Some (Of_interface { inherited; _ }) -> Some inherited
       | Some (Without_body _ | With_body _ | Of_declaration _) | None -> None
     in
-    made_by_given given_functors elaborate
+    made_by_given ~loaded:types.loaded given_functors elaborate
     @ [
         Defined_functor
           {
@@ -1958,14 +1977,14 @@ and parts_of_ascription types ~seen elaborate decl ascription ~body =
   let body = Option.map (fun ({ names; _ } : Modules.body) -> names) body in
   of_module_type
   @ Option.fold ~none:[]
-      ~some:(instances_of_ascription elaborate ~body)
+      ~some:(instances_of_ascription ~loaded:types.loaded elaborate ~body)
       ascription
 
 (* The module type of a parameter sees the parameters before it. *)
 and parameter types elaborate ~owner
     ({ syntax; module_type; seen } : Modules.parameter) =
   let elaborate = elaborate_inside types seen elaborate owner in
-  let instance = instance_of module_type elaborate in
+  let instance = instance_of ~loaded:types.loaded module_type elaborate in
   Option.fold ~none:[]
     ~some:(parts_of_module_type types seen elaborate)
     (Functor_param.module_type syntax)
@@ -1977,17 +1996,18 @@ and parameter types elaborate ~owner
    body, `module counter : S { ... }`. If only the interface has a
    module type, the first is an instance of that, and [Defined_functor] is for the
    second. *)
-and instances_of_ascription elaborate ~body (ascription : Modules.ascription) =
+and instances_of_ascription ~loaded elaborate ~body
+    (ascription : Modules.ascription) =
   let instantiated ?arguments ?parameters ?inherited_by base result at =
     let instance =
-      instance_of ?arguments ?parameters ?inherited_by { base; result; at }
-        elaborate
+      instance_of ~loaded ?arguments ?parameters ?inherited_by
+        { base; result; at } elaborate
     in
     Instantiated { instance; bindings = [] }
   in
   let for_body ?arguments ?parameters base inherited at =
     let inherited_by =
-      Option.map (fun body -> Modules.pair_with base body) body
+      Option.map (fun body -> Modules.pair_with ~loaded base body) body
     in
     instantiated ?arguments ?parameters ?inherited_by base inherited at
   in
@@ -2007,7 +2027,7 @@ and instances_of_ascription elaborate ~body (ascription : Modules.ascription) =
   | Of_declaration { declared; inherited; at } ->
       [ for_body declared inherited at ]
   | Of_interface { declared; inherited; arguments; at } ->
-      let arguments = List.concat_map paired_argument arguments in
+      let arguments = List.concat_map (paired_argument ~loaded) arguments in
       [ for_body ~arguments ~parameters:Of_interface declared inherited at ]
 
 (* A type that is declared twice has been reported, and the first definition
@@ -2069,15 +2089,15 @@ let given_types bindings =
 
    An application makes no functor of its own. The `a::inner` of a `module a =
    x::outer(int_ord);` is the `inner` that `x::outer` declares. *)
-let module_types_of (instance : instance) =
+let module_types_of ~loaded (instance : instance) =
   let pairs = Paired_names.pairs instance.names in
   let is_another ({ declared; other; _ } : Modules.paired_functor) =
     not (Symbol.Application.equal_functors declared.functor_ other.functor_)
   in
-  Modules.pair_module_types pairs
-  @ (List.concat_map Modules.paired_functors pairs
+  Modules.pair_module_types ~loaded pairs
+  @ (List.concat_map (Modules.paired_functors ~loaded) pairs
     |> List.filter is_another
-    |> List.map Modules.pair_functor)
+    |> List.map (Modules.pair_functor ~loaded))
   |> List.map (with_names_inside instance)
 
 (* Two applications of a functor to the same argument make the same types. What
@@ -2133,7 +2153,7 @@ let rec add_instance (types : types) { instance; bindings } =
           | (Constant | Function | Variable), Some _
           | (Type | Constant | Function | Variable), None ->
               ()));
-  module_types_of instance
+  module_types_of ~loaded:types.loaded instance
   |> List.iter (fun instance -> add_instance types { instance; bindings = [] })
 
 (* Gives each function, variable and enumerator of an instance the type of the
@@ -2154,7 +2174,7 @@ let rec add_instance_values (types : types) values ~included instance =
       Modules.entities declared
       |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
           Option.iter (add symbol) (Modules.symbol_in other symbol)));
-  module_types_of instance
+  module_types_of ~loaded:types.loaded instance
   |> List.iter (add_instance_values types values ~included)
 
 (* That no array is too large in an instance. For an application of
@@ -2179,7 +2199,8 @@ let rec check_sizes (types : types) values ~included (instance : instance) =
   |> List.iter (fun ({ declared; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun entity -> Option.iter check (type_of entity)));
-  module_types_of instance |> List.iter (check_sizes types values ~included)
+  module_types_of ~loaded:types.loaded instance
+  |> List.iter (check_sizes types values ~included)
 
 (* That each type which is given for one that the module type defines has the same
    definition. *)
@@ -2304,7 +2325,7 @@ let check_arguments (types : types) (known : Matching.known) ~is_assignable
           Symbol.Map.add entity.symbol (given_type at (entity, real)) checked
       | Some _ | None -> checked
     in
-    paired_argument argument
+    paired_argument ~loaded:types.loaded argument
     |> List.fold ~init:Symbol.Map.empty
          (fun checked ({ declared; other; _ } : Modules.paired) ->
            Modules.entities declared |> List.fold ~init:checked (add_type other))
@@ -2355,6 +2376,7 @@ let check_functor (types : types) all_known ~is_assignable ~incomplete
   in
   let known_parts : Inherited_parts.known =
     {
+      loaded = types.loaded;
       type_of = known.wanted.type_of;
       value = known.wanted.value;
       structs = known.structs;
@@ -2412,14 +2434,14 @@ let check_static_arguments (types : types) known real_values
   in
   List.iter
     (fun ({ at; _ } as argument : Modules.argument) ->
-      paired_argument argument |> check at)
+      paired_argument ~loaded:types.loaded argument |> check at)
     arguments;
   Modules.given_functors application
   |> List.iter
        (fun
          ({ definition = { declared; shown; at; _ }; _ } :
            Modules.defined_by_another)
-       -> Modules.pair_with declared shown |> check at)
+       -> Modules.pair_with ~loaded:types.loaded declared shown |> check at)
 
 (* Whether the interface declares the functor, itself or in a module. The other
    functors with a declaration are in a module that has a module type in this file.
@@ -2444,14 +2466,15 @@ let check_static_definitions (types : types) known real_values decls ~defined
   in
   List.iter
     (fun { result; implementation; at; _ } ->
-      Modules.pair_with result implementation
+      Modules.pair_with ~loaded:types.loaded result implementation
       |> check Static_of_header.in_module at)
     defined;
   List.iter
     (fun ({ functor_ = { definition = { declared; shown; at; _ }; _ }; _ } as
           defined) ->
       if is_of_interface defined then
-        Modules.pair_with declared shown |> check Static_of_header.in_functor at)
+        Modules.pair_with ~loaded:types.loaded declared shown
+        |> check Static_of_header.in_functor at)
     defined_functors
 
 (* Each function and variable that the functor shows, with the one that the
@@ -2482,13 +2505,14 @@ let abstract_types types pairs =
 
 (* The module types of the parameters can have types of the functors around this
    one. *)
-let with_types_around types ({ wanted; _ } as known : Matching.known) within
-    (application : Modules.application) : Matching.known =
-  match outer_of application.around with
+let with_types_around (types : types) ({ wanted; _ } as known : Matching.known)
+    within (application : Modules.application) : Matching.known =
+  match outer_of ~loaded:types.loaded application.around with
   | None -> known
   | Some _ ->
       let around =
-        instance_of_application [] within { application with arguments = [] }
+        instance_of_application ~loaded:types.loaded [] within
+          { application with arguments = [] }
         |> substitution types ~cyclic:not_cyclic
       in
       {
@@ -2585,9 +2609,10 @@ let rec applied types known ?in_parameters ~is_assignable ~incomplete
           | { made; _ } :: _ -> Some made
           | [] -> None);
         arguments;
-        argument_of = Modules.arguments_of_parameters given;
-        made = made_values ~result shown;
-        abstract_types = abstract_types types pairs;
+        argument_of = Modules.arguments_of_parameters ~loaded:types.loaded given;
+        made = made_values ~result (Modules.pairs_at ~loaded:types.loaded shown);
+        abstract_types =
+          abstract_types types (Modules.pairs_at ~loaded:types.loaded pairs);
         functors;
       }
 
@@ -2690,11 +2715,11 @@ let with_real_applications defined (t : t) : t =
   }
 
 (* The modules that the interface [decls] only declares, also those in them. *)
-let declared_modules module_ decls =
+let declared_modules ~loaded module_ decls =
   let declared decl =
-    match Modules.written_module_with_type decl module_ with
+    match Modules.written_module_with_type ~loaded decl module_ with
     | Some (Declared { result; _ }) ->
-        Modules.pair_with result result
+        Modules.pair_with ~loaded result result
         |> List.map (fun ({ declared; _ } : Modules.paired) -> declared)
     | Some (Ascribed _ | Named_parameter _) | None -> []
   in
@@ -2709,9 +2734,9 @@ let declared_modules module_ decls =
 
 (* Whether [decls], of a `.clmi`, leave it to the `.clm` to say what an abstract
    type is. Those of a `module s : Has = impl;` stay hidden in the `.clm` too. *)
-let is_defined_in_implementation module_ decls =
+let is_defined_in_implementation ~loaded module_ decls =
   let in_modules =
-    declared_modules module_ decls
+    declared_modules ~loaded module_ decls
     |> List.concat_map Modules.entities
     |> List.map (fun ({ symbol; _ } : Modules.entity) -> symbol)
     |> Symbol.Set.of_list
@@ -2737,9 +2762,9 @@ let completed_types types module_id (declared : t) =
       else None)
 
 (* Whether the interface [module_] declares a functor, or a module with one. *)
-let declares_functor module_ =
-  Modules.pair_with module_ module_
-  |> List.exists (fun pair -> Modules.paired_functors pair <> [])
+let declares_functor ~loaded module_ =
+  Modules.pair_with ~loaded module_ module_
+  |> List.exists (fun pair -> Modules.paired_functors ~loaded pair <> [])
 
 (* What the interface says of the modules that this file defines, and [names] for
    everything else. *)
@@ -2778,13 +2803,13 @@ let applications_in ({ realized; _ } : t) ~defined_as =
            arguments = Of_another_file written;
          })
 
-let application_here ~defined_as
+let application_here ~loaded ~defined_as
     { application = { application_id; _ } as application; applied_by; _ } :
     Defined_functors.application =
   {
     application_id = Defined_modules.application defined_as application_id;
     in_body_of = in_body_of applied_by;
-    arguments = Defined_functors.here application;
+    arguments = Defined_functors.here ~loaded application;
   }
 
 (* A file is read in this order, as each step needs the ones before it:
@@ -2832,17 +2857,17 @@ let application_here ~defined_as
    [included] can be what every module read so far declares, which can be thousands
    of modules. Only one that has seen the `.clmi` of this module can have something
    of it. So without an interface, [included] is taken as it is. *)
-let read target module_ origin ~interface ~included ~checks file =
+let read target ~loaded module_ origin ~interface ~included ~checks file =
   let declared = Option.value interface ~default:empty in
   let diagnostics = Diagnostics.create () in
   let values = ref Symbol.Map.empty in
   let decls = File.decls file in
-  let defined = defined_modules module_ decls in
+  let defined = defined_modules ~loaded module_ decls in
   let defined_as =
     Defined_modules.create ~types:declared.types
       (List.concat_map
          (fun { result; implementation; _ } ->
-           Modules.pair_with result implementation)
+           Modules.pair_with ~loaded result implementation)
          defined)
   in
   let included =
@@ -2856,6 +2881,7 @@ let read target module_ origin ~interface ~included ~checks file =
     lazy
       {
         module_;
+        loaded;
         defined = defined_as;
         functors = None;
         diagnostics;
@@ -2898,7 +2924,7 @@ let read target module_ origin ~interface ~included ~checks file =
   let parts =
     parts types module_ elaborate decls
     @ List.concat_map
-        (defined_by_another elaborate)
+        (defined_by_another ~loaded elaborate)
         (Modules.defined_by_others module_)
   in
   let scopes =
@@ -2941,7 +2967,7 @@ let read target module_ origin ~interface ~included ~checks file =
     Some
       {
         made =
-          Defined_functors.create
+          Defined_functors.create ~loaded
             (List.filter_map
                (fun { functor_; is_sealed; _ } ->
                  if is_sealed then None else Some functor_)
@@ -2950,14 +2976,14 @@ let read target module_ origin ~interface ~included ~checks file =
             ~applications:
               (lazy
                 (applications_in included ~defined_as
-                @ List.map (application_here ~defined_as) applications))
+                @ List.map (application_here ~loaded ~defined_as) applications))
             ~real_argument:(Defined_modules.argument defined_as)
             ~real_application:(Defined_modules.application defined_as);
         made_in = elaborate;
       };
   let is_defined_later =
     match origin with
-    | Interface -> is_defined_in_implementation module_ decls
+    | Interface -> is_defined_in_implementation ~loaded module_ decls
     | Implementation -> fun _ -> false
   in
   let inherited symbol ~used_at =
@@ -3005,7 +3031,7 @@ let read target module_ origin ~interface ~included ~checks file =
   let of_modules =
     List.concat_map
       (fun ({ at; _ } as matched) ->
-        types_in matched |> List.map (fun (symbol, _) -> (symbol, at)))
+        types_in ~loaded matched |> List.map (fun (symbol, _) -> (symbol, at)))
       defined
   in
   let real = real types ~cyclic:not_cyclic in
@@ -3050,6 +3076,7 @@ let read target module_ origin ~interface ~included ~checks file =
       { type_of = definition; value = value_of values ~included }
     in
     {
+      loaded;
       wanted = as_declared types declared found;
       found;
       body = real.body;
@@ -3111,14 +3138,14 @@ let read target module_ origin ~interface ~included ~checks file =
   let argument_of =
     match origin with
     | Interface ->
-        declared_modules module_ decls
+        declared_modules ~loaded module_ decls
         |> List.filter_map Modules.instance_id
         |> List.map (fun instance -> (instance, None))
         |> List.to_seq |> Symbol.Instance_id.Map.of_seq
     | Implementation ->
         List.map
           (fun { functor_ = { definition; _ }; _ } ->
-            Modules.arguments_of_parameters definition.arguments)
+            Modules.arguments_of_parameters ~loaded definition.arguments)
           defined_functors
         |> List.fold
              ~init:(Defined_modules.arguments defined_as)
@@ -3131,7 +3158,7 @@ let read target module_ origin ~interface ~included ~checks file =
       |> List.to_seq |> Symbol.Instance_id.Map.of_seq
     in
     let declare_functors =
-      if declares_functor module_ then
+      if declares_functor ~loaded module_ then
         Symbol.Module_id.Set.singleton (Modules.id module_)
       else Symbol.Module_id.Set.empty
     in
@@ -3176,7 +3203,7 @@ let read target module_ origin ~interface ~included ~checks file =
         List.filter_map
           (fun ({ other; _ } : Modules.paired) ->
             Modules.made_by_application other)
-          pairs)
+          (Modules.pairs_at ~loaded pairs))
     |> Symbol.Application.Set.of_list
   in
   let is_own module_id application =

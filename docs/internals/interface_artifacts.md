@@ -63,6 +63,14 @@ The `.clmi` and the `.clm` of a module have one module id, but a struct of the o
 
 The modules that a file includes are those that its own includes found (`following_includes`). One that the compiler does not follow, as in the body of a functor in a `.clmi`, which is an error, does not count, also if a sibling read that module. Otherwise the artifact would name a module that the next check may not have read. This is the test `an include that is not followed does not count when a sibling reads the module`.
 
+## The names in an artifact do not contain those of other files
+
+The artifact of `shape` has the id of `point` and not its names ([modules.md](modules.md), "An included file is known by its id"). In a chain of files that each include the one before, the names of the last take as much memory as those of the second. Otherwise a store with a file for each artifact would write the names of a file once for everything that reaches it.
+
+To use an artifact, the modules that it names have to be there. They are, as the driver follows its includes first, and each of these adds its module to the table. This is also what makes the ids safe: the includes find the same fingerprints, so each id leads to the same names as when the artifact was made.
+
+`lib/interface_artifact/test/artifact_size_test.ml` checks this for each way in which a file can name another one. What an artifact keeps for an editor (`names_outside_functions`) still has whole modules in it.
+
 ## An error counts only for the files that reach it
 
 A call of a `constexpr` function runs only if the names of the file, and all that it reaches, have no errors, as the function has to be lowered. So an error decides which constants have a value, and what it decides is in the artifact:

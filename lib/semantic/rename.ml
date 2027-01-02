@@ -147,7 +147,7 @@ end
 (* The nodes that [declared] and [other] have by one name: each symbol of the
    first with the one of its name in the second, and so for the modules, the
    functors and the module types. *)
-let same_names ({ declared; other; path = _ } : Modules.paired) =
+let same_names ~loaded ({ declared; other; path = _ } : Modules.paired) =
   let symbols =
     Modules.entities declared
     |> List.filter_map (fun ({ symbol; _ } : Modules.entity) ->
@@ -173,7 +173,7 @@ let same_names ({ declared; other; path = _ } : Modules.paired) =
   in
   symbols
   @ bound Modules_and_functors (Modules.module_names declared) (fun name m ->
-      is_known (Modules.find_module name m))
+      is_known (Modules.find_module ~loaded name m))
   @ bound Module_types
       (List.map (fun (name, _) -> name) (Modules.known_module_types declared))
       (fun name m -> is_known (Modules.find_module_type name m))
@@ -295,8 +295,8 @@ let rec check_files workspace st =
       | Error failure -> Error (Not_checked { path = file.path; failure })
       | Ok analysis when has_errors analysis -> Error (Errors_in file.path)
       | Ok analysis ->
-          Instances.matched_by_name analysis.root
-          |> List.concat_map same_names
+          Instances.matched_by_name ~loaded:analysis.loaded analysis.root
+          |> List.concat_map (same_names ~loaded:analysis.loaded)
           |> List.fold_left (link workspace)
                (Ok { st with checked = analysis :: st.checked })
           |> fun st -> Result.bind st (check_files workspace))
