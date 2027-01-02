@@ -77,6 +77,8 @@
             pkgs.ocamlPackages.utop
             pkgs.ocamlformat
             pkgs.tree-sitter
+            # CI links the programs of the tests with it, as it is faster.
+            pkgs.llvmPackages.lld
             (pkgs.ocamlPackages.buildDunePackage {
               pname = "ocaml-index";
               inherit (pkgs.ocamlPackages.merlin) version src;

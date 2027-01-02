@@ -34,10 +34,15 @@ jobs:
       # Clang's address and undefined behaviour sanitizers, in every program that
       # the tests compile. The second reports a call of a function through a
       # pointer of another type too.
+      #
+      # lld links them faster. `clam` gives CFLAGS to clang when it compiles too,
+      # where clang warns that it does not use `-fuse-ld`.
       - name: Test
         run: nix develop -c dune build --root . @runtest
         env:
-          CFLAGS: -fsanitize=address,undefined -fsanitize-address-use-after-scope
+          CFLAGS: >-
+            -fsanitize=address,undefined -fsanitize-address-use-after-scope
+            -fuse-ld=lld -Wno-unused-command-line-argument
           ASAN_OPTIONS: detect_leaks=0
 
   # Compares the compiler with the one that the pull request starts from. It
