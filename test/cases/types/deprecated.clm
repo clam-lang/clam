@@ -1,0 +1,78 @@
+[[deprecated("use `next`")]] int before(int n) { return n - 1; }
+
+[[deprecated]] int a = 1, b = 2;
+[[deprecated]] constexpr int LIMIT = 3;
+[[deprecated("use " "Row")]] type Cell = struct { int x; };
+type Row = struct {
+    int x;
+    [[deprecated("use `x`")]] int left;
+    struct { [[deprecated]] int inner; };
+};
+type Shape = enum union {
+    int circle;
+    [[deprecated]] int square;
+};
+type Color = enum {
+    RED,
+    GREEN [[deprecated("use `RED`")]],
+};
+[[deprecated]] type Old = enum {
+    OLD_ONE,
+};
+
+// A use in a declaration that is deprecated itself is none.
+[[deprecated]] int oldest(Cell* cell) { return before(cell.x) + LIMIT + a; }
+[[deprecated]] int* counter = &a;
+
+Cell* cells(Cell[LIMIT]* all) { return &(*all)[0]; }
+
+Row row = { .left = 1, .x = 2, .inner = 3 };
+int* to_a = &a;
+
+[[deprecated]] module old {
+    int get() { return before(1); }
+
+    module inner {
+        type Key = int;
+    }
+}
+
+module type Any { type Key; }
+
+[[deprecated]] module holds(elem : Any) {
+    int get() { return 1; }
+}
+
+[[deprecated("use `Any`")]] module type Every { type Key; }
+
+module again = old; // a use of `old`, and `again` is another name
+module held = holds(old::inner);
+module type Each = Every;
+module given : Each = old::inner;
+
+int color(Color c) {
+    switch (c) {
+        case RED: return 1;
+        case GREEN: return 2;
+    }
+}
+
+int area(Shape shape) {
+    switch (shape) {
+        case .circle(r): return r;
+        case .square(side): return side;
+    }
+}
+
+int main([[deprecated]] int argc) {
+    [[deprecated("a local")]] int local = 1;
+    [[deprecated]] type Local = struct { [[deprecated]] int x; };
+    Local value = { local };
+    int(int)* f = before;
+    before(before(1));
+    row.left += b;
+    row.inner = 1;
+    again::get();
+    old::inner::Key key = OLD_ONE == OLD_ONE ? 1 : 2;
+    return value.x + argc + key + held::get();
+}

@@ -13,23 +13,11 @@ error: invalid argument of `deprecated`
   3 │  [[deprecated(c"text")]] int prefixed = 1;
     │    ^^^^^^^^^^^^^^^^^^^ expected a string literal
     = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
-error: the attribute `deprecated` is not implemented yet
-    ┌─ attribute_arguments.clm:3:3
-  3 │  [[deprecated(c"text")]] int prefixed = 1;
-    │    ^^^^^^^^^^^^^^^^^^^ 
 error: invalid argument of `deprecated`
     ┌─ attribute_arguments.clm:4:3
   4 │  [[deprecated("a", "b")]] int two = 1;
     │    ^^^^^^^^^^^^^^^^^^^^ expected a string literal
     = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
-error: the attribute `deprecated` is not implemented yet
-    ┌─ attribute_arguments.clm:4:3
-  4 │  [[deprecated("a", "b")]] int two = 1;
-    │    ^^^^^^^^^^^^^^^^^^^^ 
-error: the attribute `deprecated` is not implemented yet
-    ┌─ attribute_arguments.clm:5:3
-  5 │  [[deprecated("a \q b")]] int escaped = 1;
-    │    ^^^^^^^^^^^^^^^^^^^^ 
 error: unknown escape sequence `\q`
     ┌─ attribute_arguments.clm:5:14
   5 │  [[deprecated("a \q b")]] int escaped = 1;

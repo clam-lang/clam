@@ -35,10 +35,11 @@ let is_in_ascription decl token =
    entity, a module and a module type at once. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   Named.at (Lazy.force analysis.root.named) token.span.start
-  |> List.filter_map (fun ({ span; referent; site; bound_in } : Named.name) ->
-      if Source.Span.equal span token.span then
-        Some { referent; site; bound_in }
-      else None)
+  |> List.filter_map
+       (fun ({ span; referent; site; bound_in; _ } : Named.name) ->
+         if Source.Span.equal span token.span then
+           Some { referent; site; bound_in }
+         else None)
 
 let is_in_body decl token =
   match Module_decl.form decl with

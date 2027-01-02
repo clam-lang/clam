@@ -40,7 +40,8 @@
     functions and initializers. `Check` notes which member each name in a
     function stands for, as only it knows the type of `copy`. Each conses onto a
     list as it meets a name. The driver keeps the lists of each file, and makes
-    a {!t} of them only when an editor asks for it ({!of_names}). The `::` of a
+    a {!t} of them only when an editor asks for it ({!of_names}). If something
+    is `deprecated`, [Deprecated_uses] goes through the list too. The `::` of a
     path is no name, and is never noted.
 
     A declaration also says where it is written ({!written_in}): in a function,
@@ -165,6 +166,20 @@ type site =
       (** the `x` of `copy.x`, and the `c` of `module c = b;`, an alias that
           names the module of `b` again *)
 
+(** What a deprecated name is, for the warning. *)
+type deprecated_kind =
+  | Entity of Modules.entity_kind
+  | Module
+  | Functor
+  | Module_type
+  | Member  (** or a case of an enum union *)
+
+type deprecated = {
+  name : string;
+  kind : deprecated_kind;
+  says : Attributes.mark;  (** the text of the attribute *)
+}
+
 type name = {
   span : Source.Span.t;
   referent : referent;
@@ -174,6 +189,10 @@ type name = {
           has it among its names, which is where the name is bound: the file for
           both `t` in [module t = s; t::inner::Key k;], and `s` for `inner`. It
           is [None] for any other name, and where that module is not known. *)
+  deprecated : deprecated option;
+      (** What `[[deprecated]]` says at the declaration of what this names. It
+          is [None] if there is none, and for a name that a `using` brings in,
+          as `f` in `using old::f;`, as each use of that has it. *)
 }
 (** A name in the text, what it stands for, whether it declares that, and where
     it is bound. Two aliases of one module, `t` of [module t = s;] in two files,

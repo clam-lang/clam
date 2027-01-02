@@ -37,14 +37,48 @@ val nodiscard : Ast.attr_spec list -> mark option
 (** [nodiscard specs] is what the `nodiscard` in [specs] says, and [None] if
     there is none. The [specs] are the attributes of a function or of a type. *)
 
+val deprecated : Ast.attr_spec list -> mark option
+(** [deprecated specs] is what the `deprecated` in [specs] says, and [None] if
+    there is none. The [specs] are the attributes of any declaration. *)
+
+(** Where the first declaration of a name is that is declared again. *)
+type first =
+  | In_this_file
+  | In_the_interface
+      (** the `.clmi` of the module, where the later one is in the `.clm` *)
+
+val added_later :
+  string ->
+  Source.Span.t ->
+  attribute:string ->
+  first:first ->
+  Source.Diagnostic.t
+(** [added_later name span ~attribute ~first] is the error for a later
+    declaration of [name], at [span], with an [attribute] that the first one
+    does not have:
+
+    {v
+    int reset();
+    [[nodiscard]] int reset() { return 1; }
+
+    error: `reset` redeclared with a new `nodiscard` attribute
+    v} *)
+
 val is_own_type : Ast.type_ -> bool
 (** [is_own_type ty] is whether [ty] makes a type of its own, which can be
     `nodiscard`: a struct, a union, an enum or an enum union with its body, and
     not `int` or a pointer to a struct. *)
 
-val check : Ast.file -> Source.Diagnostic.t list
-(** [check file] is what is wrong with the attributes in [file]: a name that C23
-    does not have, a place where one means nothing, wrong arguments, and a
+type checked = {
+  diagnostics : Source.Diagnostic.t list;
+  has_deprecated : bool;
+      (** whether something in the file is `deprecated`. If nothing is in all
+          files that were read, no use has to be looked for. *)
+}
+
+val check : Ast.file -> checked
+(** [check file] has what is wrong with the attributes in [file]: a name that
+    C23 does not have, a place where one means nothing, wrong arguments, and a
     warning for one that is written twice. It takes one walk through the tree of
     [file]. *)
 

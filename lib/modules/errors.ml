@@ -20,6 +20,16 @@ let pp_declared_by ppf = function
   | Module_type_of_module ->
       Format.pp_print_string ppf "the module type of the module"
 
+let hides_deprecated span
+    { Module_contents.hidden_name = name; says = { text } } =
+  let says = Option.map (fun text -> Diagnostic.Note text) text in
+  Diagnostic.warning span
+    ~label:(Format.asprintf "`%s` is deprecated in the module" name)
+    ~notes:
+      (Option.to_list says
+      @ [ Help "write `[[deprecated]]` in the module type too" ])
+    (Format.asprintf "the module type hides that `%s` is deprecated" name)
+
 let already_defined ~declared_by name span =
   Diagnostic.error span ~label:"defined again here"
     (Format.asprintf "`%s` is already defined by %a" name pp_declared_by

@@ -137,6 +137,7 @@ let check_with ~definitions target ~loaded module_ ~resolved
   let known =
     Interface.Elaborate.bodies ~structs:interface.structs ~enums:interface.enums
       ~nodiscard:interface.nodiscard
+      ~deprecated_members:interface.deprecated_members
   in
   let constexpr =
     Constexpr_functions.after constexpr source ~of_modules ~bodies:known

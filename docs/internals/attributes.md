@@ -127,6 +127,48 @@ An enum of a header is an integer in Clam. What it says is put with each functio
 
 `clamc` warns of what the headers say without `_FORTIFY_SOURCE`, as it does not define that. With it, glibc marks many more functions, such as `read` and `system`. A `clang` that defines it, as that of nix does, sees these in the C, but warnings of `-Wunused-result` are off there. So the warnings are the same wherever a module is compiled.
 
+## `deprecated` is looked at where the names are
+
+```c
+[[deprecated("use `next`")]] int before(int n) {
+    return n - 1;
+}
+
+int main() {
+    return before(1);              // warning: use of deprecated function `before`
+}
+```
+
+The phases note what each name of a file stands for, for an editor (`Named.name`). A warning is needed at just these names, so the mark travels with them, and no phase has to look for a deprecated name itself:
+
+1. Each thing that can be deprecated has its mark where it is looked up:
+
+   | What | Where the mark is |
+   |---|---|
+   | a function, a variable, a type or a constant of a module | its `Modules.entity` |
+   | a module, a functor or a module type | `Modules.deprecated_module` and `deprecated_module_type`, by its name in the module around it |
+   | a member or a case | `Interface.Deprecated_members`, by its body |
+   | what a function declares | `Resolve.t` |
+
+2. Where a name is noted, `Named.name.deprecated` is what the mark of its referent says.
+3. `Deprecated_uses.warnings` takes the names of a whole file, and warns of those that use something with a mark.
+
+A module or a module type has the mark by its name, and not in itself, as the name is what is deprecated: after `[[deprecated]] module slow = fast;`, `fast` is not.
+
+What a module has from a module type is a copy of what the module type declares, with the same mark. So `plain::next()` is as `Plain` says, and not as the function behind it. `Modules.hidden_deprecations` compares the two where a module gets a module type, for the warning that one is hidden.
+
+### A declaration that is deprecated is left out
+
+`Deprecated_uses` looks for these declarations only if there is a use to report. It finds them in the tree: a node with the attribute, or one that declares a deprecated name. The second is for a `.clm`, where `int before(int n) { ... }` has no attribute if its `.clmi` has it.
+
+### A compile without the attribute makes no names
+
+The phases keep a few words for each name, and the `Named.name`s are made when an editor asks, as most compiles do not need them. `Attributes.check` says whether a file has something `deprecated` (`has_deprecated`), which its artifact keeps too. If none of the files that were read has, the driver does not make the names, and there is nothing to warn of.
+
+### Clang warns of the names of a header
+
+Clang knows what `__attribute__((deprecated))` says, and [`C_warnings`](../../lib/c_warnings/c_warnings.mli) shows its warnings in the `.clm`. So an entity of a header has no mark here.
+
 ## The errors do not stop `constexpr`
 
 An error in a name or a type stops the evaluation of `constexpr` functions, as a wrong program cannot be run. A wrong attribute changes nothing that is evaluated. So the driver adds what `check` finds to the final diagnostics of a file, and not to those that it asks before it evaluates anything.
@@ -137,4 +179,5 @@ An error in a name or a type stops the evaluation of `constexpr` functions, as a
 2. `Attrs` in `lib/parser` reads them, and `attributes_after_name` in `lib/parser/types.ml` has the error for those after a name.
 3. `Expression.never_returns` in `lib/check` is where a call stops the flow, and `Function.check_end` has the error for a `noreturn` function that can return.
 4. `Expression.ignored` warns of a result that nothing uses, and `Nodiscard_types` has the types that it asks for.
-5. `Statement.attribute_declaration` in `lib/check/statement.ml` is for `[[fallthrough]];`. [check.md](check.md) says how a `switch` uses it.
+5. `Deprecated_uses` has the warnings for deprecated names, and `Named` what each name carries.
+6. `Statement.attribute_declaration` in `lib/check/statement.ml` is for `[[fallthrough]];`. [check.md](check.md) says how a `switch` uses it.

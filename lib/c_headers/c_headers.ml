@@ -709,7 +709,8 @@ let known kind symbol : entry =
     | Function | Variable -> Extern
     | Type | Constant -> Defined
   in
-  Known { symbol; kind; completeness; sameness = Same_symbol }
+  Known
+    { symbol; kind; completeness; sameness = Same_symbol; deprecated = None }
 
 let not_implemented name reason : entry =
   Unusable (Not_implemented (Format.asprintf "`%s`, %s, is" name reason))
@@ -1109,6 +1110,7 @@ let type_entry import cursor name ty : entry =
           kind = Type;
           completeness = Defined;
           sameness = Same_c_type slot;
+          deprecated = None;
         }
 
 let typedef import cursor name =

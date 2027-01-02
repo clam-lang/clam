@@ -3,6 +3,7 @@ open Ast
 module Elaborate = Elaborate
 module Annotation = Annotation
 module Nodiscard_types = Nodiscard_types
+module Deprecated_members = Deprecated_members
 module Static_of_header = Static_of_header
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
@@ -38,6 +39,7 @@ let empty =
     structs = Symbol.Body_id.Map.empty;
     enums = Symbol.Body_id.Map.empty;
     nodiscard = Nodiscard_types.empty;
+    deprecated_members = Deprecated_members.empty;
     realized =
       {
         names = no_names;
@@ -94,6 +96,8 @@ let union a b =
     structs = Symbol.Body_id.Map.union first a.structs b.structs;
     enums = Symbol.Body_id.Map.union first a.enums b.enums;
     nodiscard = Nodiscard_types.union a.nodiscard b.nodiscard;
+    deprecated_members =
+      Deprecated_members.union a.deprecated_members b.deprecated_members;
     realized = union_realized a.realized b.realized;
   }
 
@@ -1060,7 +1064,7 @@ let nodiscard_agrees types (token : Token.t) symbol nodiscard =
   in
   match (declared, nodiscard) with
   | None, Some _ ->
-      Function_declarations.new_attribute (Symbol.name symbol) token.span
+      Attributes.added_later (Symbol.name symbol) token.span
         ~attribute:"nodiscard" ~first:In_the_interface
       |> Diagnostics.report types.diagnostics
   | None, None | Some _, (Some _ | None) -> ()
@@ -1738,8 +1742,7 @@ let given_and_defined base bindings =
         ( declared_symbol base (Type_binding.name binding),
           Type_binding.ty binding )
       with
-      | ( Some ({ kind = Type; completeness = Defined; symbol; sameness = _ }, _),
-          Some _ ) ->
+      | Some ({ kind = Type; completeness = Defined; symbol; _ }, _), Some _ ->
           Some symbol
       | (Some _ | None), _ -> None)
 
@@ -2321,6 +2324,7 @@ let substitute_all (substitution : Ty.substitution) (t : t) : t =
     structs = Symbol.Body_id.Map.map (Ty.substitute_body substitution) t.structs;
     enums = t.enums;
     nodiscard = t.nodiscard;
+    deprecated_members = t.deprecated_members;
     realized = substitute_realized substitution t.realized;
   }
 
@@ -2342,6 +2346,13 @@ let know_inside module_ known_there ({ inside; _ } as known) =
   | Some id ->
       { known with inside = Symbol.Instance_id.Map.add id known_there inside }
   | None -> known
+
+(* Who uses a module through a module type sees what that says, and would not know
+   that a name of the module is deprecated. *)
+let report_hidden_deprecations (types : types) ~at pairs =
+  Modules.hidden_deprecations pairs
+  |> List.map (Modules.hides_deprecated at)
+  |> Diagnostics.report_all types.diagnostics
 
 (* That each module is what its module type says, and what of it is which. Where a
    module type declares a functor,
@@ -2365,6 +2376,8 @@ let match_all (types : types) known matched =
            Matching.run known ~at ~compared_with ~result ~implementation
          in
          report_mismatches types mismatches;
+         report_hidden_deprecations types ~at
+           (Modules.pair_with ~loaded:types.loaded result implementation);
          ( union_names found names,
            know_inside result (Matching.known_with found known) all_known ))
 
@@ -2399,6 +2412,11 @@ let check_arguments (types : types) (known : Matching.known) ~is_assignable
     Matching.arguments ~compared_with ~path known arguments
   in
   report_mismatches types mismatches;
+  List.iter
+    (fun ({ at; _ } as argument : Modules.argument) ->
+      report_hidden_deprecations types ~at
+        (paired_argument ~loaded:types.loaded argument))
+    arguments;
   Diagnostics.report_all types.diagnostics
     (List.concat_map given_types arguments);
   names
@@ -2941,7 +2959,7 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
   let known = union declared included in
   let bodies =
     Elaborate.bodies ~structs:known.structs ~enums:known.enums
-      ~nodiscard:known.nodiscard
+      ~nodiscard:known.nodiscard ~deprecated_members:known.deprecated_members
   in
   let rec types : types Lazy.t =
     lazy
@@ -3299,7 +3317,9 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
     Elaborate.enums elaborate
     |> Symbol.Body_id.Map.filter (fun id _ -> is_own_body id)
   in
-  let nodiscard =
+  let deprecated_members =
+    Elaborate.deprecated_members bodies |> Deprecated_members.filter is_own_body
+  and nodiscard =
     Elaborate.nodiscard bodies
     |> Nodiscard_types.filter ~is_own_body ~is_own:(fun symbol ->
         is_own (Symbol.module_id symbol) (Symbol.application symbol))
@@ -3311,6 +3331,7 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
       structs;
       enums;
       nodiscard;
+      deprecated_members;
       realized;
     }
   in

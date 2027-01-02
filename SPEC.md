@@ -406,13 +406,13 @@ Attribute syntax is C23's (6.7.13). Clam has the attributes of C23, and `[[expor
 - An attribute before a declaration of several variables is for each of them. After a name, where C23 allows one too, it is an error, except for an enumerator.
 - `maybe_unused`, `unsequenced` and `reproducible` have no effect. They are no part of a type, and need not agree between declarations.
 
-**`deprecated`.** Each use of the name is a warning, ``use of deprecated function `f` ``, with the text. A use in a declaration that is `deprecated` itself is none. A second name, as in `module b = a;` or `type B = A;`, is a use of the first, and is not deprecated by it. A `using` is not a use.
+**`deprecated`.** Each use of the name is a warning, ``use of deprecated function `f` ``, with the text. A use in a declaration that is `deprecated` itself is none. A second name, as in `module b = a;` or `type B = A;`, is a use of the first, and is not deprecated by it. A name that a `using` brings in is not used there, and a module in the path of the `using`, or after `using module`, is.
 
 **`nodiscard`.** A call is a *nodiscard call* if it names a function with the attribute, or if the type of its result is one with it. A warning is given if its result is ignored: where the call is an expression statement, an expression in the first or the last part of a `for`, or an operand after the `?` of a conditional expression in such a place, with or without parentheses. A cast to `void` is no such place. On a function that returns `void` the attribute has no effect, which is a warning. There is no comma operator, so these are all the places. A function, a struct, a union or an enum of a C header that has `nodiscard` or `warn_unused_result` has the attribute.
 
 **`noreturn`.** What follows a call that names a function with the attribute cannot be reached, if the call is evaluated whenever control reaches it. In such a function a `return`, and an end of the body that can be reached, are errors. A call through a pointer can return. A function that a C header declares as `noreturn`, `_Noreturn` or `__attribute__((noreturn))` has the attribute.
 
-Where a module is matched against a module type (see Ascription), its function must be `noreturn` if the member is. The other attributes need not agree: what counts for a use is what the module type says, if the module is used through one. It is a warning if the module has `deprecated` on a name and the member has not. A `.clm` and its `.clmi` follow the rule for a redeclaration instead, and the `.clmi` is the first.
+Where a module is matched against a module type (see Ascription), its function must be `noreturn` if the member is. The other attributes need not agree: what counts for a use is what the module type says, if the module is used through one. It is a warning if the module has `deprecated` on a name and the member has not: ``the module type hides that `next` is deprecated``. Two `extern` declarations of one function must both be `noreturn`, or neither. A `.clm` and its `.clmi` follow the rule for a redeclaration instead, and the `.clmi` is the first.
 
 ### `constexpr`
 

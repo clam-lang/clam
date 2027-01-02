@@ -1,0 +1,16 @@
+module lib = #include "lib";
+[[deprecated]] module slow = #include "lib";
+using lib::before; // none: each use of `before` has it
+using slow::{next, Any}; // `slow` is used
+using module slow;
+
+module kept = lib::keep(lib::keys);
+
+int main() {
+    before(1);
+    lib::before(2);
+    lib::putchar(3);
+    next(4);
+    lib::Handle* handle = lib::last();
+    return 0;
+}

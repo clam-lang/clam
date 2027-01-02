@@ -54,7 +54,7 @@ let attrs_of specs = List.concat_map Attr_spec.attrs specs
 (* Where an attribute is *)
 
 type place =
-  | Own_type  (** `type T = struct { int x; };` and the abstract `type T;` *)
+  | Own_type  (** [type T = struct { int x; };] and the abstract `type T;` *)
   | Type_name  (** `type T = int;`, another name for a type *)
   | Variable
   | Parameter
@@ -63,7 +63,7 @@ type place =
   | Enumerator
   | Module
   | Module_type
-  | Label  (** `outer: loop { }` *)
+  | Label  (** [outer: loop { }] *)
   | After_parameters  (** `int f(int n) [[unsequenced]];` *)
   | Alone_in_function  (** [[[fallthrough]];] *)
   | Elsewhere of string  (** what it is on, where no attribute means anything *)
@@ -237,17 +237,6 @@ let check_arguments name attr span =
       (Text _ | Not_a_text | Malformed_text _) ) ->
       [ without_arguments name span ]
 
-let not_implemented name span =
-  Diagnostic.not_implemented span (Format.asprintf "the attribute `%s` is" name)
-
-(* Those whose meaning is not there yet. *)
-let not_yet name span =
-  match name with
-  | Deprecated -> [ not_implemented (spelling name) span ]
-  | Nodiscard | Noreturn | Maybe_unused | Unsequenced | Reproducible
-  | Fallthrough ->
-      []
-
 (* The attributes of one declaration *)
 
 let check_at place specs =
@@ -262,7 +251,7 @@ let check_at place specs =
         |> Option.map (fun earlier -> duplicate name span ~earlier)
         |> Option.to_list
       in
-      again @ check_arguments name attr span @ not_yet name span
+      again @ check_arguments name attr span
   in
   let check_attr (earlier, reported) attr =
     match (found attr, span attr) with
@@ -274,25 +263,14 @@ let check_at place specs =
         ( (if is_first then (name, span) :: earlier else earlier),
           check_standard ~earlier name attr span :: reported )
     | Some Export, Some span ->
-        (earlier, [ not_implemented "export" span ] :: reported)
+        ( earlier,
+          [ Diagnostic.not_implemented span "the attribute `export` is" ]
+          :: reported )
     | Some (Unknown name), Some span ->
         (earlier, [ unknown name span ] :: reported)
   in
   let _, reported = attrs_of specs |> List.fold_left check_attr ([], []) in
   List.rev reported |> List.concat
-
-let check file =
-  let rec go ~in_function reported node =
-    let reported =
-      match (Node.kind node, attributes_in node) with
-      (* The parser has reported where these are. *)
-      | ErrorTree, _ | _, [] -> reported
-      | _, specs -> check_at (place_of ~in_function node) specs :: reported
-    in
-    let in_function = in_function || Node.kind node = FnDecl in
-    Node.child_nodes node |> List.fold_left (go ~in_function) reported
-  in
-  go ~in_function:false [] (syntax file) |> List.rev |> List.concat
 
 (* What a phase asks for *)
 
@@ -320,6 +298,41 @@ let mark name specs =
       | (Some (Standard _ | Export | Unknown _) | None), _ -> None)
 
 let nodiscard = mark Nodiscard
+let deprecated = mark Deprecated
+
+type checked = { diagnostics : Diagnostic.t list; has_deprecated : bool }
+
+let check file =
+  let rec go ~in_function (reported, has_deprecated) node =
+    let found =
+      match (Node.kind node, attributes_in node) with
+      (* The parser has reported where these are. *)
+      | ErrorTree, _ | _, [] -> (reported, has_deprecated)
+      | _, specs ->
+          ( check_at (place_of ~in_function node) specs :: reported,
+            has_deprecated || has Deprecated specs )
+    in
+    let in_function = in_function || Node.kind node = FnDecl in
+    Node.child_nodes node |> List.fold_left (go ~in_function) found
+  in
+  let reported, has_deprecated =
+    go ~in_function:false ([], false) (syntax file)
+  in
+  { diagnostics = List.concat (List.rev reported); has_deprecated }
+
+type first = In_this_file | In_the_interface
+
+let added_later name span ~attribute ~first =
+  let notes =
+    match first with
+    | In_this_file -> []
+    | In_the_interface ->
+        [ Diagnostic.Note "the first declaration is in the `.clmi`" ]
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "the first declaration is not `%s`" attribute)
+    ~notes:(notes @ [ Help "write it on the first declaration" ])
+    (Format.asprintf "`%s` redeclared with a new `%s` attribute" name attribute)
 
 type statement = Fallthrough of Source.Span.t | Nothing
 

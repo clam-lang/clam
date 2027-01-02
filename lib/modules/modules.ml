@@ -17,6 +17,7 @@ module Body_id = Symbol.Body_id
 
 let abstract_type_in_module = Errors.abstract_type_in_module
 let constant_without_value = Errors.constant_without_value
+let hides_deprecated = Errors.hides_deprecated
 let defined_as_itself = Errors.defined_as_itself
 
 module Applied_in_own_body = Applied_in_own_body
@@ -31,7 +32,7 @@ type found_module =
   | C_module of { files : Symbol.Header_id.t list; loaded : Loaded.t }
 
 type noted_name =
-  | Declares of { span : Source.Span.t; symbol : Symbol.t }
+  | Declares of { span : Source.Span.t; entity : entity }
   | Declares_module of {
       span : Source.Span.t;
       name : string;
@@ -51,7 +52,12 @@ type noted_name =
   | Refines of { span : Source.Span.t; symbol : Symbol.t }
   | Module_path of module_ looked_up
   | Module_type_path of t looked_up
-  | Entity_path of entity looked_up
+  | Brings_in of brought_in
+
+and brought_in = Using_names.name_named =
+  | Entity_named of entity looked_up
+  | Module_named of module_ looked_up
+  | Module_type_named of t looked_up
 
 and naming = Made_here | Alias | Defines_declared
 
@@ -70,7 +76,12 @@ type role =
   | Defines  (** [int f() { return 1; }], `type T = int;` *)
   | Declares_extern  (** `extern int f();`: the definition is a C symbol's *)
 
-type declared = { role : role; kind : entity_kind; span : Source.Span.t }
+type declared = {
+  role : role;
+  kind : entity_kind;
+  span : Source.Span.t;
+  deprecated : Attributes.mark option;
+}
 
 type awaited = {
   declared_as : module_ entry;
@@ -183,17 +194,19 @@ let completeness_of = function
 let new_symbol name st =
   Symbol.make ~owner:st.owner st.module_.id ~index:st.module_.next_index name
 
-let add_new name symbol { role; kind; _ } st =
+let new_entity symbol ({ role; kind; deprecated; span = _ } : declared) =
+  {
+    symbol;
+    kind;
+    completeness = completeness_of role;
+    sameness = Same_symbol;
+    deprecated;
+  }
+
+let add_new name entity st =
   let module_ = st.module_ in
   { st with module_ = { module_ with next_index = module_.next_index + 1 } }
-  |> add_entity name
-       (Known
-          {
-            symbol;
-            kind;
-            completeness = completeness_of role;
-            sameness = Same_symbol;
-          })
+  |> add_entity name (Known entity)
 
 (* The symbol stays the entity's, so that the module and those that include it
    agree on what the name is. *)
@@ -208,6 +221,25 @@ let declared_by st : declared_by =
   | In_file [] | Module _ | Module_type | Parameter _ | Application _ ->
       Interface
 
+(* Reports that a declaration of [name] at [span] is `deprecated`, as [later]
+   says, and what is declared [first] is not, as [earlier] says. *)
+let deprecated_agrees name span ~first ~earlier ~later st =
+  match (earlier, later) with
+  | None, Some (_ : Attributes.mark) ->
+      report
+        (Attributes.added_later name span ~attribute:"deprecated" ~first)
+        st
+  | None, None | Some _, (Some _ | None) -> st
+
+(* The same for what is declared in the interface. What the module type of a body
+   declares is not declared again in the body: the two need not agree, and
+   [Interface] warns of what gets hidden. *)
+let deprecated_agrees_with_interface name span ~earlier ~later st =
+  match declared_by st with
+  | Interface ->
+      deprecated_agrees name span ~first:In_the_interface ~earlier ~later st
+  | Module_type_of_functor | Module_type_of_module -> st
+
 (* The first declaration in the `.clm` of a name that the interface has:
 
      `.clmi`                `.clm`
@@ -221,13 +253,17 @@ let declared_by st : declared_by =
          return 1;                                   declaration
      }
      int f();               type f = int;            error, another kind *)
-let implement name { role; kind; span } (entity : entity) st =
+let implement name { role; kind; span; deprecated } (entity : entity) st =
   let declared_by = declared_by st in
   if entity.kind <> kind then
     st
     |> report (kind_differs ~declared_by name span ~declared_kind:entity.kind)
     |> complete name entity
   else
+    let agrees =
+      deprecated_agrees_with_interface name span ~earlier:entity.deprecated
+        ~later:deprecated
+    in
     match (entity.completeness, role) with
     | Defined, (Declares | Defines | Declares_extern) ->
         report (already_defined ~declared_by name span) st
@@ -235,8 +271,8 @@ let implement name { role; kind; span } (entity : entity) st =
         report (extern_only_in_interface name span) st
     | Needs_definition, Declares_extern ->
         st |> report (extern_not_in_interface name span) |> complete name entity
-    | Needs_definition, Defines -> complete name entity st
-    | Needs_definition, Declares | Extern, Declares_extern -> st
+    | Needs_definition, Defines -> st |> agrees |> complete name entity
+    | Needs_definition, Declares | Extern, Declares_extern -> agrees st
 
 (* Whether two declarations in one file cannot both be there. A function can be
    declared any number of times and defined once, with `extern` in all of its
@@ -255,26 +291,28 @@ let clashes earlier declared =
       | Declares, (Declares | Defines) | Defines, Declares -> false
       | Declares_extern, Declares_extern -> false)
 
-(* Also notes that the name of [declared] declares [symbol], for an editor. *)
-let record name declared symbol st =
-  {
-    st with
-    declared = Names.add name declared st.declared;
-    noted_names = Declares { span = declared.span; symbol } :: st.noted_names;
-  }
+(* Only notes that the name of [declared] declares [entity], for an editor and for
+   what is `deprecated`. *)
+let note_declared_name ({ span; _ } : declared) entity st =
+  note (Declares { span; entity }) st
 
-(* Only notes that the name of [declared] declares [symbol]. *)
-let note_declared_name ({ span; _ } : declared) symbol st =
-  note (Declares { span; symbol }) st
+(* Also notes that the name of [declared] declares [entity]. *)
+let record name (declared : declared) (entity : entity) st =
+  let st = note_declared_name declared entity st in
+  { st with declared = Names.add name declared st.declared }
 
 (* A definition stays the one on record, so that a second one clashes with it. *)
-let declare_again name ~earlier declared (entity : entity) st =
+let declare_again name ~earlier (declared : declared) (entity : entity) st =
+  let st =
+    deprecated_agrees name declared.span ~first:In_this_file
+      ~earlier:entity.deprecated ~later:declared.deprecated st
+  in
   match (earlier.role, declared.role) with
-  | Defines, _ -> note_declared_name declared entity.symbol st
+  | Defines, _ -> note_declared_name declared entity st
   | (Declares | Declares_extern), Defines ->
-      st |> complete name entity |> record name declared entity.symbol
+      st |> complete name entity |> record name declared entity
   | (Declares | Declares_extern), (Declares | Declares_extern) ->
-      record name declared entity.symbol st
+      record name declared entity st
 
 (* Takes a declaration of [name], which is one of four:
 
@@ -292,16 +330,17 @@ let declare name declared st =
         report (declared_twice name declared.span ~earlier:earlier.span) st
       in
       match found with
-      | Some (Known entity) -> note_declared_name declared entity.symbol st
+      | Some (Known entity) -> note_declared_name declared entity st
       | Some (Unknown | Unusable _) | None -> st)
   | _, Some (Unknown | Unusable _) -> st
   | None, Some (Known entity) ->
-      st |> implement name declared entity |> record name declared entity.symbol
+      st |> implement name declared entity |> record name declared entity
   | Some earlier, Some (Known entity) ->
       declare_again name ~earlier declared entity st
   | _, None ->
       let symbol = new_symbol name st in
-      st |> add_new name symbol declared |> record name declared symbol
+      let entity = new_entity symbol declared in
+      st |> add_new name entity |> record name declared entity
 
 (* A name as it is declared. [None] when it is missing or malformed, which the
    parser or the lexer has reported. *)
@@ -311,9 +350,11 @@ let declared_name (token : Token.t option) =
   | Some token ->
       Token.name token |> Option.map (fun name -> (name, token.span))
 
-let declare_token token ~kind ~role st =
+let declare_token token ~kind ~role ~attributes st =
   match declared_name token with
-  | Some (name, span) -> declare name { role; kind; span } st
+  | Some (name, span) ->
+      let deprecated = Attributes.deprecated attributes in
+      declare name { role; kind; span; deprecated } st
   | None -> st
 
 (* As in C, the enumerators of a type are declared where the type is written. *)
@@ -321,7 +362,11 @@ let enumerators ty st =
   ty
   |> Option.fold ~none:[] ~some:Type.enumerators
   |> List.fold ~init:st (fun st enumerator ->
-      declare_token (Enumerator.name enumerator) ~kind:Constant ~role:Defines st)
+      declare_token
+        (Enumerator.name enumerator)
+        ~kind:Constant ~role:Defines
+        ~attributes:(Enumerator.attributes enumerator)
+        st)
 
 (* What `constexpr` does to a declaration: a variable becomes a constant, and a
    function can run at compile time. Where it does nothing yet, [what] names
@@ -454,7 +499,9 @@ let function_ decl st =
       declare_checked
         (Storage_classes.of_function decl)
         ~check ~names:[ name ]
-        ~declare:(declare_token name ~kind:Function ~role)
+        ~declare:
+          (declare_token name ~kind:Function ~role
+             ~attributes:(Fn_decl.attributes decl))
         st
 
 let variable_role st ~extern =
@@ -495,12 +542,16 @@ let variables decl st =
        (Storage_classes.of_variables decl)
        ~check:(fun st -> st |> check_specifiers |> check_each)
        ~names:(List.map Variable.name variables)
-       ~declare:(each (fun v -> declare_token (Variable.name v) ~kind ~role))
+       ~declare:
+         (each (fun v ->
+              declare_token (Variable.name v) ~kind ~role
+                ~attributes:(Var_decl.attributes decl)))
 
 let abstract_type decl name st =
   match (st.container, span decl) with
   | (Interface | Module_type), _ ->
-      declare_token name ~kind:Type ~role:Declares st
+      declare_token name ~kind:Type ~role:Declares
+        ~attributes:(Type_def.attributes decl) st
   | Implementation, Some span ->
       st |> report (abstract_type_in_module span) |> add_unknown name
   | Implementation, None -> add_unknown name st
@@ -512,7 +563,10 @@ let type_ decl st =
       st |> not_implemented_node param "generic types are" |> add_unknown name
   | [], None -> abstract_type decl name st
   | [], (Some _ as ty) ->
-      st |> declare_token name ~kind:Type ~role:Defines |> enumerators ty
+      st
+      |> declare_token name ~kind:Type ~role:Defines
+           ~attributes:(Type_def.attributes decl)
+      |> enumerators ty
 
 (* Modules *)
 
@@ -600,7 +654,10 @@ let note_module_type_name ~naming name span (entry : t entry) st =
         st
   | Unknown | Unusable _ -> st
 
-let add_module token entry ~completeness ~naming st =
+let with_mark name mark marks =
+  Option.fold mark ~none:marks ~some:(fun mark -> Names.add name mark marks)
+
+let add_module token entry ~completeness ~naming ~deprecated st =
   let ({ modules; undefined_modules; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
@@ -618,12 +675,19 @@ let add_module token entry ~completeness ~naming st =
       in
       {
         st with
-        module_ = { module_ with modules; undefined_modules };
+        module_ =
+          {
+            module_ with
+            modules;
+            undefined_modules;
+            deprecated_modules =
+              with_mark name deprecated module_.deprecated_modules;
+          };
         declared_modules = Names.add name span st.declared_modules;
       }
       |> note_module_name ~naming name span)
 
-let add_module_type token entry ~naming st =
+let add_module_type token entry ~naming ~deprecated st =
   let ({ module_types; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
@@ -634,7 +698,13 @@ let add_module_type token entry ~naming st =
       let module_types = Names.add name entry module_types in
       {
         st with
-        module_ = { module_ with module_types };
+        module_ =
+          {
+            module_ with
+            module_types;
+            deprecated_module_types =
+              with_mark name deprecated module_.deprecated_module_types;
+          };
         declared_module_types = Names.add name span st.declared_module_types;
       }
       |> note_module_type_name ~naming name span entry)
@@ -1200,11 +1270,6 @@ let taken_by_file st : Using_names.taken =
           find_module_type);
   }
 
-let note_name_named : Using_names.name_named -> _ = function
-  | Entity_named looked_up -> note (Entity_path looked_up)
-  | Module_named looked_up -> note (Module_path looked_up)
-  | Module_type_named looked_up -> note (Module_type_path looked_up)
-
 let use decl st =
   let ({ used; diagnostics; module_path; names_named } : Using_names.brought_in)
       =
@@ -1216,7 +1281,7 @@ let use decl st =
   |> Option.fold module_path ~none:Fun.id ~some:(fun module_path ->
       note_path (fun found -> Module_path found) module_path)
   |> fun st ->
-  List.fold_left (fun st named -> note_name_named named st) st names_named
+  List.fold_left (fun st named -> note (Brings_in named) st) st names_named
 
 (* Module types *)
 
@@ -2274,6 +2339,7 @@ let define_awaited_module ({ name; span; _ } as definition) decl entry st =
   | (Unknown | Unusable _), _ -> define ~at:None Unknown st
 
 let add_or_define_module decl entry ~naming st =
+  let deprecated = Attributes.deprecated (Module_decl.attributes decl) in
   match awaited_definition decl st with
   | Some ({ name; span; awaited } as definition) ->
       let st =
@@ -2290,10 +2356,14 @@ let add_or_define_module decl entry ~naming st =
         | Known (Plain _) | Unknown | Unusable _ ->
             define_awaited_module definition decl entry st
       in
-      note_definition_name ~naming name span awaited.declared_as st
+      let earlier = deprecated_module name st.module_ in
+      st
+      |> deprecated_agrees_with_interface name span ~earlier ~later:deprecated
+      |> note_definition_name ~naming name span awaited.declared_as
   | None ->
       let completeness = completeness_of_module entry decl in
-      add_module (Module_decl.name decl) entry ~completeness ~naming st
+      add_module (Module_decl.name decl) entry ~completeness ~naming ~deprecated
+        st
 
 (* Whether [decl], with its [ascription] and [form], read into [st], makes the
    module that its name stands for, or gives another name to one:
@@ -2682,7 +2752,9 @@ and in_order include_ st = function
       let entry, st = module_type include_ node st in
       add_module_type
         (Module_type_decl.name decl)
-        entry ~naming:(module_type_naming node) st
+        entry ~naming:(module_type_naming node)
+        ~deprecated:(Attributes.deprecated (Module_type_decl.attributes decl))
+        st
   | Decl_using decl -> use decl st
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_attr _ | Decl_error _ ->
@@ -3096,10 +3168,11 @@ and parameter include_ (st, takes) param =
       let result, st = instantiate base ~owner st in
       ( write_down param (Parameter { before; base; result }) st
         |> add_module token (Known (Plain result)) ~completeness:Defined
-             ~naming:Made_here,
+             ~naming:Made_here ~deprecated:None,
         Module_of { base; result } :: takes )
   | _ ->
-      ( add_module token Unknown ~completeness:Defined ~naming:Made_here st,
+      ( add_module token Unknown ~completeness:Defined ~naming:Made_here
+          ~deprecated:None st,
         Reported :: takes )
 
 (* C headers *)

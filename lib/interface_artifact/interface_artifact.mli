@@ -138,6 +138,7 @@ type contents = {
           reaches *)
   externs : Externs.seen;  (** the `extern` declarations that the file sees *)
   constexpr : constexpr;
+  has_deprecated : bool;  (** as in {!Attributes.checked} *)
   diagnostics : Source.Diagnostic.t list;
       (** of the file, from the parser to `Externs`, sorted by position *)
 }

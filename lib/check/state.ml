@@ -265,6 +265,15 @@ let reject st e diagnostic =
   report_expr st e diagnostic;
   invalid (expr_span e)
 
+let deprecated_member st (name : Token.t) member =
+  let deprecated =
+    Interface.Elaborate.deprecated_members (bodies st)
+    |> Interface.Deprecated_members.find member
+  in
+  match (Token.name name, deprecated) with
+  | Some name, Some says -> Some { Named.name; kind = Member; says }
+  | (Some _ | None), _ -> None
+
 let name_member st (name : Token.t) member =
   let use : Named.name =
     {
@@ -272,6 +281,7 @@ let name_member st (name : Token.t) member =
       referent = Member member;
       site = Uses_here;
       bound_in = None;
+      deprecated = deprecated_member st name member;
     }
   in
   st.names <- use :: st.names

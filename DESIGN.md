@@ -5277,7 +5277,7 @@ int main() {
 | `maybe_unused` | nothing, as Clam does not warn of what is unused |
 | `fallthrough` | see "Switch" |
 
-The checker gives these warnings, and not clang. So `-fsyntax-only` and the editor have them too, and they name what the program names. Of these attributes only `noreturn` is written in the C. The C keeps the result of most calls in a variable of its own, so clang would find none of them ignored.
+The checker gives these warnings, and not clang. So `-fsyntax-only` and the editor have them too, and they name what the program names. Of these attributes only `noreturn` is written in the C, and only for an `extern` function, which a file of C defines. A function of Clam has been checked, and a module type can leave the attribute out, so that two files of C would declare one function in two ways. The C keeps the result of most calls in a variable of its own, so clang would find none of them ignored.
 
 #### An attribute that Clam does not know is an error
 
@@ -5308,7 +5308,7 @@ type Color = enum {
 [[nodiscard]] type Count = int;    // error: misplaced `nodiscard` attribute
                                    //   it would mark every `int`
 [[noreturn]] int limit = 3;        // error: misplaced `noreturn` attribute
-[[nodiscard(3)]] extern int b();   // error: expected a string literal
+[[nodiscard(3)]] extern int b();   // error: invalid argument of `nodiscard`
 [[noreturn("x")]] extern void c(); // error: `noreturn` takes no arguments
 [[nodiscard]] extern void d();     // warning: `nodiscard` has no effect on a function that returns `void`
 [[nodiscard, nodiscard]] extern int e(); // warning: duplicate `nodiscard` attribute
@@ -5344,6 +5344,28 @@ int main() {
 ```
 
 C23 has no modules, and OCaml has `[@@deprecated]` on a module, a functor and a module type, and warns as here. `nodiscard` and `noreturn` mean nothing for a module and are errors.
+
+A `using` gives a name of a module, and is no use of what it names. It is one of the module that it takes the name from:
+
+```c
+[[deprecated]] module slow {
+    int twice(int n) {
+        return n + n;
+    }
+
+    [[deprecated]] int thrice(int n) {
+        return n + n + n;
+    }
+}
+
+using slow::{thrice};              // warning: use of deprecated module `slow`
+
+int main() {
+    return thrice(1) - 3;          // warning: use of deprecated function `thrice`
+}
+```
+
+Otherwise each use of `thrice` would be reported twice, as the `using` is only there for them.
 
 #### What is deprecated can use what is deprecated
 
@@ -5471,6 +5493,7 @@ void stop() {                      // fine, and it must not return
 
 - C23 has this rule for `noreturn`. For `nodiscard` and `deprecated` it lets any later declaration add the attribute, and it counts from there. In Clam a name can be used above its declaration, so "from there" means nothing. And no other file would see an attribute of the `.clm`: whoever wrote it would believe that callers are warned.
 - `maybe_unused`, `unsequenced` and `reproducible` are not compared, as they have no effect.
+- Two modules can both declare one function of C. If only one of them says `noreturn`, one of the two is wrong, and it is an error: ``` `quit` is declared `extern` with and without `noreturn` ```. C23 makes it undefined behaviour.
 
 #### A caller sees the attributes of the module type
 
@@ -5496,13 +5519,13 @@ module a {
     }
 }
 
-module plain : Plain = a;          // warning: `Plain` hides that `next` is deprecated
+module plain : Plain = a;          // warning: the module type hides that `next` is deprecated
 module careful : Careful {
     int next() {                   // fine: what `Careful` says is for the callers
         return 2;
     }
 }
-module stops : Stops = a;          // error: `stop` is not `noreturn`, as the module type says
+module stops : Stops = a;          // error: `stop` is `noreturn` in the module type
 
 int main() {
     plain::next();                 // fine: `Plain` says nothing
@@ -5540,7 +5563,7 @@ int main() {
 
   module t = twice(disk);
   ```
-- OCaml also warns at `plain`, where the mark gets lost. We do the same for `deprecated`: otherwise a second name for a module silences the warning for everyone. There is no such warning for `nodiscard`, as a general module type such as `Plain` cannot say it for all its modules.
+- OCaml also warns at `plain`, where the mark gets lost. We do the same for `deprecated`: otherwise a second name for a module silences the warning for everyone. It counts for the argument of a functor too. There is no such warning for `nodiscard`, as a general module type such as `Plain` cannot say it for all its modules.
 
 #### What a C header says counts too
 

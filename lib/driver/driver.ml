@@ -115,6 +115,8 @@ type state = {
       (** the names of the files of [interfaces], which each phase is given *)
   mutable with_errors : Module_id.Set.t;
       (** those of [interfaces] that have an error, or reach one that has *)
+  mutable has_deprecated : bool;
+      (** whether something in the files read so far is `deprecated` *)
   mutable implementations : declared Ids.t;
       (** the `.clm` of each module that was asked for behind its `.clmi` *)
   mutable header_imports : C_headers.header_module list Path.Map.t;
@@ -560,6 +562,16 @@ let is_error_reached st modules diagnostics =
 let record_reached_error st id ~reaches_error =
   if reaches_error then st.with_errors <- Module_id.Set.add id st.with_errors
 
+let record_attributes st ({ diagnostics; has_deprecated } : Attributes.checked)
+    =
+  st.has_deprecated <- st.has_deprecated || has_deprecated;
+  diagnostics
+
+(* A compile makes the [names] of a file only if one of them can be deprecated. *)
+let deprecated_uses st file names =
+  if st.has_deprecated then Deprecated_uses.warnings file (Lazy.force names)
+  else []
+
 (* Notes a file that was read for an `#include`, with its diagnostics, the
    functors that it applies, and its tree. *)
 let record_file st (file : file) ~diagnostics ~applications =
@@ -582,10 +594,12 @@ let use_artifact st id path ~text ({ artifact; tree } : Artifact.Store.entry) =
     included_modules;
     externs;
     constexpr;
+    has_deprecated;
     diagnostics;
   } =
     artifact.contents
   in
+  st.has_deprecated <- st.has_deprecated || has_deprecated;
   let file =
     {
       path;
@@ -779,10 +793,17 @@ and make_artifact st ~including ~earlier id path ~text =
       ~known:(Known_types.of_module st.known id)
       ~known_by_others sources
   in
+  let attributes = Attributes.check parsed.file in
+  let attribute_diagnostics = record_attributes st attributes in
+  let names_outside_functions = lazy (with_noted_names ~noted_names noted) in
   let diagnostics =
     with_parse_diagnostics parsed
-      (Attributes.check parsed.file
-      @ name_diagnostics @ type_diagnostics @ extern_diagnostics)
+      (attribute_diagnostics @ name_diagnostics @ type_diagnostics
+     @ extern_diagnostics
+      @ deprecated_uses st parsed.file
+          (lazy
+            (names_in_constexpr constexpr @ Lazy.force names_outside_functions))
+      )
   in
   record_file st file ~diagnostics ~applications;
   record_reached_error st id ~reaches_error:(reaches_error diagnostics);
@@ -790,11 +811,12 @@ and make_artifact st ~including ~earlier id path ~text =
       {
         names;
         types;
-        names_outside_functions = with_noted_names ~noted_names noted;
+        names_outside_functions = Lazy.force names_outside_functions;
         applications;
         included_modules = module_ids includes;
         externs = interface.externs;
         constexpr;
+        has_deprecated = attributes.has_deprecated;
         diagnostics;
       });
   interface
@@ -878,7 +900,7 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
     Externs.check ~known:types ~known_by_others sources
   in
   let diagnostics =
-    Attributes.check parsed.file
+    record_attributes st (Attributes.check parsed.file)
     @ name_diagnostics @ type_diagnostics @ extern_diagnostics
   in
   {
@@ -950,16 +972,23 @@ type checked = { module_ : resolved; checked : Check.checked_module }
 let source_of ({ path; text; _ } : parsed) : Check.source = { path; text }
 
 let check_module st path =
-  let module_ = resolve_module st path in
+  let ({ parsed; noted_names; noted; _ } as module_) = resolve_module st path in
   let { Artifact.uses; checked = constexpr } = module_.constexpr in
   let checked =
     span "check functions" path @@ fun () ->
     Check.run target ~loaded:st.loaded module_.names ~resolved:uses
       ~interface:module_.types ~real:module_.real ~constexpr
-      ~of_modules:(of_modules st) (source_of module_.parsed) module_.parsed.file
+      ~of_modules:(of_modules st) (source_of parsed) parsed.file
   in
-  record_diagnostics st module_.parsed
-    (module_.diagnostics @ checked.diagnostics);
+  let names =
+    lazy
+      (with_noted_names ~noted_names noted
+      |> List.rev_append checked.typed.names
+      |> List.rev_append (Resolve.names uses))
+  in
+  record_diagnostics st parsed
+    (module_.diagnostics @ checked.diagnostics
+    @ deprecated_uses st parsed.file names);
   { module_; checked }
 
 let has_errors st = Sources.have_errors st.read
@@ -993,6 +1022,7 @@ let with_state ?header_cache ?interface_store (options : options) ~open_files
       interfaces = Ids.empty;
       loaded = Modules.Loaded.empty;
       with_errors = Module_id.Set.empty;
+      has_deprecated = false;
       implementations = Ids.empty;
       header_imports = Path.Map.empty;
       known = Known_types.create ~prelude:(Interface.prelude target);

@@ -90,6 +90,10 @@ module Types = struct
     kind : entity_kind;
     completeness : completeness;
     sameness : sameness;
+    deprecated : Attributes.mark option;
+        (** `[[deprecated]] int next();`, on the first declaration. What a
+            module has from a module type has what that says. For a name of a C
+            header it is [None], as clang warns of those. *)
   }
   (** A function, a variable, a type or a constant that a module declares. *)
 
@@ -304,6 +308,10 @@ module Representation = struct
             `.clm` is read, those that it does not define, or not rightly, which
             is reported. *)
     module_types : t entry Names.t;
+    deprecated_modules : Attributes.mark Names.t;
+        (** the names in [modules] with the attribute. It is about the name, and
+            not about the module: after `module b = a;`, `b` is another one. *)
+    deprecated_module_types : Attributes.mark Names.t;
     other_names : other_names;
     given_types : String.Set.t;
         (** `Key` for `S<Key = int>`: a body with this module type defines it
@@ -1070,6 +1078,15 @@ module type Reading = sig
       `shape` after `module shape = #include "shape";`. For an alias it is the
       module itself. *)
 
+  val deprecated_module : string -> t -> Attributes.mark option
+  (** [deprecated_module name m] is what the `deprecated` says of the module or
+      functor [name] in [m], as of `a` in `[[deprecated]] module a = b;`. It is
+      [None] if [name] has no such attribute there. *)
+
+  val deprecated_module_type : string -> t -> Attributes.mark option
+  (** [deprecated_module_type name m] is as {!deprecated_module}, for the module
+      type [name] in [m]. *)
+
   val find_module_type : string -> t -> t entry option
   (** [find_module_type name m] is what the module type [name] in [m] declares.
   *)
@@ -1249,6 +1266,17 @@ module type Reading = sig
       [result], and is not one that this only has a name for. A functor that
       makes `module sub : Any;` for its user can have `module sub = int_ord;`.
   *)
+
+  type hidden = {
+    hidden_name : string;  (** with its path in the module: `inner::next` *)
+    says : Attributes.mark;
+  }
+  (** A name that a module has as `deprecated`, and its module type does not. *)
+
+  val hidden_deprecations : paired list -> hidden list
+  (** [hidden_deprecations pairs] is each name that [declared] of one of [pairs]
+      has without the attribute, and [other] with it: a function, a variable, a
+      type, a constant, a module or a functor. *)
 
   val pairs_at : loaded:Loaded.t -> kept_pair list -> paired list
   (** [pairs_at ~loaded pairs] is [pairs] with the modules that they name. *)

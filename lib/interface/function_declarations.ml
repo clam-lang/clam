@@ -51,16 +51,12 @@ let name_differs name span ~(earlier : string option) ~first_at =
        name)
 
 let new_attribute name span ~attribute ~first =
-  let notes =
+  let first : Attributes.first =
     match first with
-    | In_this_file _ -> []
-    | In_the_interface ->
-        [ Diagnostic.Note "the first declaration is in the `.clmi`" ]
+    | In_this_file _ -> In_this_file
+    | In_the_interface -> In_the_interface
   in
-  Diagnostic.error span
-    ~label:(Format.asprintf "the first declaration is not `%s`" attribute)
-    ~notes:(notes @ [ Help "write it on the first declaration" ])
-    (Format.asprintf "`%s` redeclared with a new `%s` attribute" name attribute)
+  Attributes.added_later name span ~attribute ~first
 
 (* Declarations agree *)
 

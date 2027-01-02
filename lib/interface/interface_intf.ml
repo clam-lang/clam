@@ -321,6 +321,7 @@ module Types = struct
     structs : Ty.structs;
     enums : Ty.enums;
     nodiscard : Nodiscard_types.t;
+    deprecated_members : Deprecated_members.t;
     realized : realized;  (** for `Mono` *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
@@ -442,6 +443,7 @@ module type S = sig
   module Elaborate = Elaborate
   module Annotation = Annotation
   module Nodiscard_types = Nodiscard_types
+  module Deprecated_members = Deprecated_members
   module Static_of_header = Static_of_header
 
   val empty : t

@@ -120,6 +120,12 @@ module type S = sig
       `b::t`, if that is `s` itself. [name] is `s`, or `s::inner` for a module
       in it. `Mono` finds a circle that goes through other files. *)
 
+  val hides_deprecated : Source.Span.t -> hidden -> Source.Diagnostic.t
+  (** [hides_deprecated span hidden] is the warning for a module at [span] that
+      is given a module type which does not say that [hidden] is deprecated:
+
+      {v warning: the module type hides that `next` is deprecated v} *)
+
   val as_argument : t -> Symbol.Application.argument
   (** [as_argument m] is the module [m] as the argument of a functor, which
       `Interface` has to know where a `.clm` defines a module of its `.clmi`. *)
@@ -201,7 +207,7 @@ module type S = sig
                                        Key     Refines
       v} *)
   type noted_name =
-    | Declares of { span : Source.Span.t; symbol : Symbol.t }
+    | Declares of { span : Source.Span.t; entity : entity }
         (** a name that declares a function, a variable, a type or an
             enumerator, as the `area` of `int area(Point corner);` *)
     | Declares_module of {
@@ -246,16 +252,20 @@ module type S = sig
     | Module_path of module_ looked_up
         (** the path of a module or a functor: `coll::cell` and `ints` in
             `module a = coll::cell(ints);`, `b` in `module c = b;`, `shape` in
-            `using module shape;` and in `using shape::Point;`, and a module
-            that a `using` names, as `inner` in `using shape::inner;` *)
+            `using module shape;` and in `using shape::Point;` *)
     | Module_type_path of t looked_up
         (** the path of a module type, with what it declares: `Ord` in `module s
             : Ord;`, in [module cell(elem : Ord) { }] and in `module type Ints =
-            Ord<Key = int>;`, and a module type that a `using` names, as `Ord`
-            in `using shape::Ord;` *)
-    | Entity_path of entity looked_up
-        (** a name of a `using` that brings in an entity, as a path of one name
-            in the module of the `using`: `Point` in `using shape::{Point};` *)
+            Ord<Key = int>;` *)
+    | Brings_in of brought_in
+        (** a name of a `using`, as a path of one name in the module of the
+            `using`: `Point` in `using shape::{Point};` *)
+
+  (** What a name of a `using` brings in. *)
+  and brought_in =
+    | Entity_named of entity looked_up
+    | Module_named of module_ looked_up
+    | Module_type_named of t looked_up
 
   (** Whether a declaration makes what its name stands for, gives another name
       to what is made elsewhere, or defines what the interface declares by
@@ -296,7 +306,7 @@ module type S = sig
             symbol, a cons and a block of five for each name of a module, a
             functor or a module type, and a cons and a block of one field for
             each path, around the lookup that it made anyway. Only an editor
-            reads them. *)
+            reads them, and the warnings for what is `deprecated`. *)
     diagnostics : Source.Diagnostic.t list;
   }
   (** What a file declares, where it declares it, and what there is to report.

@@ -1,0 +1,71 @@
+warning: use of deprecated type `Pair`
+    ┌─ main.clm:15:5
+ 15 │      Pair pair();
+    │      ^^^^ this is deprecated
+warning: the module type hides that `next` is deprecated
+    ┌─ main.clm:27:24
+ 27 │  module plain : Plain = a; // `Plain` hides that `next` is deprecated
+    │                         ^ `next` is deprecated in the module
+    = note: it is slow
+    = help: write `[[deprecated]]` in the module type too
+warning: use of deprecated function `next`
+    ┌─ main.clm:33:30
+ 33 │      int run() { return elem::next() + elem::pair().first; }
+    │                               ^^^^ this is deprecated
+    = note: use `after`
+warning: use of deprecated member `first`
+    ┌─ main.clm:33:52
+ 33 │      int run() { return elem::next() + elem::pair().first; }
+    │                                                     ^^^^^ this is deprecated
+    = note: one
+warning: the module type hides that `next` is deprecated
+    ┌─ main.clm:42:17
+ 42 │  module u = uses(a); // here too
+    │                  ^ `next` is deprecated in the module
+    = note: it is slow
+    = help: write `[[deprecated]]` in the module type too
+warning: the module type hides that `next` is deprecated
+    ┌─ main.clm:45:15
+ 45 │  module body : Plain {
+    │                ^^^^^ `next` is deprecated in the module
+    = help: write `[[deprecated]]` in the module type too
+warning: the module type hides that `next` is deprecated
+    ┌─ main.clm:51:28
+ 51 │  module makes(elem : Any) : Plain {
+    │                             ^^^^^ `next` is deprecated in the module
+    = note: in a functor
+    = help: write `[[deprecated]]` in the module type too
+warning: the module type hides that `again` is deprecated
+    ┌─ main.clm:70:20
+ 70 │  module o : Outer = outer;
+    │                     ^^^^^ `again` is deprecated in the module
+    = help: write `[[deprecated]]` in the module type too
+warning: the module type hides that `inner::next` is deprecated
+    ┌─ main.clm:70:20
+ 70 │  module o : Outer = outer;
+    │                     ^^^^^ `inner::next` is deprecated in the module
+    = note: it is slow
+    = help: write `[[deprecated]]` in the module type too
+warning: use of deprecated member `first`
+    ┌─ main.clm:72:32
+ 72 │  int both(t::Both b) { return b.first; }
+    │                                 ^^^^^ this is deprecated
+warning: use of deprecated function `next`
+    ┌─ main.clm:76:14
+ 76 │      careful::next();
+    │               ^^^^ this is deprecated
+    = note: use `after`
+warning: use of deprecated function `next`
+    ┌─ main.clm:77:8
+ 77 │      a::next();
+    │         ^^^^ this is deprecated
+    = note: it is slow
+warning: use of deprecated type `Pair`
+    ┌─ main.clm:79:14
+ 79 │      careful::Pair p = careful::pair();
+    │               ^^^^ this is deprecated
+warning: use of deprecated member `first`
+    ┌─ main.clm:80:14
+ 80 │      return p.first + p.second + a::pair().first;
+    │               ^^^^^ this is deprecated
+    = note: one

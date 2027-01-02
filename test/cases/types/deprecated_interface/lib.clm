@@ -1,0 +1,33 @@
+type Handle = struct { int id; };
+
+// It is deprecated, as the interface says so, and so is what is used in it.
+int before(int n) { return before(n - 1) + (int)sizeof_handle(); }
+
+[[deprecated]] int next(int n) { return before(n); }
+
+[[deprecated]] type Plain = int;
+
+module keys {
+    type Key = int;
+
+    int get() { return 1; }
+}
+
+[[deprecated]] module others {
+    type Key = int;
+}
+
+module keep(elem : Any) {
+    type Key = int;
+
+    int get() { return 1; }
+}
+
+int sizeof_handle() { return 1; }
+
+Handle* last() { return &handle; }
+
+Handle handle = { 1 };
+
+int twice(int n);
+[[deprecated]] int twice(int n) { return 2 * n; }

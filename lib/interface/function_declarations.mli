@@ -93,16 +93,6 @@ val disagreements :
     }
     v} *)
 
-val new_attribute :
-  string ->
-  Source.Span.t ->
-  attribute:string ->
-  first:first ->
-  Source.Diagnostic.t
-(** [new_attribute name span ~attribute ~first] is for a later declaration of
-    [name], at [span], with an [attribute] that the first one does not have. It
-    is for a type as well: a `.clm` defines the `type Error;` of its `.clmi`. *)
-
 (** {1 A module against its module type} *)
 
 type name_difference = {

@@ -141,9 +141,13 @@ type bodies
     a struct that are needed, and {!finish} reads the rest. *)
 
 val bodies :
-  structs:Ty.structs -> enums:Ty.enums -> nodiscard:Nodiscard_types.t -> bodies
-(** [bodies ~structs ~enums ~nodiscard] has those that are known from the start,
-    as those of the modules that the file includes. *)
+  structs:Ty.structs ->
+  enums:Ty.enums ->
+  nodiscard:Nodiscard_types.t ->
+  deprecated_members:Deprecated_members.t ->
+  bodies
+(** [bodies ~structs ~enums ~nodiscard ~deprecated_members] has those that are
+    known from the start, as those of the modules that the file includes. *)
 
 val read_body :
   bodies ->
@@ -417,6 +421,11 @@ val nodiscard : bodies -> Nodiscard_types.t
 (** [nodiscard bodies] is which of the types that [bodies] knows are
     `nodiscard`: those that it was made with, those that {!add_nodiscard} added,
     and the instances of any of them. *)
+
+val deprecated_members : bodies -> Deprecated_members.t
+(** [deprecated_members bodies] is which members of the bodies that [bodies]
+    knows are `deprecated`. Those of a body are there once its members are read.
+*)
 
 val add_nodiscard : bodies -> Ty.t -> Attributes.mark -> unit
 (** [add_nodiscard bodies ty mark] notes that [ty] is `nodiscard`. *)
