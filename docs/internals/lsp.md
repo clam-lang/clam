@@ -309,6 +309,8 @@ the server sends `{"data":[0,14,5,5,3,1,4,5,3,1,0,10,1,4,1,0,12,1,4,0,0,4,5,5,2]
   | `abstract` | a type whose definition is not known in the file, as after `type Key;` |
   | `defaultLibrary` | what a header declares that the C compiler finds by itself, as `<stdio.h>` |
 
+- The name of an alias, as `b` in `module b = a;` and `shape` in `module shape = #include "shape";`, has no `declaration`, as it declares no module of its own ([named.mli](../../lib/named/named.mli)).
+- A parameter of a function without a body, as `p` in `int sum(Point* p);`, has no token, as no phase notes it.
 - A name whose kind is not known has none, such as one with an error. It keeps the colour that the syntax gives it.
 - A token's place is counted from the one before it. The characters between the two are counted once, so a long line with many names costs no more than many short ones.
 - The server answers only for the whole file. The protocol also has a request for the lines on the screen (`range`), and one for what changed since the last answer (`full/delta`). They would save bytes, and for the second the server would have to keep the last answer of each file. Neither saves the check, which the request waits for.

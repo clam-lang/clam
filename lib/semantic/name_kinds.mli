@@ -71,7 +71,9 @@ type t = {
   span : Source.Span.t;  (** the name *)
   kind : kind;
   modifiers : modifier list;  (** each once *)
-  site : Named.site;  (** whether the name declares what it stands for *)
+  site : Named.site;
+      (** whether the name declares what it stands for. An alias, as `b` in
+          `module b = a;`, uses the module of `a`. *)
 }
 
 val in_file : Workspace.t -> Path.t -> t list
@@ -83,6 +85,8 @@ val in_file : Workspace.t -> Path.t -> t list
 
     - one that stands for nothing, as `missing` in `return missing;` where
       nothing declares `missing`
+    - a parameter of a function without a body, as `p` in `int sum(Point* p);`,
+      as nothing can use it and no phase notes it
     - one of a constant whose initializer has an error, as the check gives it no
       value
     - one of a `using` that brings in things of different kinds or modifiers:
