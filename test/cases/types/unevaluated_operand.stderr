@@ -1,0 +1,138 @@
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ unevaluated_operand.clm:19:10
+ 19 │  int[1 || plain(1)] of_call = {};
+    │           ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
+error: attempt to use a non-constant value in the length of an array
+    ┌─ unevaluated_operand.clm:20:10
+ 20 │  int[1 || plain] of_function = {};
+    │           ^^^^^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ unevaluated_operand.clm:21:10
+ 21 │  int[1 || "abc"[1]] of_text = {};
+    │           ^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ unevaluated_operand.clm:22:10
+ 22 │  int[1 || "abc".len > 0] of_length = {};
+    │           ^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the length of an array
+    ┌─ unevaluated_operand.clm:23:10
+ 23 │  int[1 || made().x] of_member = {};
+    │           ^^^^^^^^ non-constant value
+error: cannot call non-`constexpr` function `plain` in a constant expression
+    ┌─ unevaluated_operand.clm:24:16
+ 24 │  int[1 || twice(plain(1))] of_argument = {};
+    │                 ^^^^^^^^ `plain` is not `constexpr`
+    = note: only a `constexpr` function can run at compile time
+error: attempt to use a non-constant value in an enumerator
+    ┌─ unevaluated_operand.clm:26:32
+ 26 │  type Kind = enum { KIND = 1 || &plain == &plain };
+    │                                 ^^^^^^ non-constant value
+error: attempt to use a non-constant value in the width of a bit-field
+    ┌─ unevaluated_operand.clm:28:46
+ 28 │  type Bits = struct { unsigned int low : 1 || made().at[1]; };
+    │                                               ^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the index of a designator
+    ┌─ unevaluated_operand.clm:30:33
+ 30 │  int[2] by_index = { [1 || twice("abc"[1])] = 1, [0] = 2 };
+    │                                  ^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:36:19
+ 36 │          case 1 || p.x: return 1;
+    │                    ^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:37:24
+ 37 │          case 2 + (0 && ints[0]): return 2;
+    │                         ^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:38:24
+ 38 │          case 3 + (0 && xs[v]): return 3;
+    │                         ^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:39:24
+ 39 │          case 4 + (0 && to_point.x): return 4;
+    │                         ^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:40:24
+ 40 │          case 5 + (0 && *ints): return 5;
+    │                         ^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:41:24
+ 41 │          case 6 + (0 && *perhaps!): return 6;
+    │                         ^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:42:24
+ 42 │          case 7 + (0 && *(perhaps ?? ints)): return 7;
+    │                         ^^^^^^^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:43:25
+ 43 │          case 8 + (0 && &v == ints): return 8;
+    │                          ^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:44:25
+ 44 │          case 9 + (0 && &p.x == ints): return 9;
+    │                          ^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:45:25
+ 45 │          case 10 + (0 && v++): return 10;
+    │                          ^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:46:25
+ 46 │          case 11 + (0 && --v): return 11;
+    │                          ^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:47:25
+ 47 │          case 12 + (0 && origin.at[0]): return 12;
+    │                          ^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:48:25
+ 48 │          case 13 + (0 && slice.len > 0): return 13;
+    │                          ^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:49:25
+ 49 │          case 14 + (0 && xs[0..1].len > 0): return 14;
+    │                          ^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:50:25
+ 50 │          case 15 + (0 && (Point){ 1, { 2, 3 } }.x): return 15;
+    │                          ^^^^^^^^^^^^^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:51:31
+ 51 │          case 16 + (0 && -(int)p.x): return 16;
+    │                                ^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:52:31
+ 52 │          case 17 + (0 && twice(v)): return 17;
+    │                                ^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:53:31
+ 53 │          case 18 + (0 && twice(p.x)): return 18;
+    │                                ^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:54:33
+ 54 │          case 19 + (0 && first({ v, { 1, 2 } })): return 19;
+    │                                  ^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:55:48
+ 55 │          case 20 + (0 && first((Point){ 1, { 1, counter } })): return 20;
+    │                                                 ^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:56:42
+ 56 │          case 21 + (0 && #to_enum(Colour, v) == RED): return 21;
+    │                                           ^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:57:29
+ 57 │          case 22 + twice(0 ? v : 1): return 22;
+    │                              ^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:58:25
+ 58 │          case 23 + (0 && table[0]): return 23;
+    │                          ^^^^^^^^ non-constant value
+error: no member `missing` on type `Point`
+    ┌─ unevaluated_operand.clm:59:27
+ 59 │          case 24 + (0 && p.missing): return 24; // one error
+    │                            ^^^^^^^ unknown member
+error: attempt to use a non-constant value in a `case` label
+    ┌─ unevaluated_operand.clm:60:37
+ 60 │          case 25 + (0 && (0.5 > 0 || p.x)): return 25; // the member, as no constant can have it
+    │                                      ^^^ non-constant value

@@ -23,8 +23,9 @@ type cast = { into : Ty.t; operand : Ast.expr }
 
 type name =
   | Constant of Interface.constant
+  | Function of { name : string; constexpr : Interface.constexpr }
   | Variable  (** or a macro of a C header that is evaluated at each use *)
-  | Other  (** a function, a type, or no name *)
+  | Other  (** a type, or no name *)
 
 type names = {
   named : Ast.expr -> name;  (** what an expression names, if it is a name *)
@@ -49,9 +50,17 @@ val check : names -> whole:Ty.t -> Ast.expr -> (unit, Constant.error) result
     int[HALF > 0] d = {};              so is HALF, a `constexpr double`
     int[1 || (int)1e300] e = {};       (int)1e300 Does_not_fit
     int[(int)own::HALF + 1] f = {};    Ok, for `#define HALF (1.0 / 2)`
+    int[1 || "abc"[1]] g = {};         "abc"[1] is Not_a_constant
+    int[1 || plain(1)] h = {};         plain(1) is Not_constexpr "plain"
+    int[twice(1)] i = {};              Ok, for a `constexpr` function
     v}
 
-    It looks at the syntax, as the typed tree has only `2` for `(int)2.5`. A
-    call is a value, with what is in its arguments: C has no `constexpr`
-    functions. A macro that C has no constant for, as `(0.0 / 0.0)`, is
-    [Not_a_constant]. *)
+    What is not evaluated has to be made of what has a value where it is
+    evaluated. So a variable, an element, a member, `*p` and `n++` are
+    [Not_a_constant]. One of these is found before a floating operand, which has
+    a help that works only without them.
+
+    It looks at the syntax, as the typed tree has only `2` for `(int)2.5`. C has
+    no `constexpr` functions, so a call of one is a value if its arguments are,
+    which can also be floating numbers and pointers. So is `p ?? q`. A macro
+    that C has no constant for, as `(0.0 / 0.0)`, is [Not_a_constant]. *)

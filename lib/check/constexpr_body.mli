@@ -44,3 +44,7 @@ val check :
     [has_reported_part ty] is whether something was reported about [ty] or the
     members of what it holds. A deferred statement, which is in the body once
     for each way out of its block, is reported once. *)
+
+val has_invalid : Typed.expr -> bool
+(** [has_invalid e] is whether [e] has a [Typed.Invalid] in it, so that
+    something in it was reported, also in a part that is not evaluated. *)

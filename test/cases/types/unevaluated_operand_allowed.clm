@@ -1,0 +1,41 @@
+// What C does not have is a value in an integer constant expression if it is
+// made of constants, also where it is not evaluated.
+type Point = struct { int x; int[2] at; };
+type Colour = enum { RED, BLUE };
+
+constexpr double HALF = 0.5;
+
+constexpr int twice(int n) { return n * 2; }
+
+constexpr int cut(double x) { return (int)x; }
+
+constexpr int first(Point p) { return p.x; }
+
+constexpr int length(const char[] text) { return (int)text.len; }
+
+constexpr int run(int(int)* f) { return f(1); }
+
+constexpr int is_null(int*? p) { return p == nullptr ? 1 : 0; }
+
+int[1 || 1 / 0] division = {};
+int[twice(2)] call = {};
+int[1 || twice(1 / 0)] unevaluated_call = {};
+int[1 || cut(HALF + 1.5)] floating_argument = {};
+int[length("abc")] text_argument = {};
+int[1 || length("abc")] unevaluated_text = {};
+int[run(twice)] function_argument = {};
+int[1 || run(&twice)] pointer_argument = {};
+int[1 || is_null(nullptr)] null_argument = {};
+int[first({ 1, { 2, 3 } })] braces = {};
+int[1 || first({ .x = 1, .at = {} })] unevaluated_braces = {};
+
+int f(int n) {
+    switch (n) {
+        case 1 || first((Point){ 1, { 2, 3 } }): return 1;
+        case 2 + (0 && #to_enum(Colour, 1) == RED): return 2;
+        case (int)#to_enum(Colour, 1) + 2: return 3;
+        default: return 0;
+    }
+}
+
+int main() { return 0; }

@@ -984,6 +984,7 @@ let forbidden_operand what ({ at; operand } : Constant.forbidden) =
   match operand with
   | Not_a_constant -> non_constant_value what at
   | Does_not_fit -> no_value what at Does_not_fit
+  | Not_constexpr name -> not_constexpr_call at name
   | Floating_operand { whole } ->
       Diagnostic.error at ~label:"floating operand"
         ~notes:

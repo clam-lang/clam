@@ -1439,12 +1439,26 @@ and cast_written (st : State.t) e : Constant_operands.cast option =
       | Some _, ([] | _ :: _ :: _) | None, _ -> None)
   | _ -> None
 
-and check_operands st e ~whole =
+(* Nothing more is said about a [value] with a part that was reported. *)
+and check_operands st e ~whole value =
+  if Constexpr_body.has_invalid value then Ok ()
+  else check_valid_operands st e ~whole
+
+and check_valid_operands st e ~whole =
+  let function_ symbol ~used_at : Constant_operands.name =
+    match st.declarations.value symbol ~used_at with
+    | Some { kind = Function { constexpr; _ }; _ } ->
+        Function { name = Symbol.name symbol; constexpr }
+    | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
+        failwith "a function that is not declared as one"
+  in
   let named e : Constant_operands.name =
     match named st e with
     | Some (_, Constant_name constant) -> Constant constant
     | Some (_, (Local_or_global _ | Expression_name _)) -> Variable
-    | Some (_, (Function_name _ | Type_name)) | None -> Other
+    | Some (symbol, Function_name _) ->
+        function_ symbol ~used_at:(expr_span (without_parens e))
+    | Some (_, Type_name) | None -> Other
   in
   let has_value e =
     let value, _ =
@@ -1456,7 +1470,7 @@ and check_operands st e ~whole =
 
 and required_integer st e ~written_as value =
   let* constant = Constant.required ~call:st.call value in
-  let* () = check_operands st e ~whole:written_as in
+  let* () = check_operands st e ~whole:written_as value in
   Ok constant
 
 (* Conversions *)
@@ -1841,7 +1855,7 @@ and designated_index st e ~length ~shown =
     let* position =
       Constant.required_position ~call:st.call value ~at_most:(length - 1)
     in
-    let* () = check_operands st e ~whole:value.ty in
+    let* () = check_operands st e ~whole:value.ty value in
     Ok position
   in
   match (value.ty, position) with
