@@ -33,6 +33,7 @@ type noted_name =
       module_ : module_;
       owner : Symbol.Owner.t;
       naming : naming;
+      bound_in : t;
     }
   | Declares_module_type of {
       span : Source.Span.t;
@@ -40,10 +41,12 @@ type noted_name =
       declares : t;
       owner : Symbol.Owner.t;
       naming : naming;
+      bound_in : t;
     }
   | Refines of { span : Source.Span.t; symbol : Symbol.t }
   | Module_path of module_ looked_up
   | Module_type_path of t looked_up
+  | Entity_path of entity looked_up
 
 and naming = Made_here | Alias | Defines_declared
 
@@ -534,7 +537,15 @@ let note_module_name ~naming name span st =
   match Names.find_opt name st.module_.modules with
   | Some (Known module_) ->
       note
-        (Declares_module { span; name; module_; owner = st.owner; naming })
+        (Declares_module
+           {
+             span;
+             name;
+             module_;
+             owner = st.owner;
+             naming;
+             bound_in = st.module_;
+           })
         st
   | Some (Unknown | Unusable _) | None -> st
 
@@ -549,7 +560,14 @@ let note_definition_name ~naming name span (declared_as : module_ entry) st =
   | (Alias | Defines_declared), Known module_, Some (Known _) ->
       note
         (Declares_module
-           { span; name; module_; owner = st.owner; naming = Defines_declared })
+           {
+             span;
+             name;
+             module_;
+             owner = st.owner;
+             naming = Defines_declared;
+             bound_in = st.module_;
+           })
         st
   | (Alias | Defines_declared), (Unknown | Unusable _), _
   | (Alias | Defines_declared), Known _, (Some (Unknown | Unusable _) | None) ->
@@ -562,7 +580,15 @@ let note_module_type_name ~naming name span (entry : t entry) st =
   match entry with
   | Known declares ->
       note
-        (Declares_module_type { span; name; declares; owner = st.owner; naming })
+        (Declares_module_type
+           {
+             span;
+             name;
+             declares;
+             owner = st.owner;
+             naming;
+             bound_in = st.module_;
+           })
         st
   | Unknown | Unusable _ -> st
 
@@ -1154,8 +1180,14 @@ let taken_by_file st : Using_names.taken =
           find_module_type);
   }
 
+let note_name_named : Using_names.name_named -> _ = function
+  | Entity_named looked_up -> note (Entity_path looked_up)
+  | Module_named looked_up -> note (Module_path looked_up)
+  | Module_type_named looked_up -> note (Module_type_path looked_up)
+
 let use decl st =
-  let ({ used; diagnostics; module_path } : Using_names.brought_in) =
+  let ({ used; diagnostics; module_path; names_named } : Using_names.brought_in)
+      =
     Using_names.bring_in ~taken:(taken_by_file st) ~first_named:st.first_named
       decl st.module_
   in
@@ -1163,6 +1195,8 @@ let use decl st =
   |> List.fold_right report diagnostics
   |> Option.fold module_path ~none:Fun.id ~some:(fun module_path ->
       note_path (fun found -> Module_path found) module_path)
+  |> fun st ->
+  List.fold_left (fun st named -> note_name_named named st) st names_named
 
 (* Module types *)
 

@@ -1,6 +1,18 @@
 open Ast
 
-type t = { span : Source.Span.t; referent : Named.referent; site : Named.site }
+type t = {
+  span : Source.Span.t;
+  referent : Named.referent;
+  site : Named.site;
+  bound_in : Modules.t option;
+}
+
+(* What a token stands for, as a name of the table does. *)
+type stands_for = {
+  referent : Named.referent;
+  site : Named.site;
+  bound_in : Modules.t option;
+}
 
 let is_within ({ start; stop } : Source.Span.t) (token : Token.t) =
   Source.Offset.compare start token.span.start <= 0
@@ -22,8 +34,9 @@ let is_in_ascription decl token =
    in `module type Ord { type Key; }`. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
   match Named.at (Lazy.force analysis.root.named) token.span.start with
-  | Some { span; referent; site } when Source.Span.equal span token.span ->
-      Some (referent, site)
+  | Some { span; referent; site; bound_in }
+    when Source.Span.equal span token.span ->
+      Some { referent; site; bound_in }
   | Some _ | None -> None
 
 let is_in_body decl token =
@@ -47,8 +60,8 @@ let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
            || Option.is_some (Ast.path at.owner)) ->
       Module_decl.name decl
       |> Option.and_then (noted analysis)
-      |> Option.map (fun (referent, (_ : Named.site)) ->
-          (referent, Named.Uses_here))
+      |> Option.map (fun ({ referent; _ } : stands_for) ->
+          { referent; site = Named.Uses_here; bound_in = None })
   | Some
       ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
       | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
@@ -96,8 +109,10 @@ let token_at analysis offset =
 
 let at analysis offset =
   token_at analysis offset
-  |> Option.map (fun ((at : Cst.Node.token), (referent, site)) ->
-      { span = at.token.span; referent; site })
+  |> Option.map
+       (fun
+         ((at : Cst.Node.token), ({ referent; site; bound_in } : stands_for)) ->
+         { span = at.token.span; referent; site; bound_in })
 
 let word_at analysis offset =
   token_at analysis offset
@@ -113,8 +128,11 @@ let names_spelled (analysis : Driver.analysis) wanted =
     match Token.name other.token with
     | Some word when wanted word ->
         referent analysis other
-        |> Option.map (fun (referent, site) ->
-            { word; name = { span = other.token.span; referent; site } })
+        |> Option.map (fun ({ referent; site; bound_in } : stands_for) ->
+            {
+              word;
+              name = { span = other.token.span; referent; site; bound_in };
+            })
     | Some _ | None -> None
   in
   Cst.Node.tokens (Ast.syntax analysis.root.tree) |> List.filter_map stands_for

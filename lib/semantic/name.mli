@@ -60,6 +60,9 @@ type t = {
       (** whether the name declares [referent], as the phases noted it. A word
           of a declaration of a module that is no name of it, as `#include` in
           [module shape = #include "shape";], uses the module. *)
+  bound_in : Modules.t option;
+      (** the module that has the name among its names, for a name of a module,
+          a functor or a module type ({!Named.name}) *)
 }
 (** A name in the text, what it stands for, and whether it declares that. *)
 

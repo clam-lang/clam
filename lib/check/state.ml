@@ -261,7 +261,12 @@ let reject st e diagnostic =
 
 let name_member st (name : Token.t) member =
   let use : Named.name =
-    { span = name.span; referent = Member member; site = Uses_here }
+    {
+      span = name.span;
+      referent = Member member;
+      site = Uses_here;
+      bound_in = None;
+    }
   in
   st.names <- use :: st.names
 

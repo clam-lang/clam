@@ -183,3 +183,26 @@ let%expect_test "a name that stands for nothing is none" =
   [%expect {|
 missing: nothing
 |}]
+
+let%expect_test "the names that a using brings in" =
+  check [ Name_at; Referent ]
+    {|//- /shape.clm
+module type Ord { type Key; }
+int limit = 3;
+module inner { int depth = 1; }
+//- /main.clm
+module shape = #include "shape";
+using shape::{limit};
+//            ^^^^^ limit
+using shape::inner;
+//           ^^^^^ inner
+using shape::Ord;
+//           ^^^ Ord
+
+int twice() { return limit + inner::depth; }
+|};
+  [%expect {|
+    limit: symbol limit#0
+    inner: module inner
+    Ord: module type Ord
+    |}]

@@ -18,6 +18,15 @@ module type Public = sig
             for, the last first. It has those that were found before an error:
             `shape` in `shape::missing`, and `cell` in `cell::Cell`, where
             [cell] is a functor. *)
+    first_found_in : t option;
+        (** The module that has the first name among its names, if that name is
+            a module, a functor or a module type: the file, for `shape` in
+            `shape::sum`, the body of a functor or its parameters, for a name
+            that they declare, and the module that a `using` takes the name
+            from. Each other name of the path is found in the module before it.
+            It is [None] for a path of one name to an entity, where the first
+            name was not found, and where two modules that are opened whole have
+            it. *)
   }
   (** What a path stands for, with the modules that it goes through:
 

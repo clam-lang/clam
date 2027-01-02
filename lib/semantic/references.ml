@@ -33,7 +33,7 @@ let wanted workspace (analysis : Driver.analysis) offset =
    referent is found once, for its first name. *)
 let same_names workspace { identity; word } ~keep (analysis : Driver.analysis) =
   let root = Workspace.canonical workspace analysis.root.path in
-  let add_if_same (identities, spans) ({ span; referent; site } : Name.t) =
+  let add_if_same (identities, spans) ({ span; referent; site; _ } : Name.t) =
     let identity_of_name, identities =
       match Named.Referent_map.find_opt referent identities with
       | Some identity_of_name -> (identity_of_name, identities)

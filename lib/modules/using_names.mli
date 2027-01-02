@@ -29,6 +29,18 @@ type taken = {
     int area(int side);      error: the name `area` is declared multiple times
     v} *)
 
+(** A name in the braces of a `using`, or the last of `using shape::Point;`, as
+    a path of one name that is found in the module that the `using` takes it
+    from, with what it brings in. A name that brings in an entity and a module
+    at once is the entity here. *)
+type name_named =
+  | Entity_named of Module_contents.entity Path_lookup.looked_up
+      (** `Point` in `using shape::{Point};` *)
+  | Module_named of Module_contents.module_ Path_lookup.looked_up
+      (** `inner` in `using shape::inner;` *)
+  | Module_type_named of Module_contents.t Path_lookup.looked_up
+      (** `Ord` in `using shape::Ord;` *)
+
 type brought_in = {
   used : Module_contents.used;
       (** what the `using`s of the module bring in, with this one *)
@@ -37,6 +49,8 @@ type brought_in = {
       (** the path of the module that it brings names in from, as it was looked
           up: `shape` in `using shape::Point;` and in `using module shape;`. It
           is [None] if the `using` has no such path. *)
+  names_named : name_named list;
+      (** each name that it brings in, if that is known *)
 }
 
 val bring_in :
