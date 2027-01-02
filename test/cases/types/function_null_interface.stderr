@@ -1,0 +1,8 @@
+error: `shift` redeclared with a different type
+    ┌─ function_null_interface.clm:5:5
+  5 │  int shift(int* out) { // error: the `.clmi` lets a caller give one
+    │      ^^^^^ previously declared as `int(int*?)`
+error: `twice` redeclared with a different type
+    ┌─ function_null_interface.clm:11:5
+ 11 │  int twice(int* out) { // error: not the type of the first declaration in this file
+    │      ^^^^^ previously declared as `int(int*?)`

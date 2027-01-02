@@ -497,11 +497,13 @@ let index : index -> C_ast.expr = function
 
 (* C makes these itself, and only if no qualifier is lost. So there is no cast in
    the C from `int*` to `const int*` or to `void*`. If there was one everywhere,
-   C could not say that a `const` is lost by mistake. *)
+   C could not say that a `const` is lost by mistake. Nor is there one from an
+   `int(int*, int)*` to an `int(int* restrict, int)*`, which C has to find
+   compatible, or a call through the second would be undefined. *)
 let is_implicit ~from ~into =
   match (from, into) with
   | Function_pointer from, Function_pointer into ->
-      Core_type.equal_signatures from into
+      Core_type.signatures_compatible from into
   (* Until C23, a pointer to an `int[2]` was not converted to one to a
      `const int[2]`, and compilers can still warn. *)
   | Pointer { pointee = Array _; access; _ }, Pointer into
@@ -1775,7 +1777,7 @@ let emit ?source_lines ?entry_point ~root
   List.iter (write_type_declaration tags w) types;
   List.iter (write_type_definition tags w) types;
   write_assertions tags w core types enums;
-  List.iter (write_import tags w) imports;
+  List.iter (write_import tags w) (Declared_functions.once imports);
   List.iter (write_long_text w) (Long_texts.bindings long_texts);
   List.iter (write_variable tags w) variables;
   List.iter (write_function tags file_names w) functions;

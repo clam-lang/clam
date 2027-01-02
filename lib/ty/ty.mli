@@ -510,45 +510,65 @@ val coerces : from:slot -> into:t -> bool
     in that place, so their `const` matters. For another value it is copied, and
     the qualifiers of the place do not count.
 
-    A pointer to a function converts to one that adds a `restrict` on a
-    parameter itself, as a caller through it then keeps a promise that the
-    function does not need. Nothing else of the function type can differ, and a
-    parameter that is a pointer to a function is compared as by {!agrees}:
+    The first step is {!is_subtype}, where [from] needs no change. The others
+    are for the outermost pointer or value only, as in C. So a pointer to a
+    function converts as its type is a subtype, and a `const` inside is an
+    error:
 
     {v
     from                       into                        coerces
     ------------------------   -------------------------   ----------------
-    int(int*, int)*            int(int* restrict, int)*    true
-    int(int* restrict, int)*   int(int*, int)*             false: drops it
-    int(int*, int)**           int(int* restrict, int)**   false: too deep
+    int(int*?, int)*           int(int*, int)*             true
+    int(const int*, int)*      int(int*, int)*             false: two types in C
     v} *)
 
-val signature_converts : from:signature -> into:signature -> bool
-(** [signature_converts ~from ~into] is whether a function of type [from] can
-    stand where one of type [into] is asked for: the two are the same, but
-    [into] can add a `restrict` on a parameter itself, as a caller who sees
-    [into] keeps a promise that the function does not need. It is the rule of
-    {!coerces} for what a pointer to a function points to, and the one for a
-    function of a module against the member of its module type:
+val is_subtype : t -> t -> bool
+(** [is_subtype sub super] is whether every value of [sub] can be used as a
+    [super] with no change, also to C. Three things are in a type of Clam and
+    not in the one of C, and the type that promises more is the subtype:
 
     {v
-    from                       into                        converts
-    ------------------------   -------------------------   ----------------
-    int(int*, int)             int(int* restrict, int)     true
-    int(int*, int)             int(int*, int)              true
-    int(int* restrict, int)    int(int*, int)              false: drops it
-    int(int(int* )* )          int(int(int* restrict)* )   false: not on top
+    sub                    super              what [sub] promises
+    ---------------------  -----------------  --------------------------------
+    int*                   int*?              it is not null
+    int* restrict          int*               it is the only way to the `int`
+    alignas(16) int*       int*               the address is a multiple of 16
     v}
 
-    It is true if either [has_unknown_params]. *)
+    One rule takes them through a function type: the results go the same way,
+    and the parameters the other way round, as a caller is who gives them. So a
+    function is a subtype if it needs less of its caller and promises more about
+    its result:
 
-val signature_converts_with :
-  same_body:(Body_id.t -> Body_id.t -> bool) ->
-  from:signature ->
-  into:signature ->
-  bool
-(** The same, with another idea of which structs, unions and enums are the same.
-    It is asked of two of one kind, the one of [into] first. *)
+    {v
+    sub                 super                is_subtype
+    int(int*?)*         int(int* )*          true
+    int(int* )*         int(int*?)*          false
+    int(int* )*         int(int* restrict)*  true
+    int*()*             int*?()*             true
+    int(int(int* )* )*  int(int(int*?)* )*   true: twice around
+    int(int(int*?)* )*  int(int(int* )* )*   false
+    int(int*?)**        int(int* )**         false: see below
+    int*[2]             int*?[2]             false
+    int*                const int*           false: see {!coerces}
+    v}
+
+    What a second pointer points to must be the same, as something of [super]
+    could be stored there and then read as a [sub].
+
+    `const`, `void*`, slices and arrays are not in the relation, as C has other
+    types for them. A call of an `int(const int* )` through an `int(int* )*` is
+    undefined there, and each type of slice is a struct of its own, also one
+    that differs only in the alignment of its elements.
+
+    A type is a subtype of itself, and of each type that it {!agrees} with. Two
+    that are subtypes of each other agree. *)
+
+val is_subtype_with :
+  same_body:(Body_id.t -> Body_id.t -> bool) -> t -> t -> bool
+(** [is_subtype_with ~same_body sub super] is {!is_subtype}, with another idea
+    of which structs, unions and enums are the same. [same_body] is asked of two
+    of one kind, the one in [sub] first. *)
 
 val first_dropped_restrict : from:t -> into:t -> int option
 (** [first_dropped_restrict ~from ~into] is the position, counted from 1, of the

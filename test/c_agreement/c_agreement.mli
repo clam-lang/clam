@@ -20,5 +20,9 @@ val disagreements : string list -> string list
     parameters. It is empty if the files agree. A file that only declares a
     struct says nothing about it.
 
+    Of the type of a function, the alignment of what a pointer points to is not
+    compared, as C has one type for both. One file can have the type that a
+    module type gives a function, and the other that of the function itself.
+
     A function that is declared for C, with a `CLAM_SYMBOL`, is not compared.
     Its type is what the program says in each file. *)

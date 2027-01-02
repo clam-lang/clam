@@ -524,6 +524,75 @@ let%expect_test "a copy of a `restrict` pointer" =
   [%expect
     {| f#0: expected `int**`, found `int* restrict*` in `int** %9 = &p%0;` |}]
 
+let%expect_test "a function that is used as one of another type" =
+  let int_slot = unqualified (Integer int) in
+  let taking params : signature =
+    { params = Iarray.of_list params; result = Void; is_variadic = false }
+  in
+  let giving result : signature = { (taking []) with result } in
+  let plain = pointer_to int_slot in
+  let strict =
+    Pointer
+      {
+        pointee = Integer int;
+        access = Qualifier.full_access;
+        alignment = Own;
+        aliasing = Restrict;
+      }
+  in
+  let aligned = pointer_to { int_slot with alignment = More 16 } in
+  let behind ty = pointer_to (unqualified ty) in
+  let used_as used declared =
+    let core = lowered "void run() {}" in
+    let f : global = C_symbol "f" in
+    let use =
+      computed (Function_pointer used) (Use (function_constant f used))
+    in
+    let with_use (run : fn) =
+      { run with body = [ ({ kind = use; span = run.span } : stmt) ] }
+    in
+    show
+      {
+        core with
+        imports = [ Import_function (f, declared) ];
+        functions = List.map with_use core.functions;
+      }
+  in
+  (* A caller can be asked for more, and a result can be taken for less. *)
+  taking [ plain ] |> used_as (taking [ strict ]);
+  taking [ plain ] |> used_as (taking [ aligned ]);
+  giving aligned |> used_as (giving plain);
+  let calling ty = taking [ Function_pointer (taking [ ty ]) ] in
+  calling strict |> used_as (calling plain);
+  calling aligned |> used_as (calling plain);
+  [%expect {|
+    ok
+    ok
+    ok
+    ok
+    ok
+    |}];
+  taking [ strict ] |> used_as (taking [ plain ]);
+  taking [ aligned ] |> used_as (taking [ plain ]);
+  giving plain |> used_as (giving aligned);
+  calling plain |> used_as (calling strict);
+  calling plain |> used_as (calling aligned);
+  taking [ behind plain ] |> used_as (taking [ behind strict ]);
+  taking [ behind plain ] |> used_as (taking [ behind aligned ]);
+  let slice_of_aligned = slice_of { int_slot with alignment = More 16 } in
+  taking [ slice_of int_slot ] |> used_as (taking [ slice_of_aligned ]);
+  [%expect
+    {|
+    run#0: expected `void(int* restrict)*`, found `void(int*)*` in `&extern::f`
+    run#0: expected `void(alignas(16) int*)*`, found `void(int*)*` in `&extern::f`
+    run#0: expected `int*()*`, found `alignas(16) int*()*` in `&extern::f`
+    run#0: expected `void(void(int*)*)*`, found `void(void(int* restrict)*)*` in `&extern::f`
+    run#0: expected `void(void(int*)*)*`, found `void(void(alignas(16) int*)*)*` in `&extern::f`
+    run#0: expected `void(int**)*`, found `void(int* restrict*)*` in `&extern::f`
+    run#0: expected `void(int**)*`, found `void(alignas(16) int**)*` in `&extern::f`
+    run#0: expected `void(int[])*`, found `void(alignas(16) int[])*` in `&extern::f`
+    |}]
+
 let%expect_test "what is `const` is not assigned to" =
   let one = Use (number int 1) in
   with_body "void f() {}" (fun _ ->

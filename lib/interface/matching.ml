@@ -265,8 +265,8 @@ let match_constant st (wanted : constant) (found : constant) : Mismatch.t option
 
 (* The member of the module type is the first declaration of the function, as a
    `.clmi` is of its `.clm`, so the two agree as [Function_declarations] says.
-   The function can leave out a `restrict` on a parameter that the member has, as
-   a caller keeps the promise that the member makes:
+   The type of the function can be a subtype of that of the member, as a caller
+   keeps the promises of the member:
 
      module type Copier { void copy(char* restrict to, const char* restrict from); }
 
@@ -284,8 +284,9 @@ let match_function st (wanted : function_) (found : function_) :
   let matches =
     match st.strictness with
     | At_least ->
-        Ty.signature_converts_with ~same_body ~from:found_signature
-          ~into:wanted_signature
+        Ty.is_subtype_with
+          ~same_body:(fun found wanted -> same_body wanted found)
+          (Function found_signature) (Function wanted_signature)
     | Exactly ->
         Ty.signatures_agree_with ~same_body wanted_signature found_signature
   in

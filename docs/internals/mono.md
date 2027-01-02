@@ -1116,7 +1116,7 @@ With `-fverify-intermediate-code`, the types in the Core are compared twice. If 
 
 `clamc --emit-core` prints the Core after `Mono`.
 
-A function of a module can leave out a `restrict` that the member of its module type has (`DESIGN.md`, "A module's function can leave out a `restrict` that its module type has"). So after `module times : Getter = plain;`, a use of `times::get` becomes `&plain::get` with the type of the member, `int(int* restrict, int)*`, where `plain::get` is defined as an `int(int*, int)`. `Core_check` accepts a function whose type only adds a `restrict` on a parameter to that of its import (`Core_type.signature_converts`). If two module types show one function with two types, it is imported with both (`Real_core.once`), and the definition has to convert to each. C finds the two compatible, as it leaves out that `restrict` when it compares them (`test/cases/run/restrict_left_out_by_implementation`).
+A function of a module can leave out a `restrict` that the member of its module type has (`DESIGN.md`, "A module's function can leave out a `restrict` that its module type has"). So after `module times : Getter = plain;`, a use of `times::get` becomes `&plain::get` with the type of the member, `int(int* restrict, int)*`, where `plain::get` is defined as an `int(int*, int)`. `Core_check` accepts a use of a function at a supertype of the one of its import (`Core_type.is_subsignature`). If two module types show one function with two types, it is imported with both (`Real_core.once`), and the function has to be a subtype of each. C finds them compatible, as it leaves out that `restrict` when it compares them (`test/cases/run/restrict_left_out_by_implementation`).
 
 ## Where to look
 

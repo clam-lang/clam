@@ -1,4 +1,4 @@
-void fill(struct virtio::desc* to) {} // error: a call would be right, but the types differ
+void fill(struct virtio::desc* to) {} // fine: it needs less than a caller of the `.clmi` promises
 
 void empty(virtio::desc_t* to) {} // error: a caller can have any `struct desc`
 

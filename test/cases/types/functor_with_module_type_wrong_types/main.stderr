@@ -11,10 +11,6 @@ error: `one` does not have the type that the module type gives it
     ┌─ main.clm:27:36
  27 │  module const_pointer(elem : Ord) : S {
     │                                     ^ expected `int(Pair*)`, found `int(const Pair*)`
-error: `one` does not have the type that the module type gives it
-    ┌─ main.clm:33:39
- 33 │  module optional_pointer(elem : Ord) : S {
-    │                                        ^ expected `int(Pair*)`, found `int(Pair*?)`
 error: `order::Key` does not have the type that the module type gives it
     ┌─ main.clm:44:36
  44 │  module another_order(elem : Ord) : HasOrder<Key = elem::Key> {

@@ -1,0 +1,88 @@
+error: mismatched types
+    ┌─ main.clm:15:18
+ 15 │  int(int*?)* p2 = never_null; // error: a null could be
+    │                   ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ main.clm:17:17
+ 17 │  int(int*)* p4 = strict; // error: the promise is lost
+    │                  ^^^^^^ expected `int(int*)*`, found `int(int* restrict)*`
+error: mismatched types
+    ┌─ main.clm:19:18
+ 19 │  int(Desc*)* p6 = more; // error: a multiple of 8 may not be one of 16
+    │                   ^^^^ expected `int(struct desc*)*`, found `int(alignas(16) struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:21:23
+ 21 │  int(h::less_t*)* p8 = own; // error
+    │                        ^^^ expected `int(alignas(4) struct desc*)*`, found `int(struct desc*)*`
+error: mismatched types
+    ┌─ main.clm:35:14
+ 35 │  int*()* r2 = gives_null; // error: the caller takes it for never null
+    │               ^^^^^^^^^^ expected `int*()*`, found `int*?()*`
+error: mismatched types
+    ┌─ main.clm:37:20
+ 37 │  h::more_t*()* r4 = gives_own; // error
+    │                     ^^^^^^^^^ expected `alignas(16) struct desc*()*`, found `struct desc*()*`
+error: mismatched types
+    ┌─ main.clm:49:23
+ 49 │  int(int(int*)*)* n2 = call_may_be_null; // error: it could give one to a function that takes none
+    │                        ^^^^^^^^^^^^^^^^ expected `int(int(int*)*)*`, found `int(int(int*?)*)*`
+error: mismatched types
+    ┌─ main.clm:51:29
+ 51 │  int(int(h::more_t*)*)* n4 = call_own; // error
+    │                              ^^^^^^^^ expected `int(int(alignas(16) struct desc*)*)*`, found `int(int(struct desc*)*)*`
+error: mismatched types
+    ┌─ main.clm:53:32
+ 53 │  int(int(int* restrict)*)* n6 = call_never_null; // error: it does not keep the promise
+    │                                 ^^^^^^^^^^^^^^^ expected `int(int(int* restrict)*)*`, found `int(int(int*)*)*`
+error: mismatched types
+    ┌─ main.clm:54:21
+ 54 │  int(int*?()*)* n7 = call_gives; // error: it takes the result for never null
+    │                      ^^^^^^^^^^ expected `int(int*?()*)*`, found `int(int*()*)*`
+error: mismatched types
+    ┌─ main.clm:56:24
+ 56 │  int(int(int*)*?)* n9 = call_never_null; // error
+    │                         ^^^^^^^^^^^^^^^ expected `int(int(int*)*?)*`, found `int(int(int*)*)*`
+error: mismatched types
+    ┌─ main.clm:68:30
+ 68 │  int(int(int(int*?)*)*)* d3 = deep_never_null; // error
+    │                               ^^^^^^^^^^^^^^^ expected `int(int(int(int*?)*)*)*`, found `int(int(int(int*)*)*)*`
+error: mismatched types
+    ┌─ main.clm:73:18
+ 73 │  int(int*)** b1 = &of_null; // error: `*b1 = never_null` would put it in `of_null`
+    │                   ^^^^^^^^ expected `int(int*)**`, found `int(int*?)**`
+error: mismatched types
+    ┌─ main.clm:80:18
+ 80 │  int(int**)* b2 = of_pointers; // error
+    │                   ^^^^^^^^^^^ expected `int(int**)*`, found `int(int*?*)*`
+error: mismatched types
+    ┌─ main.clm:81:24
+ 81 │  int(h::more_t[])* b3 = of_slice; // error: two types in C
+    │                         ^^^^^^^^ expected `int(alignas(16) struct desc[])*`, found `int(struct desc[])*`
+error: mismatched types
+    ┌─ main.clm:82:19
+ 82 │  int(int*[])* b4 = of_slices; // error
+    │                    ^^^^^^^^^ expected `int(int*[])*`, found `int(int*?[])*`
+error: mismatched types
+    ┌─ main.clm:83:20
+ 83 │  int(int*[2])* b5 = of_array; // error
+    │                     ^^^^^^^^ expected `int(int*[2])*`, found `int(int*?[2])*`
+error: mismatched types
+    ┌─ main.clm:84:30
+ 84 │  int(h::more_t* const*)* b6 = of_desc_pointers; // error
+    │                               ^^^^^^^^^^^^^^^^ expected `int(alignas(16) struct desc* const*)*`, found `int(struct desc* const*)*`
+error: mismatched types
+    ┌─ main.clm:92:17
+ 92 │  int(int*)* c1 = reads; // error
+    │                  ^^^^^ expected `int(int*)*`, found `int(const int*)*`
+error: mismatched types
+    ┌─ main.clm:93:17
+ 93 │  int(int*)* c2 = untyped; // error
+    │                  ^^^^^^^ expected `int(int*)*`, found `int(void*)*`
+error: mismatched types
+    ┌─ main.clm:94:17
+ 94 │  int(int*)* c3 = variadic_as; // error
+    │                  ^^^^^^^^^^^ expected `int(int*)*`, found `int(int*, int)*`
+error: mismatched types
+    ┌─ main.clm:95:18
+ 95 │  int(long*)* c4 = never_null; // error
+    │                   ^^^^^^^^^^ expected `int(long*)*`, found `int(int*)*`

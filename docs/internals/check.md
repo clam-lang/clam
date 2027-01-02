@@ -349,25 +349,38 @@ It is about a pointer, so it is in the type of one (`aliasing`), also of one tha
 
 As in C, a copy of a `restrict` pointer is not `restrict`. `Ty.drop_outer_restrict` is the type of what is read from a place, and every `Typed.expr` has such a type. What is behind another pointer keeps it, as in `int* restrict*`.
 
-### A pointer to a function can gain a `restrict` on a parameter
+### One function says what is a subtype
 
-A pointer to a function converts to one whose function type adds a `restrict` on a parameter itself, and not to one that drops it (`DESIGN.md`, "`restrict` on a parameter is a part of the function type"):
+`Ty.is_subtype` says which type can be used as another with no change, also to C (`DESIGN.md`, "A pointer to a function can be used as one of a supertype"):
 
 ```c
-type Sum = int(int* restrict, int* restrict);
+int careful(int*? p) { return p == nullptr ? 0 : *p; }
 
-int plain(int* a, int* b) { return *a + *b; }
-
-Sum* strict() { return &plain; } // fine: the caller keeps a promise that `plain` does not need
+int(int*)* f = careful; // fine: a caller through `f` gives no null
 ```
 
-It is one more case of `Ty.coerces`, so it holds wherever a coercion does, and `?:` takes the type of the operand that the other converts to (`common_type` in `expression.ml`). What is pointed to is compared by `pointee_converts` in `lib/ty/ty.ml`, which lets a function type through `signature_converts`, and compares any other type as before. So a second pointer, as `int(int*)**` to `int(int* restrict)**`, gets no such conversion, and neither does a parameter that is itself a pointer to a function. A redeclaration uses `Ty.signatures_agree`, which stays exact. The matching of a module against its module type uses `Ty.signature_converts` too (see "A module's function can leave out a `restrict` that its module type has").
-
-`Check` wraps the value in a `Coerce`, which Core writes as a cast, and `Core_check` accepts as any cast between pointers. The C is a cast between two function pointer types that C finds compatible, as it drops the `restrict` (`test/cases/codegen/restrict_added_to_function_pointer.clm`):
+It goes down both types at once. Here are the steps for `f`, whose type is the supertype:
 
 ```
-int(int* restrict, int* restrict)* %3 = (int(int* restrict, int* restrict)*)&plain;
+is_subtype  int(int*?)*  int(int*)*     two pointers to functions: go on with the functions
+is_subtype  int(int*?)   int(int*)      a function: the parameters change sides
+is_subtype  int*         int*?          a pointer that is never null: yes
+is_subtype  int          int            the results stay: yes
 ```
+
+Each promise says its order only once: null in the arm for `Optional`, `restrict` in `keeps_promise`, and the alignment in `Qualifier.promises`. Behind a pointer to anything but a function, and in a slice or an array, `agrees_with` asks for the same types.
+
+| Who asks | For what |
+|---|---|
+| `Ty.coerces` | every conversion with no cast. What is more than a subtype, such as `const`, is in its own arms, which look only at the outermost pointer. |
+| `Matching.match_function` | a function of a module and the member of its module type |
+| `implement` in `lib/interface/interface.ml` | a declaration of the `.clm` and the one of its `.clmi` |
+
+`Matching` has its own idea of which structs are the same, `same_body wanted found`. The sides change with each function in a parameter, so `is_subtype_with` turns `same_body` around with them.
+
+`Check` wraps the value in a `Coerce`, which Core writes as a cast where the two types differ there. Core has no optionals, so a null is no difference. `Core_type.is_subsignature` is the same rule, written a second time for `Core_check`, so that a mistake in `Ty` is found. `lib/ty/test/subtype_test.ml` compares the two on random types, and checks that a subtype of a subtype is one, and that two that are subtypes of each other are the same.
+
+The C has no such cast (`is_implicit` in `c_backend.ml`). Both types have to be one in C, or a call would be undefined, and without the cast the C compiler checks it. That is why a slice with another alignment is no subtype: it is another struct in the C.
 
 A cast between pointers to functions that drops such a `restrict` is accepted, with a warning (`DESIGN.md`, "A cast that drops a `restrict` of a parameter is a warning"). `cast` in `expression.ml` asks `Ty.first_dropped_restrict` for the first parameter that loses it, and reports `Errors.cast_drops_restrict`. A cast that adds the `restrict` is a coercion, which the arm above it takes, so it gets none.
 
@@ -851,7 +864,7 @@ It is the same for a functor's argument, a module with its own module type, as `
 
 ### A module's function can leave out a `restrict` that its module type has
 
-A function of a module matches a member of its module type whose type it converts to, as a pointer to the function would (`DESIGN.md`, "A module's function can leave out a `restrict` that its module type has"):
+A function of a module matches a member of its module type if its type is a subtype of the one there (`DESIGN.md`, "A module's function can leave out a `restrict` that its module type has"):
 
 ```c
 module type Getter { int get(int* restrict out, int n); }
@@ -877,14 +890,7 @@ error: `get` does not have the type that the module type gives it
     │                           ^^^^^^ expected `int(int*, int)`, found `int(int* restrict, int)`
 ```
 
-There are two places that compare a function with its module type, and both ask `Ty.signature_converts`, with the function as `~from` and the member as `~into`:
-
-| Where | What is compared |
-|---|---|
-| `Matching.match_function` | a module against a module type: an ascription, a functor's argument, `module m : S;` of a `.clmi` |
-| `implement` in `lib/interface/interface.ml` | a declaration of the `.clm` against the one of its `.clmi`, which is in the file's values from the start |
-
-`Matching` asks `Ty.signature_converts_with`, which takes its idea of which structs are the same (`same_body`). In its `Exactly` mode, for the members of two module types that must be the same, it still asks `Ty.signatures_agree_with`.
+`Matching.match_function` and `implement` in `lib/interface/interface.ml` both ask `Ty.is_subtype` (see "One function says what is a subtype"). In its `Exactly` mode, for the members of two module types that must be the same, `Matching` still asks `Ty.signatures_agree_with`.
 
 A `.clm` can declare a function of its `.clmi` more than once, and those declarations agree exactly with each other, as in any file. So `implement` keeps the first of them in `first_in_implementation`, and compares each later one with it by `agree`, as well as with the `.clmi` by `implements`:
 

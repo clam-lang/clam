@@ -1168,15 +1168,15 @@ let declarations_agree st symbol span ~earlier ~later ~params_at =
 
 (* Whether [later], a declaration in a `.clm`, has the type that [interface]
    gives it in the `.clmi`. The `.clmi` is the module type of the `.clm`, so a
-   function can leave out a `restrict` on a parameter, as a caller keeps the
-   promise of the `.clmi`:
+   function can need less of a caller than the `.clmi` says, and promise more
+   about its result ([Ty.is_subtype]):
 
      int fill(int* restrict out, int n);          the `.clmi`
      int fill(int* out, int n) { ... }            fine in the `.clm` *)
 let implements ~interface ~later =
   match (interface, later) with
   | Function interface, Function later ->
-      Ty.signature_converts ~from:later.signature ~into:interface.signature
+      Ty.is_subtype (Function later.signature) (Function interface.signature)
   | (Function _ | Variable _ | Constant _ | Expression _), _ ->
       agree interface later
 

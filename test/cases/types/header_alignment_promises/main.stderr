@@ -371,14 +371,6 @@ error: mismatched types
     = note: what it points to has to be at a multiple of 16, and this can be at any multiple of 8
     = help: declare what it points to as a `desc_t`
 error: mismatched types
-    ┌─ main.clm:521:25
-521 │          int(Desc*)* f = plain_only;
-    │                          ^^^^^^^^^^ expected `int(alignas(16) struct desc*)*`, found `int(struct desc*)*`
-error: mismatched types
-    ┌─ main.clm:530:37
-530 │          struct virtio::desc*()* f = give;
-    │                                      ^^^^ expected `struct desc*()*`, found `alignas(16) struct desc*()*`
-error: mismatched types
     ┌─ main.clm:540:25
 540 │          const Desc* r = q;
     │                          ^ expected `alignas(16) const struct desc*`, found `const struct desc*`

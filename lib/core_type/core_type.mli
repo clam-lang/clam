@@ -56,16 +56,16 @@ val equal : Core.ty -> Core.ty -> bool
     for [compare]. OCaml's [=] raises for a type of an application
     ([Incomparable]). *)
 
-val equal_signatures : Core.signature -> Core.signature -> bool
-(** [equal_signatures a b] is whether [a] and [b] have the same types, as
-    [equal] says, and both or neither end in `...`. *)
-
 val compare_imports : Core.import -> Core.import -> int
 (** [compare_imports a b] is an order in which two imports are equal if they
     declare the same function or variable with the same type. *)
 
 val equal_imports : Core.import -> Core.import -> bool
 (** [equal_imports a b] is whether [compare_imports a b] is 0. *)
+
+val compare_globals : Core.global -> Core.global -> int
+(** [compare_globals a b] is an order of functions, variables and macros, which
+    is 0 if {!equal_globals}. *)
 
 val equal_globals : Core.global -> Core.global -> bool
 (** [equal_globals a b] is whether [a] and [b] are one function, variable or
@@ -84,36 +84,51 @@ val drop_outer_restrict : Core.ty -> Core.ty
 
 val signatures_compatible : Core.signature -> Core.signature -> bool
 (** [signatures_compatible a b] is whether the function types [a] and [b] are
-    compatible in C (C23 6.7.7.4): they are the same but for a `restrict` on a
-    parameter itself or on the result. A call of a function of type [a] through
-    a pointer to one of type [b] is then defined in C, in both directions:
+    compatible in C (C23 6.7.7.4): they are the same but for what only Core has
+    in the type of a pointer or a function. That is a `restrict` on a parameter
+    itself or on the result, and the alignment of what a pointer points to. A
+    call of a function of type [a] through a pointer to one of type [b] is then
+    defined in C, in both directions:
 
     {v
-    a                     b                          compatible
-    int(int* p)           int(int* restrict p)       true
-    int(int* restrict p)  int(int* p)                true
-    int(int* p)           long(int* restrict p)      false
+    a                     b                                compatible
+    int(int* p)           int(int* restrict p)             true
+    int(int* restrict p)  int(int* p)                      true
+    int(int* p)           int(alignas(16) int* p)          true
+    int(int(int* )* f)    int(int(int* restrict)* f)       true
+    int(int* p)           int(const int* p)                false
+    int(int[] s)          int(alignas(16) int[] s)         false: two structs in C
     v}
 
-    A cast between pointers to functions can add or drop such a `restrict`, and
-    a call through the result is defined either way. *)
+    A cast between pointers to functions can make each of these changes, and a
+    call through the result is defined either way. *)
 
 val qualifiers : Core.slot -> Qualifier.qualifiers
 (** [qualifiers slot] is what is written after the type of [slot]: `const` and
     `restrict` for `int* const restrict p`. Only the `const` is in the access of
     the slot, as the `restrict` is in the type of the pointer. *)
 
-val signature_converts : from:Core.signature -> into:Core.signature -> bool
-(** [signature_converts ~from ~into] is whether a function of type [from] can be
-    used as one of type [into]: the two are the same, but [into] can have a
-    `restrict` on a parameter itself where [from] has none. So it is in Clam
-    ([Ty.signature_converts]), where a function of a module stands for the
-    member of its module type, which can add one:
+val is_subtype : Core.ty -> Core.ty -> bool
+(** [is_subtype sub super] is whether a value of type [sub] can be used as a
+    [super] with no conversion, also in C: a pointer with a `restrict` itself,
+    or to what is more aligned, as one without, and a pointer to a function by
+    {!is_subsignature}. Any other type is a subtype of only itself. *)
+
+val is_subsignature : Core.signature -> Core.signature -> bool
+(** [is_subsignature sub super] is whether a function of type [sub] can be used
+    as one of type [super], which is so in Clam ([Ty.is_subtype]) where a
+    function of a module stands for the member of its module type. This is a
+    second reading of the same rule, so that {!Core_check} does not trust the
+    checker. Core has one type for `T*` and `T*?`, so a null is not seen here:
 
     {v
-    from                  into                          converts
-    int(int*, int)        int(int* restrict, int)       true
-    int(int* restrict)    int(int* q)                   false
+    sub                        super                    is_subsignature
+    int(int*, int)             int(int* restrict, int)  true
+    int(int* restrict)         int(int* )               false
+    int(int* )                 int(alignas(16) int* )   true
+    int(alignas(16) int* )     int(int* )               false
+    int(int(int* restrict)* )  int(int(int* )* )        true: twice around
+    int(int** )                int(int* restrict* )     false: behind a pointer
     v} *)
 
 val imported : Core.import -> Core.global

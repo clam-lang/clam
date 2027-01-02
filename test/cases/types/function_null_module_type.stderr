@@ -1,0 +1,25 @@
+error: `get` does not have the type that the module type gives it
+    ┌─ function_null_module_type.clm:18:26
+ 18 │  module dropped : Loose = takes; // error: a caller of `Loose` may give a null
+    │                           ^^^^^ expected `int(int*?)`, found `int(int*)`
+error: `get` does not have the type that the module type gives it
+    ┌─ function_null_module_type.clm:26:20
+ 26 │  module own_takes : Loose {
+    │                     ^^^^^ expected `int(int*?)`, found `int(int*)`
+error: mismatched types
+    ┌─ function_null_module_type.clm:35:29
+ 35 │          return sum + t::get(maybe); // error: `Takes` is what counts here
+    │                              ^^^^^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: `get` does not have the type that the module type gives it
+    ┌─ function_null_module_type.clm:44:23
+ 44 │  module wrapped = wrap(takes); // error: as `dropped`
+    │                        ^^^^^ expected `int(int*?)`, found `int(int*)`
+error: `In::get` does not have the type that the module type gives it
+    ┌─ function_null_module_type.clm:52:25
+ 52 │  module nested : Outer = inner; // error: a module type in a module type must be the same
+    │                          ^^^^^ expected `int(int*)`, found `int(int*?)`
+error: `redeclared` redeclared with a different type
+    ┌─ function_null_module_type.clm:56:5
+ 56 │  int redeclared(int*? out) { // error: two declarations in one file must be the same
+    │      ^^^^^^^^^^ previously declared as `int(int*)`

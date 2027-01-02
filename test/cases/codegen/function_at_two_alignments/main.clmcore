@@ -1,0 +1,13 @@
+type struct desc = struct { unsigned long; unsigned int; unsigned int; };
+
+int all(alignas(16) struct desc* more, struct desc* desc) {
+  int %2 = main::impl::length#4(more);
+  int %3 = main::impl::length#4(desc);
+  int %4 = %2 + %3;
+  return %4;
+}
+
+int main::impl::length#4(struct desc* d) {
+  int %6 = (int)d->len;
+  return %6;
+}

@@ -22,11 +22,11 @@
     v}
 
     A type must be exactly the one that is asked for, once each type of [m] is
-    replaced by what it stands for. The one exception is a function, which can
-    leave out a `restrict` on a parameter that the member has, as
-    {!Ty.signature_converts} says. In a module type inside the one compared,
-    which must be the same as its counterpart, it cannot. {!Mismatch} has the
-    ways in which it can differ. *)
+    replaced by what it stands for. The one exception is a function, whose type
+    can be a subtype of that of the member ({!Ty.is_subtype}): `int(int*? )` for
+    an `int(int* )`. In a module type inside the one compared, which must be the
+    same as its counterpart, it cannot. {!Mismatch} has the ways in which it can
+    differ. *)
 
 type names = {
   type_of : Symbol.t -> Ty.slot;  (** what a `type` stands for *)

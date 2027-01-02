@@ -15,6 +15,6 @@ int clam_restrict_added_to_function_pointer_plain(int* clam_0_a, int* clam_1_b)
 
 int (*clam_restrict_added_to_function_pointer_strict())(int*, int*)
 {
-    int (*clam_3_tmp)(int*, int*) = ((int (*)(int*, int*))((clam_function)(&clam_restrict_added_to_function_pointer_plain)));
+    int (*clam_3_tmp)(int*, int*) = (&clam_restrict_added_to_function_pointer_plain);
     return clam_3_tmp;
 }

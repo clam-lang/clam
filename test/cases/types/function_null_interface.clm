@@ -1,0 +1,13 @@
+int fill(int*? out) { // fine: a caller of the `.clmi` gives no null
+    return 0;
+}
+
+int shift(int* out) { // error: the `.clmi` lets a caller give one
+    return *out;
+}
+
+int twice(int*? out); // fine: as `fill`
+
+int twice(int* out) { // error: not the type of the first declaration in this file
+    return *out;
+}

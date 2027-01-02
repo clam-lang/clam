@@ -19,10 +19,9 @@
     The second declaration can be the one of the `.clm` and the first that of
     its `.clmi`, which is what a caller sees. The types are compared before, and
     a `restrict` on a parameter itself is a part of them: by
-    [Ty.signatures_agree] in one file, and by [Ty.signature_converts] for a
-    function against the `.clmi` or the member of a module type, which it can
-    leave out there. What a C header declares keeps C's rules, which compare
-    only the types ([Declared_in_c]).
+    [Ty.signatures_agree] in one file, and by [Ty.is_subtype] for a function
+    against the `.clmi` or the member of a module type. What a C header declares
+    keeps C's rules, which compare only the types ([Declared_in_c]).
 
     What a declaration says that has no effect, as the `const` of a parameter
     without a body, is in {!Qualifiers_without_effect}. *)

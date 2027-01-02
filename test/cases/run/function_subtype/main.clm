@@ -1,0 +1,66 @@
+// Calls through each supertype of the type of a function
+module h = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+type Desc = struct h::desc;
+
+Desc plain = { 1, 2, 3 };
+h::more_t aligned = { 4, 5, 6 };
+
+int length(h::less_t*? p) { return p == nullptr ? -1 : (int)p.len; }
+
+int sum(int*? a, int* b) { return a == nullptr ? *b : *a + *b; }
+
+h::more_t* gives() { return &aligned; }
+
+int call(int(h::more_t*)* f) { return f(&aligned); }
+
+int call_sum(int(int* restrict, int* restrict)* f) {
+    int a = 20;
+    int b = 30;
+    return f(&a, &b);
+}
+
+int(Desc*)* chosen() { return length; }
+
+module type Lengths {
+    int of(h::more_t* p);
+    Desc*? first();
+    int each(int(h::less_t*?)* f);
+}
+
+module lengths {
+    int of(Desc*? p) { return length(p); }
+
+    h::more_t* first() { return gives(); }
+
+    int each(int(Desc*)* f) { return f(&plain) + f(&aligned); }
+}
+
+module both(l : Lengths) {
+    int all() {
+        int first = l::of(&aligned);
+        Desc*? p = l::first();
+        if (p == nullptr) return first;
+        return 100 * first + 10 * (int)p.len + l::each(length);
+    }
+}
+
+module of_lengths = both(lengths);
+
+int main() {
+    int a = 1;
+    int b = 2;
+    int(Desc*)* own = length;
+    int(h::more_t*)* more = own;
+    stdio::printf(c"%d %d %d\n", own(&plain), more(&aligned), length(nullptr));
+    int(int* restrict, int* restrict)* strict = sum;
+    stdio::printf(c"%d %d\n", strict(&a, &b), call_sum(sum));
+    Desc*?()* first = gives;
+    stdio::printf(c"%d\n", (int)first()!.len);
+    int(int(h::less_t*?)*)* apply = call;
+    stdio::printf(c"%d %d\n", apply(length), h::c_call(length, &aligned));
+    int(h::more_t*)*()* choose = chosen;
+    stdio::printf(c"%d %d\n", choose()(&aligned), of_lengths::all());
+    return 0;
+}

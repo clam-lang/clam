@@ -1,0 +1,32 @@
+error: mismatched types
+    ┌─ main.clm:15:18
+ 15 │  Loose* dropped = takes; // error: a caller through `dropped` could give a null
+    │                   ^^^^^ expected `int(int*?, int*?)*`, found `int(int*, int*)*`
+error: mismatched types
+    ┌─ main.clm:16:15
+ 16 │  Mixed* half = takes; // error: for the first parameter
+    │                ^^^^^ expected `int(int*?, int*)*`, found `int(int*, int*)*`
+error: mismatched types
+    ┌─ main.clm:20:26
+ 20 │  int(int*, int*)*? lost = both; // error: drops the `restrict`
+    │                           ^^^^ expected `int(int*, int*)*?`, found `int(int* restrict, int* restrict)*`
+error: mismatched types
+    ┌─ main.clm:25:18
+ 25 │  Takes* crossed = takes_restrict; // error: one is added and the other dropped
+    │                   ^^^^^^^^^^^^^^ expected `int(int*, int*)*`, found `int(int*? restrict, int*)*`
+error: mismatched types
+    ┌─ main.clm:26:33
+ 26 │  int(const int*, int*)* deeper = loose; // error: what the parameter points to must be the same
+    │                                  ^^^^^ expected `int(const int*, int*)*`, found `int(int*?, int*?)*`
+warning: `const` on a parameter of a function type has no effect
+    ┌─ main.clm:27:10
+ 27 │  int(int* const, int*)* constant = loose; // fine: that `const` is not a part of the type, with a warning
+    │           ^^^^^ a function type has no body
+error: mismatched types
+    ┌─ main.clm:34:18
+ 34 │  int*()* result = gives; // error: the result may be null
+    │                   ^^^^^ expected `int*()*`, found `int*?()*`
+error: mismatched types
+    ┌─ main.clm:40:24
+ 40 │      Loose* wrong = b ? f : g; // error: on `f`
+    │                         ^ expected `int(int*?, int*?)*`, found `int(int*, int*)*`

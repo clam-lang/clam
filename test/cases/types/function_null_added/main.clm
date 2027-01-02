@@ -1,0 +1,44 @@
+// A pointer to a function that takes a null is used as one that gets none
+module own = #include "own.h";
+
+type Takes = int(int*, int*);
+type Loose = int(int*?, int*?);
+type Mixed = int(int*?, int*);
+
+int takes(int* a, int* b) { return *a + *b; }
+
+int loose(int*? a, int*? b) { return a == b ? 1 : 0; }
+
+Takes* added = loose; // fine: a caller through `added` gives no null
+Mixed* second = loose; // fine: only the second parameter changes
+Takes* rest = (Mixed*)loose; // fine: the first
+Loose* dropped = takes; // error: a caller through `dropped` could give a null
+Mixed* half = takes; // error: for the first parameter
+
+int(int* restrict, int* restrict)* both = loose; // fine: adds the `restrict` too
+int(int*? restrict, int*? restrict)*? optional = loose; // fine
+int(int*, int*)*? lost = both; // error: drops the `restrict`
+int(int* restrict, int* restrict)* of_header = own::unmarked; // fine
+
+int takes_restrict(int*? restrict a, int* b) { return *b; }
+
+Takes* crossed = takes_restrict; // error: one is added and the other dropped
+int(const int*, int*)* deeper = loose; // error: what the parameter points to must be the same
+int(int* const, int*)* constant = loose; // fine: that `const` is not a part of the type, with a warning
+
+int*? gives() { return nullptr; }
+
+int* never() { return &one; }
+
+int one = 1;
+int*()* result = gives; // error: the result may be null
+int*?()* wider = never; // fine: the caller takes it for one that may be null
+
+Takes* assigned(bool b, Takes* f, Loose* g) {
+    f = g; // fine
+    auto either = b ? f : g; // fine: `g` converts to `Takes*`, which is the type of `either`
+    Loose* wrong = b ? f : g; // error: on `f`
+    Loose*? maybe = g;
+    Takes*? also = maybe; // fine
+    return either;
+}

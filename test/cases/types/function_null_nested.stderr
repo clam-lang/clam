@@ -1,0 +1,20 @@
+error: mismatched types
+    ┌─ function_null_nested.clm:10:16
+ 10 │  Loose** down = &as_takes; // error: a caller through `down` could give a null
+    │                 ^^^^^^^^^ expected `int(int*?)**`, found `int(int*)**`
+error: mismatched types
+    ┌─ function_null_nested.clm:11:16
+ 11 │  Takes** deep = &as_loose; // error: through a second pointer, `*deep = takes` would put `takes` in `as_loose`
+    │                 ^^^^^^^^^ expected `int(int*)**`, found `int(int*?)**`
+error: mismatched types
+    ┌─ function_null_nested.clm:18:29
+ 18 │  int(Takes*)* nested_takes = apply_loose; // error: `apply_loose` could give a null
+    │                              ^^^^^^^^^^^ expected `int(int(int*)*)*`, found `int(int(int*?)*)*`
+error: mismatched types
+    ┌─ function_null_nested.clm:24:24
+ 24 │  int(Takes*?)* may_be = apply; // error: a caller could
+    │                         ^^^^^ expected `int(int(int*)*?)*`, found `int(int(int*)*)*`
+error: mismatched types
+    ┌─ function_null_nested.clm:28:25
+ 28 │  int(int**)* of_behind = behind; // error: the `?` is behind a pointer
+    │                          ^^^^^^ expected `int(int**)*`, found `int(int*?*)*`

@@ -264,11 +264,12 @@ let expect_variable env global slot =
           disagrees "a variable that is not imported")
 
 (* A function of a module can stand for the member of a module type, whose type
-   can add a `restrict` on a parameter, as in `module m : Getter = loose;`. *)
+   can ask more of a caller and promise less about the result, as in
+   `module m : Getter = loose;`. *)
 let expect_function env global signature =
   match import_of env (Import_function (global, signature)) with
   | Some (Import_function (_, declared)) ->
-      if not (Core_type.signature_converts ~from:declared ~into:signature) then
+      if not (Core_type.is_subsignature declared signature) then
         expect (Function_pointer declared) (Function_pointer signature)
   | Some (Import_variable _) | None ->
       disagrees "a function that is not imported"
@@ -803,7 +804,7 @@ and scope env body =
   let ({ after; _ } as flow) = stmts env body in
   { flow with after = { after with locals = env.locals } }
 
-(* The type of the function must convert to each that it is imported with, as
+(* The type of the function must be a subtype of each that it is imported with, as
    every other module calls it with one of those. *)
 let function_ env ({ symbol; params; result; body; _ } : fn) =
   List.iter (fun param -> ignore (parameter env param)) params;
@@ -813,7 +814,7 @@ let function_ env ({ symbol; params; result; body; _ } : fn) =
   in
   let fits = function
     | Import_function (_, imported) ->
-        if not (Core_type.signature_converts ~from:defined ~into:imported) then
+        if not (Core_type.is_subsignature defined imported) then
           expect (Function_pointer imported) (Function_pointer defined)
     | Import_variable _ -> ()
   in
