@@ -1850,10 +1850,20 @@ let warnings =
     "-Wno-deprecated-declarations";
     "-Wno-attribute-warning";
     "-Wno-xor-used-as-pow";
-    (* To clang, a function for a `void (__attribute__((noescape)) int* )` of a
-       header has the wrong type. [C_warnings] looks for the other differences. *)
-    "-Wno-incompatible-function-pointer-types";
   ]
+
+module Lines = Set.Make (Int)
+
+let allow_noescape ~lines text =
+  let lines = Lines.of_list lines in
+  let write_line index line =
+    if Lines.mem (index + 1) lines then
+      Format.asprintf "CLAM_NOESCAPE_BEGIN %s CLAM_NOESCAPE_END" line
+    else line
+  in
+  if Lines.is_empty lines then text
+  else
+    String.split_on_char '\n' text |> List.mapi write_line |> String.concat "\n"
 
 let compiler_flags =
   C_include.dialect @ warnings @ [ "-fno-strict-aliasing"; "-ffp-contract=off" ]

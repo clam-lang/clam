@@ -2115,14 +2115,17 @@ let emit ?entry_point st core =
     C_backend.emit ?source_lines ?entry_point ~root
       ~header_names:(header_names st) core
   in
-  let warnings =
-    C_warnings.diagnostics
+  let { C_warnings.diagnostics; lines_with_noescape } =
+    C_warnings.in_c
       (configuration_for st core.headers)
       ~root ~header:C_backend.header
       ~without_text:(if st.options.verify then Raises else Is_shown)
       source_map ~core text
   in
-  { c = text; warnings }
+  {
+    c = C_backend.allow_noescape ~lines:lines_with_noescape text;
+    warnings = diagnostics;
+  }
 
 (* A warning about the C of a functor's body is found where it is applied, also
    if the functor is in another file. The compilation of that file has no C to

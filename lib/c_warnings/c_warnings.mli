@@ -80,7 +80,17 @@ type without_text =
       (** For `-fverify-intermediate-code`, which looks for mistakes in the
           compiler, and which all of our tests have. *)
 
-val diagnostics :
+type result = {
+  diagnostics : Source.Diagnostic.t list Path.Map.t;
+      (** the warnings about each file that the C was generated from, sorted by
+          position *)
+  lines_with_noescape : int list;
+      (** each line of the C that uses a function as one of a type that has a
+          `noescape`, and is right apart from that. Clang has an error for it,
+          which {!C_backend.allow_noescape} turns off. *)
+}
+
+val in_c :
   C_headers.configuration ->
   root:Path.t ->
   header:string ->
@@ -88,11 +98,10 @@ val diagnostics :
   Source_map.t ->
   core:Core.t ->
   string ->
-  Source.Diagnostic.t list Path.Map.t
-(** [diagnostics configuration ~root ~header ~without_text source_map ~core c]
-    is the warnings about each file that [c] was generated from, sorted by
-    position. [source_map] is the one that came with [c], and [core] is what [c]
-    was made from.
+  result
+(** [in_c configuration ~root ~header ~without_text source_map ~core c] is what
+    clang finds in [c]. [source_map] is the one that came with [c], and [core]
+    is what [c] was made from.
 
     [header] is the text of `clam.h`, which [c] includes. No file with that name
     is read. [root] is the directory that the C headers which [c] includes are

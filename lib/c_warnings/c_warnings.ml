@@ -34,17 +34,12 @@ let options =
 (* What clang says of a pointer to a function that is used as one of another type.
    Its message has both types in full. To clang, a `noescape` on a parameter is such
    a difference, and not to Clam. Any other is a mistake in the C that we write. *)
-type function_types = Differ_in_noescape | Differ
+let is_about_function_type ({ flag; _ } : Clang.warning) =
+  String.equal flag "-Wincompatible-function-pointer-types"
 
-let function_types ({ flag; message; _ } : Clang.warning) =
-  if String.equal flag "-Wincompatible-function-pointer-types" then
-    Some
-      (if
-         Option.is_some
-           (String.find ~from:0 "__attribute__((noescape))" message)
-       then Differ_in_noescape
-       else Differ)
-  else None
+let is_about_noescape ({ message; _ } as warning : Clang.warning) =
+  is_about_function_type warning
+  && Option.is_some (String.find ~from:0 "__attribute__((noescape))" message)
 
 (* A flag can be a part of the one that turns it on: `-Wformat` turns on
    `-Wformat-extra-args`. *)
@@ -126,18 +121,16 @@ let locate source_map ~without_text
       (Format.asprintf "clang warns about line %d of the generated C: %s [%s]"
          place.line message flag)
   in
-  match function_types warning with
-  | Some Differ_in_noescape -> None
-  | Some Differ -> fail ()
-  | None -> (
-      match
-        ( Source_map.find ~line:place.line source_map,
-          kind_of_flag flag,
-          without_text )
-      with
-      | None, Deprecated, _ -> None
-      | None, _, _ | Some _, Without_text _, Raises -> fail ()
-      | Some place, kind, _ -> Some { place; kind; text = message })
+  if is_about_function_type warning then fail ()
+  else
+    match
+      ( Source_map.find ~line:place.line source_map,
+        kind_of_flag flag,
+        without_text )
+    with
+    | None, Deprecated, _ -> None
+    | None, _, _ | Some _, Without_text _, Raises -> fail ()
+    | Some place, kind, _ -> Some { place; kind; text = message }
 
 (* The warning for all that clang says about one part of the source. [texts] is
    that in its own words. They are only shown where they say more than we do: the
@@ -235,7 +228,22 @@ let about_program source_map ~without_text ~core warnings =
          add_to_file file (diagnostic span kind texts) by_file)
   |> Path.Map.map Diagnostic.sort_by_position
 
-let diagnostics configuration ~root ~header ~without_text source_map ~core c =
+type result = {
+  diagnostics : Diagnostic.t list Path.Map.t;
+  lines_with_noescape : int list;
+}
+
+let in_c configuration ~root ~header ~without_text source_map ~core c =
   match read configuration ~root ~header c with
-  | Nested_too_deeply error -> nested_too_deeply source_map error
-  | Warnings warnings -> about_program source_map ~without_text ~core warnings
+  | Nested_too_deeply error ->
+      {
+        diagnostics = nested_too_deeply source_map error;
+        lines_with_noescape = [];
+      }
+  | Warnings warnings ->
+      let noescape, others = List.partition is_about_noescape warnings in
+      {
+        diagnostics = about_program source_map ~without_text ~core others;
+        lines_with_noescape =
+          List.map (fun ({ place; _ } : Clang.warning) -> place.line) noescape;
+      }

@@ -144,8 +144,15 @@ let said_by ~aligned_types line =
   | Some name -> Some (name, line)
   | None -> function_or_variable_of ~aligned_types line
 
+(* The initializer of a variable can need this mark, and no other file has one. *)
+let without_mark line =
+  let mark = "CLAM_NOESCAPE_BEGIN " in
+  if String.starts_with line ~prefix:mark then
+    String.slice ~start:(String.length mark) ~stop:(String.length line) line
+  else line
+
 let add_line ~aligned_types known line =
-  match said_by ~aligned_types line with
+  match said_by ~aligned_types (without_mark line) with
   | None -> known
   | Some (name, text) ->
       Names.update name

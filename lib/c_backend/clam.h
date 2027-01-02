@@ -14,6 +14,14 @@
    `__extension__`. This one is the value of a `void`. */
 __extension__ struct clam_void {};
 
+/* To clang, a function for a `void (*)(__attribute__((noescape)) int*)` of a header
+   has the wrong type, and the program is right. These are around a line where that is
+   all that clang has to say. */
+#define CLAM_NOESCAPE_BEGIN \
+    _Pragma("clang diagnostic push") \
+        _Pragma("clang diagnostic ignored \"-Wincompatible-function-pointer-types\"")
+#define CLAM_NOESCAPE_END _Pragma("clang diagnostic pop")
+
 /* A pointer to a function of any type, on the way from one type to another. It is
    never called. */
 typedef void (*clam_function)(void);
