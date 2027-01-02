@@ -676,3 +676,48 @@ let module_definition_of beside module_ =
 
 let functor_definition_of beside functor_ =
   Symbol.Application.Functor_map.find_opt functor_ (Lazy.force beside).functors
+
+(* {1 What is matched by name} *)
+
+let pairs_of steps = List.map (fun { found; _ } -> found) steps
+
+(* [module_] with what it is made from, with its code, and with the module that
+   it is another name for in its instance. *)
+let pairs_of_instance { module_; origin; code; alias_target; _ } =
+  let base =
+    match origin with From base | Second_name_of_argument base -> base
+  in
+  let inside other =
+    Option.fold other ~none:[] ~some:(fun other ->
+        Modules.pair_with module_ other |> steps_inside |> pairs_of)
+  in
+  ({ path = []; declared = base; other = module_ } : Modules.paired)
+  :: (inside code @ inside alias_target)
+
+let pairs_of_arguments arguments =
+  List.concat_map
+    (fun ({ parameter; given; _ } : Modules.argument) ->
+      steps_to_given { parameter; given } |> pairs_of)
+    arguments
+
+(* What the interface says that a functor makes, with what the one makes that
+   the file defines it as, and the parameters of the first with the arguments
+   that it gives the second. *)
+let pairs_of_defined_by_another
+    ({ definition = { declared; shown; _ }; application; _ } :
+      Modules.defined_by_another) =
+  (Modules.pair_with declared shown |> steps_inside |> pairs_of)
+  @ pairs_of_arguments application.arguments
+
+let matched_by_name (file : Driver.file) =
+  let pairs =
+    List.concat_map pairs_of_instance (all_in_files [ file ])
+    @ List.concat_map
+        (fun ({ arguments; _ } : Modules.application) ->
+          pairs_of_arguments arguments)
+        (Modules.applications file.names)
+    @ List.concat_map pairs_of_defined_by_another
+        (Modules.defined_by_others file.names)
+    @ pairs_of (defined_for_interface file)
+  in
+  pairs @ List.concat (Modules.pair_module_types pairs)

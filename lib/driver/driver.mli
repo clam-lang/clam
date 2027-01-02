@@ -299,6 +299,25 @@ type scanned = {
     `main.clm` above, the interfaces are `counter.clmi` alone, or `counter.clm`
     if there is no such file. *)
 
+val included_files :
+  include_paths:Path.t list ->
+  exists:(Path.t -> bool) ->
+  Path.t ->
+  string ->
+  Path.t list
+(** [included_files ~include_paths ~exists path text] is the file that each
+    `#include` of a module in [text], the text of the file at [path], reads: the
+    [.clmi] of the module, or its [.clm] if it has none, as {!analyse} finds
+    them. [exists] says whether a file is there, on disk or open in an editor. A
+    module that is not found is left out, and so are C headers. The text is only
+    parsed.
+
+    {v
+    // main.clm                             included_files gives
+    module shape = #include "shape";        shape.clmi, if it is there
+    module c = #include <stdio.h>;          nothing
+    v} *)
+
 val modules_of_program :
   include_paths:Path.t list -> Path.t -> (scanned list, failure) result
 (** [modules_of_program ~include_paths path] is the modules of the program whose

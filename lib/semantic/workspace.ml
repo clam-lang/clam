@@ -1,10 +1,19 @@
 type open_file = { path : Path.t; text : string }
 
+(* The module files of a workspace by their module, which is the canonical
+   path of the file without its extension. *)
+type by_module = {
+  files : open_file list Path.Map.t;
+  including : open_file list Path.Map.t;
+      (** the files that include the module themselves *)
+}
+
 type t = {
   header_cache : C_headers.Cache.t;
   interface_store : Interface_artifact.Store.t;
   open_files : open_file list;
   module_files : open_file list Lazy.t;
+  by_module : by_module Lazy.t;
   analyses : (Path.t, (Driver.analysis, Driver.failure) result) Hashtbl.t;
       (** by the canonical path of each file *)
   indexes : (Path.t, Check_index.t) Hashtbl.t;
@@ -81,16 +90,55 @@ let list_module_files ~canonical ~folders open_files =
   |> Path.Map.bindings
   |> List.map (fun (_, file) -> file)
 
+let module_of_path ~canonical path = Path.without_extension (canonical path)
+
+let add_to key value map =
+  Path.Map.update key
+    (fun values -> Some (value :: Option.value values ~default:[]))
+    map
+
+(* Each file of [module_files] by its module, and by each module that it
+   includes. Each file is parsed once. *)
+let index_by_module ~canonical ~open_files module_files =
+  let open_paths =
+    List.fold_left
+      (fun paths ({ path; _ } : open_file) ->
+        Path.Set.add (canonical path) paths)
+      Path.Set.empty open_files
+  in
+  let exists path =
+    Path.Set.mem (canonical path) open_paths || Fs.exists path
+  in
+  List.fold_left
+    (fun { files; including } ({ path; text } as file) ->
+      {
+        files = add_to (module_of_path ~canonical path) file files;
+        including =
+          Driver.included_files ~include_paths:options.include_paths ~exists
+            path text
+          |> List.fold_left
+               (fun including included ->
+                 add_to (module_of_path ~canonical included) file including)
+               including;
+      })
+    { files = Path.Map.empty; including = Path.Map.empty }
+    (List.rev module_files)
+
 let make ~header_cache ~interface_store ~folders ~analysed open_files =
   let canonical = Hashtbl.create 4 in
+  let module_files =
+    lazy
+      (list_module_files ~canonical:(canonical_in canonical) ~folders open_files)
+  in
   {
     header_cache;
     interface_store;
     open_files;
-    module_files =
+    module_files;
+    by_module =
       lazy
-        (list_module_files ~canonical:(canonical_in canonical) ~folders
-           open_files);
+        (index_by_module ~canonical:(canonical_in canonical) ~open_files
+           (Lazy.force module_files));
     analyses =
       List.to_seq analysed
       |> Seq.map (fun (path, analysis) ->
@@ -112,6 +160,15 @@ let implementation t (interface : Driver.file) =
   analysis t (Path.with_extension "clm" interface.path) |> Result.to_option
 
 let module_files t = Lazy.force t.module_files
+let module_of t path = module_of_path ~canonical:(canonical t) path
+
+let files_of_module t module_ =
+  Path.Map.find_opt module_ (Lazy.force t.by_module).files
+  |> Option.value ~default:[]
+
+let including t module_ =
+  Path.Map.find_opt module_ (Lazy.force t.by_module).including
+  |> Option.value ~default:[]
 
 let header_text t path =
   Remembered.find_or_add t.headers path (fun () ->

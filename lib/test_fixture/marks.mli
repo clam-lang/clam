@@ -99,10 +99,16 @@ val same_labels :
     order. A label that says nothing is none. *)
 
 val fail_with_answers :
-  Fixture.t -> name_label Place_map.t -> diagnostic list -> 'a
-(** [fail_with_answers fixture names diagnostics] prints [fixture] as it was
-    written, and then with the marks of [names] and [diagnostics] in the place
-    of its own, and raises [Failure]. *)
+  ?other_marks:Fixture.mark list ->
+  Fixture.t ->
+  name_label Place_map.t ->
+  diagnostic list ->
+  'a
+(** [fail_with_answers ?other_marks fixture names diagnostics] prints [fixture]
+    as it was written, and then with the marks of [names] and [diagnostics], and
+    [other_marks] if it is given, in the place of its own, and raises [Failure].
+    [other_marks] are those of a check that has words of its own, as the
+    [refused: MESSAGE] of {!Rename_checks}. *)
 
 val print_summaries : Fixture.t -> (string * place * string option) list -> unit
 (** [print_summaries fixture summaries] prints what each tag stands for, from

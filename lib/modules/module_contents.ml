@@ -279,6 +279,12 @@ let entities m =
     | _, Known entity -> Some entity
     | _, (Unknown | Unusable _) -> None)
 
+let known_modules (m : t) =
+  Names.bindings m.modules
+  |> List.filter_map (function
+    | name, Known module_ -> Some (name, module_)
+    | _, (Unknown | Unusable _) -> None)
+
 let known_module_types (m : t) =
   Names.bindings m.module_types
   |> List.filter_map (function
