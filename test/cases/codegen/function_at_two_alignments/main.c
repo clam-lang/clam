@@ -3,15 +3,13 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("own.h")
 #include "own.h"
 #else
 #include "own.h"
 #endif
-# 14 "" 2
-CLAM_LINE_MARKERS_END
+# 13 "" 2
 
 typedef struct desc clam_aligned16_header__C__struct_desc __attribute__((aligned(16)));
 CLAM_CHECK_LAYOUT(struct desc, 16, 8);

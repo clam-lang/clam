@@ -3,7 +3,6 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("held.h")
 #include "held.h"
@@ -11,8 +10,7 @@ CLAM_LINE_MARKERS_BEGIN
 #include "held.h"
 #endif
 #include <stdio.h>
-# 15 "" 2
-CLAM_LINE_MARKERS_END
+# 14 "" 2
 
 struct clam_array2_to_int;
 struct clam_array2_header__C__struct_plain_inner;

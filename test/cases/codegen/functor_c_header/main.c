@@ -20,12 +20,10 @@ int clam_main_main()
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "out.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #include <stdlib.h>
 #include <stdio.h>
-# 11 "" 2
-CLAM_LINE_MARKERS_END
+# 10 "" 2
 
 extern void clam_main_1a_show(int);
 
