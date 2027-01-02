@@ -18,23 +18,19 @@ let is_set flag = Unsigned.UInt.to_int flag <> 0
 
 let index = lazy (F.create_index 0 0)
 
-(* [text] with a zero after it, which an OCaml string has in memory too.
-   [CArray.of_string] gives the same, and copies one character at a time. *)
-let c_string_of text =
-  let size = String.length text + 1 in
-  let copy = CArray.make char size in
-  ignore
-    (F.copy_bytes (CArray.start copy) (ocaml_string_start text)
-       (Unsigned.Size_t.of_int size));
-  copy
+(* [text] as a C string, for clang to read.
 
-let unsaved name contents =
+   [CArray.of_string] makes one too, but with a loop in OCaml that sets one
+   character at a time. The C that we make can be large: a chain of 2000 `? :` is
+   80 MB of it, and the loop takes about 1 s for that. This conversion of `ctypes`
+   copies it all at once, in C. *)
+let c_string_of text = coerce string (ptr char) text
+
+let unsaved ~name ~contents ~length =
   let file = make T.unsaved in
-  setf file T.unsaved_name (CArray.start name);
-  setf file T.unsaved_contents (CArray.start contents);
-  (* [c_string_of] adds a zero at the end, which does not count. *)
-  setf file T.unsaved_length
-    (Unsigned.ULong.of_int (CArray.length contents - 1));
+  setf file T.unsaved_name name;
+  setf file T.unsaved_contents contents;
+  setf file T.unsaved_length (Unsigned.ULong.of_int length);
   file
 
 type macros = Listed | Left_out
@@ -49,11 +45,19 @@ let with_unit ?(others = []) ~macros ~args ~path text
   in
   let args = List.map CArray.of_string args in
   let starts = CArray.of_list (ptr char) (List.map CArray.start args) in
-  let names =
-    List.map (fun (path, _) -> CArray.of_string (Path.to_string path)) files
+  let copies =
+    List.map
+      (fun (path, text) ->
+        (c_string_of (Path.to_string path), c_string_of text))
+      files
   in
-  let contents = List.map (fun (_, text) -> c_string_of text) files in
-  let unsaved = CArray.of_list T.unsaved (List.map2 unsaved names contents) in
+  let unsaved =
+    List.map2
+      (fun (name, contents) (_, text) ->
+        unsaved ~name ~contents ~length:(String.length text))
+      copies files
+    |> CArray.of_list T.unsaved
+  in
   let unit_ =
     Trace_core.with_span ~__FILE__ ~__LINE__ "clang parse" ~data:(fun () ->
         [ ("file", `String (Path.to_string path)) ])
@@ -65,7 +69,7 @@ let with_unit ?(others = []) ~macros ~args ~path text
   in
   (* C has only had the addresses of these. This use of them after the call
      keeps the garbage collector from freeing them during it. *)
-  ignore (Sys.opaque_identity (args, starts, names, contents, unsaved));
+  ignore (Sys.opaque_identity (args, starts, copies, unsaved));
   if Ctypes.is_null unit_ then None
   else
     Fun.protect

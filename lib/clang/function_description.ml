@@ -42,11 +42,6 @@ module Functions (F : Ctypes.FOREIGN) = struct
      @-> uint
       @-> returning (ptr void))
 
-  (* From the C library, which `clang-c/Index.h` does not include. *)
-  let copy_bytes =
-    foreign "memcpy"
-      (ptr char @-> ocaml_string @-> size_t @-> returning (ptr void))
-
   let dispose_unit =
     foreign "clang_disposeTranslationUnit" (ptr void @-> returning void)
 

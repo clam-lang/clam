@@ -20,7 +20,7 @@
     (c_flags :standard)
     (c_library_flags -lclang)))
   (headers
-   (include "clang-c/Index.h" "string.h"))
+   (include "clang-c/Index.h"))
   (type_description
    (instance Types)
    (functor Type_description))
