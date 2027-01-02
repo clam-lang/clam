@@ -1,0 +1,34 @@
+// What is given for a marked parameter: a `T*`, or a `T*?` that was checked
+module own = #include "own.h";
+module stdio = #include "<stdio.h>";
+
+module type Sum { int sum(const int* a, int* b); }
+
+module twice(of : Sum) {
+    int call(int* a) { return of::sum(a, a); }
+}
+
+module doubled = twice(own);
+
+int next(int n) { return n + 1; }
+
+int*? maybe(bool wanted, int* a) { return wanted ? a : nullptr; }
+
+int main() {
+    int a = 1;
+    int[2] pair = { 2, 3 };
+    stdio::printf(
+        c"%d %d\n",
+        own::sum(&a, &pair[0]),
+        own::first(&pair[0], nullptr)
+    );
+    int*? checked = maybe(true, &a);
+    if (checked != nullptr) {
+        stdio::printf(c"%d\n", own::sum(checked, checked));
+    }
+    stdio::printf(c"%d\n", own::sum(maybe(true, &a)!, &a));
+    int(const int*, int*)* pointer = own::sum;
+    stdio::printf(c"%d %d\n", pointer(&a, &a), doubled::call(&a));
+    stdio::printf(c"%d\n", own::apply(next, 4));
+    return 0;
+}

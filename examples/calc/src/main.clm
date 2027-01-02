@@ -102,12 +102,12 @@ Result evaluate(Lexer* l) {
 
 int main(char*[] args) {
     if (args.len != 2) {
-        stdio::fprintf(stdio::stderr, c"usage: %s EXPRESSION\n", args[0]);
+        stdio::fprintf(stdio::stderr!, c"usage: %s EXPRESSION\n", args[0]);
         return 2;
     }
     auto l = lexer::new(args[1]);
     if (!l) {
-        stdio::fputs(c"error: out of memory\n", stdio::stderr);
+        stdio::fputs(c"error: out of memory\n", stdio::stderr!);
         return 1;
     }
     auto result = evaluate(l);
@@ -117,7 +117,7 @@ int main(char*[] args) {
             stdio::printf(c"%ld\n", n);
             return 0;
         case .error(message):
-            stdio::fprintf(stdio::stderr, c"error: %s\n", message);
+            stdio::fprintf(stdio::stderr!, c"error: %s\n", message);
             return 1;
     }
 }

@@ -18,6 +18,6 @@ int main() {
     );
     c::errno = 3;
     c::printf(c"%d\n", c::errno);
-    c::fprintf(c::stdout, c"%d\n", (int)(c::SIG_IGN != c::SIG_DFL));
+    c::fprintf(c::stdout!, c"%d\n", (int)(c::SIG_IGN != c::SIG_DFL));
     return 0;
 }

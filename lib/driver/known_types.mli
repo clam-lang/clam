@@ -34,9 +34,10 @@
     is found when it is first asked, and kept.
 
     A function of a C header is the other exception. It has a `restrict` on a
-    parameter only where every declaration has it, and the symbol is again one
-    for all imports. So a file gets it as the imports that it reaches declare
-    it, joined with [C_headers.join_values]:
+    parameter only where every declaration has it, and a parameter that is never
+    null where one of them says so. The symbol is again one for all imports. So
+    a file gets it as the imports that it reaches declare it, joined with
+    [C_headers.join_values]:
 
     {v
     strict.h      int first(int *restrict out);
@@ -50,12 +51,12 @@
 
     The table of all that was added has the join of every import. It is also the
     answer for a file wherever the imports agree, which they nearly always do. A
-    function that two imports give a `restrict` on different parameters is
-    contested, and is found anew for each file: joined over the imports that the
-    file writes, and the modules that it includes. What a module reaches of a
-    contested function is found when it is first asked, and kept, as the imports
-    that it reaches were all added before it. So a file costs one look at each
-    of its imports and includes for each contested function. *)
+    function that two imports disagree on in this is contested, and is found
+    anew for each file: joined over the imports that the file writes, and the
+    modules that it includes. What a module reaches of a contested function is
+    found when it is first asked, and kept, as the imports that it reaches were
+    all added before it. So a file costs one look at each of its imports and
+    includes for each contested function. *)
 
 type t
 
@@ -72,8 +73,8 @@ val create : prelude:Interface.t -> t
 
 val add_import : t -> C_headers.header_module -> unit
 (** [add_import t import] adds the types of [import], if it was not added
-    before. A function that an import added before gives a `restrict` on other
-    parameters becomes contested. *)
+    before. A function whose parameters an import added before gives another
+    `restrict`, or another mark for null, becomes contested. *)
 
 val add_module : t -> Symbol.Module_id.t -> Interface.t -> reach -> unit
 (** [add_module t id own reach] adds the types [own] of the module [id], whose
@@ -97,7 +98,7 @@ val reached : t -> reach -> Interface.t
     through all the types that such a file is given.
 
     It has the body of a C struct only if an import in [reach] gives it, and a
-    function of a C header has the `restrict` that the declarations in [reach]
+    function of a C header has the parameters that the declarations in [reach]
     give it, as in {!of_file}. *)
 
 val reached_by_module : t -> Symbol.Module_id.t -> Interface.t

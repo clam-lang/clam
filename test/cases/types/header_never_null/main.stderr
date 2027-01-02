@@ -1,0 +1,90 @@
+error: mismatched types
+    ┌─ main.clm:4:12
+  4 │  bool all = h::all; // error: `a` and `b` are never null
+    │             ^^^^^^ expected `bool`, found `int(const int*, int, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:5:20
+  5 │  bool first_third = h::first_third;
+    │                     ^^^^^^^^^^^^^^ expected `bool`, found `int(int*, int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:6:18
+  6 │  bool two_marks = h::two_marks;
+    │                   ^^^^^^^^^^^^ expected `bool`, found `int(int*, int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:7:18
+  7 │  bool parameter = h::parameter;
+    │                   ^^^^^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:8:17
+  8 │  bool brackets = h::brackets;
+    │                  ^^^^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:9:24
+  9 │  bool brackets_before = h::brackets_before;
+    │                         ^^^^^^^^^^^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:10:17
+ 10 │  bool as_glibc = h::as_glibc;
+    │                  ^^^^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:11:14
+ 11 │  bool later = h::later;
+    │               ^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:12:18
+ 12 │  bool once_each = h::once_each;
+    │                   ^^^^^^^^^^^^ expected `bool`, found `int(int*, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:13:14
+ 13 │  bool array = h::array; // error: `int b[static 1]` is never null
+    │               ^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:14:17
+ 14 │  bool function = h::function;
+    │                  ^^^^^^^^^^^ expected `bool`, found `int(int*?, int(int)*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:15:17
+ 15 │  bool own_type = h::own_type; // error: `_Nonnull` counts also in the type of `f`
+    │                  ^^^^^^^^^^^ expected `bool`, found `int(int(int*)*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:16:28
+ 16 │  bool pointer_to_function = h::pointer_to_function;
+    │                             ^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `int(int(int*?)*, int*?)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:17:17
+ 17 │  bool variadic = h::variadic; // error: the third argument has no parameter
+    │                  ^^^^^^^^^^^ expected `bool`, found `int(const char*, ...)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:18:21
+ 18 │  bool all_variadic = h::all_variadic;
+    │                      ^^^^^^^^^^^^^^^ expected `bool`, found `int(const char*, ...)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:19:16
+ 19 │  bool renamed = h::renamed;
+    │                 ^^^^^^^^^^ expected `bool`, found `int(int*?, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:20:17
+ 20 │  bool unmarked = h::unmarked; // error: an `int b[2]` may be null
+    │                  ^^^^^^^^^^^ expected `bool`, found `int(int*?, int*?)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:21:13
+ 21 │  bool text = h::text; // error: the mark is in a text
+    │              ^^^^^^^ expected `bool`, found `int(int*?)*`
+    = note: a `T*` is never null

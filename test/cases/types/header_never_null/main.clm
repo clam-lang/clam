@@ -1,0 +1,21 @@
+// The type of a function of each header, as the error shows it
+module h = #include "marks.h";
+
+bool all = h::all; // error: `a` and `b` are never null
+bool first_third = h::first_third;
+bool two_marks = h::two_marks;
+bool parameter = h::parameter;
+bool brackets = h::brackets;
+bool brackets_before = h::brackets_before;
+bool as_glibc = h::as_glibc;
+bool later = h::later;
+bool once_each = h::once_each;
+bool array = h::array; // error: `int b[static 1]` is never null
+bool function = h::function;
+bool own_type = h::own_type; // error: `_Nonnull` counts also in the type of `f`
+bool pointer_to_function = h::pointer_to_function;
+bool variadic = h::variadic; // error: the third argument has no parameter
+bool all_variadic = h::all_variadic;
+bool renamed = h::renamed;
+bool unmarked = h::unmarked; // error: an `int b[2]` may be null
+bool text = h::text; // error: the mark is in a text

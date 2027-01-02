@@ -1,0 +1,8 @@
+module marked = #include "marked"; // read first
+module plain = #include "plain";
+module checked = #include "checked";
+module own = #include "own";
+
+int first(int*? p) {
+    return plain::h::first(p); // error: `main` reaches the mark
+}

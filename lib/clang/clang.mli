@@ -212,6 +212,10 @@ val head : 'unit cursor -> string
     and with its attributes, whatever macro they are from:
     `__attribute__((cold)) int fail(int code)`. *)
 
+val parameter_heads : 'unit cursor -> string list
+(** [parameter_heads function_] is each parameter of [function_] as {!head} has
+    it: [int a[static 2]] and `int *b __attribute__((nonnull))`. *)
+
 val unavailable : 'unit cursor -> string option
 (** [unavailable cursor] is what the declaration says of why it must not be
     used: [Some "use `next`"] after `__attribute__((unavailable("use `next`")))
@@ -378,8 +382,9 @@ val is_volatile : 'unit ty -> bool
 val is_restrict : 'unit ty -> bool
 
 val is_non_null : 'unit ty -> bool
-(** [is_non_null ty] is whether a pointer is marked as never null, by `_Nonnull`
-    or a pragma of clang. *)
+(** [is_non_null ty] is whether a pointer is marked as never null in its type,
+    by `_Nonnull` or a pragma of clang. Attributes of a function are not in it
+    ({!parameter_heads}). *)
 
 val size : 'unit ty -> int
 (** [size ty] is the size in bytes of a type that has one. *)

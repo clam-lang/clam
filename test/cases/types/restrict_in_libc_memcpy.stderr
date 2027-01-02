@@ -1,12 +1,16 @@
 error: mismatched types
-    ┌─ restrict_in_libc_memcpy.clm:3:46
-  3 │  void*?(void*?, const void*?, size_t)* copy = string::memcpy; // error: mismatched types
-    │                                               ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void*? restrict, const void*? restrict, unsigned long)*`
+    ┌─ restrict_in_libc_memcpy.clm:3:44
+  3 │  void*?(void*, const void*, size_t)* copy = string::memcpy; // error: mismatched types
+    │                                             ^^^^^^^^^^^^^^ expected `void*?(void*, const void*, unsigned long)*`, found `void*?(void* restrict, const void* restrict, unsigned long)*`
 error: mismatched types
-    ┌─ restrict_in_libc_memcpy.clm:9:55
-  9 │  void*?(void*? restrict, const void*?, size_t)* half = string::memcpy; // error: mismatched types, as `src` is `restrict` too
-    │                                                        ^^^^^^^^^^^^^^ expected `void*?(void*? restrict, const void*?, unsigned long)*`, found `void*?(void*? restrict, const void*? restrict, unsigned long)*`
+    ┌─ restrict_in_libc_memcpy.clm:5:53
+  5 │  void*?(void* restrict, const void*, size_t)* half = string::memcpy; // error: mismatched types, as `src` is `restrict` too
+    │                                                      ^^^^^^^^^^^^^^ expected `void*?(void* restrict, const void*, unsigned long)*`, found `void*?(void* restrict, const void* restrict, unsigned long)*`
 error: mismatched types
-    ┌─ restrict_in_libc_memcpy.clm:13:39
- 13 │  char*?(char*?, const char*?)* plain = string::strcpy; // error: mismatched types
-    │                                        ^^^^^^^^^^^^^^ expected `char*?(char*?, const char*?)*`, found `char*?(char*? restrict, const char*? restrict)*`
+    ┌─ restrict_in_libc_memcpy.clm:11:15
+ 11 │  )* optional = string::memcpy; // error: mismatched types, as neither may be null
+    │                ^^^^^^^^^^^^^^ expected `void*?(void*? restrict, const void*? restrict, unsigned long)*`, found `void*?(void* restrict, const void* restrict, unsigned long)*`
+error: mismatched types
+    ┌─ restrict_in_libc_memcpy.clm:15:37
+ 15 │  char*?(char*, const char*)* plain = string::strcpy; // error: mismatched types
+    │                                      ^^^^^^^^^^^^^^ expected `char*?(char*, const char*)*`, found `char*?(char* restrict, const char* restrict)*`

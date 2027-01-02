@@ -1,0 +1,5 @@
+module h = #include "marked.h";
+
+module type Loose { int first(int*? p); }
+
+module loose : Loose = h; // error: `own` reaches only `marked.h`

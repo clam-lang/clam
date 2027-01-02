@@ -1,0 +1,20 @@
+module own = #include "own.h";
+
+module type Strict { int length(const char* text); }
+
+module type Loose { int length(const char*? text); }
+
+module type Plain { int plain(const char* text); }
+
+module measure(of : Loose) {
+    int twice(const char*? text) { return 2 * of::length(text); }
+}
+
+module strict : Strict = own; // fine
+module plain : Plain = own; // fine: `plain` takes more than a caller of `Plain` may give
+module loose : Loose = own; // error: a caller of `Loose` may give a null
+module applied = measure(own); // error: as `loose`
+
+int(const char*?)* may_be_null = own::length; // error: mismatched types
+int(const char*)* never_null = own::length; // fine
+int(const char*)* takes_more = own::plain; // fine: a caller gives no null, which `plain` would take

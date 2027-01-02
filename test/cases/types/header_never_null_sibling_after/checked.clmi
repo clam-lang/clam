@@ -1,0 +1,5 @@
+module plain = #include "plain";
+
+module type Loose { int first(int*? p); }
+
+module loose : Loose = plain::h; // fine: `checked` reaches only `plain.h`, which marks nothing

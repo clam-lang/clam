@@ -12,8 +12,8 @@ int main() {
     stdio::printf(
         c"%zu %zu %zu\n",
         text.len,
-        string::strlen(same),
-        string::strlen(longest_in_c)
+        string::strlen(same!),
+        string::strlen(longest_in_c!)
     );
     stdio::printf(c"%zu %d\n", bytes.len, bytes[0] == '\x80');
     stdio::printf(c"%zu %d\n", wide.len, wide[4999] == u'y');

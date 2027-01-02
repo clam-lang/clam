@@ -32,7 +32,7 @@ module type Options {
 }
 
 module greeting(out : Output) {
-    void hello() { stdio::fputs(c"hello\n", out::stdout); }
+    void hello() { stdio::fputs(c"hello\n", out::stdout!); }
 }
 
 module zone(of : Zone) {

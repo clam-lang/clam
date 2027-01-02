@@ -131,9 +131,9 @@ let diagnostic span kind texts =
         ~label:"never returns"
   | Null_argument ->
       Diagnostic.warning span
-        "null pointer for a parameter that must not be null"
+        "null pointer for an argument that must not be null"
         ~label:"an argument here is null"
-        ~notes:[ Note "the C header marks the parameter as `nonnull`" ]
+        ~notes:[ Note "the C header marks the function as `nonnull`" ]
   | Deprecated ->
       Diagnostic.warning span "use of a deprecated name of a C header"
         ~notes:(clang_says ())

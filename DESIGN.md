@@ -240,7 +240,7 @@ Not taken:
 - Code that is valid, but is often a mistake, is also a warning: a `case` that falls through with no mark, or `if (f) defer fclose(f);`.
 - Finding out more about a value never makes valid code an error. After `if (!p) return;`, `p ?? q` is still accepted.
 - Some code is checked more than once, as a deferred statement is at each exit. An error at any one of them is an error. A warning is given only if it holds at all of them, as what is pointless at one can be needed at another.
-- Clam does not write again the analyses that C compilers have. `clamc` has libclang read the C that it generated, and shows what that finds about the program at the place in the module: a `printf` whose arguments do not fit its format, `x == x`, `x = x`, a comparison with a string literal, a function that always calls itself, `nullptr` for a parameter that a C header marks as `nonnull`, or a name that a C header marks as `deprecated`. It is the same whichever C compiler then builds the program. It is always a warning, so whether a program is valid does not depend on clang.
+- Clam does not write again the analyses that C compilers have. `clamc` has libclang read the C that it generated, and shows what that finds about the program at the place in the module: a `printf` whose arguments do not fit its format, `x == x`, `x = x`, a comparison with a string literal, a function that always calls itself, `nullptr` among the arguments for the `...` of a function that a C header marks as `nonnull`, or a name that a C header marks as `deprecated`. It is the same whichever C compiler then builds the program. It is always a warning, so whether a program is valid does not depend on clang.
 - Such a warning about a deferred statement is given once, also if it is only at some of the exits, which cannot be told from what clang says. None of them depends on what is known at an exit.
 
 ## Parsing
@@ -3876,7 +3876,7 @@ The sized integer types have their C names and need no include: `size_t`, `ptrdi
 
 - `T*` is never null. `T*?` may be null and must be checked before dereference.
 - `T*?` has the same representation as a C pointer.
-- Pointers in imported C headers are `T*?` unless the header says otherwise, e.g. `_Nonnull`.
+- Pointers in imported C headers are `T*?` unless the header says otherwise, as with `_Nonnull` or the attribute `nonnull` (see "A parameter that a C header marks as non-null is a `T*`").
 - `nullptr` is the only null constant.
 
 ### Optionals
@@ -4071,17 +4071,17 @@ Alternatives not taken:
 
 #### The pointer with `restrict` is the portable one
 
-glibc declares `memcpy`, `memmove` and `strcpy` with `restrict` on their pointers, and Apple's Libc without it. A function of a C header has the `restrict` of its declarations (see "A function of a C header has the `restrict` that every declaration of it has"), so `string::memcpy` has two types, one on each system. The type with the `restrict` accepts both:
+glibc declares `memcpy` and `strcpy` with `restrict` on their pointers, and marks them as non-null. Apple's Libc does neither. A function of a C header has the `restrict` of its declarations (see "A function of a C header has the `restrict` that every declaration of it has"), so `string::memcpy` has two types, one on each system. The type with both promises accepts both:
 
 ```c
 // copy.clm
 module string = #include "<string.h>";
 
-type Copy = void*?(void*? restrict, const void*? restrict, size_t);
+type Copy = void*?(void* restrict, const void* restrict, size_t);
 type Plain = void*?(void*?, const void*?, size_t);
 
-Copy* strict = string::memcpy; // fine on Linux (the same type) and on macOS (adds the `restrict`)
-Plain* plain = string::memcpy; // error on Linux: mismatched types, as it drops the `restrict`
+Copy* strict = string::memcpy; // fine on Linux (the same type) and on macOS (a caller promises more than is asked)
+Plain* plain = string::memcpy; // error on Linux: mismatched types, as it drops both promises
 ```
 
 On Linux:
@@ -4089,8 +4089,8 @@ On Linux:
 ```
 error: mismatched types
     ┌─ copy.clm:7:16
-  7 │  Plain* plain = string::memcpy; // error on Linux: mismatched types, as it drops the `restrict`
-    │                 ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void*? restrict, const void*? restrict, unsigned long)*`
+  7 │  Plain* plain = string::memcpy; // error on Linux: mismatched types, as it drops both promises
+    │                 ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void* restrict, const void* restrict, unsigned long)*`
 ```
 
 The `restrict` is the documented contract of `memcpy` (C23 7.26.2.1), on every system, so the type that says it is the right one to write.
@@ -4227,7 +4227,7 @@ With glibc, whose `memcpy` has `restrict` on both pointers:
 module string = #include "<string.h>";
 
 void*?(void*?, const void*?, size_t)* copy = string::memcpy; // error: mismatched types
-void*?(void*? restrict, const void*? restrict, size_t)* strict = string::memcpy; // fine: the type that glibc declares
+void*?(void* restrict, const void* restrict, size_t)* strict = string::memcpy; // fine: the type that glibc declares
 
 void fill(char* to, const char* from) {
     string::memcpy(to, from, 8); // fine: a call is as before
@@ -4238,7 +4238,7 @@ void fill(char* to, const char* from) {
 error: mismatched types
     ┌─ copy.clm:3:46
   3 │  void*?(void*?, const void*?, size_t)* copy = string::memcpy; // error: mismatched types
-    │                                               ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void*? restrict, const void*? restrict, unsigned long)*`
+    │                                               ^^^^^^^^^^^^^^ expected `void*?(void*?, const void*?, unsigned long)*`, found `void*?(void* restrict, const void* restrict, unsigned long)*`
 ```
 
 The `restrict` in the declaration of `memcpy` is its documented contract (C23 7.26.2.1). Without it in the type, `copy(buf + 1, buf, 8)` would break the contract with nothing to say so, which is what the rule for Clam's own functions is there to stop.
@@ -4355,6 +4355,104 @@ Alternatives not taken:
 
 - C's rule, where a function of a header never has the `restrict`. `int(int*?, int)* plain = &own::both;` would be accepted, and so would a member of a module type without the `restrict`, matched by `both`.
 - A `restrict` if any declaration has it. That adds a promise that some declaration does not make.
+
+#### A parameter that a C header marks as non-null is a `T*`
+
+Decided (2027-01-02). A C header can say that an argument must not be null. The parameter then has the type `T*`, and not `T*?`, in whatever way the header says it:
+
+```c
+// text.h
+int length(const char *text) __attribute__((nonnull));
+int copy(char *to, const char *from, int *count) __attribute__((nonnull(1, 2)));
+int first(int values[static 1]);
+int print(const char *format, ...) __attribute__((nonnull));
+```
+
+```c
+// main.clm
+module text = #include "text.h";
+
+int measure(const char*? name) {
+    int sum = text::length(name); // error: mismatched types, `name` may be null
+    sum += text::length(nullptr); // error: mismatched types
+    sum += text::length(name!); // fine: stops the program if it is null
+    if (name == nullptr) return sum;
+    return sum + text::length(name); // fine: a `const char*` here
+}
+
+int(const char*)* f = text::length; // fine: this is its type
+int(const char*?)* g = text::length; // error: a caller through `g` could give a null
+
+int fill(char* to, int* values) {
+    text::copy(to, c"text", nullptr); // fine: the third parameter has no mark, so it is an `int*?`
+    return text::first(values); // fine: and a null would be an error, as for a mark
+}
+```
+
+```
+error: mismatched types
+    ┌─ main.clm:4:28
+  4 │      int sum = text::length(name); // error: mismatched types, `name` may be null
+    │                             ^^^^ expected `const char*`, found `const char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:5:25
+  5 │      sum += text::length(nullptr); // error: mismatched types
+    │                          ^^^^^^^ expected `const char*`, found `nullptr_t`
+    = note: the C header says that this argument must not be null
+    = note: only a `T*?` can be null
+error: mismatched types
+    ┌─ main.clm:12:24
+ 12 │  int(const char*?)* g = text::length; // error: a caller through `g` could give a null
+    │                         ^^^^^^^^^^^^ expected `int(const char*?)*`, found `int(const char*)*`
+```
+
+These marks count: `_Nonnull`, the attribute `nonnull` of a function or of one parameter, also as `[[gnu::nonnull]]`, and an array with a length after `static`. C says itself that `first` needs at least one element (C23 6.7.7.4), so its argument is not null either.
+
+The type is that of the function everywhere: in a call, for a pointer to it, and against a module type. So a mark goes wherever the function goes, as a `restrict` does (see "A pointer to a function can be used as one of a supertype").
+
+**Why.** A null there is undefined in C. Compilers rely on the mark, and can remove a check for null before or after the call. Clam has a type that says what the header says, so the mistake is found when the program is compiled.
+
+**What it costs.** glibc marks most pointers of `<string.h>` and `<stdio.h>`, and declares `stderr` as a `FILE*` that can be null as any other. So `stdio::fprintf(stdio::stderr!, c"...")` needs the `!` on Linux. Apple's Libc has hardly any marks, and accepts it with and without. So the `!` is the portable way:
+
+```c
+// string.clm
+module string = #include "<string.h>";
+module stdio = #include "<stdio.h>";
+
+type Copy = void*?(void* restrict, const void* restrict, size_t);
+
+Copy* copy = string::memcpy; // fine on Linux (the same type) and on macOS (a caller promises more than is asked)
+
+int main() {
+    stdio::fprintf(stdio::stderr!, c"done\n"); // the `!` is needed on Linux, and right on both
+    return 0;
+}
+```
+
+The results of `malloc`, `fopen` and `getenv` can be null, and have to be checked before they are given to such a function. That was a mistake before too. A standard library of Clam's own can make this easier later.
+
+**Several declarations.** A parameter is a `T*` if one of the declarations that the file reaches marks it, as the caller has to keep what each of them asks for:
+
+```c
+// own.h
+int first(int *p);
+int first(int *p) __attribute__((nonnull));
+```
+
+`first` is an `int(int*)` here, in either order of the two. In a file that reaches only a header with the first declaration, it is an `int(int*?)`. A `restrict` is the other way round, and has to be in every declaration (see "A function of a C header has the `restrict` that every declaration of it has"): without it in one of them, C lets a caller do more.
+
+**What is not in the type.**
+
+- An argument for the `...` has no parameter. `text::print(c"%s", nullptr)` is accepted with a warning, where clang sees the null, and one that is only null when the program runs is not found.
+- Clang does not tell of an attribute inside the type of a pointer to a function, as in `typedef int (*callback)(int *) __attribute__((nonnull));`. Only `_Nonnull` counts there.
+
+Alternatives not taken:
+
+- A check when the program runs, at each call. It finds the mistake only when it happens, and not in a call through a pointer, and every call pays for it.
+- A warning. Clang gives one only for a null that is written there, and a program that C leaves undefined would compile.
+- Nothing, as in C.
 
 #### A function type of a C header keeps the `restrict` that it is written with
 
@@ -4979,7 +5077,7 @@ Decided (2027-01-01). A function of a module matches a member of its module type
 
 It holds wherever a module is matched against a module type: `module m : S = a;`, `module m : S { ... }`, the argument of a functor, `module m : S;` in a `.clmi`, and a `.clm` against its `.clmi` (see "The names of the parameters agree"). Two declarations of one function in one file still agree exactly (see "The names of the parameters agree"). So do the members of two module types that must be the same, as a module type inside each of the two that are compared.
 
-It is what makes one module type match `memcpy` on every system. glibc declares it with `restrict` and Apple's Libc without:
+It is what makes one module type match `memcpy` on every system. glibc declares it with `restrict` and marks its pointers as non-null, and Apple's Libc does neither:
 
 ```c
 // string.h, as Apple's Libc declares `memcpy`
@@ -4992,7 +5090,7 @@ void *memmove(void *restrict dst, const void *restrict src, size_t n);
 ```c
 // copy.clm
 module type Copier {
-    void*? memcpy(void*? restrict dst, const void*? restrict src, size_t n);
+    void*? memcpy(void* restrict dst, const void* restrict src, size_t n);
 }
 
 module type Mover { void*? memmove(void*? dst, const void*? src, size_t n); }

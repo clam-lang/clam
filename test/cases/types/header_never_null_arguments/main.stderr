@@ -1,0 +1,84 @@
+error: mismatched types
+    ┌─ main.clm:12:27
+ 12 │      int sum = own::length(text); // error: mismatched types, with a note about the header
+    │                            ^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:13:24
+ 13 │      sum += own::length(nullptr); // error: the same for a written null
+    │                         ^^^^^^^ expected `const char*`, found `nullptr_t`
+    = note: the C header says that this argument must not be null
+    = note: only a `T*?` can be null
+error: mismatched types
+    ┌─ main.clm:14:24
+ 14 │      sum += own::length((text)); // error
+    │                         ^^^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:15:35
+ 15 │      sum += own::length(b ? c"a" : nullptr); // error, at the `nullptr`
+    │                                    ^^^^^^^ expected `const char*`, found `nullptr_t`
+    = note: the C header says that this argument must not be null
+    = note: only a `T*?` can be null
+error: mismatched types
+    ┌─ main.clm:16:24
+ 16 │      sum += own::length(own::given()); // error
+    │                         ^^^^^^^^^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:17:24
+ 17 │      sum += own::length(own::NOTHING); // error
+    │                         ^^^^^^^^^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:18:25
+ 18 │      sum += own::renamed(text); // error
+    │                          ^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:19:26
+ 19 │      sum += alias::length(text); // error
+    │                           ^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:20:19
+ 20 │      sum += length(text); // error
+    │                    ^^^^ expected `const char*`, found `char*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:21:23
+ 21 │      sum += own::apply(f, 1); // error
+    │                        ^ expected `int(int)*`, found `int(int)*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:22:27
+ 22 │      sum += sealed::length(text); // error, with no note: `Length` says it too
+    │                            ^^^^ expected `const char*`, found `char*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:23:17
+ 23 │      sum += ours(text); // error, with no note
+    │                  ^^^^ expected `const char*`, found `char*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:25:20
+ 25 │      sum += pointer(text); // error, with no note
+    │                     ^^^^ expected `const char*`, found `char*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ main.clm:26:24
+ 26 │      sum += own::length(1); // error, with no note: an `int` is no pointer
+    │                         ^ expected `const char*`, found `int`
+error: mismatched types
+    ┌─ main.clm:27:35
+ 27 │      return sum + own::length(ours(text) == 1 ? c"a" : c"b"); // error, without the note for `length`
+    │                                    ^^^^ expected `const char*`, found `char*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

@@ -1,0 +1,10 @@
+error: `first` does not have the type that the module type gives it
+    ┌─ own.clmi:5:24
+  5 │  module loose : Loose = h; // error: `own` reaches only `marked.h`
+    │                         ^ expected `int(int*?)`, found `int(int*)`
+error: mismatched types
+    ┌─ main.clm:7:28
+  7 │      return plain::h::first(p); // error: `main` reaches the mark
+    │                             ^ expected `int*`, found `int*?`
+    = note: the C header says that this argument must not be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

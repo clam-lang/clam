@@ -66,7 +66,7 @@ int main() {
     c::printf(c"%ld%s\n", number, end);
     int[3] copied = {};
     c::memcpy(&copied[0], &a[0], 12);
-    char*?(char*? restrict, const char*? restrict)*? copy_text = c::strcpy;
+    char*?(char* restrict, const char* restrict)*? copy_text = c::strcpy;
     c::printf(c"%d %d\n", copied[2], (int)(copy_text != nullptr));
     return 0;
 }

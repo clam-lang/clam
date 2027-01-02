@@ -1,0 +1,12 @@
+error: `length` does not have the type that the module type gives it
+    ┌─ main.clm:15:24
+ 15 │  module loose : Loose = own; // error: a caller of `Loose` may give a null
+    │                         ^^^ expected `int(const char*?)`, found `int(const char*)`
+error: `length` does not have the type that the module type gives it
+    ┌─ main.clm:16:26
+ 16 │  module applied = measure(own); // error: as `loose`
+    │                           ^^^ expected `int(const char*?)`, found `int(const char*)`
+error: mismatched types
+    ┌─ main.clm:18:34
+ 18 │  int(const char*?)* may_be_null = own::length; // error: mismatched types
+    │                                   ^^^^^^^^^^^ expected `int(const char*?)*`, found `int(const char*)*`

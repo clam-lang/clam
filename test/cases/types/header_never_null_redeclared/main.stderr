@@ -1,0 +1,30 @@
+error: mismatched types
+    ┌─ main.clm:4:21
+  4 │  bool marked_first = own::marked_first; // error: `a` is an `int*`
+    │                      ^^^^^^^^^^^^^^^^^ expected `bool`, found `int(int*, int*?)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:5:21
+  5 │  bool marked_later = own::marked_later; // error: and here
+    │                      ^^^^^^^^^^^^^^^^^ expected `bool`, found `int(int*, int*?)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:6:23
+  6 │  bool each_marks_one = own::each_marks_one; // error: both are
+    │                        ^^^^^^^^^^^^^^^^^^^ expected `bool`, found `int(int*, int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:7:22
+  7 │  bool with_restrict = own::with_restrict; // error: an `int*` without the `restrict`, which both must have
+    │                       ^^^^^^^^^^^^^^^^^^ expected `bool`, found `int(int*)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:8:16
+  8 │  bool in_type = own::in_type; // error: `a` is an `int*`
+    │                 ^^^^^^^^^^^^ expected `bool`, found `int(int*, int*?)*`
+    = note: a `T*` is never null
+error: mismatched types
+    ┌─ main.clm:9:14
+  9 │  bool takes = own::takes; // error: `f` is given an `int*`
+    │               ^^^^^^^^^^ expected `bool`, found `int(int(int*)*?)*`
+    = note: a `T*` is never null
