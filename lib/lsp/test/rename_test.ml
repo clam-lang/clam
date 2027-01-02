@@ -49,6 +49,21 @@ int total(int* keys) {
 }
 |}
 
+let%expect_test "a closed file, in a folder that is a symbolic link" =
+  (* `/real/other.clm` makes the directory that the link leads to *)
+  check_rename ~folders:[ "link" ]
+    {|//- /link -> /real
+//- /real/other.clm closed
+//- /link/shape.clm closed
+int area(int side) { return side * side; }
+//  ^^^^ area
+//- /link/main.clm
+module shape = #include "shape";
+
+int twice(int side) { return 2 * shape::area(side); }
+//                                      ^^^^ area
+|}
+
 let unicode_files =
   {|//- /ord.clmi
 /* é𝑥 */ module type Ord { type Key; int compare(Key a, Key b); }

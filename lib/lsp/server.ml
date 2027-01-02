@@ -31,9 +31,10 @@ let workspace_folders (params : Types.InitializeParams.t) =
   match (params.workspaceFolders, params.rootUri) with
   | Some (Some folders), _ ->
       List.map
-        (fun ({ uri; _ } : Types.WorkspaceFolder.t) -> Document.path_of_uri uri)
+        (fun ({ uri; _ } : Types.WorkspaceFolder.t) ->
+          Client_files.path_of_uri uri)
         folders
-  | (Some None | None), Some root -> [ Document.path_of_uri root ]
+  | (Some None | None), Some root -> [ Client_files.path_of_uri root ]
   | (Some None | None), None -> []
 
 (* Whether the client can be asked to say when files change on disk. *)
@@ -261,7 +262,8 @@ class server ~sw ~background =
         (fun ({ content; _ } : Rpc.doc_state) ->
           let edits =
             Background.on_worker background (fun () ->
-                Formatting.edits encoding editor (Document.path_of_uri uri)
+                Formatting.edits encoding editor
+                  (Client_files.path_of_uri uri)
                   content)
           in
           if self#changed_since uri ~received then content_modified ()
@@ -280,7 +282,7 @@ class server ~sw ~background =
         'a option =
       fun uri f ->
         self#answer uri (fun document ->
-            f (Document.workspace ~folders document) document)
+            f (Document.workspace document) document)
 
     (* [answer uri f] is [f] of the analysis of [uri], once it is up to date
        with every change that [uri] depends on. Changes to other files do not
@@ -302,7 +304,7 @@ class server ~sw ~background =
         | Not_open -> None
         | Changed_since_request -> content_modified ()
         | Up_to_date document ->
-            let document = { document with open_files = self#open_files } in
+            let document = { document with client_files = self#client_files } in
             Some (Background.on_worker background (fun () -> f document))
         | Not_yet -> failwith "a request stopped waiting before its file was"
 
@@ -338,11 +340,11 @@ class server ~sw ~background =
         |> Check_order.sort ~waited_for:(Hashtbl.mem waiting) ~last_edited
         |> List.map (Hashtbl.find docs)
       in
-      let open_files = self#open_files in
+      let client_files = self#client_files in
       let analyse ({ uri; content; _ } : Rpc.doc_state) () =
         let document =
           Document.analyse self#encoding ~header_cache ~interface_store
-            ~open_files { uri; text = content }
+            ~client_files { uri; text = content }
         in
         (document, Diagnostics.of_document document)
       in
@@ -368,15 +370,15 @@ class server ~sw ~background =
 
     method private open_uris = Hashtbl.to_seq_keys docs |> List.of_seq
 
-    method private open_files =
+    method private client_files =
       Hashtbl.to_seq_values docs
-      |> Seq.map (fun (doc : Rpc.doc_state) ->
-          ({ uri = doc.uri; text = doc.content } : Document.open_file))
-      |> List.of_seq
+      |> Seq.map (fun (doc : Rpc.doc_state) : Client_files.open_file ->
+          { uri = doc.uri; text = doc.content })
+      |> List.of_seq |> Client_files.make ~folders
 
     (* The open files whose last check read the file at [uri]. *)
     method private readers uri =
-      Dependencies.readers dependencies (Document.canonical_path uri)
+      Dependencies.readers dependencies (Client_files.canonical_path uri)
 
     method private mark_out_of_date uris =
       List.iter (fun uri -> Hashtbl.replace out_of_date uri ()) uris
