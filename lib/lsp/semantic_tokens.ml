@@ -14,7 +14,8 @@ let token_types : Token_type.t list =
     Property;
   ]
 
-let modifiers : Modifier.t list = [ Declaration; Readonly ]
+let modifiers : Modifier.t list =
+  [ Declaration; Readonly; Abstract; DefaultLibrary ]
 
 let legend =
   let name = function
@@ -44,15 +45,16 @@ let token_type : Semantic.Name_kinds.kind -> Token_type.t = function
   | Enumerator -> EnumMember
   | Member -> Property
 
-let modifiers_of ({ kind; site; _ } : Semantic.Name_kinds.t) : Modifier.t list =
-  let declaration : Modifier.t list =
-    match site with Declares_here _ -> [ Declaration ] | Uses_here -> []
-  in
-  match kind with
-  | Constant | Enumerator -> Readonly :: declaration
-  | Module | Functor | Module_type | Type | Function | Parameter | Variable
-  | Member ->
-      declaration
+let modifier : Semantic.Name_kinds.trait -> Modifier.t = function
+  | Readonly -> Readonly
+  | Abstract -> Abstract
+  | In_system_header -> DefaultLibrary
+
+let modifiers_of ({ traits; site; _ } : Semantic.Name_kinds.t) =
+  let of_traits = List.map modifier traits in
+  match site with
+  | Declares_here _ -> Modifier.Declaration :: of_traits
+  | Uses_here -> of_traits
 
 (* Where the token before a token starts, which its place is counted from. *)
 type previous = { line : int; start : Source.Offset.t }

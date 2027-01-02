@@ -301,6 +301,14 @@ the server sends `{"data":[0,14,5,5,3,1,4,5,3,1,0,10,1,4,1,0,12,1,4,0,0,4,5,5,2]
 | `LIMIT` | `variable` | `readonly` |
 
 - Only names have a token. An editor colours keywords, literals and comments by the syntax, as with `editors/tree-sitter-clam`, and puts the tokens on top.
+- Besides `declaration`, a name can have these modifiers:
+
+  | Modifier | What has it |
+  | --- | --- |
+  | `readonly` | a constant, an enumerator, and a variable, a parameter or a member that is itself `const`: `q` in `int* const q`, and not `p` in `const int* p` |
+  | `abstract` | a type whose definition is not known in the file, as after `type Key;` |
+  | `defaultLibrary` | what a header declares that the C compiler finds by itself, as `<stdio.h>` |
+
 - A name whose kind is not known has none, such as one with an error. It keeps the colour that the syntax gives it.
 - A token's place is counted from the one before it. The characters between the two are counted once, so a long line with many names costs no more than many short ones.
 - The server answers only for the whole file. The protocol also has a request for the lines on the screen (`range`), and one for what changed since the last answer (`full/delta`). They would save bytes, and for the second the server would have to keep the last answer of each file. Neither saves the check, which the request waits for.

@@ -19,6 +19,8 @@ type t = {
       (** by the canonical path of each file *)
   indexes : (Path.t, Check_index.t) Hashtbl.t;
       (** by the canonical path of the root of the check *)
+  system_directories : Path.t list Lazy.t;
+      (** the canonical paths of [header_directories] *)
   headers : (Path.t, string option) Hashtbl.t;
   canonical : (Path.t, Path.t) Hashtbl.t;
 }
@@ -162,6 +164,11 @@ let make ~header_directories ~header_cache ~interface_store ~folders ~analysed
           (canonical_in canonical path, analysis))
       |> Hashtbl.of_seq;
     indexes = Hashtbl.create 4;
+    system_directories =
+      lazy
+        (Lazy.force header_directories
+        |> Result.value ~default:[]
+        |> List.map (canonical_in canonical));
     headers = Hashtbl.create 4;
     canonical;
   }
@@ -201,6 +208,12 @@ let header_text t path =
       match Fs.read path with
       | text -> Some text
       | exception Sys_error _ -> None)
+
+let is_system_header t path =
+  let path = canonical t path in
+  List.exists
+    (fun directory -> Option.is_some (Path.strip_prefix ~prefix:directory path))
+    (Lazy.force t.system_directories)
 
 let index t (analysis : Driver.analysis) =
   Remembered.find_or_add t.indexes (canonical t analysis.root.path) (fun () ->

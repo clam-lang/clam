@@ -54,9 +54,23 @@ type kind =
   | Enumerator  (** `RED` in [enum { RED, GREEN }] of Clam *)
   | Member  (** a member of a struct or a union, or a case of an `enum union` *)
 
+(** What else is known of a thing, whatever its kind. *)
+type trait =
+  | Readonly
+      (** a [Constant], an [Enumerator], or a variable, a parameter or a member
+          whose own place is `const`: `p` in `int* const p`, and not in `const
+          int* p` *)
+  | Abstract
+      (** a type whose definition is not known here: `Key` in `type Key;`, and
+          `elem::Key` with [elem : Ord] *)
+  | In_system_header
+      (** a function, a variable, a type or a macro that a header such as
+          `<stdio.h>` declares ({!Workspace.is_system_header}) *)
+
 type t = {
   span : Source.Span.t;  (** the name *)
   kind : kind;
+  traits : trait list;  (** each once *)
   site : Named.site;  (** whether the name declares what it stands for *)
 }
 
@@ -71,6 +85,6 @@ val in_file : Workspace.t -> Path.t -> t list
       nothing declares `missing`
     - one of a constant whose initializer has an error, as the check gives it no
       value
-    - one of a `using` that brings in things of different kinds: `inner` in
-      `using lib::inner;`, where `lib` has [int inner = 3;] and
+    - one of a `using` that brings in things of different kinds or traits:
+      `inner` in `using lib::inner;`, where `lib` has [int inner = 3;] and
       [module inner { int depth = 1; }] *)
