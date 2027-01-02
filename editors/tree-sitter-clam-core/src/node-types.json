@@ -1618,6 +1618,10 @@
       "required": false,
       "types": [
         {
+          "type": "attr_spec",
+          "named": true
+        },
+        {
           "type": "param",
           "named": true
         },
@@ -1833,6 +1837,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "attr_spec",
+          "named": true
+        },
         {
           "type": "param_list",
           "named": true
@@ -2419,6 +2427,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "attr_spec",
+          "named": true
+        },
         {
           "type": "param",
           "named": true

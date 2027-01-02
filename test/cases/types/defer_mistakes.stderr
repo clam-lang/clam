@@ -34,29 +34,26 @@ error: this operation will fail at run time
     ┌─ defer_mistakes.clm:37:17
  37 │      defer n = n / 0;
     │                  ^ this divides by zero
-error: attributes are not implemented yet
-    ┌─ defer_mistakes.clm:47:1
- 47 │  [[noreturn]] void stop();
-    │  ^^^^^^^^^^^^ 
 error: `stop` is declared but not defined
     ┌─ defer_mistakes.clm:47:19
  47 │  [[noreturn]] void stop();
     │                    ^^^^ missing a definition
     = help: declare a function that is defined in C with `extern`
-error: attributes are not implemented yet
-    ┌─ defer_mistakes.clm:50:5
+error: cannot find attribute `unknown`
+    ┌─ defer_mistakes.clm:50:7
  50 │      [[unknown]] defer stop();
-    │      ^^^^^^^^^^^ 
-error: misplaced `[[fallthrough]]`
+    │        ^^^^^^^ not an attribute of C23
+error: misplaced `fallthrough` attribute
     ┌─ defer_mistakes.clm:51:7
  51 │      [[fallthrough]] defer stop();
-    │        ^^^^^^^^^^^ not the last statement before another case
+    │        ^^^^^^^^^^^ on a statement
+    = note: it is for a statement of its own, before the next `case`
 error: expected a statement, found a declaration
     ┌─ defer_mistakes.clm:52:11
  52 │      defer [[fallthrough]];
     │            ^ declaration with no block around it
     = help: write it in a block: `{ ... }`
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ defer_mistakes.clm:52:13
  52 │      defer [[fallthrough]];
     │              ^^^^^^^^^^^ not the last statement before another case

@@ -25,7 +25,9 @@ type kind =
       (** a function declaration, or a definition when it ends in a [Block] *)
   | TypeParams  (** the `<T, U>` after a name that is declared *)
   | TypeParam
-  | ParamList  (** the parentheses of a function that is declared *)
+  | ParamList
+      (** the parentheses of a function that is declared, and the attributes
+          after them: [(int n) [[unsequenced]]] *)
   | Param
       (** `int x`, or `int` alone: one of a [ParamList] or of an [FnSuffix] *)
   | Variadic  (** [...] at the end of a parameter list *)
@@ -86,7 +88,9 @@ type kind =
   | PointerSuffix  (** the `*` of `int*` *)
   | OptionalSuffix  (** the `?` of `int*?` *)
   | ArraySuffix  (** the brackets of `int[4]`, `int[*]` or `int[]` *)
-  | FnSuffix  (** the `(int, char c)` of `int(int, char c)*`, of [Param]s *)
+  | FnSuffix
+      (** the `(int, char c)` of `int(int, char c)*`, of [Param]s, and the
+          attributes after it *)
   | TypeOrExpr
       (** a [Path], then [NeutralIndex] and [NeutralArgs] groups: a type or an
           expression, which name resolution decides. It is the `T` of

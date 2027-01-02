@@ -1,0 +1,10 @@
+warning: the module type hides that `next` is deprecated
+    ┌─ deprecated_hidden.clm:20:27
+ 20 │  module sealed : Counter = counts; // warning: the module type hides that `next` is deprecated
+    │                            ^^^^^^ `next` is deprecated in the module
+    = note: use `step`
+    = help: write `[[deprecated]]` in the module type too
+warning: use of deprecated function `reset`
+    ┌─ deprecated_hidden.clm:24:18
+ 24 │      n += sealed::reset(); // warning: by `Counter`
+    │                   ^^^^^ this is deprecated

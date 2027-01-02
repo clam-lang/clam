@@ -1,0 +1,5 @@
+warning: unused return value of `own_result` that must be used
+    ┌─ main.clm:7:5
+  7 │      own::own_result();
+    │      ^^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended

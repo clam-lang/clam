@@ -148,6 +148,37 @@ let%expect_test "an edit of main reads the interfaces from the store" =
     main.clm parsed
     |}]
 
+(* No file that is parsed in the second check has the attribute. *)
+let%expect_test "a deprecated name of an artifact is warned of" =
+  let checks = start () in
+  let old =
+    ("old.clmi", {|[[deprecated("use `next`")]] int before(int n);
+|})
+  in
+  let main body =
+    ( "main.clm",
+      Format.asprintf
+        {|module old = #include "old";
+
+int run(int n) {
+    return %s;
+}
+|}
+        body )
+  in
+  check checks [ old; main "n" ];
+  [%expect {|
+    old.clmi parsed
+    main.clm parsed
+    |}];
+  check checks [ old; main "old::before(n)" ];
+  [%expect
+    {|
+    warning 63..69: use of deprecated function `before`
+    old.clmi kept
+    main.clm parsed
+    |}]
+
 let%expect_test "an edit of an interface is seen by the next check" =
   let checks = start () in
   check checks [ point; shape; edited_main ];

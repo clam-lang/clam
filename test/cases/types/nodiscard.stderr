@@ -1,0 +1,143 @@
+warning: unused `Error` that must be used
+    ┌─ nodiscard.clm:39:5
+ 39 │      save(1);
+    │      ^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Error` that must be used
+    ┌─ nodiscard.clm:40:5
+ 40 │      save_again(1);
+    │      ^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Kind` that must be used
+    ┌─ nodiscard.clm:41:5
+ 41 │      kind();
+    │      ^^^^^^ the result is ignored
+    = note: check `NONE`
+    = help: write `(void)` before the call if this is intended
+warning: unused `Word` that must be used
+    ┌─ nodiscard.clm:42:5
+ 42 │      word();
+    │      ^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Found` that must be used
+    ┌─ nodiscard.clm:43:5
+ 43 │      find();
+    │      ^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:44:5
+ 44 │      next();
+    │      ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `both` that must be used
+    ┌─ nodiscard.clm:45:5
+ 45 │      both();
+    │      ^^^^^^ the result is ignored
+    = note: the function comes first
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:56:7
+ 56 │      ((next()));
+    │        ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:57:5
+ 57 │      (next)();
+    │      ^^^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:58:18
+ 58 │      e.code > 1 ? next() : plain();
+    │                   ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:59:20
+ 59 │      (e.code > 1 ? (next()) : e.code > 2 ? 2.5 : next());
+    │                     ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:59:49
+ 59 │      (e.code > 1 ? (next()) : e.code > 2 ? 2.5 : next());
+    │                                                  ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:64:11
+ 64 │      (long)next();
+    │            ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:65:25
+ 65 │      (long)(e.code > 1 ? next() : 2);
+    │                          ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:66:24
+ 66 │      e.code > 1 ? (long)next() : 2;
+    │                         ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:67:15
+ 67 │      (Number)((next()));
+    │                ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:68:17
+ 68 │      (bool)(long)next();
+    │                  ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused `Kind` that must be used
+    ┌─ nodiscard.clm:69:10
+ 69 │      (int)kind();
+    │           ^^^^^^ the result is ignored
+    = note: check `NONE`
+    = help: write `(void)` before the call if this is intended
+warning: unused `Error` that must be used
+    ┌─ nodiscard.clm:70:14
+ 70 │      (Failure)save(1);
+    │               ^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:73:10
+ 73 │      for (next(), save(3); e.code < 2; next(), n += 1) {
+    │           ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused `Error` that must be used
+    ┌─ nodiscard.clm:73:18
+ 73 │      for (next(), save(3); e.code < 2; next(), n += 1) {
+    │                   ^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:73:39
+ 73 │      for (next(), save(3); e.code < 2; next(), n += 1) {
+    │                                        ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused `Error` that must be used
+    ┌─ nodiscard.clm:81:5
+ 81 │      g(1);
+    │      ^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:82:16
+ 82 │      if (n > 1) next();
+    │                 ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ nodiscard.clm:83:11
+ 83 │      defer next();
+    │            ^^^^^^ the result is ignored
+    = note: it is expensive
+    = help: write `(void)` before the call if this is intended

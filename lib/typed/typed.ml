@@ -418,4 +418,7 @@ type t = {
       (** what each name of a member or a case in a function stands for, and
           where the members of the bodies in functions are declared, for an
           editor *)
+  deprecated_filled : Named.deprecated_member_filled list;
+      (** the values in braces that are for a deprecated member without its name
+      *)
 }

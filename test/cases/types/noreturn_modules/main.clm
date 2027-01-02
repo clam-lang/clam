@@ -1,0 +1,69 @@
+module lib = #include "lib";
+module c = #include "<stdlib.h>";
+
+module type Stops { [[noreturn]] void stop(int code); }
+
+module type Plain { void stop(int code); }
+
+module returns {
+    void stop(int code) {}
+}
+
+module never {
+    [[noreturn]] void stop(int code) { c::exit(code); }
+}
+
+module user(s : Stops) {
+    int must(int*? p) {
+        if (p == nullptr) {
+            s::stop(1);
+        }
+        return *p; // fine: `Stops` says that `stop` does not return
+    }
+}
+
+module loose(p : Plain) {
+    int must(int*? at) {
+        if (at == nullptr) {
+            p::stop(1);
+        }
+        return *at; // `Plain` does not say it
+    }
+}
+
+module wrong = user(returns); // `returns::stop` can return
+module sealed : Stops = returns;
+module right = user(never);
+module hidden : Plain = never;
+module also = loose(never);
+
+void later(int code);
+
+int before(int*? p) {
+    if (p == nullptr) {
+        later(1);
+    }
+    return *p; // `later` has no attribute yet
+}
+
+[[noreturn]] void later(int code) { // not on the first declaration
+    c::exit(code);
+}
+
+int through_hidden(int*? p) {
+    if (p == nullptr) {
+        hidden::stop(1);
+    }
+    return *p; // `hidden` is a `Plain`
+}
+
+int through_lib(int*? p) {
+    if (p == nullptr) {
+        lib::plain(1);
+    }
+    return *p; // the `.clmi` does not say it
+}
+
+[[noreturn]] constexpr int fixed(int n) { return n; }
+
+[[noreturn]] int main() { c::exit(0); }

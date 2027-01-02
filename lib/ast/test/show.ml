@@ -398,7 +398,7 @@ and block_s b =
 
 (* A declaration and a block print their own attributes. *)
 and stmt_s s =
-  match (s, attrs_s (stmt_attributes s)) with
+  match (s, attrs_s (attributes_in (stmt_syntax s))) with
   | (Stmt_decl _ | Stmt_block _), _ | _, "" -> bare_stmt_s s
   | _, attrs -> form "attributed" [ attrs; bare_stmt_s s ]
 

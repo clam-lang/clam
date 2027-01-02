@@ -80,9 +80,13 @@ let equal_signatures a b = compare_signatures a b = 0
 let compare_globals (a : global) (b : global) =
   match (a, b) with
   | Native a, Native b -> Symbol.compare a b
-  | C_symbol a, C_symbol b
-  | Header_function a, Header_function b
-  | Header_macro a, Header_macro b ->
+  | C_symbol a, C_symbol b ->
+      Order.lexicographic
+        [
+          (fun () -> String.compare a.name b.name);
+          (fun () -> Bool.compare a.never_returns b.never_returns);
+        ]
+  | Header_function a, Header_function b | Header_macro a, Header_macro b ->
       String.compare a b
   | Header_variable a, Header_variable b ->
       Order.lexicographic

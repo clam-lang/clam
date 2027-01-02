@@ -231,11 +231,16 @@ and suffix st ~depth before = function
       let reading = Shape (join before (shape_at_end reading)) in
       suffixes st ~depth { stop; reading }
 
-(* At a `(`: parameters, up to and with the `)`. *)
+(* At a `(`: parameters, up to and with the `)`, and the attributes after it.
+   Those only follow the parameters of a type. *)
 and params st ~depth position =
-  match kind_at st (position + 1) with
-  | Token.RParen -> Some { stop = position + 2; reading = Shape Call_like }
-  | _ -> params_from st ~depth (position + 1) Call_like
+  (match kind_at st (position + 1) with
+    | Token.RParen -> Some { stop = position + 2; reading = Shape Call_like }
+    | _ -> params_from st ~depth (position + 1) Call_like)
+  |> Option.and_then (fun ({ stop; reading = _ } as params) ->
+      attributes_end st stop
+      |> Option.map (fun after ->
+          if after > stop then only_a_type after else params))
 
 (* At a parameter. `...` comes last, after a parameter. *)
 and params_from st ~depth position shape =

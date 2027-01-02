@@ -1,0 +1,5 @@
+(library
+ (name deprecated_uses)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source cst ast attributes modules named))

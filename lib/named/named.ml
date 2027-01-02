@@ -98,12 +98,50 @@ let body_written_in body_id =
 type site = Declares_here of written_in | Uses_here
 type place = { span : Source.Span.t; written_in : written_in }
 
+type deprecated_kind =
+  | Entity of Modules.entity_kind
+  | Module
+  | Functor
+  | Module_type
+  | Member
+
+type deprecated = {
+  name : string;
+  kind : deprecated_kind;
+  says : Attributes.mark;
+}
+
+type deprecated_member_filled = { value : Source.Span.t; member : deprecated }
+
 type name = {
   span : Source.Span.t;
   referent : referent;
   site : site;
   bound_in : Modules.t option;
+  deprecated : deprecated option;
 }
+
+let deprecated_if_marked name kind =
+  Option.map (fun says -> { name; kind; says })
+
+(* What the attribute says of [name], a module or a functor that [bound_in] has
+   among its names. *)
+let deprecated_module name (module_ : Modules.module_) ~bound_in =
+  let kind =
+    match module_ with
+    | Plain _ -> (Module : deprecated_kind)
+    | Functor _ -> Functor
+  in
+  Option.and_then (Modules.deprecated_module name) bound_in
+  |> deprecated_if_marked name kind
+
+let deprecated_module_type name (_ : Modules.t) ~bound_in =
+  Option.and_then (Modules.deprecated_module_type name) bound_in
+  |> deprecated_if_marked name Module_type
+
+let deprecated_entity name ({ kind; deprecated; _ } : Modules.entity)
+    ~bound_in:(_ : Modules.t option) =
+  deprecated_if_marked name (Entity kind) deprecated
 
 type path_looked_up = Modules.entity Modules.looked_up
 
@@ -134,6 +172,7 @@ let add_modules modules ~bound_in names =
               referent = referent_of_module name module_;
               site = Uses_here;
               bound_in;
+              deprecated = deprecated_module name module_ ~bound_in;
             }
             :: names
         | None -> names
@@ -144,8 +183,9 @@ let add_modules modules ~bound_in names =
 (* The names of a path, where [referent_of_last name found] is what its last
    name [name] stands for when the lookup found [found], and [bound_in_of_last]
    says whether that name has a binding: one of a module or a module type has,
-   and one of an entity has none. *)
-let add_looked_up referent_of_last ~bound_in_of_last
+   and one of an entity has none. [deprecated_of_last] is what the attribute says of
+   it. *)
+let add_looked_up referent_of_last ~bound_in_of_last ~deprecated_of_last
     ({ found; last; modules; first_found_in } : _ Modules.looked_up) names =
   let names, bound_in = add_modules modules ~bound_in:first_found_in names in
   match (found, last) with
@@ -157,15 +197,34 @@ let add_looked_up referent_of_last ~bound_in_of_last
             referent = referent_of_last name found;
             site = Uses_here;
             bound_in = bound_in_of_last bound_in;
+            deprecated = deprecated_of_last name found ~bound_in;
           }
           :: names
       | None -> names)
   | (Ok _ | Error _), _ -> names
 
-let add_path =
+let add_entity_path =
   add_looked_up
     (fun _ ({ symbol; _ } : Modules.entity) -> Symbol symbol)
     ~bound_in_of_last:(fun (_ : Modules.t option) -> None)
+
+let add_module_path = add_looked_up referent_of_module ~bound_in_of_last:Fun.id
+
+let add_module_type_path =
+  add_looked_up
+    (fun name declares : referent -> Module_type { name; declares })
+    ~bound_in_of_last:Fun.id
+
+let add_path = add_entity_path ~deprecated_of_last:deprecated_entity
+
+(* A name that a `using` brings in is warned of where it is used. *)
+let add_brought_in (brought_in : Modules.brought_in) =
+  let deprecated_of_last _ _ ~bound_in:_ = None in
+  match brought_in with
+  | Entity_named looked_up -> add_entity_path ~deprecated_of_last looked_up
+  | Module_named looked_up -> add_module_path ~deprecated_of_last looked_up
+  | Module_type_named looked_up ->
+      add_module_type_path ~deprecated_of_last looked_up
 
 (* What the name of a module or a module type does where [Modules] noted it
    with [naming] and [owner]. An alias declares nothing new: it names again what
@@ -178,40 +237,51 @@ let site (naming : Modules.naming) owner =
 
 let add_noted_by_modules (noted : Modules.noted_name) names =
   match noted with
-  | Declares { span; symbol } ->
+  | Declares { span; entity = { symbol; kind; deprecated; _ } } ->
       {
         span;
         referent = Symbol symbol;
         site = Declares_here (written_in_by_owner (Symbol.owner symbol));
         bound_in = None;
+        deprecated =
+          deprecated_if_marked (Symbol.name symbol) (Entity kind) deprecated;
       }
       :: names
   | Declares_module { span; name; module_; owner; naming; bound_in } ->
+      let bound_in = Some bound_in in
       {
         span;
         referent = referent_of_module name module_;
         site = site naming owner;
-        bound_in = Some bound_in;
+        bound_in;
+        deprecated = deprecated_module name module_ ~bound_in;
       }
       :: names
   | Declares_module_type { span; name; declares; owner; naming; bound_in } ->
+      let bound_in = Some bound_in in
       {
         span;
         referent = Module_type { name; declares };
         site = site naming owner;
-        bound_in = Some bound_in;
+        bound_in;
+        deprecated = deprecated_module_type name declares ~bound_in;
       }
       :: names
   | Refines { span; symbol } ->
-      { span; referent = Symbol symbol; site = Uses_here; bound_in = None }
+      {
+        span;
+        referent = Symbol symbol;
+        site = Uses_here;
+        bound_in = None;
+        deprecated = None;
+      }
       :: names
   | Module_path looked_up ->
-      add_looked_up referent_of_module ~bound_in_of_last:Fun.id looked_up names
+      add_module_path ~deprecated_of_last:deprecated_module looked_up names
   | Module_type_path looked_up ->
-      add_looked_up
-        (fun name declares -> Module_type { name; declares })
-        ~bound_in_of_last:Fun.id looked_up names
-  | Entity_path looked_up -> add_path looked_up names
+      add_module_type_path ~deprecated_of_last:deprecated_module_type looked_up
+        names
+  | Brings_in brought_in -> add_brought_in brought_in names
 
 type t = { by_start : name array; declarations : place list Referent_map.t }
 
@@ -244,7 +314,8 @@ let sort_without_repeats names =
 
 (* Goes from the last name to the first, so that the places of each are in the
    order of the text. *)
-let add_declaration { span; referent; site; bound_in = _ } declarations =
+let add_declaration { span; referent; site; bound_in = _; deprecated = _ }
+    declarations =
   match site with
   | Uses_here -> declarations
   | Declares_here written_in ->

@@ -74,8 +74,8 @@ and search t scope =
             Format.asprintf "%s.%s" value name
             |> nameless_in (Clang.type_ declaration))
     | Function | Struct | Union | Enum | Enumerator | Macro | Reference
-    | Type_reference | Wrapper | Asm_label | String_literal | Compound_literal
-    | Size | Other ->
+    | Type_reference | Wrapper | Asm_label | Must_be_used | String_literal
+    | Compound_literal | Size | Other ->
         None
   in
   Clang.children scope

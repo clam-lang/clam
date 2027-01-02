@@ -279,7 +279,9 @@ let%expect_test "function types" =
 int(int, char*)* b;
 int(char* fmt, ...)* c;
 R(P)*? d;
-void([[maybe_unused]] int x)* e;|xx};
+void([[maybe_unused]] int x)* e;
+int(int)[[unsequenced]]* f;
+int g(int n) [[unsequenced]];|xx};
   [%expect
     {|
     File
@@ -355,6 +357,42 @@ void([[maybe_unused]] int x)* e;|xx};
             ')'
           PointerSuffix '*'
         Variable 'e'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          FnSuffix
+            '('
+            Param
+              Type
+                TyBasic 'int'
+            ')'
+            AttrSpec
+              '['
+              '['
+              Attr 'unsequenced'
+              ']'
+              ']'
+          PointerSuffix '*'
+        Variable 'f'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'int'
+        'g'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            'n'
+          ')'
+          AttrSpec
+            '['
+            '['
+            Attr 'unsequenced'
+            ']'
+            ']'
         ';'
     |}]
 

@@ -1,0 +1,39 @@
+error: invalid argument of `deprecated`
+    ┌─ attribute_forms.clm:6:3
+  6 │  [[deprecated(u8"utf-8")]] int prefixed = 1;
+    │    ^^^^^^^^^^^^^^^^^^^^^ expected a string literal
+    = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
+error: misplaced `fallthrough` attribute
+    ┌─ attribute_forms.clm:11:21
+ 11 │  [[__maybe_unused__, __fallthrough__]] int wrong_place = 1; // `fallthrough` is misplaced
+    │                      ^^^^^^^^^^^^^^^ on a variable
+    = note: it is for a statement of its own, before the next `case`
+error: `declared_first` redeclared with a new `nodiscard` attribute
+    ┌─ attribute_forms.clm:18:19
+ 18 │  [[nodiscard]] int declared_first() { return 1; }
+    │                    ^^^^^^^^^^^^^^ the first declaration is not `nodiscard`
+    = help: write it on the first declaration
+error: `deprecated_later` redeclared with a new `deprecated` attribute
+    ┌─ attribute_forms.clm:22:20
+ 22 │  [[deprecated]] int deprecated_later() { // C23 allows this, and Clam not
+    │                     ^^^^^^^^^^^^^^^^ the first declaration is not `deprecated`
+    = help: write it on the first declaration
+error: misplaced `deprecated` attribute
+    ┌─ attribute_forms.clm:32:3
+ 32 │  [[deprecated]]; // an attribute declaration
+    │    ^^^^^^^^^^ on no declaration
+    = note: it is for a declaration of a name
+error: misplaced `maybe_unused` attribute
+    ┌─ attribute_forms.clm:38:7
+ 38 │      [[maybe_unused]];
+    │        ^^^^^^^^^^^^ on no declaration
+    = note: it is for a declaration of a name, or for a label
+warning: unused return value of `agreed` that must be used
+    ┌─ attribute_forms.clm:45:5
+ 45 │      agreed(); // nodiscard by its first declaration
+    │      ^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: use of deprecated constant `OLD_LIMIT`
+    ┌─ attribute_forms.clm:47:20
+ 47 │      return a + b + OLD_LIMIT + deprecated_later(); // uses
+    │                     ^^^^^^^^^ this is deprecated

@@ -1,0 +1,36 @@
+module queue = #include "queue.h";
+
+module type Queue {
+    int pop();
+    [[nodiscard("the module type says it")]] int plain();
+}
+
+module through : Queue = queue;
+
+int main() {
+    queue::push(1);
+    queue::old_push(1);
+    queue::named_push(1);
+    queue::word_push(1);
+    queue::kind_push(1);
+    queue::kind_t_push(1);
+
+    queue::pop();
+    queue::old_pop();
+    queue::gnu_pop();
+    queue::later();
+    queue::before();
+    (void)queue::pop();
+
+    queue::plain();
+    queue::pointer();
+    queue::callback();
+    queue::text();
+
+    // By the type of the result, and by what the module type says.
+    struct queue::status(int)*? push = queue::push;
+    (push!)(1);
+    through::pop();
+    through::plain();
+    return 0;
+}

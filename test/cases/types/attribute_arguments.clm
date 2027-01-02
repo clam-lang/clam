@@ -1,0 +1,10 @@
+[[nodiscard(3)]] int number() { return 3; }
+[[nodiscard()]] int empty() { return 3; }
+[[deprecated(c"text")]] int prefixed = 1;
+[[deprecated("a", "b")]] int two = 1;
+[[deprecated("a \q b")]] int escaped = 1;
+[[maybe_unused("x")]] void text() {}
+[[noreturn()]] void none() {}
+int pure(int n) [[unsequenced("x")]] { return n; }
+[[maybe_unused, __maybe_unused__]] int twice = 1;
+[[maybe_unused]] [[maybe_unused]] int again = 1;

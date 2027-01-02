@@ -1,0 +1,10 @@
+[[deprecated("use `next`")]] int before(int n);
+[[deprecated]] type Handle;
+[[deprecated]] extern int putchar(int c);
+int next(int n);
+type Plain;
+module type Any { type Key; }
+[[deprecated]] module keys : Any<Key = int>;
+module others : Any;
+[[deprecated]] module keep(elem : Any) : Any<Key = int>;
+Handle* last(); // a use in the interface itself

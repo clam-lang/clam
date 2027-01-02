@@ -146,6 +146,7 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 | What | Document | Code |
 |---|---|---|
 | The driver, which reads the files and runs the phases | [backend.md](backend.md) | [lib/driver](../../lib/driver/driver.mli) |
+| The attributes of C23, such as `[[nodiscard]]` | [attributes.md](attributes.md) | [lib/attributes](../../lib/attributes/attributes.mli) |
 | C headers that a module includes | [c_headers.md](c_headers.md) | [lib/c_headers](../../lib/c_headers/c_headers.mli) |
 | Running a `constexpr` function at compile time, on its Core | [core_eval.md](core_eval.md) | [lib/core_eval](../../lib/core_eval/core_eval.mli) |
 | The operators on numbers, which both evaluators of constants use | [core_eval.md](core_eval.md) | [lib/arithmetic](../../lib/arithmetic/arithmetic.mli) |

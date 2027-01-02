@@ -1,0 +1,53 @@
+module lib = #include "<stdlib.h>";
+
+[[noreturn]] int variable = 1;
+[[nodiscard]] int result = 1;
+[[noreturn]] type T = int;
+[[nodiscard]] type Alias = int; // not the definition of a struct, a union or an enum
+[[fallthrough]] int outside = 1;
+[[unsequenced]] int before(int n); // its place is after the parameters
+[[gnu::cold]] void cold();
+[[nodiscrad]] int typo();
+[[clam::unknown]] int prefixed();
+[[noreturn("text")]] void with_text();
+[[deprecated(1)]] int number = 1;
+[[deprecated("a", "b")]] int two_texts = 1;
+[[nodiscard()]] int empty_list();
+[[maybe_unused("text")]] int unused_text = 1;
+[[deprecated, deprecated]] int twice = 1; // a warning
+[[noreturn]] void()* pointer = lib::abort; // a variable
+int after [[deprecated]] = 1; // after the name
+[[nodiscard]] void nothing(); // no result to ignore
+[[noreturn]] module m {
+    int n = 1;
+}
+[[nodiscard]] module type Mt {
+    int n;
+}
+type S = struct { [[noreturn]] int member; [[nodiscard]] int other; };
+type E = enum { a [[nodiscard]], b [[noreturn]] };
+[[deprecated]] module lib2 = #include "<string.h>";
+[[deprecated]] using lib::abort;
+
+int body(int n, [[noreturn]] int parameter, [[nodiscard]] int other) {
+    [[nodiscard]] n += 1; // a statement
+    [[deprecated]] lib::abort();
+    [[fallthrough]]; // not in a `switch`
+    [[noreturn]] int local = 1;
+    [[deprecated]] out: for (;;) {
+        break;
+    }
+    [[maybe_unused]] if (n > 1) {
+    }
+    switch (n) {
+        case 1:
+            [[fallthrough("text")]];
+        default:
+            [[fallthrough]]; // nothing follows
+    }
+    return n;
+}
+
+int main() {
+    return 0;
+}

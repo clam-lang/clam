@@ -107,6 +107,9 @@ let%expect_test "function types" =
       "f(a*) y";
       "f(int) y";
       "f([[maybe_unused]] a) y";
+      "f(a)[[unsequenced]]* y";
+      "f()[[unsequenced]] [[b]](a)* y";
+      "f(a)[[unsequenced";
       "f(a, ...) y";
       "f(...) y";
       "f(a, ..., b) y";
@@ -129,6 +132,9 @@ let%expect_test "function types" =
     f(a*) y -> f(a*), only a type
     f(int) y -> f(int), only a type
     f([[maybe_unused]] a) y -> f([[maybe_unused]] a), only a type
+    f(a)[[unsequenced]]* y -> f(a)[[unsequenced]]*, only a type
+    f()[[unsequenced]] [[b]](a)* y -> f()[[unsequenced]] [[b]](a)*, only a type
+    f(a)[[unsequenced -> no type
     f(a, ...) y -> f(a, ...), only a type
     f(...) y -> no type
     f(a, ..., b) y -> no type

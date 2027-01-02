@@ -1,0 +1,32 @@
+module stdio = #include "<stdio.h>";
+
+[[noreturn]] int limit = 3;
+[[nodiscard]] type Count = int;
+[[nodiscard]] type Pointer = struct { int x; }*;
+[[unsequenced]] int early(int n) { return n; }
+int late(int n) [[deprecated, fallthrough]] { return n; }
+[[fallthrough]];
+[[deprecated]];
+[[deprecated]] using stdio::printf;
+[[deprecated]] static_assert(true);
+[[nodiscard]] module nested {}
+[[noreturn]] module type Any {}
+type Letter = enum {
+    A [[nodiscard]],
+};
+
+int statements([[noreturn]] int n) {
+    [[maybe_unused]] n = 2;
+    [[deprecated]] return 1;
+    [[deprecated]] outer: loop {
+        break;
+    }
+    [[maybe_unused]] {}
+    switch (n) {
+        [[maybe_unused]] case 1: break;
+        default: break;
+    }
+    [[deprecated]] defer n = 1;
+    [[nodiscard]];
+    return n;
+}

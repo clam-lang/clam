@@ -1,0 +1,50 @@
+module lib = #include "<stdlib.h>";
+
+[[_Noreturn]] void keyword_form() { lib::abort(); }
+
+[[deprecated("two " "parts")]] int joined = 1; // string literals that are joined
+[[deprecated(u8"utf-8")]] int prefixed = 1;
+[[nodiscard("")]] int empty_text() { return 1; }
+
+[[ deprecated ( "spaces" ) ]] int spaced = 1;
+[[, deprecated, , maybe_unused, ]] int commas = 1; // empty entries, as C23 allows
+[[__maybe_unused__, __fallthrough__]] int wrong_place = 1; // `fallthrough` is misplaced
+[[deprecated]] constexpr int OLD_LIMIT = 3;
+[[deprecated]] extern int errno_like;
+type Bits = struct { [[deprecated]] unsigned low : 3; unsigned high : 5; };
+
+int declared_first(); // the attribute comes later
+
+[[nodiscard]] int declared_first() { return 1; }
+
+int deprecated_later();
+
+[[deprecated]] int deprecated_later() { // C23 allows this, and Clam not
+    return 1;
+}
+
+[[nodiscard]] int agreed();
+
+int agreed() { // fine: the first declaration has it
+    return 1;
+}
+
+[[deprecated]]; // an attribute declaration
+
+int loops(int n) {
+    for ([[maybe_unused]] int i = 0; i < n; i++) {}
+    [[maybe_unused]] int a = 1, b = 2;
+    [[]];
+    [[maybe_unused]];
+    switch (n) {
+        case 1:
+            n += 1;
+            [[__fallthrough__]];
+        default: break;
+    }
+    agreed(); // nodiscard by its first declaration
+    declared_first();
+    return a + b + OLD_LIMIT + deprecated_later(); // uses
+}
+
+int main() { return 0; }

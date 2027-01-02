@@ -342,21 +342,32 @@ let designated member init : C_ast.init_item =
 let global import : C_ast.expr =
   match Core_type.imported import with
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
-  | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
+  | C_symbol { name; never_returns = _ } ->
+      Name (Format.asprintf "clam_extern_%s" name)
   | Header_function name | Header_macro name | Header_variable { name; _ } ->
       Header_name name
 
 let pp_global ppf import = C_print.pp_expr ppf (global import)
+
+let pp_noreturn ppf = function
+  | C_symbol { never_returns = true; _ } ->
+      Format.pp_print_string ppf "[[noreturn]] "
+  | C_symbol { never_returns = false; _ }
+  | Native _ | Header_function _ | Header_variable _ | Header_macro _ ->
+      ()
+
 let function_ f signature = global (Import_function (f, signature))
 let variable v slot = global (Import_variable (v, slot))
 
 let pp_symbol ppf = function
-  | C_symbol name -> Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
+  | C_symbol { name; never_returns = _ } ->
+      Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
   | Native _ | Header_function _ | Header_variable _ | Header_macro _ -> ()
 
 let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
   | No_case -> "the `switch` has no case for the value of its enum"
+  | Returned -> "a `noreturn` function returned"
 
 let text ({ element; units } : Long_texts.text) =
   let text : C_ast.text =
@@ -1422,8 +1433,8 @@ and write_block context w body =
 let write_import tags w import =
   let write global ty =
     let name = Format.asprintf "%a" pp_global import in
-    Writer.line w "extern %a%a;" C_print.pp_declaration (ty, name) pp_symbol
-      global
+    Writer.line w "%aextern %a%a;" pp_noreturn global C_print.pp_declaration
+      (ty, name) pp_symbol global
   in
   match import with
   | Import_function (global, signature) ->

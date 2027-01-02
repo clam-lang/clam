@@ -902,6 +902,30 @@ int count(Buf* buf) { return buf.used; }
     buf: Buf* buf
     |}]
 
+let%expect_test "the attributes of a function that a caller is concerned by" =
+  check [ Hover; Definition ]
+    {|//- /main.clm
+[[noreturn]] void stop(int code);
+void stop(int code) {
+//   ^^^^ stop def
+    loop {
+    }
+}
+[[nodiscard("text"), maybe_unused]] int next() {
+//                                      ^^^^ next def
+    return 1;
+}
+int main() {
+    stop(1);
+//  ^^^^ stop
+}
+|};
+  [%expect
+    {|
+    stop: [[noreturn]] void stop(int)
+    next: [[nodiscard]] int next()
+    |}]
+
 let%expect_test "the constexpr constants of functions" =
   check
     [ Hover; Declaration; Definition; Highlight ]

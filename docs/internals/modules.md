@@ -147,7 +147,7 @@ The names in a module type in braces, in the body of a module or a functor, and 
 
 A name that clashes with one above, which is reported, declares the symbol of the one above. A generic function or type, or an abstract type in a `.clm`, has no symbol, and its name is not noted.
 
-A compile pays a cons and a block of two fields for each. The driver turns them into entries of the table of the file only when an editor asks for it (`Named.add_noted_by_modules`, [semantic.md](semantic.md)). A declaration is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has.
+A compile pays a cons and a block of two fields for each. The driver turns them into entries of the table of the file only when an editor asks for it, or if something is `deprecated` (`Named.add_noted_by_modules`, [semantic.md](semantic.md)). A declaration is in a module type if its symbol's owner is a `Module_type`, as every symbol in the braces of one has.
 
 The name of each module, functor and module type that the phase declares is noted in the same list, with what it stands for from there on (`Declares_module` and `Declares_module_type`), where `add_module`, `add_or_define_module` and `add_module_type` give it to the name. A functor has its name among those of modules, so `Declares_module` has a `Modules.module_`, `Plain` or `Functor`. Each says whether the declaration makes what it names, or is an alias (`Modules.naming`):
 
@@ -1410,7 +1410,7 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 ## Not implemented
 
-What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
+What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. `alignas` is not looked at, here or in `Resolve`: `Interface` and `Check` report it. What is wrong with an attribute is reported by [lib/attributes](../../lib/attributes/attributes.mli), which goes through the file once ([attributes.md](attributes.md)).
 
 An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
 

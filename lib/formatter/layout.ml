@@ -189,11 +189,14 @@ let separator (kind : Cst.kind) =
   | ECompound | ECast | EMember | MacroArgs | EBraced | Designator ->
       fun _ _ -> Tight
 
-(* Attributes can be before a node of any kind. *)
-let separator_after_attributes kind left right =
+(* Attributes can be before a node of any kind, and after parameters. The name of
+   a function has parameters with a space after them, `int f(int n) [[a]];`, and a
+   type has none, `int(int)[[a]]* f;`. *)
+let separator_around_attributes (kind : Cst.kind) left right =
   match (left, right) with
   | Tree { kind = AttrSpec; _ }, (Tree _ | Brackets _) -> Spaced
   | Tree { kind = AttrSpec; _ }, Token { kind; _ } when kind <> Semi -> Spaced
+  | _, Tree { kind = AttrSpec; _ } when kind = ParamList -> Spaced
   | _ -> separator kind left right
 
 (* {1 Helpers over trees} *)
@@ -315,7 +318,7 @@ and row env ~kind pieces =
       match left with
       | None -> piece env ~kind right
       | Some left -> (
-          match separator_after_attributes kind left right with
+          match separator_around_attributes kind left right with
           | (Tight | Spaced) as separator ->
               Doc.concat
                 [

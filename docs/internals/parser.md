@@ -339,7 +339,7 @@ A member needs a name, unless its type is the body of a `struct` or a `union` an
 
 The specifiers are `static`, `extern`, `constexpr`, `auto`, `thread_local`, `register`, `inline`, `_Noreturn` and `alignas(16)`, in any order. A function that ends in a `Block` is a definition.
 
-Attributes can be before a declaration, a parameter, a member and a statement, and after the name of an enumerator.
+Attributes can be before a declaration, a parameter, a member and a statement, after the name of an enumerator, and after the parameters of a function or of a function type, where they are in the `ParamList` or the `FnSuffix`. The parser reads any. `Attributes.check` (`lib/attributes`) goes through the finished tree and says which are known and mean something where they are.
 
 A `.clm` and a `.clmi` have one grammar. A function with no body, a variable with no initializer and `type N;` all parse in both. A later phase says where each is allowed.
 
@@ -636,7 +636,7 @@ const        a path: m::T                *   ?   [4]   []   [*]   (int a, U)
 ```
 
 - A type argument is a type or `auto`.
-- The parentheses hold parameters: attributes, a type, and a name or none. `...` can only be last.
+- The parentheses hold parameters: attributes, a type, and a name or none. `...` can only be last. Attributes can follow the `)`, as in `int(int)[[unsequenced]]*`.
 - `(` before a `*` ends the type, as it starts C's declarator of a function pointer.
 - `::` after the parentheses goes on with a path, `f(a)::T`. The parser reports it, as an application has to be given a name first.
 - `??` is a second `?` after what can only be a type, as in `T*?? x;`. The parser reports it. `p ?? q` never starts a type.

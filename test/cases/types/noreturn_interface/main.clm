@@ -1,0 +1,5 @@
+void stop() {}
+
+[[noreturn]] void reset() {
+    loop {}
+}

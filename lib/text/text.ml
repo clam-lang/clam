@@ -142,3 +142,26 @@ let single_unit width text =
   | _ when next < String.length text -> Error Several_characters
   | [ unit ] -> Ok unit
   | _ -> Error (Several_units text)
+
+let malformed span error =
+  let label, message =
+    match error with
+    | Unknown_escape escape ->
+        ( "unknown escape sequence",
+          Format.asprintf "unknown escape sequence `%s`" escape )
+    | Too_large escape ->
+        ( Format.asprintf "`%s` does not fit in a character of this literal"
+            escape,
+          "numeric escape out of range" )
+    | Not_a_character escape ->
+        ( Format.asprintf "`%s` is not a Unicode character" escape,
+          "invalid Unicode escape" )
+    | Not_utf8 -> ("invalid UTF-8", "literal is not valid UTF-8")
+    | Several_characters ->
+        ("more than one character", "character constant has several characters")
+    | Several_units character ->
+        ( Format.asprintf "`%s` does not fit in one unit of this constant"
+            character,
+          "character too large for its constant" )
+  in
+  Source.Diagnostic.error span ~label message

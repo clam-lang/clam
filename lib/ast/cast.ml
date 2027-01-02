@@ -284,5 +284,5 @@ let member_item n =
   | Module_type _ | Module_expr _ ->
       None
 
-let stmt_attributes s =
-  stmt_syntax s |> Node.child_nodes |> List.filter_map (of_kind Cst.AttrSpec)
+let attributes_in n =
+  Node.child_nodes n |> List.filter_map (of_kind Cst.AttrSpec)

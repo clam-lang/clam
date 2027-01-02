@@ -74,7 +74,7 @@ let number st e : Literal.t -> Typed.expr = function
   | Number (Whole whole) -> whole_value st e whole
   | Number (Real real) -> real_value st e real
   | Malformed -> invalid (expr_span e)
-  | Wrong error -> reject st e (fun span -> Errors.malformed_text span error)
+  | Wrong error -> reject st e (fun span -> Text.malformed span error)
   | Not_implemented what ->
       reject st e (fun span -> Diagnostic.not_implemented span what)
 
@@ -97,7 +97,7 @@ let string_of_prefix st e prefix strings =
   in
   match units_of (Text.width_of element) strings with
   | Ok units -> typed (expr_span e) (Text units) ty
-  | Error error -> reject st e (fun span -> Errors.malformed_text span error)
+  | Error error -> reject st e (fun span -> Text.malformed span error)
 
 let string st e strings =
   match strings with
@@ -662,6 +662,22 @@ let declared_by (st : State.t) (callee : Typed.expr) : Errors.asked_by =
       | Some { linkage = Native | C_symbol; _ } | None -> Clam)
   | _ -> Clam
 
+(* The function whose name is called. What its attributes say is no part of its
+   type, so nothing is known of one that is called through a pointer. *)
+let named_callee (st : State.t) (callee : Typed.expr) =
+  match callee.kind with
+  | Function symbol -> (
+      match st.declarations.value symbol ~used_at:callee.span with
+      | Some { kind = Function function_; _ } -> Some (symbol, function_)
+      | Some { kind = Variable _ | Constant _ | Expression _; _ } | None -> None
+      )
+  | _ -> None
+
+let never_returns st callee =
+  match named_callee st callee with
+  | Some (_, { returns = Never_returns; _ }) -> true
+  | Some (_, { returns = Returns; _ }) | None -> false
+
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
   | Function_at { kind = Function symbol; _ } ->
@@ -701,6 +717,23 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
         ),
       _ ) ->
       false
+
+(* Notes the use of a member that an item without a designator is for. [ty] is
+   what the braces are for, and the path leads to the member from there. *)
+let fill_by_place st (ty : Ty.t) item path =
+  let rec last (ty : Ty.t) = function
+    | [] -> None
+    | [ { which = Named { index; name; _ }; ty = _ } ] -> (
+        match ty with
+        | Struct body_id | Union body_id ->
+            Option.map (fun name -> (name, { Named.body_id; index })) name
+        | _ -> None)
+    | [ { which = Numbered _; ty = _ } ] -> None
+    | (part : part) :: inside -> last part.ty inside
+  in
+  match (last ty path, Ast.span item) with
+  | Some (name, member), Some value -> fill_member st ~value ~name member
+  | Some _, None | None, _ -> ()
 
 let without_zero st id =
   Ty.member_without_zero (structs st) ~has_zero:(has_zero st) id
@@ -1718,7 +1751,10 @@ and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
     =
   let position =
     match Init_item.designators item with
-    | [] -> positional st item filled ~shown
+    | [] ->
+        let position = positional st item filled ~shown in
+        Option.iter (fun { path; _ } -> fill_by_place st ty item path) position;
+        position
     | first :: inside ->
         Option.bind
           (designated st ty first ~shown)
@@ -2269,4 +2305,57 @@ and call_function st c callee signature =
   else
     let asked_by = declared_by st callee in
     let args = arguments st signature.params args ~asked_by in
+    if never_returns st callee then Flow.stop st.flow;
     typed (node_span c) (Call { callee; args }) signature.result
+
+(* The call that is all of [e], without what converts its result. *)
+let rec call_that_is e (value : Typed.expr) =
+  match value.kind with
+  | Call { callee; _ } when Source.Span.equal value.span (expr_span e) ->
+      Some (callee, value.ty)
+  | Convert { value; _ } | Coerce value -> call_that_is e value
+  | _ -> None
+
+let rec without_conversions (value : Typed.expr) =
+  match value.kind with
+  | Convert { value; _ } | Coerce value -> without_conversions value
+  | _ -> value
+
+let warn_of_unused_result st e callee ty =
+  match named_callee st callee with
+  | Some (symbol, { nodiscard = Some mark; _ }) ->
+      report_expr st e (fun span ->
+          Errors.unused_result_of_function span (Symbol.name symbol) mark)
+  | Some (_, { nodiscard = None; _ }) | None ->
+      Interface.Nodiscard_types.find ty
+        (Interface.Elaborate.nodiscard (State.bodies st))
+      |> Option.iter (fun mark ->
+          report_expr st e (fun span ->
+              Errors.unused_result_of_type span ty mark))
+
+(* Nothing uses the result of a call that is a whole statement, or a part of one
+   that only hands it on: what a cast converts, or a branch of a `?:`. A cast to
+   `void` says that this is meant. *)
+let rec warn_of_ignored st e (value : Typed.expr) =
+  match (without_parens e, cast_written st (without_parens e)) with
+  | _, Some { into = Void; _ } -> ()
+  | _, Some { operand; _ } -> warn_of_ignored st operand value
+  | (Expr_call _ as call), None ->
+      call_that_is call value
+      |> Option.iter (fun (callee, ty) ->
+          warn_of_unused_result st call callee ty)
+  | Expr_cond c, None -> (
+      match (without_conversions value).kind with
+      | Conditional { then_; else_; condition = _ } ->
+          warn_of_ignored_branch st (Expr_cond.then_ c) then_;
+          warn_of_ignored_branch st (Expr_cond.else_ c) else_
+      | _ -> ())
+  | _, None -> ()
+
+and warn_of_ignored_branch st branch value =
+  Option.iter (fun e -> warn_of_ignored st e value) branch
+
+let ignored st e =
+  let value = infer st e in
+  warn_of_ignored st e value;
+  value

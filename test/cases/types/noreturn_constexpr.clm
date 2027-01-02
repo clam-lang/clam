@@ -1,0 +1,16 @@
+[[noreturn]] constexpr int forever() {
+    loop {}
+}
+
+[[noreturn]] constexpr int again(int n) { again(n + 1); }
+
+constexpr int pick(int n) {
+    if (n > 0) {
+        return n;
+    }
+    forever();
+}
+
+constexpr int FINE = pick(1);
+constexpr int LOOPS = pick(0);
+constexpr int CALLS = again(1);

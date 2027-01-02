@@ -21,6 +21,8 @@ type t = {
   mutable noted : noted list;  (** the last that was met first *)
   mutable paths : Named.path_looked_up list;
       (** those looked up in the module, the last that was met first *)
+  mutable deprecated : Named.deprecated Symbol.Map.t;
+      (** the symbols of [definitions] with the attribute *)
   mutable next_index : int;
 }
 
@@ -31,6 +33,7 @@ let resolving origin ~next_index =
     uses = Source.Offset.Map.empty;
     noted = [];
     paths = [];
+    deprecated = Symbol.Map.empty;
     next_index;
   }
 
@@ -122,25 +125,36 @@ let record_local_use st span symbol =
   record_use st span symbol;
   st.resolved.noted <- Uses (span, symbol) :: st.resolved.noted
 
-(* The scope after a declaration of [name], which gets a new symbol. *)
-let bind_name st scope name span =
+let note_deprecated st symbol (kind : Modules.entity_kind) attributes =
+  Attributes.deprecated attributes
+  |> Option.iter (fun says ->
+      let deprecated : Named.deprecated =
+        { name = Symbol.name symbol; kind = Entity kind; says }
+      in
+      st.resolved.deprecated <-
+        Symbol.Map.add symbol deprecated st.resolved.deprecated)
+
+(* The scope after a declaration of [name], a [kind] with the [attributes], which
+   gets a new symbol. *)
+let bind_name st scope name span ~kind ~attributes =
   Names.find_opt name scope.block
   |> Option.iter (fun earlier -> report st (declared_twice name span ~earlier));
   let symbol = next_symbol st name in
   define st span symbol;
+  note_deprecated st symbol kind attributes;
   {
     locals = Names.add name symbol scope.locals;
     block = Names.add name span scope.block;
     other_cases = Names.remove name scope.other_cases;
   }
 
-let bind st scope (token : Token.t option) =
+let bind st scope (token : Token.t option) ~kind ~attributes =
   match token with
   | None -> scope
   | Some token -> (
       match Token.name token with
       | None -> scope
-      | Some name -> bind_name st scope name token.span)
+      | Some name -> bind_name st scope name token.span ~kind ~attributes)
 
 (* Paths *)
 
@@ -234,7 +248,10 @@ and enum st scope e =
   Ty_enum.enumerators e
   |> List.fold ~init:scope (fun scope enumerator ->
       Option.iter (expr st scope) (Enumerator.value enumerator);
-      bind st scope (Enumerator.name enumerator))
+      bind st scope
+        (Enumerator.name enumerator)
+        ~kind:Constant
+        ~attributes:(Enumerator.attributes enumerator))
 
 and type_ st scope t =
   Option.fold ~none:scope ~some:(ty st scope) (Type.structure t)
@@ -334,12 +351,12 @@ let local_specifiers st decl =
 
 (* As in C23, a variable is in scope in its own initializer, unless its type is
    inferred from it. *)
-let inferred_variable st scope v =
+let inferred_variable st ~attributes scope v =
   expr_opt st scope (Variable.initializer_ v);
-  bind st scope (Variable.name v)
+  bind st scope (Variable.name v) ~kind:Variable ~attributes
 
-let variable st scope v =
-  let scope = bind st scope (Variable.name v) in
+let variable st ~attributes scope v =
+  let scope = bind st scope (Variable.name v) ~kind:Variable ~attributes in
   expr_opt st scope (Variable.initializer_ v);
   scope
 
@@ -349,7 +366,8 @@ let local_variables st scope decl =
   let variable =
     match Var_decl.ty decl with Some _ -> variable | None -> inferred_variable
   in
-  Var_decl.variables decl |> List.fold ~init:scope (variable st)
+  Var_decl.variables decl
+  |> List.fold ~init:scope (variable st ~attributes:(Var_decl.attributes decl))
 
 (* A type is in scope in its own definition. *)
 let local_type st scope decl =
@@ -361,7 +379,10 @@ let local_type st scope decl =
       report_at st (span decl) Modules.abstract_type_in_module;
       scope
   | [], Some ty ->
-      let scope = bind st scope (Type_def.name decl) in
+      let scope =
+        bind st scope (Type_def.name decl) ~kind:Type
+          ~attributes:(Type_def.attributes decl)
+      in
       type_ st scope ty
 
 (* A declaration that is not a variable or a type declares nothing that is known
@@ -485,7 +506,8 @@ and case_clause st scope clause =
         inner
     | Some (Label_pattern pattern) -> (
         match Case_pattern.binding pattern with
-        | Some (Copy token | Pointer_to token) -> bind st inner (Some token)
+        | Some (Copy token | Pointer_to token) ->
+            bind st inner (Some token) ~kind:Variable ~attributes:[]
         | None -> inner)
     | Some Label_default | None -> inner
   in
@@ -512,7 +534,8 @@ let in_initializer ~loaded module_ origin e =
 
 (* Declarations *)
 
-let param st scope p = bind st scope (Param.name p)
+let param st scope p =
+  bind st scope (Param.name p) ~kind:Variable ~attributes:(Param.attributes p)
 
 (* The parameters are in the same block as the body, as in C23. *)
 let function_ st decl =
@@ -619,6 +642,7 @@ let definition (token : Token.t) t =
   Source.Offset.Map.find_opt token.span.start t.definitions
 
 let names (t : t) =
+  let deprecated symbol = Symbol.Map.find_opt symbol t.deprecated in
   let name : noted -> Named.name = function
     | Declares (span, symbol) ->
         {
@@ -626,9 +650,16 @@ let names (t : t) =
           referent = Symbol symbol;
           site = Declares_here In_function;
           bound_in = None;
+          deprecated = deprecated symbol;
         }
     | Uses (span, symbol) ->
-        { span; referent = Symbol symbol; site = Uses_here; bound_in = None }
+        {
+          span;
+          referent = Symbol symbol;
+          site = Uses_here;
+          bound_in = None;
+          deprecated = deprecated symbol;
+        }
   in
   List.fold_left
     (fun names path -> Named.add_path path names)

@@ -1,0 +1,14 @@
+[[noreturn]] void stop();
+void reset();
+[[noreturn]] void twice();
+[[noreturn]] void twice();
+
+void stop() {}
+
+[[noreturn]] void reset() {
+    loop {}
+}
+
+void twice() {
+    loop {}
+}

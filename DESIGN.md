@@ -4973,7 +4973,8 @@ The declarations of one function in Clam agree on everything that a caller can s
 | the name of a parameter | must agree, and be in every declaration or in none |
 | `const` or `volatile` on a parameter itself | only means something in the definition: a warning in a declaration without a body and in a function type |
 | `const`, `volatile` or `restrict` on the result itself | a warning wherever it is written, also in a function type |
-| `inline`, `_Noreturn` and attributes | must agree, once they are implemented |
+| `noreturn`, `nodiscard` and `deprecated` | the first declaration has them, and a later one can leave them out (see "The first declaration has the attributes") |
+| `inline` and `_Noreturn` | must agree, once they are implemented |
 
 #### The names of the parameters agree
 
@@ -5228,6 +5229,392 @@ warning: `const` on the result of a function has no effect
 - C's rule: the declarations are "compatible", and the names and the qualifiers of a parameter itself do not count (C23 6.2.7, 6.7.7.4).
 - To compare a module with its module type by the types alone, as OCaml does for a parameter without a label. Then a `.clmi` and any other module type, which are one thing, would follow two rules.
 - To start strict and loosen later is the safe direction. The row for `const` on a parameter can still become "must agree", which only turns a warning into an error.
+
+### Attributes
+
+Clam has the attributes of C23 (6.7.13), with the meaning that they have there:
+
+```c
+module stdio = #include "<stdio.h>";
+module stdlib = #include "<stdlib.h>";
+
+[[noreturn]] void fail(const char* message) {
+    stdio::puts(message);
+    stdlib::exit(1);               // fine: the header says that `exit` does not return
+}
+
+[[nodiscard("the lock may be taken")]] bool lock(int id) {
+    return id > 0;
+}
+
+[[deprecated("use `lock`")]] bool try_lock(int id) {
+    return lock(id);
+}
+
+int checked(int id) {
+    if (lock(id)) {
+        return id;
+    }
+    fail(c"no lock");              // fine: no `return` is missing, as `fail` does not return
+}
+
+int main() {
+    lock(1);                       // warning: unused return value of `lock` that must be used
+                                   //   note: the lock may be taken
+    (void)lock(1);                 // fine: the cast says that it is meant
+    bool taken = try_lock(1);      // warning: use of deprecated function `try_lock`
+                                   //   note: use `lock`
+    return taken ? checked(1) - 1 : 1;
+}
+```
+
+| Attribute | What Clam does |
+|---|---|
+| `deprecated`, `deprecated("text")` | a warning at each use of the name |
+| `nodiscard`, `nodiscard("text")` | a warning where the result of a call is ignored |
+| `noreturn` | what follows a call is not reachable, and the function must not return |
+| `unsequenced`, `reproducible` | nothing: they are a promise to an optimizer |
+| `maybe_unused` | nothing, as Clam does not warn of what is unused |
+| `fallthrough` | see "Switch" |
+
+The checker gives these warnings, and not clang. So `-fsyntax-only` and the editor have them too, and they name what the program names. Of these attributes only `noreturn` is written in the C, and only for an `extern` function, which a file of C defines. A function of Clam has been checked, and a module type can leave the attribute out, so that two files of C would declare one function in two ways. The C keeps the result of most calls in a variable of its own, so clang would find none of them ignored.
+
+#### An attribute that Clam does not know is an error
+
+```c
+[[nodiscrad]] extern int a();      // error: cannot find attribute `nodiscrad`
+[[gnu::packed]] type P = struct {  // error: cannot find attribute `gnu::packed`
+    char tag;
+    int n;
+};
+```
+
+C23 says to ignore an attribute that a compiler does not know. Then a typo goes unnoticed, and `P` has 8 bytes where GCC and clang give it 5. C text would have another meaning here, without a word. An attribute with a prefix is never known, as no one decided what it does in Clam. What a C header says is not concerned: clang reads it.
+
+`[[__nodiscard__]]` is `[[nodiscard]]`, and `[[_Noreturn]]` is `[[noreturn]]`, as in C23.
+
+#### An attribute stands where it means something
+
+An attribute is written before the declaration, after the name of an enumerator, or before a label. Each fits only some of them, as in C23:
+
+```c
+type Color = enum {
+    RED,
+    PINK [[deprecated("use `RED`")]], // fine: after the name, as in C23
+};
+
+[[nodiscard]] type Error = struct { int code; }; // fine: of a type that is its own
+
+[[nodiscard]] type Count = int;    // error: misplaced `nodiscard` attribute
+                                   //   it would mark every `int`
+[[noreturn]] int limit = 3;        // error: misplaced `noreturn` attribute
+[[nodiscard(3)]] extern int b();   // error: invalid argument of `nodiscard`
+[[noreturn("x")]] extern void c(); // error: `noreturn` takes no arguments
+[[nodiscard]] extern void d();     // warning: `nodiscard` has no effect on a function that returns `void`
+[[nodiscard, nodiscard]] extern int e(); // warning: duplicate `nodiscard` attribute
+[[unsequenced]] extern int f(int n); // error: misplaced `unsequenced` attribute
+extern int g(int n) [[unsequenced]]; // fine: it is about the type of the function
+```
+
+- C23 has `struct [[nodiscard]] error { ... }`, between the keyword and the tag. Clam has no tags, and the name is that of `type`, so the attribute is before `type`.
+- C23 allows an attribute twice, and it is pointless, so it is a warning.
+- C23 also allows `int x [[deprecated]] = 1;`. It is an error that says to write the attribute before the type. In `int x [[deprecated]], y;` it is about `x` only, and two declarations say that better.
+
+#### A module can be deprecated
+
+```c
+[[deprecated("use `fast`")]] module slow {
+    int twice(int n) {
+        return n + n;
+    }
+}
+
+module fast {
+    int twice(int n) {
+        return 2 * n;
+    }
+}
+
+module chosen = slow;              // warning: use of deprecated module `slow`
+
+int main() {
+    int a = slow::twice(1);        // warning: use of deprecated module `slow`
+    return a + chosen::twice(1) - 4; // fine: `chosen` is not deprecated
+}
+```
+
+C23 has no modules, and OCaml has `[@@deprecated]` on a module, a functor and a module type, and warns as here. `nodiscard` and `noreturn` mean nothing for a module and are errors.
+
+A `using` gives a name of a module, and is no use of what it names. It is one of the module that it takes the name from:
+
+```c
+[[deprecated]] module slow {
+    int twice(int n) {
+        return n + n;
+    }
+
+    [[deprecated]] int thrice(int n) {
+        return n + n + n;
+    }
+}
+
+using slow::{thrice};              // warning: use of deprecated module `slow`
+
+int main() {
+    return thrice(1) - 3;          // warning: use of deprecated function `thrice`
+}
+```
+
+Otherwise each use of `thrice` would be reported twice, as the `using` is only there for them.
+
+#### A value for a deprecated member is a use of it
+
+```c
+type Pair = struct {
+    int first;
+    [[deprecated]] int second;
+};
+
+int main() {
+    Pair named = { .first = 1, .second = 2 }; // warning: use of deprecated member `second`
+    Pair by_place = { 1, 2 };      // warning: the same one, at the `2`
+    return named.first - by_place.first;
+}
+```
+
+Clang warns of both. If only the first were a use, leaving out the names would be a way to get rid of the warning.
+
+#### What is deprecated can use what is deprecated
+
+```c
+[[deprecated]] int before(int n) {
+    return n;
+}
+
+[[deprecated]] int before_too(int n) {
+    return before(n);              // fine: this function is old as well
+}
+
+int now(int n) {
+    return before(n);              // warning: use of deprecated function `before`
+}
+```
+
+C23 recommends it, and clang does it. The warning is for code that stays, and not for what goes away together.
+
+#### A result is ignored where nothing can use it
+
+```c
+[[nodiscard]] type Error = struct {
+    int code;
+};
+
+Error save(int n) {
+    return { n };
+}
+
+[[nodiscard]] int next() {
+    return 3;
+}
+
+int main() {
+    save(1);                       // warning: unused `Error` that must be used
+    Error e = save(2);             // fine, also if nothing reads `e`
+    next() > 1 ? next() : 0;       // warning for the second call: the first one is used
+    (long)next();                  // warning: the cast only hands the result on
+    (void)next();                  // fine: this one says that it is meant
+    for (next(); e.code < 2; next()) { // warning for the first and the last one
+        e.code++;
+    }
+    int()* f = next;
+    f();                           // fine: a pointer to a function has no attributes
+    Error(int)* g = save;
+    g(1);                          // warning: unused `Error` that must be used
+    return 0;
+}
+```
+
+The mark of a type goes where the type goes, and that of a function belongs to the name, as in C23. So a call through a pointer is only warned of for its type.
+
+Clang warns of a cast too, as of `(long)next();`. Only one to `void` says that the result is not wanted.
+
+#### A `noreturn` function does not return
+
+C has undefined behaviour if it does, and only recommends a warning. In Clam it is an error:
+
+```c
+module stdlib = #include "<stdlib.h>";
+
+[[noreturn]] void stop(int code) {
+    if (code > 0) {
+        stdlib::exit(code);
+    }
+}                                  // error: `noreturn` function `stop` can return
+                                   //   the end of the function can be reached
+
+[[noreturn]] int leave(int code) {
+    return code;                   // error: `return` in the `noreturn` function `leave`
+}
+
+int pick(int n) {
+    void(int)* p = stdlib::exit;
+    if (n > 0) {
+        return n;
+    }
+    p(1);
+}                                  // error: missing `return` in a function that returns `int`
+```
+
+- What a call never comes back from is not reachable. That counts for the missing `return`, for a variable with no value yet, for a pointer that may be null, and for a `case` that falls through. It is the same as after a `return`, except that nothing deferred runs, as for `exit`.
+- `a && stop(1)` may go on, as `stop` is not always called.
+- `noreturn` is no part of the type of a function in C23. So `p(1)` returns, for all that the compiler knows.
+- A `return` is an error also where it cannot be reached, as it can only be a mistake.
+- `noreturn` functions of a C header count, however the header writes it: `[[noreturn]]`, `_Noreturn` or `__attribute__((noreturn))`. Without that, `fail` above could not be written. We trust the header, as for everything else that it says.
+
+#### The first declaration has the attributes
+
+```c
+[[nodiscard]] int next();
+[[noreturn]] void stop();
+int reset();
+
+int next() {                       // fine: it is `nodiscard`, as the first declaration says so
+    return 3;
+}
+
+void stop() {                      // fine, and it must not return
+    loop {
+    }
+}
+
+[[nodiscard]] int reset() {        // error: `reset` redeclared with a new `nodiscard` attribute
+    return 0;                      //   write it on the first declaration
+}
+```
+
+The `.clmi` is the first declaration for its `.clm`, as it is for the names of the parameters. So the attributes of the `.clmi` hold in the `.clm` too, and one that only the `.clm` has is an error:
+
+```c
+// lib.clmi
+[[noreturn]] void stop();
+int reset();
+```
+
+```c
+// lib.clm
+void stop() {                      // fine, and it must not return
+    loop {
+    }
+}
+
+[[nodiscard]] int reset() {        // error: `reset` redeclared with a new `nodiscard` attribute
+    return 0;                      //   note: the first declaration is in the `.clmi`
+}
+```
+
+- C23 has this rule for `noreturn`. For `nodiscard` and `deprecated` it lets any later declaration add the attribute, and it counts from there. In Clam a name can be used above its declaration, so "from there" means nothing. And no other file would see an attribute of the `.clm`: whoever wrote it would believe that callers are warned.
+- `maybe_unused`, `unsequenced` and `reproducible` are not compared, as they have no effect.
+- Two modules can both declare one function of C. If only one of them says `noreturn`, one of the two is wrong, and it is an error: ``` `quit` is declared `extern` with and without `noreturn` ```. C23 makes it undefined behaviour.
+
+#### A caller sees the attributes of the module type
+
+```c
+module type Plain {
+    int next();
+}
+
+module type Careful {
+    [[nodiscard]] int next();
+}
+
+module type Stops {
+    [[noreturn]] void stop();
+}
+
+module a {
+    [[deprecated]] int next() {
+        return 1;
+    }
+
+    void stop() {
+    }
+}
+
+module plain : Plain = a;          // warning: the module type hides that `next` is deprecated
+module careful : Careful {
+    int next() {                   // fine: what `Careful` says is for the callers
+        return 2;
+    }
+}
+module stops : Stops = a;          // error: `stop` is `noreturn` in the module type
+
+int main() {
+    plain::next();                 // fine: `Plain` says nothing
+    careful::next();               // warning: unused return value of `next` that must be used
+    return 0;
+}
+```
+
+- A caller relies on `noreturn`, so the function must have it. A function that has it also matches a member without it, and then a caller only sees a function that may return.
+- `deprecated` and `nodiscard` are for the reader of a module type, so the two sides need not agree. This is how `[@@deprecated]` works in OCaml.
+- An abstract type of a module type can be `nodiscard` too. In a functor it is a value, which can be ignored:
+
+  ```c
+  module type Save {
+      [[nodiscard]] type Error;      // fine: an abstract type is a type of its own
+      Error save();
+  }
+
+  module disk {
+      type Error = struct {          // fine: it need not be `nodiscard` itself
+          int code;
+      };
+
+      Error save() {
+          return { 1 };
+      }
+  }
+
+  module twice(elem : Save) {
+      void run() {
+          elem::save();              // warning: unused `Error` that must be used
+          disk::save();              // fine: `disk` says nothing
+      }
+  }
+
+  module t = twice(disk);
+  ```
+- OCaml also warns at `plain`, where the mark gets lost. We do the same for `deprecated`: otherwise a second name for a module silences the warning for everyone. It counts for the argument of a functor too. There is no such warning for `nodiscard`, as a general module type such as `Plain` cannot say it for all its modules.
+
+#### What a C header says counts too
+
+```c
+// queue.h
+struct [[nodiscard]] status { int code; };
+struct status push(int n);
+__attribute__((warn_unused_result)) int pop(void);
+```
+
+```c
+// main.clm
+module queue = #include "queue.h";
+
+int main() {
+    queue::push(1);                // warning: unused `struct status` that must be used
+    queue::pop();                  // warning: unused return value of `pop` that must be used
+    (void)queue::pop();            // fine
+    return 0;
+}
+```
+
+- `warn_unused_result` is what `nodiscard` was called before C23, and clang treats the two as one.
+- glibc marks `read`, `write`, `system` and many others only if `_FORTIFY_SOURCE` is defined. Clam does not define it, so a program gets no warning for these. Of the common functions only `realloc` has the mark without it.
+
+Alternatives for all of this:
+
+- To pass the attributes through to the C and show what clang says. It finds no ignored result, as above, and there is no C with `-fsyntax-only`.
+- To ignore what we do not know, as C23 does, with a warning. `gnu::packed` changes the layout, so this is not only about a typo.
+- `noreturn` as a part of the function type, or a type without values such as `!` in Rust. It would catch a wrong pointer as well, but C23 has neither, and each function type would exist twice.
 
 ## Defer
 

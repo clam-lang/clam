@@ -1,0 +1,8 @@
+module a = #include "a";
+
+extern void quit();
+
+int main() {
+    a::quit();
+    return 0;
+}

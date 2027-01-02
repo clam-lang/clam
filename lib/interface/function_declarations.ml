@@ -50,6 +50,14 @@ let name_differs name span ~(earlier : string option) ~first_at =
     (Format.asprintf "`%s` redeclared with a different name for a parameter"
        name)
 
+let new_attribute name span ~attribute ~first =
+  let first : Attributes.first =
+    match first with
+    | In_this_file _ -> In_this_file
+    | In_the_interface -> In_the_interface
+  in
+  Attributes.added_later name span ~attribute ~first
+
 (* Declarations agree *)
 
 let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
@@ -57,6 +65,19 @@ let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
   | Constexpr, Not_constexpr | Not_constexpr, Constexpr ->
       [ constexpr_differs name span ~later ]
   | Constexpr, Constexpr | Not_constexpr, Not_constexpr -> []
+
+(* A later declaration can leave the attribute out, and the first one counts. *)
+let noreturn_agrees name span ~(earlier : returns) ~(later : returns) ~first =
+  match (earlier, later) with
+  | Returns, Never_returns ->
+      [ new_attribute name span ~attribute:"noreturn" ~first ]
+  | Returns, Returns | Never_returns, (Returns | Never_returns) -> []
+
+let nodiscard_agrees name span ~earlier ~later ~first =
+  match (earlier, later) with
+  | None, Some (_ : Attributes.mark) ->
+      [ new_attribute name span ~attribute:"nodiscard" ~first ]
+  | None, None | Some _, (Some _ | None) -> []
 
 type name_difference = {
   position : int;
@@ -104,6 +125,10 @@ let disagreements name span ~(earlier : function_) ~first ~(later : function_)
     | Declared_in_c, _ | _, Declared_in_c -> []
   in
   constexpr_agrees name span ~earlier:earlier.constexpr ~later:later.constexpr
+  @ noreturn_agrees name span ~earlier:earlier.returns ~later:later.returns
+      ~first
+  @ nodiscard_agrees name span ~earlier:earlier.nodiscard ~later:later.nodiscard
+      ~first
   @ params
 
 let first_name_difference ~(earlier : function_) ~(later : function_) =

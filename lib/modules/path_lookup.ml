@@ -222,6 +222,7 @@ let entity_at_top ~loaded module_ (token : Token.t) name =
                kind = Type;
                completeness = Defined;
                sameness = Same_symbol;
+               deprecated = None;
              })
     | None, None ->
         List.filter_map

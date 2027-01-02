@@ -232,7 +232,8 @@ let by_global imports =
     match Core_type.imported import with
     | Native symbol ->
         { others with native = Symbol.Map.update symbol add_first native }
-    | C_symbol name -> { others with c = String.Map.update name add_first c }
+    | C_symbol { name; _ } ->
+        { others with c = String.Map.update name add_first c }
     | Header_function _ | Header_variable _ | Header_macro _ -> others
   in
   List.fold_right add imports
@@ -249,7 +250,7 @@ let import_of { imports = { native; c }; _ } used =
   in
   match Core_type.imported used with
   | Native symbol -> Symbol.Map.find_opt symbol native |> same_type_or_first
-  | C_symbol name -> String.Map.find_opt name c |> same_type_or_first
+  | C_symbol { name; _ } -> String.Map.find_opt name c |> same_type_or_first
   | Header_function _ | Header_variable _ | Header_macro _ -> None
 
 let expect_variable env global slot =

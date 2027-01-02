@@ -15,12 +15,14 @@
   parser
   cst
   ast
+  attributes
   symbol
   integer
   target
   ty
   modules
   named
+  deprecated_uses
   c_headers
   c_include
   resolve

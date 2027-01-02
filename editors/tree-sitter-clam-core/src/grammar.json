@@ -1261,8 +1261,25 @@
       "type": "PREC_DYNAMIC",
       "value": -1,
       "content": {
-        "type": "SYMBOL",
-        "name": "_params"
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_params"
+          },
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_attrs"
+              },
+              {
+                "type": "BLANK"
+              }
+            ]
+          }
+        ]
       }
     },
     "_params": {
@@ -2411,8 +2428,25 @@
       ]
     },
     "param_list": {
-      "type": "SYMBOL",
-      "name": "_params"
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_params"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_attrs"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        }
+      ]
     },
     "static_assert": {
       "type": "SEQ",
@@ -6063,6 +6097,18 @@
           "value": "import"
         },
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_attrs"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
           "type": "SYMBOL",
           "name": "type"
         },
@@ -6186,6 +6232,9 @@
     }
   ],
   "conflicts": [
+    [
+      "fn_suffix"
+    ],
     [
       "ty_name",
       "e_path"

@@ -743,17 +743,6 @@ val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t
     error: cannot pass `int[]` to a variadic function
     v} *)
 
-val malformed_text : Source.Span.t -> Text.error -> Diagnostic.t
-(** [malformed_text span error] is for what is wrong between the quotes of a
-    string or a character. [error] says what, and {!Text.error} has an example
-    of each:
-
-    {v
-    '\q';
-
-    error: unknown escape sequence `\q`
-    v} *)
-
 val integer_too_large : Source.Span.t -> Diagnostic.t
 (** [integer_too_large span] is for an integer literal that no integer type has:
 
@@ -1434,6 +1423,58 @@ val end_without_return : Source.Span.t -> Ty.t -> Diagnostic.t
     }
 
     error: missing `return` in a function that returns `int`
+    v} *)
+
+val noreturn_can_return : Source.Span.t -> string -> Diagnostic.t
+(** [noreturn_can_return span name] is for the body of the `noreturn` function
+    [name] whose end can be reached. [span] is that of its closing brace:
+
+    {v
+    [[noreturn]] void example() {
+    }
+
+    error: `noreturn` function `example` can return
+    v} *)
+
+val return_in_noreturn : Source.Span.t -> string -> Diagnostic.t
+(** [return_in_noreturn span name] is for a `return` at [span] in the `noreturn`
+    function [name], also where control cannot get:
+
+    {v
+    [[noreturn]] void example() {
+        return;
+    }
+
+    error: `return` in the `noreturn` function `example`
+    v} *)
+
+val unused_result_of_function :
+  Source.Span.t -> string -> Attributes.mark -> Diagnostic.t
+(** [unused_result_of_function span name mark] is for a call at [span] of the
+    function [name], which is `nodiscard`, where nothing uses the result. The
+    text of [mark] is a note:
+
+    {v
+    [[nodiscard("it can fail")]] extern int save();
+    save();
+
+    warning: unused return value of `save` that must be used
+        = note: it can fail
+    v} *)
+
+val unused_result_of_type :
+  Source.Span.t -> Ty.t -> Attributes.mark -> Diagnostic.t
+(** [unused_result_of_type span ty mark] is for a call at [span] that returns a
+    [ty], which is `nodiscard`, where nothing uses the result:
+
+    {v
+    [[nodiscard]] type Error = struct { int code; };
+    extern Error* last();
+    extern void each(Error()* f);
+
+    f();
+
+    warning: unused `Error` that must be used
     v} *)
 
 val initializer_not_constant :

@@ -1,0 +1,35 @@
+error: attributes after the name are not supported
+    ┌─ attribute_after_name.clm:1:11
+  1 │  int after [[deprecated]] = 1;
+    │            ^^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before the type
+error: attributes after the name are not supported
+    ┌─ attribute_after_name.clm:2:12
+  2 │  type Named [[deprecated]] = int;
+    │             ^^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before `type`
+error: attributes after `struct` are not supported
+    ┌─ attribute_after_name.clm:3:22
+  3 │  type Tagged = struct [[nodiscard]] {
+    │                       ^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before `type`, as in `[[nodiscard]] type T = struct { ... };`
+error: attributes after the name are not supported
+    ┌─ attribute_after_name.clm:4:11
+  4 │      int x [[deprecated]];
+    │            ^^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before the type
+error: attributes after `enum` are not supported
+    ┌─ attribute_after_name.clm:6:20
+  6 │  type Letter = enum [[nodiscard]] { A };
+    │                     ^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before `type`, as in `[[nodiscard]] type T = enum { ... };`
+error: attributes after `enum union` are not supported
+    ┌─ attribute_after_name.clm:7:26
+  7 │  type Either = enum union [[nodiscard]] {
+    │                           ^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before `type`, as in `[[nodiscard]] type T = enum union { ... };`
+error: attributes after the name are not supported
+    ┌─ attribute_after_name.clm:11:21
+ 11 │  int parameter(int n [[maybe_unused]]) {
+    │                      ^^^^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before the type

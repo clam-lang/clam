@@ -156,6 +156,7 @@ type kind =
   | Type_reference
   | Wrapper
   | Asm_label
+  | Must_be_used
   | String_literal
   | Compound_literal
   | Size
@@ -183,6 +184,7 @@ let kinds =
       (T.compound_literal, Compound_literal);
       (T.size_of, Size);
       (T.asm_label, Asm_label);
+      (T.must_be_used, Must_be_used);
     ]
 
 let kind cursor =

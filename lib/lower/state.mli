@@ -90,6 +90,10 @@ val global_of : Symbol.t -> Interface.value -> Core.global
     is comes from the module that it is made from, and {!Mono} puts that there.
 *)
 
+val never_returns : Interface.value -> bool
+(** [never_returns value] is whether [value] is a function that is `noreturn`,
+    so that nothing after a call of it is reached. *)
+
 (** Each of the next four looks up a name that is not a local, and records that
     the module uses it, for {!used}. They raise if [symbol] has no declaration.
 *)

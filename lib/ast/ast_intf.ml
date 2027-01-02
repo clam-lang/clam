@@ -450,9 +450,13 @@ module type CAST = sig
   (** [module_expr_span e] is the part of the source that [e] covers: `b::t` in
       `module s = b::t;`. *)
 
-  val stmt_attributes : stmt -> attr_spec list
-  (** [stmt_attributes s] is the attributes written before the statement [s], as
-      the `[[a]]` of `[[a]] return 1;`. *)
+  val attributes_in : Cst.Node.t -> attr_spec list
+  (** [attributes_in node] is the attributes that are directly in [node], which
+      is what they say something about: the `[[a]]` of `[[a]] return 1;` for the
+      [ReturnStmt], and none for the [Block] around it. *)
+
+  val stmt_syntax : stmt -> Cst.Node.t
+  (** [stmt_syntax s] is the node under [s], whichever form [s] has. *)
 
   val file : Cst.Node.t -> file option
   (** [file node] is [node] as a file, which the root of every parsed tree is.

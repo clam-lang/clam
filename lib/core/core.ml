@@ -202,10 +202,12 @@ and local_kind =
 (** A function or a variable of a module, or something from C. *)
 type global =
   | Native of Symbol.t  (** of a Clam module: this one or another *)
-  | C_symbol of string
+  | C_symbol of { name : string; never_returns : bool }
       (** a function or variable of that name in C, which the program declares
           itself: `extern int putchar(int c);`. Its text is `extern::putchar`.
-      *)
+
+          [never_returns] is for a function that is declared `noreturn`. C wants
+          each file that declares the function to say so. *)
   | Header_function of string
       (** a function that a C header declares. Its text is `header::abs`. *)
   | Header_variable of { name : string; slot : slot }
@@ -284,6 +286,10 @@ type failure =
       (** `#to_enum(Color, n)`, where no enumerator of `Color` is `n` *)
   | No_case
       (** a `switch` on an enum or an enum union, whose value has no `case` *)
+  | Returned
+      (** after a call of a function that is `noreturn`, as `exit`. It says that
+          the code after the call is not reached, which the type of the function
+          does not. *)
 
 (** Where a place starts.
 

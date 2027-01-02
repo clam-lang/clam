@@ -1,0 +1,14 @@
+import [[noreturn]] void extern::quit(int);
+
+void stop(int code) {
+  int %1 = code + 1;
+  extern::quit(%1);
+  #fail "returned";
+}
+
+int pick(int n) {
+  bool %4 = n > 0;
+  if (%4) { return n; }
+  stop(1);
+  #fail "returned";
+}

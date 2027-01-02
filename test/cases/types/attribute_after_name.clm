@@ -1,0 +1,13 @@
+int after [[deprecated]] = 1;
+type Named [[deprecated]] = int;
+type Tagged = struct [[nodiscard]] {
+    int x [[deprecated]];
+};
+type Letter = enum [[nodiscard]] { A };
+type Either = enum union [[nodiscard]] {
+    int a;
+};
+
+int parameter(int n [[maybe_unused]]) {
+    return n;
+}

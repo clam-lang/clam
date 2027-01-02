@@ -140,9 +140,14 @@ type bodies
     {!Body_progress} says how far each is. {!without_size} reads the members of
     a struct that are needed, and {!finish} reads the rest. *)
 
-val bodies : structs:Ty.structs -> enums:Ty.enums -> bodies
-(** [bodies ~structs ~enums] has those that are known from the start, as those
-    of the modules that the file includes. *)
+val bodies :
+  structs:Ty.structs ->
+  enums:Ty.enums ->
+  nodiscard:Nodiscard_types.t ->
+  deprecated_members:Deprecated_members.t ->
+  bodies
+(** [bodies ~structs ~enums ~nodiscard ~deprecated_members] has those that are
+    known from the start, as those of the modules that the file includes. *)
 
 val read_body :
   bodies ->
@@ -411,6 +416,19 @@ val finish : t -> unit
     of 2^60 bytes or more. [finish] reports an array of that size, unless its
     elements are still being read, as in a function that the length of a member
     calls. Then the last [finish] of the file does. *)
+
+val nodiscard : bodies -> Nodiscard_types.t
+(** [nodiscard bodies] is which of the types that [bodies] knows are
+    `nodiscard`: those that it was made with, those that {!add_nodiscard} added,
+    and the instances of any of them. *)
+
+val deprecated_members : bodies -> Deprecated_members.t
+(** [deprecated_members bodies] is which members of the bodies that [bodies]
+    knows are `deprecated`. Those of a body are there once its members are read.
+*)
+
+val add_nodiscard : bodies -> Ty.t -> Attributes.mark -> unit
+(** [add_nodiscard bodies ty mark] notes that [ty] is `nodiscard`. *)
 
 val known_bodies : t -> bodies
 (** [known_bodies t] is what [t] was made with. *)

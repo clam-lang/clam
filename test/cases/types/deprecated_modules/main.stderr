@@ -1,0 +1,105 @@
+warning: use of deprecated functor `holds`
+    ┌─ main.clm:20:19
+ 20 │  module a = other::holds(ints); // the functor is deprecated
+    │                    ^^^^^ this is deprecated
+    = note: use `holds2`
+warning: use of deprecated module `old`
+    ┌─ main.clm:24:19
+ 24 │  module d = other::old;
+    │                    ^^^ this is deprecated
+warning: use of deprecated module `old`
+    ┌─ main.clm:25:19
+ 25 │  module e = other::old::inner; // `old` is in the path
+    │                    ^^^ this is deprecated
+warning: use of deprecated module `old`
+    ┌─ main.clm:26:14
+ 26 │  using other::old::n;
+    │               ^^^ this is deprecated
+warning: use of deprecated module `old`
+    ┌─ main.clm:27:21
+ 27 │  using module other::old;
+    │                      ^^^ this is deprecated
+warning: use of deprecated module type `OldType`
+    ┌─ main.clm:29:18
+ 29 │  module takes(t : OldType) {
+    │                   ^^^^^^^ this is deprecated
+warning: unused return value of `size` that must be used
+    ┌─ main.clm:35:9
+ 35 │          s::size(); // nodiscard by the module type
+    │          ^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: use of deprecated function `old_size`
+    ┌─ main.clm:36:19
+ 36 │          return s::old_size(); // deprecated by the module type
+    │                    ^^^^^^^^ this is deprecated
+    = note: gone soon
+warning: unused return value of `size` that must be used
+    ┌─ main.clm:49:5
+ 49 │      a::size(); // nodiscard
+    │      ^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `size` that must be used
+    ┌─ main.clm:50:5
+ 50 │      b::size();
+    │      ^^^^^^^^^ the result is ignored
+    = note: the size
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `size` that must be used
+    ┌─ main.clm:51:5
+ 51 │      again::size();
+    │      ^^^^^^^^^^^^^ the result is ignored
+    = note: the size
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `size` that must be used
+    ┌─ main.clm:52:5
+ 52 │      c::size();
+    │      ^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: use of deprecated type `Box`
+    ┌─ main.clm:53:8
+ 53 │      b::Box box = { 1 }; // deprecated type
+    │         ^^^ this is deprecated
+warning: use of deprecated type `Box`
+    ┌─ main.clm:54:12
+ 54 │      again::Box other_box = { 2 };
+    │             ^^^ this is deprecated
+warning: use of deprecated member `second`
+    ┌─ main.clm:55:32
+ 55 │      Pair pair = { .first = 1, .second = 2 }; // the member is named
+    │                                 ^^^^^^ this is deprecated
+warning: use of deprecated member `second`
+    ┌─ main.clm:56:28
+ 56 │      Pair positional = { 1, 2 }; // for the member by its place
+    │                             ^ this is deprecated
+warning: use of deprecated function `old_size`
+    ┌─ main.clm:57:20
+ 57 │      int total = b::old_size();
+    │                     ^^^^^^^^ this is deprecated
+warning: use of deprecated function `old_size`
+    ┌─ main.clm:58:17
+ 58 │      total += c::old_size();
+    │                  ^^^^^^^^ this is deprecated
+    = note: gone soon
+warning: use of deprecated module `old`
+    ┌─ main.clm:61:21
+ 61 │      total += other::old::inner::m;
+    │                      ^^^ this is deprecated
+warning: use of deprecated variable `parameter`
+    ┌─ main.clm:62:14
+ 62 │      total += parameter;
+    │               ^^^^^^^^^ this is deprecated
+warning: use of deprecated member `one`
+    ┌─ main.clm:64:15
+ 64 │          case .one(value): total += value;
+    │                ^^^ this is deprecated
+    = note: use none
+warning: implicit fallthrough into a `switch` case
+    ┌─ main.clm:65:9
+ 65 │          case .none: break;
+    │          ^^^^^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: use of deprecated member `one`
+    ┌─ main.clm:67:22
+ 67 │      Choice made = { .one = 1 };
+    │                       ^^^ this is deprecated
+    = note: use none

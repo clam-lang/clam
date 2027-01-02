@@ -1,0 +1,110 @@
+module lib = #include "<stdlib.h>";
+
+type Choice = enum union {
+    void none;
+    int some;
+};
+
+[[noreturn]] void direct() {} // the end is reached
+
+[[noreturn]] void with_return() { return; }
+
+[[noreturn]] void loop_break(int n) {
+    while (true) {
+        if (n == 3) {
+            break; // leaves the loop, then the end
+        }
+    }
+}
+
+[[noreturn]] void loop_condition(int n) {
+    while (n != 3) {}
+}
+
+[[noreturn]] void by_switch(int n) {
+    switch (n) {
+        case 1: lib::abort();
+        default: break;
+    }
+}
+
+[[noreturn]] void by_labelled(int n) {
+    outer: for (;;) {
+        for (;;) {
+            if (n == 3) {
+                break outer;
+            }
+        }
+    }
+}
+
+[[noreturn]] void in_and(bool c) {
+    bool b = c && stops(); // `stops` may not be called
+}
+
+[[noreturn]] void in_or(bool c) {
+    bool b = c || stops();
+}
+
+[[noreturn]] void in_conditional(bool c) {
+    int n = c ? 1 : never();
+}
+
+[[noreturn]] void in_if(bool c) {
+    if (c) {
+        lib::abort();
+    }
+}
+
+[[noreturn]] void through_pointer() {
+    auto f = lib::abort;
+    f(); // a call through a pointer can return
+}
+
+[[noreturn]] void in_case(Choice choice) {
+    switch (choice) {
+        case .none: lib::abort();
+        case .some(n):
+            if (n > 0) {
+                lib::exit(n);
+            }
+    }
+}
+
+[[noreturn]] void constant_false() {
+    if (false) {
+        lib::abort();
+    }
+}
+
+[[noreturn]] void do_once() {
+    do {
+        break;
+    } while (true);
+}
+
+[[noreturn]] void in_coalesce(int*? p) {
+    int* q = p ?? at_never();
+}
+
+[[noreturn]] void zero_loop() {
+    for (int i = 0; i < 0; i++) {
+        lib::abort();
+    }
+}
+
+[[noreturn]] void deferred(int n) {
+    defer lib::abort();
+    if (n == 1) {
+        return; // the `defer` runs `abort` before it returns
+    }
+    lib::exit(0);
+}
+
+[[noreturn]] bool stops() { lib::abort(); }
+
+[[noreturn]] int never() { lib::abort(); }
+
+[[noreturn]] int* at_never() { lib::abort(); }
+
+int main() { return 0; }

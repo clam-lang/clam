@@ -275,7 +275,8 @@ and non_void_rvalue st (e : Typed.expr) =
   | Call { callee; args } ->
       let* call = call st callee args in
       let result = temporary st.supply (ty e.ty) in
-      let+ () = emit st.supply (call (Some result)) in
+      let* () = emit st.supply (call (Some result)) in
+      let+ () = fail_if_returned st callee ~at:e.span in
       use (Load (place_of_local result))
   | Invalid -> failwith "an expression that was reported reached Lower"
 
@@ -586,6 +587,20 @@ and call st (callee : Typed.expr) args =
       let+ callee, args = both ~hold:(hold st.supply) callee args in
       fun result -> Core.Call { result; callee; args }
 
+(* After a call of a function that is `noreturn`, so that Core does not go on from
+   there either:
+
+     int pick(int n) {            int pick(int n) {
+         if (n > 0) return n;         if (%1) { return n; }
+         c::exit(1);                  header::exit(1);
+     }                                #fail "returned";
+                                  } *)
+and fail_if_returned st (callee : Typed.expr) ~at =
+  match callee.kind with
+  | Function symbol when never_returns (use_global st symbol) ->
+      emit st.supply (Fail { failure = Returned; at = position st at })
+  | _ -> pure ()
+
 (* An expression whose value is not used. Only the kinds that have something
    else to do than to compute it have an arm. A `x++;` needs no copy of the old
    value, so it is `x = x + 1;`. *)
@@ -594,7 +609,8 @@ and effects st (e : Typed.expr) : unit Build.t =
   match (e.ty, e.kind) with
   | _, Call { callee; args } ->
       let* call = call st callee args in
-      emit st.supply (call None)
+      let* () = emit st.supply (call None) in
+      fail_if_returned st callee ~at:e.span
   | Void, Convert { value; _ } -> effects st value
   | Void, Conditional { condition = c; then_; else_ } ->
       let* c = condition st c in

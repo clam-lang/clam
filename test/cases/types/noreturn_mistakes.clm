@@ -1,0 +1,54 @@
+module stdlib = #include "<stdlib.h>";
+
+[[noreturn]] void stop(int code) {
+    if (code > 0) {
+        stdlib::exit(code);
+    }
+}
+
+[[noreturn]] int leave(int code) { return code; }
+
+[[noreturn]] void after(int code) {
+    stdlib::exit(code);
+    return;
+}
+
+[[noreturn]] void breaks(int n) {
+    loop {
+        if (n > 0) {
+            break;
+        }
+    }
+}
+
+[[noreturn]] void deferred(int n) {
+    defer {
+        if (n > 0) {
+            stdlib::exit(n);
+        }
+    }
+}
+
+[[noreturn]] void empty() {}
+
+// `noreturn` is no part of the type of a function.
+[[noreturn]] void through_a_pointer() {
+    void(int)* p = stdlib::exit;
+    p(1);
+}
+
+int missing(int n) {
+    void(int)* p = stop;
+    if (n > 0) {
+        return n;
+    }
+    p(1);
+}
+
+[[noreturn]] int fails() { stdlib::abort(); }
+
+int may_go_on(int n) { n > 0 && fails() > 0; }
+
+int one_branch(int n) { n > 0 ? fails() : 1; }
+
+[[noreturn]] void main() { stdlib::abort(); }

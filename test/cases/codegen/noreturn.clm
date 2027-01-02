@@ -1,0 +1,12 @@
+// C wants each file that declares `quit` to say that it does not return. A
+// function of Clam is checked, and after a call of one Core does not go on.
+[[noreturn]] extern void quit(int code);
+
+[[noreturn]] void stop(int code) { quit(code + 1); }
+
+int pick(int n) {
+    if (n > 0) {
+        return n;
+    }
+    stop(1);
+}

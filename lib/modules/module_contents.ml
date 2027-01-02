@@ -24,6 +24,8 @@ let empty id =
     modules = Names.empty;
     undefined_modules = String.Set.empty;
     module_types = Names.empty;
+    deprecated_modules = Names.empty;
+    deprecated_module_types = Names.empty;
     other_names = Not_declared;
     given_types = String.Set.empty;
     tags = Names.empty;
@@ -711,6 +713,38 @@ let rec applications_around : around option -> application_around list =
   | Some { application; made; arguments; outer; _ } ->
       { application_id = application; made; arguments }
       :: applications_around outer
+
+let deprecated_module name m = Names.find_opt name m.deprecated_modules
+
+let deprecated_module_type name m =
+  Names.find_opt name m.deprecated_module_types
+
+type hidden = { hidden_name : string; says : Attributes.mark }
+
+let hidden_deprecations pairs =
+  let hidden_in { path; declared; other } =
+    let hidden name ~(wanted : Attributes.mark option) ~found =
+      match (wanted, found) with
+      | None, Some says ->
+          Some { hidden_name = String.concat "::" (path @ [ name ]); says }
+      | None, None | Some _, (Some _ | None) -> None
+    in
+    let entity (name, entry) =
+      match (entry, find name other) with
+      | Known { deprecated = wanted; _ }, Some (Known { deprecated = found; _ })
+        ->
+          hidden name ~wanted ~found
+      | (Known _ | Unknown | Unusable _), _ -> None
+    in
+    let module_ (name, _) =
+      hidden name
+        ~wanted:(deprecated_module name declared)
+        ~found:(deprecated_module name other)
+    in
+    List.filter_map entity (Names.bindings declared.entities)
+    @ List.filter_map module_ (Names.bindings declared.modules)
+  in
+  List.concat_map hidden_in pairs
 
 let symbol_in m symbol =
   match find (Symbol.name symbol) m with

@@ -28,7 +28,7 @@ module.exports = grammar(clam, {
     _declaration: ($, original) => choice(original, $.import_decl),
 
     import_decl: ($) =>
-      seq('import', $.type, field('name', $.path), optional($.param_list), ';'),
+      seq('import', optional($._attrs), $.type, field('name', $.path), optional($.param_list), ';'),
 
     // `extern::f` is a C symbol, `header::f` is from a C header, and so is the type
     // `<C>::Point@(h.h:8)`.

@@ -1,0 +1,25 @@
+module type Any { type Key; }
+
+[[deprecated("use `holds2`")]] module holds(elem : Any) {
+    type Box = struct { elem::Key key; };
+
+    [[nodiscard]] int size() { return 1; }
+}
+
+module holds2(elem : Any) {
+    [[deprecated]] type Box = struct { elem::Key key; };
+
+    [[nodiscard("the size")]] int size() { return 2; }
+
+    [[deprecated]] int old_size() {
+        return size(); // none: a use in the functor itself of what is not deprecated
+    }
+}
+
+[[deprecated]] module old {
+    int n = 1;
+
+    module inner {
+        int m = 2;
+    }
+}

@@ -70,6 +70,7 @@ type contents = {
   included_modules : Symbol.Module_id.t list;
   externs : Externs.seen;
   constexpr : constexpr;
+  has_deprecated : bool;
   diagnostics : Source.Diagnostic.t list;
 }
 

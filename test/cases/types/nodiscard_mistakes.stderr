@@ -1,0 +1,14 @@
+warning: `nodiscard` has no effect on a function that returns `void`
+    ┌─ nodiscard_mistakes.clm:1:20
+  1 │  [[nodiscard]] void nothing() {}
+    │                     ^^^^^^^ this returns `void`
+error: `later` redeclared with a new `nodiscard` attribute
+    ┌─ nodiscard_mistakes.clm:9:19
+  9 │  [[nodiscard]] int later() { return 1; }
+    │                    ^^^^^ the first declaration is not `nodiscard`
+    = help: write it on the first declaration
+warning: unused return value of `declared` that must be used
+    ┌─ nodiscard_mistakes.clm:12:5
+ 12 │      declared();
+    │      ^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended

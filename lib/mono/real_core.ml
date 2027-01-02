@@ -25,7 +25,7 @@ let once imports =
         | None -> ((symbols, c), imports)
         | Some all -> ((Symbol.Map.add symbol all symbols, c), import :: imports)
         )
-    | C_symbol name -> (
+    | C_symbol { name; _ } -> (
         let others = String.Map.find_opt name c |> Option.value ~default:[] in
         match add_to others import with
         | None -> ((symbols, c), imports)

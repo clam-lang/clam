@@ -1,0 +1,13 @@
+module c = #include "<stdlib.h>";
+
+void stop(int code) {
+    if (code > 0) {
+        c::exit(code);
+    }
+} // `stop` is `noreturn` by the `.clmi`, and can return
+
+[[noreturn]] void plain(int code) { // the first declaration has none
+    c::exit(code);
+}
+
+void fine(int code) { c::exit(code); }

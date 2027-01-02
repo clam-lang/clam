@@ -1,0 +1,7 @@
+module lib = #include "<stdlib.h>";
+module io = #include "<stdio.h>";
+
+[[noreturn]] int main() { // `main` itself never returns
+    io::printf(c"before\n");
+    lib::exit(3);
+}

@@ -19,6 +19,8 @@
   floating
   zarith
   target
+  text
+  attributes
   macro
   ty
   value_facts

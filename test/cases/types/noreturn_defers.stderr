@@ -1,0 +1,24 @@
+error: `noreturn` function `defer_in_if` can return
+    ┌─ noreturn_defers.clm:13:1
+ 13 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `break_before_defer` can return
+    ┌─ noreturn_defers.clm:22:1
+ 22 │  }
+    │  ^ the end of the function can be reached
+error: `return` in the `noreturn` function `return_before_defer`
+    ┌─ noreturn_defers.clm:26:9
+ 26 │          return;
+    │          ^^^^^^^ this returns
+error: `noreturn` function `defer_of_loop_body` can return
+    ┌─ noreturn_defers.clm:35:1
+ 35 │  } // `n` may be 0
+    │  ^ the end of the function can be reached
+error: `noreturn` function `defer_in_switch` can return
+    ┌─ noreturn_defers.clm:44:1
+ 44 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `inner_only` can return
+    ┌─ noreturn_defers.clm:66:1
+ 66 │  }
+    │  ^ the end of the function can be reached

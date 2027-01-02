@@ -1,0 +1,38 @@
+module stdio = #include "<stdio.h>";
+
+[[maybe_unused]] module helpers {
+    [[maybe_unused]] int unused = 1;
+}
+
+[[maybe_unused]] module type Any { [[maybe_unused]] type Key; }
+
+[[maybe_unused]] type Count = int;
+
+[[maybe_unused]] type Point = struct { [[maybe_unused]] int x; int y; };
+
+type Color = enum {
+    RED [[maybe_unused]] = 1,
+    GREEN [[]],
+};
+
+[[maybe_unused]] int twice([[maybe_unused]] int n) [[unsequenced]] {
+    return 2 * n;
+}
+
+int thrice(int n) [[reproducible]] [[__unsequenced__]];
+
+int thrice(int n) { return 3 * n; }
+
+// The attribute is no part of the type of the function.
+int apply(int(int)[[unsequenced]]* f, int n) { return f(n); }
+
+int main() {
+    [[maybe_unused]] Point p = { 1, 2 };
+    int(int)[[reproducible]]* f = thrice;
+    int(int)* g = f;
+    [[maybe_unused]] outer: loop {
+        break outer;
+    }
+    stdio::printf(c"%d %d %d\n", twice(1), apply(f, 1), apply(g, (int)GREEN));
+    return 0;
+}

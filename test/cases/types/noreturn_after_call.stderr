@@ -1,0 +1,52 @@
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:13:1
+ 13 │  } // missing `return`
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:17:1
+ 17 │  }
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:22:1
+ 22 │  } // through a pointer
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:28:1
+ 28 │  }
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:34:1
+ 34 │  } // the `defer` is of the inner block
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:40:1
+ 40 │  }
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_after_call.clm:48:1
+ 48 │  }
+    │  ^ the end of the function can be reached
+error: used variable `x` is possibly uninitialized
+    ┌─ noreturn_after_call.clm:58:12
+ 58 │      return x; // `x` may have no value
+    │             ^ `x` used here but it is possibly uninitialized
+error: cannot dereference a pointer that may be null
+    ┌─ noreturn_after_call.clm:65:12
+ 65 │      return *p; // may be null
+    │             ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
+    ┌─ noreturn_after_call.clm:73:12
+ 73 │      return *p;
+    │             ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
+    ┌─ noreturn_after_call.clm:79:16
+ 79 │          return *p; // the `defer` has not run yet
+    │                 ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+warning: implicit fallthrough into a `switch` case
+    ┌─ noreturn_after_call.clm:90:9
+ 90 │          case 2:
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended

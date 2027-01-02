@@ -1,0 +1,68 @@
+module lib = #include "<stdlib.h>";
+module io = #include "<stdio.h>";
+
+[[noreturn]] void stop() { lib::exit(0); }
+
+[[noreturn]] void defer_in_if(bool c) {
+    while (true) {
+        if (c) {
+            defer stop();
+        }
+        break; // reached if `c` is false
+    }
+}
+
+[[noreturn]] void break_before_defer(bool c) {
+    while (true) {
+        if (c) {
+            break; // no `defer` yet
+        }
+        defer stop();
+    }
+}
+
+[[noreturn]] void return_before_defer(bool c) {
+    if (c) {
+        return;
+    }
+    defer stop();
+}
+
+[[noreturn]] void defer_of_loop_body(int n) {
+    for (int i = 0; i < n; i++) {
+        defer stop();
+    }
+} // `n` may be 0
+
+[[noreturn]] void defer_in_switch(int n) {
+    switch (n) {
+        case 1:
+            defer stop();
+            break;
+        default: break;
+    }
+}
+
+[[noreturn]] void outer_defer(bool c) {
+    outer: while (true) {
+        defer io::printf(c"outer\n");
+        while (true) {
+            defer stop();
+            break outer; // fine
+        }
+    }
+}
+
+[[noreturn]] void inner_only(bool c) {
+    outer: while (true) {
+        while (true) {
+            if (c) {
+                break outer; // the `defer` below is not registered yet
+            }
+            defer stop();
+            break;
+        }
+    }
+}
+
+int main() { return 0; }

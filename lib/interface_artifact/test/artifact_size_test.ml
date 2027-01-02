@@ -126,7 +126,7 @@ module type Mine {
     module b = big;
 }
 |};
-  [%expect {| 4800 words |}]
+  [%expect {| 5000 words |}]
 
 let%expect_test "a name that a `using` takes from a file does not contain it" =
   print_growth {|module big = #include "big";
@@ -275,4 +275,4 @@ module type Mine {
     module b = big;
 }
 |};
-  [%expect {| 24000 words |}]
+  [%expect {| 24400 words |}]

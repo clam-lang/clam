@@ -1,0 +1,61 @@
+warning: use of deprecated type `Handle`
+    ┌─ lib.clmi:10:1
+ 10 │  Handle* last(); // a use in the interface itself
+    │  ^^^^^^ this is deprecated
+warning: use of deprecated module `slow`
+    ┌─ main.clm:4:7
+  4 │  using slow::{next, Any}; // `slow` is used
+    │        ^^^^ this is deprecated
+warning: use of deprecated module `slow`
+    ┌─ main.clm:5:14
+  5 │  using module slow;
+    │               ^^^^ this is deprecated
+warning: use of deprecated functor `keep`
+    ┌─ main.clm:7:20
+  7 │  module kept = lib::keep(lib::keys);
+    │                     ^^^^ this is deprecated
+warning: use of deprecated module `keys`
+    ┌─ main.clm:7:30
+  7 │  module kept = lib::keep(lib::keys);
+    │                               ^^^^ this is deprecated
+warning: use of deprecated function `before`
+    ┌─ main.clm:10:5
+ 10 │      before(1);
+    │      ^^^^^^ this is deprecated
+    = note: use `next`
+warning: use of deprecated function `before`
+    ┌─ main.clm:11:10
+ 11 │      lib::before(2);
+    │           ^^^^^^ this is deprecated
+    = note: use `next`
+warning: use of deprecated function `putchar`
+    ┌─ main.clm:12:10
+ 12 │      lib::putchar(3);
+    │           ^^^^^^^ this is deprecated
+warning: use of deprecated type `Handle`
+    ┌─ main.clm:14:10
+ 14 │      lib::Handle* handle = lib::last();
+    │           ^^^^^^ this is deprecated
+error: `next` redeclared with a new `deprecated` attribute
+    ┌─ lib.clm:6:20
+  6 │  [[deprecated]] int next(int n) { return before(n); }
+    │                     ^^^^ the first declaration is not `deprecated`
+    = note: the first declaration is in the `.clmi`
+    = help: write it on the first declaration
+error: `Plain` redeclared with a new `deprecated` attribute
+    ┌─ lib.clm:8:21
+  8 │  [[deprecated]] type Plain = int;
+    │                      ^^^^^ the first declaration is not `deprecated`
+    = note: the first declaration is in the `.clmi`
+    = help: write it on the first declaration
+error: `others` redeclared with a new `deprecated` attribute
+    ┌─ lib.clm:16:23
+ 16 │  [[deprecated]] module others {
+    │                        ^^^^^^ the first declaration is not `deprecated`
+    = note: the first declaration is in the `.clmi`
+    = help: write it on the first declaration
+error: `twice` redeclared with a new `deprecated` attribute
+    ┌─ lib.clm:33:20
+ 33 │  [[deprecated]] int twice(int n) { return 2 * n; }
+    │                     ^^^^^ the first declaration is not `deprecated`
+    = help: write it on the first declaration

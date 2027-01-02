@@ -1,0 +1,81 @@
+module type Any {}
+
+module type Plain {
+    type Key;
+    int next();
+}
+
+module type Careful {
+    [[deprecated("use `Plain`")]] type Key;
+    [[deprecated]] type Pair = struct {
+        [[deprecated("one")]] int first;
+        int second;
+    };
+    [[deprecated("use `after`")]] int next();
+    Pair pair();
+}
+
+module a {
+    type Key = int;
+    type Pair = struct { int first; int second; };
+
+    [[deprecated("it is slow")]] int next() { return 1; }
+
+    Pair pair() { return { 1, 2 }; }
+}
+
+module plain : Plain = a; // `Plain` hides that `next` is deprecated
+module careful : Careful = a;
+
+module twice(elem : Careful) {
+    type Both = struct { [[deprecated]] elem::Key first; };
+
+    int run() { return elem::next() + elem::pair().first; }
+}
+
+module t = twice(a);
+
+module uses(elem : Plain) {
+    int run() { return elem::next(); }
+}
+
+module u = uses(a); // here too
+
+// It says so itself, and nothing else would.
+module body : Plain {
+    type Key = int;
+
+    [[deprecated]] int next() { return 1; }
+}
+
+module makes(elem : Any) : Plain {
+    type Key = int;
+
+    [[deprecated("in a functor")]] int next() { return 1; }
+}
+
+module made = makes(a);
+
+module type Outer {
+    module inner : Plain;
+    module again : Plain;
+}
+
+module outer {
+    module inner = a;
+
+    [[deprecated]] module again = plain;
+}
+
+module o : Outer = outer;
+
+int both(t::Both b) { return b.first; }
+
+int main() {
+    plain::next(); // fine: `Plain` says nothing
+    careful::next();
+    a::next();
+    made::next(); // fine, as for `plain`
+    careful::Pair p = careful::pair();
+    return p.first + p.second + a::pair().first;
+}

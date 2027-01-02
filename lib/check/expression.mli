@@ -144,6 +144,19 @@ val infer_opt : State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
 (** [infer_opt st ~within e] is as [infer], for a part that can be missing from
     the tree. *)
 
+val ignored : State.t -> Ast.expr -> Typed.expr
+(** [ignored st e] is [infer st e] for an [e] whose value nothing uses, as it is
+    a whole statement. It warns of each call in [e] with a result that must be
+    used:
+
+    {v
+    [[nodiscard]] extern int next();
+
+    next();                     a warning
+    (void)next();               none: the cast uses it
+    next() > 1 ? next() : 0;    a warning for the second call
+    v} *)
+
 val infer_non_void :
   State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
 (** [infer_non_void st ~within e] is as [infer_opt], but reports an [e] of type

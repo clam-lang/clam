@@ -81,10 +81,22 @@ module Types = struct
         (** by a C header, where C's rules hold: the names of the parameters do
             not count *)
 
+  (** Whether a call of a function comes back, as its first declaration says. *)
+  type returns =
+    | Returns
+    | Never_returns
+        (** `[[noreturn]] void stop();`, and `exit` of `<stdlib.h>`. What
+            follows a call is not reachable. *)
+
   type function_ = {
     signature : Ty.signature;
     constexpr : constexpr;
     params : params;
+    returns : returns;
+    nodiscard : Attributes.mark option;
+        (** `[[nodiscard]] int next();`, on its first declaration. It is [None]
+            also if only the type of the result has the attribute, which is in
+            {!Nodiscard_types}. *)
   }
 
   (** What a name that is not a type is. *)
@@ -308,6 +320,8 @@ module Types = struct
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
+    nodiscard : Nodiscard_types.t;
+    deprecated_members : Deprecated_members.t;
     realized : realized;  (** for `Mono` *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
@@ -428,6 +442,8 @@ module type S = sig
 
   module Elaborate = Elaborate
   module Annotation = Annotation
+  module Nodiscard_types = Nodiscard_types
+  module Deprecated_members = Deprecated_members
   module Static_of_header = Static_of_header
 
   val empty : t

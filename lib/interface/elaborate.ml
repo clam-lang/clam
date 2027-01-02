@@ -39,6 +39,7 @@ type declared_member = {
   member : Ty.member;
   span : Source.Span.t;
   name_span : Source.Span.t option;
+  deprecated : Attributes.mark option;
       (** the `x` of `int x;`, and [None] for a member with no name or one of an
           instance, which is not written there *)
 }
@@ -88,6 +89,8 @@ and store = {
 and bodies = {
   structs : Ty.structs ref;
   mutable enums : Ty.enums;
+  mutable nodiscard : Nodiscard_types.t;
+  mutable deprecated_members : Deprecated_members.t;
   progress : (waiting, members_read) Body_progress.t;
   mutable with_reported_part : Body_id.Set.t;
       (** those with a member that was reported, or that are too large *)
@@ -130,11 +133,14 @@ and body_origin =
   | Instance_of of { from : Body_id.t; sizes : checked_in; asked_by : t }
   | Given_body
 
+let add_nodiscard bodies ty mark =
+  bodies.nodiscard <- Nodiscard_types.add ty mark bodies.nodiscard
+
 let known_body { structs; progress; _ } id =
   if Body_progress.is_known progress id then Body_id.Map.find_opt id !structs
   else failwith "the members of a struct that are still being read"
 
-let bodies ~structs ~enums =
+let bodies ~structs ~enums ~nodiscard ~deprecated_members =
   let rec bodies =
     lazy
       (let structs = ref structs in
@@ -146,6 +152,8 @@ let bodies ~structs ~enums =
        {
          structs;
          enums;
+         nodiscard;
+         deprecated_members;
          progress = Body_progress.create ();
          with_reported_part = Body_id.Set.empty;
          layout_of = Layout.of_type (fun id -> Body_id.Map.find id !structs);
@@ -192,6 +200,8 @@ let inside t owner ~constant ~name ~tag ~declare =
 let known_bodies t = t.store.bodies
 let structs t = !(t.store.bodies.structs)
 let enums t = t.store.bodies.enums
+let nodiscard (bodies : bodies) = bodies.nodiscard
+let deprecated_members (bodies : bodies) = bodies.deprecated_members
 let is_assignable t = t.store.bodies.is_assignable
 let has_zero t = t.store.bodies.has_zero
 let has_size_zero t = t.store.bodies.has_size_zero
@@ -639,10 +649,6 @@ let enumerators t ~fixed node =
     |> List.mapi (fun k node -> Option.bind (Enumerator.name node) (named k))
     |> List.filter_map Fun.id
   in
-  Array.iter
-    (fun node ->
-      report_all t (Annotation.attributes (Enumerator.attributes node)))
-    nodes;
   List.iter
     (fun (k, token, _) ->
       t.declare (Being_read { token; value = (fun () -> value k) }))
@@ -902,7 +908,6 @@ and signature t node suffix result : Ty.signature =
   }
 
 and param t node : Ty.t =
-  report_all t (Annotation.attributes (Param.attributes node));
   match Param.ty node with
   | None -> Error
   | Some ty ->
@@ -1100,7 +1105,7 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
       |> Option.and_then (fun ({ value; _ } : Integer.typed_value) ->
           of_width laid_out_as value)
 
-let bit_field t kind slot node width =
+let bit_field t kind slot ~deprecated node width =
   match (kind, span node) with
   | _, None -> None
   | Enum_union_body _, _ ->
@@ -1119,6 +1124,7 @@ let bit_field t kind slot node width =
               member = { name; slot; bits = Some bits; is_unaligned = false };
               span;
               name_span;
+              deprecated;
             }
       | Some bits, None ->
           let slot = Ty.mutable_ slot.ty in
@@ -1127,6 +1133,7 @@ let bit_field t kind slot node width =
               member = { name; slot; bits = Some bits; is_unaligned = false };
               span;
               name_span;
+              deprecated;
             }
       (* It is still a member, so that its uses are not reported. *)
       | None, Some _ ->
@@ -1136,13 +1143,14 @@ let bit_field t kind slot node width =
               member = { name; slot; bits = None; is_unaligned = false };
               span;
               name_span;
+              deprecated;
             }
       | None, None -> None)
 
-let member t kind slot node =
+let member t kind slot ~deprecated node =
   let name_token = Member_declarator.name node in
   match (Member_declarator.width node, name_token) with
-  | Some width, _ -> bit_field t kind slot node width
+  | Some width, _ -> bit_field t kind slot ~deprecated node width
   | None, Some ({ span = name_span; _ } as token) -> (
       match (Token.name token, span node) with
       | Some name, Some span ->
@@ -1152,6 +1160,7 @@ let member t kind slot node =
                 { name = Some name; slot; bits = None; is_unaligned = false };
               span;
               name_span = Some name_span;
+              deprecated;
             }
       | None, _ | _, None -> None)
   | None, None -> None
@@ -1184,6 +1193,7 @@ let anonymous t kind slot node =
           member = { name = None; slot; bits = None; is_unaligned = false };
           span;
           name_span = None;
+          deprecated = None;
         };
       ]
   | Enum_union_body _, Some _, Some span ->
@@ -1197,7 +1207,6 @@ let members t kind = function
       []
   | Member_error _ -> []
   | Member_declaration node -> (
-      report_all t (Annotation.attributes (Member.attributes node));
       report_all t (Annotation.alignas (Member.alignas node));
       let slot =
         Member.ty node
@@ -1205,7 +1214,9 @@ let members t kind = function
       in
       match Member.declarators node with
       | [] -> anonymous t kind slot node
-      | declarators -> List.filter_map (member t kind slot) declarators)
+      | declarators ->
+          let deprecated = Attributes.deprecated (Member.attributes node) in
+          List.filter_map (member t kind slot ~deprecated) declarators)
 
 (* The names that a body declares, each once, with those in its anonymous
    members: `x`, `whole` and `part` for
@@ -1283,15 +1294,19 @@ let check_tags t kind members =
 let note_member_declarations t body_id members =
   let site : Named.site = Declares_here (Named.body_written_in body_id) in
   members
-  |> List.iteri (fun index { member; name_span; _ } ->
+  |> List.iteri (fun index { member; name_span; deprecated; _ } ->
       match (member.name, name_span) with
-      | Some _, Some span ->
+      | Some name, Some span ->
           let declaration : Named.name =
             {
               span;
               referent = Member { body_id; index };
               site;
               bound_in = None;
+              deprecated =
+                Option.map
+                  (fun says : Named.deprecated -> { name; kind = Member; says })
+                  deprecated;
             }
           in
           t.store.member_declarations <-
@@ -1369,6 +1384,10 @@ let read_written bodies id ({ kind; items; within } as written) =
       check_tags within kind declared;
       set_body bodies id (body_of_kind kind (Iarray.of_list members));
       note_member_declarations within id declared;
+      bodies.deprecated_members <-
+        Deprecated_members.add id
+          (List.map (fun { deprecated; _ } -> deprecated) declared)
+          bodies.deprecated_members;
       read_declared declared (Written_body within))
 
 (* A type of the module's own interface, with what this file defines put in it.
@@ -1595,7 +1614,11 @@ and read_instance bodies id { of_; substitution; used_at; sizes; asked_by } =
     | Another_file -> ());
     let body = Ty.substitute_body substitution body in
     set_body bodies id body;
-    let declared member = { member; span = used_at; name_span = None } in
+    bodies.deprecated_members <-
+      Deprecated_members.instantiate id ~of_ bodies.deprecated_members;
+    let declared member =
+      { member; span = used_at; name_span = None; deprecated = None }
+    in
     let declared = Iarray.to_list (Ty.members_of body) |> List.map declared in
     Some (read_declared declared (Instance_of { from = of_; sizes; asked_by }))
 
@@ -1611,6 +1634,7 @@ and read_instance bodies id { of_; substitution; used_at; sizes; asked_by } =
 let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
   let { bodies; left_to_others; _ } = t.store in
   let { structs; enums; progress; _ } = bodies in
+  bodies.nodiscard <- Nodiscard_types.instantiate id ~of_ bodies.nodiscard;
   let ask left_to_others =
     t.store.left_to_others <- left_to_others;
     wait_for_members t id

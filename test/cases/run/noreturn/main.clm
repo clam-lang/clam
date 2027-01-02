@@ -1,0 +1,158 @@
+module c = #include "leaves.h";
+
+type Kind = enum {
+    FIRST,
+    SECOND,
+    THIRD,
+};
+
+module type Stops {
+    [[noreturn]] void stop(int code);
+    [[noreturn]] int give(int code);
+}
+
+module type Plain { void stop(int code); }
+
+module quits {
+    [[noreturn]] void stop(int code) {
+        c::printf(c"stop %d\n", code);
+        c::exit(code);
+    }
+
+    // It can still have a result, which no one ever gets.
+    [[noreturn]] int give(int code) { stop(code); }
+}
+
+// What a header declares can be the member of a module.
+module from_header : { [[noreturn]] void exit(int code); } = c;
+module plain : Plain = quits;
+
+module checked(elem : Stops) {
+    int positive(int n) {
+        if (n > 0) {
+            return n;
+        }
+        elem::stop(2);
+    }
+
+    int given(int n) { return n > 0 ? n : elem::give(3); }
+}
+
+module numbers = checked(quits);
+
+int by_attribute(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    c::by_attribute(1);
+}
+
+int by_old_attribute(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    c::by_old_attribute(1);
+}
+
+int by_keyword(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    c::by_keyword(1);
+}
+
+int by_gnu(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    c::by_gnu(1);
+}
+
+int by_gnu_prefix(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    c::by_gnu_prefix(1);
+}
+
+int by_later(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    c::by_later(1);
+}
+
+int in_parentheses(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    (quits::stop)(1);
+}
+
+int in_header_type(int n) {
+    if (n > 0) {
+        return 1;
+    }
+    from_header::exit(1);
+}
+
+int weight(Kind kind) {
+    int weight;
+    switch (kind) {
+        case FIRST:
+            weight = 1;
+            break;
+        case SECOND: quits::stop(1); // no `break`, and no warning
+        case THIRD:
+            weight = 3;
+            break;
+    }
+    return weight; // it has a value on every path to here
+}
+
+int length(const char*? text) {
+    if (text == nullptr) {
+        quits::stop(1);
+    }
+    return (int)c::strlen_of(text);
+}
+
+int after_defer(int n) {
+    defer {
+        if (n < 0) {
+            quits::stop(1);
+        }
+    }
+    if (n > 0) {
+        return n;
+    }
+    defer quits::stop(1); // at the end, so that is not reached
+}
+
+[[noreturn]] void forever(int n) {
+    int i = n;
+    loop {
+        i += 1;
+        if (i > 3) {
+            quits::stop(0);
+        }
+        plain::stop(i);
+    }
+}
+
+[[noreturn]] void nested(int n) {
+    if (n == 0) {
+        forever(3);
+    } else {
+        quits::stop(n);
+    }
+}
+
+[[noreturn]] int main() {
+    int sum = by_attribute(1) + by_old_attribute(1) + by_keyword(1) + by_gnu(1);
+    sum += by_gnu_prefix(1) + by_later(1) + in_parentheses(1);
+    sum += in_header_type(1) + weight(FIRST) + weight(THIRD) + length(c"four");
+    sum += after_defer(1) + numbers::positive(5) + numbers::given(6);
+    c::printf(c"%d\n", sum);
+    nested(0);
+}

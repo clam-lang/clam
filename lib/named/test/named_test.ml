@@ -26,6 +26,7 @@ let x_declared =
     referent = member 0;
     site = Declares_here In_module;
     bound_in = None;
+    deprecated = None;
   }
 
 let y_declared =
@@ -34,6 +35,7 @@ let y_declared =
     referent = member 1;
     site = Declares_here In_module;
     bound_in = None;
+    deprecated = None;
   }
 
 let x_used =
@@ -42,6 +44,7 @@ let x_used =
     referent = member 0;
     site = Uses_here;
     bound_in = None;
+    deprecated = None;
   }
 
 let p_declared =
@@ -50,10 +53,17 @@ let p_declared =
     referent = p;
     site = Declares_here In_function;
     bound_in = None;
+    deprecated = None;
   }
 
 let p_used =
-  { Named.span = span 67 68; referent = p; site = Uses_here; bound_in = None }
+  {
+    Named.span = span 67 68;
+    referent = p;
+    site = Uses_here;
+    bound_in = None;
+    deprecated = None;
+  }
 
 let site_name : Named.site -> string = function
   | Declares_here In_function -> "declared in a function"
@@ -150,6 +160,7 @@ let%expect_test "a function that is declared and then defined has two places" =
       referent = twice;
       site = Declares_here In_module;
       bound_in = None;
+      deprecated = None;
     }
   in
   print_declaration (Named.of_names [ declares 22; declares 4 ]) "twice" twice;

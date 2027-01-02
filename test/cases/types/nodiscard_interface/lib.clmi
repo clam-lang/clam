@@ -1,0 +1,10 @@
+[[nodiscard("it can fail")]] type Error;
+type Handle;
+[[nodiscard]] type Point = struct { int x; };
+
+Error*? last();
+Error save(int n);
+Handle open();
+[[nodiscard]] int next();
+int later();
+Point origin();

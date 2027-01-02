@@ -194,6 +194,18 @@ val auto_beside_type : Token.t -> first:Token.t -> Diagnostic.t
     [module c : CellOf { ... }]. *)
 type declared_by = Interface | Module_type_of_functor | Module_type_of_module
 
+val hides_deprecated : Source.Span.t -> Module_contents.hidden -> Diagnostic.t
+(** [hides_deprecated span hidden] is for a module at [span] with a module type
+    that does not say that [hidden], which the module has, is deprecated.
+
+    {v
+    module type Plain { int next(); }
+    module a { [[deprecated]] int next() { return 1; } }
+    module plain : Plain = a;
+
+    warning: the module type hides that `next` is deprecated
+    v} *)
+
 val already_defined :
   declared_by:declared_by -> string -> Source.Span.t -> Diagnostic.t
 (** [already_defined ~declared_by name span] is for [name] at [span], when

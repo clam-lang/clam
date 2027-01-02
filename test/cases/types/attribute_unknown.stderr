@@ -1,0 +1,24 @@
+error: cannot find attribute `nodiscrad`
+    ┌─ attribute_unknown.clm:1:3
+  1 │  [[nodiscrad]] int typo = 1;
+    │    ^^^^^^^^^ not an attribute of C23
+error: cannot find attribute `gnu::packed`
+    ┌─ attribute_unknown.clm:2:3
+  2 │  [[gnu::packed, __hal__::daisy]] type Packed = struct { char tag; };
+    │    ^^^^^^^^^^^ not an attribute of C23
+error: cannot find attribute `__hal__::daisy`
+    ┌─ attribute_unknown.clm:2:16
+  2 │  [[gnu::packed, __hal__::daisy]] type Packed = struct { char tag; };
+    │                 ^^^^^^^^^^^^^^ not an attribute of C23
+error: cannot find attribute `Deprecated`
+    ┌─ attribute_unknown.clm:3:3
+  3 │  [[Deprecated]] int upper = 1;
+    │    ^^^^^^^^^^ not an attribute of C23
+error: cannot find attribute `volatile`
+    ┌─ attribute_unknown.clm:4:3
+  4 │  [[volatile]] int keyword = 1;
+    │    ^^^^^^^^ not an attribute of C23
+error: the attribute `export` is not implemented yet
+    ┌─ attribute_unknown.clm:5:3
+  5 │  [[export("name")]] int exported() { return 1; }
+    │    ^^^^^^^^^^^^^^ 

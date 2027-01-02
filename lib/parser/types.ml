@@ -204,6 +204,44 @@ module Make (E : EXPR) (D : DECL) = struct
         Unclosed
     | _ -> Closed
 
+  (* `int x [[deprecated]] = 1;`, where C23 allows them too. In
+     `int x [[deprecated]], y;` they are about `x` alone. *)
+  let attributes_after_name st declaring =
+    let help =
+      match declaring with
+      | Variable _ | Parameter _ | Member _ -> "write them before the type"
+      | Type_name -> "write them before `type`"
+    in
+    let first = position st in
+    let m = open_ st in
+    ignore (Attrs.attributes st);
+    finish st m C.ErrorTree;
+    error_at st
+      (span_of st { first; last = position st })
+      ~label:"unexpected attributes" ~notes:[ Help help ]
+      "attributes after the name are not supported"
+
+  (* `struct [[nodiscard]] { ... }`: C23 has them before the tag, and there are no
+     tags here. *)
+  let attributes_after_keyword st ~keyword =
+    if Attrs.at_attributes st then (
+      let first = position st in
+      let m = open_ st in
+      ignore (Attrs.attributes st);
+      finish st m C.ErrorTree;
+      error_at st
+        (span_of st { first; last = position st })
+        ~label:"unexpected attributes"
+        ~notes:
+          [
+            Help
+              (Format.asprintf
+                 "write them before `type`, as in `[[nodiscard]] type T = %s { \
+                  ... };`"
+                 keyword);
+          ]
+        (Format.asprintf "attributes after `%s` are not supported" keyword))
+
   (* `name[3]`, `name[]`: C's declarator, after the name. With a bracket that
      is not closed there is nothing to respell, and that is the one error. *)
   let c_array_declarator st declaring ~name =
@@ -299,6 +337,7 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.Ident _, _ ->
         let name = position st in
         advance st;
+        if Attrs.at_attributes st then attributes_after_name st declaring;
         if at st Token.LBracket then c_array_declarator st declaring ~name;
         Named
     | Token.LParen, Token.Star ->
@@ -430,6 +469,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* After `struct`, `union`, `enum` or `enum union`: a body, or a tag from a C
      header, `m::name`. *)
   and tagged st m ~keyword ~body ~kind =
+    attributes_after_keyword st ~keyword;
     match (nth st 0, nth st 1) with
     | Token.Ident _, Token.ColonColon -> tag st m
     | Token.Ident _, (Token.LBrace | Token.Colon) ->
@@ -646,13 +686,15 @@ module Make (E : EXPR) (D : DECL) = struct
     params st ~variadic:Variadic_allowed;
     finish st m C.FnSuffix
 
+  (* The attributes after the parentheses are about the type of the function. *)
   and params st ~variadic =
     bracketed st (fun st ->
         match (nth st 0, nth st 1) with
         | Token.Void, Token.RParen ->
             void_params st;
             ignore (leaf st C.ErrorTree)
-        | _ -> param_items st ~variadic)
+        | _ -> param_items st ~variadic);
+    ignore (Attrs.attributes st)
 
   and param_items ~variadic st =
     let rec go ~seen =

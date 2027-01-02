@@ -590,29 +590,6 @@ let literal_too_large span ty =
   Diagnostic.error span ~label:"too large"
     (Format.asprintf "literal out of range for `%a`" Ty.pp ty)
 
-let malformed_text span (error : Text.error) =
-  let label, message =
-    match error with
-    | Unknown_escape escape ->
-        ( "unknown escape sequence",
-          Format.asprintf "unknown escape sequence `%s`" escape )
-    | Too_large escape ->
-        ( Format.asprintf "`%s` does not fit in a character of this literal"
-            escape,
-          "numeric escape out of range" )
-    | Not_a_character escape ->
-        ( Format.asprintf "`%s` is not a Unicode character" escape,
-          "invalid Unicode escape" )
-    | Not_utf8 -> ("invalid UTF-8", "literal is not valid UTF-8")
-    | Several_characters ->
-        ("more than one character", "character constant has several characters")
-    | Several_units character ->
-        ( Format.asprintf "`%s` does not fit in one unit of this constant"
-            character,
-          "character too large for its constant" )
-  in
-  Diagnostic.error span ~label message
-
 let integer_too_large span =
   Diagnostic.error span ~label:"does not fit in any integer type"
     ~notes:[ Note "a decimal literal is signed unless it ends in `u`" ]
@@ -745,6 +722,29 @@ let end_without_return span result =
   Diagnostic.error span ~label:"the end of the function can be reached"
     (Format.asprintf "missing `return` in a function that returns `%a`" Ty.pp
        result)
+
+let noreturn_can_return span name =
+  Diagnostic.error span ~label:"the end of the function can be reached"
+    (Format.asprintf "`noreturn` function `%s` can return" name)
+
+let return_in_noreturn span name =
+  Diagnostic.error span ~label:"this returns"
+    (Format.asprintf "`return` in the `noreturn` function `%s`" name)
+
+let unused_result span ~what ({ text } : Attributes.mark) =
+  let says = Option.map (fun text -> Diagnostic.Note text) text in
+  Diagnostic.warning span ~label:"the result is ignored"
+    ~notes:
+      (Option.to_list says
+      @ [ Diagnostic.Help "write `(void)` before the call if this is intended" ]
+      )
+    (Format.asprintf "unused %s that must be used" what)
+
+let unused_result_of_function span name =
+  unused_result span ~what:(Format.asprintf "return value of `%s`" name)
+
+let unused_result_of_type span ty =
+  unused_result span ~what:(Format.asprintf "`%a`" Ty.pp ty)
 
 let undefined_label : Constant.undefined -> string = function
   | Overflow -> "this overflows"
