@@ -1,0 +1,33 @@
+// Each of these has one error. The call does not run with an argument that has
+// been reported, though a part of the argument has a value.
+constexpr int rounded(double x) { return (int)x; }
+
+constexpr int twice(int x) { return x * 2; }
+
+constexpr int first(int[] xs) { return 1; }
+
+constexpr int inside(int x) { return x + (true ? 1 : nullptr); }
+
+constexpr int OF_CONDITIONAL = rounded(true ? 1 : nullptr);
+constexpr int OF_BRANCH = rounded(true ? 1 : missing);
+constexpr int OF_SUM = twice(1 + (true ? 2 : nullptr));
+constexpr int OF_NOT = twice(!(false ? nullptr : 1));
+constexpr int OF_COALESCE = twice(0 ? 1 : ((int*?)nullptr ?? nullptr));
+constexpr int OF_LIST = first({ 1, true ? 2 : nullptr });
+constexpr int NO_CALL = true ? 1 : nullptr;
+constexpr int OF_BODY = inside(1);
+
+int[twice(true ? 1 : nullptr)] length = {};
+int variable = rounded(true ? 1 : nullptr);
+
+type Kind = enum { A = twice(true ? 1 : nullptr) };
+
+int pick(int x) {
+    constexpr int local = rounded(true ? 1 : nullptr);
+    switch (x) {
+        case twice(true ? 1 : nullptr): return local;
+        default: return 0;
+    }
+}
+
+int main() { return 0; }
