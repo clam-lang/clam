@@ -1,5 +1,5 @@
-(** Finds the functions whose call the headers warn of or forbid, with the two
-    attributes that GCC has for that.
+(** Finds the functions whose call the headers warn of or forbid, with an
+    attribute.
 
     {v
     // old.h
@@ -10,9 +10,8 @@
     Here [find "f"] is [Warning "careful"], and [find "g"] is
     [Error "too wide"].
 
-    GCC reports such a call only if it is still there once the code is
-    optimized, and clang only when it makes the machine code. Both are too late
-    for us, so the compiler has to know of the marks itself. *)
+    Clang reports such a call only when it makes the machine code. That is too
+    late for us, so the compiler has to know of the marks itself. *)
 
 type mark = Warning of string | Error of string
 

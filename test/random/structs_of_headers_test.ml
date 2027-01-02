@@ -52,11 +52,9 @@ let kinds =
       ~attribute:"__attribute__((packed)) "
       "(char)n, n, { 1, 2, (short)n }, n + 1"
       "p->a == n && p->b == n && p->cells[2] == n && p->c == n + 1";
-    (* On arm64, GCC aligns the copy of an argument to 16 bytes at most, also in
-       a program that is only C. *)
     kind "aligned" "char a; int b __attribute__((aligned(16))); char c;"
       ~attribute:"__attribute__((aligned(32))) " "(char)n, n + 1, 3"
-      "p->a == n && p->b == n + 1 && p->c == 3 && (unsigned long)p % 16 == 0";
+      "p->a == n && p->b == n + 1 && p->c == 3 && (unsigned long)p % 32 == 0";
     kind "anonymous"
       "int a; struct { int x; int y; }; union { int u; float f; }; struct { \
        short w; } sizes[2];"

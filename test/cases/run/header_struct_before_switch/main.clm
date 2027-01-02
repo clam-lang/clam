@@ -1,5 +1,4 @@
-// Every case returns, so nothing jumps to the end of the `switch`. With a label there,
-// GCC warned about the end of `pick` with the address sanitizer.
+// Every case returns, so nothing jumps to the end of the `switch`.
 module c = #include "point.h";
 
 type Side = enum union {

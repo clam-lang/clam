@@ -1,9 +1,9 @@
 (** The string literals of a module that are too long to be one in C.
 
     A C compiler only has to accept a string literal of up to 4095 characters,
-    and with `-pedantic-errors` clang and GCC accept no longer one. A longer
-    text is an array of numbers instead, which has no such limit. With 5000
-    times the letter `y` in [c"..."], the C has
+    and with `-pedantic-errors` clang accepts no longer one. A longer text is an
+    array of numbers instead, which has no such limit. With 5000 times the
+    letter `y` in [c"..."], the C has
 
     {v
     static const char clam_text_1[] = {121, 121, ..., 0};
