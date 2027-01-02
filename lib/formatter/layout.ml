@@ -300,9 +300,9 @@ type place = Alone | Part_of_chain
 
 let rec piece env ~(kind : Cst.kind) = function
   | Token t -> token env t
-  | Tree { kind = MemberList; children } when kind = TyEnumUnion ->
+  | Tree { kind = MemberList; children; _ } when kind = TyEnumUnion ->
       enum_union_members env children
-  | Tree { kind = IfStmt; children } when kind = IfStmt ->
+  | Tree { kind = IfStmt; children; _ } when kind = IfStmt ->
       with_bodies env ~kind Part_of_chain (pieces Operators children)
   | Tree tree -> node env tree
   | Brackets { opening; inner; closing } ->
@@ -545,7 +545,8 @@ and literal env pieces =
 and function_ env (tree : Cst.t) =
   let one_line =
     match List.rev tree.children with
-    | Tree { kind = Block; children = [ Token _; Tree { kind; _ }; Token _ ] }
+    | Tree
+        { kind = Block; children = [ Token _; Tree { kind; _ }; Token _ ]; _ }
       :: _ ->
         is_simple_statement kind
     | _ -> false

@@ -249,11 +249,10 @@ let macro_span macro =
   | None -> failwith "a macro with no name"
 
 (* The root has a token if any node has one. *)
-let rec span_within syntax =
-  match (Cst.Node.span syntax, Cst.Node.parent syntax) with
-  | Some span, _ -> span
-  | None, Some parent -> span_within parent
-  | None, None -> failwith "a file with no token"
+let span_within syntax =
+  match Cst.Node.span_within syntax with
+  | Some span -> span
+  | None -> failwith "a file with no token"
 
 let node_span node = span_within (Ast.syntax node)
 let expr_span e = span_within (Ast.expr_syntax e)

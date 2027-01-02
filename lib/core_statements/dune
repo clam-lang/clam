@@ -1,0 +1,5 @@
+(library
+ (name core_statements)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx core))

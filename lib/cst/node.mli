@@ -56,6 +56,11 @@ val span : t -> Source.Span.t option
     is [None] for a node with no token, as the [ErrorTree] where an expression
     is missing. *)
 
+val span_within : t -> Source.Span.t option
+(** [span_within node] is the {!span} of [node], or of the nearest node around
+    it that has a token. In `x = ;` the missing expression has none, and the
+    assignment has. It is [None] only in a file with no token. *)
+
 val token_at_offset : Source.Offset.t -> t -> token option
 (** [token_at_offset offset node] is the token in [node], at any depth, that
     covers [offset] in the source. It is [None] between two tokens, as in a

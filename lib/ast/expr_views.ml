@@ -20,7 +20,7 @@ module Expr_paren = struct
       match (Expr_path.path p, Expr_path.type_args p) with
       | Some path, None ->
           let path : Cst.child = Tree (syntax path).green in
-          Some (view (Node.root { Cst.kind = TypeOrExpr; children = [ path ] }))
+          Some (view (Node.root (Cst.make TypeOrExpr [ path ])))
       | _, Some _ | None, _ -> None
     in
     match inner n with Some (Expr_path p) -> named p | _ -> None

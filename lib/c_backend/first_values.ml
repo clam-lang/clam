@@ -13,20 +13,6 @@ type t = {
   mutable next_label : int;
 }
 
-(* Everything in a statement, with those inside of it. *)
-let rec all_stmts stmts =
-  List.concat_map
-    (fun ({ kind; _ } as stmt : stmt) ->
-      stmt
-      ::
-      (match kind with
-      | If { then_; else_; _ } -> all_stmts then_ @ all_stmts else_
-      | Loop { body; _ } | Labeled (_, body) | Block body -> all_stmts body
-      | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
-      | Break _ | Switch _ | Fail _ | Return _ ->
-          []))
-    stmts
-
 let declared_by ({ kind; _ } : stmt) =
   match kind with
   | Declare (local, _)
@@ -122,7 +108,7 @@ let rvalue t = function
 (* Whether something in [stmts] gives a variable from outside of them its first
    value. *)
 let gives_value_outside t stmts =
-  let all = all_stmts stmts in
+  let all = Core_statements.all stmts in
   let given =
     indexes_of assigned_by all
     |> Indexes.filter (fun index -> Locals.mem index t.held)
@@ -201,7 +187,7 @@ and stmts t body = List.concat_map (stmt t) body
 let next indexes = Indexes.max_elt_opt indexes |> Option.fold ~none:0 ~some:succ
 
 let declare_with_value ~is_assignable body =
-  let all = all_stmts body in
+  let all = Core_statements.all body in
   let count counts (local : local) =
     let count = function
       | None -> Some (local, 1)

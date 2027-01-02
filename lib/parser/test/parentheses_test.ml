@@ -88,7 +88,7 @@ let rec without_parens (tree : Cst.t) : Cst.t =
         | Tree tree -> Tree (without_parens tree)
         | Token _ as token -> token
       in
-      { tree with children = List.map child tree.children }
+      Cst.make tree.kind (List.map child tree.children)
 
 let read text =
   let { Lexer.tokens; diagnostics = _; comments = _ } = Lexer.run text in

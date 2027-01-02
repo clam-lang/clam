@@ -2,4 +2,4 @@
  (name aggregates)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs source symbol core core_type))
+ (libraries stdx fs source symbol core core_type core_statements))

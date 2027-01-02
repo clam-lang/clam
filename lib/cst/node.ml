@@ -51,17 +51,17 @@ let rec ancestors n =
 
 let token_ancestors t = ancestors t.owner
 
-let rec edge_token pick (g : Green.t) =
-  g.children |> pick
-  |> List.find_map (function
-    | Green.Token t -> Some t
-    | Green.Tree t -> edge_token pick t)
-
 let span n =
-  match (edge_token Fun.id n.green, edge_token List.rev n.green) with
-  | Some (a : Token.t), Some (b : Token.t) ->
-      Some (Source.Span.make a.span.start b.span.stop)
-  | Some _, None | None, (Some _ | None) -> None
+  Option.map
+    (fun ({ first; last } : Green.edges) ->
+      Source.Span.make first.span.start last.span.stop)
+    n.green.edges
+
+let rec span_within n =
+  match (span n, n.parent) with
+  | (Some _ as found), _ -> found
+  | None, Some parent -> span_within parent
+  | None, None -> None
 
 let rec token_at_offset offset n =
   let kids = children n in

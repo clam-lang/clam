@@ -229,7 +229,7 @@ let build st =
     match !stack with
     | (kind, children) :: rest ->
         stack := rest;
-        push (C.Tree { C.kind; children = List.rev children })
+        push (C.Tree (C.make kind (List.rev children)))
     | [] -> invalid_arg "Machinery.build: a Close with no node open"
   in
   (* The wrappers of an event open before it, the last one first. *)

@@ -475,6 +475,16 @@ void copy(struct h::whole* to, struct h::whole* from) {
     *to = *from;
 }|}
 
+let conditional_chain n =
+  let part i = Format.asprintf "n == %d ? %d :" i (i + 1) in
+  Format.asprintf
+    {|int chain(int n) {
+    return
+%s
+        0;
+}|}
+    (repeat n part)
+
 let errors n =
   repeat n @@ fun i ->
   Format.asprintf {|int wrong_%d() {
@@ -558,6 +568,11 @@ let constructs =
         (fun n ->
           main ~others:[ ("whole.h", nested_struct n) ] copies_struct
           |> compiles);
+    };
+    {
+      name = "conditional-chain";
+      sizes = [ 500; 1000; 2000 ];
+      program = (fun n -> compiles (main (conditional_chain n)));
     };
     {
       name = "nested-modules";
