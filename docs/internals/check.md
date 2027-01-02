@@ -1674,7 +1674,7 @@ float f(Value v) {
 }
 ```
 
-`find_member` gives a member with the anonymous members that it is in, and `.` goes through each. In Core this is `v._1.real`, where `_1` is the union.
+`find_member` gives a member with the anonymous members that it is in, and `.` goes through each. `Ty.find_member` looks for it. `Ty.member_names` lists all that it can find, in the same walk, for a completion in an editor. In Core this is `v._1.real`, where `_1` is the union.
 
 A bit-field is a `Ty.member` with `bits`:
 
@@ -1688,6 +1688,24 @@ A member that its packing leaves unaligned has `is_unaligned`. Nothing in it can
 Only the check knows which `real` the `real` of `v.real` above is, as it needs the type of `v`. So when it finds a member, it notes the name with the body and the index of the member (`State.name_member`), and `Typed.t.names` has these. When `Elaborate` reads the members of a body that is written, it notes where the name of each is: `Interface.read` gives those of the top level in `noted`, beside the interface, and those of a body in a function are in `Typed.t.names` too. `noted` also has the names of each path that `Interface` looks up in a type or a constant, as `shape` and `Point` in `int area(shape::Point* p);`.
 
 This is done in every compile, though only an editor and `clam-scip` read it ([semantic.md](semantic.md), "A member is what the check found from the type"). So it is only a cons for each name. The driver makes a table of a file from the list only when an editor asks for it (`Driver.file.named`).
+
+### A name that no member has is noted with the type that it was looked for in
+
+For `p.z`, where `p` is a `Point*`, the check reports that there is no member `z`, and notes `z` with `Point*` (`State.note_unknown_member`, and `unknown_members` of `Check.checked_module`). A completion in an editor lists the members of that type ([semantic.md](semantic.md), "A member is offered from the type that the checker looked in"). It is done for every `.` where no member is found: also for a `Point*? p`, where the error is that `p` can be null, and for a method call.
+
+A variable with no value yet is reported, and is an `Error` to what is around it. Its type is kept beside that (`Without_value` in `expression.ml`), through members, elements and a `*`, only for the note:
+
+```c
+type Line = struct { Point from; Point to; };
+int f() {
+    Line line;
+    return line.from.z;     // an error for `line` only, and `z` is noted with `Point`
+}
+```
+
+It does not read the members of a struct that nothing has needed yet, as that could report a cycle which is not reported otherwise. A compile of code with no error notes nothing.
+
+### The type of each local is given too
 
 The check also gives the type of each parameter, variable and name that a `case` binds (`Typed.t.locals`), for a summary in an editor. That is the map that it keeps anyway as it checks (`State.locals`), so it costs nothing more.
 

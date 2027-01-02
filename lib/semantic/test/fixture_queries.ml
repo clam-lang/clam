@@ -235,6 +235,7 @@ let word_of_kind : Semantic.Completion.kind -> string = function
   | Module -> "module"
   | Functor -> "functor"
   | Module_type -> "module type"
+  | Member -> "member"
 
 (* Check what is offered at each cursor of a fixture ([Completion_checks]). *)
 let check_completion text =
@@ -244,12 +245,18 @@ let check_completion text =
       Semantic.Completion.at workspace (Path.join directory path) offset
       |> Option.map
            (fun
-             ({ replaces; items } : Semantic.Completion.t)
+             ({ replaces; operator_edit; items; text = _ } :
+               Semantic.Completion.t)
              :
              Completion_checks.answer
            ->
              {
                replaces;
+               operator_edit =
+                 Option.map
+                   (fun ({ operator; by } : Semantic.Completion.operator_edit) :
+                        Completion_checks.operator_edit -> { operator; by })
+                   operator_edit;
                items =
                  List.map
                    (fun ({ text; kind; name = _ } : Semantic.Completion.item) :
@@ -317,3 +324,74 @@ let print_name_kinds text =
       @ List.map mark_of_diagnostic (diagnostics context);
   }
   |> Fixture.render |> print_string
+
+(* Take the item that the label of each mark names, with the cursor at the mark.
+   Then print the files that this changes, and what is wrong with them. *)
+let print_completed text =
+  with_workspace text @@ fun { fixture; directory; workspace } ->
+  let edits_at ({ span; label; _ } : Fixture.mark) path =
+    let name = String.trim label in
+    match Semantic.Completion.at workspace path span.start with
+    | None ->
+        Format.kasprintf failwith "nothing is offered at %a for `%s`"
+          Source.Span.pp span name
+    | Some { replaces; operator_edit; items; text = _ } -> (
+        match
+          List.find_opt
+            (fun (item : Semantic.Completion.item) ->
+              String.equal item.name name)
+            items
+        with
+        | None -> Format.kasprintf failwith "`%s` is not offered" name
+        | Some { text; _ } ->
+            (replaces, text)
+            :: (Option.to_list operator_edit
+               |> List.map
+                    (fun
+                      ({ operator; by } : Semantic.Completion.operator_edit) ->
+                      (operator, by))))
+  in
+  let complete ({ path; text; _ } : Fixture.file) =
+    let absolute = Path.join directory path in
+    match
+      fixture.marks
+      |> List.filter (fun (mark : Fixture.mark) -> Path.equal mark.path path)
+      |> List.concat_map (fun mark -> edits_at mark absolute)
+    with
+    | [] -> ()
+    | edits -> (
+        let text = Completion_checks.edited text edits in
+        print_string text;
+        match
+          Semantic.Workspace.check_edited workspace
+            [ { path = absolute; text } ]
+            [ absolute ]
+        with
+        | [ Ok { diagnostics; _ } ] ->
+            List.iter
+              (fun ({ message; _ } : Source.Diagnostic.t) ->
+                print_endline message)
+              diagnostics
+        | [ Error failure ] -> failwith failure
+        | [] | _ :: _ :: _ -> failwith "the check of one file")
+  in
+  List.iter complete fixture.files
+
+(* Print the names that are offered with the cursor at each mark, in their
+   order, after the label of the mark. *)
+let print_offered text =
+  with_workspace text @@ fun { fixture; directory; workspace } ->
+  List.iter
+    (fun ({ path; span; label } : Fixture.mark) ->
+      let names =
+        match
+          Semantic.Completion.at workspace (Path.join directory path) span.start
+        with
+        | None -> []
+        | Some { items; _ } ->
+            List.map
+              (fun ({ name; _ } : Semantic.Completion.item) -> name)
+              items
+      in
+      Format.printf "%s: %s@." (String.trim label) (String.concat ", " names))
+    fixture.marks

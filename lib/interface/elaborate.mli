@@ -144,6 +144,11 @@ val bodies : structs:Ty.structs -> enums:Ty.enums -> bodies
 (** [bodies ~structs ~enums] has those that are known from the start, as those
     of the modules that the file includes. *)
 
+val members_are_known : bodies -> Symbol.Body_id.t -> bool
+(** [members_are_known bodies id] is whether the members of [id] are read, and
+    those of each struct that it holds. It reads nothing, unlike
+    {!without_size}. It is false for a C struct that is only declared. *)
+
 val read_body :
   bodies ->
   Symbol.Body_id.t ->

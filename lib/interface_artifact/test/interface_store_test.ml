@@ -999,7 +999,7 @@ int get() { return a::eight; }
     Resolve.functors ~loaded:Modules.Loaded.empty names tree
       ~after:constexpr.uses
   in
-  let { Check.typed; diagnostics; constants = _ } =
+  let { Check.typed; diagnostics; constants = _; unknown_members = _ } =
     Check.functors_of Target.host ~loaded:Modules.Loaded.empty names ~resolved
       ~interface:types ~real:None ~constexpr:constexpr.checked
       ~of_modules:(fun _ -> failwith "the file includes nothing")
