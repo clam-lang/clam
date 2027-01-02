@@ -51,7 +51,14 @@ let wrong_c ({ place; message; _ } : Clang.error) =
     (Format.asprintf "clang cannot read line %d of the generated C: %s"
        place.line message)
 
-(* The warnings about the C, without those about the headers that it includes.
+type read = Warnings of Clang.warning list | Nested_too_deeply of Clang.error
+
+(* Clang stops at this one. The program is valid, and only too deep for it. *)
+let is_about_nesting ({ message; _ } : Clang.error) =
+  String.starts_with message ~prefix:"bracket nesting level exceeded maximum"
+
+(* What clang says about the C, without the warnings about the headers that it
+   includes.
 
    Clang is given the C and `clam.h` as files that do not exist, in a directory
    that does not exist either. So no file of the program can be taken for
@@ -60,17 +67,21 @@ let read configuration ~root ~header c =
   let directory = Path.(root / "clam-generated") in
   let path = Path.(directory / "module.c") in
   let others = [ (Path.(directory / "clam.h"), header) ] in
-  let warnings unit_ =
-    List.iter wrong_c (Clang.errors unit_);
-    Clang.warnings unit_
-    |> List.filter (fun ({ place; _ } : Clang.warning) ->
-        Option.equal Path.equal place.file (Some path))
+  let read unit_ =
+    match Clang.errors unit_ with
+    | [ error ] when is_about_nesting error -> Nested_too_deeply error
+    | errors ->
+        List.iter wrong_c errors;
+        Warnings
+          (Clang.warnings unit_
+          |> List.filter (fun ({ place; _ } : Clang.warning) ->
+              Option.equal Path.equal place.file (Some path)))
   in
   match
-    C_headers.with_unit configuration ~others ~warnings:options ~path c warnings
+    C_headers.with_unit configuration ~others ~warnings:options ~path c read
   with
   | None -> failwith "clang cannot read the generated C"
-  | Some warnings -> warnings
+  | Some read -> read
 
 (* What it says about the source *)
 
@@ -168,7 +179,21 @@ let add_text text = function
   | Some texts when List.exists (String.equal text) texts -> Some texts
   | Some texts -> Some (texts @ [ text ])
 
-let diagnostics configuration ~root ~header ~without_text source_map ~core c =
+let nested_too_deeply source_map ({ place; message } as error : Clang.error) =
+  match Source_map.find ~line:place.line source_map with
+  | None -> wrong_c error
+  | Some { file; span } ->
+      Path.Map.singleton file
+        [
+          Diagnostic.error span "code is nested too deeply"
+            ~notes:
+              [
+                Note ("clang says: " ^ message);
+                Help "move a part of it into a function of its own";
+              ];
+        ]
+
+let about_program source_map ~without_text ~core warnings =
   let add_to_file file diagnostic by_file =
     let add found = Some (diagnostic :: Option.value ~default:[] found) in
     Path.Map.update file add by_file
@@ -177,7 +202,7 @@ let diagnostics configuration ~root ~header ~without_text source_map ~core c =
     Marked_calls.find core
     |> List.map (fun (place, text) -> { place; kind = Marked_call; text })
   in
-  read configuration ~root ~header c
+  warnings
   |> List.filter (fun warning -> not (is_about_type core warning))
   |> List.filter_map (locate source_map ~without_text)
   |> List.append marked_calls
@@ -188,3 +213,8 @@ let diagnostics configuration ~root ~header ~without_text source_map ~core c =
        (fun by_file (({ Source_map.file; span }, kind), texts) ->
          add_to_file file (diagnostic span kind texts) by_file)
   |> Path.Map.map Diagnostic.sort_by_position
+
+let diagnostics configuration ~root ~header ~without_text source_map ~core c =
+  match read configuration ~root ~header c with
+  | Nested_too_deeply error -> nested_too_deeply source_map error
+  | Warnings warnings -> about_program source_map ~without_text ~core warnings
