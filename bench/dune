@@ -21,6 +21,7 @@
 
 (rule
  (alias runtest)
+ (deps ../test/clang_in_use/clang.txt)
  (action
   (run ./bench.exe --check)))
 

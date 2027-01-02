@@ -2,6 +2,7 @@
  (name random_test)
  (inline_tests
   (deps
+   ../clang_in_use/clang.txt
    (env_var CFLAGS)
    (glob_files_rec ../cases/resolve/*.{clm,clmi})
    (glob_files_rec ../cases/types/*.{clm,clmi})

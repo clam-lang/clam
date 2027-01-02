@@ -5,6 +5,7 @@
  (name clang_units)
  (flags
   (:standard -open Stdx))
+ (deps ../clang_in_use/clang.txt)
  (foreign_stubs
   (language c)
   (names counted))

@@ -1,7 +1,12 @@
 (library
  (name interface_artifact_test)
  (inline_tests
-  (deps strict.h plain.h whole.h partial.h))
+  (deps
+   strict.h
+   plain.h
+   whole.h
+   partial.h
+   ../../../test/clang_in_use/clang.txt))
  (flags
   (:standard -open Stdx))
  (libraries
