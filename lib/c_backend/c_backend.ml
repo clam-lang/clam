@@ -1553,7 +1553,7 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
 
 (* Assertions
 
-   The compiler works with types and sizes that the C compiler decides, and `cc`
+   The compiler works with types and sizes that the C compiler decides, and `clang`
    can be another one than the clang that reads the headers. So the C asserts all
    that is taken for granted about it. What is the same in every module, as the
    size of a `long`, is in [pp_target]. *)
@@ -1861,7 +1861,7 @@ let warnings =
     "-Wno-unused";
     "-Wno-unused-parameter";
     "-Wno-parentheses-equality";
-    (* What a header says with `#warning`, as glibc does where `cc` defines
+    (* What a header says with `#warning`, as glibc does where `clang` defines
        `_FORTIFY_SOURCE`, as that of nix does, and does not optimize. *)
     "-Wno-cpp";
     (* GCC notes that it passes a struct aligned to 32 bytes in another way than

@@ -5,7 +5,7 @@
          |  Driver.modules_of_program  the modules of the program
          |  Build_plan.ninja           writes target/main/build.ninja
          v
-       ninja                           runs `clamc` and `cc` for what changed
+       ninja                           runs `clamc` and `clang` for what changed
          |
          |  print_warnings             those of every module
          v
@@ -41,8 +41,10 @@ let find_compiler () =
   | Some path when Fs.is_executable path -> path
   | Some _ | None -> require "clamc"
 
-(* The paths stay right in another working directory. *)
+(* The paths stay right in another working directory. What ninja runs finds
+   `clang` itself, so here it is only an error that says more than ninja's. *)
 let find_tools () =
+  let (_ : Path.t) = require C_include.compiler in
   let absolute = Path.join (Fs.working_directory ()) in
   { compiler = absolute (find_compiler ()); ninja = absolute (require "ninja") }
 
@@ -384,8 +386,8 @@ let constexpr_depth =
 let c_flags_env =
   Cmd.Env.info "CFLAGS"
     ~doc:
-      "Options for $(b,cc), given after those of $(b,clam), when it compiles \
-       and when it links, as for $(b,-fsanitize=address)."
+      "Options for $(b,clang), given after those of $(b,clam), when it \
+       compiles and when it links, as for $(b,-fsanitize=address)."
 
 let settings =
   let library_paths =

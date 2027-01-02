@@ -30,10 +30,10 @@ Everything, and then nothing:
   [3/10] clamc open.clm
   [4/10] clamc --runtime-header
   [5/10] clamc --runtime
-  [6/10] cc target/main/main-3c4f3b90.c
-  [7/10] cc target/main/shape-f514f34f.c
-  [8/10] cc target/main/open-b63d2f69.c
-  [9/10] cc target/main/runtime.c
+  [6/10] clang target/main/main-3c4f3b90.c
+  [7/10] clang target/main/shape-f514f34f.c
+  [8/10] clang target/main/open-b63d2f69.c
+  [9/10] clang target/main/runtime.c
   [10/10] link target/main/main
   $ build
   ninja: no work to do.
@@ -45,13 +45,13 @@ A body, in a module with an interface and in one without:
   $ echo 'int area(int n) { return n; }' > shape.clm
   $ build
   [1/3] clamc shape.clm
-  [2/3] cc target/main/shape-f514f34f.c
+  [2/3] clang target/main/shape-f514f34f.c
   [3/3] link target/main/main
   $ echo 'int twice(int n) { return 2 * n; }' > open.clm
   $ build
   [1/5] clamc main.clm
   [2/4] clamc open.clm
-  [3/4] cc target/main/open-b63d2f69.c
+  [3/4] clang target/main/open-b63d2f69.c
   [4/4] link target/main/main
   $ ./target/main/main
   [5]
@@ -77,7 +77,7 @@ An interface:
   $ build
   [1/5] clamc main.clm
   [2/4] clamc shape.clm
-  [3/4] cc target/main/shape-f514f34f.c
+  [3/4] clang target/main/shape-f514f34f.c
   [4/4] link target/main/main
 
 A struct in an interface that nothing uses, which changes no C:
@@ -93,14 +93,14 @@ that includes it:
   $ sed 's/LIMIT 3/LIMIT 4/' limit.h > new.h && mv new.h limit.h
   $ build
   [1/3] clamc main.clm
-  [2/3] cc target/main/main-3c4f3b90.c
+  [2/3] clang target/main/main-3c4f3b90.c
   [3/3] link target/main/main
   $ ./target/main/main
   [6]
   $ sed 's/return 0/return 100/' limit.h > new.h && mv new.h limit.h
   $ build
   [1/3] clamc main.clm
-  [2/3] cc target/main/main-3c4f3b90.c
+  [2/3] clang target/main/main-3c4f3b90.c
   [3/3] link target/main/main
   $ ./target/main/main
   [106]
@@ -112,17 +112,17 @@ The header that all of the C includes, when it is gone and when it has changed:
   $ rm target/main/clam.h
   $ build
   [1/6] clamc --runtime-header
-  [2/6] cc target/main/main-3c4f3b90.c
-  [3/6] cc target/main/shape-f514f34f.c
-  [4/6] cc target/main/open-b63d2f69.c
-  [5/6] cc target/main/runtime.c
+  [2/6] clang target/main/main-3c4f3b90.c
+  [3/6] clang target/main/shape-f514f34f.c
+  [4/6] clang target/main/open-b63d2f69.c
+  [5/6] clang target/main/runtime.c
   [6/6] link target/main/main
   $ echo '// Another.' >> target/main/clam.h
   $ build
-  [1/5] cc target/main/main-3c4f3b90.c
-  [2/5] cc target/main/shape-f514f34f.c
-  [3/5] cc target/main/open-b63d2f69.c
-  [4/5] cc target/main/runtime.c
+  [1/5] clang target/main/main-3c4f3b90.c
+  [2/5] clang target/main/shape-f514f34f.c
+  [3/5] clang target/main/open-b63d2f69.c
+  [4/5] clang target/main/runtime.c
   [5/5] link target/main/main
   $ build
   ninja: no work to do.
@@ -144,7 +144,7 @@ An option:
   [1/7] clamc main.clm
   [2/7] clamc shape.clm
   [3/6] clamc open.clm
-  [4/5] cc target/main/main-3c4f3b90.c
+  [4/5] clang target/main/main-3c4f3b90.c
   [5/5] link target/main/main
 
 An error does not stop the others, and is reported once:
@@ -167,7 +167,7 @@ A module that is no longer included is not compiled:
   $ echo 'int main() { return 0; }' > main.clm
   $ build
   [1/3] clamc main.clm
-  [2/3] cc target/main/main-3c4f3b90.c
+  [2/3] clang target/main/main-3c4f3b90.c
   [3/3] link target/main/main
 
 A build of a file can go on from another directory:
@@ -181,7 +181,7 @@ A build of a file can go on from another directory:
 
 The C of a file has the real type behind an abstract one, so `clamc` runs again for
 `user` and `main` when `lib.clm` changes. They have only pointers to `Total`, so
-their C has only the name of the struct. `cc` does not run for them, neither when
+their C has only the name of the struct. `clang` does not run for them, neither when
 a function changes nor when the struct has another member:
 
   $ mkdir hidden && cd hidden
@@ -227,7 +227,7 @@ a function changes nor when the struct has another member:
   [1/7] clamc main.clm
   [2/6] clamc lib.clm
   [3/6] clamc user.clm
-  [4/5] cc target/main/lib-831a67ba.c
+  [4/5] clang target/main/lib-831a67ba.c
   [5/5] link target/main/main
   $ ./target/main/main
   $ clamc user.clm -o user.c && grep -c 'Total;' user.c && grep -c 'Total {' user.c
@@ -239,9 +239,9 @@ a function changes nor when the struct has another member:
   [1/7] clamc main.clm
   [2/7] clamc lib.clm
   [3/7] clamc user.clm
-  [4/7] cc target/main/main-3c4f3b90.c
-  [5/7] cc target/main/lib-831a67ba.c
-  [6/7] cc target/main/user-d1075bab.c
+  [4/7] clang target/main/main-3c4f3b90.c
+  [5/7] clang target/main/lib-831a67ba.c
+  [6/7] clang target/main/user-d1075bab.c
   [7/7] link target/main/main
   $ ./target/main/main
   $ mv lib.clm away && clamc user.clm -o user.c
@@ -263,6 +263,6 @@ A file that uses nothing with such a type does not read `lib.clm`:
   $ echo 'int more() { return 1; }' >> lib.clm
   $ build
   [1/3] clamc lib.clm
-  [2/3] cc target/main/lib-831a67ba.c
+  [2/3] clang target/main/lib-831a67ba.c
   [3/3] link target/main/main
   $ cd ..

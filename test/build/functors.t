@@ -45,13 +45,13 @@ applications.
   [4/14] clamc other.clm
   [5/14] clamc --runtime-header
   [6/14] clamc --runtime
-  [7/14] cc target/main/main-3c4f3b90.c
-  [8/14] cc target/main/main-3c4f3b90.functors.c
-  [9/14] cc target/main/coll-e11a2501.c
-  [10/14] cc target/main/int_ord-723ccee2.c
-  [11/14] cc target/main/other-f4be0e34.c
-  [12/14] cc target/main/other-f4be0e34.functors.c
-  [13/14] cc target/main/runtime.c
+  [7/14] clang target/main/main-3c4f3b90.c
+  [8/14] clang target/main/main-3c4f3b90.functors.c
+  [9/14] clang target/main/coll-e11a2501.c
+  [10/14] clang target/main/int_ord-723ccee2.c
+  [11/14] clang target/main/other-f4be0e34.c
+  [12/14] clang target/main/other-f4be0e34.functors.c
+  [13/14] clang target/main/runtime.c
   [14/14] link target/main/main
   $ build
   ninja: no work to do.
@@ -65,8 +65,8 @@ compiled again, and nothing else is:
   [1/9] clamc main.clm
   [2/8] clamc coll.clm
   [3/7] clamc other.clm
-  [4/6] cc target/main/main-3c4f3b90.functors.c
-  [5/6] cc target/main/other-f4be0e34.functors.c
+  [4/6] clang target/main/main-3c4f3b90.functors.c
+  [5/6] clang target/main/other-f4be0e34.functors.c
   [6/6] link target/main/main
 
 So it is after a change to the body:
@@ -76,8 +76,8 @@ So it is after a change to the body:
   [1/9] clamc main.clm
   [2/8] clamc coll.clm
   [3/7] clamc other.clm
-  [4/6] cc target/main/main-3c4f3b90.functors.c
-  [5/6] cc target/main/other-f4be0e34.functors.c
+  [4/6] clang target/main/main-3c4f3b90.functors.c
+  [5/6] clang target/main/other-f4be0e34.functors.c
   [6/6] link target/main/main
   $ ./target/main/main
   [1]
@@ -89,7 +89,7 @@ A change to a function of the argument has nothing to do with them:
   [1/9] clamc main.clm
   [2/7] clamc int_ord.clm
   [3/7] clamc other.clm
-  [4/5] cc target/main/int_ord-723ccee2.c
+  [4/5] clang target/main/int_ord-723ccee2.c
   [5/5] link target/main/main
 
 Without `-o` the files are printed one after the other, and with it the second is
@@ -110,7 +110,7 @@ There is no second file for a module that applies nothing any more:
   > EOF
   $ build
   [1/3] clamc main.clm
-  [2/3] cc target/main/main-3c4f3b90.c
+  [2/3] clang target/main/main-3c4f3b90.c
   [3/3] link target/main/main
   $ ./target/main/main
   [1]
@@ -199,8 +199,8 @@ A change to the body only changes the second files:
   [1/9] clamc main.clm
   [2/8] clamc coll.clm
   [3/7] clamc other.clm
-  [4/6] cc target/main/main-3c4f3b90.functors.c
-  [5/6] cc target/main/other-f4be0e34.functors.c
+  [4/6] clang target/main/main-3c4f3b90.functors.c
+  [5/6] clang target/main/other-f4be0e34.functors.c
   [6/6] link target/main/main
   $ ./target/main/main
   [3]
@@ -217,7 +217,7 @@ A module that includes it and applies nothing is not made of the `.clm`:
   $ build
   [1/6] clamc coll.clm
   [2/5] clamc other.clm
-  [3/4] cc target/main/other-f4be0e34.functors.c
+  [3/4] clang target/main/other-f4be0e34.functors.c
   [4/4] link target/main/main
 
 The C of a module has the layout of a hidden type that it uses. Here `main.c`
@@ -260,7 +260,7 @@ A function beside the functor is not a part of any application:
   [1/9] clamc main.clm
   [2/7] clamc coll.clm
   [3/7] clamc other.clm
-  [4/5] cc target/main/coll-e11a2501.c
+  [4/5] clang target/main/coll-e11a2501.c
   [5/5] link target/main/main
 
 A member that is added to `Kept` changes the C of whoever uses it:
@@ -270,8 +270,8 @@ A member that is added to `Kept` changes the C of whoever uses it:
   [1/9] clamc main.clm
   [2/8] clamc coll.clm
   [3/7] clamc other.clm
-  [4/6] cc target/main/main-3c4f3b90.functors.c
-  [5/6] cc target/main/other-f4be0e34.functors.c
+  [4/6] clang target/main/main-3c4f3b90.functors.c
+  [5/6] clang target/main/other-f4be0e34.functors.c
   [6/6] link target/main/main
   $ ./target/main/main
 
@@ -284,6 +284,6 @@ changes no C but that of `coll.clm`:
   [1/9] clamc main.clm
   [2/7] clamc coll.clm
   [3/7] clamc other.clm
-  [4/5] cc target/main/coll-e11a2501.c
+  [4/5] clang target/main/coll-e11a2501.c
   [5/5] link target/main/main
   $ ./target/main/main

@@ -1,4 +1,4 @@
-`CFLAGS` is given to `cc` after the flags of `clam`, split at blanks, in the
+`CFLAGS` is given to `clang` after the flags of `clam`, split at blanks, in the
 rule that compiles and in the one that links:
 
   $ cat > main.clm <<EOF
@@ -13,6 +13,6 @@ A change to it compiles the program again, and the same `CFLAGS` do not:
   $ CFLAGS='-DONE -DTWO' clam build -v main.clm
   ninja: no work to do.
   $ env -u CFLAGS clam build -j1 -v main.clm
-  [1/3] cc target/main/main-3c4f3b90.c
-  [2/3] cc target/main/runtime.c
+  [1/3] clang target/main/main-3c4f3b90.c
+  [2/3] clang target/main/runtime.c
   [3/3] link target/main/main

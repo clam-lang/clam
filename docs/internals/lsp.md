@@ -109,7 +109,7 @@ sweeps     [check 1 ..........]x  [check 3 ...........]  answered
 
 Twenty changes 20 ms apart, in a file of 22,000 lines that takes about 200 ms to check, give one sweep of the last text. The hover after them is answered about 200 ms after the last change. When each change was checked before the next message was read, it took 3.4 to 3.8 s.
 
-The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the store of interfaces, the index of libclang, and the lazy directories of `cc`.
+The checks run on a domain of their own, so that the editor's messages are read meanwhile. Everything that runs the compiler goes there (`Background.on_worker`), also what a request needs. So only that domain ever runs it, and nothing that the compiler keeps is shared between two domains: the cache of C headers, the store of interfaces, the index of libclang, and the lazy directories of `clang`.
 
 ### A request waits only for its own file
 

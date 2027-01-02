@@ -288,15 +288,20 @@ let directory_of path = Path.parent path |> Option.value ~default:Path.here
 
    It is in English, whatever the user's language. *)
 let verbose_output () =
+  if Option.is_none (Process.find_on_path C_include.compiler) then
+    raise
+      (Failed
+         "`clang` is not on the PATH, and it says where the headers of C are");
   match
-    Process.read_errors (On_path "cc")
+    Process.read_errors (On_path C_include.compiler)
       [ "-E"; "-v"; "-xc"; "/dev/null" ]
       ~set:[ ("LC_ALL", "C") ]
   with
   | output, Exited 0 -> output
   | output, (Exited _ | Killed_by _) ->
       raise
-        (Failed (Format.asprintf {|`cc -E -v` failed:
+        (Failed
+           (Format.asprintf {|`clang -E -v` failed:
 %s|} (String.trim output)))
 
 (* The directories in that list: the lines after the one that starts it, which
@@ -320,7 +325,7 @@ let header_directories =
     (match listed_directories (verbose_output ()) with
     | Some directories -> List.filter Fs.exists directories
     | None ->
-        raise (Failed "`cc -E -v` does not say where it looks for headers"))
+        raise (Failed "`clang -E -v` does not say where it looks for headers"))
 
 let header_configuration st : C_headers.configuration =
   let { include_paths; defines; _ } = st.options in

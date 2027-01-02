@@ -1,36 +1,41 @@
-`cc` says where it looks for C headers, in English whatever the language is:
+`clang` says where it looks for C headers, in English whatever the language is:
 
   $ cat > main.clm <<END
   > module c = #include "<stdlib.h>";
   > int main() { return c::abs(0); }
   > END
-  $ mkdir translated && cat > translated/cc <<END
+  $ mkdir translated && cat > translated/clang <<END
   > #!/bin/sh
   > test "\$LC_ALL" = C || exec echo 'la recherche commence ici :' >&2
-  > exec $(command -v cc) "\$@"
+  > exec $(command -v clang) "\$@"
   > END
-  $ chmod +x translated/cc
+  $ chmod +x translated/clang
   $ env LC_ALL=fr_FR.UTF-8 PATH=$PWD/translated:$PATH clamc -fsyntax-only main.clm
 
 If it fails, or does not say it, that is the error:
 
-  $ mkdir broken && cat > broken/cc <<END
+  $ mkdir broken && cat > broken/clang <<END
   > #!/bin/sh
-  > echo 'cc: no developer tools were found' >&2
+  > echo 'clang: no developer tools were found' >&2
   > exit 1
   > END
-  $ chmod +x broken/cc
+  $ chmod +x broken/clang
   $ PATH=$PWD/broken:$PATH clamc -fsyntax-only main.clm
-  clamc: `cc -E -v` failed:
-  cc: no developer tools were found
+  clamc: `clang -E -v` failed:
+  clang: no developer tools were found
   [2]
-  $ mkdir silent && cat > silent/cc <<END
+  $ mkdir silent && cat > silent/clang <<END
   > #!/bin/sh
   > echo 'a compiler' >&2
   > END
-  $ chmod +x silent/cc
+  $ chmod +x silent/clang
   $ PATH=$PWD/silent:$PATH clamc -fsyntax-only main.clm
-  clamc: `cc -E -v` does not say where it looks for headers
+  clamc: `clang -E -v` does not say where it looks for headers
+  [2]
+
+  $ mkdir empty
+  $ PATH=$PWD/empty $(command -v clamc) -fsyntax-only main.clm
+  clamc: `clang` is not on the PATH, and it says where the headers of C are
   [2]
 
 A module with no C headers does not need it, also if it applies a functor:
@@ -75,6 +80,6 @@ One that has them only through a functor of another module does:
   > END
   $ clamc -o applies.c applies.clm
   $ PATH=$PWD/broken:$PATH clamc -o applies.c applies.clm
-  clamc: `cc -E -v` failed:
-  cc: no developer tools were found
+  clamc: `clang -E -v` failed:
+  clang: no developer tools were found
   [2]

@@ -52,8 +52,8 @@ Another type in `low.clm`, which changes the C of `lib` too:
   $ build
   [1/5] clamc lib.clm
   [2/5] clamc low.clm
-  [3/5] cc target/main/lib-831a67ba.c
-  [4/5] cc target/main/low-0127f9ac.c
+  [3/5] clang target/main/lib-831a67ba.c
+  [4/5] clang target/main/low-0127f9ac.c
   [5/5] link target/main/main
   $ ./target/main/main
   [7]
@@ -65,7 +65,7 @@ it is:
   $ build
   [1/5] clamc main.clm
   [2/4] clamc lib.clm
-  [3/4] cc target/main/lib-831a67ba.c
+  [3/4] clang target/main/lib-831a67ba.c
   [4/4] link target/main/main
   $ ./target/main/main
   [7]
@@ -85,8 +85,8 @@ A pointer in place of the struct. Now `main` has to know what a `low::V` is:
   $ build
   [1/5] clamc main.clm
   [2/5] clamc lib.clm
-  [3/5] cc target/main/main-3c4f3b90.c
-  [4/5] cc target/main/lib-831a67ba.c
+  [3/5] clang target/main/main-3c4f3b90.c
+  [4/5] clang target/main/lib-831a67ba.c
   [5/5] link target/main/main
   $ echo '// Another comment.' >> low.clm
   $ build
@@ -138,9 +138,9 @@ three includes `h.h` now:
   [1/7] clamc main.clm
   [2/7] clamc lib.clm
   [3/7] clamc low.clm
-  [4/7] cc target/main/main-3c4f3b90.c
-  [5/7] cc target/main/lib-831a67ba.c
-  [6/7] cc target/main/low-0127f9ac.c
+  [4/7] clang target/main/main-3c4f3b90.c
+  [5/7] clang target/main/lib-831a67ba.c
+  [6/7] clang target/main/low-0127f9ac.c
   [7/7] link target/main/main
   $ ./target/main/main
   [7]
@@ -153,9 +153,9 @@ A change in the header, which `main` does not include itself:
   [1/7] clamc main.clm
   [2/7] clamc lib.clm
   [3/7] clamc low.clm
-  [4/7] cc target/main/main-3c4f3b90.c
-  [5/7] cc target/main/lib-831a67ba.c
-  [6/7] cc target/main/low-0127f9ac.c
+  [4/7] clang target/main/main-3c4f3b90.c
+  [5/7] clang target/main/lib-831a67ba.c
+  [6/7] clang target/main/low-0127f9ac.c
   [7/7] link target/main/main
   $ ./target/main/main
   [7]
@@ -167,9 +167,9 @@ An `int` again. No C includes the header, so a change in it compiles nothing:
   [1/7] clamc main.clm
   [2/7] clamc lib.clm
   [3/7] clamc low.clm
-  [4/7] cc target/main/main-3c4f3b90.c
-  [5/7] cc target/main/lib-831a67ba.c
-  [6/7] cc target/main/low-0127f9ac.c
+  [4/7] clang target/main/main-3c4f3b90.c
+  [5/7] clang target/main/lib-831a67ba.c
+  [6/7] clang target/main/low-0127f9ac.c
   [7/7] link target/main/main
   $ ./target/main/main
   [7]

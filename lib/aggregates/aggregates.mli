@@ -32,8 +32,8 @@
     {1 What is only declared}
 
     `Point` above is behind a pointer and no code looks into it. So C gets its
-    name and not its members, and a module is not compiled by `cc` again when a
-    struct changes that it only passes on:
+    name and not its members, and a module is not compiled by `clang` again when
+    a struct changes that it only passes on:
 
     {v
     // lib.clmi                   // main.clm

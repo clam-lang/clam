@@ -41,7 +41,7 @@ int connect(Addr* addr) { ... }
 
 - Every other symbol is mangled. The scheme is an implementation detail and not meant to be used from C.
 - **The generated C has no undefined behaviour of its own**, also where all compilers do what one expects. What a program does wrong itself, as with a pointer that it casts, can still be undefined. For example, each function is called with exactly the type that it is defined with ([below](#the-c-has-the-type-behind-an-abstract-one)), and a struct of a header is the header's ([below](#the-c-uses-the-struct-of-the-header-and-an-array-in-it-is-still-a-value)).
-- **The C checks what is taken for granted about its compiler**, with a `static_assert` for each size, offset and type that Clam worked with. `cc` can be another compiler than the clang that reads the headers. Then a difference is an error of the build and not a wrong program. A cast that the program writes has no check, as it can differ on purpose.
+- **The C checks what is taken for granted about its compiler**, with a `static_assert` for each size, offset and type that Clam worked with. `clang` can be another version than the one that reads the headers. Then a difference is an error of the build and not a wrong program. A cast that the program writes has no check, as it can differ on purpose.
 - Exposing a library to C means writing exported wrapper functions, as in Rust. Generic functions and functors cannot be exported; a wrapper that uses a concrete instance can.
 - A type can appear in an exported declaration only if its layout is specified. Layouts that are not specified yet, such as those of abstract types, are not ABI safe.
 
@@ -3537,7 +3537,7 @@ extern int clam_lib_e8acc63b_next(int*);   // the C of `main`; that of `lib` has
 
 - The reason is that C has no other way to call a function. A function is called with the type that it is defined with, or the call is undefined behaviour (C23 6.5.3.3). The same goes for a variable: all files must declare it with one type (6.2.7).
 - The cost is that `main` can't be turned into C without `lib.clm`. If the file is not there, that is an error. It can still be checked without what is in the functions of `lib.clm`.
-- `clamc` compiles `main` again when `lib.clm` changes. If the C comes out the same, as when a hidden struct gets a member, `cc` does not run.
+- `clamc` compiles `main` again when `lib.clm` changes. If the C comes out the same, as when a hidden struct gets a member, `clang` does not run.
 - A file that uses no function, variable or struct with such a type does not read `lib.clm`.
 - `clamc -fsyntax-only main.clm` makes no C and needs no `lib.clm`. If that is missing or has errors, `main` is still checked, against `lib.clmi`.
 
@@ -5217,7 +5217,7 @@ Error handling is result style: errors are values, a function that can fail says
 
 ## Building
 
-There are two programs. `clamc` is the compiler: it turns one module into C, and starts no other program. `clam` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `clamc` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it. A module that applies functors has a second C file, `main.functors.c` beside `main.c`, with the code of its applications. That changes with every line that moves in the file of the functor, and `main.c` does not. `clam check` only does the first step of each module, which finds every error in the Clam code.
+There are two programs. `clamc` is the compiler: it turns one module into C, and starts no other program. `clam` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `clamc` and then `clang`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `clang` is not run on it. A module that applies functors has a second C file, `main.functors.c` beside `main.c`, with the code of its applications. That changes with every line that moves in the file of the functor, and `main.c` does not. `clam check` only does the first step of each module, which finds every error in the Clam code.
 
 `clamc` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
 
@@ -5246,7 +5246,7 @@ members = ["examples/calc", "examples/life"]
 
 `clam run` gives the program what follows `--`, as in cargo.
 
-`clam` gives `cc` what the environment's `CFLAGS` has, after its own flags, when it compiles and when it links, as `make` does. So a program can be built with the sanitizers of the C compiler:
+`clam` gives `clang` what the environment's `CFLAGS` has, after its own flags, when it compiles and when it links, as `make` does. So a program can be built with the sanitizers of the C compiler:
 
 ```c
 // main.clm
@@ -5267,9 +5267,9 @@ int main() {
 - `CFLAGS` is split at blanks, with no quoting, as `make` splits it.
 - The flags are in the command lines of the ninja file, so a change to `CFLAGS` compiles every module again.
 - They come after those of `clam`, so `-O2` replaces its `-O0`. They can also add a warning that `clam`'s C does not pass, and as its warnings are errors, that build then fails.
-- The tests are run this way in CI, with `-fsanitize=address,undefined`. Before this, a script put a `cc` of its own on the `PATH` for them, which dune could not see.
+- The tests are run this way in CI, with `-fsanitize=address,undefined`. Before this, a script put a `clang` of its own on the `PATH` for them, which dune could not see.
 
-A flag of `clam` that it passes on, as `-Xcc` would be, was not taken: `CFLAGS` is what C build tools already read, and it reaches every `cc` of a build without a change to the commands that start it.
+A flag of `clam` that it passes on, as `-Xcc` would be, was not taken: `CFLAGS` is what C build tools already read, and it reaches every `clang` of a build without a change to the commands that start it.
 
 ## Build modes
 
@@ -5304,7 +5304,7 @@ It is a layer over libc. Its functions take slices and optionals, and call the C
 
 | Include | After the `-I` directories |
 |---|---|
-| `"<geo.h>"`, a C header | the directories of the C compiler, which `cc -E -v` lists |
+| `"<geo.h>"`, a C header | the directories of the C compiler, which `clang -E -v` lists |
 | `"<shapes>"`, a module | the `std` directory of the compiler |
 
 ```

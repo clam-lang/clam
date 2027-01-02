@@ -11,7 +11,7 @@ clam build main.clm
         v
   target/main/build.ninja             written again by every build
         |
-        |  ninja runs clamc and cc, for what has changed
+        |  ninja runs clamc and clang, for what has changed
         v
   target/main/main                    the program
 ```
@@ -22,7 +22,7 @@ clam build main.clm
 | `clam build` | makes the executable |
 | `clam run` | makes it and runs it |
 
-`ninja` and `cc` have to be on the `PATH`. `clamc` is the one in the directory of `clam`, or else the one on the `PATH`.
+`ninja` and `clang` have to be on the `PATH`. `clamc` is the one in the directory of `clam`, or else the one on the `PATH`.
 
 ## A program of two modules
 
@@ -64,20 +64,20 @@ This happens on every build, and the ninja file is written every time. So it alw
 
 ### 2. Write the steps
 
-Each module is two steps: `clamc` makes C of it, and `cc` makes an object of the C. The last step links the objects.
+Each module is two steps: `clamc` makes C of it, and `clang` makes an object of the C. The last step links the objects.
 
 ```
 main.clm ------+
-               +--> clamc --> main.c ------> cc --> main.o ------+
-counter.clmi --+    --root                                       |
-               |                                                 |
-               +--> clamc --> counter.c ---> cc --> counter.o ---+--> cc
-counter.clm ---+                                                 |     |
-                                                                 |     v
-                    clamc --> runtime.c ---> cc --> runtime.o ---+    main
+               +--> clamc --> main.c ------> clang --> main.o ------+
+counter.clmi --+    --root                                          |
+               |                                                    |
+               +--> clamc --> counter.c ---> clang --> counter.o ---+--> clang
+counter.clm ---+                                                    |     |
+                                                                    |     v
+                    clamc --> runtime.c ---> clang --> runtime.o ---+    main
                     --runtime
 
-                    clamc --> clam.h         each cc waits for this
+                    clamc --> clam.h         each clang waits for this
                     --runtime-header
 ```
 
@@ -93,7 +93,7 @@ In the ninja file, with shorter names, the two steps of `main` are:
 build main.c | main.warnings: clamc main.clm | counter.clmi clamc
   role = --root
   warnings = 'main.warnings'
-build main.o: cc main.c || clam.h
+build main.o: clang main.c || clam.h
 ```
 
 A module that applies a functor has a third step, as in "The code of functors has a C file of its own" below.
@@ -109,9 +109,9 @@ Before the colon is what a step makes, and after it what it reads. `clamc` itsel
 [2/8] clamc --runtime
 [3/8] clamc main.clm
 [4/8] clamc counter.clm
-[5/8] cc target/main/main-3c4f3b90.c
-[6/8] cc target/main/counter-d5b62907.c
-[7/8] cc target/main/runtime.c
+[5/8] clang target/main/main-3c4f3b90.c
+[6/8] clang target/main/counter-d5b62907.c
+[7/8] clang target/main/runtime.c
 [8/8] link target/main/main
 ```
 
@@ -119,7 +119,7 @@ After `return n + 1` is changed to `return n + 2` in `counter.clm`, three are le
 
 ```
 [1/3] clamc counter.clm
-[2/3] cc target/main/counter-d5b62907.c
+[2/3] clang target/main/counter-d5b62907.c
 [3/3] link target/main/main
 ```
 
@@ -127,7 +127,7 @@ After `return n + 1` is changed to `return n + 2` in `counter.clm`, three are le
 
 For the program above, this is what `-v` shows after each change:
 
-| Change | `clamc` | `cc` | link |
+| Change | `clamc` | `clang` | link |
 |---|---|---|---|
 | nothing | | | |
 | the body of `next` | `counter` | `counter` | yes |
@@ -145,13 +145,13 @@ To compile `main.clm`, `clamc` reads `counter.clmi` from source. It needs nothin
 
 ### Without a `.clmi`, the `.clm` is the interface
 
-A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` has an abstract type, `type Total;`, or declares a module by its type, `module m : S;`, then `clamc` also runs again for what uses it, as only the `.clm` says what it is ([mono.md](mono.md)). `cc` runs if the C is another one: when `Total` goes from `int` to `long`, and not when a struct behind it gets a member. What `lib.clm` hides from `main` is not followed further than the type needs: if `Total` is a struct with a pointer to a type that `low.clm` hides, a change to `low.clm` does not run `clamc` for `main`. If the module has no `.clmi`, whatever includes it is checked again, as in the sixth row.
+A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` has an abstract type, `type Total;`, or declares a module by its type, `module m : S;`, then `clamc` also runs again for what uses it, as only the `.clm` says what it is ([mono.md](mono.md)). `clang` runs if the C is another one: when `Total` goes from `int` to `long`, and not when a struct behind it gets a member. What `lib.clm` hides from `main` is not followed further than the type needs: if `Total` is a struct with a pointer to a type that `low.clm` hides, a change to `low.clm` does not run `clamc` for `main`. If the module has no `.clmi`, whatever includes it is checked again, as in the sixth row.
 
 ### C that comes out the same is not compiled again
 
-`clamc` does not touch a C file that already has the right text. Its step has `restat`, which makes ninja look at the file again after the step. If the file has not changed, `cc` is not run.
+`clamc` does not touch a C file that already has the right text. Its step has `restat`, which makes ninja look at the file again after the step. If the file has not changed, `clang` is not run.
 
-This is why a comment in `counter.clmi` runs `clamc` twice and `cc` never.
+This is why a comment in `counter.clmi` runs `clamc` twice and `clang` never.
 
 ### The code of functors has a C file of its own
 
@@ -189,13 +189,13 @@ There is no code for `cell` in the C of `coll`, as nothing is known of `Key` the
 
 ```
 build main.c | main.warnings main.functors.c: clamc main.clm | ...
-build main.o: cc main.c || clam.h
-build main.functors.o: cc main.functors.c || clam.h
+build main.o: clang main.c || clam.h
+build main.functors.o: clang main.functors.c || clam.h
 ```
 
 The C has the lines of `coll.clm` in it, for failed checks and for the debugger. So a new comment at the top of `coll.clm` changes that file, but not `main.c`:
 
-| Change | `clamc` | `cc` | link |
+| Change | `clamc` | `clang` | link |
 |---|---|---|---|
 | a comment at the top of `coll.clm` | `coll`, `main` | `main.functors.c` | yes |
 | the body of `holds` | `coll`, `main` | `main.functors.c` | yes |
@@ -211,7 +211,7 @@ A module can read more than the ninja file says: C headers, and the interfaces t
 
 - `--project-root` is what the names in the C are made from: the root of the package, or the directory of the file in `clam run main.clm`. It is on the command line of each `clamc`, so another root compiles every module again. If it was the working directory, two builds from two directories into one `--build-dir` would have different names for one function.
 - `clamc --depfile` lists every file that it read, C headers too. A change to one compiles the module again.
-- `cc` lists the headers that the C includes. This is needed as well. If the body of a `static inline` function in a header changes, `clamc` makes the same C, but `cc` still has to run.
+- `clang` lists the headers that the C includes. This is needed as well. If the body of a `static inline` function in a header changes, `clamc` makes the same C, but `clang` still has to run.
 
 ### A new `.clmi` is noticed, unless it is old
 
@@ -223,11 +223,11 @@ Ninja goes by the time of a file. **Trap:** a new `.clmi` that is older than the
 
 `clam.h` and `runtime.c` are files in `lib/c_backend`. Dune puts their texts in `clamc` as strings, so they always agree with the compiler, and there is nothing to install. The build writes them beside the C of the modules.
 
-Each `cc` waits for `clam.h`, which is what `|| clam.h` says. That only gives the order for the first build. After it, `clam.h` is in the depfile of each `cc`.
+Each `clang` waits for `clam.h`, which is what `|| clam.h` says. That only gives the order for the first build. After it, `clam.h` is in the depfile of each `clang`.
 
-It is written only if the text is new, so another `clamc` with the same text causes no `cc`.
+It is written only if the text is new, so another `clamc` with the same text causes no `clang`.
 
-### `cc` makes a debug build
+### `clang` makes a debug build
 
 | Flag | Why |
 |---|---|
@@ -298,7 +298,7 @@ A module with an error has no such file. Its step prints the warnings with the e
 
 ### `clam check` runs only `clamc`
 
-It writes the same ninja file and asks for the target `modules.checked`, a name that stands for the C of every module. So `cc` never compiles anything, and a build after it has only the C left to compile.
+It writes the same ninja file and asks for the target `modules.checked`, a name that stands for the C of every module. So `clang` never compiles anything, and a build after it has only the C left to compile.
 
 It finds what `clamc -fsyntax-only` finds, and three things more:
 
@@ -392,7 +392,7 @@ Both write what is missing of `src/main.clm`, a git repository, `target/` in `.g
 
 ## C headers are read once for each module
 
-A step reads the C headers that its module names, and those that the interfaces it includes name. If several modules include the same headers, each reads them, and so does `cc` for each. It is the same in C.
+A step reads the C headers that its module names, and those that the interfaces it includes name. If several modules include the same headers, each reads them, and so does `clang` for each. It is the same in C.
 
 ## A path is not a string
 

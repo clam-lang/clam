@@ -27,20 +27,20 @@
     }
     v}
 
-    Each module is compiled twice: `clamc` makes C of it, and `cc` makes an
+    Each module is compiled twice: `clamc` makes C of it, and `clang` makes an
     object of the C. The objects are then linked:
 
     {v
     main.clm ------+
-                   +--> clamc --> main.c ------> cc --> main.o ------+
-    counter.clmi --+                                                 |
-                   +--> clamc --> counter.c ---> cc --> counter.o ---+--> link
-    counter.clm ---+                                                 |      |
-                                                                     |      v
-                        clamc --> runtime.c ---> cc --> runtime.o ---+    main
+                   +--> clamc --> main.c ------> clang --> main.o ------+
+    counter.clmi --+                                                    |
+                   +--> clamc --> counter.c ---> clang --> counter.o ---+--> link
+    counter.clm ---+                                                    |      |
+                                                                        |      v
+                        clamc --> runtime.c ---> clang --> runtime.o ---+    main
                         --runtime
 
-                        clamc --> clam.h         each cc waits for this
+                        clamc --> clam.h         each clang waits for this
                         --runtime-header
     v}
 
@@ -51,14 +51,14 @@
 
     If `main.clm` had a `module a = cell(int_ord);`, its `clamc` would make
     `main.functors.c` too, with the code of the functor, and there would be one
-    more `cc`.
+    more `clang`.
 
     {1 What is built again}
 
     This is what runs for some changes to the program:
 
     {v
-    change                              clamc          cc         link
+    change                              clamc          clang      link
     ----------------------------------  -------------  ---------  ----
     nothing
     the body of next                    counter        counter    yes
@@ -68,18 +68,18 @@
 
     In the last row `main` is checked again, as its interface has changed, but
     its C comes out the same. `clamc` then leaves the file as it is, and ninja
-    sees that there is nothing to do for `cc` ([restat] in the file).
+    sees that there is nothing to do for `clang` ([restat] in the file).
 
     What else a module reads, such as C headers and the interfaces that its
-    interfaces include, is not known before it is compiled. So `clamc` and `cc`
-    write the files that they read to a "depfile", which ninja keeps for the
-    next build.
+    interfaces include, is not known before it is compiled. So `clamc` and
+    `clang` write the files that they read to a "depfile", which ninja keeps for
+    the next build.
 
     {1 Only checking}
 
     `clam check` writes the same file and asks for the target `modules.checked`
     ({!check_target}), which needs the C of every module and nothing else. So
-    `cc` never runs, and a build after it has only the C left to compile. *)
+    `clang` never runs, and a build after it has only the C left to compile. *)
 
 type options = {
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
@@ -92,7 +92,7 @@ type options = {
   library_paths : Path.t list;  (** `-L`: where libraries are looked for *)
   libraries : string list;  (** `-l`: what to link with, such as `m` *)
   c_flags : string list;
-      (** what `CFLAGS` has, given to `cc` after the flags of `clam`, when it
+      (** what `CFLAGS` has, given to `clang` after the flags of `clam`, when it
           compiles and when it links, as `make` does *)
 }
 (** What the user gave to `clam` that a step is given too. *)

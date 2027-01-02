@@ -84,7 +84,7 @@ let compile ~root others =
       write "runtime.c" Driver.runtime;
       let executable = "./program" in
       let said, outcome =
-        Process.fold_lines (On_path "cc")
+        Process.fold_lines (On_path C_include.compiler)
           (C_backend.compiler_flags
           @ Build_plan.c_flags_of_environment ()
           @ [ "-O0"; "-o"; executable; "runtime.c" ]

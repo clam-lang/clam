@@ -12,6 +12,7 @@
   process
   driver
   build_plan
+  c_include
   flags
   manifest
   errors_file

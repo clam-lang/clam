@@ -46,7 +46,7 @@ int main() {
 
 ### 1. Find the headers
 
-The driver asks `cc` for the directories that it looks in. So the headers are the ones that the C compiler would use. The directories of `-I` come before those.
+The driver asks `clang` for the directories that it looks in. So the headers are the ones that the C compiler would use. The directories of `-I` come before those.
 
 ### 2. Read the declarations
 
