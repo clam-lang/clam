@@ -40,6 +40,7 @@ type call_failure =
 type forbidden_operand =
   | Floating_operand of { whole : Ty.t }
   | Does_not_fit
+  | Not_constexpr of string
   | Not_a_constant
 
 type forbidden = { at : Source.Span.t; operand : forbidden_operand }

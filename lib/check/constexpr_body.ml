@@ -75,6 +75,14 @@ and pointee (e : expr) =
   | Pointer { pointee = ty; _ } | Slice { element = ty; _ } -> typed e.span ty
   | _ -> failwith "a pointer of another type"
 
+let has_invalid e =
+  List.exists
+    (fun { part; _ } ->
+      match part with
+      | Reported -> true
+      | Called _ | Named _ | Has_type _ -> false)
+    (parts_of e)
+
 let local ({ initializer_; slot; span; _ } : local) =
   typed span slot.ty :: option initializer_
 

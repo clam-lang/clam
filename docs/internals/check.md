@@ -732,6 +732,8 @@ int[1 || HALF > 0] one = {};     // error: cannot use a floating operand in the 
 1. `Constant.required` evaluates the typed tree. `1 / 0` ends here.
 2. `Constant_operands.check` looks for an operand that is not allowed, also in what is not evaluated. It finds `HALF`.
 
+What is evaluated has a value by then. So a variable, a member or an element that the second step finds is in a part that is not evaluated, as `p.x` in `1 || p.x`. The step answers for every kind of expression, as `Constant` does for what is evaluated: what never has a value there is not allowed here. The argument of a `constexpr` function can have any type, so a floating number or a string is a value in one (`context` in `constant_operands.ml`). If a part of the expression was reported, the step says nothing.
+
 The second step comes last, as its help is to give the value to a `constexpr` constant. That works only if there is a value.
 
 It walks the syntax and not the typed tree, which has only `Int 2` for `(int)2.5` and for `(int)(float)2.5`, where C allows the first alone. The type of a cast is then read a second time, and what that reports is dropped (`cast_written` in `expression.ml`).

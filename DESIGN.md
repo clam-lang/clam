@@ -5801,8 +5801,35 @@ int f(int n) {
 - This is C23's rule (6.6). It lets an implementation accept more, and clang does so as an extension, with an error under `-pedantic-errors`. Clam is never more lenient than that ("Goals").
 - The help is to name the value: a `constexpr int` of it can be used in each of these places.
 - A cast to `bool` is no cast to an integer type here, so `(bool)0.5` is an error too. Clang accepts that one and rejects `(bool)2.5`.
-- A call of a `constexpr` function is a value, whatever its arguments are: `int[rounded(2.5)] xs = {};` is fine. C has no such functions, so clang has no rule for them.
+- A call of a `constexpr` function is a value if its arguments are, which can be floating numbers: `int[rounded(2.5)] xs = {};` is fine. C has no such functions, so clang has no rule for them.
 - The alternative was to accept what has a value, as Clam did before. Then C that clang rejects would compile, for nothing that a constant with a name does not give.
+
+What is not evaluated has to be made of constants as well:
+
+```c
+type Point = struct { int x; int y; };
+
+int plain(int n) { return n; }
+
+constexpr int twice(int n) { return n * 2; }
+
+int f(int v, Point p, int* ints) {
+    switch (v) {
+        case 1 || 1 / 0: return 1;              // fine: the division is not evaluated, and has constants
+        case 2 + (0 && p.x): return 2;          // error: attempt to use a non-constant value in a `case` label
+        case 3 + (0 && ints[0]): return 3;      // error: the same
+        case 4 + (0 && plain(1)): return 4;     // error: cannot call non-`constexpr` function `plain` in a constant expression
+        case 5 + (0 && twice(1)): return 5;     // fine
+        case 6 + (0 && twice(v)): return 6;     // error: attempt to use a non-constant value in a `case` label
+        case 7 + (0 && "ab".len > 0): return 7; // error: the same, as where it is evaluated
+        default: return 0;
+    }
+}
+```
+
+- Clang rejects each of these that C has: a variable, a member, an element, `*p`, `&x`, `n++`, a string, a compound literal, and a call.
+- What only Clam has follows one rule: it is allowed if it would be a constant where it is evaluated. So a call of a `constexpr` function, `p ?? q`, `p!` and `#to_enum` are fine if they are made of constants. `.len` and a slice are never a constant, and so are not allowed here either.
+- The alternative was to allow those two, as no rule of C is about them. Then `"ab".len` would be fine in a part that nobody evaluates, and an error everywhere else.
 
 A macro of a C header is an exception on purpose. It counts as its value, whatever is in it:
 

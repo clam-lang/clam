@@ -1,0 +1,65 @@
+// What is not evaluated in an integer constant expression has to be made of
+// constants too, as in C.
+type Point = struct { int x; int[2] at; };
+type Colour = enum { RED, BLUE };
+
+int counter = 0;
+int[3] table = {};
+Point origin = {};
+
+int plain(int n) { return n; }
+
+constexpr int twice(int n) { return n * 2; }
+
+constexpr Point made() { return { 1, { 2, 3 } }; }
+
+constexpr int first(Point p) { return p.x; }
+
+// At module level.
+int[1 || plain(1)] of_call = {};
+int[1 || plain] of_function = {};
+int[1 || "abc"[1]] of_text = {};
+int[1 || "abc".len > 0] of_length = {};
+int[1 || made().x] of_member = {};
+int[1 || twice(plain(1))] of_argument = {};
+
+type Kind = enum { KIND = 1 || &plain == &plain };
+
+type Bits = struct { unsigned int low : 1 || made().at[1]; };
+
+int[2] by_index = { [1 || twice("abc"[1])] = 1, [0] = 2 };
+
+int f(int v, Point p, Point* to_point, int* ints, int*? perhaps, int[] slice) {
+    int[3] xs = {};
+    v = xs[0];
+    switch (v) {
+        case 1 || p.x: return 1;
+        case 2 + (0 && ints[0]): return 2;
+        case 3 + (0 && xs[v]): return 3;
+        case 4 + (0 && to_point.x): return 4;
+        case 5 + (0 && *ints): return 5;
+        case 6 + (0 && *perhaps!): return 6;
+        case 7 + (0 && *(perhaps ?? ints)): return 7;
+        case 8 + (0 && &v == ints): return 8;
+        case 9 + (0 && &p.x == ints): return 9;
+        case 10 + (0 && v++): return 10;
+        case 11 + (0 && --v): return 11;
+        case 12 + (0 && origin.at[0]): return 12;
+        case 13 + (0 && slice.len > 0): return 13;
+        case 14 + (0 && xs[0..1].len > 0): return 14;
+        case 15 + (0 && (Point){ 1, { 2, 3 } }.x): return 15;
+        case 16 + (0 && -(int)p.x): return 16;
+        case 17 + (0 && twice(v)): return 17;
+        case 18 + (0 && twice(p.x)): return 18;
+        case 19 + (0 && first({ v, { 1, 2 } })): return 19;
+        case 20 + (0 && first((Point){ 1, { 1, counter } })): return 20;
+        case 21 + (0 && #to_enum(Colour, v) == RED): return 21;
+        case 22 + twice(0 ? v : 1): return 22;
+        case 23 + (0 && table[0]): return 23;
+        case 24 + (0 && p.missing): return 24; // one error
+        case 25 + (0 && (0.5 > 0 || p.x)): return 25; // the member, as no constant can have it
+        default: return 0;
+    }
+}
+
+int main() { return 0; }
