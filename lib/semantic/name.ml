@@ -31,13 +31,14 @@ let is_in_ascription decl token =
    `shape::sum(p)`, in a function and in a type, the functor of `cell` in
    `module a = cell(ints);` and in [module cell(elem : Ord) { }], the module of
    `a` in the first and of `elem` in the second, and the module type of `Ord`
-   in `module type Ord { type Key; }`. *)
+   in `module type Ord { type Key; }`. A name of a `using` can stand for an
+   entity, a module and a module type at once. *)
 let noted (analysis : Driver.analysis) (token : Token.t) =
-  match Named.at (Lazy.force analysis.root.named) token.span.start with
-  | Some { span; referent; site; bound_in }
-    when Source.Span.equal span token.span ->
-      Some { referent; site; bound_in }
-  | Some _ | None -> None
+  Named.at (Lazy.force analysis.root.named) token.span.start
+  |> List.filter_map (fun ({ span; referent; site; bound_in } : Named.name) ->
+      if Source.Span.equal span token.span then
+        Some { referent; site; bound_in }
+      else None)
 
 let is_in_body decl token =
   match Module_decl.form decl with
@@ -59,30 +60,26 @@ let in_module_declaration (analysis : Driver.analysis) (at : Cst.Node.token) =
            || is_in_ascription decl at.token
            || Option.is_some (Ast.path at.owner)) ->
       Module_decl.name decl
-      |> Option.and_then (noted analysis)
-      |> Option.map (fun ({ referent; _ } : stands_for) ->
+      |> Option.fold ~none:[] ~some:(noted analysis)
+      |> List.map (fun ({ referent; _ } : stands_for) ->
           { referent; site = Named.Uses_here; bound_in = None })
   | Some
       ( Decl_module _ | Decl_type _ | Decl_var _ | Decl_fn _
       | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_module_type _
       | Decl_using _ | Decl_error _ )
   | None ->
-      None
+      []
 
-let referent analysis (at : Cst.Node.token) =
-  let ways =
-    [
-      (fun () -> noted analysis at.token);
-      (fun () -> in_module_declaration analysis at);
-    ]
-  in
-  List.find_map (fun way -> way ()) ways
+let referents analysis (at : Cst.Node.token) =
+  match noted analysis at.token with
+  | [] -> in_module_declaration analysis at
+  | noted -> noted
 
 (* The token that has the byte at [offset] in it, with what it stands for. *)
 let covering (analysis : Driver.analysis) offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
-      referent analysis at |> Option.map (fun found -> (at, found)))
+      match referents analysis at with [] -> None | found -> Some (at, found))
 
 (* The name that ends at [offset], with what it stands for. *)
 let name_ending_at analysis offset =
@@ -108,11 +105,13 @@ let token_at analysis offset =
   | None -> name_ending_at analysis offset
 
 let at analysis offset =
-  token_at analysis offset
-  |> Option.map
-       (fun
-         ((at : Cst.Node.token), ({ referent; site; bound_in } : stands_for)) ->
-         { span = at.token.span; referent; site; bound_in })
+  match token_at analysis offset with
+  | Some ((at : Cst.Node.token), found) ->
+      List.map
+        (fun ({ referent; site; bound_in } : stands_for) ->
+          { span = at.token.span; referent; site; bound_in })
+        found
+  | None -> []
 
 let word_at analysis offset =
   token_at analysis offset
@@ -127,15 +126,15 @@ let names_spelled (analysis : Driver.analysis) wanted =
   let stands_for (other : Cst.Node.token) =
     match Token.name other.token with
     | Some word when wanted word ->
-        referent analysis other
-        |> Option.map (fun ({ referent; site; bound_in } : stands_for) ->
+        referents analysis other
+        |> List.map (fun ({ referent; site; bound_in } : stands_for) ->
             {
               word;
               name = { span = other.token.span; referent; site; bound_in };
             })
-    | Some _ | None -> None
+    | Some _ | None -> []
   in
-  Cst.Node.tokens (Ast.syntax analysis.root.tree) |> List.filter_map stands_for
+  Cst.Node.tokens (Ast.syntax analysis.root.tree) |> List.concat_map stands_for
 
 let spelled analysis word =
   names_spelled analysis (String.equal word)

@@ -37,16 +37,10 @@
 
 type file_edits = {
   path : Path.t;  (** as {!Workspace.module_files} has it *)
-  text : string;
   spans : Source.Span.t list;
-      (** of the names to change, in the order of [text] *)
+      (** of the names to change, in the order of the text *)
 }
-
-type t = {
-  word : string;  (** the name as it is spelled now, as `compare` *)
-  files : file_edits list;  (** each file that has a name to change, once *)
-}
-(** What a rename changes. *)
+(** What a rename changes in one file. *)
 
 (** Why a rename is refused. *)
 type refusal =
@@ -66,6 +60,19 @@ type refusal =
       (** a member of a struct that a module type declares, as `first` in
           [module type Pairs { type Pair = struct { int first; }; }], or that an
           instance of it has. It is not decided yet what renames it. *)
+  | Binding_unknown of { word : string; path : Path.t }
+      (** a name [word] of a module, a functor or a module type in the file at
+          [path] is bound in a module that is not known, so it is not known
+          whether the rename changes it *)
+  | Brings_in_another of {
+      word : string;
+      path : Path.t;
+      other : Named.referent;
+    }
+      (** a `using` in the file at [path] brings in a thing that is renamed and
+          [other], which is not, by one name, as `using lib::inner;` does where
+          `lib` has [int inner = 3;] and [module inner { int depth = 1; }]. A
+          rename at such a name is refused too. *)
   | Not_an_identifier of string  (** the new name, as `1x` *)
   | Keyword of string  (** the new name, as `int` *)
 
@@ -75,15 +82,22 @@ val refusal_message : refusal -> string
     {v
     cannot rename `abs`, which a C header declares
     cannot rename while `/src/main.clm` has errors
+    cannot rename `inner`: a `using` in `/src/main.clm` also brings in the module `inner`
     `int` is a keyword
     v} *)
 
-val at : Workspace.t -> Path.t -> Source.Offset.t -> (t, refusal) result
-(** [at workspace path offset] is each name that a rename of the name at
-    [offset] in the file at [path] changes. These are the names spelled like it
-    that stand for one of a set of things, which starts with what the name at
-    [offset] stands for and grows by what is matched by name
-    ({!Instances.matched_by_name}), in every file that can name one of them.
+val at :
+  Workspace.t ->
+  Path.t ->
+  Source.Offset.t ->
+  new_name:string ->
+  (file_edits list, refusal) result
+(** [at workspace path offset ~new_name] is each name that a rename of the name
+    at [offset] in the file at [path] to [new_name] changes, in each file that
+    has one. These are the names spelled like it that stand for one of a set of
+    things, which starts with what the name at [offset] stands for and grows by
+    what is matched by name ({!Instances.matched_by_name}), in every file that
+    can name one of them.
 
     A name of a module, a functor or a module type is one where it is bound
     ({!Named.name}): renaming `t` of [module t = s;] does not rename `s`, or
@@ -94,10 +108,7 @@ val at : Workspace.t -> Path.t -> Source.Offset.t -> (t, refusal) result
     name that a function declares is named only in its file.
 
     It is refused if a file that it checks has errors, and for each [refusal]
-    above but the last two. *)
-
-val check_new_name : string -> (unit, refusal) result
-(** [check_new_name name] is whether [name] can be the new name: a word that the
-    lexer reads as one name and that is no keyword. It is [Not_an_identifier]
-    for `1x`, `a b` and [`x`] in backticks, and [Keyword] for `int` and
-    `module`. *)
+    above. [new_name] must be a word that the lexer reads as one name, and no
+    keyword: it is [Not_an_identifier] for `1x`, `a b` and [`x`] in backticks,
+    and [Keyword] for `int` and `module`. That the new name clashes with
+    another, or hides one, is not checked yet. *)

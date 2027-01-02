@@ -232,15 +232,16 @@ type t
 val of_names : name list -> t
 (** [of_names names] is the names [names] of one file, in any order. It costs
     O(n log n) for n names. A name that is noted twice, as where the check looks
-    at an expression twice, is kept once.
+    at an expression twice, is kept once. A name that stands for several things
+    is kept once for each: `inner` in `using lib::inner;`, where `lib` has
+    [int inner = 3;] and [module inner { int depth = 1; }], stands for the
+    variable and the module. *)
 
-    It raises [Invalid_argument] if two names start at one offset and stand for
-    different things. *)
-
-val at : t -> Source.Offset.t -> name option
-(** [at t offset] is the name whose span has the byte at [offset] in it. It is
-    [None] where no name was noted: on a space, on a keyword, and on a name that
-    the phases do not note yet. *)
+val at : t -> Source.Offset.t -> name list
+(** [at t offset] is the name whose span has the byte at [offset] in it, once
+    for each thing that it stands for. That is one name but for a name of a
+    `using` that brings in several things. It is empty where no name was noted:
+    on a space, on a keyword, and on a name that the phases do not note yet. *)
 
 type place = { span : Source.Span.t; written_in : written_in }
 (** A name that declares something, and where that declaration is written. *)

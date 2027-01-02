@@ -8,12 +8,12 @@ type t =
    type, as the table of its file says. *)
 let in_module_type ({ span; written_in; _ } : Definition.target) =
   match written_in with
-  | Clam file -> (
-      match Named.at (Lazy.force file.named) span.start with
-      | Some { site = Declares_here In_module_type; _ } -> true
-      | Some { site = Declares_here (In_function | In_module) | Uses_here; _ }
-      | None ->
-          false)
+  | Clam file ->
+      Named.at (Lazy.force file.named) span.start
+      |> List.exists (fun ({ site; _ } : Named.name) ->
+          match site with
+          | Declares_here In_module_type -> true
+          | Declares_here (In_function | In_module) | Uses_here -> false)
   | C_header -> false
 
 let place_of workspace ({ path; span; _ } : Definition.target) =

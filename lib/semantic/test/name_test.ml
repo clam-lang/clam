@@ -32,19 +32,25 @@ let check queries text =
     | Name_at ->
         Name_at
           (fun question ->
-            name_at question
-            |> Option.map (fun ({ span; _ } : Semantic.Name.t) ->
-                ({ path = question.path; span } : Name_checks.place)))
+            match name_at question with
+            | ({ span; _ } : Semantic.Name.t) :: _ ->
+                Some ({ path = question.path; span } : Name_checks.place)
+            | [] -> None)
     | Same_names ->
         Highlights
           (fun question ->
             match name_at question with
-            | None -> []
-            | Some { referent; _ } ->
+            | [] -> []
+            | names ->
                 Semantic.Name.all (analysis context question.path)
                 |> List.filter_map
                      (fun ({ name; _ } : Semantic.Name.spelled_name) ->
-                       if Named.same referent name.referent then
+                       if
+                         List.exists
+                           (fun ({ referent; _ } : Semantic.Name.t) ->
+                             Named.same referent name.referent)
+                           names
+                       then
                          Some
                            ({ path = question.path; span = name.span }
                              : Name_checks.place)
@@ -52,17 +58,24 @@ let check queries text =
     | Referent ->
         Summaries
           (fun question ->
-            name_at question
-            |> Option.map (fun ({ referent; _ } : Semantic.Name.t) ->
+            match name_at question with
+            | [] -> None
+            | names ->
                 let word =
                   Semantic.Name.word_at
                     (analysis context question.path)
                     question.offset
                 in
-                Format.asprintf "%a%s"
-                  (pp_referent (analysis context question.path))
-                  referent
-                  (if Option.is_some word then "" else ", and no word")))
+                Some
+                  (Format.asprintf "%a%s"
+                     (Format.pp_print_list
+                        ~pp_sep:(fun ppf () -> Format.fprintf ppf " and ")
+                        (fun ppf ({ referent; _ } : Semantic.Name.t) ->
+                          pp_referent
+                            (analysis context question.path)
+                            ppf referent))
+                     names
+                     (if Option.is_some word then "" else ", and no word")))
   in
   Name_checks.check fixture ~diagnostics:(diagnostics context)
     (List.map query queries)
@@ -206,4 +219,25 @@ int twice() { return limit + inner::depth; }
     limit: symbol limit#0
     inner: module inner
     Ord: module type Ord
+    |}]
+
+let%expect_test "a name that a using brings in as an entity and a module" =
+  check [ Name_at; Referent ]
+    {|//- /lib.clm
+int inner = 3;
+module inner { int depth = 1; }
+//- /main.clm
+module lib = #include "lib";
+using lib::inner;
+//         ^^^^^ both
+
+int twice() { return inner + inner::depth; }
+//                   ^^^^^ variable
+//                           ^^^^^ module
+|};
+  [%expect
+    {|
+    both: symbol inner#0 and module inner
+    variable: symbol inner#0
+    module: module inner
     |}]

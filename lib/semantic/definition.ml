@@ -404,6 +404,6 @@ let at goal workspace path offset =
   match Workspace.analysis workspace path with
   | Ok analysis ->
       Name.at analysis offset
-      |> Option.fold ~none:[] ~some:(fun ({ referent; _ } : Name.t) ->
+      |> List.concat_map (fun ({ referent; _ } : Name.t) ->
           of_referent goal workspace analysis referent)
   | Error _ -> []

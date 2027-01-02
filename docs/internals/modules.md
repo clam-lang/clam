@@ -349,7 +349,7 @@ module s : coll::Ord<Key = int> = int_ord; // `coll::Ord`: a Module_type_path,
                                            // `Key`: Refines, `int_ord`: a Module_path
 ```
 
-`Refines` has the symbol of the `Key` of `coll::Ord` itself, and not that of the instance that the refinement makes. A path that finds no name, as `missing` in `module a = missing;`, is not noted, and a path that is not looked up is not either: the arguments of an application that is rejected before they are compared, as `f(ints, ints)` for a functor of one parameter, and the paths in a declaration that is skipped, as a functor with a body in a `.clmi`. A `using` gives the path of the module it reads from (`Using_names.brought_in.module_path`), and not the names that it brings in: `Point` in `using shape::Point;` can be a type, a module and a module type at once.
+`Refines` has the symbol of the `Key` of `coll::Ord` itself, and not that of the instance that the refinement makes. A path that finds no name, as `missing` in `module a = missing;`, is not noted, and a path that is not looked up is not either: the arguments of an application that is rejected before they are compared, as `f(ints, ints)` for a functor of one parameter, and the paths in a declaration that is skipped, as a functor with a body in a `.clmi`. A `using` gives the path of the module it reads from (`Using_names.brought_in.module_path`), and each name that it brings in, below.
 
 ## An alias is the module itself
 
@@ -397,7 +397,7 @@ It is kept in the `Modules.t` (`used`), in two forms: the names that were given 
 4. inside a module type or a functor, 1 to 3 again for what is around it
 5. the prelude, which has names such as `size_t`
 
-Each name that a `using` gives one by one is noted as a path of one name in the module that the `using` takes it from (`Using_names.name_named`): `Point` in `using shape::{Point};` uses the `Point` of `shape`, and is bound there. A name can stand for an entity, a module and a module type at once, and is noted as the first of these that it is, as a name has one referent.
+Each name that a `using` gives one by one is noted as a path of one name in the module that the `using` takes it from (`Using_names.names_named`): `Point` in `using shape::{Point};` uses the `Point` of `shape`, and is bound there. A name can stand for an entity, a module and a module type at once, as `Point` in `using shape::Point;` can be a type, a module and a module type. It is then noted once for each, and the table of names keeps each ([semantic.md](semantic.md), "A path is noted by the phase that looks it up").
 
 Two opened modules can both have a name. That is an error only where the name is used. With an `other.clmi` that also declares an `area`:
 

@@ -46,9 +46,9 @@ type name_named =
   | Module_type_named of t Path_lookup.looked_up
 
 (* The name [token] of a `using`, as a path of one name that is found in [from],
-   for what it brings in: an entity if it brings one in, and else a module, or
-   else a module type. *)
-let name_named (token : Token.t) ~from { as_entity; as_module; as_module_type }
+   once for each thing that it brings in: an entity, a module and a module type
+   can have one name. *)
+let names_named (token : Token.t) ~from { as_entity; as_module; as_module_type }
     =
   let looked_up found : _ Path_lookup.looked_up =
     {
@@ -58,15 +58,13 @@ let name_named (token : Token.t) ~from { as_entity; as_module; as_module_type }
       first_found_in = from;
     }
   in
-  match (as_entity, as_module, as_module_type) with
-  | Some (Known entity), _, _ -> Some (Entity_named (looked_up entity))
-  | _, Some (Known module_), _ -> Some (Module_named (looked_up module_))
-  | _, _, Some (Known module_type) ->
-      Some (Module_type_named (looked_up module_type))
-  | ( (Some (Unknown | Unusable _) | None),
-      (Some (Unknown | Unusable _) | None),
-      (Some (Unknown | Unusable _) | None) ) ->
-      None
+  let named make : _ entry option -> name_named list = function
+    | Some (Known found) -> [ make (looked_up found) ]
+    | Some (Unknown | Unusable _) | None -> []
+  in
+  named (fun found -> Entity_named found) as_entity
+  @ named (fun found -> Module_named found) as_module
+  @ named (fun found -> Module_type_named found) as_module_type
 
 let brought source ~module_name (token : Token.t) name =
   let unknown =
@@ -134,7 +132,7 @@ let use_name module_id ~(taken : taken) (source : source) ~module_name
       in
       ( { used with named_entities; named_modules; named_module_types },
         diagnostics @ missing @ entity_clash @ module_clash @ module_type_clash,
-        name_named token ~from:source.contents
+        names_named token ~from:source.contents
           { as_entity; as_module; as_module_type }
         :: named )
 
@@ -191,7 +189,7 @@ let bring_in ~taken ~first_named decl (module_ : t) =
       used;
       diagnostics;
       module_path = looked_up;
-      names_named = List.filter_map Fun.id names_named;
+      names_named = List.concat names_named;
     }
   in
   match Using_decl.form decl with

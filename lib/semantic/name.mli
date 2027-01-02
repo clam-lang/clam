@@ -66,21 +66,24 @@ type t = {
 }
 (** A name in the text, what it stands for, and whether it declares that. *)
 
-val at : Driver.analysis -> Source.Offset.t -> t option
+val at : Driver.analysis -> Source.Offset.t -> t list
 (** [at analysis offset] is the name at [offset] in the root of [analysis], and
-    else the name that ends at [offset]. So the offset just after a word gives
-    that word, which is where an editor has its cursor after a word that was
-    just typed. A name that ends at [offset] comes before a word at [offset]
-    that is no name: in `module s : Ord;`, the `;` stands for `s`, and its
-    offset gives `Ord`.
+    else the name that ends at [offset], once for each thing that it stands for.
+    That is one but for a name of a `using` that brings in several things:
+    `inner` in `using lib::inner;`, where `lib` has [int inner = 3;] and
+    [module inner { int depth = 1; }], is the variable and the module. So the
+    offset just after a word gives that word, which is where an editor has its
+    cursor after a word that was just typed. A name that ends at [offset] comes
+    before a word at [offset] that is no name: in `module s : Ord;`, the `;`
+    stands for `s`, and its offset gives `Ord`.
 
-    It is [None] where there is no name, or one that could not be resolved. A
+    It is empty where there is no name, or one that could not be resolved. A
     member is found only where the check found it, so not in a function that has
     an error before it. *)
 
 val word_at : Driver.analysis -> Source.Offset.t -> string option
 (** [word_at analysis offset] is the name that {!at} finds at [offset], as it is
-    spelled: `sum` in `shape::sum`. It is [None] where {!at} is, and where
+    spelled: `sum` in `shape::sum`. It is [None] where {!at} is empty, and where
     [offset] is on a word that is no name, as `#include` in
     [module shape = #include "shape";], though that stands for `shape`. *)
 
@@ -88,7 +91,8 @@ val spelled : Driver.analysis -> string -> t list
 (** [spelled analysis word] is each name in the root of [analysis] that is
     spelled [word], with what it stands for, in the order of the text. A name
     that stands for nothing, as `missing` in `return missing;` where nothing
-    declares `missing`, is left out. *)
+    declares `missing`, is left out, and one that stands for several things is
+    there once for each, as for {!at}. *)
 
 type spelled_name = {
   word : string;

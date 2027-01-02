@@ -4,16 +4,18 @@
 open Test_fixture
 open Fixture_queries
 
-let check ?folders text =
+let check ?folders ?(new_name = "renamed") text =
   with_workspace ?folders text
   @@ fun ({ fixture; directory; workspace } as context) ->
   let relative path = Path.relative_to ~directory path in
   let rename ({ path; offset } : Marks.point) : Rename_checks.answer =
-    match Semantic.Rename.at workspace (Path.join directory path) offset with
-    | Ok { files; _ } ->
+    match
+      Semantic.Rename.at workspace (Path.join directory path) offset ~new_name
+    with
+    | Ok files ->
         Renamed
           (List.concat_map
-             (fun ({ path; spans; _ } : Semantic.Rename.file_edits) ->
+             (fun ({ path; spans } : Semantic.Rename.file_edits) ->
                List.map
                  (fun span : Marks.place -> { path = relative path; span })
                  spans)
@@ -339,23 +341,21 @@ int twice() { return shape::limit * 2; }
   [%expect {| |}]
 
 let%expect_test "the new name" =
-  List.iter
-    (fun name ->
-      Format.printf "%s: %s@." name
-        (match Semantic.Rename.check_new_name name with
-        | Ok () -> "fine"
-        | Error refusal -> Semantic.Rename.refusal_message refusal))
-    [ "order"; "int"; "module"; "1x"; "a b"; "`x`"; "" ];
-  [%expect
-    {|
-    order: fine
-    int: `int` is a keyword
-    module: `module` is a keyword
-    1x: `1x` is not an identifier
-    a b: `a b` is not an identifier
-    `x`: ``x`` is not an identifier
-    : `` is not an identifier
-    |}]
+  let rename_to new_name ~label =
+    check ~new_name
+      (Format.asprintf {|//- /main.clm
+int limit = 3;
+//  ^^^^^ %s
+|} label)
+  in
+  rename_to "order" ~label:"limit";
+  rename_to "int" ~label:"refused: `int` is a keyword";
+  rename_to "module" ~label:"refused: `module` is a keyword";
+  rename_to "1x" ~label:"refused: `1x` is not an identifier";
+  rename_to "a b" ~label:"refused: `a b` is not an identifier";
+  rename_to "`x`" ~label:"refused: ``x`` is not an identifier";
+  rename_to "" ~label:"refused: `` is not an identifier";
+  [%expect {| |}]
 
 let%expect_test "the names that a using brings in" =
   check
@@ -375,6 +375,44 @@ using module lib;
 int twice() { return limit * 2 + inner::depth; }
 //                   ^^^^^ limit
 //                               ^^^^^ inner
+|};
+  [%expect {| |}]
+
+let%expect_test "a name that a using brings in as an entity and a module" =
+  (* the `inner` of the `using` stands for both, so neither is renamed *)
+  check
+    {|//- /lib.clm
+int inner = 3;
+//  ^^^^^ refused: cannot rename `inner`: a `using` in `main.clm` also brings in the module `inner`
+module inner { int depth = 1; }
+//     ^^^^^ refused: cannot rename `inner`: a `using` in `main.clm` also brings in the entity `inner`
+//- /main.clm
+module lib = #include "lib";
+using lib::inner;
+//         ^^^^^ refused: cannot rename `inner`: a `using` in `main.clm` also brings in the module `inner`
+
+int twice() { return inner + inner::depth; }
+//                   ^^^^^ refused: cannot rename `inner`: a `using` in `main.clm` also brings in the module `inner`
+//                           ^^^^^ refused: cannot rename `inner`: a `using` in `main.clm` also brings in the entity `inner`
+|};
+  [%expect {| |}]
+
+let%expect_test "a name that a using brings in as an entity and a module type" =
+  check
+    {|//- /lib.clm
+int Ord = 3;
+//  ^^^ refused: cannot rename `Ord`: a `using` in `main.clm` also brings in the module type `Ord`
+module type Ord { type Key; }
+//          ^^^ refused: cannot rename `Ord`: a `using` in `main.clm` also brings in the entity `Ord`
+//- /main.clm
+module lib = #include "lib";
+using lib::Ord;
+
+module ints { type Key = int; }
+
+module s : Ord = ints;
+
+int twice() { return Ord * 2; }
 |};
   [%expect {| |}]
 
@@ -417,5 +455,34 @@ int total(shape::Point p, boxes::Box box) { return a::checks + b::checks + p.x +
 //                                                                ^^^^^^ checks
 //                                                                           ^ x
 //                                                                                   ^^^^^ depth
+|};
+  [%expect {| |}]
+
+let%expect_test "a module that a module type declares, and its code an alias" =
+  check
+    {|//- /main.clm
+module type Ord {
+    type Key;
+
+    int compare(Key* a, Key* b);
+//      ^^^^^^^ compare
+}
+
+module type Holder { module m : Ord; }
+
+module ints {
+    type Key = int;
+
+    int compare(int* a, int* b) { return *a - *b; }
+//      ^^^^^^^ compare
+}
+
+module impl { module m = ints; }
+
+module h : Holder = impl;
+
+int f(h::m::Key* k, int* i) { return h::m::compare(k, k) + impl::m::compare(i, i); }
+//                                         ^^^^^^^ compare
+//                                                                  ^^^^^^^ compare
 |};
   [%expect {| |}]
