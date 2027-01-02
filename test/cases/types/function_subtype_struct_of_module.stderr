@@ -1,0 +1,13 @@
+error: `deep` does not have the type that the module type gives it
+    ┌─ function_subtype_struct_of_module.clm:51:27
+ 51 │  module of_pairs : Pairs = pairs; // error: `each` gives its argument a null, and `deep` calls it with a function that takes none
+    │                            ^^^^^ expected `int(int(int(Pair*?)*)*)`, found `int(int(int(Pair*)*)*)`
+error: `each` does not have the type that the module type gives it
+    ┌─ function_subtype_struct_of_module.clm:51:27
+ 51 │  module of_pairs : Pairs = pairs; // error: `each` gives its argument a null, and `deep` calls it with a function that takes none
+    │                            ^^^^^ expected `int(int(Pair*)*)`, found `int(int(Pair*?)*)`
+error: `Pair` is not defined as in the module type
+    ┌─ function_subtype_struct_of_module.clm:53:27
+ 53 │  module of_other : Pairs = other; // error: another `Pair`
+    │                            ^^^^^ has another definition
+    = note: `b` is `int` in the module type, and `long` in the module

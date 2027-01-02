@@ -125,16 +125,24 @@ let rec drop_outer_restrict = function
     | Abstract _ | Slice _ ) as ty ->
       ty
 
-let signatures_compatible (a : signature) (b : signature) =
-  let without_own_restricts ({ params; result; is_variadic } : signature) :
-      signature =
-    {
-      params = Iarray.map drop_outer_restrict params;
-      result = drop_outer_restrict result;
-      is_variadic;
-    }
-  in
-  equal_signatures (without_own_restricts a) (without_own_restricts b)
+(* [ty] with what the type of a pointer says in Core and not in C: the alignment
+   of what it points to, and a `restrict` on a parameter or a result itself. A
+   slice and an array are each a struct in the C, which has its own name for each
+   type of element, so nothing is left out in one. *)
+let rec as_in_c = function
+  | Pointer ({ pointee; _ } as pointer) ->
+      Pointer { pointer with pointee = as_in_c pointee; alignment = Own }
+  | Function_pointer signature -> Function_pointer (signature_as_in_c signature)
+  | ( Integer _ | Floating _ | Bool | Void | Adt _ | Abstract _ | Array _
+    | Slice _ ) as ty ->
+      ty
+
+and signature_as_in_c { params; result; is_variadic } =
+  let itself ty = drop_outer_restrict (as_in_c ty) in
+  { params = Iarray.map itself params; result = itself result; is_variadic }
+
+let signatures_compatible a b =
+  equal_signatures (signature_as_in_c a) (signature_as_in_c b)
 
 (* That of the pointers in an array, if it is one: C has the `restrict` on the
    elements. *)
@@ -148,15 +156,23 @@ let rec aliasing : ty -> Qualifier.aliasing = function
 let qualifiers ({ ty; access; alignment = _ } : slot) : Qualifier.qualifiers =
   { access; aliasing = aliasing ty }
 
-let signature_converts ~(from : signature) ~(into : signature) =
-  let param_converts from into =
-    equal from into
-    || aliasing from = May_alias
-       && equal (drop_outer_restrict from) (drop_outer_restrict into)
-  in
-  from.is_variadic = into.is_variadic
-  && equal from.result into.result
-  && Iarray.equal param_converts from.params into.params
+let rec is_subtype sub super =
+  match (sub, super) with
+  | Pointer a, Pointer b ->
+      (a.aliasing = b.aliasing || b.aliasing = May_alias)
+      && Qualifier.promises ~from:a.alignment ~into:b.alignment
+      && a.access = b.access && equal a.pointee b.pointee
+  | Function_pointer a, Function_pointer b -> is_subsignature a b
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Adt _ | Abstract _ | Array _ | Slice _ ),
+      _ ) ->
+      equal sub super
+
+and is_subsignature sub super =
+  let takes wanted given = is_subtype given wanted in
+  sub.is_variadic = super.is_variadic
+  && is_subtype sub.result super.result
+  && Iarray.equal takes sub.params super.params
 
 let imported = function
   | Import_function (global, _) | Import_variable (global, _) -> global

@@ -1,0 +1,58 @@
+module type Takes { int get(int* out); }
+
+module type Loose { int get(int*? out); }
+
+module type Strict { int get(int* restrict out); }
+
+module takes {
+    int get(int* out) { return *out; }
+}
+
+module loose {
+    int get(int*? out) { return out == nullptr ? 0 : *out; }
+}
+
+module viewed : Takes = loose; // fine: a caller of `Takes` gives no null
+module exact : Loose = loose;
+module both : Strict = loose; // fine: a caller promises two things that `loose` does not need
+module dropped : Loose = takes; // error: a caller of `Loose` may give a null
+
+module own : Takes {
+    int get(int*? out) { // fine: as `viewed`
+        return 0;
+    }
+}
+
+module own_takes : Loose {
+    int get(int* out) { // error: as `dropped`
+        return 0;
+    }
+}
+
+module keep(t : Takes) {
+    int once(int* out, int*? maybe) {
+        int sum = t::get(out);
+        return sum + t::get(maybe); // error: `Takes` is what counts here
+    }
+}
+
+module wrap(l : Loose) {
+    int once() { return l::get(nullptr); }
+}
+
+module kept = keep(loose); // fine: as `viewed`
+module wrapped = wrap(takes); // error: as `dropped`
+
+module type Outer { module type In { int get(int* out); } }
+
+module inner {
+    module type In { int get(int*? out); }
+}
+
+module nested : Outer = inner; // error: a module type in a module type must be the same
+
+int redeclared(int* out);
+
+int redeclared(int*? out) { // error: two declarations in one file must be the same
+    return 0;
+}

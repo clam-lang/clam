@@ -1,0 +1,15 @@
+int loose(int* a) {
+  bool %1 = a == nullptr;
+  int %2;
+  if (%1) { %2 = 0; } else { %2 = *a; }
+  return %2;
+}
+
+int(int*)* added() {
+  return &loose;
+}
+
+int(int* restrict)* both() {
+  int(int* restrict)* %3 = (int(int* restrict)*)&loose;
+  return %3;
+}

@@ -13,6 +13,7 @@ long* clam_lib_get()
 int clam_lib_read(long* clam_0_p)
 int clam_lib_call(int (*clam_1_reader)(long*), long* clam_2_p)
 int (*clam_lib_reader())(long*)
+clam_aligned32_long clam_lib_total = 0L;
 clam_aligned32_long* clam_lib_wide(clam_aligned32_long* clam_3_p)
 |}
 
@@ -29,6 +30,7 @@ extern int clam_lib_read(long*);
 extern int clam_lib_call(int (*)(long*), long*);
 extern int (*clam_lib_reader())(long*);
 extern clam_aligned32_long* clam_lib_wide(clam_aligned32_long*);
+extern clam_aligned32_long clam_lib_total;
 |}
 
 (* What is changed, in the line that has [in_], from [from] to [into]. *)
@@ -54,7 +56,11 @@ let changes =
     ("variable with a function", "clam_lib_chosen", "(long*)", "(int*)");
     ("variable with a struct", "clam_lib_pair", "array2", "array3");
     ("alignment of a type", "typedef", "aligned(32)", "aligned(16)");
-    ("alignment of a result", "clam_lib_wide", "clam_aligned32_long*", "long*");
+    ("alignment of a variable", "clam_lib_total", "clam_aligned32_long", "long");
+    ( "alignment behind a result",
+      "clam_lib_wide",
+      "clam_aligned32_long*",
+      "long*" );
   ]
 
 let replace_first text ~from ~into =
@@ -115,5 +121,6 @@ let%expect_test "each difference is found" =
     variable with a function: 2
     variable with a struct: 2
     alignment of a type: 2
-    alignment of a result: 2
+    alignment of a variable: 2
+    alignment behind a result: 0
     |}]

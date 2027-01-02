@@ -1,0 +1,28 @@
+type Takes = int(int*);
+type Loose = int(int*?);
+
+int takes(int* a) { return *a; }
+
+int loose(int*? a) { return a == nullptr ? 1 : 0; }
+
+Takes* as_takes = loose; // fine
+Loose* as_loose = loose;
+Loose** down = &as_takes; // error: a caller through `down` could give a null
+Takes** deep = &as_loose; // error: through a second pointer, `*deep = takes` would put `takes` in `as_loose`
+
+int apply(Takes* f) { return 0; }
+
+int apply_loose(Loose* f) { return 0; }
+
+int(Loose*)* nested = apply; // fine: `apply` gives no null to what it calls
+int(Takes*)* nested_takes = apply_loose; // error: `apply_loose` could give a null
+
+// The pointer to a function may itself be null or not, as any other
+int call(Takes*? f) { return 0; }
+
+int(Takes*)* never = call; // fine: a caller through `never` gives no null
+int(Takes*?)* may_be = apply; // error: a caller could
+
+int behind(int*?* p) { return 0; }
+
+int(int**)* of_behind = behind; // error: the `?` is behind a pointer

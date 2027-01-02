@@ -1,6 +1,16 @@
-module type Strict { int next(int* restrict p); }
+module h = #include "own.h";
 
-module type Plain { int next(int* p); }
+module type Strict {
+    int length(h::more_t* p);
+    int next(int* restrict p);
+    struct h::desc*? first();
+}
+
+module type Plain {
+    int length(struct h::desc* p);
+    int next(int* p);
+    h::more_t* first();
+}
 
 module a : Strict;
 module b : Plain;

@@ -14,4 +14,4 @@ error: `f` is `extern` in the module type
 error: `puts` does not have the type that the module type gives it
     ┌─ main.clm:5:17
   5 │  module header = #include "<stdio.h>";
-    │                  ^^^^^^^^^^^^^^^^^^^^ expected `int(const char*)`, found `int(const char*?)`
+    │                  ^^^^^^^^^^^^^^^^^^^^ expected `int(char*?)`, found `int(const char*?)`

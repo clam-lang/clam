@@ -553,7 +553,7 @@ int clam_fp_0666f0ac_twice(int (*clam_0_f)(int), int clam_1_n)
 - C calls a function through the type that it is defined with, or the call is undefined (6.5.3.3). So a pointer to one has its whole type, also in a struct, in an array and in the type of another function. Then a function of C can call one of Clam, and the other way round.
 - `C_print.pp_declaration` writes the name into the middle of the type: `int (*clam_0_f)(int)`.
 - The tag of an array or a slice of them has the whole type in it, as `clam_array2_function1_int_int`.
-- A cast from one type of function to another goes through `clam_function`, as compilers warn of one that does not. Nothing is ever called as a `clam_function`.
+- A cast from one type of function to another that C does not find compatible goes through `clam_function`, as compilers warn of one that does not. Nothing is ever called as a `clam_function`.
 
 ### An `enum` of a header is an integer in the type of a function
 
@@ -633,13 +633,15 @@ extern int clam_main_fad58de7_call(int*);
 int clam_main_fad58de7_call(int* restrict clam_3_a)     // the same type as above
 {
     int (*clam_4_f)(int*, int);                         // the type of `plain` too
-    clam_4_f = ((int (*)(int*, int))((clam_function)(&clam_main_fad58de7_plain)));
+    clam_4_f = (&clam_main_fad58de7_plain);             // no cast, so the C compiler compares them
     int clam_5_tmp = clam_4_f(clam_3_a, 1);
     return clam_5_tmp;
 }
 ```
 
-The declaration of a header can have the `restrict` or not, and the types in the C agree either way. `plain` is called through its own type.
+The declaration of a header can have the `restrict` or not, and the types in the C agree either way. `plain` is called through its own type. The alignment of what a pointer points to is no part of a type in C either, so those two are all that `Core_type.signatures_compatible` leaves out.
+
+If a file imports one function with two types, as two module types show it, the C still has one declaration of it (`Declared_functions.once`), with the parameters that promise the least. Clang goes by the alignment in the last declaration, and would warn of an argument that is right for the other type (`test/cases/codegen/function_at_two_alignments`).
 
 ## `void` can be stored
 

@@ -1,4 +1,4 @@
 module constant : { const int count; };
 module assigned : { int limit; };
 module of_c : { extern int f(); };
-module header : { int puts(const char* text); };
+module header : { int puts(char*? text); };

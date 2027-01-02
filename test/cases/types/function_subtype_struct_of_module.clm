@@ -1,0 +1,53 @@
+// The struct of a module stands for the one of its module type at each depth of
+// a function type, where the two types change sides
+module type Pairs {
+    type Pair = struct { int a; int b; };
+
+    int each(int(Pair*)* f);
+    int deep(int(int(Pair*?)*)* f);
+    Pair*?(Pair*)* chosen();
+}
+
+module pairs {
+    type Pair = struct { int a; int b; };
+
+    int each(int(Pair*?)* f) { return f(nullptr); }
+
+    int deep(int(int(Pair*)*)* f) { return 0; }
+
+    Pair* same(Pair*? p) { return &kept; }
+
+    Pair kept = { 1, 2 };
+
+    Pair*(Pair*?)* chosen() { return same; }
+}
+
+module fine {
+    type Pair = struct { int a; int b; };
+
+    int each(int(Pair*)*? f) { return 0; }
+
+    int deep(int(int(Pair*?)*)* f) { return 0; }
+
+    Pair*(Pair*?)* chosen() { return pairs_same; }
+
+    Pair* pairs_same(Pair*? p) { return &kept; }
+
+    Pair kept = { 1, 2 };
+}
+
+module other {
+    type Pair = struct { int a; long b; };
+
+    int each(int(Pair*)* f) { return 0; }
+
+    int deep(int(int(Pair*?)*)* f) { return 0; }
+
+    Pair*?(Pair*)* chosen() { return same; }
+
+    Pair* same(Pair* p) { return p; }
+}
+
+module of_pairs : Pairs = pairs; // error: `each` gives its argument a null, and `deep` calls it with a function that takes none
+module of_fine : Pairs = fine; // fine
+module of_other : Pairs = other; // error: another `Pair`

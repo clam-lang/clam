@@ -1,11 +1,3 @@
-error: `aligned` does not have the type that the module type gives it
-    ┌─ main.clm:28:16
- 28 │  module a = use(good);
-    │                 ^^^^ expected `void(alignas(16) struct desc*)`, found `void(struct desc*)`
-error: `fill` does not have the type that the module type gives it
-    ┌─ main.clm:28:16
- 28 │  module a = use(good);
-    │                 ^^^^ expected `void(Key*)`, found `void(struct desc*)`
 error: `fill` does not have the type that the module type gives it
     ┌─ main.clm:29:16
  29 │  module b = use(bad);
@@ -20,17 +12,9 @@ error: mismatched types
     │                    ^^^^^^^^^^^^^^ expected `unsigned int*`, found `alignas(1) unsigned int*`
     = note: what it points to has to be at a multiple of 4, and this can be at any address
 error: mismatched types
-    ┌─ main.clm:39:26
- 39 │      void(unsigned*)* f = two;
-    │                           ^^^ expected `void(unsigned int*)*`, found `void(alignas(1) unsigned int*)*`
-error: mismatched types
     ┌─ main.clm:41:37
  41 │      void(virtio::packed_uint*)* g = one;
     │                                      ^^^ expected `void(alignas(1) unsigned int*)*`, found `void(unsigned int*)*`
-error: mismatched types
-    ┌─ main.clm:42:32
- 42 │      void(virtio::desc_t*)* h = four;
-    │                                 ^^^^ expected `void(alignas(16) struct desc*)*`, found `void(struct desc*)*`
 error: mismatched types
     ┌─ main.clm:43:37
  43 │      void(struct virtio::desc*)* i = three;

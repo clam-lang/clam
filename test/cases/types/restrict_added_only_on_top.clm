@@ -17,8 +17,8 @@ int apply(Plain* f) { return 0; }
 
 int apply_strict(Sum* f) { return 0; }
 
-int(int(Sum*)*)* nested = &apply; // error: mismatched types, `apply` could call the `Sum*` that it is given with one pointer twice
-int(int(Plain*)*)* nested_plain = &apply_strict; // error: mismatched types, a parameter that is a function pointer is compared exactly, though this is safe
+int(Sum*)* nested = &apply; // error: mismatched types, `apply` could call the `Sum*` that it is given with one pointer twice
+int(Plain*)* nested_plain = &apply_strict; // fine: `apply_strict` keeps a promise that the `Plain*` does not need
 
 Second* swapped = &first; // error: mismatched types, the first parameter drops the `restrict`
 First* more = &plain; // fine: adds the `restrict` to one parameter

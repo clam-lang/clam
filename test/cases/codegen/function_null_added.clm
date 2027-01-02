@@ -1,0 +1,7 @@
+type Takes = int(int*);
+
+int loose(int*? a) { return a == nullptr ? 0 : *a; }
+
+Takes* added() { return &loose; } // no cast, as the two are one type in Core and in C
+
+int(int* restrict)* both() { return &loose; } // a cast in Core, and none in C, which has one type for both

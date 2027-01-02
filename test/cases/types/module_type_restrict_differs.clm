@@ -55,9 +55,16 @@ module callback {
     int apply(int(int* out, int n)* f) { return 0; }
 }
 
+module callback_strict {
+    int apply(int(int* restrict out, int n)* f) { return 0; }
+}
+
+module type Callback_plain { int apply(int(int* out, int n)* f); }
+
 module deep {
     int first(int** p) { return **p; }
 }
 
-module called : Callback = callback; // error: only the parameters themselves can leave out a `restrict`
-module deeper : Deep = deep; // error: as above, behind a second pointer
+module called : Callback = callback; // error: `apply` can call the `f` of a caller without the promise
+module called_plain : Callback_plain = callback_strict; // fine: `apply` promises more to `f` than it needs
+module deeper : Deep = deep; // error: behind a second pointer the types are the same

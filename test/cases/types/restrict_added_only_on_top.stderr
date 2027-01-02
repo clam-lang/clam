@@ -7,13 +7,9 @@ error: mismatched types
  14 │  Plain** also_deep = deep; // error: mismatched types, the other way too
     │                      ^^^^ expected `int(int*, int*)**`, found `int(int* restrict, int* restrict)**`
 error: mismatched types
-    ┌─ restrict_added_only_on_top.clm:20:27
- 20 │  int(int(Sum*)*)* nested = &apply; // error: mismatched types, `apply` could call the `Sum*` that it is given with one pointer twice
-    │                            ^^^^^^ expected `int(int(int(int* restrict, int* restrict)*)*)*`, found `int(int(int*, int*)*)*`
-error: mismatched types
-    ┌─ restrict_added_only_on_top.clm:21:35
- 21 │  int(int(Plain*)*)* nested_plain = &apply_strict; // error: mismatched types, a parameter that is a function pointer is compared exactly, though this is safe
-    │                                    ^^^^^^^^^^^^^ expected `int(int(int(int*, int*)*)*)*`, found `int(int(int* restrict, int* restrict)*)*`
+    ┌─ restrict_added_only_on_top.clm:20:21
+ 20 │  int(Sum*)* nested = &apply; // error: mismatched types, `apply` could call the `Sum*` that it is given with one pointer twice
+    │                      ^^^^^^ expected `int(int(int* restrict, int* restrict)*)*`, found `int(int(int*, int*)*)*`
 error: mismatched types
     ┌─ restrict_added_only_on_top.clm:23:19
  23 │  Second* swapped = &first; // error: mismatched types, the first parameter drops the `restrict`

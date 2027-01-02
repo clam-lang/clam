@@ -100,21 +100,52 @@ let declaration_in line =
     | None when String.ends_with line ~suffix:")" -> Some line
     | None -> None
 
-let function_or_variable_of line =
+let rec is_function ~name = function
+  | token :: "(" :: _ when String.equal token name -> true
+  | _ :: rest -> is_function ~name rest
+  | [] -> false
+
+(* What each type with another alignment is a `typedef` of, as `struct desc` for
+   `clam_aligned16_struct_desc`. *)
+let aligned_types lines =
+  let add types line =
+    match (defined_by line, tokens line) with
+    | Some name, "typedef" :: definition when is_aligned_type name ->
+        let is_before token = not (String.equal token name) in
+        Names.add name (List.take_while is_before definition) types
+    | _ -> types
+  in
+  List.fold ~init:Names.empty add lines
+
+(* C has one type for a function that is given an `int*` and for one that is given
+   a pointer to an `int` with another alignment. So a file can declare it in
+   either way. A variable has its alignment from its declaration. *)
+let without_alignments types tokens =
+  List.concat_map
+    (fun token -> Names.find_opt token types |> Option.value ~default:[ token ])
+    tokens
+
+let function_or_variable_of ~aligned_types line =
   Option.bind (declaration_in line) (fun declaration ->
       let tokens = without_names_of_params (tokens declaration) in
       declared_name tokens
-      |> Option.map (fun name -> (name, String.concat " " tokens)))
+      |> Option.map (fun name ->
+          let compared =
+            if is_function ~name tokens then
+              without_alignments aligned_types tokens
+            else tokens
+          in
+          (name, String.concat " " compared)))
 
 (* What [line] says of a struct, a function or a variable: its name, and what is
    compared. *)
-let said_by line =
+let said_by ~aligned_types line =
   match defined_by line with
   | Some name -> Some (name, line)
-  | None -> function_or_variable_of line
+  | None -> function_or_variable_of ~aligned_types line
 
-let add_line known line =
-  match said_by line with
+let add_line ~aligned_types known line =
+  match said_by ~aligned_types line with
   | None -> known
   | Some (name, text) ->
       Names.update name
@@ -124,8 +155,11 @@ let add_line known line =
         known
 
 let disagreements files =
-  List.concat_map (String.split_on_char '\n') files
-  |> List.fold ~init:Names.empty add_line
+  let add_file known file =
+    let lines = String.split_on_char '\n' file in
+    List.fold ~init:known (add_line ~aligned_types:(aligned_types lines)) lines
+  in
+  List.fold ~init:Names.empty add_file files
   |> Names.bindings
   |> List.concat_map (fun (_, texts) ->
       if Texts.cardinal texts > 1 then Texts.elements texts else [])

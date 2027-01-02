@@ -3947,7 +3947,7 @@ type Handler = void(Request* req, Response* res)*;    // named
 
 #### `restrict` on a parameter is a part of the function type
 
-A `restrict` on a parameter itself is a part of the function type: `int(int* restrict, int* restrict, int)` and `int(int*, int*, int)` are two types. A pointer to a function converts to a pointer to a function type that adds such a `restrict`, and never to one that drops it.
+A `restrict` on a parameter itself is a part of the function type: `int(int* restrict, int* restrict, int)` and `int(int*, int*, int)` are two types. A pointer to a function converts to a pointer to a function type that adds such a `restrict`, and never to one that drops it (see "A pointer to a function can be used as one of a supertype").
 
 ```c
 int sum(int* restrict a, int* restrict b, int n) { return *a + *b + n; }
@@ -3972,6 +3972,102 @@ error: mismatched types
 C drops the `restrict` from the type of a function (C23 6.7.7.4), so a pointer of the type of `f` can hold `sum`, and `f(p, p, 4)` breaks a promise that nobody can see. With the `restrict` in the type, the promise travels with the pointer. Adding it is safe, as `const` can be added to what a pointer points to: a caller through `g` promises more than `plain` needs.
 
 An argument is passed to an `int* restrict` as in any call: it is a copy, so an `int*` is fine there. This also makes a redeclaration without the `restrict` one of another type: `` `scale` redeclared with a different type`` (see "The declarations of a function agree on what a caller sees").
+
+#### A pointer to a function can be used as one of a supertype
+
+Decided (2027-01-02). A type is a subtype of another if each of its values can be used as the other with no change, also to C. Three things are in a type of Clam and not in the one of C. Each is a promise, and the pointer with the promise is the subtype:
+
+| subtype | supertype | the promise |
+|---|---|---|
+| `T*` | `T*?` | it is not null |
+| `T* restrict` | `T*` | it is the only way to what it points to |
+| a pointer to a `desc_t` with the alignment 16 | a pointer to a `struct desc` with the alignment 8 | the address is a multiple of 16 |
+
+One rule takes them through a function type: the results go the same way, and the parameters the other way round, since there the caller makes the promise. So a function can be used as one that asks more of its caller, or that promises less about its result:
+
+```c
+// own.h
+struct desc { unsigned long addr; unsigned int len; unsigned int flags; };    // 16 bytes, aligned to 8
+typedef struct desc desc_t __attribute__((aligned(16)));
+```
+
+```c
+// functions.clm
+module own = #include "own.h";
+
+int careful(int*? p) { return p == nullptr ? 0 : *p; }
+
+int trusting(int* p) { return *p; }
+
+int sum(int* a, int* b) { return *a + *b; }
+
+int length(struct own::desc* d) { return (int)d.len; }
+
+int(int*)* f = careful; // fine: a caller through `f` gives no null, and `careful` takes more than that
+int(int*?)* g = trusting; // error: mismatched types, a caller through `g` could give a null
+int(int* restrict, int* restrict)* h = sum; // fine: a caller promises what `sum` does not need
+int(own::desc_t*)* i = length; // fine: a multiple of 16 is a multiple of 8
+
+int* counter() { return &count; }
+
+int count = 0;
+int*?()* j = counter; // fine: a result goes the same way as the pointer, so it can promise more
+
+int apply(int(int*)* callback) { return callback(&count); }
+
+int(int(int*?)*)* k = apply; // fine: `apply` is given a `careful`, and gives it no null
+
+module type Reader { int read(int* p); }
+
+module lenient {
+    int read(int*? p) { return careful(p); }
+}
+
+module reader : Reader = lenient; // fine: the same rule, for a module and its module type
+```
+
+```
+error: mismatched types
+    ┌─ functions.clm:12:17
+ 12 │  int(int*?)* g = trusting; // error: mismatched types, a caller through `g` could give a null
+    │                  ^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+```
+
+`careful` takes every pointer, so it does no harm that a caller through `f` promises more. A caller through `g` may give a null, and `trusting` would read through it. A function in a parameter turns the direction around twice: `apply` gives no null to what it calls, so what it is given may be a function that takes one.
+
+The rule holds at any depth of functions in functions, and for a pointer to a function that may be null. It is the one rule for a conversion and for a module against its module type, also for the argument of a functor and a `.clm` against its `.clmi`. Two declarations in one file, an `extern`, and a module type inside another have the same type.
+
+**What is not in it.** A conversion that C has to make, or that gives another type in C, is only for the outermost pointer or value, as in C: to `const`, `volatile` or `void*`, from an array to a slice, and between numbers. In a function type such a difference is an error:
+
+```c
+// nodes.clm
+type Node = struct { int value; };
+
+int value(const Node* node) { return node.value; }
+
+int(Node*)* f = value; // error: mismatched types
+
+int call(Node* node) {
+    return value(node); // fine: a conversion of the outermost pointer, which is made at the call
+}
+```
+
+```
+error: mismatched types
+    ┌─ nodes.clm:5:17
+  5 │  int(Node*)* f = value; // error: mismatched types
+    │                  ^^^^^ expected `int(Node*)*`, found `int(const Node*)*`
+```
+
+Reading through a `const Node*` is fine for every `Node*`. But `int(const Node*)` and `int(Node*)` are two types in C, and a call of a function through a pointer to another type is undefined (C23 6.5.3.3). Clang's `-fsanitize=function` stops the program there. Two slices whose elements have different alignments are two types in the C that is generated, so slices in a function type are the same too.
+
+It costs nothing when the program runs. Both sides are one type in C, so the C has no cast, and the C compiler checks that they are.
+
+Alternatives not taken:
+
+- A rule for each promise, and each place where it can be. The direction has to be worked out again in each, and the gaps between the rules are found one by one.
+- Types that must be the same. A C header can ask for a promise on one system and not on another. Then no type accepts such a function on both, and portable code needs a cast, which hides every other mistake.
+- A function around the one that is converted, which could also convert a `const`. It would be code that the program does not show, and two pointers to one function would differ.
 
 #### The pointer with `restrict` is the portable one
 
@@ -3999,41 +4095,55 @@ error: mismatched types
 
 The `restrict` is the documented contract of `memcpy` (C23 7.26.2.1), on every system, so the type that says it is the right one to write.
 
-#### Only the parameters of the converted pointer can gain a `restrict`
-
-The conversion looks at the parameters of the function that the pointer points to, and at the `restrict` on each of them itself. Behind a second pointer, and in a parameter that is itself a pointer to a function, the types must be the same:
+#### Behind a second pointer the types are the same
 
 ```c
-int sum(int* restrict a, int* restrict b) { return *a + *b; }
+// deep.clm
+int careful(int*? p) { return p == nullptr ? 0 : *p; }
 
-int plain(int* a, int* b) { return *a + *b; }
+int trusting(int* p) { return *p; }
 
-int(int*, int*)* loose = plain;
-int(int* restrict, int* restrict)** deep = &loose; // error: mismatched types
+int(int*?)* held = careful;
+int(int*)** deep = &held; // error: mismatched types
 
-int apply_strict(int(int* restrict, int* restrict)* f) { return 0; }
-
-int(int(int*, int*)*)* nested = apply_strict; // error: mismatched types, though this one is safe
-
-int twice(int* p) {
-    return loose(p, p); // what `deep` would allow after `*deep = sum;`: `sum` gets `p` twice
+int call() {
+    return held(nullptr); // after `*deep = trusting;`, `trusting` would get the null
 }
 ```
 
 ```
 error: mismatched types
-    ┌─ deep.clm:6:44
-  6 │  int(int* restrict, int* restrict)** deep = &loose; // error: mismatched types
-    │                                             ^^^^^^ expected `int(int* restrict, int* restrict)**`, found `int(int*, int*)**`
-error: mismatched types
-    ┌─ deep.clm:10:33
- 10 │  int(int(int*, int*)*)* nested = apply_strict; // error: mismatched types, though this one is safe
-    │                                  ^^^^^^^^^^^^ expected `int(int(int*, int*)*)*`, found `int(int(int* restrict, int* restrict)*)*`
+    ┌─ deep.clm:6:20
+  6 │  int(int*)** deep = &held; // error: mismatched types
+    │                     ^^^^^ expected `int(int*)**`, found `int(int*?)**`
 ```
 
-`deep` is C's `char**` to `const char**`: through it, a function that needs the `restrict` can be stored where a caller does not keep it. `nested` is safe, as `apply_strict` calls what it is given with the promise, but a parameter turns the direction around: there, dropping the `restrict` is what is safe, and adding it is not.
+`deep` is C's `char**` to `const char**`: through it, a function that needs a promise can be stored where a caller does not keep it. So what a pointer points to must be the same, if it is not itself a function, and so must the elements of an array and a slice. Only the alignment of what it points to can differ, as no store changes that.
 
-Decided (2027-01-01): these nested positions stay exact, in a conversion and in the matching of a module against its module type (see "A module's function can leave out a `restrict` that its module type has"). The rule looks only at the parameters of the function itself. No use for more is known, and each nested position needs the direction worked out on its own, as `nested` shows. It may be relaxed later, which breaks no code.
+A parameter that is a pointer to a function is no such place, as nothing is stored in it. It follows the rule:
+
+```c
+// restrict.clm
+int sum(int* restrict a, int* restrict b) { return *a + *b; }
+
+int plain(int* a, int* b) { return *a + *b; }
+
+int apply_plain(int(int*, int*)* f) { return 0; }
+
+int apply_strict(int(int* restrict, int* restrict)* f) { return 0; }
+
+int(int(int*, int*)*)* nested = apply_strict; // fine: `apply_strict` keeps a promise that its argument does not need
+int(int(int* restrict, int* restrict)*)* other = apply_plain; // error: mismatched types, `apply_plain` does not keep it
+```
+
+```
+error: mismatched types
+    ┌─ restrict.clm:10:50
+ 10 │  int(int(int* restrict, int* restrict)*)* other = apply_plain; // error: mismatched types, `apply_plain` does not keep it
+    │                                                   ^^^^^^^^^^^ expected `int(int(int* restrict, int* restrict)*)*`, found `int(int(int*, int*)*)*`
+```
+
+Until 2027-01-02 `nested` was an error too, as the types in a parameter had to be the same.
 
 #### A pointer to a function gains a `restrict` wherever a coercion applies
 
@@ -4365,13 +4475,13 @@ C has no error here, and the program is undefined: `length` and every user of `r
 | `descs[1]` of `virtio::desc_t[4] descs` | 16 | the size, 16, is a multiple of 16 |
 | `p->len` of a pointer to a struct with the alignment 1 | 1 | nothing in it can be relied on to have more |
 
-**Conversion.** A pointer converts to one that asks for the same alignment or for less. To more is an error, and so is any difference behind a second pointer, as for `const`. An explicit cast is allowed, and the program then says that the address is right. A `void*` asks for none.
+**Conversion.** A pointer converts to one that asks for the same alignment or for less. To more is an error, and so is any difference behind a second pointer, as for `const`. An explicit cast is allowed, and the program then says that the address is right. A `void*` asks for none. In a function type it is a promise, as in "A pointer to a function can be used as one of a supertype".
 
 **Less than its own.** A read or a write through a `virtio::packed_uint*` is right at every address. The C that is generated reads it through such a typedef.
 
 **In a functor**, `elem::Key` can be `virtio::desc_t`. Each `Key` in the body is then a place with the alignment 16, and each `Key*` points to one. A type whose size is not a multiple of its alignment, as `typedef int wide __attribute__((aligned(16)));`, is rejected there: the body can have a `Key[2]`, and C does not allow that array either ("alignment of array elements is greater than element size").
 
-**Two types** are one only if the alignments are the same, as for `const`. So a `.clm` that defines `void fill(struct virtio::desc* to)` does not match a `.clmi` that declares `void fill(virtio::desc_t* to);`, though a call would be right.
+**Two types** are one only if the alignments are the same, as for `const`. So they cannot be two declarations of one function in one file. A `.clm` that defines `void fill(struct virtio::desc* to)` matches a `.clmi` that declares `void fill(virtio::desc_t* to);`, as the function needs less than its callers promise. The other way is an error.
 
 A struct with no tag that has its alignment from its only name keeps it as its own: `typedef struct { long at; long next; } Block __attribute__((aligned(16)));`.
 
@@ -4906,7 +5016,7 @@ With glibc's `<string.h>`, `memcpy` has the type of `Copier` itself, so `module 
 
 A caller of `string::memcpy` sees only `Copier`, and keeps its promise, which the function does not need. The other way, a caller of `moving::memmove` could pass two pointers that overlap, which `memmove` of this header forbids.
 
-Only the parameters of the function itself can differ so, as in a conversion: a parameter that is a pointer to a function, and a pointer behind another, are compared exactly (see "Only the parameters of the converted pointer can gain a `restrict`").
+A null, an alignment, a result and a function in a parameter follow the same rule (see "A pointer to a function can be used as one of a supertype"). What is behind a second pointer is compared exactly (see "Behind a second pointer the types are the same").
 
 Alternatives not taken:
 

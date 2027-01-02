@@ -1,0 +1,3 @@
+int fill(int* out);
+int shift(int*? out);
+int twice(int* out);

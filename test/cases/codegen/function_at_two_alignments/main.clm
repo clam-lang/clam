@@ -1,0 +1,16 @@
+module h = #include "own.h";
+
+module type Any { int length(struct h::desc* d); }
+
+module type Aligned { int length(h::more_t* d); }
+
+module impl {
+    int length(struct h::desc* d) { return (int)d.len; }
+}
+
+module any : Any = impl;
+module aligned : Aligned = impl;
+
+int all(h::more_t* more, struct h::desc* desc) {
+    return aligned::length(more) + any::length(desc); // one declaration of `length`, which takes both
+}

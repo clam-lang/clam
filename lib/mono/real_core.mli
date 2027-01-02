@@ -33,8 +33,8 @@ val once : Core.import list -> Core.import list
 (** [once imports] is [imports] with one import for each function or variable
     and type, and none for one of a C header.
 
-    A function can be there with two types, as it can stand for members of two
-    module types, of which one has a `restrict` that it leaves out:
+    A function can be there with two types, as it is a subtype of each member of
+    a module type that it stands for:
 
     {v
     module type Strict { int f(int* restrict p); }
@@ -44,7 +44,7 @@ val once : Core.import list -> Core.import list
     module b : Plain = impl;            import int impl::f(int* );
     v}
 
-    The C compiler then sees both, and that they are compatible. An `extern` one
-    can also have two types if one of them has an abstract type in it. Two
-    modules that declare the same `extern` function give that without [Mono]
-    too, and the C backend names them. *)
+    C has one type for both, and the C one declaration. An `extern` one can also
+    have two types if one of them has an abstract type in it. Two modules that
+    declare the same `extern` function give that without [Mono] too, and the C
+    backend names them. *)

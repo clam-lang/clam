@@ -1,0 +1,32 @@
+// A function that takes a null where one is asked for that gets none
+module stdio = #include "<stdio.h>";
+
+module type Reader { int read(const int* from); }
+
+module sum(r : Reader) {
+    int of(const int[] items) {
+        int total = 0;
+        for (size_t i = 0; i < items.len; i++) total += r::read(&items[i]);
+        return total;
+    }
+}
+
+module careful {
+    int read(const int*? from) { return from == nullptr ? -1 : *from; }
+}
+
+module sum_careful = sum(careful);
+
+int apply(int(const int*)* f, const int* p) { return f(p); }
+
+int main() {
+    int[3] items = { 1, 2, 3 };
+    int(const int*)* read = careful::read;
+    stdio::printf(
+        c"%d %d\n",
+        sum_careful::of(items[..]),
+        apply(careful::read, &items[2])
+    );
+    stdio::printf(c"%d %d\n", read(&items[0]), careful::read(nullptr));
+    return 0;
+}

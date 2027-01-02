@@ -1,7 +1,3 @@
-error: `fill` redeclared with a different type
-    ┌─ main.clm:1:6
-  1 │  void fill(struct virtio::desc* to) {} // error: a call would be right, but the types differ
-    │       ^^^^ previously declared as `void(alignas(16) struct desc*)`
 error: `empty` redeclared with a different type
     ┌─ main.clm:3:6
   3 │  void empty(virtio::desc_t* to) {} // error: a caller can have any `struct desc`

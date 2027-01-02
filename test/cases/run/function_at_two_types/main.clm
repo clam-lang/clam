@@ -3,15 +3,21 @@ module lib = #include "lib";
 module stdio = #include "<stdio.h>";
 
 module both(s : lib::Strict, p : lib::Plain) {
-    int all() {
+    int all(lib::h::more_t* at) {
         int n = 10;
-        return s::next(&n) + p::next(&n);
+        return s::length(at) + p::length(at) + s::next(&n) + p::next(&n);
     }
 }
 
 // This file has the function itself too
 module here {
+    int length(struct lib::h::desc*? p) {
+        return p == nullptr ? 0 : (int)p.len;
+    }
+
     int next(int* p) { return *p + 2; }
+
+    lib::h::more_t* first() { return lib::b::first(); }
 }
 
 module strict : lib::Strict = here;
@@ -21,12 +27,18 @@ module of_lib = both(lib::a, lib::b);
 module of_here = both(strict, plain);
 
 int main() {
-    stdio::printf(c"%d %d\n", of_lib::all(), of_here::all());
+    lib::h::more_t* at = plain::first();
+    stdio::printf(c"%d %d\n", of_lib::all(at), of_here::all(at));
     int n = 1;
     stdio::printf(
         c"%d %d\n",
         lib::a::next(&n) + lib::b::next(&n),
         strict::next(&n) + plain::next(&n)
+    );
+    stdio::printf(
+        c"%d %d\n",
+        strict::length(at) + plain::length(at),
+        (int)strict::first()!.len
     );
     return 0;
 }

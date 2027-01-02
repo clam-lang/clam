@@ -1,0 +1,95 @@
+// A pointer to a function is used as one of a supertype, and no other
+module h = #include "own.h";
+
+type Desc = struct h::desc;
+
+int may_be_null(int*? p) { return 0; }
+int never_null(int* p) { return 0; }
+int strict(int* restrict p) { return 0; }
+int own(Desc* p) { return 0; }
+int more(h::more_t* p) { return 0; }
+int less(h::less_t* p) { return 0; }
+
+// Parameters go the other way round: a caller can be asked for more
+int(int*)* p1 = may_be_null; // fine: no null is given
+int(int*?)* p2 = never_null; // error: a null could be
+int(int* restrict)* p3 = never_null; // fine: the caller promises it for nothing
+int(int*)* p4 = strict; // error: the promise is lost
+int(h::more_t*)* p5 = own; // fine: a multiple of 16 is one of 8
+int(Desc*)* p6 = more; // error: a multiple of 8 may not be one of 16
+int(Desc*)* p7 = less; // fine
+int(h::less_t*)* p8 = own; // error
+int(int* restrict)* p9 = may_be_null; // fine: two promises at once
+
+int*? gives_null() { return nullptr; }
+int* gives() { return &one; }
+Desc* gives_own() { return &plain; }
+h::more_t* gives_more() { return &aligned; }
+
+int one = 1;
+Desc plain = { 1, 2, 3 };
+h::more_t aligned = { 1, 2, 3 };
+
+// Results go the same way: a function can promise more
+int*?()* r1 = gives; // fine
+int*()* r2 = gives_null; // error: the caller takes it for never null
+Desc*()* r3 = gives_more; // fine
+h::more_t*()* r4 = gives_own; // error
+Desc*?()* r5 = gives_more; // fine: both
+
+// A function in a function: twice around is the same way again
+int call_never_null(int(int*)* f) { return 0; }
+int call_may_be_null(int(int*?)* f) { return 0; }
+int call_own(int(Desc*)* f) { return 0; }
+int call_strict(int(int* restrict)* f) { return 0; }
+int call_gives(int*()* f) { return 0; }
+int call_or_not(int(int*)*? f) { return 0; }
+
+int(int(int*?)*)* n1 = call_never_null; // fine: it gives no null to a function that takes one
+int(int(int*)*)* n2 = call_may_be_null; // error: it could give one to a function that takes none
+int(int(h::less_t*)*)* n3 = call_own; // fine
+int(int(h::more_t*)*)* n4 = call_own; // error
+int(int(int*)*)* n5 = call_strict; // fine: it calls with a promise that is not needed
+int(int(int* restrict)*)* n6 = call_never_null; // error: it does not keep the promise
+int(int*?()*)* n7 = call_gives; // error: it takes the result for never null
+int(int(int*)*)* n8 = call_or_not; // fine: the pointer to a function is not null either
+int(int(int*)*?)* n9 = call_never_null; // error
+
+int(int*?)* gives_function() { return may_be_null; }
+
+int(int*)*()* f1 = gives_function; // fine: in a result, as for the pointer itself
+int(int*)*?()* f2 = gives_function; // fine
+
+// Three deep
+int deep(int(int(int*?)*)* f) { return 0; }
+
+int(int(int(int*)*)*)* d1 = deep; // fine: around three times
+int(int(int(int* restrict)*)*)* d2 = deep; // fine
+int(int(int(int*?)*)*)* d3 = deep_never_null; // error
+
+int deep_never_null(int(int(int*)*)* f) { return 0; }
+
+// Behind a second pointer, in a slice and in an array the types are the same
+int(int*)** b1 = &of_null; // error: `*b1 = never_null` would put it in `of_null`
+int of_pointers(int*?* p) { return 0; }
+int of_slice(Desc[] p) { return 0; }
+int of_slices(int*?[] p) { return 0; }
+int of_array(int*?[2] p) { return 0; }
+
+int(int*?)* of_null = may_be_null;
+int(int**)* b2 = of_pointers; // error
+int(h::more_t[])* b3 = of_slice; // error: two types in C
+int(int*[])* b4 = of_slices; // error
+int(int*[2])* b5 = of_array; // error
+int(h::more_t* const*)* b6 = of_desc_pointers; // error
+int of_desc_pointers(Desc* const* p) { return 0; }
+
+// What C has another type for is a conversion of the outermost pointer only
+int reads(const int* p) { return *p; }
+int untyped(void* p) { return 0; }
+int variadic_as(int* p, int n) { return 0; }
+
+int(int*)* c1 = reads; // error
+int(int*)* c2 = untyped; // error
+int(int*)* c3 = variadic_as; // error
+int(long*)* c4 = never_null; // error
