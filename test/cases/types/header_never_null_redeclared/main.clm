@@ -1,0 +1,9 @@
+// What one declaration of a function says counts, in either order
+module own = #include "own.h";
+
+bool marked_first = own::marked_first; // error: `a` is an `int*`
+bool marked_later = own::marked_later; // error: and here
+bool each_marks_one = own::each_marks_one; // error: both are
+bool with_restrict = own::with_restrict; // error: an `int*` without the `restrict`, which both must have
+bool in_type = own::in_type; // error: `a` is an `int*`
+bool takes = own::takes; // error: `f` is given an `int*`

@@ -51,15 +51,21 @@ module Diagnostic = Source.Diagnostic
 
 (** {1 Types that do not agree} *)
 
+(** Who declares what a value of some type is required for. *)
+type asked_by =
+  | Clam
+  | C_header  (** the value is an argument for a function of a C header *)
+
 val mismatch :
   Source.Span.t ->
+  asked_by:asked_by ->
   expected:Ty.t ->
   found:Ty.slot ->
   lost_alignment:Lost_alignment.t option ->
   is_null_constant:bool ->
   Diagnostic.t
-(** [mismatch span ~expected ~found ~lost_alignment ~is_null_constant] is for a
-    value of another type than the one required:
+(** [mismatch span ~asked_by ~expected ~found ~lost_alignment ~is_null_constant]
+    is for a value of another type than the one required:
 
     {v
     int* r = maybe;
@@ -72,6 +78,16 @@ val mismatch :
     Notes say what the reader can do, such as to check a pointer that may be
     null, or which qualifier a conversion would remove. [lost_alignment] is for
     a pointer to something that may be less aligned than the one required says.
+
+    For a pointer that may be null where [asked_by] is a [C_header], a note says
+    that the header marks the parameter, as its declaration is not in the
+    program:
+
+    {v
+    s::strlen(text);       where `text` is a `char*?`
+
+    note: the C header says that this argument must not be null
+    v}
 
     [is_null_constant] is what {!Constant.is_null_constant} says of the value,
     and only then is there a help to write `nullptr`: for `maybe = 0;`, and not

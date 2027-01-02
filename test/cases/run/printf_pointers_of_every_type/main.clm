@@ -48,7 +48,7 @@ int main() {
     );
     stdio::printf(c"%d\n", count > 17 ? 1 : 0);
     stdio::fprintf(
-        stdio::stdout,
+        stdio::stdout!,
         c"%d\n",
         stdio::snprintf(&out[0], 256, c"%p %p %p", on, h::no_handler(), main)
                 > 5

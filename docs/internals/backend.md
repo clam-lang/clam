@@ -994,7 +994,7 @@ warning: suspicious format string
 - After `#define LIMIT limit`, `old::LIMIT` is another name for the variable `limit`, and the C has `limit`. So there is a warning if `limit` is deprecated. There is none for what any other macro uses, such as `(limit + 1)`, as its line is the header's.
 - Clang does not say that a header warns of a call (`__attribute__((warning("careful")))`), as it only reads the C. `Marked_calls` finds such calls in Core.
 - The deferred statement is in the C twice, once for each way out. Both copies have one span, so the warning is shown once.
-- Such a flag is also turned off for `cc`, as it is up to the program (`C_backend.compiler_flags`). `-Wformat` also turns on `-Wnonnull`, so that has a text too.
+- Such a flag is also turned off for `cc`, as it is up to the program (`C_backend.compiler_flags`). `-Wformat` also turns on `-Wnonnull`, so that has a text too. Only an argument for a `...` still gets it, as the types find any other.
 - An error in the C, or a warning about a line that no part of the module asked for, raises. Either is a bug in the compiler.
 
 ### A warning that clang has and we don't know is shown as it is

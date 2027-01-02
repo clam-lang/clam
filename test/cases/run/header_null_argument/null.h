@@ -1,5 +1,8 @@
 #pragma once
 
-__attribute__((nonnull)) static inline int all(int *a, int *b) { return b != a; }
-__attribute__((nonnull(2))) static inline int second(int *a, int *b) { return a == b; }
-static inline int by_parameter(int *a __attribute__((nonnull))) { return a != (int *)4; }
+__attribute__((nonnull)) static inline int all(const char *format, ...) { return format[0]; }
+__attribute__((nonnull(1, 2))) static inline int second(const char *format, ...) { return format[0]; }
+static inline int unmarked(const char *format, ...) { return format == 0; }
+
+typedef int (*callback)(int *a) __attribute__((nonnull));
+static inline int called(int *a) { return a == 0; }

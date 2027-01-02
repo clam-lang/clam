@@ -88,6 +88,11 @@ let never_null : Diagnostic.note = Note "a `T*` is never null"
 let compared_with_null : Diagnostic.note =
   Help "to ask whether it is null, compare it: `p != nullptr`"
 
+type asked_by = Clam | C_header
+
+let never_null_in_header : Diagnostic.note =
+  Note "the C header says that this argument must not be null"
+
 let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) ~is_null_constant :
     Diagnostic.note list =
   match (expected, found.ty) with
@@ -148,7 +153,14 @@ let about_alignment ({ asked; promised; typedef } : Lost_alignment.t) :
   :: (Option.to_list typedef
      |> List.map (fun name -> Diagnostic.Help (help name)))
 
-let mismatch span ~expected ~found ~lost_alignment ~is_null_constant =
+(* Why a pointer that can't be null is asked for. *)
+let asked_by_note asked_by ~(expected : Ty.t) ~(found : Ty.slot) :
+    Diagnostic.note list =
+  match (asked_by, expected, found.ty) with
+  | C_header, Pointer _, (Optional _ | Nullptr) -> [ never_null_in_header ]
+  | (Clam | C_header), _, _ -> []
+
+let mismatch span ~asked_by ~expected ~found ~lost_alignment ~is_null_constant =
   let expected_text, found_text =
     Ty.distinguishing_texts (Ty.mutable_ expected) found
   in
@@ -156,7 +168,9 @@ let mismatch span ~expected ~found ~lost_alignment ~is_null_constant =
     ~label:
       (Format.asprintf "expected `%s`, found `%s`" expected_text found_text)
     ~notes:
-      (match lost_alignment with
+      (asked_by_note asked_by ~expected ~found
+      @
+      match lost_alignment with
       | Some lost -> about_alignment lost
       | None -> conversion_note ~expected ~found ~is_null_constant)
     "mismatched types"

@@ -1871,8 +1871,8 @@ let warnings =
     (* What the program says, which can be pointless and is not wrong: the
        arguments of its `printf`, a result that C wants used, a comparison that
        is always false or is of two addresses, `x = x`, a `switch` on a
-       `bool`, a function that always calls itself, a null pointer for a
-       parameter that a header marks as `nonnull`, a name that a header marks as
+       `bool`, a function that always calls itself, a null pointer for an
+       argument that a header marks as `nonnull`, a name that a header marks as
        `deprecated`, a call that it warns of, and `2 ^ 31`, which looks like a
        power. *)
     "-Wno-unused-result";

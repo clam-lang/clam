@@ -1,7 +1,7 @@
 module stdio = #include "<stdio.h>";
 module string = #include "<string.h>";
 
-type Copy = void*?(void*? restrict, const void*? restrict, size_t);
+type Copy = void*?(void* restrict, const void* restrict, size_t);
 type Sum = int(int* restrict, int* restrict);
 
 int plain(int* a, int* b) { return *a + *b; }
@@ -11,8 +11,8 @@ int call(Sum* f, int* a, int* b) { return f(a, b); }
 Sum* give() { return &plain; } // the `restrict` is added in a `return`
 
 int main() {
-    Copy* copy = string::memcpy; // glibc declares `memcpy` with `restrict`, and Apple's Libc without it
-    char*?(char*? restrict, const char*? restrict)* copy_text = string::strcpy;
+    Copy* copy = string::memcpy; // glibc declares `memcpy` with `restrict` and `nonnull`, and Apple's Libc with neither
+    char*?(char* restrict, const char* restrict)* copy_text = string::strcpy;
     int[3] from = { 1, 2, 3 };
     int[3] into = {};
     copy(&into[0], &from[0], 12);

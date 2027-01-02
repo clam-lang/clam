@@ -222,6 +222,10 @@ let source cursor =
 
 let head cursor = printed cursor ~with_:Unsigned.UInt.one T.without_bodies
 
+let parameter_heads cursor =
+  List.init (F.parameter_count cursor) (fun i ->
+      head (F.parameter cursor (Unsigned.UInt.of_int i)))
+
 (* With no text in the attribute, or if it is for some systems only, the text is
    empty. *)
 let unavailable cursor =

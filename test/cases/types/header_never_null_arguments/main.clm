@@ -1,0 +1,38 @@
+module own = #include "own.h";
+
+module type Length { int length(const char* text); }
+
+module sealed : Length = own; // fine: `text` is a `const char*` in both
+module alias = own;
+using alias::length;
+
+int ours(const char* text) { return 1; }
+
+int chosen(bool b, char*? text, int(int)*? f) {
+    int sum = own::length(text); // error: mismatched types, with a note about the header
+    sum += own::length(nullptr); // error: the same for a written null
+    sum += own::length((text)); // error
+    sum += own::length(b ? c"a" : nullptr); // error, at the `nullptr`
+    sum += own::length(own::given()); // error
+    sum += own::length(own::NOTHING); // error
+    sum += own::renamed(text); // error
+    sum += alias::length(text); // error
+    sum += length(text); // error
+    sum += own::apply(f, 1); // error
+    sum += sealed::length(text); // error, with no note: `Length` says it too
+    sum += ours(text); // error, with no note
+    int(const char*)* pointer = own::length; // fine: this is its type
+    sum += pointer(text); // error, with no note
+    sum += own::length(1); // error, with no note: an `int` is no pointer
+    return sum + own::length(ours(text) == 1 ? c"a" : c"b"); // error, without the note for `length`
+}
+
+int checked(char*? text, int(int)*? f) {
+    int sum = own::length(text!); // fine: stops the program if it is null
+    sum += own::plain(text); // fine: not marked
+    if (text != nullptr) {
+        sum += own::length(text); // fine: a `char*` here
+    }
+    if (f == nullptr) return sum;
+    return sum + own::apply(f, 1); // fine
+}

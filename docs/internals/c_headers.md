@@ -208,7 +208,25 @@ start
 
 ### A pointer can be null unless the header says otherwise
 
-A `T*` of C is a `T*?`. It is a `T*` only if it is marked `_Nonnull`.
+A `T*` of C is a `T*?`. It is a `T*` only if the header marks it ([DESIGN.md](../../DESIGN.md), "A parameter that a C header marks as non-null is a `T*`"). `_Nonnull` is a part of clang's type (`Clang.is_non_null`). The other marks are on the declaration, and libclang gives no value for them, only that there is one. So `Never_null` reads them from the declaration as clang writes it:
+
+```c
+// own.h
+__attribute__((nonnull(1, 3))) int f(int *a, int *b, int *c);
+int g(int *a __attribute__((nonnull)), int *b);
+int h(int a[static 2], int *b);
+```
+
+```
+declaration   Clang.head, and the attributes in it            not null
+f             nonnull(1, 3)                                   a, c
+g             nonnull, which is also in the head of `a`       a
+h             none, and the head of `a` is `int a[static 2]`  a
+```
+
+The head of `g` looks as if the mark was about the whole function. So the marks in the heads of the parameters are taken out of those of the function first. Most functions have no mark at all, and for those only the head of the function is written.
+
+Clang does not show an attribute that is in the type of a pointer to a function, so only `_Nonnull` counts there.
 
 ### Qualifiers are kept, except `const` and `volatile` on a parameter itself
 
@@ -281,9 +299,17 @@ after line 1   int(int*? restrict, int)
 after line 2   int(int*?, int)
 ```
 
-This is the same in either order, and costs one comparison of the parameters for each declaration.
+A mark that a parameter is not null is the other way round: one declaration that has it is enough, as the caller has to keep what each of them asks for.
 
-Across imports, a declaration counts only in a file that reaches it, as for the body of a struct. Each import has the `restrict` of its own declarations in its types. For the first declaration in an import of a function that an earlier import declared, `add_value` takes the earlier value, as the symbol and its headers are that one's, with the `restrict` of the new declaration (`combine Later`). `readings.interface` keeps the first, as it only finds conflicts, and those leave out the `restrict`:
+```
+int first(int *p);                            int(int*?)
+int first(int *p) __attribute__((nonnull));   int(int*)
+together                                      int(int*)
+```
+
+This is the same in either order, and costs one comparison of the parameters for each declaration. The code calls both the promises of a caller (`without_promises`, `with_promises_of`).
+
+Across imports, a declaration counts only in a file that reaches it, as for the body of a struct. Each import has the promises of its own declarations in its types. For the first declaration in an import of a function that an earlier import declared, `add_value` takes the earlier value, as the symbol and its headers are that one's, with the promises of the new declaration (`combine Later`). `readings.interface` keeps the first, as it only finds conflicts, and those leave out the promises:
 
 ```
 strict.h      int f(int *restrict out);
@@ -295,7 +321,7 @@ checked.clmi  module strict = #include "strict";    f is an int(int*? restrict):
 main.clm      includes strict, plain and checked    f is an int(int*?)
 ```
 
-`Known_types` joins the values of all imports with `C_headers.join_types`, which merges them with `combine Both` again. That join is what every file gets for a function whose imports agree. A function that two imports give a `restrict` on different parameters is contested (`C_headers.restrict_agrees`), and a file gets it joined over only what it reaches (`Known_types.value_in_reach`). Each module keeps that answer for each contested function that it is asked for, as it does for the bodies of structs. Test cases `types/restrict_in_c_header_sibling_before` and `_after` read `plain.h` before and after `strict.h`, and `checked.clmi` has the `restrict` in both.
+`Known_types` joins the values of all imports with `C_headers.join_types`, which merges them with `combine Both` again. That join is what every file gets for a function whose imports agree. A function that two imports give different promises is contested (`C_headers.promises_agree`), and a file gets it joined over only what it reaches (`Known_types.value_in_reach`). Each module keeps that answer for each contested function that it is asked for, as it does for the bodies of structs. Test cases `types/restrict_in_c_header_sibling_before` and `_after` read `plain.h` before and after `strict.h`, and `checked.clmi` has the `restrict` in both. `types/header_never_null_sibling_before` and `_after` are the same for a mark.
 
 The alternative was the join of all imports of the check for every file. Then `checked.clmi` was accepted or rejected depending on whether a sibling of it that imports `plain.h` was read before it.
 

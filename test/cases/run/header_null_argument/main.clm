@@ -1,26 +1,22 @@
-// The header says that these must not be null. It is up to the program, so it is a warning.
+// A mark for an argument of the `...` has no parameter whose type can say it. So
+// a written null there is only a warning, where clang sees it.
 module h = #include "null.h";
-module c = #include "<stdio.h>";
+module stdio = #include "<stdio.h>";
 
-module type Second { int second(int*? a, int*? b); }
-
-module calls(by : Second) {
-    int call(int* a) { return by::second(a, nullptr); }
-}
-
-module of_header = calls(h);
-
-// It is not called, as these are not defined in C.
-int wrong(int* x) {
-    auto sum = h::all(nullptr, nullptr);
-    sum += h::second(x, nullptr);
-    sum += h::by_parameter(nullptr);
-    return sum + of_header::call(x);
+// It is not called, as a null is not allowed in C.
+int wrong(int* x, int*? unknown) {
+    auto sum = h::all(c"a", nullptr); // warning
+    sum += h::all(c"a", x, 1, nullptr); // warning
+    sum += h::second(c"a", nullptr); // warning
+    sum += h::second(c"a", x, nullptr); // fine: not marked
+    sum += h::unmarked(c"a", nullptr); // fine
+    sum += h::all(c"a", unknown); // accepted with no warning: a limit
+    return sum;
 }
 
 int main() {
     int x = 1;
-    int*? unknown = &x;
-    c::printf(c"%d %d\n", h::second(nullptr, &x), h::second(&x, unknown));
+    h::callback f = h::called;
+    stdio::printf(c"%d %d\n", h::all(c"a", &x), f!(nullptr));
     return 0;
 }

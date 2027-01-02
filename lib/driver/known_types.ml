@@ -53,8 +53,8 @@ type t = {
   gives_body : bool Asked_bodies.t;
       (** whether a module reaches an import that gives the body of a struct *)
   mutable contested : Symbol.Set.t;
-      (** the functions that two imports give a `restrict` on different
-          parameters *)
+      (** the functions that two imports give another `restrict` on a parameter,
+          or another parameter that is never null *)
   reached_value : Interface.value option Asked_values.t;
       (** a contested function as the imports that a module reaches give it, or
           [None] if none does *)
@@ -71,15 +71,15 @@ let create ~prelude =
     reached_value = Asked_values.create ();
   }
 
-(* The values of [import] whose `restrict` differs from that of the imports
-   added before, which [types] joins. One that two of those disagree on is in
+(* The functions of [import] that ask for other promises than the imports added
+   before ([C_headers.promises_agree]), which [types] joins. One that two of those disagree on is in
    [contested] already. *)
 let contested_by (types : Interface.t) (import : C_headers.header_module)
     contested =
   Symbol.Map.fold
     (fun symbol value contested ->
       match Symbol.Map.find_opt symbol types.values with
-      | Some joined when not (C_headers.restrict_agrees joined value) ->
+      | Some joined when not (C_headers.promises_agree joined value) ->
           Symbol.Set.add symbol contested
       | Some _ | None -> contested)
     import.types.values contested

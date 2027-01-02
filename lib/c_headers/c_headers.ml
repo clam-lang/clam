@@ -731,57 +731,84 @@ let with_pointed_to (ty : Ty.t) signature : Ty.t =
   | Error ->
       failwith "a function pointed to by what is no pointer"
 
-(* [without_parameter_restrict signature] is [signature] without a `restrict` on
-   a parameter, which C leaves out when it compares two declarations. It is left
-   out in a function that a parameter or the result points to as well. *)
-let rec without_parameter_restrict (signature : Ty.signature) =
+let never_null : Ty.t -> Ty.t = function
+  | Optional ty -> ty
+  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
+    | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+    | Slice _ | Error ) as ty ->
+      ty
+
+let may_be_null : Ty.t -> bool = function
+  | Optional _ -> true
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
+      false
+
+(* A caller promises two things about a pointer that is a parameter: a `restrict`
+   on it, and that it is not null. C leaves both out when it compares two
+   declarations. [without_promises signature] is [signature] without them. They
+   are left out in a function that a parameter or the result points to as well. *)
+let rec without_promises (signature : Ty.signature) =
   let in_pointed_to ty =
     match pointed_to ty with
-    | Some inner -> with_pointed_to ty (without_parameter_restrict inner)
+    | Some inner -> with_pointed_to ty (without_promises inner)
     | None -> ty
   in
   {
     signature with
     params =
       Iarray.map
-        (fun ty -> in_pointed_to (Ty.drop_outer_restrict ty))
+        (fun ty -> in_pointed_to (never_null (Ty.drop_outer_restrict ty)))
         signature.params;
     result = in_pointed_to signature.result;
   }
 
-(* Which `restrict` on a parameter two declarations of a function give it
-   together. *)
-type restrict_of =
-  | Both  (** one only where both have it, as all the declarations in a file *)
-  | Later  (** the one of the later, the new declaration *)
+(* Which promises two declarations of a function ask for together. *)
+type promises_of =
+  | Both
+      (** a `restrict` only where both have it, and not null where one of them
+          says so, as all the declarations in a file *)
+  | Later  (** those of the later, the new declaration *)
 
-(* [with_restrict_of restrict_of earlier later] is [earlier] with a `restrict`
-   on the parameters that [restrict_of] gives. [earlier] and [later] agree
-   without it. With [Both], a function of a header has the `restrict` that all
-   its declarations have, in whichever order they come:
-   `int f(int* restrict p); int f(int* p);` declares an `int(int*?)`, and so do
-   the two in the other order. The same holds in a function that a parameter or
-   the result points to:
+(* [with_promises_of which earlier later] is [earlier] with the promises about
+   the parameters that [which] gives. [earlier] and [later] agree without them.
+   With [Both], a function of a header has the `restrict` that all its
+   declarations have, and is given no null where one of them forbids it, in
+   whichever order they come:
+
+     int f(int *restrict p);   int f(int *p);                            int(int*?)
+     int g(int *p);            int g(int *p) __attribute__((nonnull));   int(int* )
+
+   The same holds in a function that a parameter or the result points to:
 
      int apply(int ( *f)(char *restrict to));
      int apply(int ( *f)(char *to));              apply is an int(int(char*?)*?) *)
-let rec with_restrict_of restrict_of (earlier : Ty.signature)
-    (later : Ty.signature) =
+let rec with_promises_of which (earlier : Ty.signature) (later : Ty.signature) =
   let in_pointed_to earlier later =
     match (pointed_to earlier, pointed_to later) with
     | Some inner, Some other ->
-        with_pointed_to earlier (with_restrict_of restrict_of inner other)
+        with_pointed_to earlier (with_promises_of which inner other)
     | None, _ | _, None -> earlier
   in
   let parameter earlier later =
     let aliasing : Ty.aliasing =
-      match (restrict_of, Ty.aliasing earlier, Ty.aliasing later) with
+      match (which, Ty.aliasing earlier, Ty.aliasing later) with
       | Both, Restrict, Restrict -> Restrict
       | Both, Restrict, May_alias | Both, May_alias, (Restrict | May_alias) ->
           May_alias
       | Later, _, aliasing -> aliasing
     in
-    Ty.with_outer_aliasing aliasing (in_pointed_to earlier later)
+    let is_optional =
+      match which with
+      | Both -> may_be_null earlier && may_be_null later
+      | Later -> may_be_null later
+    in
+    let pointer =
+      never_null (in_pointed_to earlier later)
+      |> Ty.with_outer_aliasing aliasing
+    in
+    if is_optional then Ty.Optional pointer else pointer
   in
   {
     earlier with
@@ -790,23 +817,23 @@ let rec with_restrict_of restrict_of (earlier : Ty.signature)
   }
 
 (* What [earlier] and [later], two declarations of one value, declare together,
-   or [None] if they disagree. It is as [earlier] has it, with the `restrict`
-   on a parameter of a function that [restrict_of] gives. *)
-let combine restrict_of (earlier : Interface.kind) (later : Interface.kind) :
+   or [None] if they disagree. It is as [earlier] has it, with the promises about
+   the parameters of a function that [which] gives. *)
+let combine which (earlier : Interface.kind) (later : Interface.kind) :
     Interface.kind option =
   let if_ agrees = if agrees then Some earlier else None in
   match (earlier, later) with
   | Function a, Function b ->
       if
         Ty.signatures_agree
-          (without_parameter_restrict a.signature)
-          (without_parameter_restrict b.signature)
+          (without_promises a.signature)
+          (without_promises b.signature)
       then
         Some
           (Function
              {
                a with
-               signature = with_restrict_of restrict_of a.signature b.signature;
+               signature = with_promises_of which a.signature b.signature;
              })
       else None
   | Variable a, Variable b -> if_ (Ty.slots_agree a b)
@@ -843,26 +870,30 @@ let join_types (earlier : Interface.t) (later : Interface.t) =
         earlier.values later.values;
   }
 
-let rec same_restrict (a : Ty.signature) (b : Ty.signature) =
+let rec same_promises (a : Ty.signature) (b : Ty.signature) =
   let in_pointed_to a b =
     match (pointed_to a, pointed_to b) with
-    | Some a, Some b -> same_restrict a b
+    | Some a, Some b -> same_promises a b
     | None, _ | _, None -> true
   in
-  let parameter a b = Ty.aliasing a = Ty.aliasing b && in_pointed_to a b in
+  let parameter a b =
+    Ty.aliasing a = Ty.aliasing b
+    && may_be_null a = may_be_null b
+    && in_pointed_to a b
+  in
   Iarray.equal parameter a.params b.params && in_pointed_to a.result b.result
 
-let restrict_agrees (a : Interface.value) (b : Interface.value) =
+let promises_agree (a : Interface.value) (b : Interface.value) =
   match (a.kind, b.kind) with
-  | Function a, Function b -> same_restrict a.signature b.signature
+  | Function a, Function b -> same_promises a.signature b.signature
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> true
 
 (* A value that an earlier import has too stays as that one has it, with the
    headers of that import, which the C of a module includes for it. A function
-   has the `restrict` on a parameter that this import's own declarations give
-   it, as a file that reaches only this import sees them. What all imports
+   asks for the promises about its parameters that this import's own declarations
+   ask for, as a file that reaches only this import sees them. What all imports
    declare ([readings.interface]) keeps the first declaration, as it is only
-   there to find the conflicts, and these leave out the `restrict`:
+   there to find the conflicts, and these leave out the promises:
 
      plain.h    int f(int *out);             read first: an int(int*?)
      strict.h   int f(int *restrict out);    f of this import is an
@@ -925,16 +956,22 @@ let from_header import cursor name ~static ~only_called ~call_warning
   record_place import symbol cursor;
   symbol
 
-(* The type of the function that [cursor] declares, with a `restrict` on a
-   parameter where this declaration has it. [combine] keeps it only if every
-   declaration has it. *)
+(* The type of the function that [cursor] declares, with the promises about its
+   parameters that this declaration asks for. [combine] puts those of all
+   declarations together. *)
 let declared_signature import cursor : Ty.signature =
   let { Clang.result; params = _; is_variadic } =
     Clang.signature (Clang.type_ cursor)
   in
+  let declared ty is_marked =
+    let ty = parameter import ty in
+    if is_marked then never_null ty else ty
+  in
   {
     params =
-      Iarray.of_list (List.map (parameter import) (Clang.parameters cursor));
+      List.map2 declared (Clang.parameters cursor)
+        (Never_null.parameters cursor)
+      |> Iarray.of_list;
     result = returned import result;
     is_variadic;
   }

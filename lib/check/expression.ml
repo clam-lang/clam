@@ -486,7 +486,7 @@ let converts_as_number (found : Typed.expr) ~into =
   (not (Ty.agrees into found.ty))
   && Ty.is_arithmetic into && Ty.is_arithmetic found.ty
 
-let require st e ~expected (found : Typed.expr) =
+let require_for st e ~asked_by ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found
   else if converts_as_number found ~into:expected then
     converted_implicitly st e found expected
@@ -495,9 +495,11 @@ let require st e ~expected (found : Typed.expr) =
   else
     reject st e (fun span ->
         let found_at = source st found in
-        Errors.mismatch span ~expected ~found:found_at
+        Errors.mismatch span ~asked_by ~expected ~found:found_at
           ~lost_alignment:(Lost_alignment.between st ~expected ~found:found_at)
           ~is_null_constant:(Constant.is_null_constant found))
+
+let require = require_for ~asked_by:Errors.Clam
 
 (* As [require], for a bit-field that has the values in [range]. An integer is
    checked as it is, and then converted. For `unsigned char level : 3`:
@@ -648,6 +650,15 @@ let pointee (pointer : Typed.expr) =
   match pointer.ty with
   | Pointer { pointee; _ } -> pointee
   | _ -> failwith "a function that nothing points to"
+
+(* Who declares the parameters of what is called. *)
+let declared_by (st : State.t) (callee : Typed.expr) : Errors.asked_by =
+  match callee.kind with
+  | Function symbol -> (
+      match st.declarations.value symbol ~used_at:callee.span with
+      | Some { linkage = C_header _; _ } -> C_header
+      | Some { linkage = Native | C_symbol; _ } | None -> Clam)
+  | _ -> Clam
 
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
@@ -972,27 +983,36 @@ type unconverted = As_required of Typed.expr | Number of Typed.expr
      Point p = b ? { 1, 2 } : q;    to each branch, as braces need it
      double d = b ? 1 : 2.5;        not to the branches of a number, which first
                                     convert to one type *)
-let rec expr st ~expected e =
-  match unconverted_expr st ~expected e with
+let rec expr st ~expected e = expr_for st ~asked_by:Errors.Clam ~expected e
+
+and expr_for st ~asked_by ~expected e =
+  match unconverted_expr_for st ~asked_by ~expected e with
   | As_required value -> value
   | Number found -> converted_implicitly st e found expected
 
-and unconverted_expr st ~(expected : Ty.t) e =
+and unconverted_expr st ~expected e =
+  unconverted_expr_for st ~asked_by:Errors.Clam ~expected e
+
+and unconverted_expr_for st ~asked_by ~(expected : Ty.t) e =
   match e with
   | Expr_braced b -> As_required (braced st b ~expected)
   | Expr_paren _ when is_conditional e ->
-      unconverted_expr st ~expected (without_parens e)
+      unconverted_expr_for st ~asked_by ~expected (without_parens e)
   (* The branches of one that is a number convert to one type first. *)
   | Expr_cond c when not (Ty.is_arithmetic expected) ->
       let condition, then_, else_ =
-        each_branch st c ~check:(expr_opt st ~within:(expr_span e) ~expected)
+        each_branch st c
+          ~check:
+            (Option.fold
+               ~none:(invalid (expr_span e))
+               ~some:(expr_for st ~asked_by ~expected))
       in
       As_required
         (typed (expr_span e) (Conditional { condition; then_; else_ }) expected)
   | _ ->
       let found = infer st e in
       if converts_as_number found ~into:expected then Number found
-      else As_required (require st e ~expected found)
+      else As_required (require_for st e ~asked_by ~expected found)
 
 (* One that is missing has been reported, and has the span of what it is missing
    from. *)
@@ -2152,10 +2172,12 @@ and call_sized st c written callee signature =
   | None -> call_function st c callee signature
 
 (* The arguments after the last parameter are for the `...`. *)
-and arguments st params args =
+and arguments st params args ~asked_by =
   let argument index e =
     if index < Iarray.length params then
-      expr st ~expected:(Ty.drop_outer_restrict (Iarray.get params index)) e
+      expr_for st ~asked_by
+        ~expected:(Ty.drop_outer_restrict (Iarray.get params index))
+        e
     else variable_argument st e
   in
   Iarray.mapi argument args |> Iarray.to_list
@@ -2182,5 +2204,6 @@ and call_function st c callee signature =
         Errors.argument_count span ~signature ~found:(Iarray.length args));
     typed (node_span c) Invalid signature.result)
   else
-    let args = arguments st signature.params args in
+    let asked_by = declared_by st callee in
+    let args = arguments st signature.params args ~asked_by in
     typed (node_span c) (Call { callee; args }) signature.result

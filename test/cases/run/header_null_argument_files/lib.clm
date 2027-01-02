@@ -1,3 +1,0 @@
-module h = #include "null.h";
-
-int call(int* a) { return h::second(a, nullptr); }

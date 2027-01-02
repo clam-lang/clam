@@ -62,7 +62,7 @@ int main(char*[] args) {
 
     for (size_t i = 0; i < seen.len; i++) {
         auto w = seen.entries[i].k;
-        stdio::fwrite(w.ptr, 1, w.len, stdio::stdout);
+        stdio::fwrite(w.ptr, 1, w.len, stdio::stdout!);
         stdio::printf(c" %zu\n", seen.entries[i].v);
     }
     return 0;
