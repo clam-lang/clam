@@ -302,6 +302,119 @@ module cell(e : Holds) {
 |};
   [%expect {| |}]
 
+let%expect_test "an alias of an alias in a functor inside another functor" =
+  (* `third` is `again`, which is `order`, so `e::third` is `e::order` *)
+  check_occurrences
+    {|module type Any {
+//          ^^^ Any def
+    type Key;
+//       ^^^ Key def def:e::Key
+    int rank(Key key);
+//      ^^^^ rank def def:e::rank
+//           ^^^ Key
+}
+
+module type Holds {
+//          ^^^^^ Holds def
+    module order : Any;
+//         ^^^^^ order def def:e::order
+//                 ^^^ Any
+    module again = order;
+//         ^^^^^ order
+//                 ^^^^^ order
+    module third = again;
+//         ^^^^^ order
+//                 ^^^^^ order
+}
+
+module outer(o : Any) {
+//     ^^^^^ outer def
+//           ^ o def
+//               ^^^ Any
+    module inner(e : Holds) {
+//         ^^^^^ inner def
+//               ^ e def
+//                   ^^^^^ Holds
+        int difference(e::order::Key key) { return e::third::rank(key) - e::order::rank(key); }
+//          ^^^^^^^^^^ difference def
+//                     ^ e
+//                        ^^^^^ e::order local
+//                               ^^^ e::Key local
+//                                   ^^^ key local def
+//                                                 ^ e
+//                                                    ^^^^^ e::order
+//                                                           ^^^^ e::rank local
+//                                                                ^^^ key
+//                                                                       ^ e
+//                                                                          ^^^^^ e::order
+//                                                                                 ^^^^ e::rank
+//                                                                                      ^^^ key
+    }
+}
+|};
+  [%expect {| |}]
+
+let%expect_test "two parameters of one module type" =
+  (* `a::again` is `a::order`, and `b::again` is `b::order`, but the two
+     parameters are two locals *)
+  check_occurrences
+    {|module type Any {
+//          ^^^ Any def
+    type Key;
+//       ^^^ Key def def:a::Key def:b::Key
+    int rank(Key key);
+//      ^^^^ rank def def:a::rank def:b::rank
+//           ^^^ Key
+}
+
+module type Holds {
+//          ^^^^^ Holds def
+    module order : Any;
+//         ^^^^^ order def def:a::order def:b::order
+//                 ^^^ Any
+    module again = order;
+//         ^^^^^ order
+//                 ^^^^^ order
+}
+
+module pair(a : Holds, b : Holds) {
+//     ^^^^ pair def
+//          ^ a def
+//              ^^^^^ Holds
+//                     ^ b def
+//                         ^^^^^ Holds
+    int first(a::order::Key key) { return a::again::rank(key) - a::order::rank(key); }
+//      ^^^^^ first def
+//            ^ a
+//               ^^^^^ a::order local
+//                      ^^^ a::Key local
+//                          ^^^ key local def
+//                                        ^ a
+//                                           ^^^^^ a::order
+//                                                  ^^^^ a::rank local
+//                                                       ^^^ key
+//                                                              ^ a
+//                                                                 ^^^^^ a::order
+//                                                                        ^^^^ a::rank
+//                                                                             ^^^ key
+    int second(b::order::Key key) { return b::again::rank(key) - b::order::rank(key); }
+//      ^^^^^^ second def
+//             ^ b
+//                ^^^^^ b::order local
+//                       ^^^ b::Key local
+//                           ^^^ key_b local def
+//                                         ^ b
+//                                            ^^^^^ b::order
+//                                                   ^^^^ b::rank local
+//                                                        ^^^ key_b
+//                                                               ^ b
+//                                                                  ^^^^^ b::order
+//                                                                         ^^^^ b::rank
+//                                                                              ^^^ key_b
+}
+|};
+  [%expect {| |}]
+
 let%expect_test "the name of a module that is another name uses that module" =
   (* `same` is `ints` by another name, so its name uses `ints` *)
   check_occurrences

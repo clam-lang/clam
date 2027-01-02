@@ -41,7 +41,8 @@ let bindings_around around =
    for `e::again`. The instance has a module of its own for each name, so only
    this pairing says that the two are one. *)
 let alias_targets pairs =
-  (* [Modules.aliased] gives the module itself for one that is no other name. *)
+  (* [Modules.aliased] gives the module itself for one that is no other name.
+     [Modules.t] is abstract here, so its [alias_of] can't be read. *)
   let is_alias module_ = not (Modules.aliased module_ == module_) in
   let of_declared =
     List.fold_left
@@ -51,6 +52,8 @@ let alias_targets pairs =
       Modules.Module_map.empty pairs
   in
   fun ({ declared; _ } : Modules.paired) ->
+    (* This finds the target, `order` for `again`, only because
+       [Modules.Module_map] compares modules by what [Modules.aliased] gives. *)
     if is_alias declared then Modules.Module_map.find_opt declared of_declared
     else None
 

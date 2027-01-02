@@ -70,10 +70,9 @@ let in_file workspace path =
   match Workspace.analysis workspace path with
   | Ok analysis ->
       let root = Workspace.canonical workspace path in
+      let through_aliases = Identity.through_aliases workspace analysis in
       let occurrence known ({ word; name } : Name.spelled_name) =
-        let referent =
-          Identity.through_aliases workspace analysis name.referent
-        in
+        let referent = through_aliases name.referent in
         let { identity; moniker; defined_by }, known =
           match Named.Referent_map.find_opt referent known.found with
           | Some found -> (found, known)
