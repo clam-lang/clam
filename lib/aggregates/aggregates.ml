@@ -101,8 +101,10 @@ let of_rvalue = function
       of_operand a @ of_operand b
 
 let of_local ({ slot; _ } : local) = Place slot
+let of_option f = Option.fold ~none:[] ~some:f
 
-let rec of_stmt ({ kind; _ } : stmt) =
+(* Without the statements that are inside of it. *)
+let of_stmt_itself ({ kind; _ } : stmt) =
   match kind with
   | Declare (local, value) -> of_local local :: of_option of_rvalue value
   | Read_volatile (local, place) -> of_local local :: of_place place
@@ -122,17 +124,12 @@ let rec of_stmt ({ kind; _ } : stmt) =
       @ of_option (fun local -> [ of_local local ]) result
       @ of_callee
       @ List.concat_map of_operand args
-  | If { condition; then_; else_ } ->
-      of_operand condition @ of_stmts then_ @ of_stmts else_
-  | Loop { body; _ } | Labeled (_, body) | Block body -> of_stmts body
-  | Break _ | Fail _ -> []
+  | If { condition; _ } -> of_operand condition
+  | Loop _ | Labeled _ | Block _ | Break _ | Fail _ -> []
   | Switch { value; _ } -> of_operand value
   | Return e -> of_operand e
 
-and of_stmts body = List.concat_map of_stmt body
-
-and of_option : 'a. ('a -> use list) -> 'a option -> use list =
- fun f -> Option.fold ~none:[] ~some:f
+let of_stmts body = Core_statements.all body |> List.concat_map of_stmt_itself
 
 let of_function { params; result; body; _ } =
   (Sized result :: List.map of_local params) @ of_stmts body
@@ -440,7 +437,7 @@ let first_use is_wanted core =
   (* A statement with others in it is the place only if none of those is. *)
   let rec in_stmts stmts = List.find_map in_stmt stmts
   and in_stmt ({ kind; span } as stmt) =
-    if not (is_used (of_stmt stmt)) then None
+    if not (is_used (of_stmts [ stmt ])) then None
     else
       let inside =
         match kind with

@@ -155,8 +155,29 @@ type kind =
       (** [Designator]s and [=], then a value: `.x = 1`, `[2] = 1`, or `1` *)
   | Designator  (** the `.x` or `[2]` of an [InitItem] *)
 
-type t = { kind : kind; children : child list }
+type t = { kind : kind; children : child list; edges : edges option }
 (** A node: what it is, and what is directly in it, in the order of the source.
-*)
+    {!make} makes one. *)
 
 and child = Token of Token.t | Tree of t
+
+and edges = { first : Token.t; last : Token.t }
+(** The first and the last token in a node, at any depth. There are none in a
+    node with no token. *)
+
+let edges_of_child = function
+  | Token token -> Some { first = token; last = token }
+  | Tree { edges; _ } -> edges
+
+(** [make kind children] is a node. It keeps its edges, as to look for them
+    would take longer the deeper they are: the last token of `a ? 1 : b ? 2 : c`
+    is the last one of each `?:` in it. *)
+let make kind children =
+  let first = List.find_map edges_of_child children
+  and last = List.find_map edges_of_child (List.rev children) in
+  let edges =
+    match (first, last) with
+    | Some { first; _ }, Some { last; _ } -> Some { first; last }
+    | Some _, None | None, (Some _ | None) -> None
+  in
+  { kind; children; edges }

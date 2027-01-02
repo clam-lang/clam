@@ -72,6 +72,9 @@ Some steps are quadratic and are left so for this reason:
 - a C struct that one import names with no body and another defines: each module keeps whether it reaches an import that gives the body, for each such struct that the imports it reaches name (`Known_types.without_body_in`). It is quadratic only if many modules each reach many such structs
 - a use of a struct that is nested thousands deep: clang goes through all of it for each `{}` and each assignment in the C. With 4000 structs in each other and 4000 functions that each have a `*a = {};`, clang takes 2.9 s of the 3.2 s
 - a function of a C header that two imports give a `restrict` on different parameters: each file looks at each of its imports and includes for each such function, and each module keeps what it reaches of one when it is first asked (`Known_types.value_in_reach`). It is quadratic only if many files each have many imports or includes, and there are many such functions
+- a loop in a loop in a loop: what is assigned to in a loop is looked for in all of its body, for each one (`Uses.assigned`), which is about 2 s for a `for` with 4000 others inside one another. More than about 1000 are an error in the end, as clang does not read the C
+- what is nested deeply in `Lower`: a loop, an `if` or a block looks in all that is in it for a `break` of its own, and each `if` moves the variables declared in it to the front of the one around it. That is about 0.3 s for 4000 levels
+- the indentation of the C: each level has four more spaces, so the C of a chain of 2000 `? :` has 77 MB. `clamc` took 7.7 s and 9.2 s for it in two runs, of which about 1 s is its own work and the rest is in the system or waiting
 
 ## Functors that apply others
 

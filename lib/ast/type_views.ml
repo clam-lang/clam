@@ -159,7 +159,7 @@ module Type_or_expr = struct
            ELit '3'               '['
            ']'                    ELit '3'
                                   ']' *)
-  let tree kind children : Cst.t = { kind; children }
+  let tree = Cst.make
 
   let rec expr_tree (n : Cst.t) =
     match n.children with
@@ -168,9 +168,9 @@ module Type_or_expr = struct
     | [] -> tree Cst.EPath []
 
   and apply_expr e : Cst.child -> Cst.t = function
-    | Tree { kind = NeutralIndex; children } ->
+    | Tree { kind = NeutralIndex; children; _ } ->
         tree Cst.EIndex (Tree e :: children)
-    | Tree { kind = NeutralArgs; children } ->
+    | Tree { kind = NeutralArgs; children; _ } ->
         let args = tree Cst.ArgList (List.map argument children) in
         tree Cst.ECall [ Tree e; Tree args ]
     | Tree _ | Token _ -> failwith "what follows the path is not a group"

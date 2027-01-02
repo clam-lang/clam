@@ -34,26 +34,17 @@ let pieces angles children =
   | pieces, None -> pieces
   | _, Some _ -> unbalanced ()
 
-let no_token () = invalid_arg "Bracketed: a tree without a token"
-
-let rec first_token_of_tree (tree : Cst.t) =
-  match tree.children with
-  | [] -> no_token ()
-  | Token token :: _ -> token
-  | Tree tree :: _ -> first_token_of_tree tree
-
-let rec last_token_of_tree (tree : Cst.t) =
-  match List.rev tree.children with
-  | [] -> no_token ()
-  | Token token :: _ -> token
-  | Tree tree :: _ -> last_token_of_tree tree
+let edges_of_tree ({ edges; _ } : Cst.t) =
+  match edges with
+  | Some edges -> edges
+  | None -> invalid_arg "Bracketed: a tree without a token"
 
 let first_token = function
   | Token token -> token
-  | Tree tree -> first_token_of_tree tree
+  | Tree tree -> (edges_of_tree tree).first
   | Brackets { opening; _ } -> opening
 
 let last_token = function
   | Token token -> token
-  | Tree tree -> last_token_of_tree tree
+  | Tree tree -> (edges_of_tree tree).last
   | Brackets { closing; _ } -> closing
