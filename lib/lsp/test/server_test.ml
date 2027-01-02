@@ -285,6 +285,93 @@ int f() { return shape::one(); }
 //                      ^^^ one
 |}
 
+let%expect_test "a closed file has the URI of the folder that it is under" =
+  (* `/real/other.clm` makes the directory that the links lead to *)
+  check ~folders:[ "link" ]
+    [ Declaration; Definition; References ]
+    {|//- /link -> /real
+//- /real/other.clm closed
+//- /link/shape.clmi closed
+int one();
+//  ^^^ one decl
+//- /link/shape.clm closed
+int one() { return 1; }
+//  ^^^ one def
+//- /link/main.clm
+module shape = #include "shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|};
+  (* of two folders that lead to one directory, the first *)
+  check ~folders:[ "second"; "first" ] [ Declaration ]
+    {|//- /first -> /real
+//- /second -> /real
+//- /real/other.clm closed
+//- /second/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /first/main.clm
+module shape = #include "shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|};
+  (* of two folders where one is in the other, the inner one, also if it comes
+     last. `/real/li` is no folder of `/real/lib/shape.clmi`. *)
+  check
+    ~folders:[ "link"; "real/li"; "inner" ]
+    [ Declaration ]
+    {|//- /link -> /real
+//- /inner -> /real/lib
+//- /real/li/other.clm closed
+//- /real/lib/other.clm closed
+//- /inner/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /link/main.clm
+module shape = #include "lib/shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|};
+  (* a link in a folder that leads to another place in it *)
+  check ~folders:[ "link" ] [ Declaration ]
+    {|//- /link -> /real
+//- /real/alias -> /real/lib
+//- /real/lib/other.clm closed
+//- /link/lib/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /link/main.clm
+module shape = #include "alias/shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|};
+  (* a file under no folder has its path without links *)
+  check ~folders:[ "link" ] [ Declaration ]
+    {|//- /link -> /real
+//- /real/vendor -> /elsewhere
+//- /elsewhere/shape.clmi closed
+int one();
+//  ^^^ decl:one
+//- /link/main.clm
+module shape = #include "vendor/shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|}
+
+let%expect_test "an open file keeps its URI, and not that of its folder" =
+  check ~folders:[ "link" ]
+    [ Declaration; References ]
+    {|//- /link -> /real
+//- /real/other.clm closed
+//- /real/shape.clmi
+int one();
+//  ^^^ one decl
+//- /link/main.clm
+module shape = #include "shape";
+int f() { return shape::one(); }
+//                      ^^^ one
+|}
+
 let%expect_test "a client that can watch files is asked to" =
   let show capabilities =
     session ~capabilities @@ fun { received; _ } ->

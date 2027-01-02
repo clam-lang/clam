@@ -168,9 +168,17 @@ Each request has its own `Semantic.Workspace`. It has the files that are open wh
 
 A hover is the summary of the name (`Semantic.Summary`), a line of Clam, in a block of Markdown.
 
-### An open file keeps the editor's name
+### A file has the name that the editor knows it by
 
-A place is sent with the URI of its file. If the file is open, this is the URI that the editor has for it. Otherwise it is made from the canonical path, with links followed (`Document.uri_of`).
+A place is sent with the URI of its file (`Document.uri_of`). The compiler knows a file by its canonical path, with links followed, but an editor takes another path to the same file for another file, outside of its workspace. Say that the folder of the workspace is `/home/me/link`, a symbolic link to `/home/me/real`:
+
+| Canonical path | URI | Why |
+| --- | --- | --- |
+| `/home/me/real/main.clm`, open | as the editor opened it | it is open |
+| `/home/me/real/lib/a.clm` | `file:///home/me/link/lib/a.clm` | it is in the folder |
+| `/usr/include/stdlib.h` | `file:///usr/include/stdlib.h` | it is in no folder |
+
+A file can be in several folders. The innermost counts, and of two folders that are the same directory, the one that the editor gave first. A link in a folder that leads out of it is followed, so a file there is in no folder.
 
 ### Which names are written is not said
 
@@ -298,7 +306,7 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 
 1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `on_notification` and `changed_on_disk` decide which files are out of date, `check` is a sweep, and `answer` makes a request wait for the check of its file. `check_order.mli` has the order of a sweep.
 2. `lib/lsp/background.mli`: the sweeps, and the domain they run on.
-3. `lib/lsp/document.mli`: an open file with what its check found and read, and the workspace of a request about it. `lib/lsp/dependencies.mli` is the graph of what each read.
+3. `lib/lsp/client_files.mli`: the open files and the folders of the editor, and the URI of a file. `lib/lsp/document.mli`: an open file with what its check found and read, and the workspace of a request about it. `lib/lsp/dependencies.mli` is the graph of what each read.
 4. `lib/lsp/hover.mli`, `definition.mli`, `highlight.mli` and `references.mli` convert a request to a query of `lib/semantic` and its answer back. The queries are in [semantic.md](semantic.md).
 5. `lib/lsp/rename.mli` answers the two requests of a rename, and `TextDocumentPrepareRename` and `TextDocumentRename` in `on_request_unhandled` of `server.ml` give them the workspace. `lib/semantic/rename.mli` has what a rename changes and refuses.
 6. `lib/lsp/formatting.mli` answers a request to format a file, and `format` in `server.ml` gives it the editor's text. `lib/line_diff/line_diff.mli` finds the lines that changed.

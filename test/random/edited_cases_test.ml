@@ -171,20 +171,20 @@ let compiled { name; _ } =
 let edited_in_editor random ~names files { name; text } =
   let open Clam_lsp in
   let directory = Path.to_string (Fs.working_directory ()) in
-  let open_file { name; text } : Document.open_file =
+  let open_file { name; text } : Client_files.open_file =
     let path = Filename.concat directory name in
     { uri = Linol.Lsp.Types.DocumentUri.of_path path; text }
   in
-  let open_files = List.map open_file files in
+  let client_files = Client_files.make ~folders:[] (List.map open_file files) in
   let lines = Array.of_list (String.split_on_char '\n' text) in
   let doc =
     Document.analyse Utf8
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
-      ~open_files
+      ~client_files
       (open_file { name; text })
   in
-  let workspace = Document.workspace ~folders:[] doc in
+  let workspace = Document.workspace doc in
   let ask () =
     let line = below random (Array.length lines) in
     match Edit.words lines.(line) with

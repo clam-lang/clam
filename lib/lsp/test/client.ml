@@ -132,6 +132,16 @@ let span_of_range ~encoding source json =
     (offset_of_position ~encoding source (Get.member "start" json))
     (offset_of_position ~encoding source (Get.member "end" json))
 
+(* The folders of the workspace at the paths [names] from [directory], in place
+   of the [root_uri]. *)
+let workspace_folders directory names =
+  ( "workspaceFolders",
+    `List
+      (List.map
+         (fun name ->
+           `Assoc [ ("uri", uri directory name); ("name", `String name) ])
+         names) )
+
 let text_document directory name =
   ("textDocument", `Assoc [ ("uri", uri directory name) ])
 
@@ -286,8 +296,10 @@ type session = {
 
 module Ids = Set.Make (Int)
 
-(* Serve a client that can wait for the server between two messages. *)
-let session ?(capabilities = `Assoc []) f =
+(* Serve a client that can wait for the server between two messages. The
+   workspace has the [folders], by their paths from the directory of the
+   session, or else that directory. *)
+let session ?(capabilities = `Assoc []) ?folders f =
   in_directory @@ fun directory ->
   let from_client, to_server = Unix.pipe ~cloexec:true () in
   let from_server, to_client = Unix.pipe ~cloexec:true () in
@@ -361,6 +373,11 @@ let session ?(capabilities = `Assoc []) f =
     |> Ids.add (hover "none.clm")
     |> until_replies
   in
+  let workspace =
+    match folders with
+    | Some names -> workspace_folders directory names
+    | None -> root_uri directory
+  in
   Fun.protect
     ~finally:(fun () ->
       Out_channel.close oc;
@@ -369,7 +386,7 @@ let session ?(capabilities = `Assoc []) f =
     (fun () ->
       ignore
         (request_and_wait "initialize"
-           [ ("capabilities", capabilities); root_uri directory ]);
+           [ ("capabilities", capabilities); workspace ]);
       send (notification "initialized" []);
       f
         {
@@ -510,16 +527,16 @@ type fixture_session = {
 }
 
 (* Serve a client that has the files of the fixture [text] open, as it says,
-   whose positions count characters as [encoding] says. The directory of the
-   fixture is the root of the workspace. *)
-let with_fixture ?(capabilities = []) ~encoding text f =
+   whose positions count characters as [encoding] says. The workspace has the
+   [folders], or else the directory of the fixture, as in [session]. *)
+let with_fixture ?(capabilities = []) ?folders ~encoding text f =
   let open Test_fixture in
   let fixture = Fixture.parse text in
   let capabilities =
     match capabilities_of encoding with
     | `Assoc general -> `Assoc (general @ capabilities)
   in
-  session ~capabilities @@ fun session ->
+  session ~capabilities ?folders @@ fun session ->
   Fixture.write fixture session.directory;
   List.iter
     (fun ({ path; presence; text } : Fixture.file) ->
@@ -527,10 +544,15 @@ let with_fixture ?(capabilities = []) ~encoding text f =
         open_file session (Path.to_string path, text))
     fixture.files;
   let text_of path =
-    (List.find
-       (fun (file : Fixture.file) -> Path.equal file.path path)
-       fixture.files)
-      .text
+    match
+      List.find_opt
+        (fun (file : Fixture.file) -> Path.equal file.path path)
+        fixture.files
+    with
+    | Some { text; _ } -> text
+    | None ->
+        Format.kasprintf failwith "the fixture has no file at the path `%a`"
+          Path.pp path
   in
   let diagnostics =
     published_diagnostics ~encoding session.directory text_of
@@ -551,11 +573,11 @@ let with_fixture ?(capabilities = []) ~encoding text f =
 (* Check what the server answers to [queries] at the questions of a fixture of
    [Test_fixture], against its labels ([Test_fixture.Name_checks]), and the
    diagnostics that it publishes for the files that are open. The client counts
-   the characters of a position as [encoding] says. The directory of the
-   fixture is the root of the workspace. *)
-let check ?(encoding = Utf_16) queries text =
+   the characters of a position as [encoding] says. The workspace has the
+   [folders], or else the directory of the fixture. *)
+let check ?(encoding = Utf_16) ?folders queries text =
   let open Test_fixture in
-  with_fixture ~encoding text
+  with_fixture ?folders ~encoding text
   @@ fun fixture { directory; text_of; diagnostics; ask } ->
   let ask method_ ?params question =
     match ask method_ ?params question with
@@ -621,10 +643,11 @@ let prepares_rename =
    ([Test_fixture.Rename_checks]). At each, the client asks
    [textDocument/prepareRename], whose range must be the name of the question,
    and then [textDocument/rename], unless the first is refused. The client
-   counts the characters of a position as [encoding] says. *)
-let check_rename ?(encoding = Utf_16) ?(new_name = "renamed") text =
+   counts the characters of a position as [encoding] says. The workspace has
+   the [folders], or else the directory of the fixture. *)
+let check_rename ?(encoding = Utf_16) ?folders ?(new_name = "renamed") text =
   let open Test_fixture in
-  with_fixture ~capabilities:[ prepares_rename ] ~encoding text
+  with_fixture ~capabilities:[ prepares_rename ] ?folders ~encoding text
   @@ fun fixture { directory; text_of; diagnostics; ask } ->
   let span_in path range = span_of_range ~encoding (text_of path) range in
   let places_of_edit edit =
