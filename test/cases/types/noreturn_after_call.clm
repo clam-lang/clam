@@ -1,0 +1,98 @@
+module lib = #include "<stdlib.h>";
+
+type Colour = enum { red, green, blue };
+
+[[noreturn]] void stop() { lib::exit(0); }
+
+[[noreturn]] bool stops() { lib::exit(0); }
+
+[[noreturn]] int never() { lib::exit(0); }
+
+int missing_and(bool c) {
+    bool b = c && stops();
+} // missing `return`
+
+int missing_conditional(bool c) {
+    int n = c ? 1 : never();
+}
+
+int missing_pointer() {
+    auto f = stop;
+    f();
+} // through a pointer
+
+int missing_if(bool c) {
+    if (c) {
+        stop();
+    }
+}
+
+int missing_block_defer(bool c) {
+    if (c) {
+        defer stop();
+    }
+} // the `defer` is of the inner block
+
+int missing_loop(int n) {
+    for (int i = 0; i < n; i++) {
+        stop();
+    }
+}
+
+int missing_switch(Colour colour) {
+    switch (colour) {
+        case red: stop();
+        case green: break;
+        case blue: stop();
+    }
+}
+
+int no_value(bool c) {
+    int x;
+    bool b = c || stops();
+    if (c) {
+        x = 1;
+    } else {
+        bool d = c && stops();
+    }
+    return x; // `x` may have no value
+}
+
+int null_kept(int*? p, bool c) {
+    if (p == nullptr) {
+        bool b = c && stops();
+    }
+    return *p; // may be null
+}
+
+int null_pointer_call(int*? p) {
+    if (p == nullptr) {
+        auto f = stop;
+        f();
+    }
+    return *p;
+}
+
+int null_in_defer(int*? p) {
+    if (p == nullptr) {
+        defer stop();
+        return *p; // the `defer` has not run yet
+    }
+    return 0;
+}
+
+int falls(int n) {
+    int total = 0;
+    switch (n) {
+        case 1:
+            total += 1;
+            bool b = n > 0 && stops(); // falls through to the next case
+        case 2:
+            total += 2;
+            break;
+        default: break;
+    }
+    return total;
+}
+
+int main() { return 0; }

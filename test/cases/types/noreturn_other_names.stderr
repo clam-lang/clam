@@ -1,0 +1,44 @@
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_other_names.clm:13:26
+ 13 │      int uses() { stop(); } // `inner::stop` returns
+    │                           ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_other_names.clm:19:26
+ 19 │      int uses() { stop(); }
+    │                           ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_other_names.clm:25:1
+ 25 │  }
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_other_names.clm:27:42
+ 27 │  int by_parameter(void()* stop) { stop(); }
+    │                                           ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_other_names.clm:33:51
+ 33 │  int by_conditional(bool c) { (c ? stop : stop)(); }
+    │                                                    ^ the end of the function can be reached
+error: `noreturn` function `const_variable` can return
+    ┌─ noreturn_other_names.clm:46:1
+ 46 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `plain_variable` can return
+    ┌─ noreturn_other_names.clm:50:1
+ 50 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `do_false` can return
+    ┌─ noreturn_other_names.clm:68:1
+ 68 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `zero` can return
+    ┌─ noreturn_other_names.clm:72:1
+ 72 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `break_in_switch_in_loop` can return
+    ┌─ noreturn_other_names.clm:82:1
+ 82 │  }
+    │  ^ the end of the function can be reached
+error: `return` in the `noreturn` function `in_return`
+    ┌─ noreturn_other_names.clm:99:5
+ 99 │      return never(); // a `return`
+    │      ^^^^^^^^^^^^^^^ this returns

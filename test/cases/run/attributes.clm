@@ -1,0 +1,77 @@
+module lib = #include "<stdlib.h>";
+
+[[deprecated]] type OldInt = int;
+[[deprecated("text"), maybe_unused]] int variable = 1;
+[[__deprecated__("text")]] int underscores = 1;
+[[maybe_unused]] type Unused = struct {
+    [[maybe_unused]] int member;
+    [[deprecated]] int old;
+};
+[[nodiscard]] type Status = enum {
+    ok [[maybe_unused]],
+    failed [[deprecated("no")]]
+};
+[[nodiscard("text")]] type Both = union { int a; float b; };
+[[nodiscard]] type Choice = enum union {
+    [[deprecated]] int one;
+    void none;
+};
+[[]] int empty_attribute = 0;
+[[deprecated]] [[maybe_unused]] int two_lists = 0;
+[[maybe_unused]] int first = 1, second = 2;
+
+[[noreturn]] void stop() { lib::abort(); }
+
+[[__noreturn__]] void stop_underscores() { lib::abort(); }
+
+[[nodiscard, maybe_unused]] int must(
+    [[maybe_unused]] int n,
+    [[deprecated]] int old
+) {
+    return n;
+}
+
+int pure(int n) [[unsequenced]] { return n; }
+
+int again(int n) [[reproducible]];
+
+int again(int n) [[reproducible]] { return n; }
+
+int(int)[[unsequenced]]* pointer = pure;
+
+[[deprecated]] module old_module {
+    int n = 1;
+}
+
+[[deprecated("text")]] module type OldType { int n; }
+
+module type Any {
+    [[deprecated]] type Key;
+    [[nodiscard]] type Token;
+    [[nodiscard]] int get();
+    [[deprecated]] int n;
+}
+
+[[deprecated]] module old_functor(a : Any) {
+    int m = 2;
+}
+
+int labels(int n) {
+    [[maybe_unused]] outer: for (;;) {
+        break;
+    }
+    switch (n) {
+        case 1:
+            n += 1;
+            [[fallthrough]];
+        case 2:
+            n += 2;
+            break;
+        default: break;
+    }
+    [[maybe_unused]] int local = 1;
+    [[deprecated]] int old_local = 2;
+    return n;
+}
+
+int main() { return 0; }

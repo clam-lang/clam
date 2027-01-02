@@ -1,0 +1,104 @@
+module lib = #include "<stdlib.h>";
+
+type Colour = enum { red, green };
+
+[[noreturn]] void stop() { lib::exit(0); }
+
+void returns() {}
+
+module inner {
+    void stop() { // another `stop`, which returns
+    }
+
+    int uses() { stop(); } // `inner::stop` returns
+}
+
+module opened {
+    using inner::stop;
+
+    int uses() { stop(); }
+}
+
+int by_local() {
+    void()* stop = returns; // hides the function
+    stop();
+}
+
+int by_parameter(void()* stop) { stop(); }
+
+int by_parentheses() {
+    (stop)(); // names the function
+}
+
+int by_conditional(bool c) { (c ? stop : stop)(); }
+
+int by_address() { (&stop)(); }
+
+int by_deref() { (*stop)(); }
+
+const bool on = true;
+
+bool flag = true;
+
+[[noreturn]] void const_variable() {
+    while (on) { // a variable, not a constant expression
+    }
+}
+
+[[noreturn]] void plain_variable() {
+    while (flag) {}
+}
+
+[[noreturn]] void literal_one() {
+    while (1) {}
+}
+
+[[noreturn]] void expression() {
+    while (2 > 1 && !false) {}
+}
+
+[[noreturn]] void header_constant() {
+    for (; lib::EXIT_FAILURE;) {}
+}
+
+[[noreturn]] void do_false() {
+    do {
+        continue;
+    } while (false);
+}
+
+[[noreturn]] void zero() {
+    while (0) {}
+}
+
+[[noreturn]] void break_in_switch_in_loop(Colour colour) {
+    for (;;) {
+        switch (colour) {
+            case red: continue;
+            case green: break;
+        }
+        break;
+    }
+}
+
+[[noreturn]] void two_loops(int n) {
+    for (;;) {
+        while (true) {
+            if (n > 0) {
+                break; // leaves the inner loop only
+            }
+        }
+    }
+}
+
+[[noreturn]] void one_mutual(int n) { other_mutual(n); }
+
+[[noreturn]] void other_mutual(int n) { one_mutual(n); }
+
+[[noreturn]] int in_return() {
+    return never(); // a `return`
+}
+
+[[noreturn]] int never() { lib::abort(); }
+
+int main() { return 0; }

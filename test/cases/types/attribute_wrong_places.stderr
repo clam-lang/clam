@@ -1,0 +1,202 @@
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:3:3
+  3 │  [[noreturn]] int variable = 1;
+    │    ^^^^^^^^ on a variable
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:4:3
+  4 │  [[nodiscard]] int result = 1;
+    │    ^^^^^^^^^ on a variable
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:5:3
+  5 │  [[noreturn]] type T = int;
+    │    ^^^^^^^^ on another name for a type
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:6:3
+  6 │  [[nodiscard]] type Alias = int; // not the definition of a struct, a union or an enum
+    │    ^^^^^^^^^ on another name for a type
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `fallthrough` attribute
+    ┌─ attribute_wrong_places.clm:7:3
+  7 │  [[fallthrough]] int outside = 1;
+    │    ^^^^^^^^^^^ on a variable
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `unsequenced` attribute
+    ┌─ attribute_wrong_places.clm:8:3
+  8 │  [[unsequenced]] int before(int n); // its place is after the parameters
+    │    ^^^^^^^^^^^ on a function
+    = help: write it after the parameters, as in `int f(int n) [[unsequenced]];`
+error: `before` is declared but not defined
+    ┌─ attribute_wrong_places.clm:8:21
+  8 │  [[unsequenced]] int before(int n); // its place is after the parameters
+    │                      ^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: cannot find attribute `gnu::cold`
+    ┌─ attribute_wrong_places.clm:9:3
+  9 │  [[gnu::cold]] void cold();
+    │    ^^^^^^^^^ not an attribute of C23
+error: `cold` is declared but not defined
+    ┌─ attribute_wrong_places.clm:9:20
+  9 │  [[gnu::cold]] void cold();
+    │                     ^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: cannot find attribute `nodiscrad`
+    ┌─ attribute_wrong_places.clm:10:3
+ 10 │  [[nodiscrad]] int typo();
+    │    ^^^^^^^^^ not an attribute of C23
+error: `typo` is declared but not defined
+    ┌─ attribute_wrong_places.clm:10:19
+ 10 │  [[nodiscrad]] int typo();
+    │                    ^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: cannot find attribute `clam::unknown`
+    ┌─ attribute_wrong_places.clm:11:3
+ 11 │  [[clam::unknown]] int prefixed();
+    │    ^^^^^^^^^^^^^ not an attribute of C23
+error: `prefixed` is declared but not defined
+    ┌─ attribute_wrong_places.clm:11:23
+ 11 │  [[clam::unknown]] int prefixed();
+    │                        ^^^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: `noreturn` takes no arguments
+    ┌─ attribute_wrong_places.clm:12:3
+ 12 │  [[noreturn("text")]] void with_text();
+    │    ^^^^^^^^^^^^^^^^ unexpected arguments
+error: `with_text` is declared but not defined
+    ┌─ attribute_wrong_places.clm:12:27
+ 12 │  [[noreturn("text")]] void with_text();
+    │                            ^^^^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: invalid argument of `deprecated`
+    ┌─ attribute_wrong_places.clm:13:3
+ 13 │  [[deprecated(1)]] int number = 1;
+    │    ^^^^^^^^^^^^^ expected a string literal
+    = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
+error: invalid argument of `deprecated`
+    ┌─ attribute_wrong_places.clm:14:3
+ 14 │  [[deprecated("a", "b")]] int two_texts = 1;
+    │    ^^^^^^^^^^^^^^^^^^^^ expected a string literal
+    = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
+error: invalid argument of `nodiscard`
+    ┌─ attribute_wrong_places.clm:15:3
+ 15 │  [[nodiscard()]] int empty_list();
+    │    ^^^^^^^^^^^ expected a string literal
+    = help: write `[[nodiscard("text")]]`, or `[[nodiscard]]` alone
+error: `empty_list` is declared but not defined
+    ┌─ attribute_wrong_places.clm:15:21
+ 15 │  [[nodiscard()]] int empty_list();
+    │                      ^^^^^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: `maybe_unused` takes no arguments
+    ┌─ attribute_wrong_places.clm:16:3
+ 16 │  [[maybe_unused("text")]] int unused_text = 1;
+    │    ^^^^^^^^^^^^^^^^^^^^ unexpected arguments
+warning: duplicate `deprecated` attribute
+    ┌─ attribute_wrong_places.clm:17:15
+ 17 │  [[deprecated, deprecated]] int twice = 1; // a warning
+    │    ----------  ^^^^^^^^^^ written again here
+    │    │
+    │    first written here
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:18:3
+ 18 │  [[noreturn]] void()* pointer = lib::abort; // a variable
+    │    ^^^^^^^^ on a variable
+    = note: it is for a function
+error: attributes after the name are not supported
+    ┌─ attribute_wrong_places.clm:19:11
+ 19 │  int after [[deprecated]] = 1; // after the name
+    │            ^^^^^^^^^^^^^^ unexpected attributes
+    = help: write them before the type
+error: `nothing` is declared but not defined
+    ┌─ attribute_wrong_places.clm:20:20
+ 20 │  [[nodiscard]] void nothing(); // no result to ignore
+    │                     ^^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+warning: `nodiscard` has no effect on a function that returns `void`
+    ┌─ attribute_wrong_places.clm:20:20
+ 20 │  [[nodiscard]] void nothing(); // no result to ignore
+    │                     ^^^^^^^ this returns `void`
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:21:3
+ 21 │  [[noreturn]] module m {
+    │    ^^^^^^^^ on a module
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:24:3
+ 24 │  [[nodiscard]] module type Mt {
+    │    ^^^^^^^^^ on a module type
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:27:21
+ 27 │  type S = struct { [[noreturn]] int member; [[nodiscard]] int other; };
+    │                      ^^^^^^^^ on a member
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:27:46
+ 27 │  type S = struct { [[noreturn]] int member; [[nodiscard]] int other; };
+    │                                               ^^^^^^^^^ on a member
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:28:21
+ 28 │  type E = enum { a [[nodiscard]], b [[noreturn]] };
+    │                      ^^^^^^^^^ on an enumerator
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:28:38
+ 28 │  type E = enum { a [[nodiscard]], b [[noreturn]] };
+    │                                       ^^^^^^^^ on an enumerator
+    = note: it is for a function
+error: misplaced `deprecated` attribute
+    ┌─ attribute_wrong_places.clm:30:3
+ 30 │  [[deprecated]] using lib::abort;
+    │    ^^^^^^^^^^ on a `using`
+    = note: it is for a declaration of a name
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:32:19
+ 32 │  int body(int n, [[noreturn]] int parameter, [[nodiscard]] int other) {
+    │                    ^^^^^^^^ on a parameter
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:32:47
+ 32 │  int body(int n, [[noreturn]] int parameter, [[nodiscard]] int other) {
+    │                                                ^^^^^^^^^ on a parameter
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_wrong_places.clm:33:7
+ 33 │      [[nodiscard]] n += 1; // a statement
+    │        ^^^^^^^^^ on a statement
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `deprecated` attribute
+    ┌─ attribute_wrong_places.clm:34:7
+ 34 │      [[deprecated]] lib::abort();
+    │        ^^^^^^^^^^ on a statement
+    = note: it is for a declaration of a name
+error: misplaced `fallthrough` attribute
+    ┌─ attribute_wrong_places.clm:35:7
+ 35 │      [[fallthrough]]; // not in a `switch`
+    │        ^^^^^^^^^^^ not the last statement before another case
+error: misplaced `noreturn` attribute
+    ┌─ attribute_wrong_places.clm:36:7
+ 36 │      [[noreturn]] int local = 1;
+    │        ^^^^^^^^ on a variable
+    = note: it is for a function
+error: misplaced `deprecated` attribute
+    ┌─ attribute_wrong_places.clm:37:7
+ 37 │      [[deprecated]] out: for (;;) {
+    │        ^^^^^^^^^^ on a label
+    = note: it is for a declaration of a name
+error: misplaced `maybe_unused` attribute
+    ┌─ attribute_wrong_places.clm:40:7
+ 40 │      [[maybe_unused]] if (n > 1) {
+    │        ^^^^^^^^^^^^ on a statement
+    = note: it is for a declaration of a name, or for a label
+error: `fallthrough` takes no arguments
+    ┌─ attribute_wrong_places.clm:44:15
+ 44 │              [[fallthrough("text")]];
+    │                ^^^^^^^^^^^^^^^^^^^ unexpected arguments
+error: misplaced `fallthrough` attribute
+    ┌─ attribute_wrong_places.clm:46:15
+ 46 │              [[fallthrough]]; // nothing follows
+    │                ^^^^^^^^^^^ not the last statement before another case

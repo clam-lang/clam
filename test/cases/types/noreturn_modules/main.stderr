@@ -1,0 +1,39 @@
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:30:16
+ 30 │          return *at; // `Plain` does not say it
+    │                 ^^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: `stop` is `noreturn` in the module type
+    ┌─ main.clm:34:21
+ 34 │  module wrong = user(returns); // `returns::stop` can return
+    │                      ^^^^^^^ `stop` can return in the module
+    = note: what follows a call of `stop` in the module type is never reached
+error: `stop` is `noreturn` in the module type
+    ┌─ main.clm:35:25
+ 35 │  module sealed : Stops = returns;
+    │                          ^^^^^^^ `stop` can return in the module
+    = note: what follows a call of `stop` in the module type is never reached
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:46:12
+ 46 │      return *p; // `later` has no attribute yet
+    │             ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: `later` redeclared with a new `noreturn` attribute
+    ┌─ main.clm:49:19
+ 49 │  [[noreturn]] void later(int code) { // not on the first declaration
+    │                    ^^^^^ the first declaration is not `noreturn`
+    = help: write it on the first declaration
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:57:12
+ 57 │      return *p; // `hidden` is a `Plain`
+    │             ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:64:12
+ 64 │      return *p; // the `.clmi` does not say it
+    │             ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: `return` in the `noreturn` function `fixed`
+    ┌─ main.clm:67:43
+ 67 │  [[noreturn]] constexpr int fixed(int n) { return n; }
+    │                                            ^^^^^^^^^ this returns

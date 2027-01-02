@@ -1,0 +1,68 @@
+error: `noreturn` function `direct` can return
+    ┌─ noreturn_can_return.clm:8:29
+  8 │  [[noreturn]] void direct() {} // the end is reached
+    │                              ^ the end of the function can be reached
+error: `return` in the `noreturn` function `with_return`
+    ┌─ noreturn_can_return.clm:10:35
+ 10 │  [[noreturn]] void with_return() { return; }
+    │                                    ^^^^^^^ this returns
+error: `noreturn` function `loop_break` can return
+    ┌─ noreturn_can_return.clm:18:1
+ 18 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `loop_condition` can return
+    ┌─ noreturn_can_return.clm:22:1
+ 22 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `by_switch` can return
+    ┌─ noreturn_can_return.clm:29:1
+ 29 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `by_labelled` can return
+    ┌─ noreturn_can_return.clm:39:1
+ 39 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `in_and` can return
+    ┌─ noreturn_can_return.clm:43:1
+ 43 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `in_or` can return
+    ┌─ noreturn_can_return.clm:47:1
+ 47 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `in_conditional` can return
+    ┌─ noreturn_can_return.clm:51:1
+ 51 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `in_if` can return
+    ┌─ noreturn_can_return.clm:57:1
+ 57 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `through_pointer` can return
+    ┌─ noreturn_can_return.clm:62:1
+ 62 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `in_case` can return
+    ┌─ noreturn_can_return.clm:72:1
+ 72 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `constant_false` can return
+    ┌─ noreturn_can_return.clm:78:1
+ 78 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `do_once` can return
+    ┌─ noreturn_can_return.clm:84:1
+ 84 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `in_coalesce` can return
+    ┌─ noreturn_can_return.clm:88:1
+ 88 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `zero_loop` can return
+    ┌─ noreturn_can_return.clm:94:1
+ 94 │  }
+    │  ^ the end of the function can be reached
+error: `return` in the `noreturn` function `deferred`
+    ┌─ noreturn_can_return.clm:99:9
+ 99 │          return; // the `defer` runs `abort` before it returns
+    │          ^^^^^^^ this returns

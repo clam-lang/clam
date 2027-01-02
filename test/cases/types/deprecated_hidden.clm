@@ -1,0 +1,27 @@
+module type Counter {
+    int next();
+    [[deprecated]] int reset();
+}
+
+module counts {
+    int count = 0;
+
+    [[deprecated("use `step`")]] int next() { // the module type does not say so
+        count += 1;
+        return count;
+    }
+
+    int reset() { // deprecated only in the module type
+        count = 0;
+        return 0;
+    }
+}
+
+module sealed : Counter = counts; // warning: the module type hides that `next` is deprecated
+
+int main() {
+    int n = sealed::next(); // none: `Counter` does not say it
+    n += sealed::reset(); // warning: by `Counter`
+    n += counts::reset(); // none
+    return n > 100;
+}

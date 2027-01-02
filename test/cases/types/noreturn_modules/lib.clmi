@@ -1,0 +1,3 @@
+[[noreturn]] void stop(int code); // the `.clm` has no attribute, and can return
+void plain(int code); // the `.clm` says `noreturn`
+[[noreturn]] void fine(int code);
