@@ -16,6 +16,7 @@
   modules
   named
   c_include
+  c_compiler
   c_headers
   interface_artifact
   interface

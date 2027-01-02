@@ -25,6 +25,7 @@
   c_backend
   build_plan
   c_include
+  c_compiler
   c_headers
   c_agreement
   interface_artifact

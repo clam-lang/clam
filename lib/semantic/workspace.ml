@@ -9,6 +9,7 @@ type by_module = {
 }
 
 type t = {
+  header_directories : C_compiler.header_directories;
   header_cache : C_headers.Cache.t;
   interface_store : Interface_artifact.Store.t;
   open_files : open_file list;
@@ -22,11 +23,14 @@ type t = {
   canonical : (Path.t, Path.t) Hashtbl.t;
 }
 
-let options : Driver.options =
+let include_paths = []
+
+let options header_directories : Driver.options =
   {
     project_root = Path.here;
-    include_paths = [];
+    include_paths;
     defines = [];
+    header_directories;
     verify = false;
     constexpr_steps = Core_eval.default_steps;
     constexpr_depth = Core_eval.default_depth;
@@ -47,10 +51,12 @@ let catching path f =
             backtrace);
       Error (Format.asprintf "internal error: %s" reason)
 
-let check ~header_cache ~interface_store ~open_files path =
+let check ~header_directories ~header_cache ~interface_store ~open_files path =
   let open_files = List.map (fun { path; text } -> (path, text)) open_files in
   catching path (fun () ->
-      Driver.analyse ~header_cache ~interface_store options ~open_files path)
+      Driver.analyse ~header_cache ~interface_store
+        (options header_directories)
+        ~open_files path)
 
 let canonical_in table path =
   Remembered.find_or_add table path (fun () ->
@@ -114,8 +120,7 @@ let index_by_module ~canonical ~open_files module_files =
       {
         files = add_to (module_of_path ~canonical path) file files;
         including =
-          Driver.included_files ~include_paths:options.include_paths ~exists
-            path text
+          Driver.included_files ~include_paths ~exists path text
           |> List.fold_left
                (fun including included ->
                  add_to (module_of_path ~canonical included) file including)
@@ -124,13 +129,15 @@ let index_by_module ~canonical ~open_files module_files =
     { files = Path.Map.empty; including = Path.Map.empty }
     (List.rev module_files)
 
-let make ~header_cache ~interface_store ~folders ~analysed open_files =
+let make ~header_directories ~header_cache ~interface_store ~folders ~analysed
+    open_files =
   let canonical = Hashtbl.create 4 in
   let module_files =
     lazy
       (list_module_files ~canonical:(canonical_in canonical) ~folders open_files)
   in
   {
+    header_directories;
     header_cache;
     interface_store;
     open_files;
@@ -153,7 +160,8 @@ let canonical t path = canonical_in t.canonical path
 
 let analysis t path =
   Remembered.find_or_add t.analyses (canonical t path) (fun () ->
-      check ~header_cache:t.header_cache ~interface_store:t.interface_store
+      check ~header_directories:t.header_directories
+        ~header_cache:t.header_cache ~interface_store:t.interface_store
         ~open_files:t.open_files path)
 
 let implementation t (interface : Driver.file) =

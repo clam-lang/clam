@@ -18,6 +18,7 @@ open Cmdliner
 let write ~root ~output =
   let workspace =
     Semantic.Workspace.make
+      ~header_directories:C_compiler.(header_directories (of_environment ()))
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[ root ] ~analysed:[] []

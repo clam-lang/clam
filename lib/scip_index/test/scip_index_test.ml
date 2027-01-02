@@ -88,6 +88,7 @@ let print_index ?(root = fun directory -> directory) directory =
   let root = root directory in
   let workspace =
     Semantic.Workspace.make
+      ~header_directories:C_compiler.(header_directories clang)
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[ root ] ~analysed:[] []

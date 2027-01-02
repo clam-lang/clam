@@ -123,11 +123,6 @@ val imports : entity list -> t list
 (** [imports entities] is the headers that [entities] need, each import once, in
     the order in which they are first needed. *)
 
-val compiler : string
-(** The program that compiles the C that we generate, and that knows where the
-    headers of C are: `clang`. It is not `cc`, which is another compiler on most
-    Linux systems. *)
-
 val dialect : string list
 (** The options that say which C this is. The headers are read with them, and
     the C of a module is compiled with them, as a header can declare other

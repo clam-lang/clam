@@ -125,6 +125,7 @@ class server ~sw ~background =
       (* the revision of the last change to each open file *)
       Hashtbl.create 8
 
+    val header_directories = C_compiler.(header_directories (of_environment ()))
     val header_cache = C_headers.Cache.create ()
     val interface_store = Interface_artifact.Store.create ()
     val mutable client_watches_files = false
@@ -343,8 +344,8 @@ class server ~sw ~background =
       let client_files = self#client_files in
       let analyse ({ uri; content; _ } : Rpc.doc_state) () =
         let document =
-          Document.analyse self#encoding ~header_cache ~interface_store
-            ~client_files { uri; text = content }
+          Document.analyse self#encoding ~header_directories ~header_cache
+            ~interface_store ~client_files { uri; text = content }
         in
         (document, Diagnostics.of_document document)
       in

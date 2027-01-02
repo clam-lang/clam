@@ -96,5 +96,4 @@ let imports entities =
   let found, _ = List.fold ~init:([], Set.empty) add entities in
   List.rev found
 
-let compiler = "clang"
 let dialect = [ "-std=c23"; "-D_DEFAULT_SOURCE" ]

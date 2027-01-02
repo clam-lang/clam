@@ -19,6 +19,7 @@ let options : Driver.options =
     project_root = Path.here;
     include_paths = [];
     defines = [];
+    header_directories = C_compiler.(header_directories clang);
     verify = false;
     constexpr_steps = Core_eval.default_steps;
     constexpr_depth = Core_eval.default_depth;

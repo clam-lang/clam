@@ -151,6 +151,7 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 | The operators on numbers, which both evaluators of constants use | [core_eval.md](core_eval.md) | [lib/arithmetic](../../lib/arithmetic/arithmetic.mli) |
 | What a check made of each interface, kept for the next check | [interface_artifacts.md](interface_artifacts.md) | [lib/interface_artifact](../../lib/interface_artifact/interface_artifact.mli) |
 | `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
+| Which C compiler is used, and where it looks for headers | | [lib/c_compiler](../../lib/c_compiler/c_compiler.mli) |
 | Running other programs, such as ninja and `clang` | | [lib/process](../../lib/process/process.mli) |
 | What the names of a file stand for, as the phases noted it while they resolved them | [semantic.md](semantic.md) | [lib/named](../../lib/named/named.mli) |
 | Questions about the names of a program: what a name stands for, where it is declared and defined, and which names are the same thing | [semantic.md](semantic.md) | [lib/semantic](../../lib/semantic/workspace.mli) |
@@ -347,7 +348,7 @@ int f(int n) {
 }
 ```
 
-needs `stdlib.h`, and only the C compiler knows which directories it looks in. So the driver runs `clang -E -v` on an empty file, reads the list of directories from what it prints, and gives that to libclang, which is a library in `clamc` and reads the header.
+needs `stdlib.h`, and only the C compiler knows which directories it looks in. So `clamc` runs `clang -E -v` on an empty file (`C_compiler.header_directories`), or the same with what `CLAM_CC` names, reads the list of directories from what it prints, and gives that to libclang, which is a library in `clamc` and reads the header.
 
 This happens at most once in a run. It happens with `-fsyntax-only` too, and also if only an interface that the module includes has C headers. For any other module `clang` is not started, as asking it takes longer than the rest of the compiler does.
 

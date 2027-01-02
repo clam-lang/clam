@@ -24,6 +24,7 @@ int area(shape::Point* p) {
 let%expect_test "the example of docs/internals/semantic.md" =
   let workspace =
     Semantic.Workspace.make
+      ~header_directories:C_compiler.(header_directories clang)
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[] ~analysed:[]
@@ -43,6 +44,7 @@ let%expect_test "the example of docs/internals/semantic.md" =
 let%expect_test "a file that cannot be checked goes nowhere" =
   let workspace =
     Semantic.Workspace.make
+      ~header_directories:C_compiler.(header_directories clang)
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[] ~analysed:[] []
@@ -188,6 +190,7 @@ let%expect_test "a file reached by two paths is checked once" =
     ];
   let workspace =
     Semantic.Workspace.make
+      ~header_directories:C_compiler.(header_directories clang)
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
       ~folders:[ link ] ~analysed:[] []

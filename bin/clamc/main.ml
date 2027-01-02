@@ -339,6 +339,7 @@ let options =
       project_root;
       include_paths;
       defines;
+      header_directories = C_compiler.(header_directories (of_environment ()));
       verify;
       line_directives;
       constexpr_steps;

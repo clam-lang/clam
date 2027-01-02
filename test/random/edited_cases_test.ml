@@ -179,6 +179,7 @@ let edited_in_editor random ~names files { name; text } =
   let lines = Array.of_list (String.split_on_char '\n' text) in
   let doc =
     Document.analyse Utf8
+      ~header_directories:C_compiler.(header_directories clang)
       ~header_cache:(C_headers.Cache.create ())
       ~interface_store:(Interface_artifact.Store.create ())
       ~client_files

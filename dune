@@ -9,8 +9,11 @@
   (alias_rec ocaml-index)))
 
 ; What `Stdx.List` says is not to be used is an error, and not only a warning.
+; The tests use `clang`, whatever the environment asks for.
 
 (env
  (_
   (flags
-   (:standard -alert ++slow_search))))
+   (:standard -alert ++slow_search))
+  (env-vars
+   (CLAM_CC ""))))

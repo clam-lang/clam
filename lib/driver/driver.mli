@@ -128,6 +128,9 @@ type options = {
   include_paths : Path.t list;
       (** `-I`: where `#include "<name>"` looks, for a module or a C header *)
   defines : string list;  (** `-D`: macros defined before every C header *)
+  header_directories : C_compiler.header_directories;
+      (** where `<stdio.h>` is looked for after the [include_paths]. One value
+          is for all calls, so that the C compiler is asked only once. *)
   verify : bool;
       (** whether to run {!Core_check} after `Lower` and after `Mono`, and raise
           if the types do not agree *)

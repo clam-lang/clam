@@ -30,7 +30,7 @@ Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with
 
 ## C compatibility
 
-- C here is the C of clang, with its extensions, such as an empty struct of size 0. Clang is the only C compiler that Clam targets, and GCC needs no support: what only GCC does, or only GCC warns of, is no reason to do anything ([below](#the-c-is-compiled-with-clang)). MSVC is not supported, and never will be: it is no reason to avoid anything.
+- C here is the C of clang, with its extensions, such as an empty struct of size 0. Only clang is officially supported for now: what only GCC does, or only GCC warns of, is no reason to do anything ([below](#the-c-is-compiled-with-clang)). MSVC is not supported, and never will be: it is no reason to avoid anything.
 - C headers are imported directly by the compiler, with `#include`. No bindings step.
 - Nothing is visible to C unless it is exported. A function is exported by giving it a C name, and is then an ordinary C function with that symbol:
 
@@ -183,7 +183,7 @@ struct stdio::tm* t;
 
 #### The C is compiled with clang
 
-`clam` runs `clang`, and not `cc`, which is GCC on most Linux systems. Without a `clang` on the `PATH` it stops and says "`clang` is not on the PATH". The headers of C are read as clang reads them, and the C that comes out is only meant for clang.
+`clam` runs `clang`, and not `cc`, which is GCC on most Linux systems. Without a `clang` on the `PATH` it stops and says "`clang` is not on the PATH". The headers of C are read as clang reads them, and the C that comes out is meant for clang.
 
 For example, glibc has functions with the type `_Float32`. To clang that is another name for `float`, and to GCC a type of its own. So in Clam it is a `float`, also in the type of a function:
 
@@ -5296,6 +5296,23 @@ int main() {
 - The tests are run this way in CI, with `-fsanitize=address,undefined`. That also reports a call of a function through a pointer of another type. Before this, a script put a `cc` of its own on the `PATH` for them, which dune could not see.
 
 A flag of `clam` that it passes on, as `-Xcc` would be, was not taken: `CFLAGS` is what C build tools already read, and it reaches every `clang` of a build without a change to the commands that start it.
+
+`CLAM_CC` names the C compiler to use instead of `clang`:
+
+```
+clam run main.clm                                # `clang` on the PATH
+CLAM_CC=clang-22 clam run main.clm               # another one, by its name on the PATH
+CLAM_CC=/opt/llvm/bin/clang clam run main.clm    # or by its path
+CLAM_CC='clang -O2' clam run main.clm            # error: `clang -O2`, which `CLAM_CC` asks for, is not on the PATH
+```
+
+- It compiles and links the C, and `clamc` and the language server ask it where C headers are. What reads the headers, and finds warnings in the C, is still the libclang that Clam was built with.
+- It is one name or one path, and can have a space in it. Options go in `CFLAGS`. A relative path is from the directory where `clam` is started.
+- If it is not set, or is empty, it is `clang`.
+- Another one runs every step again, also those of `clamc`, as it can look for headers in other directories.
+- **Only clang is officially supported for now. `CLAM_CC` can name another compiler, such as GCC, but it is not tested and may not work.** Nothing checks which one it is. The headers are read as clang reads them, and the C has pragmas and options of clang, so another compiler can see another type in a header, or stop at an option.
+
+`CC` was not taken: many systems and build tools set it to GCC, for the C of other projects.
 
 ## Build modes
 

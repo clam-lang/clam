@@ -58,6 +58,7 @@ let options : Driver.options =
     project_root = Path.here;
     include_paths = [];
     defines = [];
+    header_directories = C_compiler.(header_directories clang);
     verify = false;
     line_directives = false;
     constexpr_steps = Core_eval.default_steps;
@@ -161,13 +162,15 @@ let recheck directory ({ name; sizes; program; edited_main } : Programs.edited)
      let texts =
        [| Fs.read Path.(directory / "main.clm"); edited_main size |]
      in
+     let header_directories = options.header_directories in
      let header_cache = C_headers.Cache.create () in
      let interface_store = Interface_artifact.Store.create () in
      let runs = ref 0 in
      let run () =
        let text = texts.(!runs mod 2) in
        incr runs;
-       Semantic.Workspace.check ~header_cache ~interface_store
+       Semantic.Workspace.check ~header_directories ~header_cache
+         ~interface_store
          ~open_files:[ { path = main; text } ]
          main
        |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->

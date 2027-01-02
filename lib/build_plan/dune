@@ -2,4 +2,4 @@
  (name build_plan)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs flags driver c_backend c_include))
+ (libraries stdx fs flags driver c_backend c_compiler))

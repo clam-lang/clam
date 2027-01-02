@@ -13,6 +13,7 @@ type options = {
   project_root : Path.t;
   include_paths : Path.t list;
   defines : string list;
+  header_directories : C_compiler.header_directories;
   verify : bool;
   constexpr_steps : int;
   constexpr_depth : int;
@@ -278,58 +279,11 @@ let cycle_or_included st names : Modules.t Modules.included =
 
 let directory_of path = Path.parent path |> Option.value ~default:Path.here
 
-(* What the C compiler says about itself when it reads an empty file. There is a
-   list in it like this one:
-
-     #include <...> search starts here:
-      /usr/local/include
-      /usr/include
-     End of search list.
-
-   It is in English, whatever the user's language. *)
-let verbose_output () =
-  if Option.is_none (Process.find_on_path C_include.compiler) then
-    raise
-      (Failed
-         "`clang` is not on the PATH, and it says where the headers of C are");
-  match
-    Process.read_errors (On_path C_include.compiler)
-      [ "-E"; "-v"; "-xc"; "/dev/null" ]
-      ~set:[ ("LC_ALL", "C") ]
-  with
-  | output, Exited 0 -> output
-  | output, (Exited _ | Killed_by _) ->
-      raise
-        (Failed
-           (Format.asprintf {|`clang -E -v` failed:
-%s|} (String.trim output)))
-
-(* The directories in that list: the lines after the one that starts it, which
-   have a space before the path. [None] if there is no such line. *)
-let listed_directories output =
-  let rec from_start = function
-    | [] -> None
-    | line :: rest when String.starts_with ~prefix:"#include <" line ->
-        Some (directories rest)
-    | _ :: rest -> from_start rest
-  and directories = function
-    | line :: rest when String.starts_with ~prefix:" " line ->
-        Path.of_string (String.trim line) :: directories rest
-    | _ -> []
-  in
-  from_start (String.split_on_char '\n' output)
-
-(* Where the C compiler looks for headers. *)
-let header_directories =
-  lazy
-    (match listed_directories (verbose_output ()) with
-    | Some directories -> List.filter Fs.exists directories
-    | None ->
-        raise (Failed "`clang -E -v` does not say where it looks for headers"))
-
 let header_configuration st : C_headers.configuration =
-  let { include_paths; defines; _ } = st.options in
-  { include_paths; system_paths = Lazy.force header_directories; defines }
+  let { include_paths; defines; header_directories; _ } = st.options in
+  match Lazy.force header_directories with
+  | Ok system_paths -> { include_paths; system_paths; defines }
+  | Error reason -> raise (Failed reason)
 
 let importer st path : C_headers.importer =
   if Module_id.equal (id_of st path) (id_of st st.compiled) then Compiled_module
@@ -2216,6 +2170,8 @@ let modules_of_program ~include_paths path =
     {
       include_paths;
       defines = [];
+      (* No header is read for this. *)
+      header_directories = Lazy.from_val (Ok []);
       verify = false;
       constexpr_steps = Core_eval.default_steps;
       constexpr_depth = Core_eval.default_depth;

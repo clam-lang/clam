@@ -237,6 +237,21 @@ It is written only if the text is new, so another `clamc` with the same text cau
 
 What the environment's `CFLAGS` has comes after these, and in the rule that links too, as `-fsanitize=address` must be in both (`Build_plan.c_flags_of_environment`). It is written into the ninja file, so a change to it compiles everything again.
 
+### `CLAM_CC` is a part of the commands
+
+`clang` in the ninja file is the program that `CLAM_CC` names, if it is set (`C_compiler`). `clam` reads it once, and writes it into the rules:
+
+```
+rule clamc
+  command = CLAM_CC='/opt/llvm/bin/clang' '/usr/bin/clamc' -g ...
+rule clang
+  command = '/opt/llvm/bin/clang' -g ...
+```
+
+- `clamc` has it as it asks the C compiler for the directories of headers. Ninja runs a step again if its command is another one, so a change of `CLAM_CC` runs `clamc` again too, and not only `clang`.
+- A relative path is made absolute first. A package is built in the root of its project, where the path would be another one.
+- **Trap:** a new version of the same program is not noticed, as its name is the same.
+
 ## Errors and warnings
 
 ### Every module's errors are reported, once

@@ -9,7 +9,7 @@
   core_eval
   unix
   fs
-  process
+  c_compiler
   source
   lexer
   parser

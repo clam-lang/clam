@@ -6,6 +6,7 @@ type options = {
   constexpr_depth : int option;
   library_paths : Path.t list;
   libraries : string list;
+  c_compiler : C_compiler.t;
   c_flags : string list;
 }
 
@@ -138,16 +139,33 @@ let limit name given =
 
 (* How `clamc` is run. It leaves a file as it is if the text would be the same.
    With `restat` ninja looks at the file again after the step, and skips the
-   steps after it if it has not changed. *)
+   steps after it if it has not changed.
+
+   It is told which C compiler to ask for the headers, as in `CLAM_CC='/opt/clang'
+   clamc ...`. So that is a part of the command, and another one runs the step
+   again. *)
 let clamc_rules
     {
       compiler;
       project_root;
       options =
-        { include_paths; defines; verify; constexpr_steps; constexpr_depth; _ };
+        {
+          include_paths;
+          defines;
+          verify;
+          constexpr_steps;
+          constexpr_depth;
+          c_compiler;
+          _;
+        };
       _;
     } =
   let compiler = word (Path.to_string compiler) in
+  let environment =
+    C_compiler.to_environment c_compiler
+    |> Option.fold ~none:"" ~some:(fun (name, value) ->
+        Format.asprintf "%s=%s " name (word value))
+  in
   let features =
     (if verify then [ Flags.verify ] else [])
     @ limit Flags.constexpr_steps constexpr_steps
@@ -155,7 +173,7 @@ let clamc_rules
   in
   Format.asprintf
     {|rule clamc
-  command = %s -g --project-root %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $errors $role %s
+  command = %s%s -g --project-root %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $errors $role %s
   depfile = $out.d
   deps = gcc
   restat = 1
@@ -166,7 +184,7 @@ rule runtime
   restat = 1
   description = clamc $option
 |}
-    compiler
+    environment compiler
     (word (Path.to_string project_root))
     (words
        (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
@@ -178,25 +196,25 @@ rule runtime
    - `-O0` is given as the `clang` of nix optimizes without it.
    - `-gno-column-info` is given as a column would be that of the C. `#line`
      only gives a line. *)
-let cc_rule { options = { include_paths; c_flags; _ }; _ } =
+let cc_rule { options = { include_paths; c_compiler; c_flags; _ }; _ } =
   Format.asprintf
     {|rule clang
   command = %s -g -gno-column-info -O0 %s -c $in -o $out -MD -MF $out.d
   depfile = $out.d
   deps = gcc
-  description = %s $in
+  description = clang $in
 |}
-    C_include.compiler
+    (word (C_compiler.name c_compiler))
     (words (C_backend.compiler_flags @ path_flags "I" include_paths @ c_flags))
-    C_include.compiler
 
-let link_rule { options = { library_paths; libraries; c_flags; _ }; _ } =
+let link_rule
+    { options = { library_paths; libraries; c_compiler; c_flags; _ }; _ } =
   Format.asprintf
     {|rule link
   command = %s -o $out $in %s
   description = link $out
 |}
-    C_include.compiler
+    (word (C_compiler.name c_compiler))
     (words (c_flags @ path_flags "L" library_paths @ flags "l" libraries))
 
 let c_flags_of_environment () =
