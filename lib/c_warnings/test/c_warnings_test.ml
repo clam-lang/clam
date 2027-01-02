@@ -34,11 +34,12 @@ let show ?(without_text = C_warnings.Raises) c =
   in
   let header = "int printf(const char*, ...);" in
   match
-    C_warnings.diagnostics configuration ~root:Path.here ~header ~without_text
+    C_warnings.in_c configuration ~root:Path.here ~header ~without_text
       source_map ~core:no_core c
   with
-  | by_file ->
-      Path.Map.find_opt file by_file
+  | { diagnostics; lines_with_noescape } ->
+      List.iter (Format.printf "a `noescape` in line %d@.") lines_with_noescape;
+      Path.Map.find_opt file diagnostics
       |> Option.value ~default:[]
       |> List.iter (fun (d : Source.Diagnostic.t) ->
           print_endline (Source.Diagnostic.to_string d);
@@ -84,10 +85,18 @@ let%expect_test "a pointer to a function of another type" =
     {|typedef void visit(__attribute__((noescape)) int *at);
 void add(int *at);
 visit *right = add;
-void wrong(long *at);
+visit *both[2] = { add, add };|};
+  [%expect
+    {|
+    a `noescape` in line 3
+    a `noescape` in line 4
+    a `noescape` in line 4
+    |}];
+  show ~without_text:Is_shown
+    {|void wrong(long *at);
 void (*f)(int *) = wrong;|};
   [%expect
-    {| clang warns about line 5 of the generated C: incompatible function pointer types initializing 'void (*)(int *)' with an expression of type 'void (long *)' [-Wincompatible-function-pointer-types] |}]
+    {| clang warns about line 2 of the generated C: incompatible function pointer types initializing 'void (*)(int *)' with an expression of type 'void (long *)' [-Wincompatible-function-pointer-types] |}]
 
 (* The pragma turns a warning on that [C_warnings] does not ask for, so it has no
    text for it. A new clang can have such a one in a group that is on. *)

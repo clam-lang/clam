@@ -145,6 +145,21 @@ val emit :
 
     It raises if [core] is not what [Lower] and [Mono] make. *)
 
+val allow_noescape : lines:int list -> string -> string
+(** [allow_noescape ~lines c] is [c] with the error about a pointer to a
+    function of another type turned off in each of the [lines], of which 1 is
+    the first. `C_warnings` says which these are.
+
+    With `typedef void visit(__attribute__((noescape)) int* at);` in a header,
+    it makes the second of these from the first:
+
+    {v
+    (call)((&clam_main_add), clam_1_at);
+    CLAM_NOESCAPE_BEGIN (call)((&clam_main_add), clam_1_at); CLAM_NOESCAPE_END
+    v}
+
+    No line is added, so the source map of [c] is right for it too. *)
+
 val compiler_flags : string list
 (** The options that the C compiler must have for this C. They have the version
     of C, which is checked strictly, the warnings, which are all errors, and

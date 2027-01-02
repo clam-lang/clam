@@ -7,7 +7,7 @@ struct clam_array2_to_long { long* clam_0[2]; };
 struct clam_slice_to_long { long** clam_0; unsigned long clam_1; };
 struct clam_lib_Holder { long* clam_0; int (*clam_1)(long*); struct clam_array2_to_long clam_2; };
 long* clam_lib_shared = (&clam_lib_kept);
-int (*clam_lib_chosen)(long*) = ((void*)0);
+CLAM_NOESCAPE_BEGIN int (*clam_lib_chosen)(long*) = ((void*)0); CLAM_NOESCAPE_END
 struct clam_array2_to_long clam_lib_pair = {{(&clam_lib_kept), (&clam_lib_kept)}};
 long* clam_lib_get()
 int clam_lib_read(long* clam_0_p)

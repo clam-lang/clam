@@ -625,7 +625,16 @@ incompatible function pointer types passing 'void (*)(int *)' to parameter of ty
 ```
 
 - That is the same in the initializer of a struct, in an assignment and behind a pointer. Casts in all these places would also hide a type that is really wrong.
-- So the warning is off when `clang` compiles the C, and `C_warnings` has it on when libclang reads it. There we see what clang says: a difference with a `noescape` in it is fine, and any other one raises.
+- `C_warnings` has libclang read the C, and sees what clang says of each line. If a difference has a `noescape` in it, `C_backend.allow_noescape` turns the error off for that one line. Any other difference raises.
+- **Trap:** the error is not off in `C_backend.warnings`, for all lines. A header can declare something else when the C is built, as with `CFLAGS=-DWIDE`, and libclang has not seen that.
+- The error is off for the whole line of the C. So a second function of a wrong type on a line with a `noescape` is only found by libclang.
+- With `-fsanitize=undefined`, a right program that gives a function to a type with a `noescape` gets a report for each such call in the header, as `-fsanitize=function` compares how the types are written.
+
+The line of the call is then this:
+
+```c
+CLAM_NOESCAPE_BEGIN     (call)((&clam_main_fad58de7_add), clam_1_tmp); CLAM_NOESCAPE_END
+```
 
 ### `restrict` behind a pointer is a part of the type of a function
 
