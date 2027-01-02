@@ -3,22 +3,18 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("own.h")
 #include "own.h"
 #else
 #include "own.h"
 #endif
-# 14 "" 2
-CLAM_LINE_MARKERS_END
+# 13 "" 2
 
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 CLAM_CHECK_TYPE((NEXT), unsigned int);
 CLAM_CHECK_TYPE(&(CALLS), int*);
-# 21 "" 2
-CLAM_LINE_MARKERS_END
+# 18 "" 2
 extern unsigned int clam_main_f();
 
 #line 3 "main.clm"
@@ -26,24 +22,17 @@ unsigned int clam_main_f()
 #line 3
 {
     unsigned int clam_0_one;
-CLAM_LINE_MARKERS_BEGIN
 # 4 "main.clm" 3
     unsigned int clam_1_tmp = (NEXT);
 # 4 "main.clm"
-CLAM_LINE_MARKERS_END
-#line 4
     clam_0_one = clam_1_tmp;
-CLAM_LINE_MARKERS_BEGIN
 # 5 "main.clm" 3
     int* clam_2_tmp = (&(CALLS));
 # 5 "main.clm"
-CLAM_LINE_MARKERS_END
-#line 5
     (*clam_2_tmp) = 3;
-CLAM_LINE_MARKERS_BEGIN
 # 7 "main.clm" 3
     (NEXT);
 # 7 "main.clm"
-CLAM_LINE_MARKERS_END
+#line 8
     return clam_0_one;
 }

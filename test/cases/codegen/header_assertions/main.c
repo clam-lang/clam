@@ -3,15 +3,13 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("own.h")
 #include "own.h"
 #else
 #include "own.h"
 #endif
-# 14 "" 2
-CLAM_LINE_MARKERS_END
+# 13 "" 2
 
 struct clam_main_Bits;
 struct clam_slice_int;
@@ -22,17 +20,13 @@ CLAM_CHECK_OFFSET(struct flags, count, 4);
 CLAM_CHECK_TYPE(&(*(struct flags*)0).count, int*);
 CLAM_CHECK_LAYOUT_AT_MOST(struct clam_main_Bits, 8, 4);
 CLAM_CHECK_LAYOUT(struct clam_slice_int, 16, 8);
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 CLAM_CHECK_FUNCTION((next), int, (int));
-# 29 "" 2
-CLAM_LINE_MARKERS_END
-CLAM_LINE_MARKERS_BEGIN
+# 26 "" 2
 # 1 "clam-headers" 1 3
 CLAM_CHECK_TYPE((TOTAL), int);
 CLAM_CHECK_TYPE(&(level), int*);
-# 35 "" 2
-CLAM_LINE_MARKERS_END
+# 30 "" 2
 extern int clam_main_read(struct flags, unsigned int*, struct clam_main_Bits, struct clam_slice_int);
 extern int (*clam_main_step())(int);
 
@@ -43,11 +37,9 @@ int clam_main_read(struct flags clam_0_flags, unsigned int* clam_1_color, struct
     unsigned long clam_5_tmp = clam_index_signed(0, clam_3_xs.clam_1, clam_file, 7, 37);
     int clam_6_tmp = clam_add_int(clam_4_tmp, clam_3_xs.clam_0[clam_5_tmp], clam_file, 7, 33);
     int clam_7_tmp = clam_add_int(clam_6_tmp, (level), clam_file, 7, 41);
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
     int clam_8_tmp = (TOTAL);
-# 50 "" 2
-CLAM_LINE_MARKERS_END
+# 43 "" 2
     int clam_9_tmp = clam_add_int(clam_7_tmp, clam_8_tmp, clam_file, 7, 54);
     return clam_9_tmp;
 }

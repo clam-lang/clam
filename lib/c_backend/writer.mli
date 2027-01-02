@@ -82,15 +82,13 @@ val header_lines : t -> string list -> unit
     them. It is for what a header of the program says. For line 7 of `main.clm`:
 
     {v
-    CLAM_LINE_MARKERS_BEGIN
     # 7 "main.clm" 3
     unsigned int clam_0_tmp = (MASK);
     # 7 "main.clm"
-    CLAM_LINE_MARKERS_END
     v}
 
-    The two names are macros of `clam.h`, which allow the lines with `#`. They
-    are an extension of C. *)
+    The lines with `#` are an extension of C, which `clam.h` allows. So what is
+    written comes after its `#include`. *)
 
 val text : t -> string
 (** [text w] is everything written so far, by [w] and by the others that write

@@ -338,9 +338,8 @@ unsigned int clam_main_length(const clam_aligned1_struct_desc* clam_2_at)
 }
 ```
 
-- The typedef comes after the whole type: GCC ignores the attribute if the struct is only declared.
 - A parameter of C has the alignment of its type, whatever typedef it is written with. So one that needs more is copied to a variable.
-- `&at->len` has the type `unsigned int*`, and is undefined where the address is not a multiple of 4. So the address is worked out in bytes (`part_of`). `at->len` itself can be read and written, as both compilers see where it is.
+- `&at->len` has the type `unsigned int*`, and is undefined where the address is not a multiple of 4. So the address is worked out in bytes (`part_of`). `at->len` itself can be read and written, as clang sees where it is.
 - To index a `clam_aligned16_struct_desc*`, it is first cast to a `struct desc*`. C takes all that it points to for aligned to 16, and the second one may not be.
 - `Aggregates` finds the types that need one, as it finds the structs. That includes a type that only a cast or an assertion of the C has: for `void* p = &h::table[2];`, the C has the type of `&h::table` in an assertion.
 - An array has two typedefs, one for the array of C's and one for our struct.
@@ -405,7 +404,6 @@ These are macros in `clam.h`, each a `static_assert` whose message names the typ
 
 - **A call of a header's function needs no check.** No argument and no result has a cast, so the C compiler compares the types itself. An assertion would also reject what is right: in GCC, glibc's `strtof32` gives a `_Float32`, which is not the type `float` and converts to it.
 - **A pointer to a `_Float32` is cast at the call.** To clang, which reads the headers, `_Float32` is another name for `float`, and to GCC it is a type of its own. So `modff32(2.75f, &whole)` becomes `(modff32)(0x1.6p+1f, (typeof(_Float32)*)clam_2_tmp)`. Only such an argument has a cast (`lib/c_headers/extended_floats.mli`). A pointer to `modff32` itself is an error of Clam, as no type is right for both.
-- **GCC has another type for a function that is declared `indirect_return`**, as glibc's `swapcontext` is on arm64. `CLAM_CHECK_FUNCTION` takes that one too.
 - **A cast that the program writes has none.** `(char*)p` differs on purpose.
 - **A constant of a header has none.** Only its value is in Core, and the C often does not include that header.
 - What is checked of a header is written as a line of a header, so that a deprecated function is not warned of twice.
@@ -823,11 +821,9 @@ int f() {
 ```
 
 ```c
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #include <errno.h>
-# 10 "" 2
-CLAM_LINE_MARKERS_END
+# 9 "" 2
 ```
 
 - The headers of what a module uses are included after `clam.h`. What they declare is called by its name, in parentheses, so that a macro with parameters and the same name is not used.
@@ -835,11 +831,9 @@ CLAM_LINE_MARKERS_END
 - A macro is the header's text too, and the C compiler puts it in a line of ours. `#define MASK (id(3) + 1u)` has a conversion that we would not write. So a line that evaluates a macro, or takes the address of one, is marked in the same way. With `-g` it keeps its line of the module, here line 7:
 
 ```c
-CLAM_LINE_MARKERS_BEGIN
 # 7 "main.clm" 3
     unsigned int clam_0_tmp = (MASK);
 # 7 "main.clm"
-CLAM_LINE_MARKERS_END
 ```
 
 `C_warnings` has no warning about such a line either: a `printf` in a macro with a wrong format is the header's to fix.
@@ -1065,16 +1059,14 @@ They are `C_backend.compiler_flags`:
 
 ### The C is C23 with two extensions
 
-`-pedantic-errors` makes an error of what the standard does not allow. There is no option that turns it off, only two exceptions, each where it is used:
+`-pedantic-errors` makes an error of what the standard does not allow. There is no option that turns it off, only two exceptions:
 
 | Extension | Used for | How it is allowed |
 |---|---|---|
 | an empty struct | `void` as a value, and `struct {}` in a module | `__extension__` in front of it |
-| a line marker, `# 7 "main.clm" 3` | lines that are a header's | `CLAM_LINE_MARKERS_BEGIN` and `CLAM_LINE_MARKERS_END`, which are pragmas in `clam.h` |
+| a line marker, `# 7 "main.clm" 3` | lines that are a header's | a pragma at the top of `clam.h`, which turns `-Wgnu-line-marker` off |
 
-GCC has no option for either of them alone. The pragma turns `-Wpedantic` off from one marker to the other.
-
-`C_warnings` has `-Werror=pedantic`. So clang checks the same, each time that `clamc` makes C, whichever compiler builds it. **Trap:** `-pedantic-errors` does nothing there, after `-Wno-everything`.
+`C_warnings` has `-Werror=pedantic`. So the same is checked each time that `clamc` makes C, before anything builds it. **Trap:** `-pedantic-errors` does nothing there, after `-Wno-everything`.
 
 One part of it is off in `clam.h`, `-Wformat-pedantic`, as it is about the program and not about our C. By the standard, `%p` prints only a `void*`. In Clam it can print every pointer:
 

@@ -4,7 +4,6 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("my header.h")
 #include "my header.h"
@@ -31,8 +30,7 @@ CLAM_LINE_MARKERS_BEGIN
 #else
 #include "sys/stat2.h"
 #endif
-# 34 "" 2
-CLAM_LINE_MARKERS_END
+# 33 "" 2
 
 struct clam_main_5boxed_A_Box;
 struct clam_main_5boxed_B_Box;
@@ -126,7 +124,6 @@ int clam_main_in_boxes(Size1 clam_12_a, Size2 clam_13_b)
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("my header.h")
 #include "my header.h"
@@ -138,8 +135,7 @@ CLAM_LINE_MARKERS_BEGIN
 #else
 #include "we(ird).h"
 #endif
-# 19 "" 2
-CLAM_LINE_MARKERS_END
+# 18 "" 2
 
 struct clam_main_5boxed_A_Box;
 struct clam_main_5boxed_B_Box;

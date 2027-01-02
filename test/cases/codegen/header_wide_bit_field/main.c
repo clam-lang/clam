@@ -3,15 +3,13 @@
 // clang-format off
 #include "clam.h"
 static const char* clam_file = "main.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("wide.h")
 #include "wide.h"
 #else
 #include "wide.h"
 #endif
-# 14 "" 2
-CLAM_LINE_MARKERS_END
+# 13 "" 2
 
 CLAM_CHECK_LAYOUT(struct wide, 8, 8);
 extern void clam_main_set(struct wide*, unsigned long);

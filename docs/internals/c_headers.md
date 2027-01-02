@@ -248,7 +248,7 @@ Clang has two answers for a type: with the typedefs in it, 16 for `desc_t`, and 
 
 - **Trap:** the type that a typedef is made of (`Clang.underlying`) is without the attribute of the typedef. That is only in the type of the declaration.
 - A struct with no tag is named by its typedef, so what that typedef says is its own alignment (`alignments_of_typedefs`).
-- A struct that the header only declares has none. GCC ignores the attribute there.
+- A struct that the header only declares has none.
 - An attribute on a member or a variable itself is not in its type. It can only ask for more, and then the address is good for a pointer that promises less.
 
 ### A `va_list` is another type on each target
@@ -666,18 +666,16 @@ A header in quotes is included by its full path if that exists, and one in angle
 ```c
 #include "clam.h"
 static const char* clam_file = "use.clm";
-CLAM_LINE_MARKERS_BEGIN
 # 1 "clam-headers" 1 3
 #if __has_include("/home/me/project/own.h")
 #include "/home/me/project/own.h"
 #else
 #include "own.h"
 #endif
-# 14 "" 2
-CLAM_LINE_MARKERS_END
+# 13 "" 2
 ```
 
-The lines that start with `# 1` and `# 14` have the C compiler take what is between them for a header of the system. It reports no warnings there: only the C made here is ours to fix.
+The lines that start with `# 1` and `# 13` have the C compiler take what is between them for a header of the system. It reports no warnings there: only the C made here is ours to fix.
 
 A module that uses only constants of a header does not include it, as nothing in its C names the header. For a struct it is included if the C uses a member or the size.
 
