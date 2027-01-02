@@ -141,7 +141,7 @@ module again = #include "./inc/../inc/item.h";
 
 These are one module, and so is a third one through a symbolic link, as for a `.clm` file. As an argument of a functor they are one argument (`Symbol.Header_id`), also if another module writes the second path.
 
-- A `C_headers.t` keeps the module of each import. The same names from the same directory are not read again.
+- A `C_headers.t` keeps the module of each import. The same names from the same directory are not read again, and names that are all in `<...>` are not read again from any directory (`C_include.make`).
 - If other names lead to the same files, only the first of the two readings is made, to find that out (`read`). The result is the module of the earlier import. So a `static` variable is one symbol, and the C includes the header once.
 - The C of a module includes the header by the path that the module itself wrote, and not by the one of a module that was read before (`as_compiled_module_wrote`). So it does not change when another module writes the path in another way. If it wrote two, that is the first.
 - Two files with the same text are two headers.
@@ -462,7 +462,7 @@ headers + probes -- second reading --> which probes have no error,
 
 Some probes have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
 
-A macro whose brackets do not match, as `#define BEGIN {`, does not get these probes, as they would take in every line after them. Neither does one that uses such a macro (`unbalanced`).
+A macro whose brackets do not match, as `#define BEGIN {`, does not get these probes, as they would take in every line after them. Neither does one that uses such a macro (`unbalanced`). An empty macro such as `#define _STDIO_H` gets none either (`is_empty_macro`): all of them would be errors. `<math.h>` has hundreds.
 
 ### An example with an effect
 

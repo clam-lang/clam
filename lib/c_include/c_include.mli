@@ -3,7 +3,9 @@
     This library only holds and writes these. {!C_headers} reads the headers. *)
 
 type t = {
-  directory : Path.t;  (** where a name with no brackets is looked up first *)
+  directory : Path.t;
+      (** where a name with no brackets is looked up first. It is [Path.here] if
+          every name has brackets. *)
   names : string list;
       (** in the order they are included: [point.h], or [<stdio.h>] with its
           brackets *)
@@ -13,6 +15,12 @@ type t = {
 }
 (** The headers of one import, such as `module c = #include("shape.h",
     "<stdio.h>");`. *)
+
+val make : directory:Path.t -> defines:string list -> string list -> t
+(** [make ~directory ~defines names] is an import of the headers [names] in a
+    file that is in [directory]. If all of them have brackets, they are the same
+    headers wherever that file is. So `#include "<stdio.h>"` in `main.clm` and
+    in `ui/window.clm` are equal, and the headers are read once for both. *)
 
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t

@@ -1718,8 +1718,8 @@ let record_import_place shared importer headers =
   shared.imports_read <- shared.imports_read + 1
 
 let import shared configuration importer ~directory names =
-  let headers : C_include.t =
-    { directory; names; defines = configuration.defines }
+  let headers =
+    C_include.make ~directory ~defines:configuration.defines names
   in
   let { headers = first; result } = imported shared configuration headers in
   record_import_place shared importer headers;
