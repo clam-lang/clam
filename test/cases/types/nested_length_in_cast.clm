@@ -1,0 +1,173 @@
+// The type of a cast has a length, whose cast has a type with a length, and so on.
+// Each length is checked once, so this takes no time, however deep it is.
+constexpr double HALF = 0.5;
+
+constexpr int is_null(int[1]*? p) { return 1; }
+
+int[
+    is_null(
+        (
+            int[
+                is_null(
+                    (
+                        int[
+                            is_null(
+                                (
+                                    int[
+                                        is_null(
+                                            (
+                                                int[
+                                                    is_null(
+                                                        (
+                                                            int[
+                                                                is_null(
+                                                                    (
+                                                                        int[
+                                                                            is_null(
+                                                                                (
+                                                                                    int[
+                                                                                        is_null(
+                                                                                            (
+                                                                                                int[
+                                                                                                    is_null(
+                                                                                                        (
+                                                                                                            int[
+                                                                                                                is_null(
+                                                                                                                    (
+                                                                                                                        int[
+                                                                                                                            is_null(
+                                                                                                                                (
+                                                                                                                                    int[
+                                                                                                                                        is_null(
+                                                                                                                                            (
+                                                                                                                                                int[
+                                                                                                                                                    is_null(
+                                                                                                                                                        (
+                                                                                                                                                            int[
+                                                                                                                                                                is_null(
+                                                                                                                                                                    (
+                                                                                                                                                                        int[
+                                                                                                                                                                            is_null(
+                                                                                                                                                                                (
+                                                                                                                                                                                    int[
+                                                                                                                                                                                        is_null(
+                                                                                                                                                                                            (
+                                                                                                                                                                                                int[
+                                                                                                                                                                                                    is_null(
+                                                                                                                                                                                                        (
+                                                                                                                                                                                                            int[
+                                                                                                                                                                                                                is_null(
+                                                                                                                                                                                                                    (
+                                                                                                                                                                                                                        int[
+                                                                                                                                                                                                                            is_null(
+                                                                                                                                                                                                                                (
+                                                                                                                                                                                                                                    int[
+                                                                                                                                                                                                                                        is_null(
+                                                                                                                                                                                                                                            (
+                                                                                                                                                                                                                                                int[
+                                                                                                                                                                                                                                                    is_null(
+                                                                                                                                                                                                                                                        (
+                                                                                                                                                                                                                                                            int[
+                                                                                                                                                                                                                                                                is_null(
+                                                                                                                                                                                                                                                                    (
+                                                                                                                                                                                                                                                                        int[
+                                                                                                                                                                                                                                                                            is_null(
+                                                                                                                                                                                                                                                                                (
+                                                                                                                                                                                                                                                                                    int[
+                                                                                                                                                                                                                                                                                        is_null(
+                                                                                                                                                                                                                                                                                            (
+                                                                                                                                                                                                                                                                                                int[
+                                                                                                                                                                                                                                                                                                    1
+                                                                                                                                                                                                                                                                                                ]*?
+                                                                                                                                                                                                                                                                                            )nullptr
+                                                                                                                                                                                                                                                                                        )
+                                                                                                                                                                                                                                                                                    ]*?
+                                                                                                                                                                                                                                                                                )nullptr
+                                                                                                                                                                                                                                                                            )
+                                                                                                                                                                                                                                                                        ]*?
+                                                                                                                                                                                                                                                                    )nullptr
+                                                                                                                                                                                                                                                                )
+                                                                                                                                                                                                                                                            ]*?
+                                                                                                                                                                                                                                                        )nullptr
+                                                                                                                                                                                                                                                    )
+                                                                                                                                                                                                                                                ]*?
+                                                                                                                                                                                                                                            )nullptr
+                                                                                                                                                                                                                                        )
+                                                                                                                                                                                                                                    ]*?
+                                                                                                                                                                                                                                )nullptr
+                                                                                                                                                                                                                            )
+                                                                                                                                                                                                                        ]*?
+                                                                                                                                                                                                                    )nullptr
+                                                                                                                                                                                                                )
+                                                                                                                                                                                                            ]*?
+                                                                                                                                                                                                        )nullptr
+                                                                                                                                                                                                    )
+                                                                                                                                                                                                ]*?
+                                                                                                                                                                                            )nullptr
+                                                                                                                                                                                        )
+                                                                                                                                                                                    ]*?
+                                                                                                                                                                                )nullptr
+                                                                                                                                                                            )
+                                                                                                                                                                        ]*?
+                                                                                                                                                                    )nullptr
+                                                                                                                                                                )
+                                                                                                                                                            ]*?
+                                                                                                                                                        )nullptr
+                                                                                                                                                    )
+                                                                                                                                                ]*?
+                                                                                                                                            )nullptr
+                                                                                                                                        )
+                                                                                                                                    ]*?
+                                                                                                                                )nullptr
+                                                                                                                            )
+                                                                                                                        ]*?
+                                                                                                                    )nullptr
+                                                                                                                )
+                                                                                                            ]*?
+                                                                                                        )nullptr
+                                                                                                    )
+                                                                                                ]*?
+                                                                                            )nullptr
+                                                                                        )
+                                                                                    ]*?
+                                                                                )nullptr
+                                                                            )
+                                                                        ]*?
+                                                                    )nullptr
+                                                                )
+                                                            ]*?
+                                                        )nullptr
+                                                    )
+                                                ]*?
+                                            )nullptr
+                                        )
+                                    ]*?
+                                )nullptr
+                            )
+                        ]*?
+                    )nullptr
+                )
+            ]*?
+        )nullptr
+    )
+] deep = {};
+
+// What is wrong in the innermost one is reported once.
+int[
+    is_null(
+        (
+            int[is_null((int[is_null((int[HALF > 0]*?)nullptr)]*?)nullptr)]*?
+        )nullptr
+    )
+] of_comparison = {};
+int[
+    is_null(
+        (
+            int[
+                is_null((int[is_null((int[1 || (int)HALF]*?)nullptr)]*?)nullptr)
+            ]*?
+        )nullptr
+    )
+] of_cast = {};
+
+int main() { return 0; }

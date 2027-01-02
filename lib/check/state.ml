@@ -29,6 +29,7 @@ type t = {
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
   mutable names : Named.name list;
+  mutable casts : Ty.t Source.Span.Map.t;
   flow : Flow.t;
   addressed : Symbol.Set.t Lazy.t;
   call : Constant.call;
@@ -141,6 +142,7 @@ let create target module_id ~resolved ~declarations ~bodies ~constant ~call
         being_read = Symbols.empty;
         next_label;
         names;
+        casts = Source.Span.Map.empty;
         flow = Flow.create ();
         addressed;
         call =
@@ -271,6 +273,13 @@ let name_member st (name : Token.t) member =
     }
   in
   st.names <- use :: st.names
+
+let note_cast st ~at into = st.casts <- Source.Span.Map.add at into st.casts
+
+let type_of_cast st ~at =
+  match Source.Span.Map.find_opt at st.casts with
+  | Some into -> into
+  | None -> failwith "a cast that was not checked"
 
 type found = {
   structs : Ty.structs;

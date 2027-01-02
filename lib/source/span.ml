@@ -14,6 +14,12 @@ module Set = Set.Make (struct
   let compare = compare
 end)
 
+module Map = Map.Make (struct
+  type nonrec t = t
+
+  let compare = compare
+end)
+
 let contains { start; stop } offset =
   Offset.compare start offset <= 0 && Offset.compare offset stop < 0
 

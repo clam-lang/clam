@@ -32,8 +32,8 @@ type names = {
   cast : Ast.expr -> cast option;
       (** the cast that an expression is, if it is one. `(T)(x)` can also be a
           call, which the parser cannot tell. *)
-  has_value : Ast.expr -> bool;
-      (** whether the cast of a floating literal to an integer type has a value:
+  has_value : cast -> bool;
+      (** whether a cast of a floating literal to an integer type has a value:
           `(int)1e300` has none *)
 }
 (** What is known of the names in an expression. *)

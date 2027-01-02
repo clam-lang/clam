@@ -1,0 +1,12 @@
+error: cannot use a floating operand in the length of an array
+    ┌─ nested_length_in_cast.clm:159:43
+159 │              int[is_null((int[is_null((int[HALF > 0]*?)nullptr)]*?)nullptr)]*?
+    │                                            ^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here
+error: cannot use a floating operand in the length of an array
+    ┌─ nested_length_in_cast.clm:167:53
+167 │                  is_null((int[is_null((int[1 || (int)HALF]*?)nullptr)]*?)nullptr)
+    │                                                      ^^^^ floating operand
+    = note: only a literal can be floating there, and only as the operand of a cast to an integer type, as in `(int)2.5`
+    = help: declare a `constexpr int` with this value, and use the constant here

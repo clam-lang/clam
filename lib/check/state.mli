@@ -65,6 +65,9 @@ type t = {
   mutable names : Named.name list;
       (** what each name of a member or a case in a function stands for, the
           last that the check met first. Only {!name_member} changes it. *)
+  mutable casts : Ty.t Source.Span.Map.t;
+      (** the type of each cast checked so far, by the place of its `(`. Only
+          {!note_cast} changes it. *)
   flow : Flow.t;  (** what is known at the point the check has reached *)
   addressed : Symbol.Set.t Lazy.t;
       (** the variables whose address is taken, so that what they hold can
@@ -273,6 +276,18 @@ val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
 val name_member : t -> Token.t -> Named.member -> unit
 (** [name_member st name member] notes that [name], as the `x` of `copy.x`, of
     [{ .x = 1 }] or of `case .x(n):`, stands for [member], for {!found}. *)
+
+val note_cast : t -> at:Source.Span.t -> Ty.t -> unit
+(** [note_cast st ~at into] notes that the cast whose first `(` is at [at] is
+    one to the type [into]: the `int` of `(int)2.5`. The typed tree does not
+    have it, as it has only a `2` there. *)
+
+val type_of_cast : t -> at:Source.Span.t -> Ty.t
+(** [type_of_cast st ~at] is the type that {!note_cast} noted for the cast whose
+    first `(` is at [at]. So the type is not read again, which would check the
+    lengths in it again: that of `(int[f((int[1]*?)nullptr)]*?)nullptr` has a
+    cast in it too, and each one in another would double the work. It raises
+    [Failure] if the cast was not checked. *)
 
 (** {1 The end} *)
 

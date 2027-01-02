@@ -736,7 +736,7 @@ What is evaluated has a value by then. So a variable, a member or an element tha
 
 The second step comes last, as its help is to give the value to a `constexpr` constant. That works only if there is a value.
 
-It walks the syntax and not the typed tree, which has only `Int 2` for `(int)2.5` and for `(int)(float)2.5`, where C allows the first alone. The type of a cast is then read a second time, and what that reports is dropped (`cast_written` in `expression.ml`).
+It walks the syntax and not the typed tree, which has only `Int 2` for `(int)2.5` and for `(int)(float)2.5`, where C allows the first alone. So `Expression.cast` notes the type of each cast when it is first checked, and the step asks for that (`State.type_of_cast`). It must not read the type again: the type can have a length with a cast in it, as in `(int[f((int[1]*?)nullptr)]*?)nullptr`, which would be checked again too, and each level would double the work.
 
 A floating constant has its `origin`, so that a macro of a C header counts as its value and a `constexpr double` does not. An integer macro has none, as it is a number like each other.
 
