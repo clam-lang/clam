@@ -48,11 +48,12 @@ let capabilities_of = function
 let root_uri directory =
   ("rootUri", `String ("file://" ^ Path.to_string directory))
 
-let replies directory messages =
+let replies ?(capabilities = `Assoc []) directory messages =
   let input = Path.(directory / "input") in
   let output = Path.(directory / "output") in
   let initialize =
-    request 0 "initialize" [ ("capabilities", `Assoc []); root_uri directory ]
+    request 0 "initialize"
+      [ ("capabilities", capabilities); root_uri directory ]
   in
   initialize :: messages |> List.map frame |> String.concat "" |> Fs.write input;
   In_channel.with_open_bin (Path.to_string input) (fun ic ->
@@ -251,11 +252,12 @@ let formatting ?(saved = []) ?(unreadable = []) ?(tab_size = 4)
         (Get.to_string (Get.member "message" error)
         |> String.replace_all ~sub:(Path.to_string directory ^ "/") ~by:"")
 
-(* Print what the server says it can do with [key], when it starts. *)
-let capability key =
+(* Print what the server says it can do with [key], when it starts for a
+   client with [capabilities]. *)
+let capability ?capabilities key =
   in_directory @@ fun directory ->
   let reply =
-    replies directory []
+    replies ?capabilities directory []
     |> List.find (fun reply -> Get.member "id" reply = `Int 0)
   in
   Get.member "result" reply |> Get.member "capabilities" |> Get.member key
@@ -274,9 +276,9 @@ type session = {
   received : String.Set.t -> Json.t list;
       (** what the server has sent since the last time, once it has checked the
           files of the set *)
-  result_of : string -> (string * Json.t) list -> Json.t;
-      (** the result of a request, with its method and its params. What the
-          server sends before it is dropped. *)
+  answer_of : string -> (string * Json.t) list -> (Json.t, Json.t) result;
+      (** the result of a request, with its method and its params, or the error.
+          What the server sends before it is dropped. *)
   mutable open_files : String.Set.t;
   mutable on_disk : disk_change String.Map.t;
       (** what happened to each file since the last [changed_on_disk] *)
@@ -327,17 +329,19 @@ let session ?(capabilities = `Assoc []) f =
   let request_and_wait method_ params =
     until_replies (Ids.singleton (request method_ params))
   in
-  let result_of method_ params =
+  let answer_of method_ params =
     let id = request method_ params in
-    let rec result () =
+    let rec answer () =
       match read_frame ic with
       | None -> failwith "the server ended"
       | Some reply -> (
-          match Get.member "id" reply with
-          | `Int reply_id when reply_id = id -> Get.member "result" reply
-          | _ -> result ())
+          match (Get.member "id" reply, Get.member "error" reply) with
+          | `Int reply_id, `Null when reply_id = id ->
+              Ok (Get.member "result" reply)
+          | `Int reply_id, error when reply_id = id -> Error error
+          | _ -> answer ())
     in
-    result ()
+    answer ()
   in
   (* A request about an open file is answered once the file is up to date with
      the changes before it, so the replies to one about each open file come
@@ -372,7 +376,7 @@ let session ?(capabilities = `Assoc []) f =
           directory;
           send;
           received;
-          result_of;
+          answer_of;
           open_files = String.Set.empty;
           on_disk = String.Map.empty;
         })
@@ -489,15 +493,33 @@ let hover_text hover =
   |> List.filter (fun line -> not (String.starts_with ~prefix:"```" line))
   |> String.concat "\n"
 
-(* Check what the server answers to [queries] at the questions of a fixture of
-   [Test_fixture], against its labels ([Test_fixture.Name_checks]), and the
-   diagnostics that it publishes for the files that are open. The client counts
-   the characters of a position as [encoding] says. The directory of the
+(* The files of a fixture of [Test_fixture] in a session, and what the client
+   needs to ask about them. *)
+type fixture_session = {
+  directory : Path.t;
+  text_of : Path.t -> string;
+      (** the text of a file, from the directory of the fixture *)
+  diagnostics : Test_fixture.Marks.diagnostic list;
+      (** that the server publishes for the files that are open *)
+  ask :
+    string ->
+    ?params:(string * Json.t) list ->
+    Test_fixture.Marks.point ->
+    (Json.t, Json.t) result;
+      (** the answer to a request with its method at a point, and more params *)
+}
+
+(* Serve a client that has the files of the fixture [text] open, as it says,
+   whose positions count characters as [encoding] says. The directory of the
    fixture is the root of the workspace. *)
-let check ?(encoding = Utf_16) queries text =
+let with_fixture ?(capabilities = []) ~encoding text f =
   let open Test_fixture in
   let fixture = Fixture.parse text in
-  session ~capabilities:(capabilities_of encoding) @@ fun session ->
+  let capabilities =
+    match capabilities_of encoding with
+    | `Assoc general -> `Assoc (general @ capabilities)
+  in
+  session ~capabilities @@ fun session ->
   Fixture.write fixture session.directory;
   List.iter
     (fun ({ path; presence; text } : Fixture.file) ->
@@ -514,15 +536,31 @@ let check ?(encoding = Utf_16) queries text =
     published_diagnostics ~encoding session.directory text_of
       (session.received session.open_files)
   in
-  let ask method_ ?(params = []) (question : Name_checks.question) =
-    session.result_of method_
+  let ask method_ ?(params = []) (point : Marks.point) =
+    session.answer_of method_
       ([
-         text_document session.directory (Path.to_string question.path);
+         text_document session.directory (Path.to_string point.path);
          ( "position",
-           protocol_position ~encoding (text_of question.path)
-             (Source.Offset.to_int question.offset) );
+           protocol_position ~encoding (text_of point.path)
+             (Source.Offset.to_int point.offset) );
        ]
       @ params)
+  in
+  f fixture { directory = session.directory; text_of; diagnostics; ask }
+
+(* Check what the server answers to [queries] at the questions of a fixture of
+   [Test_fixture], against its labels ([Test_fixture.Name_checks]), and the
+   diagnostics that it publishes for the files that are open. The client counts
+   the characters of a position as [encoding] says. The directory of the
+   fixture is the root of the workspace. *)
+let check ?(encoding = Utf_16) queries text =
+  let open Test_fixture in
+  with_fixture ~encoding text
+  @@ fun fixture { directory; text_of; diagnostics; ask } ->
+  let ask method_ ?params question =
+    match ask method_ ?params question with
+    | Ok result -> result
+    | Error error -> failwith (Json.to_string error)
   in
   let span_in path json =
     span_of_range ~encoding (text_of path) (Get.member "range" json)
@@ -531,7 +569,7 @@ let check ?(encoding = Utf_16) queries text =
     ask method_ ?params question
     |> Get.to_list
     |> List.map (fun json : Name_checks.place ->
-        let path = path_of_uri session.directory (Get.member "uri" json) in
+        let path = path_of_uri directory (Get.member "uri" json) in
         { path; span = span_in path json })
   in
   let references ~include_declaration =
@@ -568,3 +606,55 @@ let check ?(encoding = Utf_16) queries text =
           }
   in
   Name_checks.check fixture ~diagnostics (List.map query queries)
+
+(* The message of an error, with the paths in it from [directory]. *)
+let error_message directory error =
+  Get.to_string (Get.member "message" error)
+  |> String.replace_all ~sub:(Path.to_string directory ^ "/") ~by:""
+
+let prepares_rename =
+  ( "textDocument",
+    `Assoc [ ("rename", `Assoc [ ("prepareSupport", `Bool true) ]) ] )
+
+(* Check what the server answers to a rename to [new_name] at the questions of
+   a fixture of [Test_fixture], against its labels
+   ([Test_fixture.Rename_checks]). At each, the client asks
+   [textDocument/prepareRename], whose range must be the name of the question,
+   and then [textDocument/rename], unless the first is refused. The client
+   counts the characters of a position as [encoding] says. *)
+let check_rename ?(encoding = Utf_16) ?(new_name = "renamed") text =
+  let open Test_fixture in
+  with_fixture ~capabilities:[ prepares_rename ] ~encoding text
+  @@ fun fixture { directory; text_of; diagnostics; ask } ->
+  let span_in path range = span_of_range ~encoding (text_of path) range in
+  let places_of_edit edit =
+    Get.member "changes" edit |> Get.to_assoc
+    |> List.concat_map (fun (uri, edits) ->
+        let path = path_of_uri directory (`String uri) in
+        Get.to_list edits
+        |> List.map (fun edit : Marks.place ->
+            if
+              not
+                (String.equal
+                   (Get.to_string (Get.member "newText" edit))
+                   new_name)
+            then failwith (Json.to_string edit);
+            { path; span = span_in path (Get.member "range" edit) }))
+  in
+  let rename (point : Marks.point) : Rename_checks.answer =
+    match ask "textDocument/prepareRename" point with
+    | Error error -> Refused (error_message directory error)
+    | Ok range -> (
+        let span = span_in point.path range in
+        if not (Source.Offset.equal span.start point.offset) then
+          Format.kasprintf failwith "prepareRename at %a gave %s" Path.pp
+            point.path (Json.to_string range);
+        match
+          ask "textDocument/rename"
+            ~params:[ ("newName", `String new_name) ]
+            point
+        with
+        | Error error -> Refused (error_message directory error)
+        | Ok edit -> Renamed (places_of_edit edit))
+  in
+  Rename_checks.check fixture ~diagnostics rename

@@ -1,4 +1,4 @@
-type file_edits = { path : Path.t; spans : Source.Span.t list }
+type file_edits = { path : Path.t; text : string; spans : Source.Span.t list }
 
 type refusal =
   | No_name
@@ -227,18 +227,23 @@ let rec reach_module workspace module_ st =
       st
       (Workspace.including workspace module_)
 
-(* The module of [node], if a rename can change the files that declare it. *)
-let module_to_rename workspace ~word node =
+(* The module that declares [node], unless it is a C header or the compiler,
+   whose files are not the user's. It reads no file. *)
+let module_of_node ~word node =
   let module_id = module_id_of node in
   if Symbol.Module_id.equal module_id Symbol.Module_id.c then
     Error (In_c_header word)
   else
     match Symbol.Module_id.file module_id with
     | None -> Error (Built_in word)
-    | Some module_ -> (
-        match Workspace.files_of_module workspace module_ with
-        | [] -> Error (Outside_workspace { word; module_ })
-        | _ :: _ -> Ok module_)
+    | Some module_ -> Ok module_
+
+(* The module of [node], if a rename can change the files that declare it. *)
+let module_to_rename workspace ~word node =
+  Result.bind (module_of_node ~word node) (fun module_ ->
+      match Workspace.files_of_module workspace module_ with
+      | [] -> Error (Outside_workspace { word; module_ })
+      | _ :: _ -> Ok module_)
 
 (* Adds [nodes] to the rename, with each node that is linked to one of them, and
    the files that can name them. *)
@@ -350,7 +355,8 @@ let edits st =
   List.rev st.checked
   |> map_all (fun (analysis : Driver.analysis) ->
       Result.map
-        (fun spans -> { path = analysis.root.path; spans })
+        (fun spans ->
+          { path = analysis.root.path; text = analysis.root.text; spans })
         (spans_renamed st analysis))
   |> Result.map
        (List.filter (fun { spans; _ } ->
@@ -374,8 +380,52 @@ let is_member_in_module_type = function
       | In_function | In_module -> false)
   | Symbol _ | Bound _ -> false
 
-let from_seed workspace path (analysis : Driver.analysis) ~word (name : Name.t)
-    =
+(* Where the node of a seed can be named. *)
+type scope =
+  | Its_file  (** a name that a function declares *)
+  | Including_files  (** the files of its module and those that include it *)
+
+(* The name that a rename starts from, and the node that it changes. *)
+type seed = {
+  analysis : Driver.analysis;  (** of the file that has the name *)
+  word : string;
+  span : Source.Span.t;
+  node : node;
+  scope : scope;
+}
+
+(* The seed of [name], the one name at an offset in the file at [path], if the
+   name and its file alone do not refuse the rename. Whether its module is in
+   the workspace is left to [rename_nodes], as to know it reads every module
+   file of the workspace. *)
+let seed_of_name path (analysis : Driver.analysis) ~word (name : Name.t) =
+  let seed node scope = { analysis; word; span = name.span; node; scope } in
+  if has_errors analysis then Error (Errors_in path)
+  else
+    match node_of_name ~word name with
+    | None -> Error (Binding_unknown { word; path })
+    | Some node when is_member_in_module_type node ->
+        Error (Member_in_module_type word)
+    | Some node when is_local analysis name.referent -> Ok (seed node Its_file)
+    | Some node ->
+        Result.map
+          (fun _module -> seed node Including_files)
+          (module_of_node ~word node)
+
+let seed_at workspace path offset =
+  match Workspace.analysis workspace path with
+  | Error failure -> Error (Not_checked { path; failure })
+  | Ok analysis -> (
+      match (Name.at analysis offset, Name.word_at analysis offset) with
+      | [ name ], Some word -> seed_of_name path analysis ~word name
+      | _ :: (other : Name.t) :: _, Some word ->
+          Error (Brings_in_another { word; path; other = other.referent })
+      | [], _ | _ :: _, None -> Error No_name)
+
+let prepare workspace path offset =
+  Result.map (fun { span; _ } -> span) (seed_at workspace path offset)
+
+let from_seed workspace path { analysis; word; node; scope; span = _ } =
   let root : Workspace.open_file = { path; text = analysis.root.text } in
   let start =
     {
@@ -389,25 +439,12 @@ let from_seed workspace path (analysis : Driver.analysis) ~word (name : Name.t)
     }
     |> add_file workspace root
   in
-  match node_of_name ~word name with
-  | None -> Error (Binding_unknown { word; path })
-  | Some seed when is_member_in_module_type seed ->
-      Error (Member_in_module_type word)
-  | Some seed when is_local analysis name.referent ->
-      Ok { start with renamed = Node_map.add seed () start.renamed }
-  | Some seed -> rename_nodes workspace [ seed ] start
+  match scope with
+  | Its_file -> Ok { start with renamed = Node_map.add node () start.renamed }
+  | Including_files -> rename_nodes workspace [ node ] start
 
 let at workspace path offset ~new_name =
   Result.bind (check_new_name new_name) @@ fun () ->
-  match Workspace.analysis workspace path with
-  | Error failure -> Error (Not_checked { path; failure })
-  | Ok analysis -> (
-      match (Name.at analysis offset, Name.word_at analysis offset) with
-      | [ name ], Some word ->
-          Result.bind
-            (from_seed workspace path analysis ~word name)
-            (check_files workspace)
-          |> fun st -> Result.bind st edits
-      | _ :: (other : Name.t) :: _, Some word ->
-          Error (Brings_in_another { word; path; other = other.referent })
-      | [], _ | _ :: _, None -> Error No_name)
+  Result.bind (seed_at workspace path offset) @@ fun seed ->
+  Result.bind (from_seed workspace path seed) (check_files workspace)
+  |> fun st -> Result.bind st edits

@@ -73,6 +73,14 @@ let watch_files (notify_back : Rpc.notify_back) =
     log_error
   |> ignore
 
+(* Whether the client asks whether a name can be renamed before it asks for
+   the new name. The server may only say that it answers such a question to a
+   client that says so. *)
+let prepares_rename (params : Types.InitializeParams.t) =
+  match params.capabilities.textDocument with
+  | Some { rename = Some { prepareSupport = Some true; _ }; _ } -> true
+  | Some _ | None -> false
+
 (* The revision of the checks when the request that a fiber answers came. *)
 let received_at : int Eio.Fiber.key = Eio.Fiber.create_key ()
 
@@ -85,6 +93,10 @@ let request_failed message =
   raise
     (Linol.Jsonrpc.Response.Error.E
        (Linol.Jsonrpc.Response.Error.make ~code:RequestFailed ~message ()))
+
+let answer_or_fail = function
+  | Ok answer -> answer
+  | Error message -> request_failed message
 
 (* What a request about a file can be answered from. *)
 type answerable =
@@ -115,6 +127,7 @@ class server ~sw ~background =
     val header_cache = C_headers.Cache.create ()
     val interface_store = Interface_artifact.Store.create ()
     val mutable client_watches_files = false
+    val mutable client_prepares_rename = false
     val mutable folders : Path.t list = []
     val mutable last_edited : Types.DocumentUri.t option = None
 
@@ -159,6 +172,7 @@ class server ~sw ~background =
 
     method! on_req_initialize ~notify_back params =
       client_watches_files <- watches_files params;
+      client_prepares_rename <- prepares_rename params;
       folders <- workspace_folders params;
       super#on_req_initialize ~notify_back params
 
@@ -176,6 +190,12 @@ class server ~sw ~background =
         documentHighlightProvider = Some (`Bool true);
         referencesProvider = Some (`Bool true);
         documentFormattingProvider = Some (`Bool true);
+        renameProvider =
+          Some
+            (if client_prepares_rename then
+               `RenameOptions
+                 (Types.RenameOptions.create ~prepareProvider:true ())
+             else `Bool true);
       }
 
     method private encoding : Text_pos.encoding =
@@ -217,6 +237,17 @@ class server ~sw ~background =
                 Highlight.at workspace document position)
         | TextDocumentFormatting { textDocument; options; _ } ->
             self#format textDocument.uri options
+        | TextDocumentPrepareRename { textDocument; position; _ } ->
+            self#query textDocument.uri (fun workspace document ->
+                Rename.prepare workspace document position)
+            |> Option.map answer_or_fail
+        | TextDocumentRename { textDocument; position; newName; _ } -> (
+            match
+              self#query textDocument.uri (fun workspace document ->
+                  Rename.edit workspace document position ~new_name:newName)
+            with
+            | Some edit -> answer_or_fail edit
+            | None -> request_failed "cannot rename in a file that is not open")
         | _ -> super#on_request_unhandled ~notify_back ~id request
 
     (* [format uri editor] formats the text of [uri] as the editor has it now,
