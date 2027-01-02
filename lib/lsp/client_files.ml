@@ -7,6 +7,8 @@ type t = {
   open_files : open_file list;
   folder_at : Path.t Path.Map.t Lazy.t;
       (** the folders by their canonical paths *)
+  uri_at : Types.DocumentUri.t Path.Map.t Lazy.t;
+      (** the URIs of the open files by their canonical paths *)
 }
 
 let path_of_uri uri = Path.of_string (Types.DocumentUri.to_path uri)
@@ -14,7 +16,7 @@ let canonical path = Fs.canonicalize_file_opt path |> Option.value ~default:path
 let canonical_path uri = canonical (path_of_uri uri)
 
 (* Of two folders that are the same directory, the first. *)
-let by_canonical_path folders =
+let folders_by_canonical_path folders =
   List.fold_left
     (fun folder_at folder ->
       Path.Map.update (canonical folder)
@@ -22,8 +24,21 @@ let by_canonical_path folders =
         folder_at)
     Path.Map.empty folders
 
+(* Of two URIs of one file, the last, as [Semantic.Workspace] takes the text of
+   the last. *)
+let uris_by_canonical_path open_files =
+  List.fold_left
+    (fun uri_at ({ uri; _ } : open_file) ->
+      Path.Map.add (canonical_path uri) uri uri_at)
+    Path.Map.empty open_files
+
 let make ~folders open_files =
-  { folders; open_files; folder_at = lazy (by_canonical_path folders) }
+  {
+    folders;
+    open_files;
+    folder_at = lazy (folders_by_canonical_path folders);
+    uri_at = lazy (uris_by_canonical_path open_files);
+  }
 
 let folders t = t.folders
 let open_files t = t.open_files
@@ -46,13 +61,10 @@ let rec path_through_folder folder_at canonical =
           |> Option.map (fun directory -> Path.(directory / name))
       | None, _ | _, None -> None)
 
-let uri_of { open_files; folder_at; _ } path =
+let uri_of { folder_at; uri_at; _ } path =
   let path = canonical path in
-  let is_at_path (file : open_file) =
-    Path.equal (canonical_path file.uri) path
-  in
-  match List.find_opt is_at_path open_files with
-  | Some file -> file.uri
+  match Path.Map.find_opt path (Lazy.force uri_at) with
+  | Some uri -> uri
   | None ->
       path_through_folder (Lazy.force folder_at) path
       |> Option.value ~default:path |> Path.to_string
