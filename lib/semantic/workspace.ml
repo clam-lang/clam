@@ -174,6 +174,14 @@ let analysis t path =
         ~header_cache:t.header_cache ~interface_store:t.interface_store
         ~open_files:t.open_files path)
 
+let check_edited t edited paths =
+  let open_files = add_open edited t.open_files in
+  List.map
+    (check_with ~header_directories:t.header_directories
+       ~header_cache:t.header_cache ~interface_store:t.interface_store
+       ~open_files)
+    paths
+
 let implementation t (interface : Driver.file) =
   analysis t (Path.with_extension "clm" interface.path) |> Result.to_option
 

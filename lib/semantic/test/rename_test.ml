@@ -1,40 +1,10 @@
 (* [Rename.at], at the names of a fixture of [Test_fixture]: the names of each
    tag are what a rename of any of them changes, in every file. *)
 
-open Test_fixture
 open Fixture_queries
 
-let check ?folders ?(new_name = "renamed") text =
-  with_workspace ?folders text
-  @@ fun ({ fixture; directory; workspace } as context) ->
-  let relative path = Path.relative_to ~directory path in
-  let rename ({ path; offset } : Marks.point) : Rename_checks.answer =
-    match
-      Semantic.Rename.at workspace (Path.join directory path) offset ~new_name
-    with
-    | Ok files ->
-        Renamed
-          (List.concat_map
-             (fun ({ path; spans; text = _ } : Semantic.Rename.file_edits) ->
-               List.map
-                 (fun span : Marks.place -> { path = relative path; span })
-                 spans)
-             files)
-    | Error refusal ->
-        let directory = Format.asprintf "%a/" Path.pp directory in
-        Refused
-          (Semantic.Rename.refusal_message refusal
-          |> String.split_on_char '`'
-          |> List.map (fun part ->
-              if String.starts_with ~prefix:directory part then
-                String.drop (String.length directory) part
-              else part)
-          |> String.concat "`")
-  in
-  Rename_checks.check fixture ~diagnostics:(diagnostics context) rename
-
 let%expect_test "a module type, a parameter and an argument, in three files" =
-  check
+  check_rename
     {|//- /ord.clmi
 module type Ord {
     type Key;
@@ -78,7 +48,7 @@ int total(int* keys) {
 
 let%expect_test "a module given a module type, and its code" =
   (* `s` is matched against `Ord`, and its code is `ints` *)
-  check
+  check_rename
     {|//- /main.clm
 module type Ord {
     type Key;
@@ -104,7 +74,7 @@ int twice(int n) { return s::compare(n, n) + ints::compare(n, n); }
 let%expect_test "a module given a module type in the body of a functor" =
   (* `own` is matched against `Ord` and made from the parameter, so the
      `compare` of `Ord` is renamed once *)
-  check
+  check_rename
     {|//- /main.clm
 module type Ord {
     type Key;
@@ -126,7 +96,7 @@ let%expect_test "what an application makes, matched against another module type"
     =
   (* `b` is what `cell` makes, and is then matched against `Sized`, so the
      `size` of `Sized` is renamed with that of `CellOf` *)
-  check
+  check_rename
     {|//- /main.clm
 module type Any { type Key; }
 
@@ -160,7 +130,7 @@ module other : Sized {
   [%expect {| |}]
 
 let%expect_test "a functor in a module type" =
-  check
+  check_rename
     {|//- /main.clm
 module type Any { type Key; }
 
@@ -194,7 +164,7 @@ int main() { return a::made::size() - 1; }
 let%expect_test "a module of the interface that the code defines by an alias" =
   (* Renaming `s` changes its names in `lib.clm` and `main.clm`, which stand
      for `shape`, but not `shape` *)
-  check
+  check_rename
     {|//- /shape.clm
 type T = int;
 //- /lib.clmi
@@ -225,7 +195,7 @@ int count(lib::s::T* third) { return 0; }
 let%expect_test "two aliases spelled alike" =
   (* Each `t` is bound in its own file, though both stand for `s`. `again` is
      renamed without `cell` *)
-  check
+  check_rename
     {|//- /one.clm
 module type Any { type Key; }
 
@@ -264,7 +234,7 @@ t::Key second = 2;
 let%expect_test "a module matched against two module types" =
   (* Renaming the `compare` of `Ord` renames that of `ints`, and so that of
      `Cmp`, which `ints` is matched against too *)
-  check
+  check_rename
     {|//- /main.clm
 module type Ord {
     type Key;
@@ -295,7 +265,7 @@ module longs : Cmp {
   [%expect {| |}]
 
 let%expect_test "what a rename refuses" =
-  check
+  check_rename
     {|//- /main.clm
 module c = #include "<stdlib.h>";
 
@@ -316,7 +286,7 @@ size_t count = 0;
   [%expect {| |}]
 
 let%expect_test "a file with errors" =
-  check
+  check_rename
     {|//- /lib.clm
 int limit = 3;
 //  ^^^^^ refused: cannot rename while `main.clm` has errors
@@ -329,7 +299,7 @@ int twice() { return lib::limit * missing; }
   [%expect {| |}]
 
 let%expect_test "a declaration outside of the workspace" =
-  check ~folders:[ "app" ]
+  check_rename ~folders:[ "app" ]
     {|//- /lib/shape.clm closed
 int limit = 3;
 //- /app/main.clm saved
@@ -342,7 +312,7 @@ int twice() { return shape::limit * 2; }
 
 let%expect_test "the new name" =
   let rename_to new_name ~label =
-    check ~new_name
+    check_rename ~new_name
       (Format.asprintf {|//- /main.clm
 int limit = 3;
 //  ^^^^^ %s
@@ -358,7 +328,7 @@ int limit = 3;
   [%expect {| |}]
 
 let%expect_test "the names that a using brings in" =
-  check
+  check_rename
     {|//- /lib.clm
 int limit = 3;
 //  ^^^^^ limit
@@ -380,7 +350,7 @@ int twice() { return limit * 2 + inner::depth; }
 
 let%expect_test "a name that a using brings in as an entity and a module" =
   (* the `inner` of the `using` stands for both, so neither is renamed *)
-  check
+  check_rename
     {|//- /lib.clm
 int inner = 3;
 //  ^^^^^ refused: cannot rename `inner`: a `using` in `main.clm` also brings in the module `inner`
@@ -398,7 +368,7 @@ int twice() { return inner + inner::depth; }
   [%expect {| |}]
 
 let%expect_test "a name that a using brings in as an entity and a module type" =
-  check
+  check_rename
     {|//- /lib.clm
 int Ord = 3;
 //  ^^^ refused: cannot rename `Ord`: a `using` in `main.clm` also brings in the module type `Ord`
@@ -420,7 +390,7 @@ let%expect_test "what two applications make, a member and a module type" =
   (* `a::checks` and `b::checks` are the `checks` of the body of `cell`, and
      `Any` is renamed where it is bound, with the `Any` of `module type Again =
      Any;` and not `Again` *)
-  check
+  check_rename
     {|//- /shape.clm
 type Point = struct { int x; int y; };
 //                        ^ x
@@ -459,7 +429,7 @@ int total(shape::Point p, boxes::Box box) { return a::checks + b::checks + p.x +
   [%expect {| |}]
 
 let%expect_test "a module that a module type declares, and its code an alias" =
-  check
+  check_rename
     {|//- /main.clm
 module type Ord {
     type Key;

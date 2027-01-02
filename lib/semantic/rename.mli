@@ -76,6 +76,12 @@ type refusal =
           rename at such a name is refused too. *)
   | Not_an_identifier of string  (** the new name, as `1x` *)
   | Keyword of string  (** the new name, as `int` *)
+  | Clashes of { word : string; new_name : string; clash : Clash.t }
+      (** With [new_name] in the place of [word], a name would stand for
+          something else, or a file would have an error. Renaming `total` to
+          `count` does both here: [int total = 1; int count = 2;] has the name
+          `count` twice, and in [int add(int count) { return total + count; }]
+          the `total` would be the parameter. *)
 
 val refusal_message : refusal -> string
 (** [refusal_message refusal] is what to tell the user:
@@ -85,7 +91,10 @@ val refusal_message : refusal -> string
     cannot rename while `/src/main.clm` has errors
     cannot rename `inner`: a `using` in `/src/main.clm` also brings in the module `inner`
     `int` is a keyword
-    v} *)
+    cannot rename `total` to `count`: `total` at `/src/main.clm:4:12` would stand for what `/src/main.clm:3:13` declares
+    v}
+
+    {!Clash.message} has the others of a [Clashes]. *)
 
 val prepare :
   Workspace.t -> Path.t -> Source.Offset.t -> (Source.Span.t, refusal) result
@@ -102,7 +111,7 @@ val prepare :
     The rest needs the other files, or the new name, so only {!at} refuses it:
     errors in another file, a [Binding_unknown] or a [Brings_in_another] found
     there, a declaration outside the workspace, which takes a list of every
-    module file of the workspace, and a bad new name. *)
+    module file of the workspace, and a new name that is bad or [Clashes]. *)
 
 val at :
   Workspace.t ->
@@ -123,10 +132,22 @@ val at :
 
     The files that can name something are those of its module, and each that
     includes that module, directly or through others. Each is checked once. A
-    name that a function declares is named only in its file.
+    name that the body of a function declares is named only in its file, so only
+    that is checked. A parameter is named only there too, but the files that
+    include its module are checked: one that matches the module against a module
+    type is an error if the two name their parameters differently.
 
     It is refused if a file that it checks has errors, and for each [refusal]
     above. [new_name] must be a word that the lexer reads as one name, and no
     keyword: it is [Not_an_identifier] for `1x`, `a b` and [`x`] in backticks,
-    and [Keyword] for `int` and `module`. That the new name clashes with
-    another, or hides one, is not checked yet. *)
+    and [Keyword] for `int` and `module`.
+
+    Each of the files is then checked once more with the new name in it, and the
+    rename is refused if that is an error, or a name there stands for something
+    else than before ({!Clash}). It never makes a name fit, as by writing
+    `shape::count` for a `count` that a parameter hides. A new name that hides
+    another where nothing uses that one is fine.
+
+    What no check of a file shows is not found: that a program has no `main` any
+    more, or that the C symbol of an `extern` function or variable is another.
+*)
