@@ -109,7 +109,9 @@ type forbidden_operand =
   | Does_not_fit
       (** `(int)1e300`, in a part that is not evaluated. What is evaluated is
           [Undefined Does_not_fit]. *)
-  | Not_a_constant  (** a variable or a `nullptr` that is not evaluated *)
+  | Not_a_constant
+      (** a variable or a `nullptr` that is not evaluated, or a macro that C has
+          no constant for, as `#define NOTHING (0.0 / 0.0)` *)
 
 type forbidden = {
   at : Source.Span.t;  (** of the operand *)
