@@ -3,6 +3,11 @@ module File_path = Path
 open Ast
 open State
 
+type unknown_member = State.unknown_member = {
+  name : Source.Span.t;
+  base : Ty.t;
+}
+
 type calls = Constexpr_functions.calls =
   | Run of { steps : int; depth : int }
   | Skip
@@ -18,6 +23,10 @@ let locals functions = (Constexpr_functions.kept functions).locals
 let constants functions =
   State.values (Constexpr_functions.kept functions).constants
 
+let unknown_members functions =
+  (Constexpr_functions.kept functions).unknown_members
+
+let slice_member_names = Expression.slice_member_names
 let functions_without_errors = Constexpr_functions.without_errors
 let for_others = Constexpr_functions.for_others
 
@@ -124,6 +133,7 @@ let functors constexpr st module_ decls =
 type checked_module = {
   typed : Typed.t;
   constants : Interface.constant Symbol.Map.t;
+  unknown_members : unknown_member list;
   diagnostics : Diagnostic.t list;
 }
 
@@ -150,7 +160,9 @@ let check_with ~definitions target ~loaded module_ ~resolved
   in
   let variables, functions = definitions constexpr st bodies in
   let functors = functors constexpr st module_ decls in
-  let { structs; diagnostics; locals; constants; names } = finish st in
+  let { structs; diagnostics; locals; constants; names; unknown_members } =
+    finish st
+  in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
@@ -163,7 +175,7 @@ let check_with ~definitions target ~loaded module_ ~resolved
       names;
     }
   in
-  { typed; constants; diagnostics }
+  { typed; constants; unknown_members; diagnostics }
 
 let run = check_with ~definitions
 let functors_of = check_with ~definitions:(fun _ _ _ -> ([], []))

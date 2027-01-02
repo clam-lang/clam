@@ -9,10 +9,13 @@ type local_constant =
   | Being_evaluated of { name : Source.Span.t }
   | Evaluated of Interface.constant option
 
+type unknown_member = { name : Source.Span.t; base : Ty.t }
+
 type kept = {
   locals : Ty.slot Symbols.t;
   constants : local_constant Symbols.t;
   names : Named.name list;
+  unknown_members : unknown_member list;
   next_label : int;
 }
 
@@ -30,6 +33,7 @@ type t = {
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
   mutable names : Named.name list;
+  mutable unknown_members : unknown_member list;
   mutable casts : Ty.t Source.Span.Map.t;
   flow : Flow.t;
   addressed : Symbol.Set.t Lazy.t;
@@ -48,6 +52,7 @@ let layout_of_complete st ty =
   | Some layout -> layout
   | None -> Format.kasprintf failwith "`%a` has no layout" Ty.pp ty
 
+let members_are_known st = Elaborate.members_are_known (bodies st)
 let is_assignable st = Elaborate.is_assignable st.elaborate
 let has_zero st = Elaborate.has_zero st.elaborate
 let has_size_zero st = Elaborate.has_size_zero st.elaborate
@@ -109,16 +114,19 @@ let nothing_kept : kept =
     locals = Symbols.empty;
     constants = Symbols.empty;
     names = [];
+    unknown_members = [];
     next_label = 0;
   }
 
-let kept ({ locals; constants; names; next_label; _ } : t) : kept =
-  { locals; constants; names; next_label }
+let kept ({ locals; constants; names; unknown_members; next_label; _ } : t) :
+    kept =
+  { locals; constants; names; unknown_members; next_label }
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
 let create target module_id ~loaded ~resolved ~declarations ~bodies ~constant
-    ~call ~addressed ~kept:({ locals; constants; names; next_label } : kept) =
+    ~call ~addressed
+    ~kept:({ locals; constants; names; unknown_members; next_label } : kept) =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
@@ -144,6 +152,7 @@ let create target module_id ~loaded ~resolved ~declarations ~bodies ~constant
         being_read = Symbols.empty;
         next_label;
         names;
+        unknown_members;
         casts = Source.Span.Map.empty;
         flow = Flow.create ();
         addressed;
@@ -276,6 +285,9 @@ let name_member st (name : Token.t) member =
   in
   st.names <- use :: st.names
 
+let note_unknown_member st (name : Token.t) ~base =
+  st.unknown_members <- { name = name.span; base } :: st.unknown_members
+
 let note_cast st ~at into = st.casts <- Source.Span.Map.add at into st.casts
 
 let type_of_cast st ~at =
@@ -289,6 +301,7 @@ type found = {
   locals : Ty.slot Symbols.t;
   constants : Interface.constant Symbols.t;
   names : Named.name list;
+  unknown_members : unknown_member list;
 }
 
 let values constants =
@@ -305,4 +318,5 @@ let finish (st : t) =
     constants = values st.constants;
     names =
       List.rev_append (Elaborate.member_declarations st.elaborate) st.names;
+    unknown_members = st.unknown_members;
   }

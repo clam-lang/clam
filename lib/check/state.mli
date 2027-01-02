@@ -29,10 +29,19 @@ type local_constant =
   | Evaluated of Interface.constant option
       (** [None] when what is wrong was reported *)
 
+type unknown_member = {
+  name : Source.Span.t;  (** the `z` of `p.z` *)
+  base : Ty.t;
+      (** the type of `p`, as `Point**` or `Point*?`, also if `p` has no value
+          yet *)
+}
+(** A name after a `.` that no member was found for. *)
+
 type kept = {
   locals : Ty.slot Symbols.t;
   constants : local_constant Symbols.t;
   names : Named.name list;
+  unknown_members : unknown_member list;
   next_label : int;
 }
 (** What the check of some functions of a module leaves for that of the others:
@@ -66,6 +75,9 @@ type t = {
   mutable names : Named.name list;
       (** what each name of a member or a case in a function stands for, the
           last that the check met first. Only {!name_member} changes it. *)
+  mutable unknown_members : unknown_member list;
+      (** the last that the check met first. Only {!note_unknown_member} changes
+          it. *)
   mutable casts : Ty.t Source.Span.Map.t;
       (** the type of each cast checked so far, by the place of its `(`. Only
           {!note_cast} changes it. *)
@@ -153,6 +165,10 @@ val structs : t -> Ty.structs
 (** [structs st] has the members of each struct, union and enum union: those of
     the interface and those met in functions so far. It is for looking one up
     during the check. What the check found in all is in {!finish}. *)
+
+val members_are_known : t -> Ty.Body_id.t -> bool
+(** [members_are_known st id] is whether {!structs} has the members of [id] and
+    of what it holds, as [Interface.Elaborate.members_are_known] has it. *)
 
 val is_assignable : t -> Ty.slot -> bool
 (** [is_assignable st slot] is whether nothing in [slot] is `const`, as
@@ -280,6 +296,10 @@ val name_member : t -> Token.t -> Named.member -> unit
 (** [name_member st name member] notes that [name], as the `x` of `copy.x`, of
     [{ .x = 1 }] or of `case .x(n):`, stands for [member], for {!found}. *)
 
+val note_unknown_member : t -> Token.t -> base:Ty.t -> unit
+(** [note_unknown_member st name ~base] notes that [name], after a `.`, was
+    looked for in a [base] and not found, for {!found}. It reports nothing. *)
+
 val note_cast : t -> at:Source.Span.t -> Ty.t -> unit
 (** [note_cast st ~at into] notes that the cast whose first `(` is at [at] is
     one to the type [into]: the `int` of `(int)2.5`. The typed tree does not
@@ -312,6 +332,10 @@ type found = {
       (** each name that {!name_member} noted, and the name of each member of a
           body that is written in a function, where it is declared. They are in
           no order: {!Named.of_names} sorts them. *)
+  unknown_members : unknown_member list;
+      (** each name that {!note_unknown_member} noted, in no order. One in a
+          deferred statement is there for where that is written and for each
+          exit that runs it. *)
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with
     each step, so they are read once, when all the steps are done. *)

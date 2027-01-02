@@ -51,6 +51,14 @@
     - {!Literal} and {!Text} read numbers and strings.
     - {!State} is what they share, and {!Errors} has all the messages. *)
 
+type unknown_member = State.unknown_member = {
+  name : Source.Span.t;  (** the `z` of `p.z` *)
+  base : Ty.t;
+      (** the type of `p`, as `Point**` or `Point*?`, also if `p` has no value
+          yet *)
+}
+(** A name after a `.` that no member was found for. *)
+
 (** Whether a call of a `constexpr` function runs where a constant is needed. *)
 type calls = Constexpr_functions.calls =
   | Run of { steps : int; depth : int }
@@ -90,6 +98,14 @@ val locals : constexpr_functions -> Ty.slot Symbol.Map.t
 val constants : constexpr_functions -> Interface.constant Symbol.Map.t
 (** [constants functions] is the value of each enumerator and `constexpr`
     constant that [functions] declare. *)
+
+val unknown_members : constexpr_functions -> unknown_member list
+(** [unknown_members functions] is the names after a `.` in [functions] that no
+    member was found for. *)
+
+val slice_member_names : string list
+(** [slice_member_names] is the members that `.` finds in a slice: `ptr` and
+    `len`. Those of a struct are [Ty.member_names]. *)
 
 val functions_without_errors : constexpr_functions -> Typed.fn list
 (** [functions_without_errors functions] is those of [functions] that have no
@@ -182,6 +198,9 @@ type checked_module = {
       (** the value of each enumerator and `constexpr` constant that a function
           of the module declares, for an editor. [typed] has the value in place
           of each use, and not the constants. *)
+  unknown_members : unknown_member list;
+      (** the names after a `.` in the functions of the module that no member
+          was found for, in no order, for a completion in an editor *)
   diagnostics : Source.Diagnostic.t list;
 }
 

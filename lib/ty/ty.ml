@@ -521,6 +521,41 @@ let members structs id =
   |> List.mapi (fun index member -> (index, member))
   |> List.filter (fun (_, member) -> not (is_padding member))
 
+type named_member = {
+  index : int;
+  member : member;
+  body_id : Body_id.t;
+  outer : (int * member) list;
+}
+
+(* The first member with a name that [is_wanted], in the order declared. *)
+let rec first_member structs id ~outer ~is_wanted =
+  all_members structs id
+  |> Iarray.find_mapi (fun index (member : member) ->
+      match (member.name, member.slot.ty) with
+      | Some name, _ when is_wanted name ->
+          Some { index; member; body_id = id; outer }
+      | None, (Struct inner | Union inner) ->
+          first_member structs inner ~outer:((index, member) :: outer)
+            ~is_wanted
+      | (Some _ | None), _ -> None)
+
+let find_member structs id name =
+  first_member structs id ~outer:[] ~is_wanted:(String.equal name)
+
+let member_names structs id =
+  let names = ref [] in
+  let note name =
+    names := name :: !names;
+    false
+  in
+  ignore (first_member structs id ~outer:[] ~is_wanted:note);
+  List.rev !names
+
+let rec through_pointers = function
+  | Pointer { pointee; _ } -> through_pointers pointee
+  | ty -> ty
+
 let rec has_any_alignment = function
   | Bool -> true
   | Integer integer -> Integer.width integer = 8

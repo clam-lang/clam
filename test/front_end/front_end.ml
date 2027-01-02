@@ -43,7 +43,7 @@ let check src =
   let typed =
     Check.run Target.host ~loaded names ~resolved ~interface ~real:None
       ~constexpr ~of_modules source file
-    |> fun { Check.typed; diagnostics; constants = _ } ->
+    |> fun { Check.typed; diagnostics; constants = _; unknown_members = _ } ->
     printed (typed, diagnostics)
   in
   { interface; typed }

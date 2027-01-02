@@ -189,6 +189,9 @@ type analysis = {
   constants : Interface.constant Symbol.Map.t;
       (** the value of each enumerator and `constexpr` constant that the
           functions of the root declare *)
+  unknown_members : Check.unknown_member list;
+      (** each name after a `.` in the functions of the root that no member was
+          found for, with the type of what is before the `.`, in no order *)
   structs : Ty.structs;
       (** the members of each struct, union and enum union that the root can
           name, also those in its functions *)
