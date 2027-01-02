@@ -1,0 +1,32 @@
+error: `takes_null` redeclared with a different type
+    ┌─ function_null_declared.clm:4:5
+  4 │  int takes_null(int* p) { return *p; }
+    │      ^^^^^^^^^^ previously declared as `int(int*?)`
+error: `gives` redeclared with a different type
+    ┌─ function_null_declared.clm:6:7
+  6 │  int*? gives() { return nullptr; }
+    │        ^^^^^ previously declared as `int*()`
+error: `held` redeclared with a different type
+    ┌─ function_null_declared.clm:12:12
+ 12 │  int(int*)* held = never_null;
+    │             ^^^^ previously declared as `int(int*?)*`
+error: `held_strict` redeclared with a different type
+    ┌─ function_null_declared.clm:13:13
+ 13 │  int(int*?)* held_strict = may_be_null;
+    │              ^^^^^^^^^^^ previously declared as `int(int*)*`
+error: `slot` redeclared with a different type
+    ┌─ function_null_declared.clm:14:7
+ 14 │  int*? slot = nullptr;
+    │        ^^^^ previously declared as `int*`
+error: `slot_null` redeclared with a different type
+    ┌─ function_null_declared.clm:15:6
+ 15 │  int* slot_null = &one;
+    │       ^^^^^^^^^ previously declared as `int*?`
+error: `apply_wrong` redeclared with a different type
+    ┌─ function_null_declared.clm:23:5
+ 23 │  int apply_wrong(int(int*?)* f) { return f(nullptr); }
+    │      ^^^^^^^^^^^ previously declared as `int(int(int*)*)`
+error: `aliased` redeclared with a different type
+    ┌─ function_null_declared.clm:25:5
+ 25 │  int aliased(int* restrict p, int* restrict q) { return *p + *q; }
+    │      ^^^^^^^ previously declared as `int(int*, int*)`

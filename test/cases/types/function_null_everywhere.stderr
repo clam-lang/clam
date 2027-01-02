@@ -1,0 +1,73 @@
+error: mismatched types
+    ┌─ function_null_everywhere.clm:23:30
+ 23 │      return c ? may_be_null : never_null; // error: this branch takes no null
+    │                               ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:27:16
+ 27 │      return c ? never_null : may_be_null; // error: in the other order too
+    │                 ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:31:24
+ 31 │      return c ? gives : gives_null; // error: this branch gives a null
+    │                         ^^^^^^^^^^ expected `int*()*`, found `int*?()*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:36:14
+ 36 │      return f(nullptr); // error: `f` is an `int(int*)*`
+    │               ^^^^^^^ expected `int*`, found `nullptr_t`
+    = note: only a `T*?` can be null
+error: mismatched types
+    ┌─ function_null_everywhere.clm:39:17
+ 39 │  Table table = { never_null, gives, never_null }; // error: the first member
+    │                  ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:40:31
+ 40 │  Table table2 = { may_be_null, gives_null, nullptr }; // error: the second member
+    │                                ^^^^^^^^^^ expected `int*()*`, found `int*?()*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:42:38
+ 42 │  int(int*?)*[2] both = { may_be_null, never_null }; // error: the second element
+    │                                       ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:45:12
+ 45 │      return held; // error
+    │             ^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:51:17
+ 51 │      return call(never_null) + call(held); // error: both
+    │                  ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:51:36
+ 51 │      return call(never_null) + call(held); // error: both
+    │                                     ^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:55:17
+ 55 │      held_null = never_null; // error
+    │                  ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:56:17
+ 56 │      held_null = held; // error
+    │                  ^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:61:23
+ 61 │      auto t = (Table){ never_null, gives, nullptr }; // error: the first member
+    │                        ^^^^^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:65:25
+ 65 │  int(int*?)*? optional = held; // error: also as a pointer that may be null
+    │                          ^^^^ expected `int(int*?)*?`, found `int(int*)*`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:66:26
+ 66 │  int(int*?)*? optional2 = (int(int*)*?)nullptr; // error: also if it is a null
+    │                           ^^^^^^^^^^^^^^^^^^^^ expected `int(int*?)*?`, found `int(int*)*?`
+error: mismatched types
+    ┌─ function_null_everywhere.clm:69:21
+ 69 │      int(int*?)* f = *&held; // error
+    │                      ^^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: cannot apply `==` to `int(int*?)**` and `int(int*)**`
+    ┌─ function_null_everywhere.clm:70:13
+ 70 │      return (&held_null == &held) ? 1 : 0; // error: neither is a subtype of the other
+    │              ^^^^^^^^^^^^^^^^^^^ the operands have different types
+error: mismatched types
+    ┌─ function_null_everywhere.clm:74:27
+ 74 │      int(int*?)*[] nulls = fs; // error: a slice, through which one could be stored
+    │                            ^^ expected `int(int*?)*[]`, found `int(int*)*[]`

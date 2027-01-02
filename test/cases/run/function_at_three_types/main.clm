@@ -1,0 +1,81 @@
+// One function as a member of three module types, and called by its own name
+module io = #include "<stdio.h>";
+module h = #include "own.h";
+
+type Desc = struct h::desc;
+
+module type Plain {
+    int length(Desc* d, int* n);
+    Desc* pick(Desc* d);
+    int visit(int(Desc*)* f, Desc* d);
+}
+
+module type Aligned {
+    int length(h::more_t* d, int* restrict n); // asks more of the caller, twice
+    Desc*? pick(h::more_t* d); // and promises less about the result
+    int visit(int(h::less_t*)* f, h::more_t* d);
+}
+
+module type Most {
+    int length(h::most_t* restrict d, int* n);
+    h::less_t* pick(h::most_t* d);
+    int visit(int(Desc*?)* f, h::most_t* d);
+}
+
+module impl {
+    int length(Desc* d, int*? n) {
+        return (int)d.len + (n == nullptr ? 0 : *n);
+    }
+
+    h::more_t* pick(h::less_t*? d) { return &kept; }
+
+    h::more_t kept = { 1, 40, 3 };
+
+    int visit(int(h::more_t*)* f, Desc* d) { return f(&kept) + (int)d.len; }
+}
+
+module plain : Plain = impl;
+module aligned : Aligned = impl;
+module most : Most = impl;
+
+module use(p : Plain, a : Aligned, m : Most) {
+    int all(h::most_t* d, int* n) {
+        int(Desc*)* f = len_of;
+        return p::length(d, n)
+            + a::length(d, n)
+            + m::length(d, n)
+            + (int)p::pick(d).len
+            + (int)a::pick(d)!.len
+            + (int)m::pick(d).len
+            + p::visit(f, d)
+            + a::visit(len_less, d)
+            + m::visit(len_null, d);
+    }
+}
+
+int len_of(Desc* d) { return (int)d.len; }
+
+int len_less(h::less_t* d) { return (int)d.len; }
+
+int len_null(Desc*? d) { return d == nullptr ? 0 : (int)d.len; }
+
+module used = use(impl, impl, impl);
+module sealed = use(plain, aligned, most);
+
+int main() {
+    h::most_t d = { 1, 2, 3 };
+    Desc plain_desc = { 1, 5, 3 };
+    int n = 100;
+    auto f = plain::length;
+    auto g = aligned::length;
+    auto k = most::length;
+    io::printf(c"%d %d\n", used::all(&d, &n), sealed::all(&d, &n));
+    io::printf(c"%d %d %d\n", f(&plain_desc, &n), g(&d, &n), k(&d, &n));
+    io::printf(
+        c"%d %d %d\n",
+        plain::length(&plain_desc, &n),
+        impl::length(&plain_desc, nullptr),
+        (int)impl::pick(nullptr).len
+    );
+    return 0;
+}

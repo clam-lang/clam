@@ -1,0 +1,160 @@
+error: mismatched types
+    ┌─ main.clm:5:17
+  5 │  int x_a_after = h::a_after;
+    │                  ^^^^^^^^^^ expected `int`, found `int(const char*)*`
+error: mismatched types
+    ┌─ main.clm:6:18
+  6 │  int x_a_before = h::a_before;
+    │                   ^^^^^^^^^^^ expected `int`, found `int(const char*, int*)*`
+error: mismatched types
+    ┌─ main.clm:7:16
+  7 │  int x_a_body = h::a_body;
+    │                 ^^^^^^^^^ expected `int`, found `int(int*?)*`
+error: mismatched types
+    ┌─ main.clm:8:23
+  8 │  int x_a_body_result = h::a_body_result;
+    │                        ^^^^^^^^^^^^^^^^ expected `int`, found `char*?(char*?)*`
+error: mismatched types
+    ┌─ main.clm:9:16
+  9 │  int x_a_both = h::a_both;
+    │                 ^^^^^^^^^ expected `int`, found `int(int*, int*)*`
+error: mismatched types
+    ┌─ main.clm:10:15
+ 10 │  int x_a_c23 = h::a_c23;
+    │                ^^^^^^^^ expected `int`, found `int(char*, const char*)*`
+error: mismatched types
+    ┌─ main.clm:11:24
+ 11 │  int x_a_c23_numbered = h::a_c23_numbered;
+    │                         ^^^^^^^^^^^^^^^^^ expected `int`, found `int(char*?, const char*)*`
+error: mismatched types
+    ┌─ main.clm:12:20
+ 12 │  int x_a_constant = h::a_constant;
+    │                     ^^^^^^^^^^^^^ expected `int`, found `int(char*?, const char*)*`
+error: mismatched types
+    ┌─ main.clm:13:24
+ 13 │  int x_a_const_static = h::a_const_static;
+    │                         ^^^^^^^^^^^^^^^^^ expected `int`, found `int(int*, int)*`
+error: mismatched types
+    ┌─ main.clm:14:22
+ 14 │  int x_a_deprecated = h::a_deprecated;
+    │                       ^^^^^^^^^^^^^^^ expected `int`, found `int(char*?, const char*?)*`
+error: mismatched types
+    ┌─ main.clm:15:19
+ 15 │  int x_a_earlier = h::a_earlier;
+    │                    ^^^^^^^^^^^^ expected `int`, found `int(char*, const char*)*`
+error: mismatched types
+    ┌─ main.clm:16:20
+ 16 │  int x_a_function = h::a_function;
+    │                     ^^^^^^^^^^^^^ expected `int`, found `int(int(int*?)*, int(int*?)*, int*)*`
+error: mismatched types
+    ┌─ main.clm:17:29
+ 17 │  int x_a_function_numbered = h::a_function_numbered;
+    │                              ^^^^^^^^^^^^^^^^^^^^^^ expected `int`, found `int(int(int*?)*?, int(int*?)*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:18:18
+ 18 │  int x_a_inline = h::a_inline;
+    │                   ^^^^^^^^^^^ expected `int`, found `int(int*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:19:17
+ 19 │  int x_a_later = h::a_later;
+    │                  ^^^^^^^^^^ expected `int`, found `int(char*, const char*)*`
+error: mismatched types
+    ┌─ main.clm:20:17
+ 20 │  int x_a_macro = h::a_macro;
+    │                  ^^^^^^^^^^ expected `int`, found `int(char*, const char*?)*`
+error: mismatched types
+    ┌─ main.clm:21:17
+ 21 │  int x_a_mixed = h::a_mixed;
+    │                  ^^^^^^^^^^ expected `int`, found `int(int, char*, double, char*)*`
+error: mismatched types
+    ┌─ main.clm:22:24
+ 22 │  int x_a_nonnull_type = h::a_nonnull_type;
+    │                         ^^^^^^^^^^^^^^^^^ expected `int`, found `int(int*, int*?, int*?)*`
+error: mismatched types
+    ┌─ main.clm:23:20
+ 23 │  int x_a_numbered = h::a_numbered;
+    │                     ^^^^^^^^^^^^^ expected `int`, found `int(char*, const char*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:24:20
+ 24 │  int x_a_one_list = h::a_one_list;
+    │                     ^^^^^^^^^^^^^ expected `int`, found `int(char*?, const char*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:25:24
+ 25 │  int x_a_on_parameter = h::a_on_parameter;
+    │                         ^^^^^^^^^^^^^^^^^ expected `int`, found `int(int*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:26:21
+ 26 │  int x_a_on_second = h::a_on_second;
+    │                      ^^^^^^^^^^^^^^ expected `int`, found `int(int*?, int*)*`
+error: mismatched types
+    ┌─ main.clm:27:34
+ 27 │  int x_a_parameter_of_parameter = h::a_parameter_of_parameter;
+    │                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `int`, found `int(int(int*?)*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:28:24
+ 28 │  int x_a_second_level = h::a_second_level;
+    │                         ^^^^^^^^^^^^^^^^^ expected `int`, found `int(char*?*, char*? const*)*`
+error: mismatched types
+    ┌─ main.clm:29:18
+ 29 │  int x_a_static = h::a_static;
+    │                   ^^^^^^^^^^^ expected `int`, found `int(int*, int*?)*`
+error: mismatched types
+    ┌─ main.clm:30:17
+ 30 │  int x_a_twice = h::a_twice;
+    │                  ^^^^^^^^^^ expected `int`, found `int(char*, const char*)*`
+error: mismatched types
+    ┌─ main.clm:31:26
+ 31 │  int x_a_two_attributes = h::a_two_attributes;
+    │                           ^^^^^^^^^^^^^^^^^^^ expected `int`, found `int(char*, const char*?, int*)*`
+error: mismatched types
+    ┌─ main.clm:32:23
+ 32 │  int x_a_underscores = h::a_underscores;
+    │                        ^^^^^^^^^^^^^^^^ expected `int`, found `int(char*?, const char*)*`
+error: mismatched types
+    ┌─ main.clm:33:20
+ 33 │  int x_a_variadic = h::a_variadic;
+    │                     ^^^^^^^^^^^^^ expected `int`, found `int(const char*, ...)*`
+error: mismatched types
+    ┌─ main.clm:34:16
+ 34 │  int x_a_void = h::a_void;
+    │                 ^^^^^^^^^ expected `int`, found `int(void*, const void*)*`
+error: mismatched types
+    ┌─ main.clm:35:19
+ 35 │  int x_a_warning = h::a_warning;
+    │                    ^^^^^^^^^^^^ expected `int`, found `int(char*?)*`
+error: mismatched types
+    ┌─ main.clm:36:17
+ 36 │  int x_r_after = h::r_after;
+    │                  ^^^^^^^^^^ expected `int`, found `char*(int)*`
+error: mismatched types
+    ┌─ main.clm:37:18
+ 37 │  int x_r_before = h::r_before;
+    │                   ^^^^^^^^^^^ expected `int`, found `const char*(int)*`
+error: mismatched types
+    ┌─ main.clm:38:16
+ 38 │  int x_r_both = h::r_both;
+    │                 ^^^^^^^^^ expected `int`, found `char*(char*)*`
+error: mismatched types
+    ┌─ main.clm:39:15
+ 39 │  int x_r_c23 = h::r_c23;
+    │                ^^^^^^^^ expected `int`, found `char*(int)*`
+error: mismatched types
+    ┌─ main.clm:40:22
+ 40 │  int x_r_deprecated = h::r_deprecated;
+    │                       ^^^^^^^^^^^^^^^ expected `int`, found `char*?(int)*`
+error: mismatched types
+    ┌─ main.clm:41:20
+ 41 │  int x_r_function = h::r_function;
+    │                     ^^^^^^^^^^^^^ expected `int`, found `int(int*?)*(int)*`
+error: mismatched types
+    ┌─ main.clm:42:16
+ 42 │  int x_r_none = h::r_none;
+    │                 ^^^^^^^^^ expected `int`, found `char*?(char*)*`
+error: mismatched types
+    ┌─ main.clm:43:28
+ 43 │  int x_r_returns_function = h::r_returns_function;
+    │                             ^^^^^^^^^^^^^^^^^^^^^ expected `int`, found `int(int*?)*?(int*)*`
+error: mismatched types
+    ┌─ main.clm:44:17
+ 44 │  int x_r_twice = h::r_twice;
+    │                  ^^^^^^^^^^ expected `int`, found `char*(int)*`
