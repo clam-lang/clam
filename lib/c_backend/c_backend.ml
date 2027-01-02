@@ -1037,15 +1037,6 @@ let rvalue ({ tags; _ } as context) : rvalue -> C_ast.expr =
   | Compare (op, a, b) -> Binary (operand a, Compare op, operand b)
   | Not e -> Unary (Not, operand e)
 
-(* GCC looks through a cast for the sign of what a bit-field gets. For
-   [struct { unsigned long bits : 40; }]:
-
-     int one = ...;
-     s.bits = (unsigned long)one;                   warns, though it was checked
-     s.bits = (unsigned long){(unsigned long)one};  does not *)
-let converted_for_bit_field ({ tags; _ } as context) ty e : C_ast.expr =
-  Compound (c_ty tags ty, [ value (rvalue context (Cast (ty, e))) ])
-
 (* What a variable starts as. With its type before the braces it would not be a
    constant in C, so [(struct P){1, 2}] is [{1, 2}] here. *)
 let rec without_types : C_ast.init -> C_ast.init = function
@@ -1367,10 +1358,6 @@ let rec write_stmt ({ tags; _ } as context) w ({ kind; span } : stmt) =
       write_macro_line tags w "%a = %a;" (pp_declaration tags) local
         (pp_rvalue context) e
   | Declare (local, Some e) -> write_declaration context w local e
-  | Assign (({ projections; _ } as at), Cast (ty, e))
-    when Core_type.is_bit_field projections ->
-      Writer.line w "%a = %a;" C_print.pp_expr (place tags at).e C_print.pp_expr
-        (converted_for_bit_field context ty e)
   | Assign (at, e) -> write_assignment context w at e
   | Read_volatile (local, from) -> write_volatile_read tags w local from
   | Write_volatile (at, e) -> write_volatile_write tags w at e

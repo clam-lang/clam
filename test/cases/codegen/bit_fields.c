@@ -12,7 +12,7 @@ extern void clam_bit_fields_set(struct clam_bit_fields_Flags*, int);
 void clam_bit_fields_set(struct clam_bit_fields_Flags* clam_0_f, int clam_1_level)
 {
     int clam_2_tmp = ((int)clam_stored_signed(1, 0LL, 1ULL, clam_file, 4, 15));
-    (*clam_0_f).clam_0 = (unsigned int){((unsigned int)clam_2_tmp)};
+    (*clam_0_f).clam_0 = ((unsigned int)clam_2_tmp);
     (*clam_0_f).clam_1 = ((int)clam_stored_signed(clam_1_level, (-8LL), 7ULL, clam_file, 5, 15));
     int clam_3_tmp = clam_add_int(((int)(*clam_0_f).clam_1), 1, clam_file, 6, 12);
     (*clam_0_f).clam_1 = ((int)clam_stored_signed(clam_3_tmp, (-8LL), 7ULL, clam_file, 6, 12));

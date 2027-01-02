@@ -17,6 +17,6 @@ extern void clam_main_set(struct wide*, unsigned long);
 void clam_main_set(struct wide* clam_0_wide, unsigned long clam_1_n)
 {
     int clam_2_tmp = ((int)clam_stored_signed(1, 0LL, 1099511627775ULL, clam_file, 4, 17));
-    (*clam_0_wide).bits = (unsigned long){((unsigned long)clam_2_tmp)};
+    (*clam_0_wide).bits = ((unsigned long)clam_2_tmp);
     (*clam_0_wide).bits = ((unsigned long)clam_stored_unsigned(clam_1_n, 1099511627775ULL, clam_file, 5, 17));
 }
