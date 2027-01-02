@@ -34,6 +34,7 @@ type file = {
 type analysis = {
   root : file;
   files : file list;
+  loaded : Modules.Loaded.t;
   diagnostics : Source.Diagnostic.t list;
   types : Interface.t;
   locals : Ty.slot Symbol.Map.t;
@@ -96,6 +97,8 @@ type state = {
   compiled : Path.t;  (** the `.clm` or `.clmi` that the driver was given *)
   mutable read : Sources.t;
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
+  mutable loaded : Modules.Loaded.t;
+      (** the names of the files of [interfaces], which each phase is given *)
   mutable with_errors : Module_id.Set.t;
       (** those of [interfaces] that have an error, or reach one that has *)
   mutable implementations : declared Ids.t;
@@ -161,6 +164,7 @@ let add_interface st id ~(file : file) ~includes ~types ~externs ~constexpr
     { file; types; externs; constexpr; for_others; fingerprint }
   in
   st.interfaces <- Ids.add id interface st.interfaces;
+  st.loaded <- Modules.Loaded.add file.names st.loaded;
   Known_types.add_module st.known id types
     (reach_of st ~path:file.path includes);
   interface
@@ -426,12 +430,28 @@ type followed_includes = {
 }
 (** What all the includes of a file gave. *)
 
-(* [following_includes ~earlier follow read] is what [read] gives when it
+(* What `Modules` is told of an `#include`. A file of Clam is in the table that
+   [st] has now, also if it was followed for the artifact before. *)
+let found_by_include st (written : Modules.file) :
+    Modules.t Modules.included -> Modules.found_module Modules.included =
+  function
+  | Included names ->
+      Included
+        (match written with
+        | Module _ ->
+            File_module { module_id = Modules.id names; loaded = st.loaded }
+        | Headers _ -> C_module names)
+  | Not_found -> Not_found
+  | Cycle ids -> Cycle ids
+  | Leads_to_root -> Leads_to_root
+  | Headers_failed errors -> Headers_failed errors
+
+(* [following_includes st ~earlier follow read] is what [read] gives when it
    follows each `#include` with [follow], and what these gave. [earlier] is what
    a look at the artifact before found for the first includes of the same text.
    Those are not followed again, as a cycle to the root is reported once
    only. *)
-let following_includes ~earlier follow read =
+let following_includes st ~earlier follow read =
   let earlier = ref earlier in
   let modules = ref Module_id.Set.empty in
   let leads_to_root = ref false in
@@ -455,7 +475,7 @@ let following_includes ~earlier follow read =
        match (!noted, found) with
        | Some so_far, Some found -> Some ({ Artifact.written; found } :: so_far)
        | None, _ | _, None -> None);
-    included
+    found_by_include st written included
   in
   let result = read include_ in
   ( result,
@@ -579,9 +599,10 @@ let read_types st { path; text; file; _ } names ~uses ~reaches_error ~interface
     ~included =
   let calls = calls st ~reaches_error in
   let (types, checked), type_diagnostics =
-    Interface.read target names (origin_of path) ~interface ~included
+    Interface.read target ~loaded:st.loaded names (origin_of path) ~interface
+      ~included
       ~checks:
-        (Check.constexpr target names ~resolved:uses ~calls
+        (Check.constexpr target ~loaded:st.loaded names ~resolved:uses ~calls
            ~of_modules:(of_modules st) { path; text } file)
       file
   in
@@ -681,12 +702,14 @@ and make_artifact st ~including ~earlier id path ~text =
   let ( ({ module_ = names; noted_names; diagnostics = name_diagnostics } :
           Modules.read),
         { modules = followed; leads_to_root; noted = found } ) =
-    following_includes ~earlier (follow_include st ~including ~from:path)
+    following_includes st ~earlier (follow_include st ~including ~from:path)
     @@ fun include_ ->
     match origin_of path with
-    | Interface -> Modules.of_interface id ~include_ parsed.file
+    | Interface ->
+        Modules.of_interface id ~loaded:st.loaded ~include_ parsed.file
     | Implementation ->
-        Modules.of_implementation id ~interface:None ~include_ parsed.file
+        Modules.of_implementation id ~interface:None ~loaded:st.loaded ~include_
+          parsed.file
   in
   let includes = includes_of st parsed ~followed in
   let reaches_error diagnostics =
@@ -694,7 +717,8 @@ and make_artifact st ~including ~earlier id path ~text =
   in
   let known_by_others = types_for_file st ~path (module_ids includes) in
   let uses, use_diagnostics =
-    Resolve.constexpr_functions names (origin_of path) parsed.file
+    Resolve.constexpr_functions ~loaded:st.loaded names (origin_of path)
+      parsed.file
   in
   let name_diagnostics = name_diagnostics @ use_diagnostics in
   let ( {
@@ -788,13 +812,13 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
   in
   let ( ({ module_ = names; noted_names; diagnostics } : Modules.read),
         { modules = followed; leads_to_root; noted = _ } ) =
-    following_includes ~earlier:[] (follow_include st ~including ~from:path)
+    following_includes st ~earlier:[] (follow_include st ~including ~from:path)
     @@ fun include_ ->
     Modules.of_implementation id
       ~interface:(Option.map (fun (i : interface) -> i.file.names) interface)
-      ~include_ parsed.file
+      ~loaded:st.loaded ~include_ parsed.file
   in
-  let uses, use_diagnostics = resolve names parsed.file in
+  let uses, use_diagnostics = resolve ~loaded:st.loaded names parsed.file in
   let name_diagnostics = diagnostics @ use_diagnostics in
   let includes = includes_of st parsed ~followed in
   let own_modules = if Option.is_some interface then [ id ] else [] in
@@ -896,9 +920,9 @@ let check_module st path =
   let module_ = resolve_module st path in
   let { Artifact.uses; checked = constexpr } = module_.constexpr in
   let checked =
-    Check.run target module_.names ~resolved:uses ~interface:module_.types
-      ~real:module_.real ~constexpr ~of_modules:(of_modules st)
-      (source_of module_.parsed) module_.parsed.file
+    Check.run target ~loaded:st.loaded module_.names ~resolved:uses
+      ~interface:module_.types ~real:module_.real ~constexpr
+      ~of_modules:(of_modules st) (source_of module_.parsed) module_.parsed.file
   in
   record_diagnostics st module_.parsed
     (module_.diagnostics @ checked.diagnostics);
@@ -933,6 +957,7 @@ let with_state ?header_cache ?interface_store (options : options) ~open_files
       compiled;
       read = Sources.empty;
       interfaces = Ids.empty;
+      loaded = Modules.Loaded.empty;
       with_errors = Module_id.Set.empty;
       implementations = Ids.empty;
       header_imports = Path.Map.empty;
@@ -981,6 +1006,7 @@ let analyse_implementation st path =
   {
     root;
     files = root :: st.trees;
+    loaded = st.loaded;
     diagnostics = diagnostics_of st path;
     types;
     locals = typed.locals;
@@ -1002,6 +1028,7 @@ let analyse_interface st path =
       {
         root;
         files = st.trees;
+        loaded = st.loaded;
         diagnostics = diagnostics_of st path;
         types;
         locals = Check.locals checked;
@@ -1380,8 +1407,9 @@ let implementation_behind st id =
   | None, Some path when exists st path ->
       let interface = Ids.find_opt id st.interfaces in
       let ({ parsed; diagnostics; _ } as implementation : declared) =
-        read_implementation st id path ~interface ~resolve:(fun names file ->
-            Resolve.constexpr_functions names Implementation file)
+        read_implementation st id path ~interface
+          ~resolve:(fun ~loaded names file ->
+            Resolve.constexpr_functions ~loaded names Implementation file)
       in
       record_diagnostics st parsed diagnostics;
       st.implementations <- Ids.add id implementation st.implementations;
@@ -1435,8 +1463,10 @@ let find_type_place symbol places =
    file has
 
      type Two = same::Cell;     where the `Cell` of `same` is `two::Two` *)
-let circle_of_types_in_file ({ file; _ } as parsed) names circle =
-  let places = Type_places.in_file (Ast.File.decls file) names in
+let circle_of_types_in_file st ({ file; _ } as parsed) names circle =
+  let places =
+    Type_places.in_file ~loaded:st.loaded (Ast.File.decls file) names
+  in
   circle
   |> List.find_map (fun symbol ->
       find_type_place symbol places
@@ -1449,8 +1479,10 @@ let circle_of_types_in_file ({ file; _ } as parsed) names circle =
 (* What the file says about the types of the [circle] that it defines itself:
 
      `b.clm` defines `B` as `a::A*?` *)
-let types_of_circle_in_file ({ file; text; _ } : parsed) names circle =
-  let places = Type_places.in_file (Ast.File.decls file) names in
+let types_of_circle_in_file st ({ file; text; _ } : parsed) names circle =
+  let places =
+    Type_places.in_file ~loaded:st.loaded (Ast.File.decls file) names
+  in
   List.filter_map
     (fun symbol ->
       match find_type_place symbol places with
@@ -1466,11 +1498,12 @@ let types_of_circle_in_file ({ file; text; _ } : parsed) names circle =
 (* The same for a [circle] of modules, as with
 
      module s = b::t;           where `b.clm` has `module t = a::s;` *)
-let circle_of_modules_in_file ({ file; _ } as parsed) names circle =
+let circle_of_modules_in_file st ({ file; _ } as parsed) names circle =
   circle
   |> List.find_map (fun ({ module_id; path } : Mono.named_module) ->
       if Module_id.equal module_id (Modules.id names) then
-        Type_places.of_module_in_file (Ast.File.decls file) names ~path
+        Type_places.of_module_in_file ~loaded:st.loaded (Ast.File.decls file)
+          names ~path
         |> Option.map (Modules.defined_as_itself (String.concat "::" path))
       else None)
   |> Option.map (fun error -> (parsed, error))
@@ -1506,7 +1539,7 @@ let with_types_of_circle st (resolved : resolved) circle (file : parsed)
     List.concat_map
       (fun ((({ path; _ } : parsed) as parsed), names) ->
         if Path.equal path file.path then []
-        else types_of_circle_in_file parsed names circle)
+        else types_of_circle_in_file st parsed names circle)
       files
   in
   { error with notes = error.notes @ notes }
@@ -1548,7 +1581,7 @@ let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
         (List.map
            (fun ({ module_id; path = _ } : Mono.named_module) -> module_id)
            circle)
-        (fun parsed names -> circle_of_modules_in_file parsed names circle)
+        (fun parsed names -> circle_of_modules_in_file st parsed names circle)
   | Type_defined_as_itself { symbol; through } ->
       let circle = symbol :: through in
       let name =
@@ -1558,7 +1591,7 @@ let not_monomorphised st ({ parsed; types; _ } as resolved : resolved) :
       defined_as_itself "type" name
         ~explain:(with_types_of_circle st resolved circle)
         (List.map Symbol.module_id circle) (fun parsed names ->
-          circle_of_types_in_file parsed names circle)
+          circle_of_types_in_file st parsed names circle)
   | Applied_in_own_body { at; circle } ->
       add_diagnostics st parsed
         [
@@ -1609,11 +1642,12 @@ let check_functors_of st id =
            { Artifact.uses; checked } )
        ->
          let resolved, name_diagnostics =
-           Resolve.functors names tree ~after:uses
+           Resolve.functors ~loaded:st.loaded names tree ~after:uses
          in
          let { Check.typed; diagnostics; constants = _ } =
-           Check.functors_of target names ~resolved ~interface:types ~real
-             ~constexpr:checked ~of_modules:(of_modules st) { path; text } tree
+           Check.functors_of target ~loaded:st.loaded names ~resolved
+             ~interface:types ~real ~constexpr:checked
+             ~of_modules:(of_modules st) { path; text } tree
          in
          name_diagnostics @ diagnostics
          |> List.filter Source.Diagnostic.is_error

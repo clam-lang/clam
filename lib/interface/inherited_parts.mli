@@ -21,6 +21,7 @@
     from the `.clmi`, so this is not for it. *)
 
 type known = {
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   type_of : Symbol.t -> Ty.slot;  (** what a `type` stands for *)
   value : Symbol.t -> Interface_intf.Types.value option;
   structs : Ty.structs;

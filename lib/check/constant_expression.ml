@@ -222,6 +222,7 @@ let name_in_function (st : State.t) symbol ~used_at : Interface.name_in_constant
 
 (* What a constant needs of what is around it, beside the names in it. *)
 type around = {
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   origin : Symbol.Body_id.origin;  (** of the file *)
   call : Constant.call;
   bodies : Interface.Elaborate.bodies;
@@ -249,8 +250,8 @@ let rec checked_alone :
     Ast.expr ->
     (State.t -> 'a option) ->
     'a option * Diagnostic.t list =
- fun target module_id { origin = _; call; bodies; aligned_typedef } ~resolved
-     ~named ~not_constant e check ->
+ fun target module_id { loaded; origin = _; call; bodies; aligned_typedef }
+     ~resolved ~named ~not_constant e check ->
   let names =
     find_all Ast.path (expr_syntax e)
     |> List.map (fun path -> (path, (named path : Interface.name_in_constant)))
@@ -287,7 +288,7 @@ let rec checked_alone :
       Interface.declarations ~real:None { Interface.empty with values }
     in
     let st =
-      create target module_id ~resolved
+      create target module_id ~loaded ~resolved
         ~declarations:{ declarations with aligned_typedef }
         ~bodies ~constant:in_type
         ~call:(fun _ -> call)
@@ -314,6 +315,7 @@ and in_function :
   checked_alone outer.target
     (Symbol.Module_id.built_in "<constant>")
     {
+      loaded = outer.loaded;
       origin = Resolve.origin outer.resolved;
       call = outer.call;
       bodies = bodies outer;
@@ -364,9 +366,11 @@ let local (st : State.t) symbol ~(name : Token.t) type_ e =
   constant
 
 (* A constant at module level, whose names are resolved in [scope] here. *)
-let evaluated_at_module_level target ({ origin; _ } as around) scope ~named
-    ~not_constant e check =
-  let resolved, resolve_diagnostics = Resolve.in_initializer scope origin e in
+let evaluated_at_module_level target ({ loaded; origin; _ } as around) scope
+    ~named ~not_constant e check =
+  let resolved, resolve_diagnostics =
+    Resolve.in_initializer ~loaded scope origin e
+  in
   let found, diagnostics =
     checked_alone target (Modules.id scope) around ~resolved ~named
       ~not_constant e check

@@ -3,7 +3,7 @@ open State
 
 (* [Resolve] does not look up the types in a function's header. *)
 let type_named (st : State.t) module_ path : Interface.Elaborate.about_param =
-  match ((Modules.lookup path module_).found, span path) with
+  match ((Modules.lookup ~loaded:st.loaded path module_).found, span path) with
   | Ok (Some { symbol; _ }), Some used_at ->
       st.declarations.type_ symbol ~used_at
       |> Option.fold ~none:Interface.Elaborate.nothing_about_param

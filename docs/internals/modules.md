@@ -15,7 +15,7 @@
      Resolve  Interface   an editor (Named)
 ```
 
-Function bodies are not read. A `Modules.t` has no links to a syntax tree.
+Function bodies are not read. A `Modules.t` has no links to a syntax tree, and it does not contain the files that it includes: see "An included file is known by its id" below.
 
 ## Two modules, step by step
 
@@ -350,6 +350,47 @@ module s : coll::Ord<Key = int> = int_ord; // `coll::Ord`: a Module_type_path,
 ```
 
 `Refines` has the symbol of the `Key` of `coll::Ord` itself, and not that of the instance that the refinement makes. A path that finds no name, as `missing` in `module a = missing;`, is not noted, and a path that is not looked up is not either: the arguments of an application that is rejected before they are compared, as `f(ints, ints)` for a functor of one parameter, and the paths in a declaration that is skipped, as a functor with a body in a `.clmi`. A `using` gives the path of the module it reads from (`Using_names.brought_in.module_path`), and each name that it brings in, below.
+
+## An included file is known by its id
+
+```c
+// point.clmi
+type Point = struct { int x; int y; };
+```
+
+```c
+// shape.clmi
+module point = #include "point";
+
+type Box = struct { point::Point low; point::Point high; };
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+shape::point::Point origin = { 0, 0 };
+```
+
+The `Modules.t` of `main` has the id of `shape` for the name `shape`, and that of `shape` has the id of `point`. The modules themselves are in a table, a `Loaded.t`, which the driver fills as it reads the files:
+
+```
+main      shape -> File "shape"            Loaded.t
+                         |                 "point" -> the Modules.t of point.clmi
+                         +---------------> "shape" -> the Modules.t of shape.clmi
+                                                        point -> File "point"
+```
+
+To find `shape::point::Point`, `lookup` takes each of the two from the table. So what is known of a file is as large whatever it includes, and whatever that includes. That matters for its artifact ([interface_artifacts.md](interface_artifacts.md)), which would otherwise have a copy of each file below it.
+
+- A `place` says where a module is: `File id`, or `Here m` for one that is no file, as the body of `module m { ... }`, an instance, or what a functor makes. C headers are `Here` too.
+- What is kept for a later phase has places: the modules by their names, what a `using` opens, what an alias stands for, and what is given for a parameter or a module type. `find_module`, `lookup` and `pair_with` give the modules themselves. Only for an argument and the pairs of an application does a caller look them up, with `Loaded.at` and `pairs_at`.
+- The table is an argument, `~loaded`, of each function that can go from a module to another one, as `find_module`, `lookup` and `pair_with`. It is a value. Each `#include` gives the table with all that was read so far (`found_module`).
+- A module is a `File` only if the table has that very value (`Module_contents.place`). A `.clm` has the id of its `.clmi`, and the table has the `.clmi`. So what only the `.clm` declares is never looked for there.
+- Two files that include `point` have the same id for it, so `point::Point` is one type in both.
+- A module type of another file, as in `module type Mine = shape::S;`, is kept as it is, and not its file.
+
+The alternative was one table for the whole compiler, as the persistent environment of `ocamlc`. Then it would not show which functions read it, and two checks in a language server would have to take turns.
 
 ## An alias is the module itself
 

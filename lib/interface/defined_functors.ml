@@ -34,6 +34,7 @@ type in_file = {
 }
 
 type t = {
+  loaded : Modules.Loaded.t;
   shown : Counterparts.t;
       (** what each name that the `.clmi` declares is in the definition *)
   defined_at : Source.Span.t Functor_map.t;
@@ -52,8 +53,8 @@ type t = {
   real_application : Symbol.Application.t -> Symbol.Application.t;
 }
 
-let pairs_of_argument ({ parameter; given; _ } : Modules.argument) =
-  Modules.pair_with parameter given
+let pairs_of_argument ~loaded ({ parameter; given; _ } : Modules.argument) =
+  Modules.pair_with ~loaded parameter (Modules.Loaded.at given loaded)
 
 let types_in ({ declared; other; _ } : Modules.paired) =
   Modules.entities declared
@@ -64,43 +65,44 @@ let types_in ({ declared; other; _ } : Modules.paired) =
           |> Option.map (fun given -> (symbol, given))
       | Function | Variable | Constant -> None)
 
-let here ({ arguments; _ } as application : Modules.application) =
+let here ~loaded ({ arguments; _ } as application : Modules.application) =
   Of_this_file
     {
-      pairs = List.concat_map pairs_of_argument arguments;
-      argument_of = Modules.arguments_of_parameters arguments;
+      pairs = List.concat_map (pairs_of_argument ~loaded) arguments;
+      argument_of = Modules.arguments_of_parameters ~loaded arguments;
       functors = Modules.given_functors application;
     }
 
 (* Adds the application of each functor that is given for one of a parameter, and of
    those that are given in it. They are in the body of no functor. *)
-let rec add_given known ~real_application = function
+let rec add_given ~loaded known ~real_application = function
   | Of_another_file { functors; _ } ->
       Functor_map.iter
         (fun _ ({ application; _ } : Interface_intf.Types.given_functor) ->
-          add_application known ~real_application ~in_body_of:None
+          add_application ~loaded known ~real_application ~in_body_of:None
             application.application_id (Of_another_file application))
         functors
   | Of_this_file { functors; _ } ->
-      add_given_here known ~real_application functors
+      add_given_here ~loaded known ~real_application functors
 
-and add_given_here known ~real_application =
+and add_given_here ~loaded known ~real_application =
   List.iter (fun ({ application; _ } : Modules.defined_by_another) ->
-      add_application known ~real_application ~in_body_of:None
-        application.application_id (here application))
+      add_application ~loaded known ~real_application ~in_body_of:None
+        application.application_id (here ~loaded application))
 
-and add_application known ~real_application ~in_body_of id arguments =
+and add_application ~loaded known ~real_application ~in_body_of id arguments =
   Nested_applications.add known ~in_body_of (real_application id) arguments;
-  add_given known ~real_application arguments
+  add_given ~loaded known ~real_application arguments
 
-let create functors ~types ~applications ~real_argument ~real_application =
+let create ~loaded functors ~types ~applications ~real_argument
+    ~real_application =
   let shown { definition = { declared; shown; _ }; _ } =
-    Modules.pair_with declared shown
+    Modules.pair_with ~loaded declared shown
   in
   let parameters =
     List.concat_map
       (fun { definition; _ } ->
-        List.concat_map pairs_of_argument definition.arguments)
+        List.concat_map (pairs_of_argument ~loaded) definition.arguments)
       functors
   in
   let functors_of_parameters =
@@ -110,13 +112,14 @@ let create functors ~types ~applications ~real_argument ~real_application =
     let known = Nested_applications.create () in
     List.iter
       (fun { application_id; in_body_of; arguments } ->
-        add_application known ~real_application ~in_body_of application_id
-          arguments)
+        add_application ~loaded known ~real_application ~in_body_of
+          application_id arguments)
       applications;
-    add_given_here known ~real_application functors_of_parameters;
+    add_given_here ~loaded known ~real_application functors_of_parameters;
     known
   in
   {
+    loaded;
     shown = Counterparts.create (List.concat_map shown functors) ~types;
     first =
       List.find_map (fun { definition = { at; _ }; _ } -> Some at) functors;
@@ -128,7 +131,7 @@ let create functors ~types ~applications ~real_argument ~real_application =
     parameters;
     arguments_of_parameters =
       List.concat_map (fun { definition; _ } -> definition.arguments) functors
-      |> Modules.arguments_of_parameters;
+      |> Modules.arguments_of_parameters ~loaded;
     names_of_parameters =
       List.concat_map types_in parameters |> Symbol.Map.of_list;
     functors_of_parameters;
@@ -159,7 +162,7 @@ let given_here t { type_of; body_of_argument; _ } functors functor_ =
          :
          Ty.slot Nested_applications.given_functor
        ->
-         let pairs = Modules.pair_with declared shown in
+         let pairs = Modules.pair_with ~loaded:t.loaded declared shown in
          {
            applied = t.real_application application.application_id;
            type_made =

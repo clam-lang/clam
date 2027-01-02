@@ -35,6 +35,7 @@
     the whole type that it is in can still have one. *)
 
 type t = {
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   pairs : Modules.paired list;
       (** each parameter of the interface with that of the definition *)
   type_of : Symbol.t -> Ty.slot;  (** what a `type` of either stands for *)

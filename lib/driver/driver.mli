@@ -177,6 +177,10 @@ type analysis = {
   files : file list;
       (** the root, and each file read for what it declares: the root's own
           interface and those of the modules it includes *)
+  loaded : Modules.Loaded.t;
+      (** what each module that was read declares to the others, for the
+          functions of `Modules` that ask for it. For a root with a `.clmi` it
+          has the names of that one. *)
   diagnostics : Source.Diagnostic.t list;  (** of the root only *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   locals : Ty.slot Symbol.Map.t;

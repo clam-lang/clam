@@ -19,6 +19,7 @@ type kept = {
 type t = {
   target : Target.t;
   resolved : Resolve.t;
+  loaded : Modules.Loaded.t;
   declarations : Interface.declarations;
   module_id : Symbol.Module_id.t;
   diagnostics : Diagnostics.t;
@@ -116,14 +117,15 @@ let kept ({ locals; constants; names; next_label; _ } : t) : kept =
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
-let create target module_id ~resolved ~declarations ~bodies ~constant ~call
-    ~addressed ~kept:({ locals; constants; names; next_label } : kept) =
+let create target module_id ~loaded ~resolved ~declarations ~bodies ~constant
+    ~call ~addressed ~kept:({ locals; constants; names; next_label } : kept) =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
       {
         target;
         resolved;
+        loaded;
         declarations;
         module_id;
         diagnostics;

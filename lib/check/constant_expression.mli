@@ -25,6 +25,7 @@
     {!Constant} evaluates, and {!Expression} checks. *)
 
 type around = {
+  loaded : Modules.Loaded.t;  (** the files that the module reaches *)
   origin : Symbol.Body_id.origin;  (** of the file *)
   call : Constant.call;  (** runs a call of a `constexpr` function *)
   bodies : Interface.Elaborate.bodies;

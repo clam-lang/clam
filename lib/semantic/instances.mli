@@ -43,9 +43,14 @@ type naming =
           a module type starts from, and what `S<N = T>` makes: each has the
           place of what it is made from *)
 
-type binding = { parameter : Modules.t; given : Modules.t }
+type binding = {
+  parameter : Modules.t;
+  given : Modules.t;
+  loaded : Modules.Loaded.t;  (** the files that these two reach *)
+}
 (** What a parameter of a functor stands for: `elem` and `int_ord` for
-    `cell(int_ord)`. *)
+    `cell(int_ord)`. A search goes from one check to another, each of which has
+    files of its own, so a binding has those of the check that it is from. *)
 
 type t = {
   naming : naming;
@@ -93,12 +98,12 @@ type index
 (** The modules of {!t} that some files make, with what each step of a search
     can lead to, found once for all searches. *)
 
-val in_files : Driver.file list -> index
-(** [in_files files] is each of these modules that [files] make: `module s : S =
-    a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor, `module inner =
-    elem;` in one, and `module a = cell(s);`, also inside a module type or a
-    functor. What a functor of another file makes is found only if that file is
-    there too.
+val in_files : loaded:Modules.Loaded.t -> Driver.file list -> index
+(** [in_files ~loaded files] is each of these modules that [files] make: `module
+    s : S = a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor, `module
+    inner = elem;` in one, and `module a = cell(s);`, also inside a module type
+    or a functor. What a functor of another file makes is found only if that
+    file is there too.
 
     The functions below look up what they need in maps, which are made the first
     time one of them needs each. So a search costs as much as its steps, and not
@@ -230,11 +235,11 @@ val functor_in_alias_target :
 type beside
 (** What a [.clm] defines the modules and functors of its interface as. *)
 
-val beside_interface : Driver.file -> beside
-(** [beside_interface file] is what [file], a [.clm], defines what its interface
-    declares by a module type as, and each functor of the interface that [file]
-    defines as another. It is found the first time one of the functions below
-    asks. *)
+val beside_interface : loaded:Modules.Loaded.t -> Driver.file -> beside
+(** [beside_interface ~loaded file] is what [file], a [.clm], defines what its
+    interface declares by a module type as, and each functor of the interface
+    that [file] defines as another. It is found the first time one of the
+    functions below asks. *)
 
 val definition_of : beside -> Symbol.t -> Symbol.t step option
 (** [definition_of beside symbol] is what the [.clm] of [beside] defines
@@ -305,10 +310,11 @@ val functor_given_for :
 
 (** {1 What a rename follows} *)
 
-val matched_by_name : Driver.file -> Modules.paired list
-(** [matched_by_name file] is each two modules that [file] matches by the names
-    in them, so that a name of one and the same name of the other are renamed
-    together:
+val matched_by_name :
+  loaded:Modules.Loaded.t -> Driver.file -> Modules.paired list
+(** [matched_by_name ~loaded file] is each two modules that [file] matches by
+    the names in them, so that a name of one and the same name of the other are
+    renamed together:
 
     {v
     module type Ord {

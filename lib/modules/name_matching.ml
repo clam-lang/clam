@@ -11,8 +11,8 @@ let nothing_awaited =
 let nothing_declared () =
   { defined_as = Instance.nothing_becomes (); awaited = nothing_awaited }
 
-let await declared definitions =
-  pair_with declared declared
+let await ~loaded declared definitions =
+  pair_with ~loaded declared declared
   |> List.fold ~init:definitions (fun definitions (pair : paired) ->
       let definitions =
         match pair.declared.bodies with
@@ -33,7 +33,7 @@ let await declared definitions =
                 };
             }
       in
-      paired_functors pair
+      paired_functors ~loaded pair
       |> List.fold ~init:definitions
            (fun
              { defined_as; awaited }
@@ -54,7 +54,7 @@ let await declared definitions =
              }))
 
 (* Says that each module and functor of [pairs] is the one that it is paired with. *)
-let define_pairs pairs definitions =
+let define_pairs ~loaded pairs definitions =
   let no_longer_awaited ({ instances; functors } : awaited) (pair : paired) =
     {
       instances =
@@ -62,7 +62,7 @@ let define_pairs pairs definitions =
         | Instance { instance; _ } -> Instance_id.Set.remove instance instances
         | Of_file | Written_in _ | Module_body _ -> instances);
       functors =
-        paired_functors pair
+        paired_functors ~loaded pair
         |> List.fold ~init:functors
              (fun functors ({ declared; _ } : paired_functor) ->
                Functor_set.remove declared.functor_ functors);
@@ -71,12 +71,12 @@ let define_pairs pairs definitions =
   pairs
   |> List.fold ~init:definitions (fun { defined_as; awaited } pair ->
       {
-        defined_as = Instance.add_becomes pair defined_as;
+        defined_as = Instance.add_becomes ~loaded pair defined_as;
         awaited = no_longer_awaited awaited pair;
       })
 
-let define ~declared ~implementation =
-  define_pairs (pair_with declared implementation)
+let define ~loaded ~declared ~implementation =
+  define_pairs ~loaded (pair_with ~loaded declared implementation)
 
 let with_modules_around around definitions =
   match around with
@@ -105,14 +105,15 @@ let with_modules_around around definitions =
           };
       }
 
-let follow { defined_as; _ } module_ =
+let follow ~loaded { defined_as; _ } module_ =
   let rec from ~seen module_ =
     let id = instance_id module_ in
     match
       ( id,
         Option.and_then
           (Fun.flip Instance_id.Map.find_opt defined_as.instances)
-          id )
+          id
+        |> Option.map (fun next -> Loaded.at next loaded) )
     with
     | None, _ | _, None -> module_
     | Some _, Some next when same_declaration next module_ -> module_
@@ -138,6 +139,7 @@ let follow_functor { defined_as; _ } functor_ =
 type unmatched = { missing : string list; differing : Diagnostic.t list }
 
 type compared = {
+  loaded : Loaded.t;
   pairs : paired list;
   of_module_type : paired list;
       (** what the module type declares, each with itself *)
@@ -148,8 +150,9 @@ type compared = {
 }
 (** The modules that a name can stand for on the two sides. *)
 
-let nothing_compared definitions =
+let nothing_compared ~loaded definitions =
   {
+    loaded;
     pairs = [];
     of_module_type = [];
     definitions;
@@ -158,13 +161,14 @@ let nothing_compared definitions =
 
 (* For what is in [wanted], where [pairs] is that with the one it is compared
    with. *)
-let compared_inside { pairs; of_module_type; definitions; matched } wanted inner
-    =
+let compared_inside { loaded; pairs; of_module_type; definitions; matched }
+    wanted inner =
   {
+    loaded;
     pairs = inner @ pairs;
-    of_module_type = pair_with wanted wanted @ of_module_type;
+    of_module_type = pair_with ~loaded wanted wanted @ of_module_type;
     definitions;
-    matched = Lazy.map (define_pairs inner) matched;
+    matched = Lazy.map (define_pairs ~loaded inner) matched;
   }
 
 let written_path path name = String.concat "::" (path @ [ name ])
@@ -199,8 +203,13 @@ let match_entity ~asked_by span ~path implementation unmatched name entry =
    has no `inner`, then that is the error, and not `again`. One that this file has
    still to define can be any module. *)
 let same_binding
-    { pairs; of_module_type; definitions = { awaited; _ } as definitions; _ }
-    wanted found =
+    {
+      loaded;
+      pairs;
+      of_module_type;
+      definitions = { awaited; _ } as definitions;
+      _;
+    } wanted found =
   let is_awaited = function
     | Known (Plain { bodies = Instance { instance; _ }; _ }) ->
         Instance_id.Set.mem instance awaited.instances
@@ -210,7 +219,7 @@ let same_binding
   in
   let real = function
     | Known (Plain module_) ->
-        Known (Plain (follow definitions (aliased module_)))
+        Known (Plain (follow ~loaded definitions (aliased ~loaded module_)))
     | Known (Functor functor_) ->
         Known (Functor (follow_functor definitions functor_))
     | (Unknown | Unusable _) as entry -> entry
@@ -230,7 +239,7 @@ let same_binding
       of_module_type
   in
   let functor_matched_with wanted pairs =
-    List.concat_map paired_functors pairs
+    List.concat_map (paired_functors ~loaded) pairs
     |> List.find_map (fun ({ declared; other; _ } : paired_functor) ->
         if Symbol.Application.equal_functors declared.functor_ wanted then
           Some other
@@ -238,7 +247,7 @@ let same_binding
   in
   match wanted with
   | Known (Plain wanted_module) -> (
-      let wanted_module = aliased wanted_module in
+      let wanted_module = aliased ~loaded wanted_module in
       match matched_with wanted_module with
       | Some other -> same_module (Known (Plain other)) found
       | None -> is_declared wanted_module || same_module wanted found)
@@ -254,8 +263,9 @@ let same_binding
    and [found] is of a parameter, where such an alias is a module of its own. *)
 let is_own_in_parameter wanted found =
   let is_in_module_type = function
-    | { bodies = Instance { owner = Module_type; _ }; _ } -> true
-    | { bodies = Instance _ | Of_file | Written_in _ | Module_body _; _ } ->
+    | Here { bodies = Instance { owner = Module_type; _ }; _ } -> true
+    | Here { bodies = Instance _ | Of_file | Written_in _ | Module_body _; _ }
+    | File _ ->
         false
   in
   match (wanted, found) with
@@ -273,7 +283,7 @@ let is_own_in_parameter wanted found =
 
 let match_binding ~asked_by compared span ~path implementation unmatched name
     wanted =
-  let found = find_module name implementation in
+  let found = find_module ~loaded:compared.loaded name implementation in
   let name = written_path path name in
   match found with
   | None -> { unmatched with missing = name :: unmatched.missing }
@@ -342,7 +352,7 @@ type parameter_differences =
 let rec module_type_difference strictness compared wanted found =
   if same_declaration wanted found then None
   else
-    let pairs = pair_with wanted found in
+    let pairs = pair_with ~loaded:compared.loaded wanted found in
     let compared = compared_inside compared wanted pairs in
     List.find_map (pair_difference strictness compared) pairs
 
@@ -376,7 +386,8 @@ and parameter_differences strictness compared (wanted : applicable)
     | Reported, _ | _, Reported -> (compared, differences)
     | Module_of wanted, Module_of found -> (
         let taken_for =
-          define ~declared:found.result ~implementation:wanted.result
+          define ~loaded:compared.loaded ~declared:found.result
+            ~implementation:wanted.result
         in
         ( {
             compared with
@@ -426,7 +437,7 @@ and parameter_difference strictness compared ~wanted ~found =
   | Exactly -> module_type_difference Exactly compared wanted found
   | At_least ->
       module_type_difference At_least
-        (nothing_compared (Lazy.force compared.matched))
+        (nothing_compared ~loaded:compared.loaded (Lazy.force compared.matched))
         found wanted
       |> Option.map seen_from_the_other
 
@@ -441,7 +452,10 @@ and pair_difference strictness compared
     | At_least when is_declared wanted name -> true
     | At_least | Exactly -> is_declared found name
   in
+  let loaded = compared.loaded in
   let module_ name wanted_entry found_entry =
+    let wanted_entry = entry_at ~loaded wanted_entry
+    and found_entry = entry_at ~loaded found_entry in
     match
       ( is_declared wanted name,
         is_declared_in_found name,
@@ -482,8 +496,10 @@ and pair_difference strictness compared
   ]
   |> List.find_map (fun difference -> difference ())
 
-let asked_for_more ~definitions ~asked ~declared =
-  module_type_difference At_least (nothing_compared definitions) asked declared
+let asked_for_more ~loaded ~definitions ~asked ~declared =
+  module_type_difference At_least
+    (nothing_compared ~loaded definitions)
+    asked declared
 
 let match_module_type ~asked_by compared span ~path implementation unmatched
     name wanted =
@@ -510,7 +526,7 @@ let rec match_declared ~asked_by compared span ~path implementation unmatched
     { unmatched with differing = diagnostic :: unmatched.differing }
   in
   let written = written_path path name in
-  match (wanted, find_module name implementation) with
+  match (wanted, find_module ~loaded:compared.loaded name implementation) with
   | _, None -> { unmatched with missing = written :: unmatched.missing }
   | Known (Plain _), Some (Known (Functor _)) ->
       differs (functor_not_applied written span)
@@ -550,7 +566,7 @@ and match_functor ~asked_by compared span unmatched
       |> differ
   | Compared { with_parameters; differences = [] } ->
       let pairs =
-        pair_with declared.makes other.makes
+        pair_with ~loaded:compared.loaded declared.makes other.makes
         |> List.map (fun (pair : paired) ->
             { pair with path = path @ pair.path })
       in
@@ -568,6 +584,10 @@ and match_names ~asked_by span compared { path; declared; other } unmatched =
       (fun name entry unmatched -> match_ span ~path other unmatched name entry)
       names unmatched
   in
+  let at_entry match_ span ~path other unmatched name entry =
+    entry_at ~loaded:compared.loaded entry
+    |> match_ ~asked_by compared span ~path other unmatched name
+  in
   let by_type, by_binding =
     Names.partition
       (fun name _ -> String.Set.mem name declared.undefined_modules)
@@ -575,14 +595,14 @@ and match_names ~asked_by span compared { path; declared; other } unmatched =
   in
   unmatched
   |> each (match_entity ~asked_by) declared.entities
-  |> each (match_declared ~asked_by compared) by_type
-  |> each (match_binding ~asked_by compared) by_binding
+  |> each (at_entry match_declared) by_type
+  |> each (at_entry match_binding) by_binding
   |> each (match_module_type ~asked_by compared) declared.module_types
 
-let mismatches ~asked_by ~at ~definitions ~module_type ~implementation =
-  let pairs = pair_with module_type implementation in
+let mismatches ~loaded ~asked_by ~at ~definitions ~module_type ~implementation =
+  let pairs = pair_with ~loaded module_type implementation in
   let compared =
-    compared_inside (nothing_compared definitions) module_type pairs
+    compared_inside (nothing_compared ~loaded definitions) module_type pairs
   in
   let { missing; differing } =
     match_all_names ~asked_by at compared pairs { missing = []; differing = [] }
@@ -591,8 +611,8 @@ let mismatches ~asked_by ~at ~definitions ~module_type ~implementation =
   | [] -> differing
   | missing -> not_all_declared ~asked_by missing at :: differing
 
-let depends_on_awaited ~at ~definitions ~module_type ~implementation =
+let depends_on_awaited ~loaded ~at ~definitions ~module_type ~implementation =
   let definitions = { definitions with awaited = nothing_awaited } in
-  mismatches ~asked_by:Given_module_type ~at ~definitions ~module_type
+  mismatches ~loaded ~asked_by:Given_module_type ~at ~definitions ~module_type
     ~implementation
   |> List.is_empty |> not

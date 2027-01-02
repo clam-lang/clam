@@ -41,18 +41,23 @@ let of_module m : Symbol.Application.argument =
       written ~instance ~owner ~written_in:(written_in_functor owner)
   | Written_in _ -> failwith "a module type that is not a module"
 
-let make ~parameter ~given ~at =
+let of_place : t place -> Symbol.Application.argument = function
+  | Here m -> of_module m
+  | File module_id -> { identity = File module_id; inside = [] }
+
+let make ~loaded ~parameter ~given ~at =
   let identity { path; other; _ } = (path, of_module other) in
   {
     parameter;
-    given;
-    identities = pair_with parameter given |> List.map identity |> Paths.of_list;
+    given = place ~loaded given;
+    identities =
+      pair_with ~loaded parameter given |> List.map identity |> Paths.of_list;
     at;
   }
 
 let identity { identities; _ } = Paths.find [] identities
 
-let of_parameters arguments =
+let of_parameters ~loaded arguments =
   let of_pair identities { path; declared; other } =
     instance_id declared
     |> Option.map (fun instance ->
@@ -62,5 +67,6 @@ let of_parameters arguments =
   in
   arguments
   |> List.concat_map (fun { parameter; given; identities; _ } ->
-      pair_with parameter given |> List.filter_map (of_pair identities))
+      pair_with ~loaded parameter (Loaded.at given loaded)
+      |> List.filter_map (of_pair identities))
   |> Symbol.Instance_id.Map.of_list

@@ -75,17 +75,25 @@
 type t
 (** What the names in the functions and initializers of a file stand for. *)
 
-val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
-(** [run m file] looks up the names in the bodies and the initializers of
-    [file], the `.clm` of the module [m], and gives what there is to report, but
-    for what `Interface` reports. [m] is as {!Modules.of_implementation} gives
-    it for the same [file]. *)
+val run :
+  loaded:Modules.Loaded.t ->
+  Modules.t ->
+  Ast.file ->
+  t * Source.Diagnostic.t list
+(** [run ~loaded m file] looks up the names in the bodies and the initializers
+    of [file], the `.clm` of the module [m], and gives what there is to report,
+    but for what `Interface` reports. [m] is as {!Modules.of_implementation}
+    gives it for the same [file], and [loaded] has the files that it reaches. *)
 
 val constexpr_functions :
-  Modules.t -> Symbol.Body_id.origin -> Ast.file -> t * Source.Diagnostic.t list
-(** [constexpr_functions m origin file] is what {!run} gives, but only for the
-    `constexpr` functions of [file], the [origin] file of [m], outside of its
-    functors. It is for a module that is included, as a constant that it
+  loaded:Modules.Loaded.t ->
+  Modules.t ->
+  Symbol.Body_id.origin ->
+  Ast.file ->
+  t * Source.Diagnostic.t list
+(** [constexpr_functions ~loaded m origin file] is what {!run} gives, but only
+    for the `constexpr` functions of [file], the [origin] file of [m], outside
+    of its functors. It is for a module that is included, as a constant that it
     declares can call one of them:
 
     {v
@@ -97,18 +105,27 @@ val constexpr_functions :
     }
     v} *)
 
-val functors : Modules.t -> Ast.file -> after:t -> t * Source.Diagnostic.t list
-(** [functors m file ~after] is [after] with what the names in the bodies of the
-    functors in [file] stand for, and what there is to report about those.
-    [after] is what {!constexpr_functions} gave for [m] and [file], and the
-    numbers of the symbols go on after the ones in it. In the example above,
-    `twice(2)` is looked up now. *)
+val functors :
+  loaded:Modules.Loaded.t ->
+  Modules.t ->
+  Ast.file ->
+  after:t ->
+  t * Source.Diagnostic.t list
+(** [functors ~loaded m file ~after] is [after] with what the names in the
+    bodies of the functors in [file] stand for, and what there is to report
+    about those. [after] is what {!constexpr_functions} gave for [m] and [file],
+    and the numbers of the symbols go on after the ones in it. In the example
+    above, `twice(2)` is looked up now. *)
 
 val in_initializer :
-  Modules.t -> Symbol.Body_id.origin -> Ast.expr -> t * Source.Diagnostic.t list
-(** [in_initializer m origin e] looks up the names in [e], an expression at the
-    top level of the [origin] file of the module [m], as the [LIMIT / 2] of
-    [constexpr int HALF = LIMIT / 2;], or the length of an array in a type
+  loaded:Modules.Loaded.t ->
+  Modules.t ->
+  Symbol.Body_id.origin ->
+  Ast.expr ->
+  t * Source.Diagnostic.t list
+(** [in_initializer ~loaded m origin e] looks up the names in [e], an expression
+    at the top level of the [origin] file of the module [m], as the [LIMIT / 2]
+    of [constexpr int HALF = LIMIT / 2;], or the length of an array in a type
     there. It finds what {!run} would find there. *)
 
 val definition : Token.t -> t -> Symbol.t option

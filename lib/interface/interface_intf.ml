@@ -491,6 +491,7 @@ module type S = sig
 
   val read :
     Target.t ->
+    loaded:Modules.Loaded.t ->
     Modules.t ->
     Symbol.Body_id.origin ->
     interface:t option ->
@@ -498,11 +499,12 @@ module type S = sig
     checks:(on_demand -> 'functions checks) ->
     Ast.file ->
     (file * 'functions) * Source.Diagnostic.t list
-  (** [read target module_ origin ~interface ~included ~checks file] is the
-      types of what [file] declares and includes, its checked `constexpr`
+  (** [read target ~loaded module_ origin ~interface ~included ~checks file] is
+      the types of what [file] declares and includes, its checked `constexpr`
       functions, and what there is to report.
 
-      - [module_] is the module as `Modules` read it from the same [file].
+      - [module_] is the module as `Modules` read it from the same [file], and
+        [loaded] has the files that it reaches.
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
       - [interface] is what the module's own `.clmi` gave, or [None] if it has
         none, or if [file] is the `.clmi`.

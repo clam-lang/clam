@@ -267,11 +267,25 @@ module Representation = struct
     let compare = compare_bodies
   end)
 
+  (** Where a module is that another one names. What a file includes is not a
+      part of it, so that what is known of a file stays small, whatever is below
+      it:
+
+      {v
+      module shape = #include "shape";      File shape
+      module order { int compare(); }       Here, what is in the braces
+      v}
+
+      [Loaded] has the module of a [File]. *)
+  type 'a place =
+    | Here of 'a
+    | File of Symbol.Module_id.t  (** the whole of what [Loaded] has for it *)
+
   type t = {
     id : Symbol.Module_id.t;
     header_files : Symbol.Header_id.t list;
     entities : entity entry Names.t;
-    modules : module_ entry Names.t;
+    modules : module_ place entry Names.t;
     undefined_modules : String.Set.t;
         (** those that the interface declares by their module type. Once the
             `.clm` is read, those that it does not define, or not rightly, which
@@ -316,8 +330,8 @@ module Representation = struct
   }
 
   and alias = {
-    module_ : t;
-    start : t option;
+    module_ : t place;
+    start : t place option;
         (** What the first name of the path stands for: `o` for `module p =
             o::inner;`. A parameter with this module type has a `p` of its own
             if it has the `o`. *)
@@ -369,7 +383,7 @@ module Representation = struct
       `a::keys`, which is what `p::mine` stands for. *)
 
   and becomes = {
-    instances : t Symbol.Instance_id.Map.t;
+    instances : t place Symbol.Instance_id.Map.t;
     functors : applicable Functor_map.t;
     given_arguments : Symbol.Application.argument Symbol.Instance_id.Map.t;
         (** which argument each parameter has, and each module in one *)
@@ -400,7 +414,7 @@ module Representation = struct
     | Ascribed of {
         base : t;
         result : t;
-        implementation : t;
+        implementation : t place;
         at : Source.Span.t;
       }
     | Named_parameter of { parameter : t; result : t; at : Source.Span.t }
@@ -408,7 +422,7 @@ module Representation = struct
     | Declared of { base : t; result : t }
     | Defined of {
         declared : t;
-        implementation : t;
+        implementation : t place;
         at : Source.Span.t;
         asked_by : asked_by;
       }
@@ -454,7 +468,7 @@ module Representation = struct
 
   and argument = {
     parameter : t;
-    given : t;
+    given : t place;
     identities : Symbol.Application.argument Paths.t;
     at : Source.Span.t;
   }
@@ -465,6 +479,7 @@ module Representation = struct
     other : applicable;
   }
 
+  and kept_pair = { path : string list; declared : t; other : t place }
   and paired = { path : string list; declared : t; other : t }
 
   and application = {
@@ -472,10 +487,10 @@ module Representation = struct
     arguments : argument list;
     around : around option;
     result : t;
-    pairs : paired list;
-    named_parameters : paired list;
-    by_functors_of_parameters : paired list;
-    shown : paired list;
+    pairs : kept_pair list;
+    named_parameters : kept_pair list;
+    by_functors_of_parameters : kept_pair list;
+    shown : kept_pair list;
     applied_again : application list;
     at : Source.Span.t;
   }
@@ -503,8 +518,8 @@ module Representation = struct
   (** What a `using` gives a name, and where. *)
 
   and source = {
-    contents : t option;  (** [None] when the module has been reported *)
-    start : t option;
+    contents : t place option;  (** [None] when the module has been reported *)
+    start : t place option;
         (** the module that the path to it starts at, as `elem` in `using module
             elem::inner;` *)
   }
@@ -512,7 +527,7 @@ module Representation = struct
 
   and used = {
     named_entities : entity named Names.t;
-    named_modules : module_ named Names.t;
+    named_modules : module_ place named Names.t;
     named_module_types : t named Names.t;
     opened : opened list;  (** in the order they are written *)
   }
@@ -574,6 +589,47 @@ module type Reading = sig
       links to a syntax tree.
 
       A module type is a [t] too: what a module of it declares. *)
+
+  type 'a place
+  (** Where a module is that is kept in another one. A file that is included is
+      kept by its id, and {!Loaded.at} finds it. *)
+
+  (** The modules of Clam that were read so far, by their ids. A module does not
+      contain the files that it includes. In
+
+      {v
+      // shape.clmi
+      module point = #include "point";
+      type Box = struct { point::Point low; point::Point high; };
+
+      // main.clm
+      module shape = #include "shape";
+      shape::point::Point origin = { 0, 0 };
+      v}
+
+      `shape` is kept in `main` by its id, and `point` in `shape` by its own. So
+      what is known of `shape` is as large whatever `point` declares, and
+      whatever that includes. To find `shape::point::Point`, each of the two is
+      looked up here.
+
+      It is a value, and the one with all that a module reaches has to be given
+      to each function that can go from a module to another one. One that has
+      more in it does as well. *)
+  module Loaded : sig
+    type module_ := t
+    type t
+
+    val empty : t
+
+    val add : module_ -> t -> t
+    (** [add m loaded] has the file [m] too, as others see it: its `.clmi`, or
+        its `.clm` if it has none. It raises if [loaded] has a file with the id
+        of [m], as those that name it could mean either. *)
+
+    val at : module_ place -> t -> module_
+    (** [at place loaded] is the module at [place]. It raises if that is a file
+        which [loaded] does not have. *)
+  end
 
   type around
   (** The application that made the module which a functor is in: that of `a`
@@ -658,7 +714,7 @@ module type Reading = sig
 
   type argument = {
     parameter : t;  (** the `elem` that the body of the functor uses *)
-    given : t;  (** `int_ord` *)
+    given : t place;  (** `int_ord` *)
     identities : Symbol.Application.argument Paths.t;
         (** Which argument [given] is, at the path [[]], and each module in it
             that the parameter has. In
@@ -773,6 +829,10 @@ module type Reading = sig
   (** Two functors: the one that a module type declares, and the one of that
       name in a module that has it. The [path] ends with the name. *)
 
+  type kept_pair = { path : string list; declared : t; other : t place }
+  (** A {!paired} as an {!application} has it. {!pairs_at} gives the two
+      modules. *)
+
   type paired = { path : string list; declared : t; other : t }
   (** A module type and a module that has it, or two such modules, one inside
       the other. [path] is where they are: [[]] for the outermost two, and
@@ -784,15 +844,15 @@ module type Reading = sig
     around : around option;
         (** for the functor `a::inner`, the application that made `a` *)
     result : t;  (** the module that is made *)
-    pairs : paired list;
+    pairs : kept_pair list;
         (** what the functor makes, which is its module type if it has one, with
             the [result]. After it comes each module in that which has a module
             type, with the one of its name in the [result]. *)
-    named_parameters : paired list;
+    named_parameters : kept_pair list;
         (** each `module inner = elem;` in the body with the one that [result]
             has for it. They are not in [pairs], as their names are those of the
             argument, and not made by the application. *)
-    by_functors_of_parameters : paired list;
+    by_functors_of_parameters : kept_pair list;
         (** Each module in the body that a functor of a parameter makes, with
             the one that the [result] has for it. In
 
@@ -804,7 +864,7 @@ module type Reading = sig
             it is the `ints` of the body with `u::ints`, which `coll::sorted`
             makes. So the types of the second are those of
             `coll::sorted(int_ord)`. *)
-    shown : paired list;
+    shown : kept_pair list;
         (** [pairs] and [by_functors_of_parameters] without the names that a
             module hides (see {!whole}): the `ints` of the body has only what
             the module type `Collections` says of `sorted`, and so has `u::ints`
@@ -967,10 +1027,10 @@ module type Reading = sig
   (** [entities m] is the functions, variables, types and constants of [m], in
       the order of their names, without those that have been reported. *)
 
-  val find_module : string -> t -> module_ entry option
-  (** [find_module name m] is the module or functor [name] in [m], as `shape`
-      after `module shape = #include "shape";`. For an alias it is the module
-      itself. *)
+  val find_module : loaded:Loaded.t -> string -> t -> module_ entry option
+  (** [find_module ~loaded name m] is the module or functor [name] in [m], as
+      `shape` after `module shape = #include "shape";`. For an alias it is the
+      module itself. *)
 
   val find_module_type : string -> t -> t entry option
   (** [find_module_type name m] is what the module type [name] in [m] declares.
@@ -1052,13 +1112,16 @@ module type Reading = sig
   (** [written_refinement node m] is the instance that `S<N = T>` makes, where
       [base] is `S`. *)
 
-  val written_module_with_type : Ast.module_decl -> t -> module_with_type option
-  (** [written_module_with_type decl m] is the instance that `module m : S = a;`
-      or `module m : S;` makes, or `module m = elem;` for a parameter `elem`. *)
+  val written_module_with_type :
+    loaded:Loaded.t -> Ast.module_decl -> t -> module_with_type option
+  (** [written_module_with_type ~loaded decl m] is the instance that `module m :
+      S = a;` or `module m : S;` makes, or `module m = elem;` for a parameter
+      `elem`. *)
 
-  val written_definition : Ast.module_decl -> t -> defined_module option
-  (** [written_definition decl m] is for `module m = a;` in a `.clm` whose
-      `.clmi` declares `m` by its module type. *)
+  val written_definition :
+    loaded:Loaded.t -> Ast.module_decl -> t -> defined_module option
+  (** [written_definition ~loaded decl m] is for `module m = a;` in a `.clm`
+      whose `.clmi` declares `m` by its module type. *)
 
   val written_module : Ast.module_decl -> seen:t -> t -> module_with_body option
   (** [written_module decl ~seen m] is the module that [decl] writes, as
@@ -1149,10 +1212,14 @@ module type Reading = sig
       makes `module sub : Any;` for its user can have `module sub = int_ord;`.
   *)
 
-  val pair_with : t -> t -> paired list
-  (** [pair_with declared other] is the module type [declared] with [other], a
-      module that has it or an instance of it. After them come the modules that
-      [declared] has by their type, each with the one of its name in [other]:
+  val pairs_at : loaded:Loaded.t -> kept_pair list -> paired list
+  (** [pairs_at ~loaded pairs] is [pairs] with the modules that they name. *)
+
+  val pair_with : loaded:Loaded.t -> t -> t -> paired list
+  (** [pair_with ~loaded declared other] is the module type [declared] with
+      [other], a module that has it or an instance of it. After them come the
+      modules that [declared] has by their type, each with the one of its name
+      in [other]:
 
       {v
       module type Outer {
@@ -1167,15 +1234,17 @@ module type Reading = sig
 
       It leaves out a module that [other] does not have. *)
 
-  val pair_instance : t -> t -> paired list
-  (** [pair_instance base result] is [base] with [result], an instance of it,
-      and the modules in them, as {!pair_with}. In a parameter of a functor,
-      `module again = order;` is a module of its own, so it is there too. *)
+  val pair_instance : loaded:Loaded.t -> t -> t -> paired list
+  (** [pair_instance ~loaded base result] is [base] with [result], an instance
+      of it, and the modules in them, as {!pair_with}. In a parameter of a
+      functor, `module again = order;` is a module of its own, so it is there
+      too. *)
 
-  val pair_module_types : paired list -> paired list list
-  (** [pair_module_types pairs] is a list for each module type that is declared
-      in one of [pairs], and that the two do not share. It pairs what the
-      [declared] module calls it with what the [other] does, as {!pair_with}.
+  val pair_module_types : loaded:Loaded.t -> paired list -> paired list list
+  (** [pair_module_types ~loaded pairs] is a list for each module type that is
+      declared in one of [pairs], and that the two do not share. It pairs what
+      the [declared] module calls it with what the [other] does, as
+      {!pair_with}.
 
       {v
       module type Outer {
@@ -1192,20 +1261,20 @@ module type Reading = sig
       [Outer] for one module type can also be two in [a], so each list only
       makes sense by itself, with [pairs] around it. *)
 
-  val paired_functors : paired -> paired_functor list
-  (** [paired_functors pair] is each functor that the module type in [pair]
-      declares, with the one of its name in the other module. A name that is no
-      functor there is left out. *)
+  val paired_functors : loaded:Loaded.t -> paired -> paired_functor list
+  (** [paired_functors ~loaded pair] is each functor that the module type in
+      [pair] declares, with the one of its name in the other module. A name that
+      is no functor there is left out. *)
 
   val parameter_name : t -> string
   (** [parameter_name parameter] is `elem` for the parameter `elem : Ord`. *)
 
-  val pair_parameters : paired_functor -> paired list
-  (** [pair_parameters functors] is the part of {!pair_functor} for the
+  val pair_parameters : loaded:Loaded.t -> paired_functor -> paired list
+  (** [pair_parameters ~loaded functors] is the part of {!pair_functor} for the
       parameters. *)
 
-  val pair_functor : paired_functor -> paired list
-  (** [pair_functor functors] is what the two have inside:
+  val pair_functor : loaded:Loaded.t -> paired_functor -> paired list
+  (** [pair_functor ~loaded functors] is what the two have inside:
 
       {v
       module type Collections {
@@ -1258,8 +1327,9 @@ module type Reading = sig
   (** [next_index m] is the first index that no symbol of the top level of [m]
       has. `Resolve` numbers the locals from there. *)
 
-  val aliased : t -> t
-  (** [aliased m] is the module that [m] is another name for, or [m] itself.
+  val aliased : loaded:Loaded.t -> t -> t
+  (** [aliased ~loaded m] is the module that [m] is another name for, or [m]
+      itself.
 
       {v
       module type Holds {
@@ -1282,6 +1352,7 @@ module type S = sig
   include
     Reading
       with type t := t
+       and type 'a place := 'a place
        and type around := around
        and type taken := taken
        and type applicable := applicable
@@ -1295,6 +1366,7 @@ module type S = sig
        and type functor_definition := functor_definition
        and type body := body
        and type module_with_body := module_with_body
+       and type kept_pair := kept_pair
        and type paired := paired
        and type application_around := application_around
        and type paired_functor := paired_functor
@@ -1311,7 +1383,23 @@ module type S = sig
   val nothing_used : used
   (** What a file with no `using` brings in. *)
 
+  val place : loaded:Loaded.t -> t -> t place
+  (** [place ~loaded m] is how [m] is kept in another module: as [File] if it is
+      what [loaded] has for its id, and otherwise as it is. So [Loaded.at] gives
+      back [m] itself. A file of which a module type shows only a part, or a
+      `.clm` whose `.clmi` is in [loaded], is not a [File]. *)
+
+  val entry_at : loaded:Loaded.t -> module_ place entry -> module_ entry
+  (** [entry_at ~loaded entry] is what an entry of [modules] stands for. *)
+
+  val place_entry : loaded:Loaded.t -> module_ entry -> module_ place entry
+  (** [place_entry ~loaded entry] is how [entry] is kept in [modules], as
+      {!place} says. *)
+
+  val place_pairs : loaded:Loaded.t -> paired list -> kept_pair list
+
   val application :
+    loaded:Loaded.t ->
     Symbol.Application.t ->
     contents:t ->
     around:around option ->
@@ -1322,10 +1410,11 @@ module type S = sig
     given_functors:defined_by_another list ->
     at:Source.Span.t ->
     application
-  (** [application id ~contents ~around ~arguments ~result ~applied_again
-       ~shown_functors ~given_functors ~at] is what applying a functor that
-      makes [contents] to [arguments] gives, where [result], [applied_again] and
-      [shown_functors] are what [Instance.apply] has made for it. *)
+  (** [application ~loaded id ~contents ~around ~arguments ~result
+       ~applied_again ~shown_functors ~given_functors ~at] is what applying a
+      functor that makes [contents] to [arguments] gives, where [result],
+      [applied_again] and [shown_functors] are what [Instance.apply] has made
+      for it. *)
 
   val with_hidden : t -> t
   (** [with_hidden m] is [m] with what it hides, or [m] itself if it hides

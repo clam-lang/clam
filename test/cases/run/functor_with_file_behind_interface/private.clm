@@ -1,0 +1,10 @@
+module point = #include "point";
+
+type Hidden = struct { point::Point at; int extra; };
+
+int weight(Hidden h) { return h.extra + point::norm(h.at); }
+
+module tools {
+    module p = #include "point";
+    int scale(int n) { return p::ops::twice(n); }
+}

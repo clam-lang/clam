@@ -35,7 +35,7 @@ let add_named ~same ~either ~taken name ({ entry; span; source } as named) names
 
 type brought = {
   as_entity : entity entry option;
-  as_module : module_ entry option;
+  as_module : module_ place entry option;
   as_module_type : t entry option;
 }
 (** What a name is in the module a [using] takes it from. *)
@@ -48,8 +48,8 @@ type name_named =
 (* The name [token] of a `using`, as a path of one name that is found in [from],
    once for each thing that it brings in: an entity, a module and a module type
    can have one name. *)
-let names_named (token : Token.t) ~from { as_entity; as_module; as_module_type }
-    =
+let names_named ~loaded (token : Token.t) ~from
+    { as_entity; as_module; as_module_type } =
   let looked_up found : _ Path_lookup.looked_up =
     {
       found = Ok (Some found);
@@ -63,10 +63,12 @@ let names_named (token : Token.t) ~from { as_entity; as_module; as_module_type }
     | Some (Unknown | Unusable _) | None -> []
   in
   named (fun found -> Entity_named found) as_entity
-  @ named (fun found -> Module_named found) as_module
+  @ named
+      (fun found -> Module_named found)
+      (Option.map (entry_at ~loaded) as_module)
   @ named (fun found -> Module_type_named found) as_module_type
 
-let brought source ~module_name (token : Token.t) name =
+let brought ~loaded source ~module_name (token : Token.t) name =
   let unknown =
     {
       as_entity = Some Unknown;
@@ -76,9 +78,12 @@ let brought source ~module_name (token : Token.t) name =
   in
   match source with
   | None -> (unknown, [])
-  | Some m -> (
+  | Some place -> (
+      let m = Loaded.at place loaded in
       let as_entity = find name m in
-      let as_module = find_module name m in
+      let as_module =
+        find_module ~loaded name m |> Option.map (place_entry ~loaded)
+      in
       let as_module_type = find_module_type name m in
       match
         (as_entity, as_module, as_module_type, Names.find_opt name m.tags)
@@ -96,13 +101,13 @@ let brought source ~module_name (token : Token.t) name =
 (* Brings in one name of `using m::{a, b};`. A name can stand for a module, a
    module type and a function or the like, all at once, and all are brought
    in. *)
-let use_name module_id ~(taken : taken) (source : source) ~module_name
+let use_name ~loaded module_id ~(taken : taken) (source : source) ~module_name
     (used, diagnostics, named) (token : Token.t) =
   match Token.name token with
   | None -> (used, diagnostics, named)
   | Some name ->
       let { as_entity; as_module; as_module_type }, missing =
-        brought source.contents ~module_name token name
+        brought ~loaded source.contents ~module_name token name
       in
       let add ~same ~either ~taken entry names =
         match entry with
@@ -122,8 +127,13 @@ let use_name module_id ~(taken : taken) (source : source) ~module_name
           ~taken:taken.entity as_entity used.named_entities
       in
       let named_modules, module_clash =
-        add ~same:same_module
-          ~either:(module_of_another_file module_id)
+        add
+          ~same:(fun a b ->
+            same_module (entry_at ~loaded a) (entry_at ~loaded b))
+          ~either:(fun a b ->
+            module_of_another_file module_id (entry_at ~loaded a)
+              (entry_at ~loaded b)
+            |> place_entry ~loaded)
           ~taken:taken.module_ as_module used.named_modules
       in
       let named_module_types, module_type_clash =
@@ -132,7 +142,9 @@ let use_name module_id ~(taken : taken) (source : source) ~module_name
       in
       ( { used with named_entities; named_modules; named_module_types },
         diagnostics @ missing @ entity_clash @ module_clash @ module_type_clash,
-        names_named token ~from:source.contents
+        names_named ~loaded token
+          ~from:
+            (Option.map (fun place -> Loaded.at place loaded) source.contents)
           { as_entity; as_module; as_module_type }
         :: named )
 
@@ -155,17 +167,20 @@ type read_from = {
   looked_up : module_ Path_lookup.looked_up option;
 }
 
-let bring_in ~taken ~first_named decl (module_ : t) =
+let bring_in ~loaded ~taken ~first_named decl (module_ : t) =
   let used = module_.used in
   let read_from segments =
     let from contents =
-      { contents; start = Path_lookup.start segments module_ }
+      {
+        contents = Option.map (place ~loaded) contents;
+        start = Path_lookup.start ~loaded segments module_;
+      }
     in
     match List.rev segments with
     | [] -> { from = from None; wrong = []; looked_up = None }
     | last :: _ -> (
         let looked_up =
-          Path_lookup.module_of_path ~first_named segments module_
+          Path_lookup.module_of_path ~loaded ~first_named segments module_
         in
         match Path_lookup.plain_module last looked_up.found with
         | Ok contents ->
@@ -183,7 +198,7 @@ let bring_in ~taken ~first_named decl (module_ : t) =
     let used, diagnostics, names_named =
       tokens
       |> List.fold ~init:(used, wrong, [])
-           (use_name module_.id ~taken from ~module_name)
+           (use_name ~loaded module_.id ~taken from ~module_name)
     in
     {
       used;

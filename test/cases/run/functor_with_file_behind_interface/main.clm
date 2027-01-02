@@ -1,0 +1,27 @@
+module coll = #include "coll";
+
+module int_ord {
+    module p = coll::point;
+    type Key = int;
+    int compare(Key* a, Key* b) { return *a - *b; }
+}
+
+module a = coll::cell(int_ord);
+
+module again(elem : coll::Ord) {
+    module c = coll::cell(elem);
+    int weigh(elem::Key* k) { return c::weigh(k) + c::ops::twice(2); }
+}
+
+module g = again(int_ord);
+
+int main() {
+    int k = 3;
+    coll::more::pt::Point p = { 1, 2 };
+    return a::weigh(&k)
+        + g::weigh(&k)
+        + coll::tools::scale(2)
+        + coll::more::inner::scale(3)
+        + a::ops::twice(p.x)
+        - 26;
+}

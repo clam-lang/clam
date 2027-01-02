@@ -98,7 +98,12 @@ module type S = sig
   end
 
   include Module_contents_intf.Reading
-  include Path_lookup_intf.Public with type t := t and type module_ := module_
+
+  include
+    Path_lookup_intf.Public
+      with type t := t
+       and type module_ := module_
+       and type loaded := Loaded.t
 
   (** {1 For the phases that come next} *)
 
@@ -120,10 +125,12 @@ module type S = sig
       `Interface` has to know where a `.clm` defines a module of its `.clmi`. *)
 
   val arguments_of_parameters :
-    argument list -> Symbol.Application.argument Symbol.Instance_id.Map.t
-  (** [arguments_of_parameters arguments] is which argument each parameter has,
-      and each module in one, by the instance of the parameter: `int_ord` for
-      the `elem` of `cell(int_ord)`. *)
+    loaded:Loaded.t ->
+    argument list ->
+    Symbol.Application.argument Symbol.Instance_id.Map.t
+  (** [arguments_of_parameters ~loaded arguments] is which argument each
+      parameter has, and each module in one, by the instance of the parameter:
+      `int_ord` for the `elem` of `cell(int_ord)`. *)
 
   type included_module = {
     name : module_name;
@@ -165,7 +172,15 @@ module type S = sig
 
       {v error: cannot use `TWICE`, a macro with parameters v} *)
 
-  type include_ := file -> t included
+  (** What an `#include` gives. *)
+  type found_module =
+    | File_module of { module_id : Symbol.Module_id.t; loaded : Loaded.t }
+        (** `#include "shape"`: the module [module_id], which is in [loaded]
+            with all that was read so far. So [loaded] has each file of the
+            {!Loaded.t} that an earlier `#include` gave. *)
+    | C_module of t  (** `#include "<stdio.h>"`, made by {!of_headers} *)
+
+  type include_ := file -> found_module included
   (** The module that an `#include` denotes in the file being read. The driver
       gives this function, as it is what reads files. *)
 
@@ -284,20 +299,28 @@ module type S = sig
   (** What a file declares, where it declares it, and what there is to report.
   *)
 
-  val of_interface : Symbol.Module_id.t -> include_:include_ -> Ast.file -> read
-  (** [of_interface id ~include_ file] is what [file], the `.clmi` of the module
-      [id], declares, and what there is to report. *)
+  val of_interface :
+    Symbol.Module_id.t ->
+    loaded:Loaded.t ->
+    include_:include_ ->
+    Ast.file ->
+    read
+  (** [of_interface id ~loaded ~include_ file] is what [file], the `.clmi` of
+      the module [id], declares, and what there is to report. [loaded] is the
+      files that were read before. *)
 
   val of_implementation :
     Symbol.Module_id.t ->
     interface:t option ->
+    loaded:Loaded.t ->
     include_:include_ ->
     Ast.file ->
     read
-  (** [of_implementation id ~interface ~include_ file] is what [file], the
-      `.clm` of the module [id], declares, together with what its [interface]
-      does. Function bodies are not read. The names in [noted_names] are only
-      those of [file].
+  (** [of_implementation id ~interface ~loaded ~include_ file] is what [file],
+      the `.clm` of the module [id], declares, together with what its
+      [interface] does. [loaded] has each file that the [interface] reaches.
+      Function bodies are not read. The names in [noted_names] are only those of
+      [file].
 
       It reports what the interface declares and nothing defines:
 

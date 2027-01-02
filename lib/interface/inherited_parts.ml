@@ -2,6 +2,7 @@ module Body_id = Symbol.Body_id
 module Diagnostic = Source.Diagnostic
 
 type known = {
+  loaded : Modules.Loaded.t;
   type_of : Symbol.t -> Ty.slot;
   value : Symbol.t -> Interface_intf.Types.value option;
   structs : Ty.structs;
@@ -83,26 +84,27 @@ let rec in_module_types known ~path module_ =
   Modules.known_module_types module_
   |> List.concat_map (fun (name, module_type) ->
       let name = String.concat "::" (path @ [ name ]) in
-      (Modules.pair_with module_type module_type
+      (Modules.pair_with ~loaded:known.loaded module_type module_type
       |> List.concat_map (fun ({ declared; _ } : Modules.paired) ->
           Modules.entities declared |> List.filter_map slot_of)
       |> List.map (fun slot -> { name; slot }))
       @ in_module_types known ~path:[ name ] module_type)
 
-let is_of symbol ({ given; _ } : Modules.argument) =
+let is_of ~loaded symbol ({ given; _ } : Modules.argument) =
   match
     ( Symbol.Owner.path (Symbol.owner symbol),
-      Symbol.Owner.path (Modules.owner given) )
+      Symbol.Owner.path (Modules.owner (Modules.Loaded.at given loaded)) )
   with
   | name :: _, [ parameter ] -> String.equal name parameter
   | _ -> false
 
 let check known ~inherited
     ({ arguments; declared; shown; at = _ } : Modules.functor_definition) =
+  let loaded = known.loaded in
   let pairs =
     List.concat_map
       (fun ({ parameter; given; _ } : Modules.argument) ->
-        Modules.pair_with given parameter)
+        Modules.pair_with ~loaded (Modules.Loaded.at given loaded) parameter)
       arguments
   in
   let of_definition = known.types_of_definition pairs in
@@ -111,7 +113,7 @@ let check known ~inherited
   let missing inherited symbol =
     if not (Symbol.Set.mem symbol !reported) then (
       reported := Symbol.Set.add symbol !reported;
-      match List.find_opt (is_of symbol) arguments with
+      match List.find_opt (is_of ~loaded symbol) arguments with
       | None -> failwith "a type of a parameter that the functor has not"
       | Some { parameter; at; _ } ->
           let parameter =

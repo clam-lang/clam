@@ -900,10 +900,13 @@ int get() { return a::eight; }
       checks.trees
     |> Option.get
   in
-  let resolved, _ = Resolve.functors names tree ~after:constexpr.uses in
+  let resolved, _ =
+    Resolve.functors ~loaded:Modules.Loaded.empty names tree
+      ~after:constexpr.uses
+  in
   let { Check.typed; diagnostics; constants = _ } =
-    Check.functors_of Target.host names ~resolved ~interface:types ~real:None
-      ~constexpr:constexpr.checked
+    Check.functors_of Target.host ~loaded:Modules.Loaded.empty names ~resolved
+      ~interface:types ~real:None ~constexpr:constexpr.checked
       ~of_modules:(fun _ -> failwith "the file includes nothing")
       { path = Path.of_string "cells.clm"; text }
       tree

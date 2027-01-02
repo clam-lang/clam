@@ -47,7 +47,7 @@ let variables st module_ decl =
   if Var_decl.is_extern decl then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
-let constexpr target module_ ~resolved ~calls ~of_modules source file
+let constexpr target ~loaded module_ ~resolved ~calls ~of_modules source file
     ({ declarations; bodies } : Interface.on_demand) :
     Constexpr_functions.checked Interface.checks =
   let functions =
@@ -56,7 +56,7 @@ let constexpr target module_ ~resolved ~calls ~of_modules source file
          ~bodies
   in
   let st =
-    create target (Modules.id module_) ~resolved ~declarations ~bodies
+    create target (Modules.id module_) ~loaded ~resolved ~declarations ~bodies
       ~constant:Constant_expression.in_type
       ~call:(Constexpr_functions.call functions)
       ~addressed:(lazy (Uses.addressed resolved (syntax file)))
@@ -64,6 +64,7 @@ let constexpr target module_ ~resolved ~calls ~of_modules source file
   in
   let around : Constant_expression.around =
     {
+      loaded;
       origin = Resolve.origin resolved;
       call = st.call;
       bodies;
@@ -127,8 +128,9 @@ type checked_module = {
 }
 
 (* [definitions] is for what is outside of the functors. *)
-let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
-    ~real ~(constexpr : Constexpr_functions.checked) ~of_modules source file =
+let check_with ~definitions target ~loaded module_ ~resolved
+    ~(interface : Interface.t) ~real ~(constexpr : Constexpr_functions.checked)
+    ~of_modules source file =
   let decls = File.decls file in
   let bodies = Modules.bodies_of_file decls module_ in
   let kept = Constexpr_functions.kept constexpr in
@@ -139,7 +141,7 @@ let check_with ~definitions target module_ ~resolved ~(interface : Interface.t)
     Constexpr_functions.after constexpr source ~of_modules ~bodies:known
   in
   let st =
-    create target (Modules.id module_) ~resolved
+    create target (Modules.id module_) ~loaded ~resolved
       ~declarations:(Interface.declarations ~real interface)
       ~bodies:known ~constant:Constant_expression.in_type
       ~call:(Constexpr_functions.call constexpr)

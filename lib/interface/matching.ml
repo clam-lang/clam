@@ -4,6 +4,7 @@ module Body_id = Symbol.Body_id
 type names = { type_of : Symbol.t -> Ty.slot; value : Symbol.t -> value option }
 
 type known = {
+  loaded : Modules.Loaded.t;
   wanted : names;
   found : names;
   body : Body_id.t -> Body_id.t;
@@ -389,12 +390,14 @@ let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
    the two `Item`s are the same. That is only so for this comparison, so nothing
    of it is kept. *)
 let rec match_module_types st ~at ~compared_with =
+  let loaded = st.known.loaded in
   let functors =
     match st.strictness with
     | At_least -> []
-    | Exactly -> List.concat_map Modules.paired_functors st.compared
+    | Exactly -> List.concat_map (Modules.paired_functors ~loaded) st.compared
   in
-  Modules.pair_module_types st.compared @ List.map Modules.pair_functor functors
+  Modules.pair_module_types ~loaded st.compared
+  @ List.map (Modules.pair_functor ~loaded) functors
   |> List.concat_map (fun compared ->
       let st =
         { st with strictness = Exactly; compared; pairs = compared @ st.pairs }
@@ -429,7 +432,9 @@ let start known pairs =
   }
 
 let run known ~at ~compared_with ~result ~implementation =
-  let st = start known (Modules.pair_with result implementation) in
+  let st =
+    start known (Modules.pair_with ~loaded:known.loaded result implementation)
+  in
   let types, values, mismatches = match_pairs st ~at ~compared_with in
   ( real_names known types values st.bodies,
     mismatches @ match_module_types st ~at ~compared_with )
@@ -468,9 +473,11 @@ let inside path =
 
 (* An argument of the definition of a functor is named by the parameter, as
    `e::Key`. *)
-let compared_argument ~(compared_with : Mismatch.compared_with) ~path
+let compared_argument ~loaded ~(compared_with : Mismatch.compared_with) ~path
     ({ parameter; given; _ } : Modules.argument) =
-  let pairs = Modules.pair_with parameter given in
+  let pairs =
+    Modules.pair_with ~loaded parameter (Modules.Loaded.at given loaded)
+  in
   match compared_with with
   | Parameter_declared_in _ ->
       path @ Symbol.Owner.path (Modules.owner parameter)
@@ -481,7 +488,9 @@ let arguments ~compared_with ~path known arguments =
   let match_one
       { before; bodies_before; types_before; values_before; found_wrong }
       ({ at; _ } as argument : Modules.argument) =
-    let compared = compared_argument ~compared_with ~path argument in
+    let compared =
+      compared_argument ~loaded:known.loaded ~compared_with ~path argument
+    in
     let pairs = compared @ before in
     let st =
       {
@@ -552,7 +561,7 @@ let functor_definition ~compared_with ~path known ~parameters
   let st =
     start
       (with_parameters_of_interface parameters known)
-      (Modules.pair_with declared shown |> inside path)
+      (Modules.pair_with ~loaded:known.loaded declared shown |> inside path)
   in
   let types, values, mismatches = match_pairs st ~at ~compared_with in
   let of_definition =

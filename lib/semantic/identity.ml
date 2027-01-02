@@ -19,7 +19,8 @@ let in_module_type ({ span; written_in; _ } : Definition.target) =
 let place_of workspace ({ path; span; _ } : Definition.target) =
   { path = Workspace.canonical workspace path; start = span.start }
 
-let through_aliases workspace analysis : Named.referent -> Named.referent =
+let through_aliases workspace (analysis : Driver.analysis) :
+    Named.referent -> Named.referent =
   let instances = Check_index.instances (Workspace.index workspace analysis) in
   let followed find value =
     Option.value (find instances value) ~default:value
@@ -31,7 +32,8 @@ let through_aliases workspace analysis : Named.referent -> Named.referent =
         {
           name;
           module_ =
-            followed Instances.module_in_alias_target (Modules.aliased module_);
+            followed Instances.module_in_alias_target
+              (Modules.aliased ~loaded:analysis.loaded module_);
         }
   | Functor functor_ ->
       Functor (followed Instances.functor_in_alias_target functor_)

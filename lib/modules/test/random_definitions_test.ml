@@ -27,21 +27,38 @@ let parse src =
   | [], Some file -> file
   | _ :: _, _ | [], None -> failwith "a program that does not parse"
 
+type read_so_far = { ids : Symbol.Module_id.Set.t; loaded : Modules.Loaded.t }
+
 let module_id name =
   let file = Path.of_string (Format.asprintf "/%s" name) in
   Symbol.Module_id.of_file ~project_root:(Path.of_string "/") file
 
+(* The module [m], which is read once however often it is included, as the driver
+   does it. *)
+let included read_so_far m : _ Modules.included =
+  let module_id = Modules.id m in
+  let { ids; loaded } = !read_so_far in
+  if not (Symbol.Module_id.Set.mem module_id ids) then
+    read_so_far :=
+      {
+        ids = Symbol.Module_id.Set.add module_id ids;
+        loaded = Modules.Loaded.add m loaded;
+      };
+  Included (Modules.File_module { module_id; loaded = !read_so_far.loaded })
+
 (* The modules that the programs include. Two of them have a mistake of their own:
    one is missing, and one has a module in it that is not known. *)
-let rec include_ ~interface = function
+let rec include_ read_so_far ~interface = function
   | Modules.Headers _ | Module (In_include_paths _) -> Modules.Not_found
   | Module (Beside name) -> (
       let read src =
         let ({ module_; _ } : Modules.read) =
           Modules.of_implementation (module_id name) ~interface:None
-            ~include_:(include_ ~interface) (parse src)
+            ~loaded:!read_so_far.loaded
+            ~include_:(include_ read_so_far ~interface)
+            (parse src)
         in
-        Modules.Included module_
+        included read_so_far module_
       in
       match name with
       | "one" | "two" -> read "type T = int; T* make() { return nullptr; }"
@@ -56,19 +73,25 @@ module same = #include "two";|}
       | "bad" -> read "module inner = no_such_module;"
       | "a" -> (
           match interface with
-          | Some interface -> Included interface
+          | Some interface -> included read_so_far interface
           | None -> Not_found)
       | _ -> Not_found)
 
 (* What is reported for [program]. *)
 let errors { clmi; clm } =
   let lib = module_id "lib" in
+  let read_so_far =
+    ref { ids = Symbol.Module_id.Set.empty; loaded = Modules.Loaded.empty }
+  in
   let ({ module_ = interface; diagnostics = in_interface; _ } : Modules.read) =
-    Modules.of_interface lib ~include_:(include_ ~interface:None) (parse clmi)
+    Modules.of_interface lib ~loaded:!read_so_far.loaded
+      ~include_:(include_ read_so_far ~interface:None)
+      (parse clmi)
   in
   let ({ diagnostics = in_implementation; _ } : Modules.read) =
     Modules.of_implementation lib ~interface:(Some interface)
-      ~include_:(include_ ~interface:(Some interface))
+      ~loaded:!read_so_far.loaded
+      ~include_:(include_ read_so_far ~interface:(Some interface))
       (parse clm)
   in
   in_interface @ in_implementation

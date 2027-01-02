@@ -4,6 +4,7 @@ open Module_contents_intf.Types
 module type Public = sig
   type t
   type module_
+  type loaded
 
   type 'found looked_up = {
     found : ('found option, Source.Diagnostic.t) result;
@@ -41,22 +42,27 @@ module type Public = sig
                  draw, the module of the file
       v} *)
 
-  val lookup : Ast.path -> t -> entity looked_up
-  (** [lookup path m] is what [path] stands for at the top level of [m], with
-      the names that the `using`s of its file bring in. The error for a name
-      that is not there is:
+  val lookup : loaded:loaded -> Ast.path -> t -> entity looked_up
+  (** [lookup ~loaded path m] is what [path] stands for at the top level of [m],
+      with the names that the `using`s of its file bring in. The error for a
+      name that is not there is:
 
       {v error: cannot find `hidden` in module `shape` v} *)
 
-  val lookup_tag : Ast.ty_tag -> t -> entity looked_up
-  (** [lookup_tag node m] is what `struct m::name` stands for, as [lookup] is
-      for a path. The last name is looked for among the tags of the C header,
-      and the keyword must be the one that the header has. *)
+  val lookup_tag : loaded:loaded -> Ast.ty_tag -> t -> entity looked_up
+  (** [lookup_tag ~loaded node m] is what `struct m::name` stands for, as
+      [lookup] is for a path. The last name is looked for among the tags of the
+      C header, and the keyword must be the one that the header has. *)
 end
 
 module type S = sig
   open Module_contents
-  include Public with type t := t and type module_ := module_
+
+  include
+    Public
+      with type t := t
+       and type module_ := module_
+       and type loaded := Loaded.t
 
   (** {1 The paths of modules}
 
@@ -67,23 +73,28 @@ module type S = sig
       As above, the result is [Ok None] when what is wrong has been reported. *)
 
   val module_of_path :
-    first_named:First_named.t -> Token.t list -> t -> module_ looked_up
-  (** [module_of_path ~first_named segments m] is the module or functor that the
-      path [segments] stands for in [m], with the modules before it. *)
+    loaded:Loaded.t ->
+    first_named:First_named.t ->
+    Token.t list ->
+    t ->
+    module_ looked_up
+  (** [module_of_path ~loaded ~first_named segments m] is the module or functor
+      that the path [segments] stands for in [m], with the modules before it. *)
 
-  val start : Token.t list -> t -> t option
-  (** [start segments m] is the module that the first name of the path
+  val start : loaded:Loaded.t -> Token.t list -> t -> t place option
+  (** [start ~loaded segments m] is the module that the first name of the path
       [segments] stands for in [m]. If a `using` brings that name in, it is the
       module that the path of the `using` starts at: `elem` for `order`, after
       `using module elem;`. *)
 
-  val starts_at_parameter : Token.t list -> t -> bool
-  (** [starts_at_parameter segments m] is whether [start segments m] is a
-      parameter of a functor. *)
+  val starts_at_parameter : loaded:Loaded.t -> Token.t list -> t -> bool
+  (** [starts_at_parameter ~loaded segments m] is whether
+      [start ~loaded segments m] is a parameter of a functor. *)
 
-  val is_declared_there : Token.t list -> t -> bool
-  (** [is_declared_there segments m] is whether the last name of [segments] is a
-      module that is declared by its module type in the module before it. For
+  val is_declared_there : loaded:Loaded.t -> Token.t list -> t -> bool
+  (** [is_declared_there ~loaded segments m] is whether the last name of
+      [segments] is a module that is declared by its module type in the module
+      before it. For
 
       {v
       module type Holds {
@@ -103,9 +114,13 @@ module type S = sig
       only a module can be. [last] is the last name of the path to it. *)
 
   val module_type_of_path :
-    first_named:First_named.t -> Token.t list -> t -> t looked_up
-  (** [module_type_of_path ~first_named segments m] is the module type that the
-      path [segments] stands for in [m], with the modules before it. *)
+    loaded:Loaded.t ->
+    first_named:First_named.t ->
+    Token.t list ->
+    t ->
+    t looked_up
+  (** [module_type_of_path ~loaded ~first_named segments m] is the module type
+      that the path [segments] stands for in [m], with the modules before it. *)
 
   (** {1 A name in one module} *)
 

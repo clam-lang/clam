@@ -12,12 +12,13 @@ let parse src =
   Option.get (Ast.file (Cst.Node.root tree))
 
 let check src =
+  let loaded = Modules.Loaded.empty in
   let file = parse src in
   let names =
     Modules.of_implementation
       (Symbol.Module_id.of_file ~project_root:(Path.of_string "/")
          (Path.of_string "/main"))
-      ~interface:None
+      ~interface:None ~loaded
       ~include_:(fun _ -> Not_found)
       file
     |> fun { module_; diagnostics; _ } -> printed (module_, diagnostics)
@@ -29,19 +30,19 @@ let check src =
     { path = Path.of_string "/main.clm"; text = src }
   in
   let of_modules _ = failwith "the source includes nothing" in
-  let resolved = Resolve.run names file |> printed in
+  let resolved = Resolve.run ~loaded names file |> printed in
   let { Interface.own = interface; _ }, constexpr =
-    Interface.read Target.host names Implementation ~interface:None
+    Interface.read Target.host ~loaded names Implementation ~interface:None
       ~included:(Interface.prelude Target.host)
       ~checks:
-        (Check.constexpr Target.host names ~resolved ~calls ~of_modules source
-           file)
+        (Check.constexpr Target.host ~loaded names ~resolved ~calls ~of_modules
+           source file)
       file
     |> printed
   in
   let typed =
-    Check.run Target.host names ~resolved ~interface ~real:None ~constexpr
-      ~of_modules source file
+    Check.run Target.host ~loaded names ~resolved ~interface ~real:None
+      ~constexpr ~of_modules source file
     |> fun { Check.typed; diagnostics; constants = _ } ->
     printed (typed, diagnostics)
   in
