@@ -593,7 +593,7 @@ unsigned int clam_main_fad58de7_other(unsigned int clam_0_c)
   | `enum __attribute__((packed)) tight { E };` | `unsigned char` |
 
 - The type is the one that clang has, and the C checks each `enum` in what it uses of a header: `CLAM_CHECK_TYPE((enum plain){0}, unsigned int);`.
-- Clang's `-fsanitize=function` stops it all the same, as it compares the names of the types.
+- Clang's `-fsanitize=function`, which is a part of `-fsanitize=undefined`, reports it all the same, as it compares the names of the types, and not what they are. It does so for the `const` of a result too, as in `const int next(int n)`, which has no meaning in C. In the headers of our tests, a function that makes such a call has `__attribute__((no_sanitize("function")))`.
 - To write `enum color`, Core would need a type for it, with a cast wherever one becomes an integer. C can't declare an `enum` ahead either, unless its type is written, as in `enum small : uint8_t;`. So a file that only passes a pointer on, to a type that another module hides, would have to include the header if that type is an `enum` of it. Two headers that conflict would then be an error in a file that uses nothing of one of them.
 
 ### `restrict` behind a pointer is a part of the type of a function

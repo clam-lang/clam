@@ -5267,7 +5267,7 @@ int main() {
 - `CFLAGS` is split at blanks, with no quoting, as `make` splits it.
 - The flags are in the command lines of the ninja file, so a change to `CFLAGS` compiles every module again.
 - They come after those of `clam`, so `-O2` replaces its `-O0`. They can also add a warning that `clam`'s C does not pass, and as its warnings are errors, that build then fails.
-- The tests are run this way in CI, with `-fsanitize=address,undefined`. Before this, a script put a `clang` of its own on the `PATH` for them, which dune could not see.
+- The tests are run this way in CI, with `-fsanitize=address,undefined`. That also reports a call of a function through a pointer of another type. Before this, a script put a `cc` of its own on the `PATH` for them, which dune could not see.
 
 A flag of `clam` that it passes on, as `-Xcc` would be, was not taken: `CFLAGS` is what C build tools already read, and it reaches every `clang` of a build without a change to the commands that start it.
 
