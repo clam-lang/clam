@@ -14,7 +14,7 @@ let token_types : Token_type.t list =
     Property;
   ]
 
-let modifiers : Modifier.t list =
+let legend_modifiers : Modifier.t list =
   [ Declaration; Readonly; Abstract; DefaultLibrary ]
 
 let legend =
@@ -28,7 +28,7 @@ let legend =
     ~tokenModifiers:
       (List.map
          (fun modifier -> name (Modifier.yojson_of_t modifier))
-         modifiers)
+         legend_modifiers)
 
 let index_in legend item =
   match List.find_index (( = ) item) legend with
@@ -45,16 +45,16 @@ let token_type : Semantic.Name_kinds.kind -> Token_type.t = function
   | Enumerator -> EnumMember
   | Member -> Property
 
-let modifier : Semantic.Name_kinds.trait -> Modifier.t = function
+let protocol_modifier : Semantic.Name_kinds.modifier -> Modifier.t = function
   | Readonly -> Readonly
   | Abstract -> Abstract
   | In_system_header -> DefaultLibrary
 
-let modifiers_of ({ traits; site; _ } : Semantic.Name_kinds.t) =
-  let of_traits = List.map modifier traits in
+let modifiers_of ({ modifiers; site; _ } : Semantic.Name_kinds.t) =
+  let others = List.map protocol_modifier modifiers in
   match site with
-  | Declares_here _ -> Modifier.Declaration :: of_traits
-  | Uses_here -> of_traits
+  | Declares_here _ -> Modifier.Declaration :: others
+  | Uses_here -> others
 
 (* Where the token before a token starts, which its place is counted from. *)
 type previous = { line : int; start : Source.Offset.t }
@@ -73,7 +73,8 @@ let encode positions previous
     in
     let bits =
       List.fold_left
-        (fun bits modifier -> bits lor (1 lsl index_in modifiers modifier))
+        (fun bits modifier ->
+          bits lor (1 lsl index_in legend_modifiers modifier))
         0 (modifiers_of name)
     in
     ( { line; start = span.start },
