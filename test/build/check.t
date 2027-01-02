@@ -20,9 +20,9 @@ A build goes on from there:
   $ clam build -v -j1 main.clm 2>&1 | grep -v Entering
   [1/6] clamc --runtime-header
   [2/6] clamc --runtime
-  [3/6] cc target/main/main-3c4f3b90.c
-  [4/6] cc target/main/other-f4be0e34.c
-  [5/6] cc target/main/runtime.c
+  [3/6] clang target/main/main-3c4f3b90.c
+  [4/6] clang target/main/other-f4be0e34.c
+  [5/6] clang target/main/runtime.c
   [6/6] link target/main/main
   $ check main.clm
   ninja: no work to do.

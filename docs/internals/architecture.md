@@ -151,7 +151,7 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 | The operators on numbers, which both evaluators of constants use | [core_eval.md](core_eval.md) | [lib/arithmetic](../../lib/arithmetic/arithmetic.mli) |
 | What a check made of each interface, kept for the next check | [interface_artifacts.md](interface_artifacts.md) | [lib/interface_artifact](../../lib/interface_artifact/interface_artifact.mli) |
 | `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
-| Running other programs, such as ninja and `cc` | | [lib/process](../../lib/process/process.mli) |
+| Running other programs, such as ninja and `clang` | | [lib/process](../../lib/process/process.mli) |
 | What the names of a file stand for, as the phases noted it while they resolved them | [semantic.md](semantic.md) | [lib/named](../../lib/named/named.mli) |
 | Questions about the names of a program: what a name stands for, where it is declared and defined, and which names are the same thing | [semantic.md](semantic.md) | [lib/semantic](../../lib/semantic/workspace.mli) |
 | The language server, which converts the requests of an editor to those questions | [lsp.md](lsp.md) | `lib/lsp` |
@@ -173,7 +173,7 @@ source -> lex -> parse -> CST/AST
                 generics and functors instantiated
   -> backend    one C file for each module, and a second one if it applies
                 functors
-  -> link       cc compiles each C file, and links them
+  -> link       clang compiles each C file, and links them
 ```
 
 - `modules` comes before `resolve` because resolving `counts::Map` will need the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
@@ -330,15 +330,15 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 | Program | What it does | What it starts |
 |---|---|---|
-| `clamc` | turns one module into C: `main.c`, and `main.functors.c` if it applies functors | `cc -E -v`, and only for a module that has to do with C headers |
-| `clam` | finds the modules of a program, and has ninja run `clamc` and `cc` on each. It creates packages too. See [build.md](build.md). | ninja, git, and the program for `clam run` |
+| `clamc` | turns one module into C: `main.c`, and `main.functors.c` if it applies functors | `clang -E -v`, and only for a module that has to do with C headers |
+| `clam` | finds the modules of a program, and has ninja run `clamc` and `clang` on each. It creates packages too. See [build.md](build.md). | ninja, git, and the program for `clam run` |
 | `clam-lsp` | answers an editor's questions. See [lsp.md](lsp.md). | the same as `clamc` |
 | `clam-fmt` | formats files. See [formatter.md](formatter.md). | nothing |
 | `clam-scip` | writes an index of SCIP of the modules in a directory, for code browsers and review tools. See [semantic.md](semantic.md), "An index of SCIP". | the same as `clamc` |
 
-### `clamc` runs `cc` to find the C headers
+### `clamc` runs `clang` to find the C headers
 
-`clamc` never has `cc` compile anything. But a module with
+`clamc` never has `clang` compile anything. But a module with
 
 ```c
 module c = #include "<stdlib.h>";
@@ -347,9 +347,9 @@ int f(int n) {
 }
 ```
 
-needs `stdlib.h`, and only the C compiler knows which directories it looks in. So the driver runs `cc -E -v` on an empty file, reads the list of directories from what it prints, and gives that to libclang, which is a library in `clamc` and reads the header.
+needs `stdlib.h`, and only the C compiler knows which directories it looks in. So the driver runs `clang -E -v` on an empty file, reads the list of directories from what it prints, and gives that to libclang, which is a library in `clamc` and reads the header.
 
-This happens at most once in a run. It happens with `-fsyntax-only` too, and also if only an interface that the module includes has C headers. For any other module `cc` is not started, as asking it takes longer than the rest of the compiler does.
+This happens at most once in a run. It happens with `-fsyntax-only` too, and also if only an interface that the module includes has C headers. For any other module `clang` is not started, as asking it takes longer than the rest of the compiler does.
 
 ### Flags have clang's names
 

@@ -58,6 +58,9 @@
           # It makes the encoding of SCIP from lib/scip_proto/scip_proto.proto.
           nativeBuildInputs = [ pkgs.ocamlPackages.ocaml-protoc ];
           nativeCheckInputs = [
+            # `clam` compiles its C with it. This is nix's wrapper, which knows where
+            # libc is, for the LLVM of `libclang` above.
+            pkgs.llvmPackages.clang
             pkgs.ninja
             pkgs.git
           ];

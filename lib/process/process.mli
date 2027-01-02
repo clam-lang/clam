@@ -1,4 +1,4 @@
-(** Runs the other programs that Clam needs, such as `ninja`, `cc` and `git`,
+(** Runs the other programs that Clam needs, such as `ninja`, `clang` and `git`,
     and waits for each to end.
 
     No function here uses a shell, so an argument is given to the program as it

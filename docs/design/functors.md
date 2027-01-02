@@ -79,7 +79,7 @@ They are apart because of what has to be compiled again. The C has the lines of 
 bool main_a_holds(Cell* c, int k)       // a comment at the top of coll.clm makes this line 10
 ```
 
-So a new comment in `coll.clm` changes the C of `holds`. In `main.c`, it would have `cc` compile all of `main` again, and every other module that applies `cell`. Now `cc` compiles only `main.functors.c`. `clamc` runs again for `main` in any case, as it reads the body of `cell`, but it writes the same `main.c`, and the build stops there.
+So a new comment in `coll.clm` changes the C of `holds`. In `main.c`, it would have `clang` compile all of `main` again, and every other module that applies `cell`. Now `clang` compiles only `main.functors.c`. `clamc` runs again for `main` in any case, as it reads the body of `cell`, but it writes the same `main.c`, and the build stops there.
 
 - There is one such file for a module, and not one for each application. `clam` lists all files for ninja before anything is compiled. It parses each module for its includes, so it sees whether `main.clm` has an application, and lists `main.functors.c` if so. It does not see those that the body of a functor adds, which can be in another file.
 - `coll.c` has nothing for `cell`. Two modules that apply `cell` to `int_ord` each have their own code, as each application has its own variables and functions.
@@ -121,7 +121,7 @@ If `cell` calls `stdio::printf`, the C of `a::holds` needs `<stdio.h>`. So `main
 ## What it costs
 
 - The body is compiled again for each application, also for two with the same argument. An application in a body is one more for each application around it.
-- A change to the body of `cell` has `clamc` run again for `main`, also if `coll` has a `.clmi`. `cc` compiles `main.functors.c` again, and not `main.c`.
+- A change to the body of `cell` has `clamc` run again for `main`, also if `coll` has a `.clmi`. `clang` compiles `main.functors.c` again, and not `main.c`.
 - A module that applies a functor has one more C file to compile.
 - A library with a functor has to ship its source.
 

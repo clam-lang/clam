@@ -20,9 +20,9 @@ followed as those of the file are.
   [2/8] clamc parts/shape.clm
   [3/8] clamc --runtime-header
   [4/8] clamc --runtime
-  [5/8] cc target/main/main-3c4f3b90.c
-  [6/8] cc target/main/shape-7579c626.c
-  [7/8] cc target/main/runtime.c
+  [5/8] clang target/main/main-3c4f3b90.c
+  [6/8] clang target/main/shape-7579c626.c
+  [7/8] clang target/main/runtime.c
   [8/8] link target/main/main
   $ ./target/main/main
 
@@ -32,7 +32,7 @@ A change to the file that is included is found:
   $ build
   [1/5] clamc main.clm
   [2/4] clamc parts/shape.clm
-  [3/4] cc target/main/shape-7579c626.c
+  [3/4] clang target/main/shape-7579c626.c
   [4/4] link target/main/main
   $ ./target/main/main
   [254]
@@ -64,8 +64,8 @@ file of the applications is a part of the plan then:
   > EOF
   $ build
   [1/4] clamc main.clm
-  [2/4] cc target/main/main-3c4f3b90.c
-  [3/4] cc target/main/main-3c4f3b90.functors.c
+  [2/4] clang target/main/main-3c4f3b90.c
+  [3/4] clang target/main/main-3c4f3b90.functors.c
   [4/4] link target/main/main
   $ ./target/main/main
 

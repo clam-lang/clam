@@ -52,7 +52,7 @@ So there is one `count` and one `sum`, each with one address, and a call costs w
 
 ## What it costs
 
-- A change to `lib.clm` runs `clamc` again on each module whose code needs the binding of `s`. `cc` runs only if their C is different.
+- A change to `lib.clm` runs `clamc` again on each module whose code needs the binding of `s`. `clang` runs only if their C is different.
 - A library with such a module has to ship its `.clm` or a compiled form of it, as it has to for a functor or a generic function.
 
 ## Rejected

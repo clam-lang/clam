@@ -28,7 +28,7 @@
      recheck/interfaces/100  recheck/interfaces/200  recheck/interfaces/400
 
    A run is what `clamc` does for a file, with the text of each diagnostic. It
-   leaves out the start of the process and `cc -E -v`, which is asked only once
+   leaves out the start of the process and `clang -E -v`, which is asked only once
    in a process.
 
    Before anything is measured, each program is compiled once to see that it

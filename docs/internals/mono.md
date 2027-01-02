@@ -199,7 +199,7 @@ int main() {
 
 `Lower` gives the Core of `main` every struct that `main` sees, so also `Cache`. `Mono` goes through what `main` declares and does, and keeps `Point`, with the structs that are inside it (`Aggregates.needed_in_core`).
 
-If `Cache` stayed, then each change to it would change the C of `main`, and `cc` would compile `main` again for nothing ([build.md](build.md)).
+If `Cache` stayed, then each change to it would change the C of `main`, and `clang` would compile `main` again for nothing ([build.md](build.md)).
 
 ## What a name stands for can be C's
 

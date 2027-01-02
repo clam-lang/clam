@@ -81,7 +81,7 @@ What it writes compiles with `clam.h` beside it:
   $ mkdir by_hand && clamc f.clm -o by_hand/f.c
   $ clamc --runtime -o by_hand/runtime.c
   $ clamc --runtime-header -o by_hand/clam.h
-  $ (cd by_hand && cc -std=c23 -c f.c runtime.c && ls)
+  $ (cd by_hand && clang -std=c23 -c f.c runtime.c && ls)
   clam.h
   f.c
   f.o
@@ -126,6 +126,10 @@ The builder:
       = in f.clm
   [2]
   $ mkdir only && ln -s $(command -v clamc) only/clamc
+  $ PATH=$PWD/only $(command -v clam) build f.clm
+  clam: `clang` is not on the PATH
+  [2]
+  $ ln -s $(command -v clang) only/clang
   $ PATH=$PWD/only $(command -v clam) build f.clm
   clam: `ninja` is not on the PATH
   [2]

@@ -40,7 +40,7 @@ let rule ~command ~id ~base ~input ~deps =
 let rule_as_c ~id ~base ~input =
   Format.printf
     "(rule (alias runtest) (deps (env_var CFLAGS)) (action (progn \
-     (with-stdout-to %s.as_c.actual (system \"cc -x c -std=c23 -w \
+     (with-stdout-to %s.as_c.actual (system \"clang -x c -std=c23 -w \
      -ffp-contract=off $CFLAGS -o %s.as_c %%{dep:../%s} && ./%s.as_c\")) (diff \
      ../%s.stdout %s.as_c.actual))))\n"
     id id input id base id

@@ -66,12 +66,12 @@ let c_bases scanned = base scanned :: functors_base scanned
 (* The step from the C of a module to its object. After `||` is what has to be
    there first and does not count as an input:
 
-     build main.o: cc main.c || clam.h
+     build main.o: clang main.c || clam.h
 
    So `clam.h` is there for the first build. After that the depfile says which
    files include it. *)
 let compile_c t base =
-  Format.asprintf "build %s: cc %s || %s\n"
+  Format.asprintf "build %s: clang %s || %s\n"
     (path (object_file t base))
     (path (c_file t base))
     (path (header t))
@@ -83,14 +83,14 @@ let compile_c t base =
        role = --root
        warnings = 'main.warnings'
        errors = 'main.errors'
-     build main.o: cc main.c || clam.h
+     build main.o: clang main.c || clam.h
 
    If `main.clm` applies a functor, the first step also makes
    `main.functors.c`, and there is a third step:
 
      build main.c | main.warnings main.functors.c: clamc main.clm | ...
-     build main.o: cc main.c || clam.h
-     build main.functors.o: cc main.functors.c || clam.h
+     build main.o: clang main.c || clam.h
+     build main.functors.o: clang main.functors.c || clam.h
 
    Before the colon is what the step makes, and after it what it reads. What is
    after a `|` is not on the command line.
@@ -175,25 +175,28 @@ rule runtime
 (* How the C compiler is run. The macros of `-D` are not given, as they are in
    the C. This is a debug build:
 
-   - `-O0` is given as the `cc` of nix optimizes without it.
+   - `-O0` is given as the `clang` of nix optimizes without it.
    - `-gno-column-info` is given as a column would be that of the C. `#line`
      only gives a line. *)
 let cc_rule { options = { include_paths; c_flags; _ }; _ } =
   Format.asprintf
-    {|rule cc
-  command = cc -g -gno-column-info -O0 %s -c $in -o $out -MD -MF $out.d
+    {|rule clang
+  command = %s -g -gno-column-info -O0 %s -c $in -o $out -MD -MF $out.d
   depfile = $out.d
   deps = gcc
-  description = cc $in
+  description = %s $in
 |}
+    C_include.compiler
     (words (C_backend.compiler_flags @ path_flags "I" include_paths @ c_flags))
+    C_include.compiler
 
 let link_rule { options = { library_paths; libraries; c_flags; _ }; _ } =
   Format.asprintf
     {|rule link
-  command = cc -o $out $in %s
+  command = %s -o $out $in %s
   description = link $out
 |}
+    C_include.compiler
     (words (c_flags @ path_flags "L" library_paths @ flags "l" libraries))
 
 let c_flags_of_environment () =

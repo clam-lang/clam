@@ -390,7 +390,7 @@ CLAM_CHECK_FUNCTION((next), int, (int));
 CLAM_CHECK_TYPE(&(level), int*);
 ```
 
-These are macros in `clam.h`, each a `static_assert` whose message names the type. They are in one block after the types (`write_assertions`). `cc` can be another compiler than the clang that reads the headers, or have an option such as `-fshort-enums`.
+These are macros in `clam.h`, each a `static_assert` whose message names the type. They are in one block after the types (`write_assertions`). `clang` can be another version than the one that reads the headers, or have an option such as `-fshort-enums`.
 
 | What is taken for granted | Where it is checked |
 | --- | --- |
@@ -668,7 +668,7 @@ struct clam_main_fad58de7_Kept { struct clam_array2_int clam_0; struct clam_main
 ```
 
 - A struct is defined if the code needs its size or a member: for a local, a parameter or a result of a function that is defined or called, a place that is read or written, or a member of another such struct. Everything else is only declared. [Aggregates](../../lib/aggregates/aggregates.mli) finds out which is which.
-- So the C stays as it is when a struct changes that the module only passes on, and `cc` does not run. That is most of all for the structs behind abstract types, which the module can't look into.
+- So the C stays as it is when a struct changes that the module only passes on, and `clang` does not run. That is most of all for the structs behind abstract types, which the module can't look into.
 - If one that is needed was left out by mistake, the C would not compile.
 - [Core_layout](../../lib/core_layout/core_layout.mli) looks at all that have members in the Core, as a type that is too large is an error also behind a pointer. A struct that another module hides is not among them ([mono.md](mono.md)). If it is too large, that is an error in its own module.
 
@@ -926,7 +926,7 @@ int clam_dbg_b1da4861_add(struct clam_slice_int clam_0_a, int clam_1_i)
 
 The C compiler counts on from a `#line` by itself, so there is one only where it would count to another line. `clam_2_tmp` needs none: after line 1 comes line 2.
 
-- `clam build` gives `-g` to both `clamc` and `cc`.
+- `clam build` gives `-g` to both `clamc` and `clang`.
 - C's `main` is at the line of the program's, so that a breakpoint on `main` stops there.
 - The functions of `clam.h` have no debug information with clang (`CLAM_HELPER`), so a step goes over them.
 - A local still has its name in the C, as `clam_0_count`.
@@ -948,7 +948,7 @@ Every phase is a function from values to values. The driver does what is left: i
 
 - `Driver.compile` checks one module and gives its C. That of the program's root ends with C's `main`.
 - `Driver.runtime` is the C that a program needs once, and `Driver.header` is `clam.h`, which both include.
-- Nothing here runs the C compiler, except to ask where it looks for headers: `cc -E -v`, when a module has to do with C headers. [architecture.md](architecture.md) says why.
+- Nothing here runs the C compiler, except to ask where it looks for headers: `clang -E -v`, when a module has to do with C headers. [architecture.md](architecture.md) says why.
 - `-fverify-intermediate-code` runs `Core_check` after `Lower` and after `Mono`. So it says which of the two made a mistake.
 
 ## Clang's warnings are shown in the module
@@ -994,7 +994,7 @@ warning: suspicious format string
 - After `#define LIMIT limit`, `old::LIMIT` is another name for the variable `limit`, and the C has `limit`. So there is a warning if `limit` is deprecated. There is none for what any other macro uses, such as `(limit + 1)`, as its line is the header's.
 - Clang does not say that a header warns of a call (`__attribute__((warning("careful")))`), as it only reads the C. `Marked_calls` finds such calls in Core.
 - The deferred statement is in the C twice, once for each way out. Both copies have one span, so the warning is shown once.
-- Such a flag is also turned off for `cc`, as it is up to the program (`C_backend.compiler_flags`). `-Wformat` also turns on `-Wnonnull`, so that has a text too. Only an argument for a `...` still gets it, as the types find any other.
+- Such a flag is also turned off for `clang`, as it is up to the program (`C_backend.compiler_flags`). `-Wformat` also turns on `-Wnonnull`, so that has a text too. Only an argument for a `...` still gets it, as the types find any other.
 - C that is nested deeper than clang reads, which is 2048 brackets, gets the error `code is nested too deeply`. In a chain of `? :`, each one is in the `else` of the one before in the C, so more than about 2000 of them are an error. A chain of `else if` is flat in the C and has no such limit. Not taken: labels and `goto` in place of braces, for programs that nobody writes.
 - Any other error in the C, or a warning about a line that no part of the module asked for, raises. Either is a bug in the compiler.
 
@@ -1010,10 +1010,10 @@ warning: clang warns about the C that this is compiled to
 
 With `-fverify-intermediate-code` it raises. All tests have that option, also the random ones, so that we find it first. It is the user's program or our C that clang warns about, and only someone who looks can tell which.
 
-- **If it is about the program**, give it a text: a constructor of `kind` in `c_warnings.ml`, an arm for its flag in `kind_of_flag`, and one in `diagnostic`. Turn the flag off for `cc` in `C_backend.compiler_flags`, and add a case to `test/cases/run`.
+- **If it is about the program**, give it a text: a constructor of `kind` in `c_warnings.ml`, an arm for its flag in `kind_of_flag`, and one in `diagnostic`. Turn the flag off for `clang` in `C_backend.compiler_flags`, and add a case to `test/cases/run`.
 - **If it is about our C**, change what the backend writes.
 
-`cc` parses the C again, as libclang can't generate code. That costs a few milliseconds for each module, and only a run of `clamc` that makes C does it: not `-fsyntax-only` or `--emit-core`.
+`clang` parses the C again, as libclang can't generate code. That costs a few milliseconds for each module, and only a run of `clamc` that makes C does it: not `-fsyntax-only` or `--emit-core`.
 
 ## The C has to be compiled with our flags
 
@@ -1021,7 +1021,7 @@ They are `C_backend.compiler_flags`:
 
 | Flag | Why |
 |---|---|
-| `-std=c23 -D_DEFAULT_SOURCE` | glibc then declares what it does for a plain `cc`, and not only ISO C. The headers are read with the same two (`C_include.dialect`). |
+| `-std=c23 -D_DEFAULT_SOURCE` | glibc then declares what it does for a plain `clang`, and not only ISO C. The headers are read with the same two (`C_include.dialect`). |
 | `-fno-strict-aliasing` | the language has no such rule |
 | `-ffp-contract=off` | two floating steps are not made into one |
 | `-Werror` and strict warnings | a warning in the C is a bug in the backend |
