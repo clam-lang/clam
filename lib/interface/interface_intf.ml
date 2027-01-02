@@ -48,13 +48,7 @@ module Types = struct
     | Null  (** a null pointer, as `NULL` *)
 
   (** Where the value of a floating constant can be used. *)
-  and usable =
-    | Everywhere
-    | Not_in_constant
-        (** in what the program computes and in the initializer of a variable,
-            but not where a constant is needed: `#define NOTHING (0.0 / 0.0)` of
-            a C header. Clang says so, as [Arithmetic.In_constant] does of what
-            is written in Clam. `NAN` of `<math.h>` is not one of these. *)
+  and usable = Symbol.C_key.usable = Everywhere | Not_in_constant
 
   (** What evaluating a C expression gives: a place that can be assigned to, as
       `errno`, or only a value, as `(counter + 1)`. *)
