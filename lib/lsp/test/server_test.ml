@@ -372,6 +372,67 @@ int f() { return shape::one(); }
 //                      ^^^ one
 |}
 
+let%expect_test
+    "a file open under two URIs has the URI of the text that is read" =
+  (* `area` is on another line in each. Which of the two is read depends on the
+     hash table of the server, but the range must be that of `area` in the text
+     at the URI. *)
+  let through_link =
+    ("link/shape.clm", {|int area(int side) { return side * side; }
+|})
+  in
+  let through_real =
+    ("real/shape.clm", {|
+
+int area(int side) { return side * side; }
+|})
+  in
+  let main =
+    ( "link/main.clm",
+      {|module shape = #include "shape";
+int twice(int side) { return 2 * shape::area(side); }
+|}
+    )
+  in
+  let range_of_area = function
+    | "link/shape.clm" -> "1:5-1:9"
+    | "real/shape.clm" -> "3:5-3:9"
+    | name -> failwith name
+  in
+  let definition_with opened =
+    session ~folders:[ "link" ] @@ fun session ->
+    Fs.make_directory Path.(session.directory / "real");
+    Fs.symlink ~target:(Path.of_string "real") Path.(session.directory / "link");
+    List.iter (open_file session) (opened @ [ main ]);
+    ignore (session.received session.open_files);
+    match
+      session.answer_of "textDocument/definition"
+        [
+          text_document session.directory "link/main.clm";
+          ("position", `Assoc [ ("line", `Int 1); ("character", `Int 40) ]);
+        ]
+    with
+    | Error error -> print_endline (error_message session.directory error)
+    | Ok locations ->
+        Get.to_list locations
+        |> List.iter (fun location ->
+            let name =
+              path_of_uri session.directory (Get.member "uri" location)
+              |> Path.to_string
+            in
+            let range = show_range (Get.member "range" location) in
+            if String.equal range (range_of_area name) then
+              print_endline "the URI and the range are of one text"
+            else Format.printf "%s has no `area` at %s@." name range)
+  in
+  definition_with [ through_link; through_real ];
+  definition_with [ through_real; through_link ];
+  [%expect
+    {|
+    the URI and the range are of one text
+    the URI and the range are of one text
+    |}]
+
 let%expect_test "a client that can watch files is asked to" =
   let show capabilities =
     session ~capabilities @@ fun { received; _ } ->
