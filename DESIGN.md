@@ -5769,7 +5769,7 @@ double at_run_time(double a) {
 - The rule is about each operation that is evaluated, and not about the value that the constant has in the end. It is one for `+`, `-`, `*` and `/`. `-x`, a comparison and a conversion of a NaN are fine.
 - It is what clang does. C23 leaves it open, and then Clam follows clang and is never more lenient ("Goals"). Integers already had it: `1 / 0` is an error.
 - It holds wherever a constant is needed, so also for the length of an array, an enumerator and a `case` label. The initializer of a variable is none of these: clang accepts `0.0 / 0.0` there, and a call in it follows the same rule as the initializer.
-- A constant can still be a NaN or an infinity from a C header, as `NAN` and `INFINITY` of `<math.h>`, which clang accepts too. But `NAN + 1` is an error, as the result is a NaN again. A macro that clang rejects in a `constexpr` constant, as `#define NOTHING (0.0 / 0.0)`, is not a constant for one in Clam, and can be used everywhere else.
+- A constant can still be a NaN or an infinity from a C header, as `NAN` and `INFINITY` of `<math.h>`, which clang accepts too. But `NAN + 1` is an error, as the result is a NaN again. A macro that clang rejects in a `constexpr` constant, as `#define NOTHING (0.0 / 0.0)`, is not a constant in Clam either. It can be used in what the program computes and in the initializer of a variable.
 - The alternative was the arithmetic of IEC 60559 at compile time too, which gives every operation a value. Then a mistake in a constant would become a NaN in silence.
 
 #### An integer constant expression computes with integers
@@ -5824,7 +5824,7 @@ constexpr int SAME = -1 << 4;       // error: evaluation of a constant failed, t
 
 - Clang knows the value of each, and has an error only for how it is written. Who uses a header of the system cannot edit it. `-1 << 4` in Clam can be written as `-16`.
 - Nothing fails later, as the C that Clam generates has only the value.
-- The alternative was to ask clang for each integer macro if it can be a `constexpr` constant, as it is asked for the floating ones. A mask of a system header could then no longer be used.
+- The alternative was to ask clang for each integer macro if it can be a `constexpr` constant, as it is asked for the floating ones. A mask of a system header could then no longer be used. A floating macro that clang rejects there is a division by zero or a NaN, as `(0.0 / 0.0)`, and stays an error. None of the macros of `<math.h>` and `<float.h>` of glibc is one.
 
 #### It is not `volatile` or `restrict`
 

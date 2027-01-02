@@ -1,0 +1,12 @@
+// A floating macro that is no constant for clang, in a label.
+module own = #include "own.h";
+
+int f(int n) {
+    switch (n) {
+        case own::NOTHING != 0: return 1;
+        case 2 + (own::A_NAN != own::A_NAN): return 2; // fine
+        default: return 0;
+    }
+}
+
+int main() { return 0; }

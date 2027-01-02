@@ -29,6 +29,17 @@ let is_floating : Interface.constant -> bool = function
   | C_string _ | Null ->
       false
 
+(* A macro that C has no constant for, also in the argument of a call. *)
+let no_constant { named; _ } e : Constant.forbidden option =
+  find_all expr (expr_syntax e)
+  |> List.find_map (fun e ->
+      match (e, named e) with
+      | ( Expr_path _,
+          Constant (Floating_constant { origin = C_macro Not_in_constant; _ }) )
+        ->
+          Some { Constant.at = State.expr_span e; operand = Not_a_constant }
+      | _ -> None)
+
 (* The first operand of [e] that cannot be in an integer constant expression.
    What is not evaluated counts too, as in C. What C does not have, as `"ab".len`,
    `p ?? q` and a call of a `constexpr` function, is a value. *)
@@ -67,6 +78,11 @@ let rec operand names ~whole e : Constant.forbidden option =
       None
 
 let check names ~whole e =
-  match operand names ~whole e with
+  let found =
+    match no_constant names e with
+    | Some found -> Some found
+    | None -> operand names ~whole e
+  in
+  match found with
   | None -> Ok ()
   | Some forbidden -> Error (Constant.Forbidden forbidden)

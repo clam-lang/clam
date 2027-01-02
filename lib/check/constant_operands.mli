@@ -53,4 +53,5 @@ val check : names -> whole:Ty.t -> Ast.expr -> (unit, Constant.error) result
 
     It looks at the syntax, as the typed tree has only `2` for `(int)2.5`. A
     call is a value, with what is in its arguments: C has no `constexpr`
-    functions. *)
+    functions. A macro that C has no constant for, as `(0.0 / 0.0)`, is
+    [Not_a_constant]. *)
