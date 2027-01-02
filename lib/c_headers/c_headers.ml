@@ -1305,8 +1305,16 @@ type 'unit macros = {
   unreadable : (string * Modules.unusable_macro) list;
 }
 
-(* The last definition of each, by name. `#define BEGIN {` is not readable: the
-   bracket that it opens in a probe would take in all the probes after it. *)
+(* `#define _STDIO_H`. The first token of a definition is the name. *)
+let is_empty_macro = function [ _ ] -> true | _ -> false
+
+(* The last definition of each, by name. Two kinds without parameters are not
+   readable:
+
+     #define BEGIN {     the bracket that it opens in a probe would take in all
+                         the probes after it
+     #define _STDIO_H    every probe of it is an error, and a header can have
+                         hundreds *)
 let macros_of unit_ declarations =
   let macros =
     declarations
@@ -1315,14 +1323,17 @@ let macros_of unit_ declarations =
     |> List.map (fun cursor -> (Clang.name cursor, cursor))
     |> List.to_seq |> String.Map.of_seq
   in
-  let unbalanced = unbalanced (String.Map.map (Clang.tokens unit_) macros) in
+  let tokens = String.Map.map (Clang.tokens unit_) macros in
+  let unbalanced = unbalanced tokens in
   let readable, unreadable =
     String.Map.bindings macros
     |> List.partition_map (fun (name, cursor) ->
         if Clang.is_function_like cursor then
           Either.Right (name, Modules.Has_parameters)
-        else if String.Set.mem name unbalanced then
-          Right (name, No_usable_expression)
+        else if
+          String.Set.mem name unbalanced
+          || is_empty_macro (String.Map.find name tokens)
+        then Right (name, No_usable_expression)
         else Left (name, cursor))
   in
   { readable; unreadable }
