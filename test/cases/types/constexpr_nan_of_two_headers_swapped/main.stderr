@@ -1,0 +1,8 @@
+error: attempt to use a non-constant value in a constant
+    ┌─ main.clm:9:37
+  9 │  constexpr double DIVIDED_INFINITE = divided::INF;
+    │                                      ^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a constant
+    ┌─ main.clm:10:36
+ 10 │  constexpr double DIVIDED_NOTHING = divided::NOT;
+    │                                     ^^^^^^^^^^^^ non-constant value

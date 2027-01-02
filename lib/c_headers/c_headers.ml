@@ -1045,17 +1045,22 @@ let typedef import cursor name =
 let constant_key name : Interface.constant -> C_key.t = function
   | Integer_constant { ty; value } ->
       let ty = Format.asprintf "%a" Integer.pp ty in
-      Constant { name; ty; value = Z.to_string value }
-  | Floating_constant { ty; value; usable = _ } ->
+      Constant { name; ty; value = Z.to_string value; usable = Everywhere }
+  | Floating_constant { ty; value; usable } ->
       let ty = Format.asprintf "%a" Floating.pp ty in
       Constant
-        { name; ty; value = Format.asprintf "%a" Floating.pp_value value }
+        {
+          name;
+          ty;
+          value = Format.asprintf "%a" Floating.pp_value value;
+          usable;
+        }
   | C_string { units; _ } ->
       let value =
         Iarray.to_list units |> List.map string_of_int |> String.concat " "
       in
-      Constant { name; ty = "string"; value }
-  | Null -> Constant { name; ty = "nullptr"; value = "" }
+      Constant { name; ty = "string"; value; usable = Everywhere }
+  | Null -> Constant { name; ty = "nullptr"; value = ""; usable = Everywhere }
   | Enumerator _ -> failwith "an enumerator of C's with a type of its own"
   | Enum_constant _ -> failwith "a macro of C's that is a value of an enum"
   | Bool_constant _ -> failwith "a macro of C's that is a `bool`"

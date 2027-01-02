@@ -1,0 +1,12 @@
+// The macros of both headers have the same name, type and value, and only those
+// of `built_in.h` can be the value of a constant. It does not matter which
+// header is read first.
+module built_in = #include "built_in.h";
+module divided = #include "divided.h";
+
+constexpr double INFINITE = built_in::INF; // fine
+constexpr double NOTHING = built_in::NOT; // fine
+constexpr double DIVIDED_INFINITE = divided::INF;
+constexpr double DIVIDED_NOTHING = divided::NOT;
+
+int main() { return 0; }

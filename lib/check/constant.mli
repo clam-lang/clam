@@ -227,8 +227,9 @@ val position : Typed.expr -> at_most:int -> (int, error) result
 val required_position :
   call:call -> Typed.expr -> at_most:int -> (int, error) result
 (** [required_position ~call e ~at_most] is {!position} for an index that must
-    be a constant, as that of a designator. A call in it is given to [call], as
-    {!required} does:
+    be a constant, as that of a designator. Like {!required}, it gives a call in
+    it to [call], and a division by zero or a NaN in it is an error
+    ([Arithmetic.In_constant]):
 
     {v int[*] xs = { [twice(2)] = 7 };     call twice [(int, 2)] v} *)
 

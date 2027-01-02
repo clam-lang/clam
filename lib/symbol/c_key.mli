@@ -48,6 +48,15 @@ type record =
       (** a struct with no tag that is written inside [parent], by which of the
           nodes there it is *)
 
+(** Where the value of a constant can be used. *)
+type usable =
+  | Everywhere
+  | Not_in_constant
+      (** in what the program computes and in the initializer of a variable, but
+          not where a constant is needed: `#define NOTHING (0.0 / 0.0)` of a C
+          header. Clang says so, as [Arithmetic.In_constant] does of what is
+          written in Clam. `NAN` of `<math.h>` is not one of these. *)
+
 (** A function, a variable, a type name or a constant. *)
 type t =
   | Linked of string  (** a function or a variable *)
@@ -56,9 +65,11 @@ type t =
           function *)
   | Typedef of { name : string; headers : C_include.t }
       (** a typedef, or the name of a tag, as `struct stat` *)
-  | Constant of { name : string; ty : string; value : string }
-      (** a macro or an enumerator with a value, as C writes its type and value
-      *)
+  | Constant of { name : string; ty : string; value : string; usable : usable }
+      (** a macro or an enumerator with a value, as C writes its type and value.
+          `#define INF (1.0 / 0.0)` in one header and `#define INF
+          (__builtin_inf())` in another have one value and two keys, as only the
+          second can be the value of a constant. *)
 
 val compare : t -> t -> int
 val compare_record : record -> record -> int
