@@ -62,10 +62,11 @@ val create :
     and [source] is the file that they are written in. *)
 
 val call : t -> State.t -> Constant.call
-(** [call t st f args ~at] runs the call [at] of the function [f] with [args],
-    where a constant is needed. It checks and lowers [f] first if that was not
-    done yet, and so each function of the module that [f] calls. What is wrong
-    with the body of one is reported to [st], once, and a call of it is then
+(** [call t st ~floating f args ~at] runs the call [at] of the function [f] with
+    [args], where a constant is needed, with [floating] for the operators of
+    floating types. It checks and lowers [f] first if that was not done yet, and
+    so each function of the module that [f] calls. What is wrong with the body
+    of one is reported to [st], once, and a call of it is then
     [Already_reported]. *)
 
 type checked

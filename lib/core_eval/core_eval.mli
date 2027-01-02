@@ -221,6 +221,7 @@ val default_depth : int
     `-fconstexpr-depth=N` does not say: 512, as in clang. *)
 
 val call :
+  floating:Arithmetic.floating_rule ->
   steps:int ->
   depth:int ->
   bodies:bodies ->
@@ -228,9 +229,9 @@ val call :
   function_ ->
   value list ->
   (value, 'stop failure) result
-(** [call ~steps ~depth ~bodies ~find f args] is the result of calling [f] with
-    [args], one for each parameter. [bodies] has the members of every struct
-    that a value in it can have. A function that returns `void` gives
+(** [call ~floating ~steps ~depth ~bodies ~find f args] is the result of calling
+    [f] with [args], one for each parameter. [bodies] has the members of every
+    struct that a value in it can have. A function that returns `void` gives
     [Filled Zero].
 
     [find] gives the functions that [f] calls. A call of one that it gives an
@@ -246,6 +247,10 @@ val call :
 
     A pointer to a function is not equal to null. Two pointers to functions stop
     the evaluation with [Compares_functions].
+
+    [floating] says whether `a / b` and the other operators of floating types
+    stop the evaluation at a division by zero or a NaN, as they do where a
+    constant is needed.
 
     [steps] is how many steps the evaluation can take, in all the calls: each
     statement that is run is a step, and so is each turn of a loop. It is

@@ -38,8 +38,8 @@ let problem = function
       | Division_by_zero -> "division by zero"
       | Out_of_bounds -> "out of bounds"
       | Null_pointer -> "null pointer"
-      | Shift_count | Shift_of_negative | Does_not_fit | No_enumerator
-      | Outside _ ->
+      | Not_a_number | Shift_count | Shift_of_negative | Does_not_fit
+      | No_enumerator | Outside _ ->
           "another check")
   | Freed -> "freed"
   | Reinterpreted -> "reinterpreted"
@@ -82,7 +82,7 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
   let f =
     snd (List.find (fun (s, _) -> String.equal (Symbol.name s) name) functions)
   in
-  match call ~steps ~depth ~bodies ~find f args with
+  match call ~floating:At_run_time ~steps ~depth ~bodies ~find f args with
   | Ok value -> Format.printf "%a@." pp_value value
   | Error (Failed { problem = p; places }) -> (
       let text { at; function_ = _ } = Source.Span.text src at in

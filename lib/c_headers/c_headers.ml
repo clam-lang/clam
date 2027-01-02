@@ -1046,7 +1046,7 @@ let constant_key name : Interface.constant -> C_key.t = function
   | Integer_constant { ty; value } ->
       let ty = Format.asprintf "%a" Integer.pp ty in
       Constant { name; ty; value = Z.to_string value }
-  | Floating_constant { ty; value } ->
+  | Floating_constant { ty; value; usable = _ } ->
       let ty = Format.asprintf "%a" Floating.pp ty in
       Constant
         { name; ty; value = Format.asprintf "%a" Floating.pp_value value }
@@ -1152,6 +1152,7 @@ let rec tags import cursor =
    answers together. The number is that of the macro in the list of all. *)
 
 let constant_probe = Format.asprintf "clam_constant_%d"
+let constexpr_probe = Format.asprintf "clam_constexpr_%d"
 let null_probe = Format.asprintf "clam_null_%d"
 let place_probe = Format.asprintf "clam_place_%d"
 let result_probe = Format.asprintf "clam_result_%d"
@@ -1165,6 +1166,8 @@ let elsewhere_probe = Format.asprintf "clam_elsewhere_%d"
      is in a function, where its initializer need not be constant.
    - constant: Is it a constant? The initializer of a `static` has to be one, so
      what has an effect is an error.
+   - constexpr: Can it be the value of a `constexpr` constant? `(0.0 / 0.0)` is
+     a constant, and cannot.
    - null: Is it a null pointer constant? A conditional with it and an `int*` is
      an `int*` only then, or if the macro is an `int*` itself.
    - place: Does it have an address, as a variable does?
@@ -1178,6 +1181,9 @@ let probes_of i name =
     Probe.value_probe i name;
     Format.asprintf "void %s(void) { static __auto_type clam_value = (%s); }\n"
       (constant_probe i) name;
+    Format.asprintf
+      "void %s(void) { constexpr typeof((%s)) clam_value = (%s); }\n"
+      (constexpr_probe i) name name;
     Format.asprintf "void %s(void) { _Generic(1 ? (%s) : (int*)0, int*: 0); }\n"
       (null_probe i) name;
     Format.asprintf "typeof((%s))* %s(void) { return &(%s); }\n" name
@@ -1346,7 +1352,11 @@ let macro_constant import i probe : Interface.constant option =
   | Floating (Long_double _) -> None
   | Floating ((Float | Double) as ty) ->
       Clang.floating_value probe
-      |> Option.map (fun value -> Interface.Floating_constant { ty; value })
+      |> Option.map (fun value ->
+          let usable : Interface.usable =
+            if is_valid constexpr_probe then Everywhere else Not_in_constant
+          in
+          Interface.Floating_constant { ty; value; usable })
   | Pointer pointee when Clang.shape pointee = Void && is_null () -> Some Null
   | Unknown_shape when is_null () -> Some Null
   | _ ->

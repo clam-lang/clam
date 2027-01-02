@@ -1,0 +1,133 @@
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:2:33
+  2 │  constexpr double ZERO_BY_ZERO = 0.0 / 0.0;
+    │                                  ^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:3:28
+  3 │  constexpr double NEGATED = -(0.0 / 0.0);
+    │                             ^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:4:32
+  4 │  constexpr double ONE_BY_ZERO = 1.0 / 0.0;
+    │                                 ^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:5:34
+  5 │  constexpr double BY_MINUS_ZERO = 1.0 / -0.0;
+    │                                   ^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:6:28
+  6 │  constexpr float OF_FLOAT = 1.0f / 0;
+    │                             ^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:7:40
+  7 │  constexpr long double OF_LONG_DOUBLE = 0.0L / 0.0L;
+    │                                         ^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:8:24
+  8 │  constexpr float CAST = (float)(0.0 / 0.0);
+    │                         ^^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:10:26
+ 10 │  constexpr double MINUS = INFINITE - INFINITE;
+    │                           ^^^^^^^^^^^^^^^^^^^ this gives a NaN
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:11:26
+ 11 │  constexpr double TIMES = INFINITE * 0;
+    │                           ^^^^^^^^^^^^ this gives a NaN
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:12:31
+ 12 │  constexpr float TIMES_FLOAT = 1e38f * 1e38f * 0.0f;
+    │                                ^^^^^^^^^^^^^^^^^^^^ this gives a NaN
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:13:29
+ 13 │  constexpr double QUOTIENT = INFINITE / INFINITE;
+    │                              ^^^^^^^^^^^^^^^^^^^ this gives a NaN
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:14:37
+ 14 │  constexpr double INFINITE_BY_ZERO = INFINITE / 0;
+    │                                      ^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:17:27
+ 17 │  constexpr bool COMPARED = 0.0 / 0.0 != 0.0;
+    │                            ^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:18:33
+ 18 │  constexpr int COMPARED_AS_INT = 1.0 / 0.0 > 1.0;
+    │                                  ^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:19:22
+ 19 │  constexpr bool NOT = !(0.0 / 0.0);
+    │                       ^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:20:26
+ 20 │  constexpr bool AS_BOOL = (bool)(0.0 / 0.0);
+    │                           ^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:21:30
+ 21 │  constexpr double CONDITION = 0.0 / 0.0 ? 1.0 : 2.0;
+    │                               ^^^^^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:22:27
+ 22 │  constexpr double CHOSEN = true ? 0.0 / 0.0 : 1.0;
+    │                            ^^^^^^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:23:24
+ 23 │  constexpr bool FIRST = 0.0 / 0.0 || true;
+    │                         ^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of the length of an array failed
+    ┌─ constexpr_nan.clm:30:5
+ 30 │  int[(int)(1.0 / 0.0 > 1.0)] length = {};
+    │      ^^^^^^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of an enumerator failed
+    ┌─ constexpr_nan.clm:32:27
+ 32 │  type Kind = enum { KIND = (int)(1.0 / 0.0 > 1.0) };
+    │                            ^^^^^^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:34:53
+ 34 │  constexpr double ratio(double a, double b) { return a / b; }
+    │                                                      ^^^^^ this divides by zero
+    ·  
+ 38 │  constexpr double OF_CALL = ratio(1.0, 0.0);
+    │                             --------------- in this call
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:34:53
+ 34 │  constexpr double ratio(double a, double b) { return a / b; }
+    │                                                      ^^^^^ this divides by zero
+    ·  
+ 51 │      constexpr double of_call = ratio(1.0, 0.0);
+    │                                 --------------- in this call
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:36:53
+ 36 │  constexpr double times(double a, double b) { return a * b; }
+    │                                                      ^^^^^ this gives a NaN
+    ·  
+ 39 │  constexpr double OF_TIMES = times(INFINITE, 0.0);
+    │                              -------------------- in this call
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:43:32
+ 43 │      constexpr double NOTHING = 0.0 / 0.0;
+    │                                 ^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:48:37
+ 48 │      constexpr double zero_by_zero = 0.0 / 0.0;
+    │                                      ^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:49:30
+ 49 │      constexpr double minus = INFINITE - INFINITE;
+    │                               ^^^^^^^^^^^^^^^^^^^ this gives a NaN
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:50:31
+ 50 │      constexpr bool compared = 1.0 / 0.0 > 1.0;
+    │                                ^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a constant failed
+    ┌─ constexpr_nan.clm:52:31
+ 52 │      constexpr auto inferred = 1.0 / 0.0;
+    │                                ^^^^^^^^^ this divides by zero
+error: evaluation of the length of an array failed
+    ┌─ constexpr_nan.clm:53:9
+ 53 │      int[(int)(1.0 / 0.0 > 1.0)] local_length = {};
+    │          ^^^^^^^^^^^^^^^^^^^^^^ this divides by zero
+error: evaluation of a `case` label failed
+    ┌─ constexpr_nan.clm:55:14
+ 55 │          case (int)(1.0 / 0.0 > 1.0): return 1;
+    │               ^^^^^^^^^^^^^^^^^^^^^^ this divides by zero

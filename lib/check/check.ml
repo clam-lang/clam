@@ -22,7 +22,7 @@ let functions_without_errors = Constexpr_functions.without_errors
 let for_others = Constexpr_functions.for_others
 
 let constant st span value =
-  match Constant.required ~call:st.call value with
+  match Constant.required_of_variable ~call:st.call value with
   | Ok constant -> Some constant
   | Error error ->
       Errors.initializer_not_constant span error |> Option.iter (report st);

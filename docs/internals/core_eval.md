@@ -56,6 +56,17 @@ Each statement is a step, and so is each turn of the loop.
 
 The checks of Core are those of `Check.Constant`, which evaluates the constants that call nothing. Both take the arithmetic from [Arithmetic](../../lib/arithmetic/arithmetic.mli), so that `2147483647 + 1` is an `Overflow` in both.
 
+A floating operator has two rules, `Arithmetic.floating_rule`, and who asks for the evaluation says which. Of the two declarations here, only the first is an error:
+
+```c
+constexpr double ratio(double a, double b) { return a / b; }
+
+constexpr double CONSTANT = ratio(0.0, 0.0);   // In_constant: error, this divides by zero
+double variable = ratio(0.0, 0.0);             // At_run_time: a NaN
+```
+
+`Constant.required` takes `In_constant`, and `Constant.required_of_variable` `At_run_time`. Each gives its rule to the call, and `Constexpr_functions` to `Core_eval.call`. Clang accepts a NaN in the initializer of a variable and not in a `constexpr` constant (`DESIGN.md`, "No floating operation in it divides by zero or gives a NaN").
+
 ## Each local is a block of memory, and a pointer is a block and a path
 
 A block holds one value, which can have others in it. Its parts that were never set are `Filled Unset`, and those of `{}` are `Filled Zero`, so an array of a thousand zeros takes no room (`Filled Unset` is never read: `Check` rejects a variable that may be read before it is set, so the evaluator raises if it reads one):

@@ -735,6 +735,7 @@ let end_without_return span result =
 let undefined_label : Constant.undefined -> string = function
   | Overflow -> "this overflows"
   | Division_by_zero -> "this divides by zero"
+  | Not_a_number -> "this gives a NaN"
   | Shift_count -> "this shifts by a count out of range"
   | Shift_of_negative -> "this shifts a negative number left"
   | Does_not_fit -> "this does not fit in the type it is converted to"

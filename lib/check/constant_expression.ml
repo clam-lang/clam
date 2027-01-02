@@ -38,7 +38,8 @@ let constant_of_value ~(declared : Ty.t) (value : Typed.constant) :
   match (declared, value) with
   | Enum enum, Int_value { value; _ } -> Enum_constant { enum; value }
   | _, Int_value { ty; value } -> Integer_constant { ty; value }
-  | _, Floating_value { ty; value } -> Floating_constant { ty; value }
+  | _, Floating_value { ty; value } ->
+      Floating_constant { ty; value; usable = Everywhere }
   | _, Bool_value value -> Bool_constant value
   | _, Null_value _ -> Null
   | ( _,

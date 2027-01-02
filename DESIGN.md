@@ -5488,7 +5488,7 @@ constexpr unsigned CAST = (unsigned)-1;   // fine: the cast says that the value 
 constexpr float LITERAL = 0.1f;           // fine: the literal is a `float`, and so is its value
 constexpr float HALF = 0.5;               // fine: a `float` has it exactly
 constexpr unsigned char LARGE = 200;      // fine: an `unsigned char` has it
-constexpr float INFINITE = 1e300 * 1e300; // fine: every floating type has the infinities, and NaN
+constexpr float INFINITE = 1e300 * 1e300; // fine: too large for a `double`, so it is infinite, which every floating type has
 
 void f() {
     constexpr unsigned all = -1;          // error: the same as at module level
@@ -5511,7 +5511,35 @@ constexpr unsigned ALL = same(-1);                   // fine: the argument conve
 
 - This is C23's rule (6.7.2), and it is a safe default: the value that a reader sees is the value that the constant has.
 - The alternative was to convert the value as that of a variable. A constant at module level did that before. It would break the standard, and `constexpr unsigned ALL = -1;` is not worth that, as a cast says the same.
-- An expression of an integer type can have floating operands, as in `constexpr int N = (int)(1.5 + 2);` and `constexpr bool LESS = 1.5 < 2.5;`. C23 leaves it to the implementation whether that is an integer constant expression (6.6): clang accepts it, and gcc rejects it with `-pedantic-errors`. Clam accepts it, as it does in the length of an array.
+- An expression of an integer type can have floating operands, as in `constexpr int N = (int)(1.5 + 2);` and `constexpr bool LESS = 1.5 < 2.5;`. C23 leaves it to the implementation whether that is an integer constant expression (6.6), and clang accepts it. So does Clam, also in the length of an array.
+
+#### No floating operation in it divides by zero or gives a NaN
+
+```c
+constexpr double NOTHING = 0.0 / 0.0;               // error: evaluation of a constant failed, this divides by zero
+constexpr double INFINITE = 1.0 / 0.0;              // error: the same
+constexpr double LOST = 1e300 * 1e300 * 0.0;        // error: evaluation of a constant failed, this gives a NaN
+constexpr bool DIFFERS = 0.0 / 0.0 != 0.0;          // error: the division fails, though the value is a `bool`
+
+constexpr double LARGE = 1e300 * 1e300;             // fine: an infinity, as the result is only too large
+constexpr double CHOSEN = true ? 1.0 : 0.0 / 0.0;   // fine: the division is not evaluated
+
+double nothing = 0.0 / 0.0;                         // fine: a variable, which is a NaN
+
+constexpr double ratio(double a, double b) { return a / b; }
+
+constexpr double OF_CALL = ratio(1.0, 0.0);         // error: this divides by zero, in `ratio`
+
+double at_run_time(double a) {
+    return ratio(a, 0.0);                           // fine: an infinity or a NaN
+}
+```
+
+- The rule is about each operation that is evaluated, and not about the value that the constant has in the end. It is one for `+`, `-`, `*` and `/`. `-x`, a comparison and a conversion of a NaN are fine.
+- It is what clang does. C23 leaves it open, and then Clam follows clang and is never more lenient ("Goals"). Integers already had it: `1 / 0` is an error.
+- It holds wherever a constant is needed, so also for the length of an array, an enumerator and a `case` label. The initializer of a variable is none of these: clang accepts `0.0 / 0.0` there, and a call in it follows the same rule as the initializer.
+- A constant can still be a NaN or an infinity from a C header, as `NAN` and `INFINITY` of `<math.h>`, which clang accepts too. But `NAN + 1` is an error, as the result is a NaN again. A macro that clang rejects in a `constexpr` constant, as `#define NOTHING (0.0 / 0.0)`, is not a constant for one in Clam, and can be used everywhere else.
+- The alternative was the arithmetic of IEC 60559 at compile time too, which gives every operation a value. Then a mistake in a constant would become a NaN in silence.
 
 #### It is not `volatile` or `restrict`
 

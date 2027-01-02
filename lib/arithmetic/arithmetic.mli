@@ -15,10 +15,13 @@
 
 (** Why an operation has no value: what C23 leaves undefined for the operators
     on integers, and what else Clam checks. When the program runs, each of these
-    is a check that stops it. *)
+    is a check that stops it, but for floating types, whose operators always
+    have a value then ({!floating_rule}). *)
 type undefined =
   | Overflow  (** `2147483647 + 1` *)
-  | Division_by_zero  (** `1 / 0` and `1 % 0` *)
+  | Division_by_zero  (** `1 / 0` and `1 % 0`, and `1.0 / 0.0` in a constant *)
+  | Not_a_number
+      (** `1e300 * 1e300 * 0.0` in a constant: the result is a NaN *)
   | Shift_count
       (** `1 << 32`: negative, or not less than the width of the type *)
   | Shift_of_negative  (** `-1 << 2`, to the left only *)
@@ -52,6 +55,40 @@ val integer :
 val negate : Integer.t -> Z.t -> (Z.t, undefined) result
 (** [negate ty a] is [-a] in [ty]: an [Overflow] for the smallest value of a
     signed type, and wrapped for an unsigned one. *)
+
+(** What the operators of floating types do where they have no number to give.
+*)
+type floating_rule =
+  | At_run_time
+      (** The result is that of IEEE 754: `1.0 / 0.0` is infinite, and `0.0 /
+          0.0` is a NaN. This is for what the program computes, and for the
+          initializer of a variable. *)
+  | In_constant
+      (** A division by zero and a result that is a NaN are errors, as in clang.
+          This is for a `constexpr` constant, and wherever else a constant is
+          needed. *)
+
+val floating :
+  floating_rule ->
+  Floating.t ->
+  Floating.operator ->
+  Floating.value ->
+  Floating.value ->
+  (Floating.value, undefined) result
+(** [floating rule ty op a b] is [a op b] in the floating type [ty]:
+
+    {v
+                            At_run_time     In_constant
+    0.1 + 0.2               rounded         rounded
+    1e300 * 1e300           infinity        infinity
+    1.0 / 0.0               infinity        Error Division_by_zero
+    0.0 / 0.0               NaN             Error Division_by_zero
+    infinity - infinity     NaN             Error Not_a_number
+    NaN + 1.0               NaN             Error Not_a_number
+    v}
+
+    Only the operators have this rule. `-x`, a comparison and a conversion of a
+    NaN are fine in a constant too. *)
 
 val truncate : Integer.t -> Floating.value -> (Z.t, undefined) result
 (** [truncate ty value] is [value] without its fraction, as `(int)value` gives

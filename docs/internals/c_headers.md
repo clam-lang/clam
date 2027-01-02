@@ -496,6 +496,7 @@ There is no such error for `SUM`. So `SUM` is the constant 3, and `TICK` is an e
 |---|---|
 | `void clam_value_0(void) { __auto_type clam_value = (M); }` | valid: it is an expression. The type and the value are those of `clam_value`. |
 | `void clam_constant_0(void) { static __auto_type clam_value = (M); }` | valid: its value can be used in place of it |
+| `void clam_constexpr_0(void) { constexpr typeof((M)) clam_value = (M); }` | valid, and it is a floating number: it can be used where a constant is needed. `(0.0 / 0.0)` is a constant for the probe above, and not for this one (`Interface.usable`). |
 | `void clam_null_0(void) { _Generic(1 ? (M) : (int*)0, int*: 0); }` | valid, and it is a `void*` or a `nullptr_t`: it is a null pointer constant |
 | `typeof((M))* clam_place_0(void) { return &(M); }` | valid: it has an address, as `errno` does |
 | `typeof(((void)0, (M))) clam_result_0(void) { return (M); }` | valid: a function can return its value |

@@ -124,6 +124,7 @@ type 'stop run = {
   find : Core.global -> (function_, 'stop) result;
   mutable stopped : 'stop option;  (** what [find] gave, once it has failed *)
   bodies : bodies;
+  floating : Arithmetic.floating_rule;
 }
 
 module Indexes = Set.Make (Int)
@@ -807,7 +808,8 @@ let rvalue run frame (rvalue : Core.rvalue) =
   | Floating_arith { op; ty; lhs; rhs } ->
       let a = floating_of (operand lhs) in
       let b = floating_of (operand rhs) in
-      Floating { ty; value = Floating.apply ty op a b }
+      Floating
+        { ty; value = checked (Arithmetic.floating run.floating ty op a b) }
   | Floating_negate (ty, o) ->
       Floating { ty; value = Floating.negate (floating_of (operand o)) }
   | Compare (op, a, b) -> Bool (compare run op (operand a) (operand b))
@@ -958,7 +960,7 @@ and invoke_body run { fn; declared_const } args =
 let default_steps = 1048576
 let default_depth = 512
 
-let call ~steps ~depth ~bodies ~find f args =
+let call ~floating ~steps ~depth ~bodies ~find f args =
   let run =
     {
       memory = Hashtbl.create 16;
@@ -968,6 +970,7 @@ let call ~steps ~depth ~bodies ~find f args =
       find;
       stopped = None;
       bodies;
+      floating;
     }
   in
   match invoke run f args with
