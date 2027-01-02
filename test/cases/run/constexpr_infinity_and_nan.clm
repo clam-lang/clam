@@ -1,0 +1,43 @@
+module stdio = #include "<stdio.h>";
+
+constexpr double ratio(double a, double b) { return a / b; }
+
+constexpr double LARGE = 1e300 * 1e300;
+constexpr float LARGE_FLOAT = -(3e38f + 3e38f);
+constexpr double SMALL = 1 / LARGE;
+constexpr bool IS_LARGE = LARGE > 1e300 && LARGE == LARGE + 1;
+constexpr double CHOSEN = true ? 1.5 : 0.0 / 0.0;
+
+// A variable can be a NaN, or what a division by zero gives.
+double nothing = 0.0 / 0.0;
+double nothing_of_call = ratio(0.0, 0.0);
+double infinite = 1.0 / 0.0;
+double infinite_of_call = ratio(1.0, 0.0);
+
+// So can what the program computes.
+double by_zero(double n) { return ratio(n, 0.0); }
+
+int main() {
+    double local = 1.0 / 0.0;
+    stdio::printf(
+        c"%g %g %g %d %g\n",
+        LARGE,
+        LARGE_FLOAT,
+        SMALL,
+        IS_LARGE,
+        CHOSEN
+    );
+    stdio::printf(
+        c"%d %d\n",
+        nothing != nothing,
+        nothing_of_call != nothing_of_call
+    );
+    stdio::printf(
+        c"%g %g %g %g\n",
+        infinite,
+        infinite_of_call,
+        local,
+        by_zero(-1)
+    );
+    return 0;
+}

@@ -39,6 +39,7 @@
 type undefined = Arithmetic.undefined =
   | Overflow
   | Division_by_zero
+  | Not_a_number
   | Shift_count
   | Shift_of_negative
   | Does_not_fit
@@ -109,13 +110,15 @@ type error =
       (** the call at [call] has no value *)
 
 type call =
+  floating:Arithmetic.floating_rule ->
   Symbol.t ->
   (Ty.t * Typed.constant) list ->
   at:Typed.expr ->
   (Typed.constant, error) result
 (** A function that runs a call of a function where a constant is needed.
-    [call f args ~at] is the value of the call [at] of [f] with [args], each
-    with its type. *)
+    [call ~floating f args ~at] is the value of the call [at] of [f] with
+    [args], each with its type. [floating] is the rule for the operators of
+    floating types in it. *)
 
 val eval : Typed.expr -> (Typed.constant, error) result
 (** [eval e] is the value of [e]. A part that is not evaluated when the program
@@ -155,14 +158,23 @@ val exactness : Typed.constant -> into:Ty.t -> exactness
     {!conversion} is the rule for all else, such as a variable. *)
 
 val required : call:call -> Typed.expr -> (Typed.constant, error) result
-(** [required ~call e] is the value of [e], which must be a constant, as the
-    initializer of a module's variable. It is [eval e], but a call of a function
-    by its name is given to [call]:
+(** [required ~call e] is the value of [e], which must be a constant, as that of
+    a `constexpr` constant or the length of an array. It is [eval e] with two
+    differences. A floating operator has the rule [Arithmetic.In_constant], so
+    `0.0 / 0.0` is [Undefined Division_by_zero]. And a call of a function by its
+    name is given to [call]:
 
     {v
     constexpr int twice(int n) { return n * 2; }
-    int four = twice(1) + 2;     call twice [(int, 1)] ~at:(twice(1)), + 2
+    constexpr int FOUR = twice(1) + 2;     call twice [(int, 1)] ~at:(twice(1)), + 2
     v} *)
+
+val required_of_variable :
+  call:call -> Typed.expr -> (Typed.constant, error) result
+(** [required_of_variable ~call e] is [required ~call e] for [e], the
+    initializer of a module's variable. A floating operator does what it does
+    when the program runs, as in clang: `double infinite = 1.0 / 0.0;` is fine.
+*)
 
 val undefined_with :
   Ty.t ->

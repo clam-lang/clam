@@ -285,7 +285,7 @@ let stopped ctx problem places ~call : Constant.call_failure =
             };
         }
 
-let evaluate ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
+let evaluate ctx st ~floating ~steps ~depth symbol args ~(at : Typed.expr) =
   let failed failure =
     Error (Constant.Call_failed { call = at.span; failure })
   in
@@ -299,7 +299,9 @@ let evaluate ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
   | Error error -> Error error
   | Ok (f, args) -> (
       let find = callee ctx st ~call:at.span in
-      match Core_eval.call ~steps ~depth ~bodies:ctx.bodies ~find f args with
+      match
+        Core_eval.call ~floating ~steps ~depth ~bodies:ctx.bodies ~find f args
+      with
       | Ok value -> (
           match Evaluated.result (structs st) at.ty value with
           | Ok value -> Ok value
@@ -311,8 +313,8 @@ let evaluate ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
       | Error (Stack_full { nested }) -> failed (Stack_full nested)
       | Error (Stopped error) -> Error error)
 
-let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
-  match evaluate ctx st ~steps ~depth symbol args ~at with
+let run_call ctx st ~floating ~steps ~depth symbol args ~(at : Typed.expr) =
+  match evaluate ctx st ~floating ~steps ~depth symbol args ~at with
   | result -> result
   | exception Needs_itself diagnostic ->
       report st (diagnostic at.span);
@@ -320,7 +322,7 @@ let run_call ctx st ~steps ~depth symbol args ~(at : Typed.expr) =
   | exception Part_reported -> Error Already_reported
 
 (* A call of [symbol] where a constant is needed, as [Constant.call]. *)
-let call ctx (st : State.t) symbol args ~(at : Typed.expr) =
+let call ctx (st : State.t) ~floating symbol args ~(at : Typed.expr) =
   match st.declarations.value symbol ~used_at:at.span with
   | Some { kind = Function { constexpr = Not_constexpr; _ }; _ } ->
       Error
@@ -329,7 +331,8 @@ let call ctx (st : State.t) symbol args ~(at : Typed.expr) =
   | Some { kind = Function { constexpr = Constexpr; _ }; _ } -> (
       match ctx.file.calls with
       | Skip -> Error Already_reported
-      | Run { steps; depth } -> run_call ctx st ~steps ~depth symbol args ~at)
+      | Run { steps; depth } ->
+          run_call ctx st ~floating ~steps ~depth symbol args ~at)
   | Some { kind = Variable _ | Constant _ | Expression _; _ } | None ->
       Error Not_constant
 

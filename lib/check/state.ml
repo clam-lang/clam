@@ -143,7 +143,9 @@ let create target module_id ~resolved ~declarations ~bodies ~constant ~call
         names;
         flow = Flow.create ();
         addressed;
-        call = (fun callee args ~at -> call (Lazy.force st) callee args ~at);
+        call =
+          (fun ~floating callee args ~at ->
+            call (Lazy.force st) ~floating callee args ~at);
       }
   in
   Lazy.force st

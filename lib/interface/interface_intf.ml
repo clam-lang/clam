@@ -32,8 +32,11 @@ module Types = struct
   type constant =
     | Integer_constant of Integer.typed_value
         (** `#define LIMIT 3`, or `constexpr int LIMIT = 3;` *)
-    | Floating_constant of { ty : Floating.t; value : Floating.value }
-        (** `#define SCALE 2.5`, or `constexpr double SCALE = 2.5;` *)
+    | Floating_constant of {
+        ty : Floating.t;
+        value : Floating.value;
+        usable : usable;
+      }  (** `#define SCALE 2.5`, or `constexpr double SCALE = 2.5;` *)
     | Bool_constant of bool  (** `constexpr bool VERBOSE = true;` *)
     | Enumerator of { enum : Ty.enum; value : Z.t }
         (** `B` in [type E = enum { A, B };], with the value 1 *)
@@ -43,6 +46,15 @@ module Types = struct
         (** `#define NAME "ab"`: a string as [c"..."], with no zero at the end
             of [units] *)
     | Null  (** a null pointer, as `NULL` *)
+
+  (** Where the value of a floating constant can be used. *)
+  and usable =
+    | Everywhere
+    | Not_in_constant
+        (** in what the program computes and in the initializer of a variable,
+            but not where a constant is needed: `#define NOTHING (0.0 / 0.0)` of
+            a C header. Clang says so, as [Arithmetic.In_constant] does of what
+            is written in Clam. `NAN` of `<math.h>` is not one of these. *)
 
   (** What evaluating a C expression gives: a place that can be assigned to, as
       `errno`, or only a value, as `(counter + 1)`. *)
@@ -93,7 +105,7 @@ module Types = struct
             of a C header *)
     | Not_constant
         (** a variable, as `n` in `int[n]`, or a macro of a C header that is not
-            a constant *)
+            a constant or is [Not_in_constant] *)
     | Function_name of function_
         (** `twice` in `twice(2)`, which a constant can call if it is
             `constexpr` *)

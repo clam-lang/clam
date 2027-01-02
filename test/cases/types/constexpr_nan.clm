@@ -1,0 +1,60 @@
+// A floating operation in a constant must not divide by zero or give a NaN.
+constexpr double ZERO_BY_ZERO = 0.0 / 0.0;
+constexpr double NEGATED = -(0.0 / 0.0);
+constexpr double ONE_BY_ZERO = 1.0 / 0.0;
+constexpr double BY_MINUS_ZERO = 1.0 / -0.0;
+constexpr float OF_FLOAT = 1.0f / 0;
+constexpr long double OF_LONG_DOUBLE = 0.0L / 0.0L;
+constexpr float CAST = (float)(0.0 / 0.0);
+constexpr double INFINITE = 1e300 * 1e300; // fine: infinite, as it is too large
+constexpr double MINUS = INFINITE - INFINITE;
+constexpr double TIMES = INFINITE * 0;
+constexpr float TIMES_FLOAT = 1e38f * 1e38f * 0.0f;
+constexpr double QUOTIENT = INFINITE / INFINITE;
+constexpr double INFINITE_BY_ZERO = INFINITE / 0;
+
+// Also if the value of the constant is a number.
+constexpr bool COMPARED = 0.0 / 0.0 != 0.0;
+constexpr int COMPARED_AS_INT = 1.0 / 0.0 > 1.0;
+constexpr bool NOT = !(0.0 / 0.0);
+constexpr bool AS_BOOL = (bool)(0.0 / 0.0);
+constexpr double CONDITION = 0.0 / 0.0 ? 1.0 : 2.0;
+constexpr double CHOSEN = true ? 0.0 / 0.0 : 1.0;
+constexpr bool FIRST = 0.0 / 0.0 || true;
+
+// What is not evaluated is fine.
+constexpr double NOT_CHOSEN = false ? 0.0 / 0.0 : 1.0;
+constexpr bool NOT_REACHED = true || 0.0 / 0.0 > 1;
+constexpr bool NOT_REACHED_EITHER = false && 0.0 / 0.0 > 1;
+
+int[(int)(1.0 / 0.0 > 1.0)] length = {};
+
+type Kind = enum { KIND = (int)(1.0 / 0.0 > 1.0) };
+
+constexpr double ratio(double a, double b) { return a / b; }
+
+constexpr double times(double a, double b) { return a * b; }
+
+constexpr double OF_CALL = ratio(1.0, 0.0);
+constexpr double OF_TIMES = times(INFINITE, 0.0);
+constexpr double FINE_CALL = ratio(1.0, 2.0);
+
+constexpr double inside() {
+    constexpr double NOTHING = 0.0 / 0.0;
+    return NOTHING;
+}
+
+int f(int n) {
+    constexpr double zero_by_zero = 0.0 / 0.0;
+    constexpr double minus = INFINITE - INFINITE;
+    constexpr bool compared = 1.0 / 0.0 > 1.0;
+    constexpr double of_call = ratio(1.0, 0.0);
+    constexpr auto inferred = 1.0 / 0.0;
+    int[(int)(1.0 / 0.0 > 1.0)] local_length = {};
+    switch (n) {
+        case (int)(1.0 / 0.0 > 1.0): return 1;
+        default: return 0;
+    }
+}
+
+int main() { return 0; }

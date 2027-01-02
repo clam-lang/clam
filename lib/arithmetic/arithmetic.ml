@@ -1,6 +1,7 @@
 type undefined =
   | Overflow
   | Division_by_zero
+  | Not_a_number
   | Shift_count
   | Shift_of_negative
   | Does_not_fit
@@ -50,6 +51,19 @@ let integer ty (op : Operator.arith) a b =
   | Bit_or -> result ty (Z.logor a b)
 
 let negate ty a = result ty (Z.neg a)
+
+type floating_rule = At_run_time | In_constant
+
+let is_nan value = Floating.compare Ne value value
+
+let floating rule ty op a b =
+  let value = Floating.apply ty op a b in
+  match ((rule : floating_rule), (op : Floating.operator)) with
+  | At_run_time, _ -> Ok value
+  | In_constant, Div when Floating.compare Eq b Floating.zero ->
+      Error Division_by_zero
+  | In_constant, _ when is_nan value -> Error Not_a_number
+  | In_constant, (Add | Sub | Mul | Div) -> Ok value
 
 let truncate ty value =
   Floating.truncate ty value |> Option.to_result ~none:Does_not_fit

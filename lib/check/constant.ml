@@ -3,6 +3,7 @@ open Typed
 type undefined = Arithmetic.undefined =
   | Overflow
   | Division_by_zero
+  | Not_a_number
   | Shift_count
   | Shift_of_negative
   | Does_not_fit
@@ -43,6 +44,7 @@ type error =
   | Call_failed of { call : Source.Span.t; failure : call_failure }
 
 type call =
+  floating:Arithmetic.floating_rule ->
   Symbol.t ->
   (Ty.t * Typed.constant) list ->
   at:Typed.expr ->
@@ -51,11 +53,12 @@ type call =
 let ( let* ) = Result.bind
 let int_value ty value = Int_value { ty; value }
 
+let undefined_error result =
+  Result.map_error (fun undefined -> Undefined undefined) result
+
 (* An integer of the type [ty] that [Arithmetic] computed. *)
 let integer_result ty result =
-  result
-  |> Result.map (int_value ty)
-  |> Result.map_error (fun undefined -> Undefined undefined)
+  result |> Result.map (int_value ty) |> undefined_error
 
 let arith ty op a b = integer_result ty (Arithmetic.integer ty op a b)
 
@@ -231,13 +234,13 @@ let is_enumerator (enumerators : Ty.enumerator list) value =
   |> List.exists (fun ({ value = other; _ } : Ty.enumerator) ->
       Z.equal value other)
 
-let arith_on (ty : Ty.t) op a b =
+let arith_on ~floating (ty : Ty.t) op a b =
   match (ty, Floating.operator op) with
   | Integer ty, _ -> arith ty op (int_of a) (int_of b)
   | Floating ty, Some op ->
-      Ok
-        (floating_value ty
-           (Floating.apply ty op (floating_of a) (floating_of b)))
+      Arithmetic.floating floating ty op (floating_of a) (floating_of b)
+      |> Result.map (floating_value ty)
+      |> undefined_error
   | _ -> failwith "arithmetic on what is not a number"
 
 (* The operand that is not known is taken to be 1, and only the errors that do
@@ -311,76 +314,76 @@ let rec laid_out values = function
       Union_value { member; value = laid_out values part }
   | Array_of (_, elements) -> Array_value (List.map (laid_out values) elements)
 
-let rec eval_with ~call (e : expr) =
+let rec eval_with ~floating ~call (e : expr) =
   match e.kind with
   | Int value -> Ok (int_value (integer_type e) value)
   | Floating value -> Ok (floating_value (floating_type e) value)
   | Bool b -> Ok (Bool_value b)
   | Negate { operand; _ } ->
-      let* value = eval_with ~call operand in
+      let* value = eval_with ~floating ~call operand in
       negate value
   | Bit_not operand ->
-      let* value = eval_with ~call operand in
+      let* value = eval_with ~floating ~call operand in
       let ty = integer_type e in
       Ok (int_value ty (Integer.wrap ty (Z.lognot (int_of value))))
   | Convert { value; _ } ->
-      let* value = eval_with ~call value in
+      let* value = eval_with ~floating ~call value in
       convert e.ty value
   | In_range { value; range; _ } ->
-      let* value = eval_with ~call value in
+      let* value = eval_with ~floating ~call value in
       if Integer.is_in range (int_of value) then Ok value
       else Error (Undefined (Outside range))
   | Assert_present { pointer; _ } ->
-      let* pointer = eval_with ~call pointer in
+      let* pointer = eval_with ~floating ~call pointer in
       if truth pointer then Ok pointer else Error (Undefined Null_pointer)
   | To_enum { value; enumerators; _ } ->
-      let* value = eval_with ~call value in
+      let* value = eval_with ~floating ~call value in
       if is_enumerator enumerators value then
         Ok (int_value (integer_type e) (int_of value))
       else Error (Undefined No_enumerator)
   | Arith { op; lhs; rhs; _ } ->
-      let* a = eval_with ~call lhs in
-      let* b = eval_with ~call rhs in
-      arith_on e.ty op a b
+      let* a = eval_with ~floating ~call lhs in
+      let* b = eval_with ~floating ~call rhs in
+      arith_on ~floating e.ty op a b
   | Compare { op; lhs; rhs } ->
-      let* a = eval_with ~call lhs in
-      let* b = eval_with ~call rhs in
+      let* a = eval_with ~floating ~call lhs in
+      let* b = eval_with ~floating ~call rhs in
       compare_constants op a b
   | Not e ->
-      let* value = eval_with ~call e in
+      let* value = eval_with ~floating ~call e in
       Ok (Bool_value (not (truth value)))
   | Logical_and (a, b) ->
-      let* a = eval_with ~call a in
-      if truth a then condition ~call b else Ok (Bool_value false)
+      let* a = eval_with ~floating ~call a in
+      if truth a then condition ~floating ~call b else Ok (Bool_value false)
   | Logical_or (a, b) ->
-      let* a = eval_with ~call a in
-      if truth a then Ok (Bool_value true) else condition ~call b
+      let* a = eval_with ~floating ~call a in
+      if truth a then Ok (Bool_value true) else condition ~floating ~call b
   | Conditional { condition; then_; else_ } ->
-      let* value = eval_with ~call condition in
-      eval_with ~call (if truth value then then_ else else_)
+      let* value = eval_with ~floating ~call condition in
+      eval_with ~floating ~call (if truth value then then_ else else_)
   | Null -> Ok (Null_value e.ty)
   | Function symbol -> Ok (Function_address { symbol; ty = e.ty })
   | Text units -> Ok (text e.ty units)
   | Address_of place ->
-      let* address = address ~call place in
+      let* address = address ~floating ~call place in
       Ok (Address address)
   | Coerce operand ->
-      let* value = eval_with ~call operand in
+      let* value = eval_with ~floating ~call operand in
       Ok (coerce value ~from:operand.ty ~into:e.ty)
   | Members { values; layout } ->
-      let* values = eval_all ~call values in
+      let* values = eval_all ~floating ~call values in
       Ok (laid_out (Array.of_list values) layout)
   | Case_of { case; payload = None } ->
       Ok (Case_value { union = union_of e; case; payload = None })
   | Case_of { case; payload = Some payload } ->
-      let* payload = eval_with ~call payload in
+      let* payload = eval_with ~floating ~call payload in
       Ok (Case_value { union = union_of e; case; payload = Some payload })
   | Null_coalesce { value; default } ->
-      let* value = eval_with ~call value in
-      if truth value then Ok value else eval_with ~call default
+      let* value = eval_with ~floating ~call value in
+      if truth value then Ok value else eval_with ~floating ~call default
   | Zeroes -> Ok Zero_value
   | Slice_literal { values; elements } ->
-      let* values = eval_all ~call values in
+      let* values = eval_all ~floating ~call values in
       let values = Array.of_list values in
       Ok
         (Slice_value
@@ -390,30 +393,30 @@ let rec eval_with ~call (e : expr) =
              length = Iarray.length elements;
            })
   | Part { base; low; high; _ } ->
-      part ~call base low high ~element:(slice_element e.ty)
+      part ~floating ~call base low high ~element:(slice_element e.ty)
   | Call { callee = { kind = Function callee; _ }; args } ->
-      let* values = eval_all ~call args in
+      let* values = eval_all ~floating ~call args in
       let typed (arg : expr) value = (arg.ty, value) in
-      call callee (List.map2 typed args values) ~at:e
+      call ~floating callee (List.map2 typed args values) ~at:e
   | Load _ | Member_of _ | Element_of _ | Length_of _ | Pointer_of _ | Call _
   | Step _ ->
       Error Not_constant
   | Invalid -> Error Already_reported
 
-and eval_all ~call es =
+and eval_all ~floating ~call es =
   let* values =
     es
     |> List.fold ~init:(Ok []) (fun values e ->
         let* values = values in
-        let* value = eval_with ~call e in
+        let* value = eval_with ~floating ~call e in
         Ok (value :: values))
   in
   Ok (List.rev values)
 
-and address ~call = function
+and address ~floating ~call = function
   | Variable variable -> Ok { variable; path = [] }
   | Deref pointer -> (
-      let* pointer = eval_with ~call pointer in
+      let* pointer = eval_with ~floating ~call pointer in
       match pointer with
       | Address address -> Ok address
       | Int_value _ | Floating_value _ | Bool_value _ | Null_value _
@@ -421,45 +424,50 @@ and address ~call = function
       | Case_value _ | Array_value _ | Zero_value | Slice_value _ ->
           Error Not_constant)
   | Member (place, member) ->
-      let* base = address ~call place in
+      let* base = address ~floating ~call place in
       Ok (step_into base (To_member member))
   | Element { base = In_array { place; length }; index; _ } ->
-      let* base = address ~call place in
-      let* index = position ~call index ~at_most:(length - 1) in
+      let* base = address ~floating ~call place in
+      let* index = position ~floating ~call index ~at_most:(length - 1) in
       Ok (step_into base (To_element index))
   | Element { base = In_slice _ | At_pointer _; _ } -> Error Not_constant
 
 (* An index, or a bound of a slice. *)
-and position ~call e ~at_most =
-  let* value = eval_with ~call e in
+and position ~floating ~call e ~at_most =
+  let* value = eval_with ~floating ~call e in
   let value = int_of value in
   if Z.sign value < 0 || Z.gt value (Z.of_int at_most) then
     Error (Undefined Out_of_bounds)
   else Ok (Z.to_int value)
 
-and part ~call base low high ~element =
+and part ~floating ~call base low high ~element =
   match base with
   | In_slice _ | At_pointer _ -> Error Not_constant
   | In_array { place; length } ->
       let bound e ~default ~at_most =
-        match e with None -> Ok default | Some e -> position ~call e ~at_most
+        match e with
+        | None -> Ok default
+        | Some e -> position ~floating ~call e ~at_most
       in
-      let* base = address ~call place in
+      let* base = address ~floating ~call place in
       let* high = bound high ~default:length ~at_most:length in
       let* low = bound low ~default:0 ~at_most:high in
       let first = step_into base (To_element low) in
       let elements = Starting_at first in
       Ok (Slice_value { element; elements; length = high - low })
 
-and condition ~call e =
-  let* value = eval_with ~call e in
+and condition ~floating ~call e =
+  let* value = eval_with ~floating ~call e in
   Ok (Bool_value (truth value))
 
-let no_call _ _ ~at:_ = Error Not_constant
-let eval e = eval_with ~call:no_call e
-let required = eval_with
-let required_position = position
-let position e ~at_most = position ~call:no_call e ~at_most
+let no_call ~floating:_ _ _ ~at:_ = Error Not_constant
+let eval e = eval_with ~floating:At_run_time ~call:no_call e
+let required = eval_with ~floating:In_constant
+let required_of_variable = eval_with ~floating:At_run_time
+let required_position = position ~floating:In_constant
+
+let position e ~at_most =
+  position ~floating:At_run_time ~call:no_call e ~at_most
 
 let is_null_constant (e : expr) =
   match (e.ty, eval e) with

@@ -1,0 +1,26 @@
+module own = #include "own.h";
+
+// Clang rejects these two in a `constexpr` constant.
+constexpr double OF_NOTHING = own::NOTHING;
+constexpr float OF_INFINITE = own::INFINITE;
+
+// It accepts these two, but not every operation with them.
+constexpr double A_NAN = own::A_NAN; // fine
+constexpr float FLOAT_NAN = (float)-own::A_NAN; // fine
+constexpr float AN_INFINITY = -own::AN_INFINITY; // fine
+constexpr double LARGER = own::AN_INFINITY + 1.0; // fine
+constexpr bool DIFFERS = A_NAN != A_NAN; // fine
+constexpr double PLUS = A_NAN + 1;
+constexpr double TIMES = own::AN_INFINITY * 0;
+
+// A variable can have each of them.
+double nothing = own::NOTHING; // fine
+float infinite = own::INFINITE; // fine
+double plus = own::A_NAN + 1; // fine
+
+int main() {
+    constexpr double of_nothing = own::NOTHING;
+    constexpr double minus = own::AN_INFINITY - own::AN_INFINITY;
+    double local = own::NOTHING; // fine
+    return 0;
+}

@@ -173,7 +173,8 @@ let report_other_copy (st : State.t) e symbol name use =
 let literal_of span (constant : Interface.constant) =
   match constant with
   | Integer_constant { ty; value } -> typed span (Int value) (Integer ty)
-  | Floating_constant { ty; value } -> typed span (Floating value) (Floating ty)
+  | Floating_constant { ty; value; usable = _ } ->
+      typed span (Floating value) (Floating ty)
   | Bool_constant value -> typed span (Bool value) Bool
   | Enumerator { enum; value } | Enum_constant { enum; value } ->
       typed span (Int value) (Enum enum)

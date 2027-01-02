@@ -700,7 +700,7 @@ int main() {
 
 1. `forbidden_qualifier` looks at the declared type. For `V` nothing else is checked.
 2. `Expression.unconverted_expr` checks the initializer against the declared type. A number of another type is left as it is written: `0.1` is a `double`. For a variable, `Expression.expr` converts it there, and reports one that does not fit. A constant has its own rule, so that is left out.
-3. The number is evaluated as it is written, and `Constant.exactness` compares it with the type: `Rounded` for `TENTH` and `Not_an_integer` for `two`. Each case but `Exact` has its error.
+3. The number is evaluated as it is written. A division by zero in it is an error, also of floating numbers ([Core_eval](core_eval.md#it-runs-on-core-and-not-on-the-typed-tree)). Then `Constant.exactness` compares it with the type: `Rounded` for `TENTH` and `Not_an_integer` for `two`. Each case but `Exact` has its error.
 4. An `Exact` one is converted to the type, which is the value of the constant.
 
 The rule for all else is `Constant.conversion`, which lets a `float` round and `-1` fit an `unsigned`. The two are apart, as only a constant must keep its value (`DESIGN.md`, "It has exactly the value that is written").
