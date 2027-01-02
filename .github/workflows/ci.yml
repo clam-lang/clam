@@ -28,10 +28,14 @@ jobs:
       - run: nix develop -c dune build --root . @fmt
       # The grammars for editors read what the compiler accepts, and its Core.
       - run: nix develop -c editors/check_grammars.sh
+      # Every target. No test runs here.
+      - name: Build
+        run: nix develop -c dune build --root . @all
       # Clang's address and undefined behaviour sanitizers, in every program that
       # the tests compile. The second reports a call of a function through a
       # pointer of another type too.
-      - run: nix develop -c dune build --root . @all @runtest
+      - name: Test
+        run: nix develop -c dune build --root . @runtest
         env:
           CFLAGS: -fsanitize=address,undefined -fsanitize-address-use-after-scope
           ASAN_OPTIONS: detect_leaks=0
