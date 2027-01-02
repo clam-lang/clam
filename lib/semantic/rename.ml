@@ -152,9 +152,8 @@ let same_names ({ declared; other; path = _ } : Modules.paired) =
     | Some (Unknown | Unusable _) | None -> false
   in
   symbols
-  @ bound Modules_and_functors
-      (List.map (fun (name, _) -> name) (Modules.known_modules declared))
-      (fun name m -> is_known (Modules.find_module name m))
+  @ bound Modules_and_functors (Modules.module_names declared) (fun name m ->
+      is_known (Modules.find_module name m))
   @ bound Module_types
       (List.map (fun (name, _) -> name) (Modules.known_module_types declared))
       (fun name m -> is_known (Modules.find_module_type name m))

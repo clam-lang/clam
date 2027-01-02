@@ -1125,10 +1125,9 @@ module type Reading = sig
   (** [defined_by_others m] is each functor that the file of [m] defines as
       another one, in the order in which the interface declares them. *)
 
-  val known_modules : t -> (string * module_) list
-  (** [known_modules m] is each module and functor that [m] declares with the
-      names that it has there, without those that were reported. An alias is
-      there with the module that it is another name for. *)
+  val module_names : t -> string list
+  (** [module_names m] is the name of each module and functor that [m] declares,
+      also of an alias, without those that were reported. *)
 
   val known_module_types : t -> (string * t) list
   (** [known_module_types m] is each module type that [m] declares with the

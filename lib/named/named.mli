@@ -173,8 +173,8 @@ type name = {
   bound_in : Modules.t option;
       (** For a name of a module, a functor or a module type, the module that
           has it among its names, which is where the name is bound: the file for
-          both `t` in [module t = s; t::Key k;], and `s` for `Key`. It is [None]
-          for any other name, and where that module is not known. *)
+          both `t` in [module t = s; t::inner::Key k;], and `s` for `inner`. It
+          is [None] for any other name, and where that module is not known. *)
 }
 (** A name in the text, what it stands for, whether it declares that, and where
     it is bound. Two aliases of one module, `t` of [module t = s;] in two files,
