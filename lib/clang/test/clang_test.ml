@@ -1,6 +1,7 @@
 let with_unit text (read : 'unit. 'unit Clang.unit_ -> 'a) =
   let args = [ "-xc"; "-std=c23"; "-nostdinc" ] in
-  Clang.with_unit ~args ~path:(Path.of_string "test.c") text read |> Option.get
+  Clang.with_unit ~macros:Listed ~args ~path:(Path.of_string "test.c") text read
+  |> Option.get
 
 let show text =
   with_unit text @@ fun unit_ ->

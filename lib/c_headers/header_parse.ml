@@ -13,8 +13,8 @@ let describe path ({ message; place } : Clang.error) =
       Format.asprintf "%a:%d: %s" Path.pp file place.line message
   | Some _ | None -> message
 
-let with_unit ?others { include_paths; system_paths; defines = _ } ~warnings
-    ~path text (read : 'unit. 'unit Clang.unit_ -> 'a) =
+let with_unit ?others { include_paths; system_paths; defines = _ } ~macros
+    ~warnings ~path text (read : 'unit. 'unit Clang.unit_ -> 'a) =
   let each flag =
     List.concat_map (fun directory -> [ flag; Path.to_string directory ])
   in
@@ -24,4 +24,4 @@ let with_unit ?others { include_paths; system_paths; defines = _ } ~warnings
     @ warnings @ each "-I" include_paths
     @ each "-isystem" system_paths
   in
-  Clang.with_unit ?others ~args ~path text read
+  Clang.with_unit ?others ~macros ~args ~path text read

@@ -458,7 +458,7 @@ headers + probes -- second reading --> which probes have no error,
 ```
 
 1. The first reading is of the headers alone. The declarations come from this one, and the names of the macros without parameters (`macros_of`).
-2. The second is of the headers with the probes after them, one set for each macro (`with_probes`, `probes_of`). Each probe is a function on a line of its own, so the line of an error says which probe it is in.
+2. The second is of the headers with the probes after them, one set for each macro (`with_probes`, `probes_of`). Each probe is a function on a line of its own, so the line of an error says which probe it is in. The tree of this one leaves out the macros (`Clang.macros`): clang would list each use of one in a probe too, and for `<stdio.h>` those are most of what there is to go through.
 
 Some probes have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
 
@@ -562,7 +562,7 @@ So it never hides a function of the same name, or makes a name ambiguous. A macr
 
 | To | `Clang` | libclang |
 |---|---|---|
-| read C from memory, as a file that need not exist | `with_unit` | `clang_parseTranslationUnit` with a `CXUnsavedFile`, and `clang_disposeTranslationUnit` once it was read. `CXTranslationUnit_DetailedPreprocessingRecord` has the tree list the definitions of macros. |
+| read C from memory, as a file that need not exist | `with_unit` | `clang_parseTranslationUnit` with a `CXUnsavedFile`, and `clang_disposeTranslationUnit` once it was read. `CXTranslationUnit_DetailedPreprocessingRecord` has the tree list the macros, and is only asked for in the first reading. |
 | list the errors | `errors` | `clang_getNumDiagnostics`, `clang_getDiagnostic`, `clang_getDiagnosticSeverity`, `clang_getDiagnosticSpelling` |
 | find the line of an error or a probe | `place` | `clang_getDiagnosticLocation` or `clang_getCursorLocation`, then `clang_getExpansionLocation`. This is the line of the probe and not of the `#define`, and a `#line` does not change it. |
 | walk the tree | `declarations`, `children` | `clang_getTranslationUnitCursor`, `clang_visitChildren` |

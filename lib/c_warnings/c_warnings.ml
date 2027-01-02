@@ -89,7 +89,8 @@ let read configuration ~root ~header c =
               Option.equal Path.equal place.file (Some path)))
   in
   match
-    C_headers.with_unit configuration ~others ~warnings:options ~path c read
+    C_headers.with_unit configuration ~others ~macros:Left_out ~warnings:options
+      ~path c read
   with
   | None -> failwith "clang cannot read the generated C"
   | Some read -> read

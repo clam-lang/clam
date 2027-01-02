@@ -10,6 +10,7 @@ type configuration = {
 val with_unit :
   ?others:(Path.t * string) list ->
   configuration ->
+  macros:Clang.macros ->
   warnings:string list ->
   path:Path.t ->
   string ->

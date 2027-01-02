@@ -62,17 +62,25 @@ type 'unit cursor
 type 'unit ty
 (** A C type, as it is written: with its typedefs, `const` and the like. *)
 
+(** Whether the tree of a unit has the macros. *)
+type macros =
+  | Listed
+      (** Each definition, as `#define LIMIT 10`, and each use are among the
+          declarations. That can be thousands, which takes time. *)
+  | Left_out  (** Macros are replaced as always, and only not in the tree. *)
+
 val with_unit :
   ?others:(Path.t * string) list ->
+  macros:macros ->
   args:string list ->
   path:Path.t ->
   string ->
   ('unit. 'unit unit_ -> 'a) ->
   'a option
-(** [with_unit ?others ~args ~path text read] parses [text] as if it were the
-    file at [path], which need not exist, and is [read unit_] for the unit that
-    this gives. The unit is freed when [read] returns or raises. [args] are
-    options as on clang's command line.
+(** [with_unit ?others ~macros ~args ~path text read] parses [text] as if it
+    were the file at [path], which need not exist, and is [read unit_] for the
+    unit that this gives. The unit is freed when [read] returns or raises.
+    [args] are options as on clang's command line.
 
     [others] are more files that need not exist, each a path and its text, which
     [text] can include. The result is [None], without a call of [read], when
@@ -83,7 +91,7 @@ val with_unit :
     type of the unit in it. This does not compile:
 
     {[
-    with_unit ~args ~path text (fun unit_ -> declarations unit_)
+    with_unit ~macros ~args ~path text (fun unit_ -> declarations unit_)
     ]}
 
     {v

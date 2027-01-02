@@ -159,8 +159,8 @@ let served ~edits () =
 
 let raised () =
   match
-    Clang.with_unit ~args:[ "-xc" ] ~path:(Path.of_string "test.c") "int x;"
-      (fun _ -> raise Exit)
+    Clang.with_unit ~macros:Left_out ~args:[ "-xc" ]
+      ~path:(Path.of_string "test.c") "int x;" (fun _ -> raise Exit)
   with
   | exception Exit -> "raised"
   | Some _ | None -> "no exception"
