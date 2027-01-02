@@ -743,17 +743,6 @@ val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t
     error: cannot pass `int[]` to a variadic function
     v} *)
 
-val malformed_text : Source.Span.t -> Text.error -> Diagnostic.t
-(** [malformed_text span error] is for what is wrong between the quotes of a
-    string or a character. [error] says what, and {!Text.error} has an example
-    of each:
-
-    {v
-    '\q';
-
-    error: unknown escape sequence `\q`
-    v} *)
-
 val integer_too_large : Source.Span.t -> Diagnostic.t
 (** [integer_too_large span] is for an integer literal that no integer type has:
 

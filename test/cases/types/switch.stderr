@@ -54,7 +54,8 @@ error: cannot use `x` from another case of the `switch`
     │                  ^ not in scope in this case
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
-error: attributes are not implemented yet
-    ┌─ switch.clm:36:9
+error: misplaced `maybe_unused` attribute
+    ┌─ switch.clm:36:11
  36 │          [[maybe_unused]] case 1:
-    │          ^^^^^^^^^^^^^^^^ 
+    │            ^^^^^^^^^^^^ on a label of a `switch`
+    = note: it is for a declaration of a name, or for a label

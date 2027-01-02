@@ -82,6 +82,8 @@ module.exports = grammar({
   supertypes: ($) => [$._expression, $._statement, $._declaration],
 
   conflicts: ($) => [
+    // `int(int)[3]` or `int(int)[[unsequenced]]`.
+    [$.fn_suffix],
     // A name starts a type or an expression: a block item, a condition, a for clause.
     [$.ty_name, $.e_path],
     // An operand of sizeof, typeof, alignas or a macro can also be the form that is both.
@@ -205,7 +207,7 @@ module.exports = grammar({
     optional_suffix: (_) => '?',
     array_suffix: ($) => seq('[', optional(choice(field('length', $._expression), '*')), ']'),
     // `sizeof(a * (b))` and `sizeof(a < b > (c))` are expressions, and not function types.
-    fn_suffix: ($) => prec.dynamic(DYN.function_type, $._params),
+    fn_suffix: ($) => prec.dynamic(DYN.function_type, seq($._params, optional($._attrs))),
 
     _params: ($) =>
       seq('(', optional(choice($.variadic, seq(commaSep1($.param), optional(seq(',', $.variadic))))), ')'),
@@ -275,7 +277,7 @@ module.exports = grammar({
         choice(field('body', $.block), ';'),
       ),
 
-    param_list: ($) => $._params,
+    param_list: ($) => seq($._params, optional($._attrs)),
 
     static_assert: ($) =>
       seq(

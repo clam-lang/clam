@@ -781,7 +781,8 @@ and make_artifact st ~including ~earlier id path ~text =
   in
   let diagnostics =
     with_parse_diagnostics parsed
-      (name_diagnostics @ type_diagnostics @ extern_diagnostics)
+      (Attributes.check parsed.file
+      @ name_diagnostics @ type_diagnostics @ extern_diagnostics)
   in
   record_file st file ~diagnostics ~applications;
   record_reached_error st id ~reaches_error:(reaches_error diagnostics);
@@ -876,7 +877,10 @@ let read_implementation st id path ~(interface : interface option) ~resolve :
   let extern_diagnostics =
     Externs.check ~known:types ~known_by_others sources
   in
-  let diagnostics = name_diagnostics @ type_diagnostics @ extern_diagnostics in
+  let diagnostics =
+    Attributes.check parsed.file
+    @ name_diagnostics @ type_diagnostics @ extern_diagnostics
+  in
   {
     parsed;
     names;

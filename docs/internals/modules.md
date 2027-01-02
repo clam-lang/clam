@@ -1410,7 +1410,7 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 ## Not implemented
 
-What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
+What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. `alignas` is not looked at, here or in `Resolve`: `Interface` and `Check` report it. What is wrong with an attribute is reported by [lib/attributes](../../lib/attributes/attributes.mli), which goes through the file once ([attributes.md](attributes.md)).
 
 An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
 

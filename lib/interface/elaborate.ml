@@ -639,10 +639,6 @@ let enumerators t ~fixed node =
     |> List.mapi (fun k node -> Option.bind (Enumerator.name node) (named k))
     |> List.filter_map Fun.id
   in
-  Array.iter
-    (fun node ->
-      report_all t (Annotation.attributes (Enumerator.attributes node)))
-    nodes;
   List.iter
     (fun (k, token, _) ->
       t.declare (Being_read { token; value = (fun () -> value k) }))
@@ -902,7 +898,6 @@ and signature t node suffix result : Ty.signature =
   }
 
 and param t node : Ty.t =
-  report_all t (Annotation.attributes (Param.attributes node));
   match Param.ty node with
   | None -> Error
   | Some ty ->
@@ -1197,7 +1192,6 @@ let members t kind = function
       []
   | Member_error _ -> []
   | Member_declaration node -> (
-      report_all t (Annotation.attributes (Member.attributes node));
       report_all t (Annotation.alignas (Member.alignas node));
       let slot =
         Member.ty node

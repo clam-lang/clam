@@ -106,7 +106,6 @@ let variables st decl =
       List.map (fun v -> declared v (inferred_local st decl v)) variables
 
 let local_type st decl =
-  report_all st (Interface.Annotation.attributes (Type_def.attributes decl));
   match
     ( Option.bind (Type_def.name decl) (fun token ->
           Resolve.definition token st.resolved),
@@ -117,7 +116,6 @@ let local_type st decl =
 
 let declaration st ~is_condition = function
   | Decl_var decl ->
-      report_all st (Interface.Annotation.attributes (Var_decl.attributes decl));
       report_all st (Interface.Annotation.alignas (Var_decl.alignas decl));
       if Var_decl.is_constexpr decl then constants st ~is_condition decl
       else variables st decl
@@ -286,12 +284,6 @@ let returned st s ~(result : Ty.t) : Typed.expr option =
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ | Error ) ) ->
       Some (Expression.expr st ~expected:result e)
-
-(* Those of a declaration are its own, which [declaration] reports, and [defer]
-   reports those of a `defer`. *)
-let attributes_before = function
-  | Stmt_decl _ | Stmt_defer _ -> []
-  | s -> stmt_attributes s
 
 (* What a `break` or a `continue` can name, and what is deferred when it does.
 
@@ -520,15 +512,13 @@ let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
 (* The end of a clause leads to the next one, so `[[fallthrough]];` only says
    that it is meant. *)
 let attribute_declaration st context decl : Typed.stmt list =
-  let meaning, diagnostics = Interface.Annotation.declaration decl in
-  report_all st diagnostics;
-  match (meaning, context.next) with
+  match (Attributes.statement decl, context.next) with
   | Nothing, _ -> []
   | Fallthrough _, Next_case ->
       Flow.mark_fallthrough st.flow;
       []
   | Fallthrough span, Another_statement ->
-      report st (Interface.Annotation.misplaced_fallthrough span);
+      report st (Attributes.misplaced_fallthrough span);
       invalid_stmt st decl
 
 (* Control comes to a clause from the end of the one before it. *)
@@ -565,7 +555,6 @@ let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
 (* [name] is the label written before it, which only a loop or a `switch` can
    have. *)
 and named_stmt st context ~name s : Typed.stmt list =
-  report_all st (Interface.Annotation.attributes (attributes_before s));
   match s with
   | Stmt_decl (Decl_attr decl) -> attribute_declaration st context decl
   | Stmt_decl decl -> statements (declaration st ~is_condition:false decl)
@@ -615,8 +604,6 @@ and stmts st context ~ends = function
    deferred statement in the context, where each exit finds it. The end of the
    block is an exit too. *)
 and defer st context ~ends s rest =
-  report_all st
-    (Interface.Annotation.attributes (stmt_attributes (Stmt_defer s)));
   let check () : Typed.stmt list =
     let body = Option.to_list (Defer_stmt.body s) in
     let body = stmts st (inside_deferred context) ~ends:None body in

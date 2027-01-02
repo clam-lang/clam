@@ -41,3 +41,13 @@ val units : width -> string -> (int list, error) result
 val single_unit : width -> string -> (int, error) result
 (** [single_unit width text] is the one unit that [text], of a character
     constant, stands for. [text] must not be empty. *)
+
+val malformed : Source.Span.t -> error -> Source.Diagnostic.t
+(** [malformed span error] is for what is wrong between the quotes of a string
+    or a character. [error] says what, and {!type-error} has an example of each:
+
+    {v
+    '\q';
+
+    error: unknown escape sequence `\q`
+    v} *)

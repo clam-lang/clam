@@ -1,0 +1,6 @@
+[[nodiscrad]] int typo = 1;
+[[gnu::packed, __hal__::daisy]] type Packed = struct { char tag; };
+[[Deprecated]] int upper = 1;
+[[volatile]] int keyword = 1;
+[[export("name")]] int exported() { return 1; }
+[[]] int none = 1;

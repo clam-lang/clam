@@ -74,7 +74,7 @@ let number st e : Literal.t -> Typed.expr = function
   | Number (Whole whole) -> whole_value st e whole
   | Number (Real real) -> real_value st e real
   | Malformed -> invalid (expr_span e)
-  | Wrong error -> reject st e (fun span -> Errors.malformed_text span error)
+  | Wrong error -> reject st e (fun span -> Text.malformed span error)
   | Not_implemented what ->
       reject st e (fun span -> Diagnostic.not_implemented span what)
 
@@ -97,7 +97,7 @@ let string_of_prefix st e prefix strings =
   in
   match units_of (Text.width_of element) strings with
   | Ok units -> typed (expr_span e) (Text units) ty
-  | Error error -> reject st e (fun span -> Errors.malformed_text span error)
+  | Error error -> reject st e (fun span -> Text.malformed span error)
 
 let string st e strings =
   match strings with

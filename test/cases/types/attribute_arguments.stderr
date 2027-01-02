@@ -1,0 +1,72 @@
+error: invalid argument of `nodiscard`
+    ┌─ attribute_arguments.clm:1:3
+  1 │  [[nodiscard(3)]] int number() { return 3; }
+    │    ^^^^^^^^^^^^ expected a string literal
+    = help: write `[[nodiscard("text")]]`, or `[[nodiscard]]` alone
+error: the attribute `nodiscard` is not implemented yet
+    ┌─ attribute_arguments.clm:1:3
+  1 │  [[nodiscard(3)]] int number() { return 3; }
+    │    ^^^^^^^^^^^^ 
+error: invalid argument of `nodiscard`
+    ┌─ attribute_arguments.clm:2:3
+  2 │  [[nodiscard()]] int empty() { return 3; }
+    │    ^^^^^^^^^^^ expected a string literal
+    = help: write `[[nodiscard("text")]]`, or `[[nodiscard]]` alone
+error: the attribute `nodiscard` is not implemented yet
+    ┌─ attribute_arguments.clm:2:3
+  2 │  [[nodiscard()]] int empty() { return 3; }
+    │    ^^^^^^^^^^^ 
+error: invalid argument of `deprecated`
+    ┌─ attribute_arguments.clm:3:3
+  3 │  [[deprecated(c"text")]] int prefixed = 1;
+    │    ^^^^^^^^^^^^^^^^^^^ expected a string literal
+    = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
+error: the attribute `deprecated` is not implemented yet
+    ┌─ attribute_arguments.clm:3:3
+  3 │  [[deprecated(c"text")]] int prefixed = 1;
+    │    ^^^^^^^^^^^^^^^^^^^ 
+error: invalid argument of `deprecated`
+    ┌─ attribute_arguments.clm:4:3
+  4 │  [[deprecated("a", "b")]] int two = 1;
+    │    ^^^^^^^^^^^^^^^^^^^^ expected a string literal
+    = help: write `[[deprecated("text")]]`, or `[[deprecated]]` alone
+error: the attribute `deprecated` is not implemented yet
+    ┌─ attribute_arguments.clm:4:3
+  4 │  [[deprecated("a", "b")]] int two = 1;
+    │    ^^^^^^^^^^^^^^^^^^^^ 
+error: the attribute `deprecated` is not implemented yet
+    ┌─ attribute_arguments.clm:5:3
+  5 │  [[deprecated("a \q b")]] int escaped = 1;
+    │    ^^^^^^^^^^^^^^^^^^^^ 
+error: unknown escape sequence `\q`
+    ┌─ attribute_arguments.clm:5:14
+  5 │  [[deprecated("a \q b")]] int escaped = 1;
+    │               ^^^^^^^^ unknown escape sequence
+error: `maybe_unused` takes no arguments
+    ┌─ attribute_arguments.clm:6:3
+  6 │  [[maybe_unused("x")]] void text() {}
+    │    ^^^^^^^^^^^^^^^^^ unexpected arguments
+error: `noreturn` takes no arguments
+    ┌─ attribute_arguments.clm:7:3
+  7 │  [[noreturn()]] void none() {}
+    │    ^^^^^^^^^^ unexpected arguments
+error: the attribute `noreturn` is not implemented yet
+    ┌─ attribute_arguments.clm:7:3
+  7 │  [[noreturn()]] void none() {}
+    │    ^^^^^^^^^^ 
+error: `unsequenced` takes no arguments
+    ┌─ attribute_arguments.clm:8:19
+  8 │  int pure(int n) [[unsequenced("x")]] { return n; }
+    │                    ^^^^^^^^^^^^^^^^ unexpected arguments
+warning: duplicate `maybe_unused` attribute
+    ┌─ attribute_arguments.clm:9:17
+  9 │  [[maybe_unused, __maybe_unused__]] int twice = 1;
+    │    ------------  ^^^^^^^^^^^^^^^^ written again here
+    │    │
+    │    first written here
+warning: duplicate `maybe_unused` attribute
+    ┌─ attribute_arguments.clm:10:20
+ 10 │  [[maybe_unused]] [[maybe_unused]] int again = 1;
+    │    ------------     ^^^^^^^^^^^^ written again here
+    │    │
+    │    first written here

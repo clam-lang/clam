@@ -1,60 +1,65 @@
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:1:3
   1 │  [[fallthrough]];
-    │    ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+    │    ^^^^^^^^^^^ on no declaration
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:3:3
   3 │  [[fallthrough]] void f(int n) {
-    │    ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+    │    ^^^^^^^^^^^ on a function
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:4:7
   4 │      [[fallthrough]];
     │        ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:5:7
   5 │      [[fallthrough]] int x = 0;
-    │        ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+    │        ^^^^^^^^^^^ on a variable
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:10:15
  10 │              [[fallthrough]];
     │                ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:27:19
  27 │                  [[fallthrough]];
     │                    ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:34:19
  34 │                  [[fallthrough]];
     │                    ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:38:11
  38 │          [[fallthrough]] case 7:
-    │            ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+    │            ^^^^^^^^^^^ on a label of a `switch`
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:39:15
  39 │              [[fallthrough]] n = 4;
-    │                ^^^^^^^^^^^ not the last statement before another case
-error: `[[fallthrough]]` takes no arguments
+    │                ^^^^^^^^^^^ on a statement
+    = note: it is for a statement of its own, before the next `case`
+error: `fallthrough` takes no arguments
     ┌─ fallthrough_attribute.clm:42:15
  42 │              [[fallthrough("why")]];
     │                ^^^^^^^^^^^^^^^^^^ unexpected arguments
-error: attributes are not implemented yet
-    ┌─ fallthrough_attribute.clm:44:13
+error: cannot find attribute `likely`
+    ┌─ fallthrough_attribute.clm:44:28
  44 │              [[fallthrough, likely]];
-    │              ^^^^^^^^^^^^^^^^^^^^^^^ 
-error: attributes are not implemented yet
-    ┌─ fallthrough_attribute.clm:46:13
+    │                             ^^^^^^ not an attribute of C23
+error: cannot find attribute `gnu::fallthrough`
+    ┌─ fallthrough_attribute.clm:46:15
  46 │              [[gnu::fallthrough]];
-    │              ^^^^^^^^^^^^^^^^^^^^ 
-error: misplaced `[[fallthrough]]`
+    │                ^^^^^^^^^^^^^^^^ not an attribute of C23
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:50:19
  50 │                  [[fallthrough]];
     │                    ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:58:23
  58 │                      [[fallthrough]];
     │                        ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ fallthrough_attribute.clm:62:15
  62 │              [[fallthrough]];
     │                ^^^^^^^^^^^ not the last statement before another case

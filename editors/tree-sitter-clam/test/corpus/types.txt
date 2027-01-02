@@ -585,3 +585,45 @@ typeof(f(1)) g;
               (number))))))
     (variable
       (identifier))))
+
+============================================================
+Attributes after the parameters of a function
+============================================================
+
+int(int)[[unsequenced]]* f = g;
+int g(int n) [[unsequenced]] [[reproducible]];
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix
+        (param
+          (type
+            (ty_basic)))
+        (attr_spec
+          (attr
+            (identifier))))
+      (pointer_suffix))
+    (variable
+      (identifier)
+      (e_path
+        (path
+          (identifier)))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_basic))
+        (identifier))
+      (attr_spec
+        (attr
+          (identifier)))
+      (attr_spec
+        (attr
+          (identifier))))))

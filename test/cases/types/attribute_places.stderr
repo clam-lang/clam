@@ -1,0 +1,109 @@
+error: misplaced `noreturn` attribute
+    ┌─ attribute_places.clm:3:3
+  3 │  [[noreturn]] int limit = 3;
+    │    ^^^^^^^^ on a variable
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_places.clm:4:3
+  4 │  [[nodiscard]] type Count = int;
+    │    ^^^^^^^^^ on another name for a type
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_places.clm:5:3
+  5 │  [[nodiscard]] type Pointer = struct { int x; }*;
+    │    ^^^^^^^^^ on another name for a type
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `unsequenced` attribute
+    ┌─ attribute_places.clm:6:3
+  6 │  [[unsequenced]] int early(int n) { return n; }
+    │    ^^^^^^^^^^^ on a function
+    = help: write it after the parameters, as in `int f(int n) [[unsequenced]];`
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:7:19
+  7 │  int late(int n) [[deprecated, fallthrough]] { return n; }
+    │                    ^^^^^^^^^^ on the type of a function
+    = help: write it before the declaration
+error: misplaced `fallthrough` attribute
+    ┌─ attribute_places.clm:7:31
+  7 │  int late(int n) [[deprecated, fallthrough]] { return n; }
+    │                                ^^^^^^^^^^^ on the type of a function
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `fallthrough` attribute
+    ┌─ attribute_places.clm:8:3
+  8 │  [[fallthrough]];
+    │    ^^^^^^^^^^^ on no declaration
+    = note: it is for a statement of its own, before the next `case`
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:9:3
+  9 │  [[deprecated]];
+    │    ^^^^^^^^^^ on no declaration
+    = note: it is for a declaration of a name
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:10:3
+ 10 │  [[deprecated]] using stdio::printf;
+    │    ^^^^^^^^^^ on a `using`
+    = note: it is for a declaration of a name
+error: `static_assert` is not implemented yet
+    ┌─ attribute_places.clm:11:1
+ 11 │  [[deprecated]] static_assert(true);
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:11:3
+ 11 │  [[deprecated]] static_assert(true);
+    │    ^^^^^^^^^^ on a `static_assert`
+    = note: it is for a declaration of a name
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_places.clm:12:3
+ 12 │  [[nodiscard]] module nested {}
+    │    ^^^^^^^^^ on a module
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `noreturn` attribute
+    ┌─ attribute_places.clm:13:3
+ 13 │  [[noreturn]] module type Any {}
+    │    ^^^^^^^^ on a module type
+    = note: it is for a function
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_places.clm:15:9
+ 15 │      A [[nodiscard]],
+    │          ^^^^^^^^^ on an enumerator
+    = note: it is for a function, or for a type of its own, such as a struct or an enum
+error: misplaced `noreturn` attribute
+    ┌─ attribute_places.clm:18:18
+ 18 │  int statements([[noreturn]] int n) {
+    │                   ^^^^^^^^ on a parameter
+    = note: it is for a function
+error: misplaced `maybe_unused` attribute
+    ┌─ attribute_places.clm:19:7
+ 19 │      [[maybe_unused]] n = 2;
+    │        ^^^^^^^^^^^^ on a statement
+    = note: it is for a declaration of a name, or for a label
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:20:7
+ 20 │      [[deprecated]] return 1;
+    │        ^^^^^^^^^^ on a statement
+    = note: it is for a declaration of a name
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:21:7
+ 21 │      [[deprecated]] outer: loop {
+    │        ^^^^^^^^^^ on a label
+    = note: it is for a declaration of a name
+error: misplaced `maybe_unused` attribute
+    ┌─ attribute_places.clm:24:7
+ 24 │      [[maybe_unused]] {}
+    │        ^^^^^^^^^^^^ on a statement
+    = note: it is for a declaration of a name, or for a label
+error: misplaced `maybe_unused` attribute
+    ┌─ attribute_places.clm:26:11
+ 26 │          [[maybe_unused]] case 1: break;
+    │            ^^^^^^^^^^^^ on a label of a `switch`
+    = note: it is for a declaration of a name, or for a label
+error: misplaced `deprecated` attribute
+    ┌─ attribute_places.clm:29:7
+ 29 │      [[deprecated]] defer n = 1;
+    │        ^^^^^^^^^^ on a statement
+    = note: it is for a declaration of a name
+error: misplaced `nodiscard` attribute
+    ┌─ attribute_places.clm:30:7
+ 30 │      [[nodiscard]];
+    │        ^^^^^^^^^ on no declaration
+    = note: it is for a function, or for a type of its own, such as a struct or an enum

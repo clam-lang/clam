@@ -13,7 +13,7 @@ warning: implicit fallthrough into a `switch` case
  19 │          case 3:
     │          ^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
-error: misplaced `[[fallthrough]]`
+error: misplaced `fallthrough` attribute
     ┌─ defer_fallthrough.clm:23:15
  23 │              [[fallthrough]];
     │                ^^^^^^^^^^^ not the last statement before another case

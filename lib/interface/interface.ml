@@ -1344,7 +1344,6 @@ let result st decl =
   result
 
 let function_ st decl =
-  report_all st (Annotation.attributes (Fn_decl.attributes decl));
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
   let linkage =
     linkage st
@@ -1402,7 +1401,6 @@ let module_variables st decl =
   | [] -> ()
 
 let variables st decl =
-  report_all st (Annotation.attributes (Var_decl.attributes decl));
   report_all st (Annotation.alignas (Var_decl.alignas decl));
   if not (Var_decl.is_constexpr decl) then module_variables st decl
 
@@ -1459,18 +1457,6 @@ let wait_for_types (types : types) st decl =
   | Decl_macro _ | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       None
 
-(* The attributes of a declaration that has no type. *)
-let attributes st = function
-  | Decl_attr decl ->
-      report_all st (Annotation.attributes (Attr_decl.attributes decl))
-  | Decl_using decl ->
-      report_all st (Annotation.attributes (Using_decl.attributes decl))
-  | Decl_module_type decl ->
-      report_all st (Annotation.attributes (Module_type_decl.attributes decl))
-  | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
-  | Decl_module _ | Decl_error _ ->
-      ()
-
 (* The parts of a file *)
 
 type scope = { names : Modules.t; elaborate : Elaborate.t; decls : decl list }
@@ -1488,9 +1474,8 @@ let constants_of scopes =
 
 type scope_to_read = {
   st : state;
-  decls : decl list;
   waiting : Declaration_progress.declaration list;
-      (** the functions and the variables in [decls], in order *)
+      (** the functions and the variables of the scope, in order *)
 }
 
 type instantiated = { instance : instance; bindings : type_binding list }
@@ -2043,8 +2028,6 @@ and instances_of_ascription ~loaded elaborate ~body
    first there. *)
 let add_definitions (types : types) { names; elaborate; decls } =
   let add declared decl =
-    Diagnostics.report_all types.diagnostics
-      (Annotation.attributes (Type_def.attributes decl));
     match declared_symbol names (Type_def.name decl) with
     | Some ({ symbol; kind = Type; _ }, name) -> (
         let written = Type_def.ty decl in
@@ -3015,7 +2998,7 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
           }
         in
         let waiting = List.filter_map (wait_for_types types st) decls in
-        ({ st; decls; waiting } : scope_to_read))
+        ({ st; waiting } : scope_to_read))
       scopes
   in
   if Option.is_some interface then
@@ -3063,9 +3046,8 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
     Symbol.Map.map (Value.substitute real) declared.values
     |> Symbol.Map.union first !values;
   List.iter
-    (fun ({ st; decls; waiting } : scope_to_read) ->
-      List.iter Declaration_progress.read waiting;
-      List.iter (attributes st) decls)
+    (fun ({ waiting; st = _ } : scope_to_read) ->
+      List.iter Declaration_progress.read waiting)
     states;
   Elaborate.finish elaborate;
   evaluate_constants types;

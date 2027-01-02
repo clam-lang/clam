@@ -450,7 +450,9 @@ let%expect_test "attributes" =
     {|[[nodiscard,  a::b(c,  d)]] int f();
 void g() { switch (x) { case 1: h(); [[fallthrough]]; default: } }
 [[a]] [[b]] #check(1); [[a]] static_assert(1);
-void h() { [[a]] { g(); } [[a]] if (x) return; }|};
+void h() { [[a]] { g(); } [[a]] if (x) return; }
+int i(int n)[[unsequenced]] { return n; }
+int(int)  [[unsequenced]]* j = i;|};
   [%expect
     {|
     [[nodiscard, a::b(c, d)]] int f();
@@ -470,6 +472,8 @@ void h() { [[a]] { g(); } [[a]] if (x) return; }|};
         }
         [[a]] if (x) return;
     }
+    int i(int n) [[unsequenced]] { return n; }
+    int(int)[[unsequenced]]* j = i;
     |}]
 
 let%expect_test "an error is given back" =
