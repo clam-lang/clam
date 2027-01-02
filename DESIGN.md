@@ -30,7 +30,7 @@ Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with
 
 ## C compatibility
 
-- C here is the C of clang and GCC, with their extensions, such as an empty struct of size 0. MSVC is not supported, and never will be: it is no reason to avoid anything.
+- C here is the C of clang, with its extensions, such as an empty struct of size 0. Clang is the only C compiler that Clam targets, and GCC needs no support: what only GCC does, or only GCC warns of, is no reason to do anything ([below](#the-c-is-compiled-with-clang)). MSVC is not supported, and never will be: it is no reason to avoid anything.
 - C headers are imported directly by the compiler, with `#include`. No bindings step.
 - Nothing is visible to C unless it is exported. A function is exported by giving it a C name, and is then an ordinary C function with that symbol:
 
@@ -171,15 +171,41 @@ struct stdio::tm* t;
       old::before(1);          // error: cannot use `before`, which its C header marks as `unavailable`
                                //   note: the header says: use `next`
       auto f = old::wide;      // error: cannot use `wide`, which its C header marks as `error`
-                               //   GCC would only have an error for a call
+                               //   clang would only have an error for a call
       auto g = old::reset;     // fine: this is no call
       return old::reset(1);    // warning: call of a function that its C header warns of
                                //   note: the header says: careful
   }
   ```
 
-  C compilers give an error for a call of `wide` only if the call is still there when the code is optimized. Whether a program is valid can't depend on that, so every use of such a name is an error. An optimizer does not decide about the warning either.
+  Clang gives an error for a call of `wide` only if it makes machine code for the call. Whether a program is valid can't depend on that, so every use of such a name is an error. That does not decide about the warning either.
 - A C name spelled like a keyword is written in backticks, as in Swift: ``ev.`type` ``. Any name can be written this way.
+
+#### The C is compiled with clang
+
+`clam` runs `clang`, and not `cc`, which is GCC on most Linux systems. Without a `clang` on the `PATH` it stops and says "`clang` is not on the PATH". The headers of C are read as clang reads them, and the C that comes out is only meant for clang.
+
+For example, glibc has functions with the type `_Float32`. To clang that is another name for `float`, and to GCC a type of its own. So in Clam it is a `float`, also in the type of a function:
+
+```c
+// half.h
+#pragma once
+typedef float _Float32; // as glibc has it for clang
+
+static inline _Float32 half(_Float32 x) { return x / 2; }
+```
+
+```c
+// main.clm
+module c = #include "half.h";
+
+int main() {
+    float(float)* f = c::half; // fine: `_Float32` and `float` are one type
+    return (int)f(1.0f);
+}
+```
+
+Before this, `f` was an error, as no type was right for both compilers.
 
 #### The C uses the struct of the header, and an array in it is still a value
 
@@ -3856,7 +3882,7 @@ void log(char[] msg) { ... return; }    // return; is return {};
 
 - A function with no parameters is written `f()`, as in C23. `f(void)` is an error, "`(void)` is not supported", with the help "write `()` for a function with no parameters". Here it would mean one parameter of type `void`, and it is the line of C that people write most often.
 - `void*` follows from that: it is a pointer to the empty struct, and reading through one gives `{}`. C's `void*` is the same type. Any pointer to a value converts to it, so that `free(p)` is written as in C.
-- `sizeof(void)`, and `p[i]` and `p + i` of a `void*`, are errors. Clang and GCC take the size of `void` to be 1 there, so with 0 the same code would mean something else. `struct {}` has size 0 in both, and allows all of them.
+- `sizeof(void)`, and `p[i]` and `p + i` of a `void*`, are errors. Clang takes the size of `void` to be 1 there, so with 0 the same code would mean something else. `struct {}` has size 0 in clang too, and allows all of them.
 - A zero-size value takes no space in a struct or union and cannot be passed to or returned from C by value.
 
 ### Struct values
@@ -4645,7 +4671,7 @@ c = #to_enum(Color, n);     // checked: some enumerator has the value
 - `#to_enum(T, n)` is the only way from an integer to an enum. C lets an enum hold a value that no enumerator has, which a `switch` that covers every enumerator would miss. It is a macro, and not a cast, since it is checked.
 - Two values of one enum are compared, also with `<`, and used as a condition, as in C.
 - C code can still return a value that no enumerator has. A `switch` with no `default` checks that its value has a case.
-- An enum that comes from a C header is an integer type, for now, and so are its enumerators. Each has the type that the C compiler gives it: `enum m::color` is another name for `unsigned int` if no enumerator is negative and no type is written, as GCC and clang have it, though its enumerators are `int`. With any other type, `color - 1 > 0` would mean something else than in C. C headers use enums for sets of flags, `READ | WRITE`, whose value no enumerator has, and nothing in a header says which kind an enum is. This is not consistent with the enums written here, and may change.
+- An enum that comes from a C header is an integer type, for now, and so are its enumerators. Each has the type that the C compiler gives it: `enum m::color` is another name for `unsigned int` if no enumerator is negative and no type is written, as clang has it, though its enumerators are `int`. With any other type, `color - 1 > 0` would mean something else than in C. C headers use enums for sets of flags, `READ | WRITE`, whose value no enumerator has, and nothing in a header says which kind an enum is. This is not consistent with the enums written here, and may change.
 
 #### An enumerator can name one below it at module level
 
@@ -4862,7 +4888,7 @@ void put(Flags* f, int n) {
   extern void stop();                                     // fine: a result of `void` is C's own
   ```
 
-  Standard C has no struct without members. Clang and GCC allow one and pass nothing for it, but in C++ it has size 1. If `take` is written in C++ and compiled for arm64 Linux, `empty` has a register of its own and `after` is in the next one. Clam would put `after` in the register of `empty`, so `take(1, {}, 2)` would get a wrong `after`. Nothing would report that. The value says nothing either, so no C function needs it.
+  Standard C has no struct without members. Clang allows one and passes nothing for it, but in C++ it has size 1. If `take` is written in C++ and compiled for arm64 Linux, `empty` has a register of its own and `after` is in the next one. Clam would put `after` in the register of `empty`, so `take(1, {}, 2)` would get a wrong `after`. Nothing would report that. The value says nothing either, so no C function needs it.
 
   The same goes for an argument for `...`, as C++ steps over a byte or more for each value that it reads there and Clam puts none:
 
@@ -5170,7 +5196,7 @@ warning: `const` on the result of a function has no effect
 
 This holds for a declaration in a `.clmi`, in a module type and with `extern`. A qualifier of the elements of an array counts as one of the array, as for a variable: `const int[4] xs` is `const`. One that is about what a pointer points to, as in `const int* p`, is something that a caller sees, and is part of the type.
 
-A qualifier on the result itself means nothing, as in C, where GCC warns of it with `-Wignored-qualifiers`: the caller gets a value, which is in no place. Both are legitimate but pointless, which is a warning ("Errors and warnings").
+A qualifier on the result itself means nothing, as in C, where clang warns of it with `-Wignored-qualifiers`: the caller gets a value, which is in no place. Both are legitimate but pointless, which is a warning ("Errors and warnings").
 
 A function type has no body, so the same holds for it, with a message of its own for a parameter:
 
