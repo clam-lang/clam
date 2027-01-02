@@ -7,6 +7,7 @@ type t = {
   tags : tag Body_id.Map.t;
   without_assignment : Body_id.Set.t;
   with_volatile : Body_id.Set.t;
+  bodies : Core.body Body_id.Map.t;
   hidden_macros : string list;
   long_texts : Long_texts.t;
 }
@@ -16,6 +17,7 @@ let empty =
     tags = Body_id.Map.empty;
     without_assignment = Body_id.Set.empty;
     with_volatile = Body_id.Set.empty;
+    bodies = Body_id.Map.empty;
     hidden_macros = [];
     long_texts = Long_texts.empty;
   }
@@ -117,6 +119,13 @@ let macros_among macros ~enums tags =
           enums)
   |> String.Set.of_list |> String.Set.inter macros |> String.Set.elements
 
+let bodies_of aggregates =
+  let body_of : Aggregates.t -> (Body_id.t * Core.body) option = function
+    | Adt { id; body; _ } -> Some (id, body)
+    | Declared _ | Incomplete _ | Array _ | Slice _ | Aligned _ -> None
+  in
+  List.filter_map body_of aggregates |> List.to_seq |> Body_id.Map.of_seq
+
 let make ~struct_of_header ~enums ~macros ~long_texts aggregates =
   let tags = tags_of ~struct_of_header aggregates in
   {
@@ -124,6 +133,7 @@ let make ~struct_of_header ~enums ~macros ~long_texts aggregates =
     hidden_macros = macros_among macros ~enums tags;
     without_assignment = with_member (is_const_in_c tags) aggregates;
     with_volatile = with_member is_volatile aggregates;
+    bodies = bodies_of aggregates;
     long_texts;
   }
 
@@ -131,4 +141,33 @@ let hidden_macros t = t.hidden_macros
 let find id { tags; _ } = Body_id.Map.find id tags
 let is_assignable ty t = not (is_among t.without_assignment ty)
 let long_text text { long_texts; _ } = Long_texts.name text long_texts
+
+let members_of (ty : Core.ty) { bodies; _ } =
+  match ty with
+  | Adt id -> (
+      match Body_id.Map.find id bodies with
+      | Struct members | Union members -> Some members
+      | Enum_union _ -> None)
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+  | Abstract _ | Array _ | Slice _ ->
+      None
+
+let bit_field_of_member : Core.member_decl -> Core.ty option = function
+  | Bits { slot; _ } -> Some slot.ty
+  | Whole _ | Padding _ -> None
+
+let bit_field ty ~index t =
+  members_of ty t
+  |> Option.and_then (fun members ->
+      bit_field_of_member (Iarray.get members index))
+
+let bit_fields_of_values ty t =
+  members_of ty t
+  |> Option.map (fun members ->
+      Iarray.to_list members
+      |> List.filter (function
+        | Core.Padding _ -> false
+        | Whole _ | Bits _ -> true)
+      |> List.map bit_field_of_member)
+
 let has_volatile_member ty t = is_among t.with_volatile ty

@@ -100,6 +100,17 @@ val hidden_macros : t -> string list
 
     and to C, `s.__sigaction_handler.sa_handler` is then something else. *)
 
+val bit_field : Core.ty -> index:int -> t -> Core.ty option
+(** [bit_field ty ~index tags] is the type that the member [index] of the struct
+    or the union [ty] is declared with, if it is a bit-field. That of an enum
+    can be [unsigned int] where its values are `int`. *)
+
+val bit_fields_of_values : Core.ty -> t -> Core.ty option list option
+(** [bit_fields_of_values ty tags] is {!bit_field} for each value that the
+    struct [ty] is made of ([Core.Make_struct]), in their order. Padding, as
+    `unsigned : 4;`, has no value, so these are not at the index of the member.
+    It is [None] for what is no struct, as a slice. *)
+
 val is_assignable : Core.ty -> t -> bool
 (** [is_assignable ty tags] is whether C can assign to a variable of the type
     [ty]. It can't if a struct of a header in it has a `const` member. In a

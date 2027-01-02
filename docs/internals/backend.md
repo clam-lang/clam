@@ -778,6 +778,28 @@ C makes any access to a `volatile` place a volatile one. So Core's `read volatil
 
 C may read a bit-field as an `int`. So a read has a cast to the type of the member: `((unsigned int)(*clam_0_f).clam_0)`.
 
+### A value is stored in a bit-field as the type that the C has there
+
+A bit-field of an enum with no negative enumerator is unsigned in C, so that `Colour colour : 2;` has room for the 3 of `white`. The values of the enum are still of the type `int`:
+
+```c
+// pixel.clm
+type Colour = enum { red, green, blue, white };
+type Pixel = struct { Colour colour : 2; };
+
+void paint(Pixel* pixel, Colour colour) {
+    pixel.colour = colour;
+}
+```
+
+```c
+struct clam_pixel_ab4086ec_Pixel { unsigned int clam_0 : 2; };
+
+(*clam_0_pixel).clam_0 = ((unsigned int)clam_1_colour);
+```
+
+Without the cast, clang warns that the sign changes. `Tags.bit_field` knows the type of each bit-field. There is a cast only if that is another one than the value has, in an assignment and in the braces of a struct or a union.
+
 ## Constants
 
 ```c

@@ -801,7 +801,15 @@ let header_struct tags id =
   let { Tags.kind; _ } = Tags.find id tags in
   match kind with Of_header struct_ -> Some struct_ | Of_clam _ -> None
 
-let struct_items tags ({ value_of; named; _ } as parts) ty values =
+(* The value [e] of the type [from], for a member that is the [bit_field] if it is
+   one. C has a bit-field of an enum be unsigned where the values of the enum are an
+   `int`. *)
+let stored_in_member tags ~bit_field ~from e =
+  match bit_field with
+  | Some ty when not (Core_type.equal ty from) -> cast (c_ty tags ty) e
+  | Some _ | None -> e
+
+let struct_items tags ({ value_of; ty_of; named; _ } as parts) ty values =
   let header =
     match ty with
     | Adt id -> header_struct tags id
@@ -809,9 +817,16 @@ let struct_items tags ({ value_of; named; _ } as parts) ty values =
     | Abstract _ | Array _ | Slice _ ->
         None
   in
-  match header with
-  | None -> List.map (fun part -> value (value_of part)) values
-  | Some { members; _ } ->
+  match (header, Tags.bit_fields_of_values ty tags) with
+  | None, None -> List.map (fun part -> value (value_of part)) values
+  | None, Some bit_fields ->
+      List.map2
+        (fun bit_field part ->
+          value_of part
+          |> stored_in_member tags ~bit_field ~from:(ty_of part)
+          |> value)
+        bit_fields values
+  | Some { members; _ }, _ ->
       List.map2
         (fun name part ->
           match name with
@@ -819,9 +834,16 @@ let struct_items tags ({ value_of; named; _ } as parts) ty values =
           | None -> init_item (Braces (named part)))
         members values
 
-let union_items tags ({ value_of; named; _ } as parts) id (m : member) part =
+let union_items tags ({ value_of; ty_of; named; _ } as parts) id (m : member)
+    part =
   match (header_struct tags id, m.name) with
-  | None, _ -> [ designated m (Value (value_of part)) ]
+  | None, _ ->
+      let value =
+        stored_in_member tags
+          ~bit_field:(Tags.bit_field (Adt id) ~index:m.index tags)
+          ~from:(ty_of part) (value_of part)
+      in
+      [ designated m (Value value) ]
   | Some _, Some name -> [ named_item name (init_in_c tags parts part) ]
   | Some _, None -> named part
 
@@ -1247,6 +1269,16 @@ let write_copied_parts tags w ({ whole; parts } : copied_parts) ~into:e =
       else write_copy tags w part_ty ~from ~into)
     parts
 
+(* [e] as what is assigned to [at]. *)
+let stored_in tags ({ root; projections } : Core.place) ~from e =
+  match List.rev projections with
+  | Member { member = { index; _ }; _ } :: outer ->
+      let outer = Core_type.of_place { root; projections = List.rev outer } in
+      stored_in_member tags
+        ~bit_field:(Tags.bit_field outer.ty ~index tags)
+        ~from e
+  | (Deref | Deref_element _ | Tag _ | Element _) :: _ | [] -> e
+
 (* C can't assign an array of its own, so the bytes are copied. If a part of an
    aggregate is copied too, that is made in a variable first, as a part can be
    read from the place that is written. *)
@@ -1282,7 +1314,8 @@ let write_assignment ({ tags; _ } as context) w at e =
           write_copied_parts tags w (copied_parts tags parts) ~into)
   | _ when form = C_array && Tags.has_volatile_member ty tags ->
       write_from_variable (fun _ ~into:_ -> ())
-  | _ -> write w (value_in_c ty (rvalue context e))
+  | _ ->
+      write w (value_in_c ty (rvalue context e |> stored_in tags at ~from:ty))
 
 let write_volatile_read tags w local ({ projections; _ } as from) =
   let from = place tags from in
@@ -1300,7 +1333,8 @@ let write_volatile_write tags w at value =
   let into = place tags at in
   match into.form with
   | As_value ->
-      Writer.line w "%a = %a;" C_print.pp_expr into.e (pp_operand tags) value
+      let value = operand tags value |> stored_in tags at ~from:into.slot.ty in
+      Writer.line w "%a = %a;" C_print.pp_expr into.e C_print.pp_expr value
   | C_array ->
       let from : C_ast.expr =
         match value with
