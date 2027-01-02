@@ -1041,7 +1041,6 @@ They are `C_backend.compiler_flags`:
 | `-fno-strict-aliasing` | the language has no such rule |
 | `-ffp-contract=off` | two floating steps are not made into one |
 | `-Werror` and strict warnings | a warning in the C is a bug in the backend |
-| `-Wno-psabi` | GCC notes what its version 4.6 passed in another way, for a right program |
 | `-pedantic-errors` | the C is that of the standard, see below |
 | `-Wno-format` and others | these are about the program, and `C_warnings` has shown the ones that matter |
 
