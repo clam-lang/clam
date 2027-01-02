@@ -12,7 +12,7 @@ type t = {
   header_directories : C_compiler.header_directories;
   header_cache : C_headers.Cache.t;
   interface_store : Interface_artifact.Store.t;
-  open_files : open_file list;
+  open_files : Driver.Open_files.t;
   module_files : open_file list Lazy.t;
   by_module : by_module Lazy.t;
   analyses : (Path.t, (Driver.analysis, Driver.failure) result) Hashtbl.t;
@@ -51,12 +51,22 @@ let catching path f =
             backtrace);
       Error (Format.asprintf "internal error: %s" reason)
 
-let check ~header_directories ~header_cache ~interface_store ~open_files path =
-  let open_files = List.map (fun { path; text } -> (path, text)) open_files in
+let add_open files open_files =
+  Driver.Open_files.add
+    (List.map (fun { path; text } -> (path, text)) files)
+    open_files
+
+let check_with ~header_directories ~header_cache ~interface_store ~open_files
+    path =
   catching path (fun () ->
       Driver.analyse ~header_cache ~interface_store
         (options header_directories)
         ~open_files path)
+
+let check ~header_directories ~header_cache ~interface_store ~open_files path =
+  check_with ~header_directories ~header_cache ~interface_store
+    ~open_files:(add_open open_files Driver.Open_files.none)
+    path
 
 let canonical_in table path =
   Remembered.find_or_add table path (fun () ->
@@ -140,7 +150,7 @@ let make ~header_directories ~header_cache ~interface_store ~folders ~analysed
     header_directories;
     header_cache;
     interface_store;
-    open_files;
+    open_files = add_open open_files Driver.Open_files.none;
     module_files;
     by_module =
       lazy
@@ -160,7 +170,7 @@ let canonical t path = canonical_in t.canonical path
 
 let analysis t path =
   Remembered.find_or_add t.analyses (canonical t path) (fun () ->
-      check ~header_directories:t.header_directories
+      check_with ~header_directories:t.header_directories
         ~header_cache:t.header_cache ~interface_store:t.interface_store
         ~open_files:t.open_files path)
 

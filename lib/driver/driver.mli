@@ -202,21 +202,33 @@ type analysis = {
     has. It is there also when the file has errors, as a file that is being
     written nearly always has some. *)
 
+(** The files that are open in an editor, with their texts. *)
+module Open_files : sig
+  type t
+
+  val none : t
+
+  val add : (Path.t * string) list -> t -> t
+  (** [add files t] is [t] with the path and the text of each of [files], in the
+      place of the text that [t] has for it. It follows the symbolic links of
+      each path, so make it once for a set of files, and use it for every check
+      of them. A path where there is no file is left out. *)
+end
+
 val analyse :
   ?header_cache:C_headers.Cache.t ->
   ?interface_store:Interface_artifact.Store.t ->
   options ->
-  open_files:(Path.t * string) list ->
+  open_files:Open_files.t ->
   Path.t ->
   (analysis, failure) result
 (** [analyse ?header_cache ?interface_store options ~open_files path] takes the
     [.clm] or [.clmi] at [path] through the phases down to the check, and gives
     all that they found.
 
-    [open_files] has the path and the text of each file that is open in the
-    editor. Such a file is read from there, so it need not be saved, or exist.
-    That goes for [path] and for the modules it includes. C headers are always
-    read from the disk.
+    A file in [open_files] is read from there, so it need not be saved. That
+    goes for [path] and for the modules it includes. C headers are always read
+    from the disk.
 
     With a [header_cache], C headers that an earlier call read in the same order
     are not read again, unless they changed.

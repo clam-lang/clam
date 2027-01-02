@@ -44,7 +44,8 @@ type outcome = Nothing_shared | Same | Different
 let check header_cache root =
   let interface_store = Interface_artifact.Store.create () in
   let analyse () =
-    Driver.analyse ~header_cache ~interface_store options ~open_files:[] root
+    Driver.analyse ~header_cache ~interface_store options
+      ~open_files:Driver.Open_files.none root
   in
   match analyse () with
   | Error _ -> Nothing_shared

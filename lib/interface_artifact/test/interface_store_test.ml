@@ -35,7 +35,9 @@ let was_kept checks (file : Driver.file) =
 
 let analyse ~options ~root ~header_cache ~interface_store files =
   let open_files =
-    List.map (fun (name, text) -> (Path.of_string name, text)) files
+    Driver.Open_files.add
+      (List.map (fun (name, text) -> (Path.of_string name, text)) files)
+      Driver.Open_files.none
   in
   Driver.analyse ~header_cache ~interface_store options ~open_files
     (Path.of_string root)

@@ -90,10 +90,24 @@ type declared = {
   diagnostics : Source.Diagnostic.t list;
 }
 
+module Open_files = struct
+  type t = string Path.Map.t
+
+  let none = Path.Map.empty
+
+  let add files t =
+    List.fold_left
+      (fun t (path, text) ->
+        match Fs.canonicalize_file_opt path with
+        | Some path -> Path.Map.add path text t
+        | None -> t)
+      t files
+end
+
 type state = {
   options : options;
   project_root : Path.t;  (** without symbolic links *)
-  open_files : string Path.Map.t;  (** the text of each, by its path *)
+  open_files : Open_files.t;
   compiled : Path.t;  (** the `.clm` or `.clmi` that the driver was given *)
   mutable read : Sources.t;
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
@@ -972,7 +986,7 @@ let with_state ?header_cache ?interface_store (options : options) ~open_files
   f st
 
 let start options ~compiled f =
-  with_state options ~open_files:Path.Map.empty ~compiled @@ fun st ->
+  with_state options ~open_files:Open_files.none ~compiled @@ fun st ->
   let output = f st in
   outcome st output
 
@@ -1039,12 +1053,6 @@ let analyse_interface st path =
       }
 
 let analyse ?header_cache ?interface_store options ~open_files path =
-  let open_files =
-    open_files |> List.to_seq
-    |> Seq.filter_map (fun (path, text) ->
-        Fs.canonicalize_file_opt path |> Option.map (fun path -> (path, text)))
-    |> Path.Map.of_seq
-  in
   with_state ?header_cache ?interface_store options ~open_files ~compiled:path
   @@ fun st ->
   match origin_of path with
@@ -2212,7 +2220,7 @@ let modules_of_program ~include_paths path =
       line_directives = false;
       project_root = Path.here;
     }
-    ~open_files:Path.Map.empty ~compiled:path
+    ~open_files:Open_files.none ~compiled:path
   @@ fun st ->
   require_implementation path;
   let rec visit (seen, modules) implementation =

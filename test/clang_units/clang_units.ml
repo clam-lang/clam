@@ -48,7 +48,7 @@ let compiled () =
   | Ok { output = None; _ } -> "rejected"
 
 let analysed () =
-  match Driver.analyse options ~open_files:[] main with
+  match Driver.analyse options ~open_files:Driver.Open_files.none main with
   | Error failure -> failwith failure
   | Ok { diagnostics; _ } ->
       (* Counted once, to be printed. *)
