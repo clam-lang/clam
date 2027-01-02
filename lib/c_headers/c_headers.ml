@@ -82,7 +82,13 @@ module Cache = struct
   let create = Header_cache.create
 end
 
+type macros_asked_about = Every of Cache.t option | Likely_to_be_used
+
 type t = {
+  macros_asked_about : macros_asked_about;
+  mutable reserved_names : String.Set.t;
+      (** those with a `_` in front in the files of Clam read so far *)
+  mutable skipped_macros : String.Set.t;
   mutable readings : readings;
   mutable position : readings Header_cache.position;
   mutable compiled_wrote : C_include.t C_include.Map.t;
@@ -104,8 +110,16 @@ type configuration = Header_parse.configuration = {
 let with_unit = Header_parse.with_unit
 let check_compatible = Header_conflicts.check
 
-let create ?cache ~project_root () =
+let create macros_asked_about ~project_root =
+  let cache =
+    match macros_asked_about with
+    | Every cache -> cache
+    | Likely_to_be_used -> None
+  in
   {
+    macros_asked_about;
+    reserved_names = String.Set.empty;
+    skipped_macros = String.Set.empty;
     readings =
       {
         interface = Interface.empty;
@@ -126,6 +140,16 @@ let create ?cache ~project_root () =
     import_places = C_include.Map.empty;
     project_root;
   }
+
+type noted = Nothing_missing | Names_skipped_macro
+
+let is_reserved = String.starts_with ~prefix:"_"
+
+let note_names t names =
+  let reserved = Seq.filter is_reserved names |> String.Set.of_seq in
+  t.reserved_names <- String.Set.union reserved t.reserved_names;
+  if String.Set.disjoint reserved t.skipped_macros then Nothing_missing
+  else Names_skipped_macro
 
 let files t = List.sort_uniq Path.compare t.readings.files
 let places t = t.readings.places
@@ -1338,6 +1362,23 @@ let macros_of unit_ declarations =
   in
   { readable; unreadable }
 
+(* Without those that the program is not likely to name, which are noted. *)
+let skip_unlikely shared ({ readable; unreadable } as macros) =
+  match shared.macros_asked_about with
+  | Every _ -> macros
+  | Likely_to_be_used ->
+      let is_likely (name, _) =
+        (not (is_reserved name)) || String.Set.mem name shared.reserved_names
+      in
+      let split macros =
+        let likely, skipped = List.partition is_likely macros in
+        let names = List.map (fun (name, _) -> name) skipped in
+        shared.skipped_macros <-
+          String.Set.union (String.Set.of_list names) shared.skipped_macros;
+        likely
+      in
+      { readable = split readable; unreadable = split unreadable }
+
 let record_macros shared { readable; unreadable } =
   let without_parameters =
     List.map (fun (name, _) -> name) readable
@@ -1589,6 +1630,7 @@ let module_of shared configuration ~path headers ~included unit_ =
   let declarations = Clang.declarations unit_ |> List.filter is_from_file in
   let macros = macros_of unit_ declarations in
   record_macros shared macros;
+  let macros = skip_unlikely shared macros in
   with_probes configuration ~path headers macros @@ fun valid ->
   let import =
     {

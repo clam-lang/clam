@@ -1,0 +1,18 @@
+error: cannot use `_SQUARE`, a macro with parameters
+    ┌─ main.clm:3:31
+  3 │  int square() { return shapes::_SQUARE(2); }
+    │                                ^^^^^^^ macro with parameters
+    = note: its parameters have no types, so it cannot be imported as a function
+error: cannot use `_BEGIN`, a macro that does not expand to a usable expression
+    ┌─ main.clm:5:30
+  5 │  int begin() { return shapes::_BEGIN; }
+    │                               ^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: `_LINE`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:7:29
+  7 │  int line() { return shapes::_LINE; }
+    │                              ^^^^^ 
+error: cannot find `_NOT_THERE` in module `shapes`
+    ┌─ main.clm:9:32
+  9 │  int missing() { return shapes::_NOT_THERE; }
+    │                                 ^^^^^^^^^^ not found in `shapes`

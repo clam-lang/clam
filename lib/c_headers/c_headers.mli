@@ -110,13 +110,45 @@ module Cache : sig
   val create : unit -> t
 end
 
-val create : ?cache:Cache.t -> project_root:Path.t -> unit -> t
-(** [create ?cache ~project_root ()] has read no headers. [project_root] is
-    absolute and without symbolic links, as for {!Symbol.Header_id.make}.
+(** Which macros {!import} finds the type and the value of. Clang takes longer
+    for that than for all the rest of a header, and nearly all macros of a
+    system header are its own: `<stdio.h>` has about 180 that are not empty, and
+    all but 13 have a name with a `_` in front, which C reserves. *)
+type macros_asked_about =
+  | Every of Cache.t option
+      (** all of them, as an editor can list them. With a cache, {!import} takes
+          from it what an earlier {!t} read in the same order, and puts in it
+          what it reads. What the [t] has is then the same as if it had read all
+          of that itself. *)
+  | Likely_to_be_used
+      (** not one with a `_` in front, unless {!note_names} was given its name
+          before the import. What is skipped is in no module, so a program that
+          names it has to be checked again with [Every]. *)
 
-    With a [cache], {!import} takes from it what an earlier [t] read in the same
-    order, and puts in it what it reads. What [t] has is then the same as if it
-    had read all of that itself. *)
+val create : macros_asked_about -> project_root:Path.t -> t
+(** [create macros ~project_root] has read no headers, and will ask about
+    [macros]. [project_root] is absolute and without symbolic links, as for
+    {!Symbol.Header_id.make}. *)
+
+type noted =
+  | Nothing_missing
+  | Names_skipped_macro
+      (** an import before this skipped a macro with one of the names, so its
+          module is not what the program has to see *)
+
+val note_names : t -> string Seq.t -> noted
+(** [note_names t names] says that a file of Clam has [names] in it. Each file
+    has to be noted before anything in it is looked up:
+
+    {v
+    main.clm    module c = #include "<stdio.h>";    `__GLIBC__` is skipped
+                module lib = #include "lib";
+    lib.clm     module c = #include "<stdio.h>";
+                int version = c::__GLIBC__;         Names_skipped_macro
+    v}
+
+    Any name counts, whatever it stands for there. So a macro that is skipped is
+    one that no path in the program can lead to. *)
 
 type configuration = {
   include_paths : Path.t list;  (** as `-I` gives them, looked in first *)

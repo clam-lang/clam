@@ -464,6 +464,33 @@ Some probes have a tree to look at, for a type or a value. For most, all that ma
 
 A macro whose brackets do not match, as `#define BEGIN {`, does not get these probes, as they would take in every line after them. Neither does one that uses such a macro (`unbalanced`). An empty macro such as `#define _STDIO_H` gets none either (`is_empty_macro`): all of them would be errors. `<math.h>` has hundreds.
 
+### A compile does not ask about a macro that C reserves and nothing names
+
+Nearly all macros of a system header are its own. `<stdio.h>` of glibc has 182 that are not empty and have no parameters, and only 13 of them have a name without a `_` in front. Asking about the rest took a third of the time of `clamc` for a small module.
+
+```c
+// sizes.h
+#define WIDTH 3      // asked about: any name without a `_` in front
+#define _DEPTH 7     // asked about: `main.clm` names it
+#define _HEIGHT 5    // skipped
+```
+```c
+// main.clm
+module sizes = #include "sizes.h";
+
+int main() {
+    return sizes::_DEPTH - 7;
+}
+```
+
+A macro is only ever looked up by a name that is written in a file of Clam. So the driver gives `C_headers.note_names` the names in each file that it parses, and a reserved macro that is not among them is skipped (`skip_unlikely`).
+
+A file that is read after the header can name one that was skipped: the `.clm` of a module whose functor is applied, or an interface that is included further down. `note_names` then says so, and the driver does the whole check again and asks about every macro (`Driver.start`). That is at most one more time.
+
+- **An editor asks about all of them** (`Every`), as it lists the names of a module, and keeps what it reads for the next check.
+- **Only reserved names are skipped.** If every name that `main.clm` does not have was, a module that it includes and that uses `c::stdout` would often have all done again. The names that are not reserved are few.
+- **Nothing else can depend on a skipped macro.** One never conflicts with another import: a constant is known by its name and value, and an expression by its name and import. The names of all macros, which the C that we write has to keep away from, are from the first reading.
+
 ### An example with an effect
 
 ```c

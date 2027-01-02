@@ -1,0 +1,7 @@
+module sizes = #include "sizes.h";
+
+int depth() { return sizes::_DEPTH; }
+
+module scaled(elem : Any) : Scaled {
+    int height() { return sizes::_HEIGHT; }
+}

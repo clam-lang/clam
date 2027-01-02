@@ -1,0 +1,7 @@
+int depth();
+
+module type Any { type Key; }
+
+module type Scaled { int height(); }
+
+module scaled(elem : Any) : Scaled;
