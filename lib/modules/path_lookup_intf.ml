@@ -24,9 +24,11 @@ module type Public = sig
             `shape::sum`, the body of a functor or its parameters, for a name
             that they declare, and the module that a `using` takes the name
             from. Each other name of the path is found in the module before it.
-            It is [None] for a path of one name to an entity, where the first
-            name was not found, and where two modules that are opened whole have
-            it. *)
+            Where modules that are opened whole with `using module` have the
+            name, and all of them for one thing, it is the first of those
+            modules. It is [None] for a path of one name to an entity, where the
+            first name was not found, and where the name is ambiguous, as two
+            opened modules have it for two things. *)
   }
   (** What a path stands for, with the modules that it goes through:
 
