@@ -324,7 +324,7 @@ let starts_at_parameter ~loaded segments module_ =
       true
   | Some
       (Here { bodies = Instance _ | Of_file | Written_in _ | Module_body _; _ })
-  | Some (File _)
+  | Some (File _ | Headers _)
   | None ->
       false
 

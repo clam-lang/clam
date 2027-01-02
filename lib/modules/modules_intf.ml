@@ -178,7 +178,10 @@ module type S = sig
         (** `#include "shape"`: the module [module_id], which is in [loaded]
             with all that was read so far. So [loaded] has each file of the
             {!Loaded.t} that an earlier `#include` gave. *)
-    | C_module of t  (** `#include "<stdio.h>"`, made by {!of_headers} *)
+    | C_module of { files : Symbol.Header_id.t list; loaded : Loaded.t }
+        (** `#include "<stdio.h>"`: the C headers [files], which [loaded] has
+            for the file being read ({!Loaded.add_headers}), with all that was
+            read so far *)
 
   type include_ := file -> found_module included
   (** The module that an `#include` denotes in the file being read. The driver

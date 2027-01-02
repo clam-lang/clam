@@ -274,16 +274,29 @@ module Representation = struct
       {v
       module shape = #include "shape";      File shape
       module order { int compare(); }       Here, what is in the braces
+      module c = #include "<stdio.h>";      Headers, `<stdio.h>` and this file
       v}
 
-      [Loaded] has the module of a [File]. *)
+      [Loaded] has the module of a [File] and of [Headers]. *)
   type 'a place =
     | Here of 'a
     | File of Symbol.Module_id.t  (** the whole of what [Loaded] has for it *)
+    | Headers of header_import  (** the whole of what [Loaded] has for it *)
+
+  and header_import = {
+    files : Symbol.Header_id.t list;  (** in the order that they are included *)
+    included_by : Symbol.Module_id.t;
+        (** Each C file has its own copy of a `static` variable, so the names of
+            one header differ in each file that includes it. See
+            {!Symbol.include_by}. *)
+  }
 
   type t = {
     id : Symbol.Module_id.t;
     header_files : Symbol.Header_id.t list;
+    included_by : Symbol.Module_id.t option;
+        (** the file with the `#include`, for a module of C headers that
+            [Loaded] has *)
     entities : entity entry Names.t;
     modules : module_ place entry Names.t;
     undefined_modules : String.Set.t;
@@ -592,10 +605,12 @@ module type Reading = sig
 
   type 'a place
   (** Where a module is that is kept in another one. A file that is included is
-      kept by its id, and {!Loaded.at} finds it. *)
+      kept by its id, and C headers by their files and the file that includes
+      them. {!Loaded.at} finds both. *)
 
-  (** The modules of Clam that were read so far, by their ids. A module does not
-      contain the files that it includes. In
+  (** The modules that were read so far: those of Clam by their ids, and those
+      of C headers by their files and who includes them. A module does not
+      contain what it includes. In
 
       {v
       // shape.clmi
@@ -626,9 +641,25 @@ module type Reading = sig
         its `.clm` if it has none. It raises if [loaded] has a file with the id
         of [m], as those that name it could mean either. *)
 
+    val add_headers : included_by:Symbol.Module_id.t -> module_ -> t -> t
+    (** [add_headers ~included_by m loaded] has the C headers [m] too, as the
+        file [included_by] includes them: each name in them remembers that file
+        ({!Symbol.include_by}). The names are only made when {!at} first asks
+        for them. If [loaded] has these headers for this file already, as its
+        `.clmi` and its `.clm` can both include them, it stays as it is. *)
+
+    val headers :
+      files:Symbol.Header_id.t list ->
+      included_by:Symbol.Module_id.t ->
+      t ->
+      module_
+    (** [headers ~files ~included_by loaded] is the module of the C headers
+        [files], as the file [included_by] includes them. It raises if
+        {!add_headers} did not add it. *)
+
     val at : module_ place -> t -> module_
     (** [at place loaded] is the module at [place]. It raises if that is a file
-        which [loaded] does not have. *)
+        or an import of C headers which [loaded] does not have. *)
   end
 
   type around
@@ -1391,10 +1422,11 @@ module type S = sig
   (** What a file with no `using` brings in. *)
 
   val place : loaded:Loaded.t -> t -> t place
-  (** [place ~loaded m] is how [m] is kept in another module: as [File] if it is
-      what [loaded] has for its id, and otherwise as it is. So [Loaded.at] gives
-      back [m] itself. A file of which a module type shows only a part, or a
-      `.clm` whose `.clmi` is in [loaded], is not a [File]. *)
+  (** [place ~loaded m] is how [m] is kept in another module: as [File] or
+      [Headers] if it is what [loaded] has for its id or its headers, and
+      otherwise as it is. So [Loaded.at] gives back [m] itself. A file of which
+      a module type shows only a part, or a `.clm` whose `.clmi` is in [loaded],
+      is not a [File]. *)
 
   val entry_at : loaded:Loaded.t -> module_ place entry -> module_ entry
   (** [entry_at ~loaded entry] is what an entry of [modules] stands for. *)

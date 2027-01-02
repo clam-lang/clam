@@ -28,7 +28,7 @@ let arguments_of_parameters = Argument.of_parameters
 
 type found_module =
   | File_module of { module_id : Module_id.t; loaded : Loaded.t }
-  | C_module of t
+  | C_module of { files : Symbol.Header_id.t list; loaded : Loaded.t }
 
 type noted_name =
   | Declares of { span : Source.Span.t; symbol : Symbol.t }
@@ -666,18 +666,10 @@ let known_or_report st = function
   | Ok None -> (Unknown, st)
   | Error diagnostic -> (Unknown, report diagnostic st)
 
-(* The names of a header are the same in every file, and each remembers which
-   file includes it. *)
-let from_header module_id entry =
-  match entry with
-  | Known ({ symbol; _ } as entity : entity) ->
-      Known { entity with symbol = Symbol.include_by symbol module_id }
-  | Unknown | Unusable _ -> entry
-
 let included_here st = function
-  | C_module m ->
-      ( { m with entities = Names.map (from_header st.module_.id) m.entities },
-        st )
+  | C_module { files; loaded } ->
+      ( Loaded.headers ~files ~included_by:st.module_.id loaded,
+        { st with loaded } )
   | File_module { module_id; loaded } ->
       (Loaded.at (File module_id) loaded, { st with loaded })
 
@@ -866,7 +858,7 @@ let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
         Instance_id.equal instance id
         || Names.exists (fun _ -> is_or_has) declared.modules
     | Known
-        ( File _
+        ( File _ | Headers _
         | Here (Plain { bodies = Of_file | Written_in _; _ } | Functor _) )
     | Unknown | Unusable _ ->
         false
@@ -2493,7 +2485,7 @@ let awaited_modules ~loaded declared_in =
         Instance_id.Map.find_opt instance names_of_instances
     | Known (Here (Functor { functor_; _ })) ->
         Functor_map.find_opt functor_ names_of_functors
-    | Known (File _ | Here (Plain _)) | Unknown | Unusable _ -> None
+    | Known (File _ | Headers _ | Here (Plain _)) | Unknown | Unusable _ -> None
   in
   let add_alias alias entry awaited =
     match alias_of entry with

@@ -100,8 +100,10 @@ let functor_became becomes ({ functor_; around; _ } : applicable) =
   | None -> Functor_map.find_opt functor_ becomes.functors
   | Some _ -> None
 
-(* A file has no instance, and never becomes anything else. *)
-let instance_at = function Here m -> instance_id m | File _ -> None
+(* A file and C headers have no instance, and never become anything else. *)
+let instance_at = function
+  | Here m -> instance_id m
+  | File _ | Headers _ -> None
 
 let became becomes module_ =
   instance_at module_
@@ -113,11 +115,12 @@ let follow_alias becomes = function
       match became becomes (Here module_) with
       | Some (Here made) -> Known (Here (Plain made))
       | Some (File module_id) -> Known (File module_id)
+      | Some (Headers import) -> Known (Headers import)
       | None -> entry)
   | Known (Here (Functor functor_)) as entry ->
       functor_became becomes functor_
       |> Option.fold ~none:entry ~some:(fun made -> Known (Here (Functor made)))
-  | (Known (File _) | Unknown | Unusable _) as entry -> entry
+  | (Known (File _ | Headers _) | Unknown | Unusable _) as entry -> entry
 
 (* [becomes] with one more parameter in it, or what is given for one. *)
 let with_parameter becomes =
@@ -223,7 +226,7 @@ let nested_in_order (made : progress) whole (base : t) =
         Some (name, Declared_module, nested)
     | Some
         (Known
-           ( File _
+           ( File _ | Headers _
            | Here (Plain { bodies = Of_file | Written_in _ | Module_body _; _ })
              )) ->
         failwith "a declared module that is not an instance"
@@ -241,7 +244,9 @@ let nested_in_order (made : progress) whole (base : t) =
         name_in_functor nested
         |> Option.map (fun own_name ->
             (name, Module_of_functor { name = own_name }, nested))
-    | Known (Here (Plain _ | Functor _) | File _) | Unknown | Unusable _ -> None
+    | Known (Here (Plain _ | Functor _) | File _ | Headers _)
+    | Unknown | Unusable _ ->
+        None
   in
   let module_type (name, entry) =
     match entry with
@@ -292,7 +297,8 @@ let rec follow becomes ({ module_; start } : alias) =
     match (became becomes module_, module_) with
     | Some made, _ -> By_name_there made
     | None, Here { alias_of = Some alias; _ } -> follow becomes alias
-    | None, (Here { alias_of = None; _ } | File _) -> Outside module_
+    | None, (Here { alias_of = None; _ } | File _ | Headers _) ->
+        Outside module_
   in
   match (followed, starts_there) with
   | Outside module_, Some _ -> By_name_there module_
@@ -582,8 +588,10 @@ let declared_in base ~symbols =
         (fun name ->
           match Names.find_opt name base.modules with
           | Some (Known (Here (Functor _))) -> false
-          | Some (Known (Here (Plain _) | File _) | Unknown | Unusable _) | None
-            ->
+          | Some
+              ( Known (Here (Plain _) | File _ | Headers _)
+              | Unknown | Unusable _ )
+          | None ->
               true)
         base.undefined_modules
 
@@ -795,7 +803,8 @@ let bound_inside made =
   function
   | Known (Here (Functor applicable)) ->
       Known (Here (Functor (functor_inside applicable)))
-  | (Known (Here (Plain _) | File _) | Unknown | Unusable _) as entry ->
+  | (Known (Here (Plain _) | File _ | Headers _) | Unknown | Unusable _) as
+    entry ->
       follow_alias made.becomes entry
 
 (* A module type can have an alias of a parameter, which is then the argument. A
@@ -1095,7 +1104,7 @@ and show_functors made modules ~whole ~id ~owner ~symbols =
                 in
                 (Names.add name (Known (Here (Functor in_result))) modules, made)
             | None -> (modules, made))
-        | Known (Here (Plain _) | File _) | Unknown | Unusable _ ->
+        | Known (Here (Plain _) | File _ | Headers _) | Unknown | Unusable _ ->
             (modules, made)
       in
       Names.fold show modules (modules, made)
