@@ -49,7 +49,8 @@ module Types = struct
 
   (** Who gives a floating constant its value, which decides where a constant
       can use it. In the length of an array `(int)HALF` is an error for a
-      [Clam_constant], as in C. A [C_macro] counts as its value there. *)
+      [Clam_constant], as in clang. C23 allows it. A [C_macro] counts as its
+      value there. *)
   and floating_origin =
     | Clam_constant  (** `constexpr double HALF = 0.5;` *)
     | C_macro of usable  (** `#define HALF 0.5` *)

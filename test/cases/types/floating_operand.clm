@@ -1,4 +1,4 @@
-// An integer constant expression computes with integers only, as in C.
+// An integer constant expression computes with integers only, as in clang.
 constexpr double HALF = 0.5;
 int counter = 0;
 

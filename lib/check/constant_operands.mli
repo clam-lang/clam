@@ -1,6 +1,6 @@
 (** What the operands of an integer constant expression can be. {!Constant}
-    finds the value of an expression, and this says whether C allows the
-    expression where an integer constant is needed, which is another question:
+    finds the value of an expression, and this says whether the expression is
+    allowed where an integer constant is needed, which is another question:
 
     {v
     constexpr int SIDE = (int)(1.5 + 2);     3: fine
@@ -12,8 +12,8 @@
     of a designator and the label of a `case` are integer constant expressions
     (C23, 6.6), which compute with integers only. A floating literal can be in
     one as the operand of a cast to an integer type, as in `(int)2.5`, and
-    nowhere else. Clang accepts more as an extension, and has an error for it
-    under `-pedantic-errors`, which is the rule here.
+    nowhere else. That is the rule of clang under `-pedantic-errors`. C23 also
+    allows `(int)HALF`, for a `constexpr double HALF`, and clang does not.
 
     The rule is about what is written in Clam. A macro of a C header counts as
     its value, whatever is in it: nobody can edit the headers of the system. *)

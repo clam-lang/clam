@@ -5781,7 +5781,7 @@ constexpr double HALF = 0.5;
 
 int[(int)2.5] literal = {};              // fine: a literal, and a cast right before it
 int[(int)(1.5 + 2)] sum = {};            // error: cannot use a floating operand in the length of an array
-int[(int)HALF + 1] named = {};           // error: the same, as a constant is no literal
+int[(int)HALF + 1] named = {};           // error: the same, as `HALF` is not a literal
 int[1 || 0.5 > 0] unevaluated = {};      // error: the same, though nobody needs the 0.5
 
 type Kind = enum { LARGE = 2.5 > 1.0 };  // error: cannot use a floating operand in an enumerator
@@ -5798,9 +5798,10 @@ int f(int n) {
 }
 ```
 
-- This is C23's rule (6.6). It lets an implementation accept more, and clang does so as an extension, with an error under `-pedantic-errors`. Clam is never more lenient than that ("Goals").
+- This is what clang does under `-pedantic-errors`, and Clam is never more lenient than that ("Goals"). Without the flag, clang accepts each of these as an extension.
+- C23 has nearly the same rule (6.6), but it allows `(int)HALF`: a named constant of an arithmetic type can be right after a cast, as a literal can. Clang does not allow it, and Clam follows clang here, as it can be stricter than C.
 - The help is to name the value: a `constexpr int` of it can be used in each of these places.
-- A cast to `bool` is no cast to an integer type here, so `(bool)0.5` is an error too. Clang accepts that one and rejects `(bool)2.5`.
+- A cast to `bool` is no cast to an integer type here, so `(bool)0.5` is an error too. Clang accepts that one and rejects `(bool)2.5`. C23 allows both, as `bool` is an integer type there.
 - A call of a `constexpr` function is a value if its arguments are, which can be floating numbers: `int[rounded(2.5)] xs = {};` is fine. C has no such functions, so clang has no rule for them.
 - The alternative was to accept what has a value, as Clam did before. Then C that clang rejects would compile, for nothing that a constant with a name does not give.
 
