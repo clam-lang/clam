@@ -163,3 +163,21 @@ struct all {
     len: int
     a: int
     |}]
+
+let%expect_test "headers in brackets are the same from every directory" =
+  let same names =
+    let from directory =
+      C_include.make ~directory:(Path.of_string directory) ~defines:[] names
+    in
+    Format.printf "%s: %b@." (String.concat ", " names)
+      (C_include.equal (from "app") (from "app/ui"))
+  in
+  same [ "<stdio.h>" ];
+  same [ "point.h" ];
+  same [ "<stdio.h>"; "point.h" ];
+  [%expect
+    {|
+    <stdio.h>: true
+    point.h: false
+    <stdio.h>, point.h: false
+    |}]

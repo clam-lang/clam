@@ -11,6 +11,12 @@ module Set = Set.Make (Key)
 
 let is_bracketed = String.starts_with ~prefix:"<"
 
+let make ~directory ~defines names =
+  let directory =
+    if List.for_all is_bracketed names then Path.here else directory
+  in
+  { directory; names; defines }
+
 let include_line name =
   if is_bracketed name then Format.asprintf "#include %s\n" name
   else Format.asprintf "#include \"%s\"\n" name
