@@ -24,7 +24,8 @@
     v}
 
     The type is an index in the types of {!legend}, and the modifiers are a bit
-    for each of its modifiers: 1 for `declaration`, and 2 for `readonly`. *)
+    for each of its modifiers: 1 for `declaration`, 2 for `readonly`, 4 for
+    `abstract` and 8 for `defaultLibrary`. *)
 
 val legend : Linol.Lsp.Types.SemanticTokensLegend.t
 (** What the numbers of the types and the modifiers mean, which the client is

@@ -124,6 +124,11 @@ val header_text : t -> Path.t -> string option
 (** [header_text t path] is the text of the C header at [path], read from disk
     once. It is [None] if the header has gone since a check read it. *)
 
+val is_system_header : t -> Path.t -> bool
+(** [is_system_header t path] is whether the C header at [path] is in one of the
+    directories where the C compiler looks by itself, as `<stdio.h>` is. The
+    header of a library that is installed there is one too. *)
+
 val canonical : t -> Path.t -> Path.t
 (** [canonical t path] is [path] without symbolic links, if the file is there,
     so that two paths to one file are equal. *)

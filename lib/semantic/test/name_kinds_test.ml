@@ -32,7 +32,7 @@ int area(shape::Point* p) {
     //     ^^^^^ module
 
     constexpr int LIMIT = 3;
-    //            ^^^^^ constant declared
+    //            ^^^^^ constant declared readonly
 
     int area(shape::Point* p) {
     //  ^^^^ function declared
@@ -48,7 +48,7 @@ int area(shape::Point* p) {
     //                    ^ parameter
     //                         ^^^^ variable
     //                              ^ member
-    //                                  ^^^^^ constant
+    //                                  ^^^^^ constant readonly
     }
     |}]
 
@@ -81,11 +81,11 @@ int use() { return a::same(1, 2) + b::calls; }
     module type Ord {
     //          ^^^ module type declared
         type Key;
-    //       ^^^ type declared
+    //       ^^^ type declared abstract
         int compare(Key a, Key b);
     //      ^^^^^^^ function declared
-    //              ^^^ type
-    //                     ^^^ type
+    //              ^^^ type abstract
+    //                     ^^^ type abstract
     }
 
     module ints {
@@ -111,10 +111,10 @@ int use() { return a::same(1, 2) + b::calls; }
         int same(elem::Key a, elem::Key b) { return elem::compare(a, b); }
     //      ^^^^ function declared
     //           ^^^^ module
-    //                 ^^^ type
+    //                 ^^^ type abstract
     //                     ^ parameter declared
     //                        ^^^^ module
-    //                              ^^^ type
+    //                              ^^^ type abstract
     //                                  ^ parameter declared
     //                                              ^^^^ module
     //                                                    ^^^^^^^ function
@@ -160,26 +160,26 @@ let%expect_test "what a function declares" =
     //                                     ^^^^^ member declared
         type Color = enum { RED, GREEN };
     //       ^^^^^ type declared
-    //                      ^^^ enumerator declared
-    //                           ^^^^^ enumerator declared
+    //                      ^^^ enumerator declared readonly
+    //                           ^^^^^ enumerator declared readonly
         constexpr int TWO = 2;
-    //                ^^^ constant declared
+    //                ^^^ constant declared readonly
         Pair pair = { .left = n, .right = TWO };
     //  ^^^^ type
     //       ^^^^ variable declared
     //                 ^^^^ member
     //                        ^ parameter
     //                            ^^^^^ member
-    //                                    ^^^ constant
+    //                                    ^^^ constant readonly
         Color color = GREEN;
     //  ^^^^^ type
     //        ^^^^^ variable declared
-    //                ^^^^^ enumerator
+    //                ^^^^^ enumerator readonly
         return pair.left + (color == RED);
     //         ^^^^ variable
     //              ^^^^ member
     //                      ^^^^^ variable
-    //                               ^^^ enumerator
+    //                               ^^^ enumerator readonly
     }
     |}]
 
@@ -219,13 +219,13 @@ int f(c::point_t p) { return c::norm(p) + c::LIMIT + c::NEXT + c::counter + c::F
     //                              ^^^^ function
     //                                   ^ parameter
     //                                        ^ module
-    //                                           ^^^^^ constant
+    //                                           ^^^^^ constant readonly
     //                                                   ^ module
     //                                                      ^^^^ variable
     //                                                             ^ module
     //                                                                ^^^^^^^ variable
     //                                                                          ^ module
-    //                                                                             ^^^^ constant
+    //                                                                             ^^^^ constant readonly
     //                                                                                    ^ parameter
     //                                                                                      ^ member
     |}]
@@ -272,4 +272,90 @@ int f() { return inner + inner::depth + missing; }
     //                       ^^^^^ module
     //                              ^^^^^ variable
     //                                      ^^^^^^^ diagnostic: cannot find `missing` in this scope
+    |}]
+
+let%expect_test "what is `const`, abstract or from a system header" =
+  (* `p` can change, and what it points to cannot. `own.h` is no system header. *)
+  print_name_kinds
+    {|//- /own.h closed
+int own(int n);
+//- /store.clmi
+type Handle;
+type Same = Handle;
+Handle* open_it();
+//- /main.clm
+module c = #include("<stdlib.h>", "own.h");
+module store = #include "store";
+
+type Pair = struct { const int left; int right; };
+
+const int top = 1;
+
+int f(const int n, const int* p, int* const q, store::Handle* h, store::Same* s) {
+    const int twice = n * 2;
+    Pair pair = { 1, 2 };
+    return c::abs(n) + c::own(*p) + c::EXIT_FAILURE + twice + *q + pair.left + pair.right + top;
+}
+|};
+  [%expect
+    {|
+    //- /own.h closed
+    int own(int n);
+    //- /store.clmi
+    type Handle;
+    //   ^^^^^^ type declared abstract
+    type Same = Handle;
+    //   ^^^^ type declared
+    //          ^^^^^^ type abstract
+    Handle* open_it();
+    ^^^^^^ // type abstract
+    //      ^^^^^^^ function declared
+    //- /main.clm
+    module c = #include("<stdlib.h>", "own.h");
+    //     ^ module
+    module store = #include "store";
+    //     ^^^^^ module
+
+    type Pair = struct { const int left; int right; };
+    //   ^^^^ type declared
+    //                             ^^^^ member declared readonly
+    //                                       ^^^^^ member declared
+
+    const int top = 1;
+    //        ^^^ variable declared readonly
+
+    int f(const int n, const int* p, int* const q, store::Handle* h, store::Same* s) {
+    //  ^ function declared
+    //              ^ parameter declared readonly
+    //                            ^ parameter declared
+    //                                          ^ parameter declared readonly
+    //                                             ^^^^^ module
+    //                                                    ^^^^^^ type abstract
+    //                                                            ^ parameter declared
+    //                                                               ^^^^^ module
+    //                                                                      ^^^^ type
+    //                                                                            ^ parameter declared
+        const int twice = n * 2;
+    //            ^^^^^ variable declared readonly
+    //                    ^ parameter readonly
+        Pair pair = { 1, 2 };
+    //  ^^^^ type
+    //       ^^^^ variable declared
+        return c::abs(n) + c::own(*p) + c::EXIT_FAILURE + twice + *q + pair.left + pair.right + top;
+    //         ^ module
+    //            ^^^ function system
+    //                ^ parameter readonly
+    //                     ^ module
+    //                        ^^^ function
+    //                             ^ parameter
+    //                                  ^ module
+    //                                     ^^^^^^^^^^^^ constant system readonly
+    //                                                    ^^^^^ variable readonly
+    //                                                             ^ parameter readonly
+    //                                                                 ^^^^ variable
+    //                                                                      ^^^^ member readonly
+    //                                                                             ^^^^ variable
+    //                                                                                  ^^^^^ member
+    //                                                                                          ^^^ variable readonly
+    }
     |}]

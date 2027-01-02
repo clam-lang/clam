@@ -27,7 +27,7 @@ let%expect_test "each kind of name" =
     //- /coll.clmi
     module type Any { type Key; }
     //          ^^^ interface declaration
-    //                     ^^^ type declaration
+    //                     ^^^ type declaration abstract
     module cell(elem : Any) : { int calls; };
     //     ^^^^ namespace declaration
     //          ^^^^ namespace declaration
@@ -75,7 +75,7 @@ let%expect_test "a client that counts bytes" =
     //- /coll.clmi
     module type Any { type Key; }
     //          ^^^ interface declaration
-    //                     ^^^ type declaration
+    //                     ^^^ type declaration abstract
     module cell(elem : Any) : { int calls; };
     //     ^^^^ namespace declaration
     //          ^^^^ namespace declaration
@@ -116,6 +116,25 @@ let%expect_test "a client that counts bytes" =
     //                                                                               ^^^^^ enumMember readonly
     |}]
 
+let%expect_test "what a system header declares" =
+  print_semantic_tokens
+    {|module c = #include "<stdlib.h>";
+int f(int n) { return c::abs(n) + c::EXIT_FAILURE; }
+|};
+  [%expect
+    {|
+    module c = #include "<stdlib.h>";
+    //     ^ namespace
+    int f(int n) { return c::abs(n) + c::EXIT_FAILURE; }
+    //  ^ function declaration
+    //        ^ parameter declaration
+    //                    ^ namespace
+    //                       ^^^ function defaultLibrary
+    //                           ^ parameter
+    //                                ^ namespace
+    //                                   ^^^^^^^^^^^^ variable readonly defaultLibrary
+    |}]
+
 let%expect_test "a name that is spliced over two lines is left out" =
   print_semantic_tokens {|int first = 1; int sec\
 ond = 2; int third = 3;
@@ -147,4 +166,4 @@ int twice(int n) { return n * LIMIT; }
 let%expect_test "what the server says that the numbers mean" =
   capability "semanticTokensProvider";
   [%expect
-    {| {"full":true,"legend":{"tokenModifiers":["declaration","readonly"],"tokenTypes":["namespace","interface","type","function","parameter","variable","enumMember","property"]}} |}]
+    {| {"full":true,"legend":{"tokenModifiers":["declaration","readonly","abstract","defaultLibrary"],"tokenTypes":["namespace","interface","type","function","parameter","variable","enumMember","property"]}} |}]

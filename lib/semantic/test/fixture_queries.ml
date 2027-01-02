@@ -272,6 +272,11 @@ let word_of_name_kind : Semantic.Name_kinds.kind -> string = function
   | Enumerator -> "enumerator"
   | Member -> "member"
 
+let word_of_trait : Semantic.Name_kinds.trait -> string = function
+  | Readonly -> "readonly"
+  | Abstract -> "abstract"
+  | In_system_header -> "system"
+
 (* Print the files with the kind of each name and each diagnostic as a mark
    under it. *)
 let print_name_kinds text =
@@ -279,11 +284,24 @@ let print_name_kinds text =
   let marks_of_names ({ path; _ } : Fixture.file) =
     Semantic.Name_kinds.in_file workspace (Path.join directory path)
     |> List.map
-         (fun ({ span; kind; site } : Semantic.Name_kinds.t) : Fixture.mark ->
+         (fun
+           ({ span; kind; traits; site } : Semantic.Name_kinds.t)
+           :
+           Fixture.mark
+         ->
            let site =
-             match site with Declares_here _ -> " declared" | Uses_here -> ""
+             match site with
+             | Declares_here _ -> [ "declared" ]
+             | Uses_here -> []
            in
-           { path; span; label = word_of_name_kind kind ^ site })
+           {
+             path;
+             span;
+             label =
+               String.concat " "
+                 ((word_of_name_kind kind :: site)
+                 @ List.map word_of_trait traits);
+           })
   in
   let mark_of_diagnostic ({ place; message; _ } : Marks.diagnostic) :
       Fixture.mark =
