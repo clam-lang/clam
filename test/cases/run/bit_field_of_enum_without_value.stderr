@@ -1,0 +1,2 @@
+bit_field_of_enum_without_value.clm:16:16: check failed: no enumerator has the value of the operand of `#to_enum`
+exit status 134

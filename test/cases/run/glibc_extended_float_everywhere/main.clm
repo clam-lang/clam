@@ -1,0 +1,39 @@
+// `_Float32` is `float`, also where a pointer to a function goes through a functor.
+module io = #include "<stdio.h>";
+module m = #include "<math.h>";
+
+module type Any { type Key; }
+
+module roots(elem : Any) {
+    double of(float(float)* narrow, double(double)* wide, double x) {
+        return (double)narrow((float)x) + wide(x); // both through pointers, in a functor
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module r = roots(ints);
+
+int main() {
+    float whole32 = 0;
+    double whole64 = 0;
+    auto part32 = m::modff32(2.75f, &whole32); // `_Float32*` takes a `float*`
+    auto part64 = m::modff64(3.5, &whole64); // `_Float64*` takes a `double*`
+    auto part32x = m::modff32x(4.25, &whole64); // `_Float32x` is `double`
+    auto root64x = m::sqrtf64x(25);
+    float(float)* f32 = m::sqrtf32;
+    double(double)* f64 = m::sqrtf64;
+    io::printf(
+        c"%f %f %f %f %f %f\n",
+        (double)part32,
+        (double)whole32,
+        part64,
+        whole64,
+        part32x,
+        whole64
+    );
+    io::printf(c"%f\n", r::of(f32, f64, 9));
+    return 0;
+}

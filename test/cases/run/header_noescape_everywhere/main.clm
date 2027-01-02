@@ -1,0 +1,48 @@
+module io = #include "<stdio.h>";
+module v = #include "visit.h";
+
+module type Any { type Key; }
+
+int add(int*? at) { return at == nullptr ? 0 : *at + 1; }
+
+int add2(int n, int*? at, int*? other) {
+    return n + (at == nullptr ? 0 : *at) + (other == nullptr ? 0 : *other);
+}
+
+struct v::table global = { add, 1, add2, add }; // three on one initializer
+
+module calls(elem : Any) {
+    int through(int* at) {
+        struct v::table local = { add, 2, add2, add };
+        return v::call(add, at)
+            + v::call2(add2, add, at)
+            + local.first!(at)
+            + local.second!(1, at, at); // in the C of a functor
+    }
+}
+
+module ints {
+    type Key = int;
+}
+
+module c = calls(ints);
+
+int chosen(bool second, int* at) {
+    v::held = add;
+    auto f = second ? v::same(add) : v::held;
+    return f!(at) + v::many(1, 2, 3, add, 4, add2, at);
+}
+
+int main() {
+    int x = 4;
+    int*? nothing = nullptr;
+    io::printf(
+        c"%d %d %d %d\n",
+        c::through(&x),
+        chosen(true, &x),
+        chosen(false, &x),
+        global.third!(&x)
+    );
+    io::fflush(nullptr);
+    return *nothing!;
+}

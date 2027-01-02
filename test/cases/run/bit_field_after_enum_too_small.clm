@@ -1,0 +1,18 @@
+type Shade = enum { dark, mid, light, white };
+type Sign = enum { minus = -1, zero, plus };
+
+type Bits = struct {
+    unsigned char lead : 3;
+    unsigned : 5;
+    Shade narrow : 2;
+    unsigned long forty : 40;
+    Sign sign : 2;
+};
+
+int main() {
+    int n = 3;
+    unsigned long big = (1UL << 40) - 1;
+    Bits b = { 0, dark, 0, zero };
+    b.forty = big + (unsigned long)n; // more than 40 bits
+    return (int)b.narrow + (int)b.sign + (int)(b.forty >> 39);
+}

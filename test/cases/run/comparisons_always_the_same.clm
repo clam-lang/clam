@@ -1,0 +1,63 @@
+module io = #include "<stdio.h>";
+module str = #include "<string.h>";
+
+type Colour = enum { red, green };
+
+type Bits = struct { unsigned small : 3; int signed_one : 5; bool flag : 1; };
+
+int count(
+    unsigned n,
+    unsigned char c,
+    Colour colour,
+    const char* text,
+    bool b
+) {
+    int found = 0;
+    if (n >= 0) { // always true
+        found += 1;
+    }
+    if (n < 0) { // never true
+        found += 2;
+    }
+    if (c <= 255) { // always true
+        found += 4;
+    }
+    if (c > 300) { // never true
+        found += 8;
+    }
+    if ((unsigned)colour >= 0) {
+        found += 16;
+    }
+    if (b <= 1) {
+        found += 32;
+    }
+    if (text == c"red") { // the addresses are compared
+        found += 64;
+    }
+    if (c"a" == c"a") {
+        found += 0;
+    }
+    io::printf(text); // a format that is no literal
+    io::printf(c"\n");
+    return found;
+}
+
+int main() {
+    Bits bits = { 0, 0, false };
+    unsigned wide = 9;
+    int n = -3;
+    bits.small = (unsigned)(wide & 7);
+    bits.signed_one = n;
+    bits.small += 1;
+    bits.signed_one -= 1;
+    bits.flag = n != 0;
+    bits.small = bits.small << 1;
+    io::printf(
+        c"%d %u %d %d\n",
+        count(3, 7, red, c"x", true),
+        bits.small,
+        bits.signed_one,
+        (int)bits.flag
+    );
+    return 0;
+}

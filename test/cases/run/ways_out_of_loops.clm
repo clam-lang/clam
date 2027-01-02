@@ -1,0 +1,124 @@
+module stdio = #include "<stdio.h>";
+
+type Shape = enum union {
+    void none;
+    int circle;
+    struct { int w; int h; } rect;
+};
+
+int total = 0;
+
+void note(int n) { total = total * 31 + n; }
+
+int find(int[] numbers, int wanted) {
+    for (size_t i = 0; i < numbers.len; i++) {
+        if (numbers[i] == wanted) {
+            if (wanted > 0) {
+                return (int)i; // out of a loop and two conditions
+            }
+        }
+    }
+    return -1;
+}
+
+int loops(int n) {
+    int count = 0;
+    outer: for (int i = 0; i < n; i++) {
+        defer note(i); // at each way out of the body
+        int j = 0;
+        while (true) {
+            j++;
+            if (j == 2) {
+                continue; // the inner loop
+            }
+            if (j > 5) {
+                break; // the inner loop
+            }
+            if (i == 3 && j == 4) {
+                continue outer;
+            }
+            if (i == 6) {
+                break outer;
+            }
+            switch (j) {
+                case 1:
+                    count += 1;
+                    break;
+                case 3:
+                    if (i == 5) {
+                        continue outer; // out of a `switch` in a loop
+                    }
+                    count += 10;
+                    break;
+                default:
+                    do {
+                        count += 100;
+                    } while (count % 7 == 0);
+            }
+        }
+    }
+    return count;
+}
+
+int area(Shape shape) {
+    switch (shape) {
+        case .circle(r): return r * r * 3;
+        case .rect(*r):
+            r.w++;
+            return r.w * r.h;
+        case .none: return 0;
+    }
+}
+
+int pointers(int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        int local = i * 2; // a new one each time
+        int* p = &local;
+        int[3] three = { i, i + 1, i + 2 };
+        int[] part = three[1..3]; // a slice of a local array
+        *p += part[0] + part[1];
+        if (i % 2 == 0) {
+            int*? maybe = i > 2 ? p : nullptr;
+            if (maybe != nullptr) {
+                sum += *maybe; // narrowed
+            } else {
+                sum -= 1;
+            }
+        } else {
+            sum += local > 6 ? local : -local;
+        }
+    }
+    return sum;
+}
+
+int checked(int[] numbers, int at) {
+    int sum = 0;
+    for (int i = 0; i <= at; i++) {
+        if (i >= 0) {
+            sum += numbers[i]; // fails past the end
+        }
+    }
+    return sum;
+}
+
+int main(char*[] args) {
+    int[5] numbers = { 4, 8, 15, 16, 23 };
+    stdio::printf(
+        c"%d %d %d\n",
+        find(numbers, 15),
+        find(numbers, 5),
+        find(numbers, 23)
+    );
+    stdio::printf(c"%d %d\n", loops(9), total);
+    stdio::printf(
+        c"%d %d %d\n",
+        area({ .circle = 2 }),
+        area({ .rect = { 2, 5 } }),
+        area({ .none = {} })
+    );
+    stdio::printf(c"%d\n", pointers(7));
+    stdio::printf(c"%d\n", checked(numbers, 4));
+    stdio::fflush(nullptr);
+    return checked(numbers, 4 + (int)args.len); // a failed check at depth
+}
