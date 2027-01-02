@@ -5,8 +5,8 @@ type fill = Zero | Unset
 type block = int
 
 type value =
-  | Integer of Integer.typed_value
-  | Floating of { ty : Floating.t; value : Floating.value }
+  | Integer of Z.t
+  | Floating of Floating.value
   | Bool of bool
   | Null
   | Function of Core.global
@@ -177,11 +177,11 @@ let live_cell run block =
 (* Every integer that the evaluation itself makes is made here. One that its type
    does not have, as 255 of a signed `char`, would only show as a wrong result. *)
 let integer ty value =
-  if Integer.fits ty value then Integer { Integer.ty; value }
+  if Integer.fits ty value then Integer value
   else failwith "an integer that its type does not have"
 
 let int_of = function
-  | Integer { value; _ } -> value
+  | Integer value -> value
   | Bool b -> Z.of_int (Bool.to_int b)
   | Alignment _ -> stop Not_constant
   | Floating _ | Null | Function _ | Pointer _ | Parts _ | Union _ | Case _
@@ -189,7 +189,7 @@ let int_of = function
       failwith "an integer of another value"
 
 let floating_of = function
-  | Floating { value; _ } -> value
+  | Floating value -> value
   | Integer _ | Bool _ | Null | Function _ | Pointer _ | Alignment _ | Parts _
   | Union _ | Case _ | Filled _ ->
       failwith "a floating number of another value"
@@ -301,7 +301,7 @@ let read (ty : Core.ty) value =
       (Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _) ) ->
       never_set ()
   | Filled Zero, Integer ty -> integer ty Z.zero
-  | Filled Zero, Floating ty -> Floating { ty; value = Floating.zero }
+  | Filled Zero, Floating _ -> Floating Floating.zero
   | Filled Zero, Bool -> Bool false
   | Filled Zero, (Pointer _ | Function_pointer _) -> Null
   | ( _,
@@ -350,8 +350,8 @@ let rec operand run frame : Core.operand -> value = function
   | Load place -> load run frame place
 
 and of_constant : Core.constant -> value = function
-  | Integer_value { ty; value } -> Integer { ty; value }
-  | Floating_value { ty; value } -> Floating { ty; value }
+  | Integer_value { value; _ } -> Integer value
+  | Floating_value { value; _ } -> Floating value
   | Bool_value b -> Bool b
   | Null _ -> Null
   | Function { global; _ } -> Function global
@@ -689,8 +689,7 @@ let compare run (op : Operator.compare) a b =
   | Alignment _, _ | _, Alignment _ -> stop Not_constant
   | (Integer _ | Bool _), (Integer _ | Bool _) ->
       Operator.holds op (Z.compare (int_of a) (int_of b))
-  | Floating { value = x; _ }, Floating { value = y; _ } ->
-      Floating.compare op x y
+  | Floating x, Floating y -> Floating.compare op x y
   | (Null | Function _ | Pointer _), (Null | Function _ | Pointer _) -> (
       match (pointer_order run a b, op) with
       | Ordered order, _ -> Operator.holds op order
@@ -708,10 +707,9 @@ let cast (into : Core.ty) value =
   match (into, value) with
   | Integer ty, (Integer _ | Bool _) ->
       integer ty (Integer.wrap ty (int_of value))
-  | Floating ty, Floating { value; _ } ->
-      Floating { ty; value = Floating.round ty value }
+  | Floating ty, Floating value -> Floating (Floating.round ty value)
   | Floating ty, (Integer _ | Bool _) ->
-      Floating { ty; value = Floating.of_integer ty (int_of value) }
+      Floating (Floating.of_integer ty (int_of value))
   | Pointer { pointee; _ }, Alignment _ ->
       Pointer { target = Nowhere; path = []; pointee }
   | (Integer _ | Function_pointer _), Alignment _ -> stop Not_constant
@@ -808,10 +806,9 @@ let rvalue run frame (rvalue : Core.rvalue) =
   | Floating_arith { op; ty; lhs; rhs } ->
       let a = floating_of (operand lhs) in
       let b = floating_of (operand rhs) in
-      Floating
-        { ty; value = checked (Arithmetic.floating run.floating ty op a b) }
-  | Floating_negate (ty, o) ->
-      Floating { ty; value = Floating.negate (floating_of (operand o)) }
+      Floating (checked (Arithmetic.floating run.floating ty op a b))
+  | Floating_negate (_, o) ->
+      Floating (Floating.negate (floating_of (operand o)))
   | Compare (op, a, b) -> Bool (compare run op (operand a) (operand b))
   | Not o -> Bool (not (truth (operand o)))
 
@@ -831,8 +828,7 @@ let same_label (Core.Label a) (Core.Label b) = Int.equal a b
 
 let matches value (constant : Core.constant) =
   match (value, constant) with
-  | Integer { value; _ }, Integer_value { value = case; _ } ->
-      Z.equal value case
+  | Integer value, Integer_value { value = case; _ } -> Z.equal value case
   | Bool b, Bool_value case -> Bool.equal b case
   | ( ( Integer _ | Floating _ | Bool _ | Null | Function _ | Pointer _
       | Alignment _ | Parts _ | Union _ | Case _ | Filled _ ),
