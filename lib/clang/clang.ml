@@ -18,11 +18,21 @@ let is_set flag = Unsigned.UInt.to_int flag <> 0
 
 let index = lazy (F.create_index 0 0)
 
+(* [text] with a zero after it, which an OCaml string has in memory too.
+   [CArray.of_string] gives the same, and copies one character at a time. *)
+let c_string_of text =
+  let size = String.length text + 1 in
+  let copy = CArray.make char size in
+  ignore
+    (F.copy_bytes (CArray.start copy) (ocaml_string_start text)
+       (Unsigned.Size_t.of_int size));
+  copy
+
 let unsaved name contents =
   let file = make T.unsaved in
   setf file T.unsaved_name (CArray.start name);
   setf file T.unsaved_contents (CArray.start contents);
-  (* [CArray.of_string] adds a zero at the end, which does not count. *)
+  (* [c_string_of] adds a zero at the end, which does not count. *)
   setf file T.unsaved_length
     (Unsigned.ULong.of_int (CArray.length contents - 1));
   file
@@ -42,7 +52,7 @@ let with_unit ?(others = []) ~macros ~args ~path text
   let names =
     List.map (fun (path, _) -> CArray.of_string (Path.to_string path)) files
   in
-  let contents = List.map (fun (_, text) -> CArray.of_string text) files in
+  let contents = List.map (fun (_, text) -> c_string_of text) files in
   let unsaved = CArray.of_list T.unsaved (List.map2 unsaved names contents) in
   let unit_ =
     Trace_core.with_span ~__FILE__ ~__LINE__ "clang parse" ~data:(fun () ->
