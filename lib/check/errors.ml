@@ -320,9 +320,13 @@ let constexpr_local_changes span ~(from : Ty.t) ~(into : Ty.t) =
            conversion to `%a` is"
           Ty.pp into)
 
-let volatile_constexpr span =
-  Diagnostic.not_implemented span
-    "a `volatile` `constexpr` constant in a function is"
+let qualified_constexpr span qualifier =
+  let qualifier =
+    match qualifier with `Volatile -> "volatile" | `Restrict -> "restrict"
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "this is `%s`" qualifier)
+    (Format.asprintf "a `constexpr` constant cannot be `%s`" qualifier)
 
 let address_of_constexpr span =
   Diagnostic.not_implemented span

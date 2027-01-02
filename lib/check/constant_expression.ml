@@ -85,25 +85,40 @@ let evaluate (st : State.t) ~declared ({ found; value } : Expression.converted)
   let constant = constant_of_value ~declared value in
   Ok { constant; written; written_as = found.ty }
 
-(* The value of [e] as a constant of the type [declared], where [converted] is
-   [e] as that type. A type that a constant cannot have is reported before the
-   initializer is checked, which could need the members of a struct. *)
-let constant_value st ~declared e converted =
-  if Ty.is_error declared then Error Constant.Already_reported
-  else if not (has_constant_type declared) then (
-    report st (constant_type_not_implemented (expr_span e) declared);
-    Error Already_reported)
-  else evaluate st ~declared (converted ())
+(* The qualifier that [slot] has and a constant must not have, as C23 says
+   (6.7.2). It is `restrict` only on the constant itself: a pointer to a
+   `restrict` pointer is fine. *)
+let forbidden_qualifier ({ ty; access; _ } : Ty.slot) =
+  match (access.volatility, Ty.aliasing ty) with
+  | Volatile, _ -> Some `Volatile
+  | Stable, Restrict -> Some `Restrict
+  | Stable, May_alias -> None
 
-let value_as st ~(declared : Ty.slot) e =
-  constant_value st ~declared:declared.ty e (fun () ->
+(* The value of [e] as the constant that is declared as [declared] at [name],
+   where [converted] is [e] as that type. A type that a constant cannot have is
+   reported before the initializer is checked, which could need the members of a
+   struct. *)
+let constant_value st ~name ~(declared : Ty.slot) e converted =
+  let reject diagnostic =
+    report st diagnostic;
+    Error Constant.Already_reported
+  in
+  match forbidden_qualifier declared with
+  | _ when Ty.is_error declared.ty -> Error Constant.Already_reported
+  | Some qualifier -> reject (Errors.qualified_constexpr name qualifier)
+  | None when not (has_constant_type declared.ty) ->
+      reject (constant_type_not_implemented (expr_span e) declared.ty)
+  | None -> evaluate st ~declared:declared.ty (converted ())
+
+let value_as st ~name ~(declared : Ty.slot) e =
+  constant_value st ~name ~declared e (fun () ->
       Expression.converted_expr st ~expected:declared.ty e)
 
 let report_not_constant st e error =
   Errors.constant_not_constant (expr_span e) error |> Option.iter (report st)
 
-let initializer_value st ~declared e : Interface.evaluation =
-  match value_as st ~declared e with
+let initializer_value st ~name ~declared e : Interface.evaluation =
+  match value_as st ~name ~declared e with
   | Ok { constant; _ } -> Evaluates_to constant
   | Error (Call_failed { failure = Being_checked _; _ }) ->
       Needs_function_being_checked
@@ -250,9 +265,9 @@ type type_of_local = Declared of Ty.slot | Inferred_by of Ast.var_decl
 
 (* The type of the local constant and its value, where [inner] has only what [e]
    names. An inferred type is that of [e], so nothing is converted. *)
-let local_value (outer : State.t) (inner : State.t) type_ e =
+let local_value (outer : State.t) (inner : State.t) ~name type_ e =
   match type_ with
-  | Declared declared -> (declared, value_as inner ~declared e)
+  | Declared declared -> (declared, value_as inner ~name ~declared e)
   | Inferred_by decl ->
       let found =
         Expression.infer_non_void inner ~within:(expr_span e) (Some e)
@@ -261,7 +276,7 @@ let local_value (outer : State.t) (inner : State.t) type_ e =
         Interface.Elaborate.inferred outer.elaborate decl ~from:e found.ty
       in
       ( declared,
-        constant_value inner ~declared:declared.ty e (fun () ->
+        constant_value inner ~name ~declared e (fun () ->
             { found; value = found }) )
 
 let local (st : State.t) symbol ~(name : Token.t) type_ e =
@@ -271,10 +286,7 @@ let local (st : State.t) symbol ~(name : Token.t) type_ e =
       ~not_constant:(fun span -> Errors.constant_not_constant span Not_constant)
       e
       (fun inner ->
-        match local_value st inner type_ e with
-        | { access = { volatility = Volatile; _ }; _ }, _ ->
-            report inner (Errors.volatile_constexpr name.span);
-            None
+        match local_value st inner ~name:name.span type_ e with
         | { ty = into; _ }, Ok { constant; written; written_as } ->
             if Constant.keeps_value written ~into then Some constant
             else (
@@ -310,12 +322,12 @@ let at_module_level target around scope ~named purpose e :
   in
   { found; diagnostics }
 
-let initializer_ target around scope ~named ~declared e :
+let initializer_ target around scope ~named ~name ~declared e :
     Interface.evaluated_constant =
   let found, diagnostics =
     evaluated_at_module_level target around scope ~named
       ~not_constant:(fun span -> Errors.constant_not_constant span Not_constant)
       e
-      (fun st -> Some (initializer_value st ~declared e))
+      (fun st -> Some (initializer_value st ~name ~declared e))
   in
   { found = Option.value found ~default:Evaluation_reported; diagnostics }

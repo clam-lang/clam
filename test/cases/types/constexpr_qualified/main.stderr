@@ -1,0 +1,40 @@
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:3:24
+  3 │  constexpr volatile int N = 1;
+    │                         ^ this is `volatile`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:4:30
+  4 │  constexpr const volatile int BOTH = 1;
+    │                               ^^^^ this is `volatile`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:5:22
+  5 │  constexpr own::reg_t THROUGH_TYPEDEF = 1;
+    │                       ^^^^^^^^^^^^^^^ this is `volatile`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:6:27
+  6 │  constexpr volatile int[2] ARRAY = { 1, 2 };
+    │                            ^^^^^ this is `volatile`
+error: a `constexpr` constant cannot be `restrict`
+    ┌─ main.clm:7:25
+  7 │  constexpr int* restrict POINTER = nullptr;
+    │                          ^^^^^^^ this is `restrict`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:11:28
+ 11 │      constexpr volatile int n = 1;
+    │                             ^ this is `volatile`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:12:29
+ 12 │      constexpr volatile auto inferred = 1;
+    │                              ^^^^^^^^ this is `volatile`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:13:26
+ 13 │      constexpr own::reg_t through_typedef = 1;
+    │                           ^^^^^^^^^^^^^^^ this is `volatile`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ main.clm:14:31
+ 14 │      constexpr volatile int[2] array = { 1, 2 };
+    │                                ^^^^^ this is `volatile`
+error: a `constexpr` constant cannot be `restrict`
+    ┌─ main.clm:15:30
+ 15 │      constexpr int*? restrict pointer = nullptr;
+    │                               ^^^^^^^ this is `restrict`

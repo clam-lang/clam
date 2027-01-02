@@ -68,6 +68,8 @@ val local :
     }
     v}
 
+    As in C23, a constant that is `volatile` or `restrict` is an error.
+
     It is [None] when it has no value, which is reported here. A use of it says
     nothing more. *)
 
@@ -82,5 +84,6 @@ val at_module_level : Target.t -> around -> Interface.constant_in_type
     the names and [named] says what each is. *)
 
 val initializer_ : Target.t -> around -> Interface.eval_const
-(** [initializer_ target around scope ~named ~declared e] is the value of [e],
-    the initializer of a `constexpr` constant of the type [declared]. *)
+(** [initializer_ target around scope ~named ~name ~declared e] is the value of
+    [e], the initializer of the `constexpr` constant that is declared at [name]
+    with the type [declared]. *)

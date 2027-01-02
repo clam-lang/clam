@@ -4,7 +4,6 @@ constexpr unsigned ALL = -1; // fine at module level: 4294967295
 constexpr float TENTH = 0.1; // fine at module level: rounded
 constexpr int TWO = 2.0; // fine at module level
 constexpr bool YES = 3; // fine at module level: `true`
-constexpr volatile int V = 1; // fine at module level
 
 void f() {
     constexpr unsigned all = -1;
@@ -13,7 +12,6 @@ void f() {
     constexpr int two = 2.0;
     constexpr bool yes = 3;
     constexpr bool from_double = 1.0;
-    constexpr volatile int v = 1;
     constexpr unsigned same = 1; // fine
     constexpr float half = 0.5; // fine
     constexpr bool one = 1; // fine

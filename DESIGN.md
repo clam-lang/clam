@@ -5465,6 +5465,22 @@ void f(int n) {
 }
 ```
 
+#### It is not `volatile` or `restrict`
+
+A `volatile` variable is read from memory each time, and a constant is not in memory. C23 forbids the qualifier (6.7.2), and `restrict` too. `_Atomic`, the third one that it names, is not supported yet on any variable.
+
+```c
+constexpr volatile int V = 1;                // error: a `constexpr` constant cannot be `volatile`
+constexpr int* restrict NOWHERE = nullptr;   // error: a `constexpr` constant cannot be `restrict`
+constexpr const int N = 1;                   // fine: a constant is `const` anyway
+
+void f() {
+    constexpr volatile int v = 1;            // error: a `constexpr` constant cannot be `volatile`
+}
+```
+
+It is the same error if the qualifier comes from a typedef of a C header.
+
 #### It is in scope in its own value
 
 The scope starts before the initializer, as for every variable in C23 (6.2.1), so a constant hides one of the same name outside the block there too. Its value would need itself, which is the error that a module's constant gets. With `auto`, the name is in scope after the initializer, as for other variables.
@@ -5528,19 +5544,17 @@ C23 and the constants of a module disagree on these, so they are not decided, an
 constexpr unsigned ALL = -1;         // fine: 4294967295
 constexpr float TENTH = 0.1;         // fine: rounded to a `float`
 constexpr int TWO = 2.0;             // fine: 2
-constexpr volatile int V = 1;        // fine
 
 void f() {
     constexpr unsigned all = -1;     // error: a `constexpr` constant in a function whose value changes in the conversion to `unsigned int` is not implemented yet
     constexpr float tenth = 0.1;     // error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
     constexpr int two = 2.0;         // error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
-    constexpr volatile int v = 1;    // error: a `volatile` `constexpr` constant in a function is not implemented yet
     constexpr unsigned some = 1;     // fine: the value stays the same
     constexpr float half = 0.5;      // fine: a `float` has it exactly
 }
 ```
 
-C23 rejects all four. It wants a value that the type has exactly, and an integer constant expression for an integer, so that the constant is what is written.
+C23 rejects all three. It wants a value that the type has exactly, and an integer constant expression for an integer, so that the constant is what is written.
 
 ### Conditional compilation
 

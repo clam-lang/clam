@@ -887,7 +887,7 @@ and evaluated types symbol : Constant_progress.progress -> constant option =
             let { found; diagnostics } =
               types.eval_const scope
                 ~named:(named_in_constant types scope)
-                ~declared initializer_
+                ~name ~declared initializer_
             in
             Diagnostics.report_all types.diagnostics diagnostics;
             match found with
