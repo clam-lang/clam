@@ -1,0 +1,9 @@
+module shapes = #include "shapes.h";
+
+int square() { return shapes::_SQUARE(2); }
+
+int begin() { return shapes::_BEGIN; }
+
+int line() { return shapes::_LINE; }
+
+int missing() { return shapes::_NOT_THERE; }

@@ -23,7 +23,7 @@ let print_struct headers id (body : Ty.body) =
 
 (* One check of a module that includes the headers [names], each by itself. *)
 let check cache directory names =
-  let headers = C_headers.create ~cache ~project_root:directory () in
+  let headers = C_headers.create (Every (Some cache)) ~project_root:directory in
   let types_of name : Interface.t =
     match
       C_headers.import headers configuration Compiled_module ~directory [ name ]
@@ -130,7 +130,7 @@ struct all {
   int member __attribute__((aligned(16)));
 };
 |};
-  let headers = C_headers.create ~project_root:directory () in
+  let headers = C_headers.create (Every None) ~project_root:directory in
   (match
      C_headers.import headers configuration Compiled_module ~directory
        [ "own.h" ]

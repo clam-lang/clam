@@ -1,0 +1,20 @@
+module c = #include "<stdio.h>";
+module sizes = #include "sizes.h"; // `_HEIGHT` is not named in this file
+module lib = #include "lib";
+
+module bytes {
+    type Key = char;
+}
+
+module by_byte = lib::scaled(bytes); // its body is in `lib.clm`, and names `_HEIGHT`
+
+int main() {
+    c::printf(
+        c"%d %d %d %d\n",
+        sizes::_WIDTH,
+        sizes::_area,
+        lib::depth(),
+        by_byte::height()
+    );
+    return 0;
+}

@@ -67,6 +67,7 @@ type parsed = {
   path : Path.t;
   text : string;
   file : Ast.file;
+  tokens : Token.t list;
   parse_diagnostics : Source.Diagnostic.t list;
 }
 
@@ -208,9 +209,28 @@ let parse_text path text =
   match Ast.file (Cst.Node.root tree) with
   | None -> failwith "the parser gave a tree that is not a file"
   | Some file ->
-      { path; text; file; parse_diagnostics = lexed.diagnostics @ diagnostics }
+      {
+        path;
+        text;
+        file;
+        tokens = lexed.tokens;
+        parse_diagnostics = lexed.diagnostics @ diagnostics;
+      }
 
-let parse_file st path = parse_text path (read st path)
+(* The file that was parsed names a macro that an import before it skipped. *)
+exception Names_skipped_macro
+
+(* Every file whose names are looked up is parsed with this. *)
+let parse_text_in st path text =
+  let parsed = parse_text path text in
+  match
+    List.to_seq parsed.tokens |> Seq.filter_map Token.name
+    |> C_headers.note_names st.headers
+  with
+  | Nothing_missing -> parsed
+  | Names_skipped_macro -> raise Names_skipped_macro
+
+let parse_file st path = parse_text_in st path (read st path)
 
 (* A file is read twice if its module has two ids, as when its [.clmi] is a
    symbolic link. What the last reading finds counts. *)
@@ -726,7 +746,7 @@ and stored_artifact st ~including id path ~text =
 (* Parses the file at [path] from its [text], reads what it declares as those
    that include it see it, and keeps that in the store as its artifact. *)
 and make_artifact st ~including ~earlier id path ~text =
-  let parsed = parse_text path text in
+  let parsed = parse_text_in st path text in
   let ( ({ module_ = names; noted_names; diagnostics = name_diagnostics } :
           Modules.read),
         { modules = followed; leads_to_root; noted = found } ) =
@@ -975,7 +995,7 @@ let catching f =
   | exception Unix.Unix_error (error, _, file) ->
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let with_state ?header_cache ?interface_store (options : options) ~open_files
+let with_state ?interface_store (options : options) ~macros ~open_files
     ~compiled f =
   catching @@ fun () ->
   let project_root = Fs.canonicalize options.project_root in
@@ -995,16 +1015,24 @@ let with_state ?header_cache ?interface_store (options : options) ~open_files
       trees = [];
       applications_read = [];
       cycle_of_root = None;
-      headers = C_headers.create ?cache:header_cache ~project_root ();
+      headers = C_headers.create macros ~project_root;
       store = interface_store;
     }
   in
   f st
 
+(* If a file names a macro that was skipped, which is rare, all is done again. The
+   second time nothing is skipped, so there is no third. *)
 let start options ~compiled f =
-  with_state options ~open_files:Open_files.none ~compiled @@ fun st ->
-  let output = f st in
-  outcome st output
+  let run macros =
+    with_state options ~macros ~open_files:Open_files.none ~compiled
+    @@ fun st ->
+    let output = f st in
+    outcome st output
+  in
+  match run Likely_to_be_used with
+  | result -> result
+  | exception Names_skipped_macro -> run (Every None)
 
 let parse options path =
   start options ~compiled:path @@ fun st ->
@@ -1069,7 +1097,8 @@ let analyse_interface st path =
       }
 
 let analyse ?header_cache ?interface_store options ~open_files path =
-  with_state ?header_cache ?interface_store options ~open_files ~compiled:path
+  with_state ?interface_store options ~macros:(Every header_cache) ~open_files
+    ~compiled:path
   @@ fun st ->
   match origin_of path with
   | Interface -> analyse_interface st path
@@ -2229,7 +2258,7 @@ let scan_module st implementation =
   ({ implementation; interfaces; applies_functors }, included)
 
 let modules_of_program ~include_paths path =
-  with_state
+  with_state ~macros:(Every None)
     {
       include_paths;
       defines = [];
