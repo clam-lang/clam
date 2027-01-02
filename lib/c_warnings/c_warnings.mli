@@ -107,8 +107,9 @@ val diagnostics :
       = help: move a part of it into a function of its own
     v}
 
-    This raises if clang finds any other error in [c], or if a line that it
-    speaks of comes from no part of the source. Either is a mistake in the
-    compiler.
+    This raises if clang finds any other error in [c], if what it finds is at a
+    line that comes from no part of the source, or if [c] uses a pointer to a
+    function as one of another type, where they differ in more than `noescape`.
+    Each is a mistake in the compiler.
 
     [without_text] says what a warning with an unknown flag does. *)

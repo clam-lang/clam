@@ -596,6 +596,40 @@ unsigned int clam_main_fad58de7_other(unsigned int clam_0_c)
 - Clang's `-fsanitize=function`, which is a part of `-fsanitize=undefined`, reports it all the same, as it compares the names of the types, and not what they are. It does so for the `const` of a result too, as in `const int next(int n)`, which has no meaning in C. In the headers of our tests, a function that makes such a call has `__attribute__((no_sanitize("function")))`.
 - To write `enum color`, Core would need a type for it, with a cast wherever one becomes an integer. C can't declare an `enum` ahead either, unless its type is written, as in `enum small : uint8_t;`. So a file that only passes a pointer on, to a type that another module hides, would have to include the header if that type is an `enum` of it. Two headers that conflict would then be an error in a file that uses nothing of one of them.
 
+### A `noescape` of a header is no part of the type
+
+```c
+// visit.h
+typedef void visit(__attribute__((noescape)) int *at);
+static inline void call(visit *f, int *at) { f(at); }
+```
+
+```c
+// main.clm
+module v = #include "visit.h";
+
+void add(int*? at) {
+    if (at != nullptr) {
+        *at += 1;
+    }
+}
+
+int main() {
+    int x = 0;
+    v::call(add, &x);
+    return x - 1;
+}
+```
+
+The attribute says that the function does not keep the pointer. To clang it is a part of the type, so it has an error for `add`, as for any other function of the wrong type:
+
+```
+incompatible function pointer types passing 'void (*)(int *)' to parameter of type 'visit *' (aka 'void (*)(__attribute__((noescape)) int *)')
+```
+
+- That is the same in the initializer of a struct, in an assignment and behind a pointer. Casts in all these places would also hide a type that is really wrong.
+- So the warning is off when `clang` compiles the C, and `C_warnings` has it on when libclang reads it. There we see what clang says: a difference with a `noescape` in it is fine, and any other one raises.
+
 ### `restrict` behind a pointer is a part of the type of a function
 
 ```c

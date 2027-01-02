@@ -1889,6 +1889,9 @@ let warnings =
     "-Wno-deprecated-declarations";
     "-Wno-attribute-warning";
     "-Wno-xor-used-as-pow";
+    (* To clang, a function for a `void (__attribute__((noescape)) int* )` of a
+       header has the wrong type. [C_warnings] looks for the other differences. *)
+    "-Wno-incompatible-function-pointer-types";
   ]
 
 let compiler_flags =

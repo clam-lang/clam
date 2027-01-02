@@ -1,0 +1,36 @@
+module h = #include "visit.h";
+module stdio = #include "<stdio.h>";
+
+void add(int*? at) {
+    if (at != nullptr) {
+        *at += 1;
+    }
+}
+
+void add2(int n, int*? at) {
+    if (at != nullptr) {
+        *at += n;
+    }
+}
+
+void handle(void(int*?)*? f, int*? at) {
+    if (f != nullptr) {
+        f(at);
+    }
+}
+
+int main() {
+    int x = 0;
+    struct h::hooks hooks = { .first = add, .second = { add2, add2 } };
+    hooks.first = add;
+    h::run(&hooks, &x);
+    h::by_value({ .first = add, .second = { nullptr, add2 } }, &x);
+    auto back = h::same(add);
+    void(int*?)*? mine = add;
+    mine = back;
+    h::each(&mine, &x);
+    h::nest(handle, mine, &x);
+    hooks.second[0] = add2;
+    stdio::printf(c"%d\n", x);
+    return 0;
+}

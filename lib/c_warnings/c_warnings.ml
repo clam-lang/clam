@@ -28,7 +28,23 @@ let options =
     "-Winfinite-recursion";
     "-Wnonnull";
     "-Wdeprecated-declarations";
+    "-Wincompatible-function-pointer-types";
   ]
+
+(* What clang says of a pointer to a function that is used as one of another type.
+   Its message has both types in full. To clang, a `noescape` on a parameter is such
+   a difference, and not to Clam. Any other is a mistake in the C that we write. *)
+type function_types = Differ_in_noescape | Differ
+
+let function_types ({ flag; message; _ } : Clang.warning) =
+  if String.equal flag "-Wincompatible-function-pointer-types" then
+    Some
+      (if
+         Option.is_some
+           (String.find ~from:0 "__attribute__((noescape))" message)
+       then Differ_in_noescape
+       else Differ)
+  else None
 
 (* A flag can be a part of the one that turns it on: `-Wformat` turns on
    `-Wformat-extra-args`. *)
@@ -103,20 +119,25 @@ let is_about_type ({ headers; _ } : Core.t) { Clang.message; flag; _ } =
 
 (* From a line of the C to a part of the source. The C has lines of its own that
    name a deprecated member, to check where it is in its struct. *)
-let locate source_map ~without_text ({ message; flag; place } : Clang.warning) =
+let locate source_map ~without_text
+    ({ message; flag; place } as warning : Clang.warning) =
   let fail () =
     failwith
       (Format.asprintf "clang warns about line %d of the generated C: %s [%s]"
          place.line message flag)
   in
-  match
-    ( Source_map.find ~line:place.line source_map,
-      kind_of_flag flag,
-      without_text )
-  with
-  | None, Deprecated, _ -> None
-  | None, _, _ | Some _, Without_text _, Raises -> fail ()
-  | Some place, kind, _ -> Some { place; kind; text = message }
+  match function_types warning with
+  | Some Differ_in_noescape -> None
+  | Some Differ -> fail ()
+  | None -> (
+      match
+        ( Source_map.find ~line:place.line source_map,
+          kind_of_flag flag,
+          without_text )
+      with
+      | None, Deprecated, _ -> None
+      | None, _, _ | Some _, Without_text _, Raises -> fail ()
+      | Some place, kind, _ -> Some { place; kind; text = message })
 
 (* The warning for all that clang says about one part of the source. [texts] is
    that in its own words. They are only shown where they say more than we do: the
