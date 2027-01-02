@@ -1,9 +1,0 @@
-module c = #include "floats.h";
-
-// The value is converted. The pointers are cast, as a `float*` is no `_Float32*`
-// for GCC.
-float second(float[2] xs) {
-    float into = c::half(3.0f);
-    c::store(&into, &xs[0]);
-    return into;
-}

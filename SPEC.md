@@ -1145,7 +1145,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 | a typedef name | a type name |
 | an enum type | an integer type: `int` if it has the size of an `int` and `int` has the value of every enumerator, and the enum's underlying type if not |
 | an enumerator | a `constexpr` constant of the integer type that it has in C, which can differ from the one its enum is imported as |
-| `_Float32`, `_Float64x` and the like of glibc | the type of Clam with the same values: `float` for `_Float32`. C compilers do not agree whether the two are one type, so a function that is declared with one can be called, and it is an error to use it as a function pointer |
+| `_Float32`, `_Float64x` and the like of glibc | the type of Clam with the same values: `float` for `_Float32`, as in clang |
 | a pointer type `T*` | `T*?`, or `T*` if the header marks it non-null: with `_Nonnull`, or for a parameter also with the attribute `nonnull` of it or of its function, or with a length after `static`, as in `int a[static 2]`, and for a result also with the attribute `returns_nonnull` |
 | a function pointer type | an optional function pointer, on the same rule |
 | a parameter declared as an array, `int a[]` | the pointer type it is adjusted to |

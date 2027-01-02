@@ -2,7 +2,7 @@ module math = #include "<math.h>";
 module stdio = #include "<stdio.h>";
 
 int main() {
-    // only a call: glibc has `_Float32 modff32(_Float32 x, _Float32* whole)`
+    // glibc has `_Float32 modff32(_Float32 x, _Float32* whole)`
     float whole = 0.0f;
     float rest = math::modff32(2.75f, &whole);
     stdio::printf(c"%.2f %.2f\n", (double)whole, (double)rest);

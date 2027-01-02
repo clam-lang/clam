@@ -1,8 +1,6 @@
 #pragma once
-/* As glibc has it for clang. For GCC this is a type of its own. */
-#if defined(__clang__)
+/* As glibc has it for clang. */
 typedef float _Float32;
-#endif
 typedef _Float32 real;
 
 static inline _Float32 half(_Float32 x) { return x / 2; }

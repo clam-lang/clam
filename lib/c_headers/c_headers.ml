@@ -390,7 +390,6 @@ and complete records cursor =
         || not (String.equal (Clang.name member) ""))
         && Option.is_none (Clang.unavailable member)
         && Option.is_none (unsupported records Value (Clang.type_ member))
-        && Option.is_none (Extended_floats.name_in (Clang.type_ member))
         && not
              (Clang.is_anonymous_member member
              && has_const_inside records member)
@@ -940,8 +939,7 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let from_header import cursor name ~static ~only_called ~call_warning
-    ~extended_float kind =
+let from_header import cursor name ~static ~only_called ~call_warning kind =
   let key : C_key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
@@ -957,7 +955,6 @@ let from_header import cursor name ~static ~only_called ~call_warning
          only_called;
          call_warning;
          enums = enums_in import.records.written_types (Clang.type_ cursor);
-         extended_float;
        });
   record_place import symbol cursor;
   symbol
@@ -986,26 +983,22 @@ let function_to_call import cursor name ~call_warning : entry =
     unsupported_in_signature import.records ~result:Result ~parameter:Value ty
   with
   | Some text -> uses_type name text
-  | None -> (
-      match Extended_floats.of_function ty with
-      | Error text -> uses_type name text
-      | Ok extended_float ->
-          let static = Own_copies.of_function import.own_copies cursor in
-          let only_called =
-            match Clang.function_attribute ty with
-            | Some Called_differently -> Some (Clang.text_of_what_it_is ty)
-            (* It can be given where one that returns can be. *)
-            | Some Never_returns | None -> None
-          in
-          Function
-            {
-              signature = declared_signature import cursor;
-              constexpr = Not_constexpr;
-              params = Declared_in_c;
-            }
-          |> from_header import cursor name ~static ~only_called ~call_warning
-               ~extended_float
-          |> known Function)
+  | None ->
+      let static = Own_copies.of_function import.own_copies cursor in
+      let only_called =
+        match Clang.function_attribute ty with
+        | Some Called_differently -> Some (Clang.text_of_what_it_is ty)
+        (* It can be given where one that returns can be. *)
+        | Some Never_returns | None -> None
+      in
+      Function
+        {
+          signature = declared_signature import cursor;
+          constexpr = Not_constexpr;
+          params = Declared_in_c;
+        }
+      |> from_header import cursor name ~static ~only_called ~call_warning
+      |> known Function
 
 let function_ import cursor name : entry =
   match Call_marks.find name import.call_marks with
@@ -1014,18 +1007,11 @@ let function_ import cursor name : entry =
   | Some (Error _) | None ->
       function_to_call import cursor name ~call_warning:None
 
-(* What is not implemented of a value that the C names in place. C compares the
-   type of its address, so `_Float32` is not taken for a `float` there. *)
-let unsupported_value import ty =
-  match unsupported import.records Value ty with
-  | Some _ as text -> text
-  | None -> Extended_floats.name_in ty
-
 (* A `_Thread_local` variable is an expression that is evaluated at each use, as
    its address is not a constant. *)
 let variable import cursor name =
   let ty = Clang.type_ cursor in
-  match unsupported_value import ty with
+  match unsupported import.records Value ty with
   | Some text -> uses_type name text
   | None ->
       let slot = slot import ty in
@@ -1035,7 +1021,7 @@ let variable import cursor name =
       in
       let static = Own_copies.of_variable import.own_copies cursor in
       from_header import cursor name ~static ~only_called:None
-        ~call_warning:None ~extended_float:None kind
+        ~call_warning:None kind
       |> known Variable
 
 (* What the header says of a declaration, if it forbids its use. *)
@@ -1441,7 +1427,7 @@ let depends_on_place import i =
    address, and otherwise a value, if a function could return it. *)
 let macro_expression import i cursor name probe =
   let expression ty gives =
-    match unsupported_value import ty with
+    match unsupported import.records Value ty with
     | Some text -> uses_type name text
     | None ->
         let symbol =
@@ -1458,7 +1444,6 @@ let macro_expression import i cursor name probe =
                   only_called = None;
                   call_warning = None;
                   enums = enums_in import.records.written_types ty;
-                  extended_float = None;
                 });
         record_place import symbol cursor;
         known Variable symbol
@@ -1803,6 +1788,5 @@ let headers_with_struct shared id ~included =
             only_called = None;
             call_warning = None;
             enums;
-            extended_float = None;
           })
         chosen)

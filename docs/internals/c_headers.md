@@ -438,16 +438,6 @@ It is the integer type that clang gives it (`integer_of_enum`). That is unsigned
 
 The enumerators can have another type (`integer_of_enumerator`): those of `enum { A, B }` are `int`, as in C.
 
-### `_Float32` can only be a value or behind a pointer in a call
-
-glibc declares `_Float32 modff32(_Float32 x, _Float32* whole);`. For clang it has a typedef of `float`, and for GCC the `_Float32` is a type of its own. So what clang says is right only where C converts a value (`Extended_floats`):
-
-| | |
-| --- | --- |
-| `math::modff32(2.75f, &whole)` | the value is converted, and the C has a cast for the pointer |
-| `auto f = math::modff32;` | error: no type is right for both compilers. The driver finds it in Core (`check_extended_floats`), so also where a functor does it with its argument |
-| a result `_Float32*`, a callback that takes one, a variable or a member | not implemented yet |
-
 ## How a macro gets a type
 
 `#define LIMIT (3 + 4)` says only that a word is replaced by some text. To use `geo::LIMIT`, the checker needs its type, and its value if it is a constant. Finding them means parsing the text as C and checking its types, and clang does that, not us.

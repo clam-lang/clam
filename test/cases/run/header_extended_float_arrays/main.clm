@@ -6,7 +6,7 @@ int main() {
     float a = 8.0f;
     double sum = 0.5;
     float*? where = nullptr;
-    // only calls; each pointer is to a `float` of Clam, and the header says `_Float32`
+    // each pointer is to a `float` of Clam, and the header says `_Float32`
     float first = c::first(&xs[0]);
     float second = c::second(&xs[0], 3);
     c::swap(&a, &xs[2]);

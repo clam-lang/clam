@@ -402,8 +402,7 @@ These are macros in `clam.h`, each a `static_assert` whose message names the typ
 | the size of each number, of `bool`, of a pointer and of `clam_void` | once, in `runtime.c` (`pp_target`) |
 | a pointer with `restrict` and one without, a string literal and the integers in it | once, in `runtime.c` (`assertions_for_casts`) |
 
-- **A call of a header's function needs no check.** No argument and no result has a cast, so the C compiler compares the types itself. An assertion would also reject what is right: in GCC, glibc's `strtof32` gives a `_Float32`, which is not the type `float` and converts to it.
-- **A pointer to a `_Float32` is cast at the call.** To clang, which reads the headers, `_Float32` is another name for `float`, and to GCC it is a type of its own. So `modff32(2.75f, &whole)` becomes `(modff32)(0x1.6p+1f, (typeof(_Float32)*)clam_2_tmp)`. Only such an argument has a cast (`lib/c_headers/extended_floats.mli`). A pointer to `modff32` itself is an error of Clam, as no type is right for both.
+- **A call of a header's function needs no check.** No argument and no result has a cast, so the C compiler compares the types itself.
 - **A cast that the program writes has none.** `(char*)p` differs on purpose.
 - **A constant of a header has none.** Only its value is in Core, and the C often does not include that header.
 - What is checked of a header is written as a line of a header, so that a deprecated function is not warned of twice.
