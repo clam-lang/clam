@@ -555,3 +555,836 @@ using shape::{Poi};
 //            ^^^ error: cannot find `Poi` in module `shape`
 //               | offers: nothing
 |}
+
+(* {1 Members} *)
+
+let%expect_test "the members of a struct, through pointers and in a chain" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+type Line = struct { Point from; Point* to; };
+
+Point make() { return { 1, 2 }; }
+
+int sum(Line line, Line* p, Line** pp, Point[3] points, Point[] slice, int n) {
+    n = line.;
+//           | offers: from member, to member
+//           ^ error: expected a member name, found `;`
+    n = p.;
+//        | offers: from member, to member
+//        ^ error: expected a member name, found `;`
+    n = pp.;
+//         | offers: from member, to member
+//         ^ error: expected a member name, found `;`
+    n = p.from.;
+//             | offers: x member, y member
+//             ^ error: expected a member name, found `;`
+    n = pp.to. + 1;
+//            | offers: x member, y member
+//             ^ error: expected a member name, found `+`
+    n = make().;
+//             | offers: x member, y member
+//             ^ error: expected a member name, found `;`
+    n = points[0].;
+//                | offers: x member, y member
+//                ^ error: expected a member name, found `;`
+    n = slice[n].;
+//               | offers: x member, y member
+//               ^ error: expected a member name, found `;`
+    n = (*p).;
+//           | offers: from member, to member
+//           ^ error: expected a member name, found `;`
+    n = (p).;
+//          | offers: from member, to member
+//          ^ error: expected a member name, found `;`
+    n = sum(line, p, pp, points, slice, p.to.);
+//                                           | offers: x member, y member
+//                                           ^ error: expected a member name, found `)`
+    p. = 3;
+//    | offers: from member, to member
+//     ^ error: expected a member name, found `=`
+    if (p.) { }
+//        | offers: from member, to member
+//        ^ error: expected a member name, found `)`
+    return p.to.;
+//              | offers: x member, y member
+//              ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "a half-written member, and a cursor in a word" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int first; int `type`; };
+
+int f(Point* p) {
+    int a = p.fi;
+//            ^^ error: no member `fi` on type `Point`
+//              | offers for fi: `type` member, first member
+    int b = p.fi;
+//            ^^ error: no member `fi` on type `Point`
+//             | offers for fi: `type` member, first member
+    int c = p.first;
+//             | offers for first: `type` member, first member
+    int d = p. first;
+//            | offers: `type` member, first member
+    int e = p.first;
+//            | offers: `type` member, first member
+    int g = p.if;
+//            ^^ error: expected a member name, found `if`
+//              | offers for if: `type` member, first member
+    int h = p.fi(1);
+//          ^^^^ error: method calls are not implemented yet
+//              | offers for fi: `type` member, first member
+    return p . /* the */ fi;
+//                       ^^ error: no member `fi` on type `Point`
+//                         | offers for fi: `type` member, first member
+}
+|}
+
+let%expect_test "a variable that has no value yet" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+type Line = struct { Point from; Point*? to; };
+
+int f() {
+    Line line;
+    line.from.;
+//       | offers: from member, to member
+//            | offers: x member, y member
+//            ^ error: expected a member name, found `;`
+    Line other;
+    int n = other.to.;
+//                   | offers with . as !.: x member, y member
+//                   ^ error: expected a member name, found `;`
+    Point* p;
+    p.;
+//    | offers: x member, y member
+//    ^ error: expected a member name, found `;`
+    Point*? q;
+    q.;
+//    | offers with . as !.: x member, y member
+//    ^ error: expected a member name, found `;`
+    Point* pointer;
+    (*pointer).;
+//             | offers: x member, y member
+//             ^ error: expected a member name, found `;`
+    Point** two;
+    (**two).;
+//          | offers: x member, y member
+//          ^ error: expected a member name, found `;`
+    Line* to_line;
+    (*to_line).from.;
+//                  | offers: x member, y member
+//                  ^ error: expected a member name, found `;`
+    Point[2] points;
+    (points)[0].;
+//              | offers: x member, y member
+//              ^ error: expected a member name, found `;`
+    int[] slice;
+    return slice.;
+//               | offers: len member, ptr member
+//               ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "an optional, where it can be null and where it is not" =
+  check_completion
+    {|//- /main.clm
+type Node = struct { int value; Node*? next; };
+
+Node*? find(Node* from) { return from.next; }
+
+int f(Node*? p, Node*? q, Node* r, bool b) {
+    int a = p.;
+//            | offers with . as !.: next member, value member
+//            ^ error: expected a member name, found `;`
+    a = p.va;
+//      ^ error: cannot dereference a pointer that may be null
+//          | offers for va with . as !.: next member, value member
+    a = p!.;
+//         | offers: next member, value member
+//         ^ error: expected a member name, found `;`
+    a = r.next.;
+//             | offers with . as !.: next member, value member
+//             ^ error: expected a member name, found `;`
+    a = find(r).;
+//              | offers with . as !.: next member, value member
+//              ^ error: expected a member name, found `;`
+    a = find(r).next.;
+//                   | offers: nothing
+//                   ^ error: expected a member name, found `;`
+    if (q == nullptr) {
+        return q.;
+//               | offers with . as !.: next member, value member
+//               ^ error: expected a member name, found `;`
+    }
+    a = q.;
+//        | offers: next member, value member
+//        ^ error: expected a member name, found `;`
+    a = b && p != nullptr ? p. : 0;
+//                            | offers: next member, value member
+//                             ^ error: expected a member name, found `:`
+    defer a = p.;
+//              | offers with . as !.: next member, value member
+//              ^ error: expected a member name, found `;`
+    if (b) {
+        return 1;
+    }
+    if (p == nullptr) {
+        return 2;
+    }
+    return 0;
+}
+
+int g(Node*?* inner, Node**? outer, Node*?*? both) {
+    int a = inner.;
+//                | offers: nothing
+//                ^ error: expected a member name, found `;`
+    a = outer.;
+//            | offers with . as !.: next member, value member
+//            ^ error: expected a member name, found `;`
+    a = both.;
+//           | offers: nothing
+//           ^ error: expected a member name, found `;`
+    return (*inner).;
+//                  | offers with . as !.: next member, value member
+//                  ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "an arrow" =
+  check_completion
+    {|//- /main.clm
+type Node = struct { int value; Node*? next; };
+
+int f(Node* p, Node*? q, Node n, int a) {
+    a = p->;
+//       ^^ error: invalid operator `->`
+//         | offers with -> as .: next member, value member
+//         ^ error: expected a member name, found `;`
+    a = p->va;
+//       ^^ error: invalid operator `->`
+//         ^^ error: no member `va` on type `Node`
+//           | offers for va with -> as .: next member, value member
+    a = p -> va;
+//        ^^ error: invalid operator `->`
+//           ^^ error: no member `va` on type `Node`
+//             | offers for va with -> as .: next member, value member
+    a = p-> /* here */
+//       ^^ error: invalid operator `->`
+        va;
+//      ^^ error: no member `va` on type `Node`
+//        | offers for va with -> as .: next member, value member
+    a = q->;
+//       ^^ error: invalid operator `->`
+//         | offers with -> as !.: next member, value member
+//         ^ error: expected a member name, found `;`
+    a = q->next->;
+//       ^^ error: invalid operator `->`
+//             ^^ error: invalid operator `->`
+//               | offers: nothing
+//               ^ error: expected a member name, found `;`
+    a = n->;
+//       ^^ error: invalid operator `->`
+//         | offers with -> as .: next member, value member
+//         ^ error: expected a member name, found `;`
+    a = a->;
+//       ^^ error: invalid operator `->`
+//         | offers: nothing
+//         ^ error: expected a member name, found `;`
+    a = a - >;
+//          ^ error: expected an expression, found `>`
+//           | offers: nothing
+//           ^ error: expected an expression, found `;`
+    a = a >;
+//         | offers: nothing
+//         ^ error: expected an expression, found `;`
+    return a--> ;
+//            | offers: nothing
+//              ^ error: expected an expression, found `;`
+}
+|}
+
+let%expect_test "anonymous members, unions and slices" =
+  check_completion
+    {|//- /main.clm
+type Value = struct {
+    int kind : 3;
+    int : 0;
+    union {
+        int whole;
+        struct { int low; struct { int mid; }; int high; };
+    };
+    const char[] name;
+};
+type Word = union { int whole; float real; };
+
+int f(Value v, Word* w, int[] xs, int[]* ys, int[4] zs) {
+    int a = v.;
+//            | offers: high member, kind member, low member, mid member, name member, whole member
+//            ^ error: expected a member name, found `;`
+    a = w.;
+//        | offers: real member, whole member
+//        ^ error: expected a member name, found `;`
+    a = xs.;
+//         | offers: len member, ptr member
+//         ^ error: expected a member name, found `;`
+    a = ys.l;
+//         ^ error: no member `l` on a slice
+//          | offers for l: len member, ptr member
+    a = v.name.;
+//             | offers: len member, ptr member
+//             ^ error: expected a member name, found `;`
+    a = xs[1..2].;
+//               | offers: len member, ptr member
+//               ^ error: expected a member name, found `;`
+    return zs.;
+//            | offers: nothing
+//            ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "what has no members, or none that are known" =
+  check_completion
+    {|//- /shape.clmi
+type Hidden;
+type Color = enum { RED, GREEN };
+Hidden* make();
+//- /main.clm
+module shape = #include "shape";
+
+type Either = enum union { int whole; void none; };
+
+int f(shape::Hidden* hidden, int n, Either either, shape::Color color, void* any) {
+    n = hidden.;
+//             | offers: nothing
+//             ^ error: expected a member name, found `;`
+    n = shape::make().;
+//                    | offers: nothing
+//                    ^ error: expected a member name, found `;`
+    n = n.;
+//        | offers: nothing
+//        ^ error: expected a member name, found `;`
+    n = either.;
+//             | offers: nothing
+//             ^ error: expected a member name, found `;`
+    n = color.;
+//            | offers: nothing
+//            ^ error: expected a member name, found `;`
+    n = any.;
+//          | offers: nothing
+//          ^ error: expected a member name, found `;`
+    n = f.;
+//        | offers: nothing
+//        ^ error: expected a member name, found `;`
+    n = f().;
+//          | offers: nothing
+//          ^ error: expected a member name, found `;`
+    n = shape.;
+//      ^^^^^ error: cannot find `shape` in this scope
+//            | offers: nothing
+//            ^ error: expected a member name, found `;`
+    n = missing.;
+//      ^^^^^^^ error: cannot find `missing` in this scope
+//              | offers: nothing
+//              ^ error: expected a member name, found `;`
+    n = nullptr.;
+//              | offers: nothing
+//              ^ error: expected a member name, found `;`
+    return shape::Color.;
+//                      | offers: nothing
+//                      ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "a `.` that is no access to a member" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+
+double f(Point p, Point*? q, int[] xs) {
+    double a = 1.;
+//               | offers: nothing
+    a = 1.5;
+//        | offers: nothing
+    a = .5;
+//       | offers: nothing
+    int[] part = xs[1..];
+//                    | offers: nothing
+//                     | offers: nothing
+    a = p..;
+//       ^^ error: `..` outside of a slicing expression
+//         | offers: nothing
+    a = q?.;
+//        ^ error: expected an expression, found `.`
+//         | offers: nothing
+    a = q?.x;
+//       ^ error: invalid operator `?.`
+//          | offers: nothing
+    Point b = { . };
+//               | offers: nothing
+//                ^ error: expected a member name, found `}`
+    Point c = { .x = 1, .y = p. };
+//                | offers: nothing
+//                             | offers: x member, y member
+//                              ^ error: expected a member name, found `}`
+    // p.
+//       | offers: nothing
+    const char[] text = "p.";
+//                         | offers: nothing
+    p. // here
+//        | offers: nothing
+    ;
+//  ^ error: expected a member name, found `;`
+    return a;
+}
+
+int variadic(int a, ...);
+//  ^^^^^^^^ error: `variadic` is declared but not defined
+//                  ^^^ error: a function with `...` cannot be declared yet
+//                     | offers: nothing
+|}
+
+let%expect_test "an unfinished statement with more code after it" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+
+int first(Point* p) {
+    int total = 0;
+    p.
+//    | offers: x member, y member
+    total = 2;
+//  ^^^^^ error: no member `total` on type `Point`
+    return total;
+}
+
+int second(Point* p) {
+    p.
+//    | offers: x member, y member
+    return 1;
+//  ^^^^^^ error: expected a member name, found `return`
+}
+
+int third(Point* p, Point* q) {
+    if (p.
+//        | offers: nothing
+    *q = { 1, 2 };
+//  ^ error: expected a member name, found `*`
+//     ^ error: cannot use an assignment in an expression
+//               ^ error: expected `)`, found `;`
+    p.x
+//     | error: expected `;`, found `Point`
+//     | offers for x: x member, y member
+    Point r = *q;
+    return first(q.
+//                 | offers: x member, y member
+    );
+//  ^ error: expected a member name, found `)`
+}
+
+int after_a_condition(Point* p) {
+    if (p.
+//        | offers: x member, y member
+    p.x = 1;
+//      ^ error: cannot use an assignment in an expression
+//         ^ error: expected `)`, found `;`
+    return 1;
+}
+
+int before_a_keyword(Point* p) {
+    p.
+//    | offers: x member, y member
+    while (p.
+//  ^^^^^ error: expected a member name, found `while`
+//           | offers: x member, y member
+    int x = 1;
+//  ^^^ error: expected a member name, found `int`
+}
+
+int fourth(Point* p) {
+    p.
+//    | offers: x member, y member
+    (*p).x = 1;
+//  ^ error: expected a member name, found `(`
+    return p.
+//           | offers: x member, y member
+//            | error: expected a member name, found the end of the file
+|}
+
+let%expect_test
+    "an unfinished expression before an assignment to `*r` or `(...)`" =
+  (* The two lines are read as one expression with an assignment in it, which
+     the checker does not look into. *)
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+
+int print(int n) { return n; }
+
+int initializer(Point* p, int* r) {
+    int k = p.
+//            | offers: nothing
+    *r = 1;
+//  ^ error: expected a member name, found `*`
+//     ^ error: cannot use an assignment in an expression
+    return k;
+}
+
+int assigned(Point* p, int* r, int k) {
+    k = p.
+//        | offers: nothing
+    *r = 1;
+//  ^ error: expected a member name, found `*`
+//     ^ error: cannot use an assignment in an expression
+    return k;
+}
+
+int returned(Point* p, int* r) {
+    return p->
+//          ^^ error: invalid operator `->`
+//            | offers: nothing
+    *r = 1;
+//  ^ error: expected a member name, found `*`
+//     ^ error: cannot use an assignment in an expression
+}
+
+int argument(Point* p, int* r) {
+    print(p.
+//          | offers: nothing
+    *r = 1;
+//  ^ error: expected a member name, found `*`
+//     ^ error: cannot use an assignment in an expression
+//        ^ error: expected `,` or `)`, found `;`
+    return 1;
+}
+
+int before_parentheses(Point* p, Point* q) {
+    int k = p.
+//            | offers: nothing
+    (*q).x = 1;
+//  ^ error: expected a member name, found `(`
+//         ^ error: cannot use an assignment in an expression
+    return k;
+}
+
+int a_statement(Point* p, Point* q) {
+    p.
+//    | offers: x member, y member
+    (*q).x = 1;
+//  ^ error: expected a member name, found `(`
+    return 1;
+}
+|}
+
+let%expect_test "in a functor" =
+  check_completion
+    {|//- /main.clm
+module type Any {
+    type Key;
+    type Box = struct { Key* key; int count; };
+    Box make(Key* key);
+}
+
+module holds(elem : Any) {
+    type Pair = struct { elem::Box one; elem::Key* two; };
+
+    int f(elem::Box b, elem::Key* key, Pair*? pair) {
+        int n = b.;
+//                | offers: count member, key member
+//                ^ error: expected a member name, found `;`
+        n = elem::make(key).;
+//                          | offers: count member, key member
+//                          ^ error: expected a member name, found `;`
+        n = b.key.;
+//                | offers: nothing
+//                ^ error: expected a member name, found `;`
+        return pair.;
+//                  | offers with . as !.: one member, two member
+//                  ^ error: expected a member name, found `;`
+    }
+}
+
+module ints {
+    type Key = int;
+    type Box = struct { int* key; int count; };
+
+    Box make(int* key) { return { key, 1 }; }
+}
+
+module held = holds(ints);
+
+int g(held::Pair p) {
+    return p.one.;
+//               | offers: count member, key member
+//               ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "a struct of a C header, and of another file" =
+  check_completion
+    {|//- /point.h closed
+struct point { int x; union { int y; float z; }; unsigned flag : 1; };
+typedef struct { struct point from; struct point *to; double (*odd)(double); } line;
+typedef struct { int x; double _Complex odd; } unknown;
+struct opaque;
+struct opaque *hidden(void);
+//- /shape.clmi
+type Size = struct { int width; int height; };
+constexpr int area(Size size) { return size.; }
+//                                          | offers: height member, width member
+//                                          ^ error: expected a member name, found `;`
+//- /main.clm
+module c = #include "point.h";
+module shape = #include "shape";
+
+int f(c::line* line, struct c::point*? p, c::unknown* unknown, shape::Size size) {
+    int n = line.;
+//               | offers: from member, odd member, to member
+//               ^ error: expected a member name, found `;`
+    n = line.from.;
+//                | offers: flag member, x member, y member, z member
+//                ^ error: expected a member name, found `;`
+    n = line.to.;
+//              | offers with . as !.: flag member, x member, y member, z member
+//              ^ error: expected a member name, found `;`
+    n = p.;
+//        | offers with . as !.: flag member, x member, y member, z member
+//        ^ error: expected a member name, found `;`
+    n = unknown.;
+//             | offers: nothing
+//              ^ error: expected a member name, found `;`
+    n = c::hidden().;
+//                  | offers: nothing
+//                  ^ error: expected a member name, found `;`
+    return size.;
+//              | offers: height member, width member
+//              ^ error: expected a member name, found `;`
+}
+|}
+
+let%expect_test "in every place that has code" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+
+Point origin = { 1, 2 };
+constexpr Point start = { 1, 2 };
+//                      ^^^^^^^^ error: a `constexpr` constant of type `Point` is not implemented yet
+int copy = start.;
+//               | offers: nothing
+//               ^ error: expected a member name, found `;`
+int[start.] cells = {};
+//        | offers: nothing
+//        ^ error: expected a member name, found `]`
+constexpr int twice(Point p) { return p. * 2; }
+//                                      | offers: x member, y member
+//                                       ^ error: expected a member name, found `*`
+int[twice({ 1, 2 })] more = {};
+
+int f(Point* p) {
+    type Local = struct { int inside; Point point; };
+    Local local = { 1, { 2, 3 } };
+    for (int i = local.; i < p.; i++) { }
+//                     | offers: inside member, point member
+//                     ^ error: expected a member name, found `;`
+//                             | offers: x member, y member
+//                             ^ error: expected a member name, found `;`
+    switch (p.) { default: break; }
+//            | offers: x member, y member
+//            ^ error: expected a member name, found `)`
+    while (origin.) { }
+//                | offers: x member, y member
+//                ^ error: expected a member name, found `)`
+    return 1;
+    return local.point.;
+//                     | offers: x member, y member
+//                     ^ error: expected a member name, found `;`
+}
+
+int g(Point* p) {
+    size_t size = sizeof(p.);
+//                ^^^^^^^^^^ error: `sizeof` is not implemented yet
+//                         | offers: nothing
+//                         ^ error: expected a member name, found `)`
+    return 1;
+}
+|}
+
+let%expect_test "an item that is taken, and what is then wrong" =
+  print_completed
+    {|//- /main.clm
+type Node = struct { int value; Node*? next; int `type`; };
+
+Node*? find(Node* from) { return from.next; }
+
+int f(Node*? p, Node** r, Node**? outer, bool b) {
+    int a = p.;
+//            | value
+    a = p->va;
+//           | value
+    a = p-> // why
+        va;
+//        | value
+    a = p // why
+        .;
+//       | value
+    a = r.next.;
+//             | value
+    a = find(*r).;
+//               | type
+    a = find(*r)!.next -> ;
+//                        | value
+    a = -p.;
+//         | value
+    a = outer.;
+//            | value
+    a = r->;
+//         | value
+    defer a = p.;
+//              | value
+    if (b) {
+        return 1;
+    }
+    if (p == nullptr) {
+        return 2;
+    }
+    a = p->;
+//         | value
+    return p.;
+//           | value
+}
+|};
+  [%expect
+    {|
+    type Node = struct { int value; Node*? next; int `type`; };
+
+    Node*? find(Node* from) { return from.next; }
+
+    int f(Node*? p, Node** r, Node**? outer, bool b) {
+        int a = p!.value;
+        a = p!.value;
+        a = p!. // why
+            value;
+        a = p // why
+            !.value;
+        a = r.next!.value;
+        a = find(*r)!.`type`;
+        a = find(*r)!.next !. value;
+        a = -p!.value;
+        a = outer!.value;
+        a = r.value;
+        defer a = p!.value;
+        if (b) {
+            return 1;
+        }
+        if (p == nullptr) {
+            return 2;
+        }
+        a = p.value;
+        return p.value;
+    }
+    |}]
+
+let%expect_test "members are in the order of their declaration, each once" =
+  print_offered
+    {|//- /main.clm
+type Value = struct {
+    int zero;
+    union {
+        int one;
+        struct { int two; struct { int three; }; int four; };
+        float five;
+    };
+    int a_last;
+};
+type Twice = struct { int x; union { int y; int x; }; int y; };
+
+int f(Value v, Twice* t, int[] xs) {
+    int a = v.;
+//            | nested
+    a = t.;
+//        | declared twice
+    return xs.;
+//            | slice
+}
+|};
+  [%expect
+    {|
+    nested: zero, one, two, three, four, five, a_last
+    declared twice: x, y
+    slice: ptr, len
+    |}]
+
+let%expect_test "a struct that is being read" =
+  (* `size` is checked while the members of `Buf` are read, which need it. There
+     is no other error than that `p` has no value: the types are as they would be
+     without the `p.`. *)
+  check_completion
+    {|//- /main.clm
+type Buf = struct { int[size()] cells; int last; };
+
+constexpr int size() {
+    Buf* p;
+    Buf*? q = nullptr;
+    int a = p.last;
+//          ^ error: used variable `p` is possibly uninitialized
+//            | offers: cells member, last member
+    a = q.last;
+//      ^ error: cannot dereference a pointer that may be null
+//        | offers with . as !.: cells member, last member
+    return 1;
+}
+|}
+
+let%expect_test "a deferred statement, where the exits know different things" =
+  print_completed
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+
+int null_at_the_end(Point*? p, Point*? q) {
+    int a = 0;
+    if (p == nullptr) {
+        return 0;
+    }
+    defer a = p.;
+//              | x
+    p = q;
+    return 1;
+}
+
+int null_at_the_start(Point*? p) {
+    int a = 0;
+    defer a = p.;
+//              | x
+    if (p == nullptr) {
+        return 0;
+    }
+    return 1;
+}
+|};
+  [%expect
+    {|
+    type Point = struct { int x; int y; };
+
+    int null_at_the_end(Point*? p, Point*? q) {
+        int a = 0;
+        if (p == nullptr) {
+            return 0;
+        }
+        defer a = p!.x;
+        p = q;
+        return 1;
+    }
+
+    int null_at_the_start(Point*? p) {
+        int a = 0;
+        defer a = p!.x;
+        if (p == nullptr) {
+            return 0;
+        }
+        return 1;
+    }
+    |}]

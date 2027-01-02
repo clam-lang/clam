@@ -31,6 +31,18 @@
     error: MESSAGE           a diagnostic, as in Marks
     v}
 
+    Each of the first two can have the operator before the word, and what it
+    becomes if an item is taken. Here `p->na` becomes `p!.name`:
+
+    {v
+    //- /main.clm
+    type Person = struct { int name; };
+    int f(Person*? p) { return p->na; }
+    //                         ^ error: cannot dereference a pointer that may be null
+    //                          ^^ error: invalid operator `->`
+    //                              | offers for na with -> as !.: name member
+    v}
+
     An item is the text that is inserted and then its kind, as [Point type], and
     there is a comma between two items. Their order does not count.
 
@@ -47,8 +59,15 @@ type item = {
   kind : string;  (** the words that the client has for it: `module type` *)
 }
 
+type operator_edit = {
+  operator : Source.Span.t;  (** the operator before the word *)
+  by : string;  (** what is written in its place *)
+}
+
 type answer = {
   replaces : Source.Span.t;  (** the word, or the empty span at the cursor *)
+  operator_edit : operator_edit option;
+      (** what else changes, whichever item is taken *)
   items : item list;  (** not empty *)
 }
 
@@ -62,3 +81,8 @@ val check :
     offered, and [diagnostics] with its labels, as above. It raises
     [Invalid_argument] for a label that is not one of the above, and [Failure]
     for an answer whose [replaces] the cursor is not in or at an end of. *)
+
+val edited : string -> (Source.Span.t * string) list -> string
+(** [edited text edits] is [text] with each of [edits], a place in [text] and
+    what to write there, in any order. It raises [Invalid_argument] if two of
+    them overlap. *)

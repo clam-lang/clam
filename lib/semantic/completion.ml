@@ -1,8 +1,21 @@
 open Ast
 
-type kind = Entity of Modules.entity_kind | Module | Functor | Module_type
+type kind =
+  | Entity of Modules.entity_kind
+  | Module
+  | Functor
+  | Module_type
+  | Member
+
 type item = { name : string; text : string; kind : kind }
-type t = { replaces : Source.Span.t; items : item list }
+type operator_edit = { operator : Source.Span.t; by : string }
+
+type t = {
+  text : string;
+  replaces : Source.Span.t;
+  operator_edit : operator_edit option;
+  items : item list;
+}
 
 (* {1 The word at the cursor} *)
 
@@ -10,11 +23,13 @@ type t = { replaces : Source.Span.t; items : item list }
 let is_word ({ kind; _ } : Token.t) =
   match kind with Ident _ -> true | kind -> Token.is_keyword kind
 
+(* The token before the word, if a name can be offered after it. *)
+type before = Colons | Operator of Token.t  (** a `.` or a `->` *)
+
 (* What the cursor is at: the word that it is in or at the end of, or an empty
-   span, and whether the token before that is a `::`. A word that starts at the
-   cursor is not replaced, as the `p` of `f(shape:: |p)`, which is a name of its
-   own. *)
-type cursor = { word : Source.Span.t; after_colons : bool }
+   span, and what is before that. A word that starts at the cursor is not
+   replaced, as the `p` of `f(shape:: |p)`, which is a name of its own. *)
+type cursor = { word : Source.Span.t; before : before option }
 
 let cursor_at tokens offset =
   let word =
@@ -37,12 +52,13 @@ let cursor_at tokens offset =
         else before)
       None tokens
   in
-  let after_colons =
+  let before =
     match before with
-    | Some { kind = ColonColon; _ } -> true
-    | Some _ | None -> false
+    | Some { kind = ColonColon; _ } -> Some Colons
+    | Some ({ kind = Dot | Arrow; _ } as token) -> Some (Operator token)
+    | Some _ | None -> None
   in
-  { word; after_colons }
+  { word; before }
 
 (* An identifier that no token of the file is. *)
 let unused_name tokens =
@@ -147,7 +163,7 @@ let unfinished_path (analysis : Driver.analysis) (at : Cst.Node.token) =
       | Some module_, Some ending -> Some { module_; ending; at }
       | Some _, None | None, _ -> None)
 
-(* {1 What is offered} *)
+(* {1 The names of a module} *)
 
 let item kind name = { name; text = Token.spell_name name; kind }
 let entity (name, ({ kind; _ } : Modules.entity)) = item (Entity kind) name
@@ -215,19 +231,75 @@ let items (analysis : Driver.analysis) { module_; ending; at } =
   | Used_name -> entities module_ @ modules @ functors @ module_types module_
   | Only_module_name -> modules
 
+let path_items analysis at =
+  unfinished_path analysis at |> Option.fold ~none:[] ~some:(items analysis)
+
+(* {1 The members of a value} *)
+
+(* How the members of what is before the `.` can be read. *)
+type access =
+  | Plain  (** `p.x` *)
+  | Asserted  (** `p!.x`, as `p` can be null *)
+
+(* The names that `.` finds in a [ty]. A name that is declared twice was
+   reported, and is there once. *)
+let member_names structs (ty : Ty.t) =
+  match Ty.through_pointers ty with
+  | (Struct id | Union id) when Symbol.Body_id.Map.mem id structs ->
+      let add (seen, names) name =
+        if String.Set.mem name seen then (seen, names)
+        else (String.Set.add name seen, name :: names)
+      in
+      let _, names =
+        Ty.member_names structs id |> List.fold ~init:(String.Set.empty, []) add
+      in
+      List.rev names
+  | Slice _ -> Check.slice_member_names
+  | Struct _ | Union _ | Integer _ | Floating _ | Bool | Void | Pointer _
+  | Optional _ | Nullptr | Function _ | Enum _ | Enum_union _ | Abstract _
+  | Array _ | Error ->
+      []
+
+(* A name in a deferred statement is noted where that is written and for each
+   exit that runs it. An optional can be null at one of these and not at another,
+   and then `!` is right at all of them. *)
+let member_names_at (analysis : Driver.analysis) (at : Cst.Node.token) =
+  let bases =
+    List.filter_map
+      (fun ({ name; base } : Check.unknown_member) ->
+        if Source.Span.equal name at.token.span then Some base else None)
+      analysis.unknown_members
+  in
+  let optional =
+    List.find_map
+      (function Ty.Optional pointer -> Some pointer | _ -> None)
+      bases
+  in
+  match (optional, bases) with
+  | Some pointer, _ -> (Asserted, member_names analysis.structs pointer)
+  | None, base :: _ -> (Plain, member_names analysis.structs base)
+  | None, [] -> (Plain, [])
+
+let operator_edit ({ kind; span; _ } : Token.t) access =
+  let by = match access with Plain -> "." | Asserted -> "!." in
+  match (kind, access) with
+  | Dot, Plain -> None
+  | _ -> Some { operator = span; by }
+
+(* {1 The check} *)
+
 (* Checks the file with [name], which nothing in it has, in the place of
-   [replaces], and gives what can stand there. The space after [name] keeps it
-   apart from a word that starts at the cursor. *)
-let items_at workspace path ~text ~name replaces =
+   [replaces], and gives what [offered] finds for it. The space after [name]
+   keeps it apart from a word that starts at the cursor. *)
+let offered_at workspace path ~text ~name replaces offered =
   let text =
     Replaced.make ~text ~spans:[ replaces ] ~by:(name ^ " ") |> Replaced.text
   in
   match Workspace.check_edited workspace [ { path; text } ] [ path ] with
   | [ Ok edited ] ->
       Cst.Node.token_at_offset replaces.start (syntax edited.root.tree)
-      |> Option.and_then (unfinished_path edited)
-      |> Option.fold ~none:[] ~some:(items edited)
-  | [ Error (_ : Driver.failure) ] -> []
+      |> Option.map (offered edited)
+  | [ Error (_ : Driver.failure) ] -> None
   | [] | _ :: _ :: _ -> failwith "the check of one file gave another number"
 
 let at workspace path offset =
@@ -235,9 +307,21 @@ let at workspace path offset =
   | Error (_ : Driver.failure) -> None
   | Ok { root = { text; tree; _ }; _ } -> (
       let tokens = Cst.Node.tokens (syntax tree) in
-      let { word; after_colons } = cursor_at tokens offset in
-      if not after_colons then None
-      else
-        match items_at workspace path ~text ~name:(unused_name tokens) word with
-        | [] -> None
-        | _ :: _ as items -> Some { replaces = word; items })
+      let { word; before } = cursor_at tokens offset in
+      let offered_at offered =
+        offered_at workspace path ~text ~name:(unused_name tokens) word offered
+      in
+      let operator_edit, items =
+        match before with
+        | None -> (None, None)
+        | Some Colons -> (None, offered_at path_items)
+        | Some (Operator operator) ->
+            offered_at member_names_at
+            |> Option.fold ~none:(None, None) ~some:(fun (access, names) ->
+                ( operator_edit operator access,
+                  Some (List.map (item Member) names) ))
+      in
+      match items with
+      | None | Some [] -> None
+      | Some (_ :: _ as items) ->
+          Some { text; replaces = word; operator_edit; items })
