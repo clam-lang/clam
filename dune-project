@@ -14,6 +14,10 @@
   cmdliner
   grace
   zarith
+  (trace
+   (>= 0.12))
+  (trace-tef
+   (>= 0.12))
   otoml
   linol
   dune-glob

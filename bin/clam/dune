@@ -16,4 +16,6 @@
   flags
   manifest
   errors_file
-  warnings_file))
+  warnings_file
+  trace.core
+  trace_file))

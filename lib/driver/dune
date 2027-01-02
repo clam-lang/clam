@@ -37,4 +37,5 @@
   size_errors
   lower
   c_backend
-  c_warnings))
+  c_warnings
+  trace.core))

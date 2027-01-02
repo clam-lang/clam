@@ -13,4 +13,5 @@
   ty
   modules
   interface
-  clang))
+  clang
+  trace.core))

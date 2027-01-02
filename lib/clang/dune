@@ -11,7 +11,8 @@
   floating
   target
   ctypes
-  ctypes-foreign)
+  ctypes-foreign
+  trace.core)
  (ctypes
   (external_library_name clang)
   (build_flags_resolver

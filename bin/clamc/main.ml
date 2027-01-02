@@ -425,10 +425,13 @@ let file = Arg.(value & pos 0 (some Flags.path) None & info [] ~docv:"FILE")
 let () = Gc.set { (Gc.get ()) with space_overhead = 200 }
 
 let () =
+  exit
+  @@ Trace_file.with_file_if_asked ~program:"clamc"
+  @@ fun () ->
   Cmd.v
     (Cmd.info "clamc"
        ~doc:"Compile one Clam module to C. `clam` builds a program.")
     Term.(
       const run $ input $ action $ options $ emitted $ reported $ role $ output
       $ file)
-  |> Cmd.eval' |> exit
+  |> Cmd.eval'
