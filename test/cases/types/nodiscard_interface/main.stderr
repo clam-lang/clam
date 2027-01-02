@@ -1,0 +1,10 @@
+warning: unused return value of `next` that must be used
+    ┌─ main.clm:4:5
+  4 │      lib::next();
+    │      ^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Point` that must be used
+    ┌─ main.clm:6:5
+  6 │      lib::origin();
+    │      ^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended

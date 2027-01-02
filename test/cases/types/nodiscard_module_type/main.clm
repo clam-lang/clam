@@ -1,0 +1,117 @@
+module type Save {
+    [[nodiscard]] type Error;
+    [[nodiscard]] type Place = struct { int at; };
+    [[nodiscard]] type Kind = enum {
+        NONE,
+    };
+
+    Error save();
+    Place place();
+    Kind kind();
+    [[nodiscard("it is the next one")]] int next();
+    int plain();
+}
+
+// What is matched need not be `nodiscard`, and what it is does not matter to a
+// caller of the module type.
+module disk {
+    type Error = struct { int code; };
+    type Place = struct { int at; };
+    type Kind = enum {
+        NONE,
+    };
+
+    Error save() { return { 1 }; }
+
+    Place place() { return { 1 }; }
+
+    Kind kind() { return NONE; }
+
+    int next() { return 1; }
+
+    [[nodiscard]] int plain() { return 2; }
+}
+
+module m : Save = disk;
+module type Renamed = Save;
+module other : Renamed = disk;
+
+module twice(elem : Save) {
+    [[nodiscard]] type Both = struct { elem::Place first; elem::Place second; };
+
+    Both both() { return { elem::place(), elem::place() }; }
+
+    int run() {
+        elem::save(); // an `Error` is a value here
+        elem::place();
+        elem::kind();
+        elem::next();
+        elem::plain(); // fine: `Save` says nothing
+        both();
+        return 1;
+    }
+}
+
+module t = twice(disk);
+module n : Save<Error = disk::Error> = disk;
+module u = twice(n);
+
+// A module that a functor makes has what its module type says.
+module make(elem : Save) : Save {
+    type Error = elem::Error;
+
+    Error save() { return elem::save(); }
+
+    Place place() { return { 1 }; }
+
+    Kind kind() { return NONE; }
+
+    int next() { return 1; }
+
+    int plain() { return 1; }
+}
+
+module made = make(n);
+
+module holds {
+    module inner : Save = disk;
+}
+
+module type Outer {
+    module type Inner {
+        [[nodiscard]] type Key;
+        Key* key();
+    }
+    module inner : Save;
+}
+
+module outer {
+    module type Inner {
+        type Key;
+        Key* key();
+    }
+    module inner = disk;
+}
+
+module o : Outer = outer;
+
+int main() {
+    m::place();
+    m::kind();
+    m::next();
+    m::plain();
+    n::save(); // fine: a `disk::Error`
+    other::place();
+    other::next();
+    disk::place(); // fine: `disk` says nothing
+    disk::plain();
+    t::both();
+    u::both();
+    made::place();
+    made::kind();
+    made::next();
+    made::plain();
+    holds::inner::place();
+    o::inner::place();
+    return 0;
+}

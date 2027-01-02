@@ -3,19 +3,11 @@ error: invalid argument of `nodiscard`
   1 │  [[nodiscard(3)]] int number() { return 3; }
     │    ^^^^^^^^^^^^ expected a string literal
     = help: write `[[nodiscard("text")]]`, or `[[nodiscard]]` alone
-error: the attribute `nodiscard` is not implemented yet
-    ┌─ attribute_arguments.clm:1:3
-  1 │  [[nodiscard(3)]] int number() { return 3; }
-    │    ^^^^^^^^^^^^ 
 error: invalid argument of `nodiscard`
     ┌─ attribute_arguments.clm:2:3
   2 │  [[nodiscard()]] int empty() { return 3; }
     │    ^^^^^^^^^^^ expected a string literal
     = help: write `[[nodiscard("text")]]`, or `[[nodiscard]]` alone
-error: the attribute `nodiscard` is not implemented yet
-    ┌─ attribute_arguments.clm:2:3
-  2 │  [[nodiscard()]] int empty() { return 3; }
-    │    ^^^^^^^^^^^ 
 error: invalid argument of `deprecated`
     ┌─ attribute_arguments.clm:3:3
   3 │  [[deprecated(c"text")]] int prefixed = 1;

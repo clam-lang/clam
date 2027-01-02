@@ -77,6 +77,12 @@ let noreturn_agrees name span ~(earlier : returns) ~(later : returns) ~first =
       [ new_attribute name span ~attribute:"noreturn" ~first ]
   | Returns, Returns | Never_returns, (Returns | Never_returns) -> []
 
+let nodiscard_agrees name span ~earlier ~later ~first =
+  match (earlier, later) with
+  | None, Some (_ : Attributes.mark) ->
+      [ new_attribute name span ~attribute:"nodiscard" ~first ]
+  | None, None | Some _, (Some _ | None) -> []
+
 type name_difference = {
   position : int;
   earlier : string option;
@@ -124,6 +130,8 @@ let disagreements name span ~(earlier : function_) ~first ~(later : function_)
   in
   constexpr_agrees name span ~earlier:earlier.constexpr ~later:later.constexpr
   @ noreturn_agrees name span ~earlier:earlier.returns ~later:later.returns
+      ~first
+  @ nodiscard_agrees name span ~earlier:earlier.nodiscard ~later:later.nodiscard
       ~first
   @ params
 

@@ -1,0 +1,94 @@
+warning: unused `Error` that must be used
+    ┌─ main.clm:45:9
+ 45 │          elem::save(); // an `Error` is a value here
+    │          ^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Place` that must be used
+    ┌─ main.clm:46:9
+ 46 │          elem::place();
+    │          ^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Kind` that must be used
+    ┌─ main.clm:47:9
+ 47 │          elem::kind();
+    │          ^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ main.clm:48:9
+ 48 │          elem::next();
+    │          ^^^^^^^^^^^^ the result is ignored
+    = note: it is the next one
+    = help: write `(void)` before the call if this is intended
+warning: unused `Both` that must be used
+    ┌─ main.clm:50:9
+ 50 │          both();
+    │          ^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Place` that must be used
+    ┌─ main.clm:99:5
+ 99 │      m::place();
+    │      ^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Kind` that must be used
+    ┌─ main.clm:100:5
+100 │      m::kind();
+    │      ^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ main.clm:101:5
+101 │      m::next();
+    │      ^^^^^^^^^ the result is ignored
+    = note: it is the next one
+    = help: write `(void)` before the call if this is intended
+warning: unused `Place` that must be used
+    ┌─ main.clm:104:5
+104 │      other::place();
+    │      ^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ main.clm:105:5
+105 │      other::next();
+    │      ^^^^^^^^^^^^^ the result is ignored
+    = note: it is the next one
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `plain` that must be used
+    ┌─ main.clm:107:5
+107 │      disk::plain();
+    │      ^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Both` that must be used
+    ┌─ main.clm:108:5
+108 │      t::both();
+    │      ^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Both` that must be used
+    ┌─ main.clm:109:5
+109 │      u::both();
+    │      ^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Place` that must be used
+    ┌─ main.clm:110:5
+110 │      made::place();
+    │      ^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Kind` that must be used
+    ┌─ main.clm:111:5
+111 │      made::kind();
+    │      ^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `next` that must be used
+    ┌─ main.clm:112:5
+112 │      made::next();
+    │      ^^^^^^^^^^^^ the result is ignored
+    = note: it is the next one
+    = help: write `(void)` before the call if this is intended
+warning: unused `Place` that must be used
+    ┌─ main.clm:114:5
+114 │      holds::inner::place();
+    │      ^^^^^^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `Place` that must be used
+    ┌─ main.clm:115:5
+115 │      o::inner::place();
+    │      ^^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended

@@ -1,0 +1,74 @@
+[[nodiscard]] type Error = struct { int code; };
+
+[[nodiscard("check `NONE`")]] type Kind = enum {
+    NONE,
+    SOME,
+};
+
+[[nodiscard]] type Word = union { int bits; float value; };
+
+[[nodiscard]] type Found = enum union {
+    int at;
+    void none;
+};
+
+type Failure = Error;
+
+Error save(int n) { return { n }; }
+
+Failure save_again(int n) { return save(n); }
+
+Kind kind() { return NONE; }
+
+Word word() { return { 1 }; }
+
+Found find() { return { .at = 1 }; }
+
+[[nodiscard("it is " "expensive")]] int next() { return 3; }
+
+[[nodiscard("the function comes first")]] Error both() { return { 1 }; }
+
+int plain() { return 4; }
+
+Error* pointer(Error* e) { return e; }
+
+void nothing() {}
+
+int main() {
+    save(1);
+    save_again(1);
+    kind();
+    word();
+    find();
+    next();
+    both();
+    plain(); // fine, and so is a pointer to an `Error`
+    Error e = save(2);
+    pointer(&e);
+
+    // The cast says that it is meant.
+    (void)save(1);
+    (void)next();
+    (void)(next());
+    int n = next() + next();
+
+    ((next()));
+    (next)();
+    e.code > 1 ? next() : plain();
+    (e.code > 1 ? (next()) : e.code > 2 ? 2.5 : next());
+    next() > 1 ? nothing() : (void)next();
+    (long)next(); // the cast uses it
+    next() + 1;
+    for (next(), save(3); e.code < 2; next(), n += 1) {
+        e.code++;
+    }
+
+    // `nodiscard` is no part of the type of a function, and a result has its type.
+    int()* f = next;
+    f();
+    Error(int)* g = save;
+    g(1);
+    if (n > 1) next();
+    defer next();
+    return 0;
+}

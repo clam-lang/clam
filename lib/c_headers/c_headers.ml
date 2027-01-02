@@ -1014,6 +1014,7 @@ let function_to_call import cursor name ~call_warning : entry =
           constexpr = Not_constexpr;
           params = Declared_in_c;
           returns = returns cursor;
+          nodiscard = None;
         }
       |> from_header import cursor name ~static ~only_called ~call_warning
       |> known Function

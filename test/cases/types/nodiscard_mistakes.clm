@@ -1,0 +1,16 @@
+[[nodiscard]] void nothing() {}
+
+[[nodiscard]] int declared();
+[[nodiscard]] int declared();
+int later();
+
+int declared() { return 1; }
+
+[[nodiscard]] int later() { return 1; }
+
+int main() {
+    declared();
+    later();
+    nothing();
+    return 0;
+}

@@ -88,6 +88,7 @@ and store = {
 and bodies = {
   structs : Ty.structs ref;
   mutable enums : Ty.enums;
+  mutable nodiscard : Nodiscard_types.t;
   progress : (waiting, members_read) Body_progress.t;
   mutable with_reported_part : Body_id.Set.t;
       (** those with a member that was reported, or that are too large *)
@@ -130,11 +131,14 @@ and body_origin =
   | Instance_of of { from : Body_id.t; sizes : checked_in; asked_by : t }
   | Given_body
 
+let add_nodiscard bodies ty mark =
+  bodies.nodiscard <- Nodiscard_types.add ty mark bodies.nodiscard
+
 let known_body { structs; progress; _ } id =
   if Body_progress.is_known progress id then Body_id.Map.find_opt id !structs
   else failwith "the members of a struct that are still being read"
 
-let bodies ~structs ~enums =
+let bodies ~structs ~enums ~nodiscard =
   let rec bodies =
     lazy
       (let structs = ref structs in
@@ -146,6 +150,7 @@ let bodies ~structs ~enums =
        {
          structs;
          enums;
+         nodiscard;
          progress = Body_progress.create ();
          with_reported_part = Body_id.Set.empty;
          layout_of = Layout.of_type (fun id -> Body_id.Map.find id !structs);
@@ -192,6 +197,7 @@ let inside t owner ~constant ~name ~tag ~declare =
 let known_bodies t = t.store.bodies
 let structs t = !(t.store.bodies.structs)
 let enums t = t.store.bodies.enums
+let nodiscard (bodies : bodies) = bodies.nodiscard
 let is_assignable t = t.store.bodies.is_assignable
 let has_zero t = t.store.bodies.has_zero
 let has_size_zero t = t.store.bodies.has_size_zero
@@ -1605,6 +1611,7 @@ and read_instance bodies id { of_; substitution; used_at; sizes; asked_by } =
 let instantiate ?(sizes = This_file) t id ~of_ ~used_at substitution =
   let { bodies; left_to_others; _ } = t.store in
   let { structs; enums; progress; _ } = bodies in
+  bodies.nodiscard <- Nodiscard_types.instantiate id ~of_ bodies.nodiscard;
   let ask left_to_others =
     t.store.left_to_others <- left_to_others;
     wait_for_members t id

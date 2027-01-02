@@ -93,6 +93,10 @@ module Types = struct
     constexpr : constexpr;
     params : params;
     returns : returns;
+    nodiscard : Attributes.mark option;
+        (** `[[nodiscard]] int next();`, on its first declaration. It is [None]
+            also if only the type of the result has the attribute, which is in
+            {!Nodiscard_types}. *)
   }
 
   (** What a name that is not a type is. *)
@@ -316,6 +320,7 @@ module Types = struct
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
+    nodiscard : Nodiscard_types.t;
     realized : realized;  (** for `Mono` *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
@@ -436,6 +441,7 @@ module type S = sig
 
   module Elaborate = Elaborate
   module Annotation = Annotation
+  module Nodiscard_types = Nodiscard_types
   module Static_of_header = Static_of_header
 
   val empty : t

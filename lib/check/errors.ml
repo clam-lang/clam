@@ -731,6 +731,21 @@ let return_in_noreturn span name =
   Diagnostic.error span ~label:"this returns"
     (Format.asprintf "`return` in the `noreturn` function `%s`" name)
 
+let unused_result span ~what ({ text } : Attributes.mark) =
+  let says = Option.map (fun text -> Diagnostic.Note text) text in
+  Diagnostic.warning span ~label:"the result is ignored"
+    ~notes:
+      (Option.to_list says
+      @ [ Diagnostic.Help "write `(void)` before the call if this is intended" ]
+      )
+    (Format.asprintf "unused %s that must be used" what)
+
+let unused_result_of_function span name =
+  unused_result span ~what:(Format.asprintf "return value of `%s`" name)
+
+let unused_result_of_type span ty =
+  unused_result span ~what:(Format.asprintf "`%a`" Ty.pp ty)
+
 let undefined_label : Constant.undefined -> string = function
   | Overflow -> "this overflows"
   | Division_by_zero -> "this divides by zero"

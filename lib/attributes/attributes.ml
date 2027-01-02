@@ -85,21 +85,23 @@ let describe_place = function
 
 (* `type T = struct { int x; }*;` is a name for a pointer, and not for a type of
    its own. *)
+let is_own_type ty =
+  match Type.structure ty with
+  | Some (Ty_specifier (Spec_struct _ | Spec_enum _ | Spec_enum_union _)) | None
+    ->
+      true
+  | Some
+      ( Ty_specifier
+          ( Spec_basic _ | Spec_name _ | Spec_tag _ | Spec_typeof _
+          | Spec_error _ )
+      | Ty_qualified _ | Ty_pointer _ | Ty_optional _ | Ty_array _ | Ty_slice _
+      | Ty_function _ ) ->
+      false
+
 let place_of_type decl =
   match Type_def.ty decl with
-  | None -> Own_type
-  | Some ty -> (
-      match Type.structure ty with
-      | Some (Ty_specifier (Spec_struct _ | Spec_enum _ | Spec_enum_union _))
-      | None ->
-          Own_type
-      | Some
-          ( Ty_specifier
-              ( Spec_basic _ | Spec_name _ | Spec_tag _ | Spec_typeof _
-              | Spec_error _ )
-          | Ty_qualified _ | Ty_pointer _ | Ty_optional _ | Ty_array _
-          | Ty_slice _ | Ty_function _ ) ->
-          Type_name)
+  | Some ty when not (is_own_type ty) -> Type_name
+  | Some _ | None -> Own_type
 
 let place_of_decl ~in_function = function
   | Decl_type decl -> place_of_type decl
@@ -241,8 +243,10 @@ let not_implemented name span =
 (* Those whose meaning is not there yet. *)
 let not_yet name span =
   match name with
-  | Deprecated | Nodiscard -> [ not_implemented (spelling name) span ]
-  | Noreturn | Maybe_unused | Unsequenced | Reproducible | Fallthrough -> []
+  | Deprecated -> [ not_implemented (spelling name) span ]
+  | Nodiscard | Noreturn | Maybe_unused | Unsequenced | Reproducible
+  | Fallthrough ->
+      []
 
 (* The attributes of one declaration *)
 
@@ -300,6 +304,22 @@ let has name specs =
       | Some (Export | Unknown _) | None -> false)
 
 let is_noreturn = has Noreturn
+
+type mark = { text : string option }
+
+(* One whose argument is no text has been reported. *)
+let mark name specs =
+  attrs_of specs
+  |> List.find_map (fun attr ->
+      match (found attr, argument attr) with
+      | Some (Standard other), Text text when other = name ->
+          Some { text = Some text }
+      | Some (Standard other), (No_argument | Not_a_text | Malformed_text _)
+        when other = name ->
+          Some { text = None }
+      | (Some (Standard _ | Export | Unknown _) | None), _ -> None)
+
+let nodiscard = mark Nodiscard
 
 type statement = Fallthrough of Source.Span.t | Nothing
 

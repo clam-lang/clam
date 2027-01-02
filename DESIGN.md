@@ -5513,6 +5513,33 @@ int main() {
 
 - A caller relies on `noreturn`, so the function must have it. A function that has it also matches a member without it, and then a caller only sees a function that may return.
 - `deprecated` and `nodiscard` are for the reader of a module type, so the two sides need not agree. This is how `[@@deprecated]` works in OCaml.
+- An abstract type of a module type can be `nodiscard` too. In a functor it is a value, which can be ignored:
+
+  ```c
+  module type Save {
+      [[nodiscard]] type Error;      // fine: an abstract type is a type of its own
+      Error save();
+  }
+
+  module disk {
+      type Error = struct {          // fine: it need not be `nodiscard` itself
+          int code;
+      };
+
+      Error save() {
+          return { 1 };
+      }
+  }
+
+  module twice(elem : Save) {
+      void run() {
+          elem::save();              // warning: unused `Error` that must be used
+          disk::save();              // fine: `disk` says nothing
+      }
+  }
+
+  module t = twice(disk);
+  ```
 - OCaml also warns at `plain`, where the mark gets lost. We do the same for `deprecated`: otherwise a second name for a module silences the warning for everyone. There is no such warning for `nodiscard`, as a general module type such as `Plain` cannot say it for all its modules.
 
 Alternatives for all of this:

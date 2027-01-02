@@ -22,14 +22,15 @@ let constant name : Interface.constant -> string = function
 
 let value name ({ kind; _ } : Interface.value) =
   match kind with
-  | Function { signature; constexpr; returns; _ } ->
-      let attribute =
-        match returns with Never_returns -> "[[noreturn]] " | Returns -> ""
+  | Function { signature; constexpr; returns; nodiscard; params = _ } ->
+      let attributes =
+        (match nodiscard with Some _ -> "[[nodiscard]] " | None -> "")
+        ^ match returns with Never_returns -> "[[noreturn]] " | Returns -> ""
       and mark =
         match constexpr with Constexpr -> "constexpr " | Not_constexpr -> ""
       in
-      Format.asprintf "%s%s%a %s(%a)" attribute mark Ty.pp signature.result name
-        pp_params signature
+      Format.asprintf "%s%s%a %s(%a)" attributes mark Ty.pp signature.result
+        name pp_params signature
   | Variable slot | Expression { slot; _ } ->
       Format.asprintf "%a %s" Ty.pp_slot slot name
   | Constant c -> constant name c

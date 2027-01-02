@@ -2,6 +2,7 @@ include Interface_intf.Types
 open Ast
 module Elaborate = Elaborate
 module Annotation = Annotation
+module Nodiscard_types = Nodiscard_types
 module Static_of_header = Static_of_header
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
@@ -36,6 +37,7 @@ let empty =
     types = Symbol.Map.empty;
     structs = Symbol.Body_id.Map.empty;
     enums = Symbol.Body_id.Map.empty;
+    nodiscard = Nodiscard_types.empty;
     realized =
       {
         names = no_names;
@@ -91,6 +93,7 @@ let union a b =
     types = Symbol.Map.union first a.types b.types;
     structs = Symbol.Body_id.Map.union first a.structs b.structs;
     enums = Symbol.Body_id.Map.union first a.enums b.enums;
+    nodiscard = Nodiscard_types.union a.nodiscard b.nodiscard;
     realized = union_realized a.realized b.realized;
   }
 
@@ -176,6 +179,7 @@ type definition =
       written : type_;
       role : role;
       within : Elaborate.t;
+      nodiscard : Attributes.mark option;
     }
   | Instantiated of { instance : instance; from : Symbol.t }
   | Stands_for of Symbol.t
@@ -356,6 +360,27 @@ let cyclic_at types at symbol =
   Diagnostics.report types.diagnostics (leads_back_to_itself symbol at);
   Ty.mutable_ Error
 
+(* Notes that the type [symbol], which [definition] defines as [slot], is
+   `nodiscard`, if it is a type of its own and its declaration says so. The
+   abstract type of an interface says it for the definition in the `.clm`, and one
+   of a module type for what stays abstract in an instance. [Elaborate.instantiate]
+   does the same for a struct and an enum. *)
+let mark_nodiscard types symbol (slot : Ty.slot) definition =
+  let mark ty = Nodiscard_types.find ty (Elaborate.nodiscard types.bodies) in
+  let found =
+    match definition with
+    | Written { written; _ } when not (Attributes.is_own_type written) -> None
+    | Written { nodiscard = Some _ as mark; _ } -> mark
+    | Written { nodiscard = None; role = Completes_abstract; _ } ->
+        mark (Abstract symbol)
+    | Instantiated { from; _ } when stays_abstract symbol slot ->
+        mark (Abstract from)
+    | Written { nodiscard = None; role = New; _ }
+    | Instantiated _ | Stands_for _ | Given _ ->
+        None
+  in
+  found |> Option.iter (Elaborate.add_nodiscard types.bodies slot.ty)
+
 (* The type that [symbol] stands for, whose definition is read now if it is
    [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
    It leads back to itself, which the type that was asked for first may not. *)
@@ -365,6 +390,7 @@ let rec type_of types ~cyclic symbol =
   | Some (Waiting definition) ->
       set types symbol Being_defined;
       let slot = define types ~cyclic symbol definition in
+      mark_nodiscard types symbol slot definition;
       set types symbol (Defined slot);
       slot
   | Some Being_defined -> cyclic symbol
@@ -468,9 +494,10 @@ and define types ~cyclic symbol = function
       | None when Symbol.equal applied symbol -> slot
       | None -> type_of types ~cyclic applied)
   | Given slot -> Ty.substitute (real types ~cyclic) slot
-  | Written { name; written; role = New; within } ->
+  | Written { name; written; role = New; within; nodiscard = _ } ->
       Elaborate.definition within ~name written
-  | Written { name; written; role = Completes_abstract; within } ->
+  | Written { name; written; role = Completes_abstract; within; nodiscard = _ }
+    ->
       Elaborate.definition_of_abstract within ~name written
   | Instantiated { instance; from } ->
       let slot =
@@ -1026,19 +1053,36 @@ let prepare_constants types names elaborate decls =
     | Decl_error _ ->
         ())
 
-let add_definition types within ~name symbol written =
+(* An abstract type of the interface that the `.clm` defines. *)
+let nodiscard_agrees types (token : Token.t) symbol nodiscard =
+  let declared =
+    Nodiscard_types.find (Abstract symbol) (Elaborate.nodiscard types.bodies)
+  in
+  match (declared, nodiscard) with
+  | None, Some _ ->
+      Function_declarations.new_attribute (Symbol.name symbol) token.span
+        ~attribute:"nodiscard" ~first:In_the_interface
+      |> Diagnostics.report types.diagnostics
+  | None, None | Some _, (Some _ | None) -> ()
+
+let add_definition types within ~name ~token symbol ~nodiscard written =
   match written with
   | Some written -> (
       let wait role =
-        set types symbol (Waiting (Written { name; written; role; within }))
+        set types symbol
+          (Waiting (Written { name; written; role; within; nodiscard }))
       in
       match progress_of types symbol with
       | None -> wait New
       | Some (Defined slot | Waiting (Given slot))
         when stays_abstract symbol slot ->
+          nodiscard_agrees types token symbol nodiscard;
           wait Completes_abstract
       | Some (Defined _ | Waiting _ | Being_defined) -> ())
-  | None -> set types symbol (Defined (Ty.mutable_ (Abstract symbol)))
+  | None ->
+      let abstract : Ty.t = Abstract symbol in
+      Option.iter (Elaborate.add_nodiscard types.bodies abstract) nodiscard;
+      set types symbol (Defined (Ty.mutable_ abstract))
 
 (* An abstract type of the module's own that nothing defines has been reported, and
    so has a module that the interface declares, with the abstract types in it:
@@ -1343,6 +1387,10 @@ let result st decl =
   | Some _ | None -> ());
   result
 
+let nodiscard_without_result (name : Token.t) =
+  Diagnostic.warning name.span ~label:"this returns `void`"
+    "`nodiscard` has no effect on a function that returns `void`"
+
 let function_ st decl =
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
   let linkage =
@@ -1373,12 +1421,28 @@ let function_ st decl =
   let returns =
     if Attributes.is_noreturn (Fn_decl.attributes decl) then Never_returns
     else Returns
+  and nodiscard =
+    match
+      (Attributes.nodiscard (Fn_decl.attributes decl), result, Fn_decl.name decl)
+    with
+    | Some _, Void, token ->
+        Option.iter
+          (fun token -> report st (nodiscard_without_result token))
+          token;
+        None
+    | nodiscard, _, _ -> nodiscard
   in
   add st (Fn_decl.name decl) Function
     {
       kind =
         Function
-          { signature; constexpr; params = Declared_in_clam declared; returns };
+          {
+            signature;
+            constexpr;
+            params = Declared_in_clam declared;
+            returns;
+            nodiscard;
+          };
       linkage;
     }
     ~params_at:(List.map Function_declarations.param_span written_params)
@@ -2033,18 +2097,20 @@ and instances_of_ascription ~loaded elaborate ~body
    first there. *)
 let add_definitions (types : types) { names; elaborate; decls } =
   let add declared decl =
-    match declared_symbol names (Type_def.name decl) with
-    | Some ({ symbol; kind = Type; _ }, name) -> (
+    let token = Type_def.name decl in
+    match (token, declared_symbol names token) with
+    | Some token, Some ({ symbol; kind = Type; _ }, name) -> (
         let written = Type_def.ty decl in
         match Symbol.Map.find_opt symbol declared with
         | None ->
-            add_definition types elaborate ~name symbol written;
+            add_definition types elaborate ~name ~token symbol written
+              ~nodiscard:(Attributes.nodiscard (Type_def.attributes decl));
             Symbol.Map.add symbol written declared
         | Some None ->
             set types symbol (Defined (Ty.mutable_ Error));
             declared
         | Some (Some _) -> declared)
-    | Some _ | None -> declared
+    | (Some _ | None), (Some _ | None) -> declared
   in
   decls
   |> List.filter_map (function
@@ -2114,9 +2180,17 @@ let rec add_instance (types : types) { instance; bindings } =
     match (path, completeness, String.Map.find_opt name given) with
     | [], Needs_definition, Some written ->
         let role = Completes_abstract in
-        Written { name; written; role; within = instance.within }
+        Written
+          { name; written; role; within = instance.within; nodiscard = None }
     | [], (Defined | Extern), Some written ->
-        Written { name; written; role = New; within = instance.within }
+        Written
+          {
+            name;
+            written;
+            role = New;
+            within = instance.within;
+            nodiscard = None;
+          }
     | [], (Needs_definition | Defined | Extern), None | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
@@ -2246,6 +2320,7 @@ let substitute_all (substitution : Ty.substitution) (t : t) : t =
     types = Symbol.Map.map (Ty.substitute substitution) t.types;
     structs = Symbol.Body_id.Map.map (Ty.substitute_body substitution) t.structs;
     enums = t.enums;
+    nodiscard = t.nodiscard;
     realized = substitute_realized substitution t.realized;
   }
 
@@ -2864,7 +2939,10 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
     | Some _ -> with_real_applications defined_as included
   in
   let known = union declared included in
-  let bodies = Elaborate.bodies ~structs:known.structs ~enums:known.enums in
+  let bodies =
+    Elaborate.bodies ~structs:known.structs ~enums:known.enums
+      ~nodiscard:known.nodiscard
+  in
   let rec types : types Lazy.t =
     lazy
       {
@@ -3221,8 +3299,20 @@ let read target ~loaded module_ origin ~interface ~included ~checks file =
     Elaborate.enums elaborate
     |> Symbol.Body_id.Map.filter (fun id _ -> is_own_body id)
   in
+  let nodiscard =
+    Elaborate.nodiscard bodies
+    |> Nodiscard_types.filter ~is_own_body ~is_own:(fun symbol ->
+        is_own (Symbol.module_id symbol) (Symbol.application symbol))
+  in
   let own =
-    { values = !values; types = defined_types; structs; enums; realized }
+    {
+      values = !values;
+      types = defined_types;
+      structs;
+      enums;
+      nodiscard;
+      realized;
+    }
   in
   let externs =
     List.concat_map (fun { st; _ } -> st.externs) states

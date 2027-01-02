@@ -89,6 +89,36 @@ The C of this module declares the `stop` of `stops`, and knows it only as `Plain
 
 `__attribute__((noreturn))` is a part of the type of a function for clang, and `[[noreturn]]` and `_Noreturn` are not. So `C_headers.returns` asks for the type and reads the declaration as clang writes it (`Attributes.is_noreturn` in `lib/c_headers`). One declaration of several is enough, as it is for clang.
 
+## `nodiscard` is asked for where a value is thrown away
+
+```c
+[[nodiscard]] type Error = struct {
+    int code;
+};
+
+Error save(int n) {
+    return { n };
+}
+
+int main() {
+    save(1);                       // warning: unused `Error` that must be used
+    (void)save(1);                 // fine: the cast uses it
+    return 0;
+}
+```
+
+A function has the mark in its `Interface.function_`, beside `returns`. A type has it in `Interface.Nodiscard_types`, a table of its own: it is not in the `Ty.t`, as no two types differ by it.
+
+The table has the body of a struct, a union, an enum or an enum union, or the symbol of an abstract type. Other names for the type, as `type Failure = Error;`, lead to the same body. A mark is put there when `Interface` reads the definition (`mark_nodiscard`), and is copied where a type is made from another:
+
+| What is made | From | By |
+|---|---|---|
+| `m::Error`, for a `module m : Save = disk;` | the `Error` of `Save` | `mark_nodiscard` if it stays abstract, `Elaborate.instantiate` if it has a body |
+| the `Error` that a `.clm` defines | the `type Error;` of its `.clmi` | `mark_nodiscard` |
+| `a::Both`, for a `module a = twice(disk);` | the `Both` in the body of `twice` | nobody: `Nodiscard_types.find` looks for the type in the functor |
+
+`Statement` checks the two places that throw a value away, a statement that is an expression and the lists of a `for`, with `Expression.ignored`. That is `infer`, and then a look at what came out. It follows the tree and the checked value side by side: the tree has the parentheses and the `(void)` that were written, and the value has the function and the type. In `a ? next() : 0` it goes into both branches.
+
 ## The errors do not stop `constexpr`
 
 An error in a name or a type stops the evaluation of `constexpr` functions, as a wrong program cannot be run. A wrong attribute changes nothing that is evaluated. So the driver adds what `check` finds to the final diagnostics of a file, and not to those that it asks before it evaluates anything.
@@ -98,4 +128,5 @@ An error in a name or a type stops the evaluation of `constexpr` functions, as a
 1. `lib/attributes/attributes.ml`: `check` is the walk, `place_of` says what a node is, and `check_arguments` is about what is in the parentheses.
 2. `Attrs` in `lib/parser` reads them, and `attributes_after_name` in `lib/parser/types.ml` has the error for those after a name.
 3. `Expression.never_returns` in `lib/check` is where a call stops the flow, and `Function.check_end` has the error for a `noreturn` function that can return.
-4. `Statement.attribute_declaration` in `lib/check/statement.ml` is for `[[fallthrough]];`. [check.md](check.md) says how a `switch` uses it.
+4. `Expression.ignored` warns of a result that nothing uses, and `Nodiscard_types` has the types that it asks for.
+5. `Statement.attribute_declaration` in `lib/check/statement.ml` is for `[[fallthrough]];`. [check.md](check.md) says how a `switch` uses it.

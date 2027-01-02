@@ -662,18 +662,66 @@ let declared_by (st : State.t) (callee : Typed.expr) : Errors.asked_by =
       | Some { linkage = Native | C_symbol; _ } | None -> Clam)
   | _ -> Clam
 
-(* `noreturn` is no part of the type of a function, so a call through a pointer
-   returns, for all that is known. *)
-let never_returns (st : State.t) (callee : Typed.expr) =
+(* The function whose name is called. What its attributes say is no part of its
+   type, so nothing is known of one that is called through a pointer. *)
+let named_callee (st : State.t) (callee : Typed.expr) =
   match callee.kind with
   | Function symbol -> (
       match st.declarations.value symbol ~used_at:callee.span with
-      | Some { kind = Function { returns = Never_returns; _ }; _ } -> true
-      | Some { kind = Function { returns = Returns; _ }; _ }
-      | Some { kind = Variable _ | Constant _ | Expression _; _ }
-      | None ->
-          false)
-  | _ -> false
+      | Some { kind = Function function_; _ } -> Some (symbol, function_)
+      | Some { kind = Variable _ | Constant _ | Expression _; _ } | None -> None
+      )
+  | _ -> None
+
+let never_returns st callee =
+  match named_callee st callee with
+  | Some (_, { returns = Never_returns; _ }) -> true
+  | Some (_, { returns = Returns; _ }) | None -> false
+
+(* The call that is all of [e], without what converts its result for a `?:`. In
+   `(int)f()` the call is only a part of [e], and the cast uses the result. *)
+let rec call_that_is e (value : Typed.expr) =
+  match value.kind with
+  | Call { callee; _ } when Source.Span.equal value.span (expr_span e) ->
+      Some (callee, value.ty)
+  | Convert { value; _ } | Coerce value -> call_that_is e value
+  | _ -> None
+
+let rec without_conversions (value : Typed.expr) =
+  match value.kind with
+  | Convert { value; _ } | Coerce value -> without_conversions value
+  | _ -> value
+
+let warn_of_unused_result st e callee ty =
+  match named_callee st callee with
+  | Some (symbol, { nodiscard = Some mark; _ }) ->
+      report_expr st e (fun span ->
+          Errors.unused_result_of_function span (Symbol.name symbol) mark)
+  | Some (_, { nodiscard = None; _ }) | None ->
+      Interface.Nodiscard_types.find ty
+        (Interface.Elaborate.nodiscard (State.bodies st))
+      |> Option.iter (fun mark ->
+          report_expr st e (fun span ->
+              Errors.unused_result_of_type span ty mark))
+
+(* Nothing uses the result of a call that is a whole statement, or a branch of a
+   `?:` that is one. *)
+let rec warn_of_ignored st e (value : Typed.expr) =
+  match without_parens e with
+  | Expr_call _ as call ->
+      call_that_is call value
+      |> Option.iter (fun (callee, ty) ->
+          warn_of_unused_result st call callee ty)
+  | Expr_cond c -> (
+      match (without_conversions value).kind with
+      | Conditional { then_; else_; condition = _ } ->
+          warn_of_ignored_branch st (Expr_cond.then_ c) then_;
+          warn_of_ignored_branch st (Expr_cond.else_ c) else_
+      | _ -> ())
+  | _ -> ()
+
+and warn_of_ignored_branch st branch value =
+  Option.iter (fun e -> warn_of_ignored st e value) branch
 
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
@@ -2284,3 +2332,8 @@ and call_function st c callee signature =
     let args = arguments st signature.params args ~asked_by in
     if never_returns st callee then Flow.stop st.flow;
     typed (node_span c) (Call { callee; args }) signature.result
+
+let ignored st e =
+  let value = infer st e in
+  warn_of_ignored st e value;
+  value

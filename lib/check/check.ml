@@ -136,6 +136,7 @@ let check_with ~definitions target ~loaded module_ ~resolved
   let kept = Constexpr_functions.kept constexpr in
   let known =
     Interface.Elaborate.bodies ~structs:interface.structs ~enums:interface.enums
+      ~nodiscard:interface.nodiscard
   in
   let constexpr =
     Constexpr_functions.after constexpr source ~of_modules ~bodies:known

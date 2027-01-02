@@ -1,0 +1,20 @@
+type Error = struct { int code; };
+
+[[nodiscard]] type Handle = struct { int id; };
+
+Error*? last() { return nullptr; }
+
+Error save(int n) { return { n }; }
+
+Handle open() { return { 1 }; }
+
+int next() { return 1; }
+
+[[nodiscard]] int later() {
+    save(1);
+    next();
+    origin();
+    return 1;
+}
+
+Point origin() { return { 0 }; }

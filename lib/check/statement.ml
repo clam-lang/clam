@@ -554,7 +554,7 @@ let then_body s : Errors.body =
 
 let for_item st : for_item -> Typed.stmt list = function
   | Item_expr e ->
-      [ { kind = Expr (Expression.infer st e); span = expr_span e } ]
+      [ { kind = Expr (Expression.ignored st e); span = expr_span e } ]
   | Item_assign s -> assignment st s
 
 let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
@@ -568,8 +568,12 @@ and named_stmt st context ~name s : Typed.stmt list =
   | Stmt_block b -> of_node b [ Typed.Block (block st context b) ]
   | Stmt_return s -> return st context s
   | Stmt_expr s ->
-      let e = Expr_stmt.expr s in
-      of_node s [ Typed.Expr (Expression.infer_opt st ~within:(node_span s) e) ]
+      let value =
+        match Expr_stmt.expr s with
+        | Some e -> Expression.ignored st e
+        | None -> Expression.infer_opt st ~within:(node_span s) None
+      in
+      of_node s [ Typed.Expr value ]
   | Stmt_assign s -> assignment st s
   | Stmt_if s -> of_node s (if_ st context s)
   | Stmt_while s -> of_node s (while_ st context ~name s)
