@@ -33,7 +33,8 @@ val constructs : construct list
 
 val edited : edited list
 (** The programs whose check after an edit is measured: one that includes many
-    interfaces, each of 100 declarations, and one of many functions. *)
+    interfaces, each of 100 declarations, one that includes many interfaces that
+    each import [<stdio.h>], and one of many functions. *)
 
 val mixed : int -> t
 (** [mixed n] has [n] functions, locals, enum values, modules that are written

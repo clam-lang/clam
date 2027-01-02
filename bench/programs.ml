@@ -680,6 +680,15 @@ int f%d(T%d* p);|} j
 
 let interface_files n = List.init n interface_file
 
+(* An interface that takes a type of a C header, as most of a program that
+   prints does. *)
+let interface_with_stdio i =
+  ( Format.asprintf "m%d.clmi" i,
+    {|module c = #include "<stdio.h>";
+
+void print(c::FILE* file);
+|} )
+
 (* The edit between two checks changes what [answer] returns. *)
 let with_answer value text =
   Format.asprintf {|%s
@@ -693,6 +702,17 @@ let after_edit text = with_answer 2 text ^ "\n"
 
 let edited =
   [
+    {
+      name = "interfaces-with-stdio";
+      sizes = [ 100; 200; 400 ];
+      program =
+        (fun n ->
+          compiles
+            (before_edit
+               ~others:(List.init n interface_with_stdio)
+               (includes n)));
+      edited_main = (fun n -> after_edit (includes n));
+    };
     {
       name = "interfaces";
       sizes = [ 100; 200; 400 ];
