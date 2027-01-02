@@ -1450,7 +1450,6 @@ int count = 1;
 - Options such as `-I` and `-D`.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
 - A rename of a member of a struct that a module type declares.
-- A rename does not check capture: that the new name clashes with another in one scope, or hides one. A later change adds this.
 
 ## Where to look
 
