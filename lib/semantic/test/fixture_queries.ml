@@ -224,3 +224,36 @@ let check_rename ?folders ?(new_name = "renamed") text =
           |> String.concat "`")
   in
   Rename_checks.check fixture ~diagnostics:(diagnostics context) rename
+
+(* {1 Completion} *)
+
+let word_of_kind : Semantic.Completion.kind -> string = function
+  | Entity Function -> "function"
+  | Entity Variable -> "variable"
+  | Entity Type -> "type"
+  | Entity Constant -> "constant"
+  | Module -> "module"
+  | Functor -> "functor"
+  | Module_type -> "module type"
+
+(* Check what is offered at each cursor of a fixture ([Completion_checks]). *)
+let check_completion text =
+  with_workspace text @@ fun ({ fixture; directory; workspace } as context) ->
+  Completion_checks.check fixture ~diagnostics:(diagnostics context)
+    (fun { path; offset } ->
+      Semantic.Completion.at workspace (Path.join directory path) offset
+      |> Option.map
+           (fun
+             ({ replaces; items } : Semantic.Completion.t)
+             :
+             Completion_checks.answer
+           ->
+             {
+               replaces;
+               items =
+                 List.map
+                   (fun ({ text; kind; name = _ } : Semantic.Completion.item) :
+                        Completion_checks.item ->
+                     { inserted = text; kind = word_of_kind kind })
+                   items;
+             }))
