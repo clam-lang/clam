@@ -1050,7 +1050,7 @@ Past the limit it reports `nesting limit reached`, once until the level above th
 
 What is there is then skipped: an element (`skip_element`), or a whole statement or declaration (`skip_unreported`). An element also ends at a `:`, unless a `?` that was skipped is waiting for it. So the `?:` around it still finds its `:`.
 
-OCaml 5 grows its stack on the heap. Before there was a limit, three million nested parentheses parsed without an overflow. The limit is there so that this does not depend on the size of the stack, and so that later phases get a tree of bounded depth.
+OCaml 5 grows its stack on the heap. Before there was a limit, three million nested parentheses parsed without an overflow. The limit is there so that this does not depend on the size of the stack, and so that later phases get a tree of bounded depth. Not all that passes it compiles: clang reads at most 2048 brackets in one another in the C, and [what needs more is an error](backend.md#clangs-warnings-are-shown-in-the-module).
 
 ## The AST is a set of views over the tree
 

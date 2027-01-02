@@ -98,6 +98,17 @@ val diagnostics :
     is read. [root] is the directory that the C headers which [c] includes are
     looked up from, and [configuration] says where else to look.
 
-    This raises if clang finds an error in [c], or warns about a line that comes
-    from no part of the source. Either is a mistake in the compiler.
+    If [c] is nested deeper than clang reads, as for a chain of 2500 `? :`, the
+    only diagnostic is an error, at the place where it gets too deep:
+
+    {v
+    error: code is nested too deeply
+      = note: clang says: bracket nesting level exceeded maximum of 2048
+      = help: move a part of it into a function of its own
+    v}
+
+    This raises if clang finds any other error in [c], or if a line that it
+    speaks of comes from no part of the source. Either is a mistake in the
+    compiler.
+
     [without_text] says what a warning with an unknown flag does. *)

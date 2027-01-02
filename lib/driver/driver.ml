@@ -2174,15 +2174,20 @@ let emit ?entry_point st core =
 
 (* A warning about the C of a functor's body is found where it is applied, also
    if the functor is in another file. The compilation of that file has no C to
-   find it in. *)
+   find it in. An error there is one of this module, so that nothing is made. *)
 let warnings_in_functors st ({ path = own; _ } : parsed) { warnings; _ } =
-  Path.Map.find_opt own warnings |> Option.iter (add_diagnostics_at st own);
+  let of_this_module, elsewhere =
+    Path.Map.partition
+      (fun path diagnostics ->
+        Path.equal path own
+        || List.exists Source.Diagnostic.is_error diagnostics)
+      warnings
+  in
+  Path.Map.iter (add_diagnostics_at st) of_this_module;
   Sources.in_order st.read
   |> List.filter_map (fun (s : source) ->
-      match Path.Map.find_opt s.path warnings with
-      | Some diagnostics when not (Path.equal s.path own) ->
-          Some { s with diagnostics }
-      | Some _ | None -> None)
+      Path.Map.find_opt s.path elsewhere
+      |> Option.map (fun diagnostics -> { s with diagnostics }))
 
 let compile options role path =
   start options ~compiled:path @@ fun st ->
