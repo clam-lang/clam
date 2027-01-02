@@ -242,13 +242,13 @@ class server ~sw ~background =
             self#query textDocument.uri (fun workspace document ->
                 Rename.prepare workspace document position)
             |> Option.map answer_or_fail
-        | TextDocumentRename { textDocument; position; newName; _ } -> (
-            match
-              self#query textDocument.uri (fun workspace document ->
-                  Rename.edit workspace document position ~new_name:newName)
-            with
-            | Some edit -> answer_or_fail edit
-            | None -> request_failed "cannot rename in a file that is not open")
+        | TextDocumentRename { textDocument; position; newName; _ } ->
+            (* unlike the others, the type of this answer has no [None] *)
+            self#query textDocument.uri (fun workspace document ->
+                Rename.edit workspace document position ~new_name:newName)
+            |> Option.value
+                 ~default:(Error "cannot rename in a file that is not open")
+            |> answer_or_fail
         | _ -> super#on_request_unhandled ~notify_back ~id request
 
     (* [format uri editor] formats the text of [uri] as the editor has it now,
