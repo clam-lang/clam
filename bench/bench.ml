@@ -89,7 +89,7 @@ let compile () = Driver.compile options Module main |> Result.map render_outcome
 (* The check with nothing after it. [Driver.check] makes Core too, as that can
    find errors. Whether there would be an output is not known here. *)
 let analyse () =
-  Driver.analyse options ~open_files:[] main
+  Driver.analyse options ~open_files:Driver.Open_files.none main
   |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->
       { diagnostics; has_output = true })
 
