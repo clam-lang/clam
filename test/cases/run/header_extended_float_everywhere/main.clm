@@ -1,0 +1,27 @@
+module c = #include "floats.h";
+module stdio = #include "<stdio.h>";
+
+float twice(float x) { return x * 2.0f; }
+
+int main() {
+    float[2] xs = { 1.0f, 2.0f };
+    float into = c::half(3.0f);
+    c::store(&into, &xs[0]);
+    *c::same(&into)! += 1.0f;
+
+    // `_Float32` and `float` are one type, also in the type of a function.
+    float(float)* half = c::half;
+    float applied = c::apply(half, 1.0f) + c::apply(twice, 4.0f);
+    c::level = 2.0f;
+    float level = c::LEVEL;
+    struct c::pair pair = { .first = 5.0f, .second = 6 };
+    stdio::printf(
+        c"%.1f %.1f %.1f %.1f %d\n",
+        (double)into,
+        (double)applied,
+        (double)level,
+        (double)pair.first,
+        pair.second
+    );
+    return 0;
+}

@@ -1305,58 +1305,6 @@ let headers_conflict st { module_; _ } ~lowered core reasons =
             ];
           None)
 
-(* A function of a header that is declared with `_Float32` can be called, but has no
-   type for a pointer to it that is right for every C compiler:
-
-     Parser parse = stdlib::strtof32;   // error
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  *)
-let extended_float_as_pointer name float span =
-  Source.Diagnostic.error span
-    ~label:(Format.asprintf "`%s` is declared with the C type `%s`" name float)
-    ~notes:
-      [
-        Note
-          (Format.asprintf
-             "`%s` is a type of its own in GCC, and a name for another one in \
-              clang"
-             float);
-        Help
-          (Format.asprintf
-             "call `%s` in a function of your own, and use that one" name);
-      ]
-    (Format.asprintf "cannot use `%s` as a function pointer" name)
-
-(* Only one is reported, as finding the place goes through all of [core]. *)
-let check_extended_floats st (core : Core.t) =
-  let floats =
-    List.filter_map
-      (fun ({ use; extended_float; _ } : C_include.entity) ->
-        match (use, extended_float) with
-        | Value name, Some { name = float; _ } -> Some (name, float)
-        | Value _, None | Type _, _ -> None)
-      core.headers
-    |> String.Map.of_list
-  in
-  let as_pointer import =
-    match Core_type.imported import with
-    | Header_function name as global ->
-        String.Map.find_opt name floats
-        |> Option.map (fun float -> (global, name, float))
-    | Native _ | C_symbol _ | Header_variable _ | Header_macro _ -> None
-  in
-  let report (global, name, float) =
-    let is_the_use : Aggregates.used -> bool = function
-      | Global used -> Core_type.equal_globals used global
-      | Called _ | Type _ -> false
-    in
-    Aggregates.first_use is_the_use core
-    |> Option.iter (fun (path, span) ->
-        add_diagnostics_at st path [ extended_float_as_pointer name float span ])
-  in
-  if not (String.Map.is_empty floats) then
-    Aggregates.used_of_headers core
-    |> List.find_map as_pointer |> Option.iter report
-
 (* A module becomes one C file, which includes all the headers that it uses. *)
 let checked_headers st checked ~lowered (core : Core.t) =
   match core.headers with
@@ -2032,7 +1980,6 @@ let generate st goal path =
         in
         headers_by_application applications made
         |> check_headers_of_instances st parsed;
-        List.iter (check_extended_floats st) (program :: codes);
         check_sizes_of_made st made;
         check_variadic_arguments_of_made st made;
         if not (has_errors st) then

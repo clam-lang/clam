@@ -29,7 +29,6 @@ let include_lines { names; defines; directory = _ } =
 type static = Static_variable of string | Static_function of string
 type use = Value of string | Type of string
 type enum = { written : string; integer : Integer.t }
-type extended_float = { name : string; arguments_as : string option list }
 
 type entity = {
   headers : t;
@@ -38,7 +37,6 @@ type entity = {
   only_called : string option;
   call_warning : string option;
   enums : enum list;
-  extended_float : extended_float option;
 }
 
 type layout = { size : int; alignment : int; offsets : int list }

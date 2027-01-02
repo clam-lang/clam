@@ -53,14 +53,13 @@ val empty : t
 val make :
   struct_of_header:(Symbol.Body_id.t -> C_include.struct_ option) ->
   enums:C_include.enum list ->
-  headers:C_include.entity list ->
   macros:String.Set.t ->
   long_texts:Long_texts.t ->
   Aggregates.t list ->
   t
-(** [make ~struct_of_header ~enums ~headers ~macros ~long_texts aggregates]
-    gives a tag to each struct, union and enum union in [aggregates]. Arrays and
-    slices have none, as their names are made from their elements.
+(** [make ~struct_of_header ~enums ~macros ~long_texts aggregates] gives a tag
+    to each struct, union and enum union in [aggregates]. Arrays and slices have
+    none, as their names are made from their elements.
 
     {v
     the first struct with a name          Pair
@@ -73,9 +72,9 @@ val make :
     v}
 
     [struct_of_header] gives how C writes a struct if it is of a header, [enums]
-    the enums that the C names too, [headers] all that it uses of headers, and
-    [macros] the names of the macros without parameters. The hash of the last
-    two is of the header and of that, so it is the same in every C file.
+    the enums that the C names too, and [macros] the names of the macros without
+    parameters. The hash of the last two is of the header and of that, so it is
+    the same in every C file.
 
     `Lower` has counted them ({!Core.adt}), so the module itself and every
     module that includes it give them the same tags.
@@ -100,12 +99,6 @@ val hidden_macros : t -> string list
     v}
 
     and to C, `s.__sigaction_handler.sa_handler` is then something else. *)
-
-val arguments_as : string -> t -> string option list
-(** [arguments_as name tags] is the type that the C casts each argument of the
-    function [name] of a header to, if it needs one. The list is empty for a
-    function that is declared without types such as `_Float32`
-    ({!C_include.extended_float}). *)
 
 val is_assignable : Core.ty -> t -> bool
 (** [is_assignable ty tags] is whether C can assign to a variable of the type

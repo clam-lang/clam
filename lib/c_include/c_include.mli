@@ -69,16 +69,6 @@ type enum = {
 }
 (** An enum of a header with the type that we write in its place. *)
 
-type extended_float = {
-  name : string;  (** `_Float32` *)
-  arguments_as : string option list;
-      (** for each parameter, the type that the C casts its argument to, if it
-          needs one: [None] and `typeof(_Float32)*` *)
-}
-(** What the C has to know of a function that is declared with a type such as
-    `_Float32`, as `_Float32 modff32(_Float32 x, _Float32* whole);`. See
-    `lib/c_headers/extended_floats.mli`. *)
-
 type entity = {
   headers : t;  (** what has to be included for it *)
   use : use;
@@ -96,8 +86,6 @@ type entity = {
   enums : enum list;
       (** those in the type of a value, and in the members of a struct. One that
           C has no way to write is left out. *)
-  extended_float : extended_float option;
-      (** for a function that is declared with such a type *)
 }
 (** Something of a header that the C of a module names. *)
 

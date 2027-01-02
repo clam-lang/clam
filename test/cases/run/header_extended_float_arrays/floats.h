@@ -1,8 +1,6 @@
 #pragma once
-#if defined(__clang__)
 typedef float _Float32; // as glibc has it for clang
 typedef double _Float64;
-#endif
 
 struct pair { _Float32 low; _Float32 high; };
 static inline _Float32 first(const _Float32 *xs) { return xs[0]; }

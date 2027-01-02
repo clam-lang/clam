@@ -1093,21 +1093,6 @@ let argument tags (param, e) =
   let e = operand tags e in
   Option.fold param ~none:e ~some:(fun ty -> as_written tags ty e)
 
-(* `modff32(2.75f, (typeof(_Float32)* )&whole)`, as a `float*` is no `_Float32*`
-   for GCC. *)
-let cast_for_header tags callee args =
-  let rec cast_each types (args : C_ast.expr list) =
-    match (types, args) with
-    | Some ty :: types, arg :: args ->
-        cast (Header_type ty) arg :: cast_each types args
-    | None :: types, arg :: args -> arg :: cast_each types args
-    | [], args -> args
-    | _ :: _, [] -> []
-  in
-  match callee with
-  | Header_function name -> cast_each (Tags.arguments_as name tags) args
-  | Native _ | C_symbol _ | Header_variable _ | Header_macro _ -> args
-
 (* A call. What is called decides how:
 
    {v
@@ -1124,9 +1109,7 @@ let called tags callee args : C_ast.expr =
     ->
       Call
         ( function_ f signature,
-          with_types (Iarray.to_list params) args
-          |> List.map (argument tags)
-          |> cast_for_header tags f )
+          with_types (Iarray.to_list params) args |> List.map (argument tags) )
   | Constant _ | Load _ ->
       let ({ params; _ } : signature) =
         Core_type.signature (Core_type.of_operand callee)
@@ -1752,9 +1735,7 @@ let emit ?source_lines ?entry_point ~root
     |> List.sort_uniq Stdlib.compare
   in
   let long_texts = Long_texts.in_core core in
-  let tags =
-    Tags.make ~struct_of_header ~enums ~headers ~macros ~long_texts types
-  in
+  let tags = Tags.make ~struct_of_header ~enums ~macros ~long_texts types in
   let file_names = File_names.of_functions functions in
   let w = Writer.create source_lines in
   write_start w file file_names;

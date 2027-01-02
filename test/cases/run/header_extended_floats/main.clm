@@ -3,7 +3,7 @@ module math = #include "<math.h>";
 module stdio = #include "<stdio.h>";
 
 int main() {
-    // only calls: glibc declares these with `_Float32` and `_Float64`, which GCC does not take for `float` and `double`
+    // glibc declares these with `_Float32` and `_Float64`
     float parsed = stdlib::strtof32(c"1.5", nullptr);
     double root = math::sqrtf64(2.25);
     float sum = math::fmaf32(parsed, 2.0f, (float)root);

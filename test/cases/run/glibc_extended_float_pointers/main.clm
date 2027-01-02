@@ -3,7 +3,7 @@ module stdlib = #include "<stdlib.h>";
 module stdio = #include "<stdio.h>";
 
 int main() {
-    // only calls; each pointer goes to a function of glibc that is declared with a `_FloatN`
+    // each pointer goes to a function of glibc that is declared with a `_FloatN`
     float whole32 = 0.0f;
     double whole64 = 0.0;
     long double whole64x = 0.0L;
