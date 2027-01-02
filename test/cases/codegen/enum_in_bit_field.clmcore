@@ -1,0 +1,22 @@
+type Pixel = struct { unsigned int : 2; unsigned int : 6; };
+
+int main() {
+  Pixel pixel;
+  int %1 = #in_range(0, 0, 63);
+  unsigned int %2 = (unsigned int)%1;
+  pixel = (Pixel){0, %2};
+  int n;
+  n = 3;
+  l4: {
+    l5: {
+      switch (n) {
+        case 0: case 1: case 2: case 3: break l4;
+        default: break l5;
+      }
+    }
+    #fail "no enumerator";
+  }
+  pixel.colour = (int)n;
+  int %6 = pixel.colour - 3;
+  return %6;
+}

@@ -1,0 +1,60 @@
+module stdio = #include "<stdio.h>";
+
+type Colour = enum { red, green, blue, white };
+type Small = enum : signed char { down = -1, level, up };
+type Wide = enum : unsigned short { none, some = 3 };
+type Sign = enum { minus = -1, zero, plus };
+
+type Pixel = struct {
+    Colour colour : 2; // `unsigned int` in the C, and a `Colour` is an `int`
+    unsigned : 4; // has no value in `{ ... }`
+    Small small : 2;
+    Wide wide : 2;
+    Sign sign : 2;
+    unsigned level : 6;
+};
+
+type Either = union { Colour colour : 2; unsigned bits : 2; };
+
+Pixel global = { white, down, some, minus, 1 };
+
+void print(Pixel p) {
+    stdio::printf(
+        c"%d %d %d %d\n",
+        (int)p.colour,
+        (int)p.small,
+        (int)p.wide,
+        (int)p.sign
+    );
+}
+
+int main() {
+    print(global);
+
+    int n = 3;
+    Colour colour = #to_enum(Colour, n - 1);
+    Small small = #to_enum(Small, n - 4);
+    Wide wide = #to_enum(Wide, n);
+    Sign sign = #to_enum(Sign, n - 4);
+    Pixel pixel = { colour, small, wide, sign, 0 };
+    print(pixel);
+
+    pixel.colour = green;
+    pixel.small = up;
+    pixel.wide = none;
+    pixel.sign = plus;
+    print(pixel);
+
+    pixel.colour = #to_enum(Colour, n);
+    pixel.small = small;
+    pixel.wide = wide;
+    pixel.sign = sign;
+    Pixel* at = &pixel;
+    at.colour = at.colour;
+    print(pixel);
+
+    Either either = { .colour = colour };
+    either.colour = colour;
+    stdio::printf(c"%u\n", either.bits);
+    return 0;
+}

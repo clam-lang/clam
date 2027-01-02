@@ -1,0 +1,10 @@
+type Colour = enum { red, green, blue, white };
+
+type Pixel = struct { Colour colour : 2; unsigned level : 6; };
+
+int main() {
+    Pixel pixel = { red, 0 };
+    int n = 3;
+    pixel.colour = #to_enum(Colour, n); // the C has the type of the bit-field, `unsigned int`
+    return (int)pixel.colour - 3;
+}
