@@ -1,0 +1,52 @@
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:9:43
+  9 │  constexpr int inside(int x) { return x + (true ? 1 : nullptr); }
+    │                                            ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:11:40
+ 11 │  constexpr int OF_CONDITIONAL = rounded(true ? 1 : nullptr);
+    │                                         ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot find `missing` in this scope
+    ┌─ constexpr_invalid_operand.clm:12:46
+ 12 │  constexpr int OF_BRANCH = rounded(true ? 1 : missing);
+    │                                               ^^^^^^^ not found in this scope
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:13:35
+ 13 │  constexpr int OF_SUM = twice(1 + (true ? 2 : nullptr));
+    │                                    ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `nullptr_t` and `int`
+    ┌─ constexpr_invalid_operand.clm:14:32
+ 14 │  constexpr int OF_NOT = twice(!(false ? nullptr : 1));
+    │                                 ^^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `int*?`
+    ┌─ constexpr_invalid_operand.clm:15:35
+ 15 │  constexpr int OF_COALESCE = twice(0 ? 1 : ((int*?)nullptr ?? nullptr));
+    │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:16:36
+ 16 │  constexpr int OF_LIST = first({ 1, true ? 2 : nullptr });
+    │                                     ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:17:25
+ 17 │  constexpr int NO_CALL = true ? 1 : nullptr;
+    │                          ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:20:11
+ 20 │  int[twice(true ? 1 : nullptr)] length = {};
+    │            ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:21:24
+ 21 │  int variable = rounded(true ? 1 : nullptr);
+    │                         ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:23:30
+ 23 │  type Kind = enum { A = twice(true ? 1 : nullptr) };
+    │                               ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:26:35
+ 26 │      constexpr int local = rounded(true ? 1 : nullptr);
+    │                                    ^^^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int` and `nullptr_t`
+    ┌─ constexpr_invalid_operand.clm:28:20
+ 28 │          case twice(true ? 1 : nullptr): return local;
+    │                     ^^^^^^^^^^^^^^^^^^ the operands have different types

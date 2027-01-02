@@ -323,7 +323,17 @@ let rec laid_out values = function
       Union_value { member; value = laid_out values part }
   | Array_of (_, elements) -> Array_value (List.map (laid_out values) elements)
 
+(* `true ? 1 : nullptr` was reported and has the type [Error]. It has no value,
+   though each of its operands has one: what uses it relies on its type. *)
 let rec eval_with ~floating ~call (e : expr) =
+  match e.ty with
+  | Error -> Error Already_reported
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ ->
+      eval_kind ~floating ~call e
+
+and eval_kind ~floating ~call e =
   match e.kind with
   | Int value -> Ok (int_value (integer_type e) value)
   | Floating value -> Ok (floating_value (floating_type e) value)
