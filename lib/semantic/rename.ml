@@ -16,6 +16,7 @@ type refusal =
     }
   | Not_an_identifier of string
   | Keyword of string
+  | Clashes of { word : string; new_name : string; clash : Clash.t }
 
 let kind_of : Named.referent -> string = function
   | Symbol _ -> "entity"
@@ -53,6 +54,9 @@ let refusal_message = function
         Path.pp path (kind_of other) word
   | Not_an_identifier name -> Format.sprintf "`%s` is not an identifier" name
   | Keyword name -> Format.sprintf "`%s` is a keyword" name
+  | Clashes { word; new_name; clash } ->
+      Format.sprintf "cannot rename `%s` to `%s`: %s" word new_name
+        (Clash.message clash)
 
 let check_new_name name =
   match (Lexer.run name, Token.keyword name) with
@@ -351,24 +355,84 @@ let spans_renamed st (analysis : Driver.analysis) =
         (changes_token st analysis.root.path names))
   |> Result.map (List.filter_map Fun.id)
 
-let edits st =
-  List.rev st.checked
-  |> map_all (fun (analysis : Driver.analysis) ->
-      Result.map
-        (fun spans ->
-          { path = analysis.root.path; text = analysis.root.text; spans })
-        (spans_renamed st analysis))
-  |> Result.map
-       (List.filter (fun { spans; _ } ->
-            match spans with [] -> false | _ :: _ -> true))
+(* A file that the rename checked, and the names that it changes there, which
+   can be none. *)
+type renamed_file = { checked : Driver.analysis; spans : Source.Span.t list }
 
-(* Whether [referent] is declared in a function of the root, which is then the
-   one file that can name it. *)
+let renamed_files (st : state) =
+  List.rev st.checked
+  |> map_all (fun checked ->
+      Result.map (fun spans -> { checked; spans }) (spans_renamed st checked))
+
+let edits files =
+  List.filter_map
+    (fun { checked = { root; _ }; spans } ->
+      match spans with
+      | [] -> None
+      | _ :: _ -> Some { path = root.path; text = root.text; spans })
+    files
+
+(* {1 The new name} *)
+
+(* Checks each of [files] again with [new_name] in the place of the names that
+   the rename changes, and refuses it if that changes more than the spelling. A
+   file where no name changes is checked too, as the new name can hide one
+   there, or clash with it. *)
+let check_clashes workspace ~word ~new_name files =
+  let replaced =
+    List.map
+      (fun { checked = { root; _ }; spans } ->
+        Replaced.make ~text:root.text ~spans ~by:new_name)
+      files
+  in
+  let edited =
+    List.map2
+      (fun { checked = { root; _ }; _ } replaced : Workspace.open_file ->
+        { path = root.path; text = Replaced.text replaced })
+      files replaced
+  in
+  let paths = List.map (fun (file : Workspace.open_file) -> file.path) edited in
+  List.combine files replaced
+  |> List.map2
+       (fun after ({ checked; _ }, replaced) ->
+         match after with
+         | Error failure ->
+             Error (Not_checked { path = checked.root.path; failure })
+         | Ok after -> Ok ({ before = checked; after; replaced } : Clash.file))
+       (Workspace.check_edited workspace edited paths)
+  |> map_all Fun.id
+  |> fun files ->
+  Result.bind files (fun files ->
+      match Clash.find ~new_name files with
+      | None -> Ok ()
+      | Some clash -> Error (Clashes { word; new_name; clash }))
+
+(* Whether [offset] is in the braces of a function of the root. *)
+let is_in_function_body (analysis : Driver.analysis) offset =
+  Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
+  |> Option.exists (fun token ->
+      Cst.Node.token_ancestors token
+      |> List.exists (fun node ->
+          match Ast.decl node with
+          | Some (Decl_fn decl) ->
+              Option.and_then Ast.span (Ast.Fn_decl.body decl)
+              |> Option.exists (fun body -> Source.Span.contains body offset)
+          | Some
+              ( Decl_type _ | Decl_var _ | Decl_static_assert _ | Decl_macro _
+              | Decl_attr _ | Decl_module _ | Decl_module_type _ | Decl_using _
+              | Decl_error _ )
+          | None ->
+              false))
+
+(* Whether [referent] is declared in the body of a function of the root, which
+   is then the one file that its name matters to. A parameter is not: where a
+   module is matched against a module type, its functions must name their
+   parameters as the module type does, and that can be in another file. *)
 let is_local (analysis : Driver.analysis) referent =
   Named.places (Lazy.force analysis.root.named) referent
-  |> List.exists (fun ({ written_in; _ } : Named.place) ->
+  |> List.exists (fun ({ span; written_in } : Named.place) ->
       match written_in with
-      | In_function -> true
+      | In_function -> is_in_function_body analysis span.start
       | In_module | In_module_type -> false)
 
 let is_member_in_module_type = function
@@ -382,7 +446,7 @@ let is_member_in_module_type = function
 
 (* Where the node of a seed can be named. *)
 type scope =
-  | Its_file  (** a name that a function declares *)
+  | Its_file  (** a name that the body of a function declares *)
   | Including_files  (** the files of its module and those that include it *)
 
 (* The name that a rename starts from, and the node that it changes. *)
@@ -446,5 +510,8 @@ let from_seed workspace path { analysis; word; node; scope; span = _ } =
 let at workspace path offset ~new_name =
   Result.bind (check_new_name new_name) @@ fun () ->
   Result.bind (seed_at workspace path offset) @@ fun seed ->
-  Result.bind (from_seed workspace path seed) (check_files workspace)
-  |> fun st -> Result.bind st edits
+  Result.bind (from_seed workspace path seed) @@ fun start ->
+  Result.bind (check_files workspace start) @@ fun st ->
+  Result.bind (renamed_files st) @@ fun files ->
+  check_clashes workspace ~word:seed.word ~new_name files
+  |> Result.map (fun () -> edits files)

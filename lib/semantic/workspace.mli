@@ -70,6 +70,17 @@ val analysis : t -> Path.t -> (Driver.analysis, Driver.failure) result
     It is made the first time that it is asked for, by any path to the file, and
     then remembered. *)
 
+val check_edited :
+  t ->
+  open_file list ->
+  Path.t list ->
+  (Driver.analysis, Driver.failure) result list
+(** [check_edited t edited paths] is the check of each file of [paths], in their
+    order, as it would be if each file of [edited] had the text that it has
+    there, as after a rename. The other files are read as {!analysis} reads
+    them. [t] does not remember these checks, and {!analysis} gives the same as
+    before. *)
+
 val module_files : t -> open_file list
 (** [module_files t] is each [.clm] and [.clmi] that is open in [t] or is under
     its folders, once, in the order of their canonical paths. An open file has

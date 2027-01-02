@@ -857,7 +857,39 @@ The nodes are kept in maps whose keys are the same in each check of the files: a
 
 ### The files are those that can name what is renamed
 
-A file can only name what its module declares, or what a module that it includes declares, directly or through others. So when a node is added, the files of its module are checked, and each file that includes that module, and so on (`Workspace.including`). A file that matches `ints` against `Ord` includes the module of `Ord`, so it is checked before the set is known to need it, also if it has no `compare` in its text. A name that a function declares is named only in its file, so a rename of it checks only that.
+A file can only name what its module declares, or what a module that it includes declares, directly or through others. So when a node is added, the files of its module are checked, and each file that includes that module, and so on (`Workspace.including`). A file that matches `ints` against `Ord` includes the module of `Ord`, so it is checked before the set is known to need it, also if it has no `compare` in its text. A name that the body of a function declares is named only in its file, so a rename of it checks only that.
+
+A parameter is named only in its file too, but the other files are checked for it. Where a module is matched against a module type, its functions must name their parameters as the module type does, and that can be in a file that only includes the module. These are three files:
+
+```c
+// ords.clm
+module ints {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; } // `a` to `left`: refused
+}
+```
+
+```c
+// lib.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted(elem : Ord) {
+    int first(elem::Key x, elem::Key y) { return elem::compare(x, y); }
+}
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+module ords = #include "ords";
+module s = lib::sorted(ords::ints); // would be an error: `compare` does not name its parameters as in the module type
+```
+
+So an error that `main.clm` has already refuses the rename of a parameter in `ords.clm`, as it does for any other name that is not in a body.
 
 Each file is checked once, and gives its links once. A link between a node in the set and one outside adds the second at once, with those that it is linked to. So the cost is that of checking the files, and of going through each link once. The files that include a module are found by parsing each module file of the workspace once, the first time that a rename asks.
 
@@ -873,8 +905,77 @@ Each file is checked once, and gives its links once. A link between a node in th
 | a name of a module whose binding is not known | the rename could change it or not | at the name itself |
 | a `using` that brings in a thing that is renamed, and one that is not, by one name | renaming the `using` breaks the second, and leaving it breaks the first | at the name itself, if it stands for two things |
 | a new name that is no identifier, or a keyword | `Rename.at` asks the lexer | no: it has no new name |
+| a new name that clashes with another (see below) | a name would stand for something else, or a file would have an error | no: it has no new name |
 
 Each is a `Rename.refusal`, with its message in `Rename.refusal_message`.
+
+### A rename is checked with the new name
+
+The new name can be there already. Renaming the global `total` to `count` here gives a program that compiles and returns something else:
+
+```c
+int total = 1; // renamed to `count`
+
+int add(int count) {
+    return total + count; // would be `count + count`, both the parameter
+}
+```
+
+So `Rename.at` puts the new name in the texts, checks each of its files again with them (`Workspace.check_edited`), and compares what each name stands for before and after (`Clash.find`). Nothing is written to disk. The rename above is refused:
+
+```
+cannot rename `total` to `count`: `total` at `main.clm:4:12` would stand for what `main.clm:3:13` declares
+```
+
+The ids of the two checks can't be compared: a struct is known by the offset of its body, and that moves when a name before it gets longer. But a rename changes no token into two, so each name before is the one at the same place after (`Replaced`). The things that the names stand for are then paired, one to one. These are the names of the example:
+
+| the name | before | after | |
+|---|---|---|---|
+| `total`, line 1 | the global | the global | declares it: the two are paired |
+| `count`, line 3 | the parameter | the parameter | declares it: the two are paired |
+| `total`, line 4 | the global | the parameter | a clash: the global is paired with the global |
+| `count`, line 4 | the parameter | the parameter | as paired |
+
+The names that declare something are paired first, in all files, as a declaration stands for the same thing in both. Without that, a use in a file that comes first would be taken for right, and the clash would be reported at the declaration.
+
+This finds a clash in both directions, as what is renamed is on one side of each:
+
+| renamed to `count` | the clash |
+|---|---|
+| `total` in `return total + count;`, where `count` is a parameter | the renamed name finds the parameter |
+| the parameter `n` in `return n + count;`, where `count` is a global | the `count` that is not renamed finds the parameter |
+| `total` of `one.clm`, where `main.clm` has `using module one;` in a module, and a global `count` | the `count` in that module finds the one of `one.clm`. `main.clm` need not have a `total` |
+
+An error that a file has after the rename refuses it too, with the words of the compiler, as two declarations in one scope:
+
+```c
+int count = 1;
+int total = 2; // renamed to `count`
+```
+
+```
+cannot rename `total` to `count`: it would be an error at `main.clm:2:5`: the name `count` is declared multiple times (`main.clm:1:5`: previous declaration of `count` here)
+```
+
+One clash is reported, and the one that explains the others: in the first example with an `int* count`, `count + count` is also an error of types, but the message is the one about the parameter.
+
+A new name that hides another is fine where no name changes its meaning, as a local `count` in a function that does not use the global. An alias that hides another alias of the same module is fine too.
+
+The alternative is to ask the scopes at each name whether the new name is there. That is a second copy of the rules for blocks, members, `using`s, functors and interfaces, which would have to follow each change of the first. The check costs about as much as the first check of the files. The interfaces that it makes stay in the store, so the check of the open files after the edit takes them from there.
+
+A rename that does not follow all that has to change together is refused here as well. A parameter is such a name, as it must have one name in the `.clmi` and the `.clm`, and a rename changes only one file:
+
+```c
+// lib.clmi
+int twice(int n);
+```
+
+```c
+// lib.clm
+int twice(int n) { return n * 2; } // `n` to `count`: `twice` redeclared with a different name for a parameter
+```
+
+What no check of a file shows is not found: that a program has no `main` any more, or has one of the wrong type, which only a build asks, and that an `extern` function or variable stands for another C symbol.
 
 ### `prepare` refuses what the name and its file show
 
@@ -1199,6 +1300,6 @@ int positive(int n) {
 6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker, found once for each referent. `moniker.mli` says what a moniker is.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
-9. `lib/semantic/rename.mli`: the names that a rename changes, and what `prepare` refuses before the new name is known, with `Instances.matched_by_name` for the links and `Workspace.including` for the files.
+9. `lib/semantic/rename.mli`: the names that a rename changes, and what `prepare` refuses before the new name is known, with `Instances.matched_by_name` for the links and `Workspace.including` for the files. `clash.mli` compares the names before and after it, whose places `replaced.mli` has.
 10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-11. `lib/semantic/test`: `rename_test.ml` checks `Rename.at` with `Rename_checks`, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
+11. `lib/semantic/test`: `rename_test.ml` checks `Rename.at` with `Rename_checks`, `rename_clash_test.ml` what it does with a new name that is there already, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

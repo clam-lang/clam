@@ -191,3 +191,36 @@ let check_occurrences ?folders ?(summaries = false) text =
     (List.map
        (fun (path, found) -> (path, List.map (occurrence ~directory) found))
        found)
+
+(* {1 Renames} *)
+
+(* Check what a rename to [new_name] changes at each question of a fixture
+   ([Rename_checks]). [folders] are as for [check_occurrences]. *)
+let check_rename ?folders ?(new_name = "renamed") text =
+  with_workspace ?folders text
+  @@ fun ({ fixture; directory; workspace } as context) ->
+  let relative path = Path.relative_to ~directory path in
+  let rename ({ path; offset } : Marks.point) : Rename_checks.answer =
+    match
+      Semantic.Rename.at workspace (Path.join directory path) offset ~new_name
+    with
+    | Ok files ->
+        Renamed
+          (List.concat_map
+             (fun ({ path; spans; text = _ } : Semantic.Rename.file_edits) ->
+               List.map
+                 (fun span : Marks.place -> { path = relative path; span })
+                 spans)
+             files)
+    | Error refusal ->
+        let directory = Format.asprintf "%a/" Path.pp directory in
+        Refused
+          (Semantic.Rename.refusal_message refusal
+          |> String.split_on_char '`'
+          |> List.map (fun part ->
+              if String.starts_with ~prefix:directory part then
+                String.drop (String.length directory) part
+              else part)
+          |> String.concat "`")
+  in
+  Rename_checks.check fixture ~diagnostics:(diagnostics context) rename

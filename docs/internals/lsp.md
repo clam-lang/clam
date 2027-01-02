@@ -223,7 +223,7 @@ The prepare is answered with the range of `compare`, line 2, characters 8 to 15,
 
 ### Prepare refuses only what is cheap to know
 
-The prepare reads only the name and the check of its file, which the request already has. So it refuses no name, a file with errors, a name of a C header or the compiler, and the rest that [semantic.md](semantic.md) lists under "`prepare` refuses what the name and its file show". Errors in another file, a declaration outside the workspace, and a bad new name come only with the rename. A refusal is the error `RequestFailed` with the message, which the editor shows, as LSP 3.17 says for a request that was valid and could not be done:
+The prepare reads only the name and the check of its file, which the request already has. So it refuses no name, a file with errors, a name of a C header or the compiler, and the rest that [semantic.md](semantic.md) lists under "`prepare` refuses what the name and its file show". Errors in another file, a declaration outside the workspace, and a new name that is bad or clashes with another come only with the rename. A refusal is the error `RequestFailed` with the message, which the editor shows, as LSP 3.17 says for a request that was valid and could not be done:
 
 ```
 cannot rename while `main.clm` has errors
