@@ -32,5 +32,12 @@ val offset : t -> Linol.Lsp.Types.Position.t -> Source.Offset.t
     its line is the end of the line, and a line past the last one is the end of
     the text. *)
 
+val line : t -> Source.Offset.t -> int
+(** [line t offset] is the line of [offset]. *)
+
+val length : t -> Source.Span.t -> int
+(** [length t span] is how many characters [span] has. It reads only the bytes
+    of [span], where {!range} reads the lines up to it from their start. *)
+
 val range : t -> Source.Span.t -> Linol.Lsp.Types.Range.t
 (** [range t span] is the positions where [span] starts and stops. *)

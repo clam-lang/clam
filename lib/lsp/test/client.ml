@@ -282,6 +282,7 @@ type disk_change = Created | Changed | Deleted
 
 type session = {
   directory : Path.t;
+  capabilities : Json.t;  (** what the server says that it can do *)
   send : Json.t -> unit;
   received : String.Set.t -> Json.t list;
       (** what the server has sent since the last time, once it has checked the
@@ -338,9 +339,6 @@ let session ?(capabilities = `Assoc []) ?folders f =
     send (request !requests method_ params);
     !requests
   in
-  let request_and_wait method_ params =
-    until_replies (Ids.singleton (request method_ params))
-  in
   let answer_of method_ params =
     let id = request method_ params in
     let rec answer () =
@@ -384,13 +382,18 @@ let session ?(capabilities = `Assoc []) ?folders f =
       Thread.join server;
       In_channel.close ic)
     (fun () ->
-      ignore
-        (request_and_wait "initialize"
-           [ ("capabilities", capabilities); workspace ]);
+      let server_capabilities =
+        match
+          answer_of "initialize" [ ("capabilities", capabilities); workspace ]
+        with
+        | Ok answer -> Get.member "capabilities" answer
+        | Error error -> failwith (Json.to_string error)
+      in
       send (notification "initialized" []);
       f
         {
           directory;
+          capabilities = server_capabilities;
           send;
           received;
           answer_of;
@@ -524,6 +527,7 @@ type fixture_session = {
     Test_fixture.Marks.point ->
     (Json.t, Json.t) result;
       (** the answer to a request with its method at a point, and more params *)
+  legend : Json.t;  (** what the numbers of a semantic token mean *)
 }
 
 (* Serve a client that has the files of the fixture [text] open, as it says,
@@ -568,7 +572,11 @@ let with_fixture ?(capabilities = []) ?folders ~encoding text f =
        ]
       @ params)
   in
-  f fixture { directory = session.directory; text_of; diagnostics; ask }
+  let legend =
+    Get.member "semanticTokensProvider" session.capabilities
+    |> Get.member "legend"
+  in
+  f fixture { directory = session.directory; text_of; diagnostics; ask; legend }
 
 (* Check what the server answers to [queries] at the questions of a fixture of
    [Test_fixture], against its labels ([Test_fixture.Name_checks]), and the
@@ -578,7 +586,7 @@ let with_fixture ?(capabilities = []) ?folders ~encoding text f =
 let check ?(encoding = Utf_16) ?folders queries text =
   let open Test_fixture in
   with_fixture ?folders ~encoding text
-  @@ fun fixture { directory; text_of; diagnostics; ask } ->
+  @@ fun fixture { directory; text_of; diagnostics; ask; _ } ->
   let ask method_ ?params question =
     match ask method_ ?params question with
     | Ok result -> result
@@ -648,7 +656,7 @@ let prepares_rename =
 let check_rename ?(encoding = Utf_16) ?folders ?(new_name = "renamed") text =
   let open Test_fixture in
   with_fixture ~capabilities:[ prepares_rename ] ?folders ~encoding text
-  @@ fun fixture { directory; text_of; diagnostics; ask } ->
+  @@ fun fixture { directory; text_of; diagnostics; ask; _ } ->
   let span_in path range = span_of_range ~encoding (text_of path) range in
   let places_of_edit edit =
     Get.member "changes" edit |> Get.to_assoc
@@ -735,3 +743,64 @@ let check_completion ?(encoding = Utf_16) text =
               })
   in
   Completion_checks.check fixture ~diagnostics complete
+
+(* The tokens of an answer to [textDocument/semanticTokens/full] about a file
+   with the text [source], as their spans and the words of the [legend]. *)
+let decode_tokens ~encoding ~legend source data =
+  let words key =
+    Get.member key legend |> Get.to_list |> List.map Get.to_string
+  in
+  let token_types = Iarray.of_list (words "tokenTypes") in
+  let modifiers = words "tokenModifiers" in
+  let position line character =
+    offset_of_position ~encoding source
+      (`Assoc [ ("line", `Int line); ("character", `Int character) ])
+  in
+  let rec decode line character = function
+    | [] -> []
+    | lines :: characters :: length :: token_type :: bits :: rest ->
+        let character =
+          if lines = 0 then character + characters else characters
+        in
+        let line = line + lines in
+        let span =
+          Source.Span.make (position line character)
+            (position line (character + length))
+        in
+        let set =
+          List.filteri (fun index _ -> bits land (1 lsl index) <> 0) modifiers
+        in
+        (span, String.concat " " (Iarray.get token_types token_type :: set))
+        :: decode line character rest
+    | _ -> failwith "a token that is not five numbers"
+  in
+  decode 0 0 data
+
+(* Print the files of a fixture with each semantic token that the server gives
+   for them, and each diagnostic, as a mark under it. The client counts the
+   characters of a position as [encoding] says. *)
+let print_semantic_tokens ?(encoding = Utf_16) text =
+  let open Test_fixture in
+  with_fixture ~encoding text @@ fun fixture { diagnostics; ask; legend; _ } ->
+  let marks_of_tokens ({ path; text = source; _ } : Fixture.file) =
+    match
+      ask "textDocument/semanticTokens/full"
+        { path; offset = Source.Offset.start_of_file }
+    with
+    | Error error -> failwith (Json.to_string error)
+    | Ok answer ->
+        Get.member "data" answer |> Get.to_list |> List.map Get.to_int
+        |> decode_tokens ~encoding ~legend source
+        |> List.map (fun (span, label) : Fixture.mark -> { path; span; label })
+  in
+  let mark_of_diagnostic ({ place; message; _ } : Marks.diagnostic) :
+      Fixture.mark =
+    { path = place.path; span = place.span; label = "diagnostic: " ^ message }
+  in
+  {
+    fixture with
+    marks =
+      List.concat_map marks_of_tokens fixture.files
+      @ List.map mark_of_diagnostic diagnostics;
+  }
+  |> Fixture.render |> print_string
