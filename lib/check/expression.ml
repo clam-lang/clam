@@ -900,17 +900,19 @@ let not_implemented_at st node what =
 (* `(T)` where `T` names a type. The parser cannot tell it from a value. *)
 let type_in_parens st e =
   match e with
-  | Expr_paren parens -> (
-      match named st e with
-      | Some (_, Type_name) ->
-          Expr_paren.as_type_or_expr parens
-          |> Option.map (fun ty -> (parens, ty))
-      | Some
-          ( _,
-            ( Local_or_global _ | Function_name _ | Constant_name _
-            | Expression_name _ ) )
-      | None ->
-          None)
+  | Expr_paren parens ->
+      (* Only a path can be a type here, and it is found first: what `((((x))))`
+         names is under all of its parentheses. *)
+      Expr_paren.as_type_or_expr parens
+      |> Option.and_then (fun ty ->
+          match named st e with
+          | Some (_, Type_name) -> Some (parens, ty)
+          | Some
+              ( _,
+                ( Local_or_global _ | Function_name _ | Constant_name _
+                | Expression_name _ ) )
+          | None ->
+              None)
   | _ -> None
 
 (* `T*(U)` where both are types. The parser reads it as a product, as nothing can
