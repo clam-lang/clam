@@ -37,6 +37,7 @@
 
 type file_edits = {
   path : Path.t;  (** as {!Workspace.module_files} has it *)
+  text : string;  (** of the file, as the rename read it *)
   spans : Source.Span.t list;
       (** of the names to change, in the order of the text *)
 }
@@ -85,6 +86,23 @@ val refusal_message : refusal -> string
     cannot rename `inner`: a `using` in `/src/main.clm` also brings in the module `inner`
     `int` is a keyword
     v} *)
+
+val prepare :
+  Workspace.t -> Path.t -> Source.Offset.t -> (Source.Span.t, refusal) result
+(** [prepare workspace path offset] is the span of the name at [offset] in the
+    file at [path], if a rename of it can go on. An editor asks this before it
+    asks for the new name, as `sum` of [int sum(int a);] is [4..7].
+
+    It reads only that name and the check of its file, so it is cheap: it
+    refuses as {!at} does when there is no name, when that file has errors or
+    cannot be checked, when the name stands for two things, and when what it
+    stands for is of a C header, built in, a member of a struct in a module
+    type, or bound in a module that is not known.
+
+    The rest needs the other files, or the new name, so only {!at} refuses it:
+    errors in another file, a [Binding_unknown] or a [Brings_in_another] found
+    there, a declaration outside the workspace, which takes a list of every
+    module file of the workspace, and a bad new name. *)
 
 val at :
   Workspace.t ->

@@ -15,7 +15,7 @@ let check ?folders ?(new_name = "renamed") text =
     | Ok files ->
         Renamed
           (List.concat_map
-             (fun ({ path; spans } : Semantic.Rename.file_edits) ->
+             (fun ({ path; spans; text = _ } : Semantic.Rename.file_edits) ->
                List.map
                  (fun span : Marks.place -> { path = relative path; span })
                  spans)
@@ -486,3 +486,61 @@ int f(h::m::Key* k, int* i) { return h::m::compare(k, k) + impl::m::compare(i, i
 //                                                                  ^^^^^^^ compare
 |};
   [%expect {| |}]
+
+let%expect_test "what prepare refuses, from the name and its file" =
+  (* `limit` in `lib.clm` can go on, as only [at] checks `main.clm`, which has
+     an error *)
+  let text =
+    {|//- /lib.clm
+module c = #include "<stdlib.h>";
+
+int limit = 3;
+
+int positive(int n) { return c::abs(n); }
+//- /main.clm
+module lib = #include "lib";
+
+int twice() { return lib::limit * missing; }
+|}
+  in
+  with_workspace text @@ fun { fixture; directory; workspace } ->
+  let prepare name word =
+    let text =
+      (List.find
+         (fun (file : Test_fixture.Fixture.file) ->
+           Path.equal file.path (Path.of_string name))
+         fixture.files)
+        .text
+    in
+    let offset =
+      match String.find ~from:0 word text with
+      | Some offset -> Source.Offset.of_int offset
+      | None -> invalid_arg word
+    in
+    match
+      Semantic.Rename.prepare workspace
+        (Path.join directory (Path.of_string name))
+        offset
+    with
+    | Ok { start; stop } ->
+        Format.printf "%s %s: %d..%d@." name word
+          (Source.Offset.to_int start)
+          (Source.Offset.to_int stop)
+    | Error refusal ->
+        Format.printf "%s %s: %s@." name word
+          (Semantic.Rename.refusal_message refusal
+          |> String.replace_all
+               ~sub:(Format.asprintf "%a/" Path.pp directory)
+               ~by:"")
+  in
+  prepare "lib.clm" "limit";
+  prepare "lib.clm" "module";
+  prepare "lib.clm" "abs";
+  prepare "main.clm" "limit";
+  [%expect
+    {|
+    lib.clm limit: 39..44
+    lib.clm module: there is no name here to rename
+    lib.clm abs: cannot rename `abs`, which a C header declares
+    main.clm limit: cannot rename while `main.clm` has errors
+    |}]

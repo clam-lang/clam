@@ -29,6 +29,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | `Identity.of_referent workspace analysis referent` | what a referent is, in a form that `Identity.same` compares, also with a name of another file |
 | `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
 | `Occurrences.in_file workspace path` | every name in the file, with what it stands for, its role and its moniker |
+| `Rename.prepare workspace path offset` | the span of the name at the offset, or why a rename of it is refused, as far as that name and its file show |
 | `Rename.at workspace path offset ~new_name` | the names that a rename of the name at the offset to `new_name` changes, in every file, or why it is refused |
 
 With the three files of the next section open (`shape_interface`, `shape` and `main` are their texts), this goes to the definition of `sum` in `shape::sum`, at the offset 100 of `main.clm`:
@@ -862,18 +863,36 @@ Each file is checked once, and gives its links once. A link between a node in th
 
 ### A rename is refused where it could be wrong
 
-| refused | because |
-|---|---|
-| a file that it checks has errors | a module that a mistake leaves unknown can hide a link (user's decision) |
-| no name at the offset | |
-| a name of a C header, or of the compiler, as `size_t` | those files are not the user's |
-| a declaration in a module outside the workspace | the rename would change a file that the editor does not have |
-| a member of a struct in a module type | it is not decided yet what renames it |
-| a name of a module whose binding is not known | the rename could change it or not |
-| a `using` that brings in a thing that is renamed, and one that is not, by one name | renaming the `using` breaks the second, and leaving it breaks the first |
-| a new name that is no identifier, or a keyword | `Rename.at` asks the lexer |
+| refused | because | by `prepare` too |
+|---|---|---|
+| a file that it checks has errors | a module that a mistake leaves unknown can hide a link (user's decision) | only the file of the name |
+| no name at the offset | | yes |
+| a name of a C header, or of the compiler, as `size_t` | those files are not the user's | yes |
+| a declaration in a module outside the workspace | the rename would change a file that the editor does not have | no: to know it reads every module file of the workspace |
+| a member of a struct in a module type | it is not decided yet what renames it | yes |
+| a name of a module whose binding is not known | the rename could change it or not | at the name itself |
+| a `using` that brings in a thing that is renamed, and one that is not, by one name | renaming the `using` breaks the second, and leaving it breaks the first | at the name itself, if it stands for two things |
+| a new name that is no identifier, or a keyword | `Rename.at` asks the lexer | no: it has no new name |
 
 Each is a `Rename.refusal`, with its message in `Rename.refusal_message`.
+
+### `prepare` refuses what the name and its file show
+
+An editor asks whether a name can be renamed before it asks for the new name, and shows a refusal at once. `Rename.prepare` answers that from the name at the offset and the check of its file alone, which the editor's request already has, so it costs about as much as a hover. It reads no other file, not even the list of the module files of the workspace. It finds the same start as `Rename.at` (`seed_at`), so the two agree on all that it checks. What needs the other files, or the new name, only `Rename.at` refuses. These are two files, and `main.clm` has an error:
+
+```c
+// lib.clm
+int limit = 3; // prepare: 4..9; at: cannot rename while `main.clm` has errors
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+
+int twice() { return lib::limit * missing; } // prepare at `limit`: cannot rename while `main.clm` has errors
+```
+
+To refuse the first at once, `prepare` would have to check each file that includes `lib`, which is the cost of the rename itself. The test "what prepare refuses, from the name and its file" has this program.
 
 ## Every name of a file
 
@@ -1181,6 +1200,6 @@ int positive(int n) {
 6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker, found once for each referent. `moniker.mli` says what a moniker is.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
-9. `lib/semantic/rename.mli`: the names that a rename changes, with `Instances.matched_by_name` for the links and `Workspace.including` for the files.
+9. `lib/semantic/rename.mli`: the names that a rename changes, and what `prepare` refuses before the new name is known, with `Instances.matched_by_name` for the links and `Workspace.including` for the files.
 10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
 11. `lib/semantic/test`: `rename_test.ml` checks `Rename.at` with `Rename_checks`, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
