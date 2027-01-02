@@ -6,7 +6,7 @@ what it is run for, and runs `clang`:
   > #!/bin/sh
   > case "\$*" in
   >     *-E*) echo headers ;;
-  >     *-c*) echo compile ;;
+  >     *" -c "*) echo compile ;;
   >     *) echo link ;;
   > esac >> $PWD/log
   > exec $(command -v clang) "\$@"
