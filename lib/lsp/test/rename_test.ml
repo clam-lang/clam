@@ -182,6 +182,14 @@ let%expect_test "prepareRename gives the range of the name, and rename refuses"
     error -32803: cannot rename while `main.clm` has errors
     |}]
 
+let%expect_test "a name in a file that is not open cannot be renamed" =
+  session @@ fun session ->
+  save session.directory lib;
+  ask_at session "textDocument/rename"
+    ~params:[ ("newName", `String "order") ]
+    lib "limit";
+  [%expect {| error -32803: cannot rename in a file that is not open |}]
+
 let%expect_test "an open file is renamed at its text in the editor" =
   (* on disk, `limit` is on the first line of `lib.clm`; in the editor, on the
      third *)
