@@ -11,6 +11,7 @@
   cmdliner
   report
   driver
+  c_compiler
   flags
   core_text
   source

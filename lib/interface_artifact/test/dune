@@ -19,6 +19,7 @@
   typed
   resolve
   check
+  c_compiler
   c_headers
   interface_artifact
   core_eval

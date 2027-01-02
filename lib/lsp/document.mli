@@ -18,6 +18,8 @@ type t = {
       (** a change to one of them can change [analysis], and no other can *)
   client_files : Client_files.t;
       (** when it was checked, and those of now in a request about it *)
+  header_directories : C_compiler.header_directories;
+      (** of the server, as the next two are *)
   header_cache : C_headers.Cache.t;
       (** of the server, for the files that are checked for this one later *)
   interface_store : Interface_artifact.Store.t;  (** of the server, too *)
@@ -25,16 +27,19 @@ type t = {
 
 val analyse :
   Text_pos.encoding ->
+  header_directories:C_compiler.header_directories ->
   header_cache:C_headers.Cache.t ->
   interface_store:Interface_artifact.Store.t ->
   client_files:Client_files.t ->
   Client_files.open_file ->
   t
-(** [analyse encoding ~header_cache ~interface_store ~client_files file] checks
-    [file], with the other open files in [client_files]. The editor counts the
-    characters of a line by [encoding]. C headers that an earlier check read in
-    the same order come from [header_cache], and the interfaces that it includes
-    from [interface_store] if they have not changed.
+(** [analyse encoding ~header_directories ~header_cache ~interface_store
+     ~client_files file] checks [file], with the other open files in
+    [client_files]. The editor counts the characters of a line by [encoding]. A
+    C header such as `<stdio.h>` is looked for in [header_directories]. C
+    headers that an earlier check read in the same order come from
+    [header_cache], and the interfaces that it includes from [interface_store]
+    if they have not changed.
 
     This does not raise when the compiler has a mistake in it: the exception is
     logged and becomes the failure of this file, as {!Semantic.Workspace.check}

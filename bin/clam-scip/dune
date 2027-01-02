@@ -8,6 +8,7 @@
   stdx
   fs
   cmdliner
+  c_compiler
   c_headers
   interface_artifact
   semantic

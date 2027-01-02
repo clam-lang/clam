@@ -1,0 +1,5 @@
+(library
+ (name c_compiler)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs process))

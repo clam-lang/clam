@@ -91,6 +91,8 @@ type options = {
       (** the [N] of `-fconstexpr-depth=N` that `clamc` gets, if it was given *)
   library_paths : Path.t list;  (** `-L`: where libraries are looked for *)
   libraries : string list;  (** `-l`: what to link with, such as `m` *)
+  c_compiler : C_compiler.t;
+      (** compiles the C and links it, and tells `clamc` where C headers are *)
   c_flags : string list;
       (** what `CFLAGS` has, given to `clang` after the flags of `clam`, when it
           compiles and when it links, as `make` does *)

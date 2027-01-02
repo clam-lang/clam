@@ -6,6 +6,7 @@
   stdx
   fs
   source
+  c_compiler
   c_headers
   interface_artifact
   driver

@@ -8,6 +8,7 @@ type t = {
   analysis : (Driver.analysis, Driver.failure) result;
   files_read : files_read;
   client_files : Client_files.t;
+  header_directories : C_compiler.header_directories;
   header_cache : C_headers.Cache.t;
   interface_store : Interface_artifact.Store.t;
 }
@@ -31,10 +32,10 @@ let workspace_files client_files =
        -> { path = Client_files.path_of_uri uri; text })
     (Client_files.open_files client_files)
 
-let analyse encoding ~header_cache ~interface_store ~client_files
-    ({ uri; text } : Client_files.open_file) =
+let analyse encoding ~header_directories ~header_cache ~interface_store
+    ~client_files ({ uri; text } : Client_files.open_file) =
   let analysis =
-    Semantic.Workspace.check ~header_cache ~interface_store
+    Semantic.Workspace.check ~header_directories ~header_cache ~interface_store
       ~open_files:(workspace_files client_files)
       (Client_files.path_of_uri uri)
   in
@@ -44,15 +45,24 @@ let analyse encoding ~header_cache ~interface_store ~client_files
     analysis;
     files_read = files_read_by analysis;
     client_files;
+    header_directories;
     header_cache;
     interface_store;
   }
 
 let path { uri; _ } = Client_files.path_of_uri uri
 
-let workspace { uri; analysis; client_files; header_cache; interface_store; _ }
-    =
-  Semantic.Workspace.make ~header_cache ~interface_store
+let workspace
+    {
+      uri;
+      analysis;
+      client_files;
+      header_directories;
+      header_cache;
+      interface_store;
+      _;
+    } =
+  Semantic.Workspace.make ~header_directories ~header_cache ~interface_store
     ~folders:(Client_files.folders client_files)
     ~analysed:[ (Client_files.path_of_uri uri, analysis) ]
     (workspace_files client_files)

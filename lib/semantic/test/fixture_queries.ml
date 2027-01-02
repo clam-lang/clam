@@ -33,6 +33,7 @@ let with_workspace ?(folders = []) text f =
       directory;
       workspace =
         Semantic.Workspace.make
+          ~header_directories:C_compiler.(header_directories clang)
           ~header_cache:(C_headers.Cache.create ())
           ~interface_store:(Interface_artifact.Store.create ())
           ~folders ~analysed:[]

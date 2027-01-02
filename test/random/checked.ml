@@ -30,6 +30,7 @@ let options : Driver.options =
     project_root = Path.here;
     include_paths = [];
     defines = [];
+    header_directories = C_compiler.(header_directories clang);
     verify = true;
     line_directives = false;
     constexpr_steps = Core_eval.default_steps;
@@ -84,7 +85,8 @@ let compile ~root others =
       write "runtime.c" Driver.runtime;
       let executable = "./program" in
       let said, outcome =
-        Process.fold_lines (On_path C_include.compiler)
+        Process.fold_lines
+          (On_path C_compiler.(name clang))
           (C_backend.compiler_flags
           @ Build_plan.c_flags_of_environment ()
           @ [ "-O0"; "-o"; executable; "runtime.c" ]

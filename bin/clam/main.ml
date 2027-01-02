@@ -41,10 +41,22 @@ let find_compiler () =
   | Some path when Fs.is_executable path -> path
   | Some _ | None -> require "clamc"
 
+(* How much of what ninja says is shown. *)
+type detail = Only_errors | Each_step
+
+type settings = {
+  options : Build_plan.options;
+  build_dir : Path.t option;
+  jobs : int option;
+  detail : detail;
+}
+
 (* The paths stay right in another working directory. What ninja runs finds
-   `clang` itself, so here it is only an error that says more than ninja's. *)
-let find_tools () =
-  let (_ : Path.t) = require C_include.compiler in
+   the C compiler itself, so here it is only an error that says more than
+   ninja's. *)
+let find_tools { options = { c_compiler; _ }; _ } =
+  C_compiler.find c_compiler
+  |> Result.iter_error (fun reason -> raise (Failed reason));
   let absolute = Path.join (Fs.working_directory ()) in
   { compiler = absolute (find_compiler ()); ninja = absolute (require "ninja") }
 
@@ -65,9 +77,6 @@ let classify line =
   if String.starts_with ~prefix:"FAILED: " line then Command_next
   else if String.starts_with ~prefix:"ninja: build stopped" line then Of_ninja
   else Printed
-
-(* How much of what ninja says is shown. *)
-type detail = Only_errors | Each_step
 
 (* What the line before says about the next one. *)
 type next = Any | Command
@@ -121,13 +130,6 @@ let with_lock directory f =
   f ()
 
 (* Commands *)
-
-type settings = {
-  options : Build_plan.options;
-  build_dir : Path.t option;
-  jobs : int option;
-  detail : detail;
-}
 
 let scan ~include_paths path =
   match Driver.modules_of_program ~include_paths path with
@@ -201,7 +203,7 @@ let build_file goal settings ~output file =
   let project_root = Path.parent file |> Option.value ~default:Path.here in
   match Path.file_stem file with
   | Some name ->
-      build goal (find_tools ()) settings ~project_root ~output ~name file
+      build goal (find_tools settings) settings ~project_root ~output ~name file
   | None -> raise (Failed (Format.asprintf "`%a` is not a file" Path.pp file))
 
 let or_fail pp_error = function
@@ -231,7 +233,7 @@ let settings_from directory settings =
 let build_package goal settings ~output (project : Project.t)
     (package : Project.package) =
   let here = Fs.working_directory () in
-  let tools = find_tools () in
+  let tools = find_tools settings in
   let output = Option.map (Path.join here) output in
   let name = Manifest.Name.to_string package.name in
   Fs.in_directory project.root (fun () ->
@@ -383,6 +385,15 @@ let constexpr_depth =
          | Constexpr_depth given -> Some given
          | Verify | Constexpr_steps _ -> depth))
 
+let c_compiler_env =
+  Cmd.Env.info "CLAM_CC"
+    ~doc:
+      "The C compiler to use instead of $(b,clang), by its name on the \
+       $(b,PATH) or by its path, and without options. It compiles and links \
+       the C, and says where C headers are. Only clang is officially supported \
+       for now. $(env) can name another compiler, such as GCC, but it is not \
+       tested and may not work."
+
 let c_flags_env =
   Cmd.Env.info "CFLAGS"
     ~doc:
@@ -426,6 +437,7 @@ let settings =
         constexpr_depth;
         library_paths;
         libraries;
+        c_compiler = C_compiler.of_environment ();
         c_flags = Build_plan.c_flags_of_environment ();
       }
     in
@@ -481,7 +493,8 @@ let output =
 
 let build_cmd =
   Cmd.v
-    (Cmd.info "build" ~envs:[ c_flags_env ]
+    (Cmd.info "build"
+       ~envs:[ c_compiler_env; c_flags_env ]
        ~doc:"Build a package, or the program whose root is FILE.")
     Term.(
       const (build_command Executable)
@@ -489,7 +502,7 @@ let build_cmd =
 
 let check_cmd =
   Cmd.v
-    (Cmd.info "check"
+    (Cmd.info "check" ~envs:[ c_compiler_env ]
        ~doc:
          "Report the errors in a package, or in the program whose root is \
           FILE, without making an executable.")
@@ -499,7 +512,8 @@ let check_cmd =
 
 let run_cmd =
   Cmd.v
-    (Cmd.info "run" ~envs:[ c_flags_env ]
+    (Cmd.info "run"
+       ~envs:[ c_compiler_env; c_flags_env ]
        ~doc:
          "Build a package, or the program whose root is FILE, run it and exit \
           as it does. If a signal stops it, the exit status is 128 and the \

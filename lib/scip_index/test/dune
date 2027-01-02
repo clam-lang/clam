@@ -6,6 +6,7 @@
  (libraries
   stdx
   fs
+  c_compiler
   c_headers
   interface_artifact
   semantic
