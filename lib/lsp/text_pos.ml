@@ -16,10 +16,10 @@ let units encoding byte =
   | Utf16, code when code land 0xC0 = 0x80 -> 0
   | Utf16, code -> if code >= 0xF0 then 2 else 1
 
-(* How many characters the editor counts from the start of a line to
-   [offset]. *)
-let character t ~line_start offset =
-  Source.Span.text t.text (Source.Span.make line_start offset)
+let line t offset = (Lines.position t.lines offset).line - 1
+
+let length t span =
+  Source.Span.text t.text span
   |> String.fold_left (fun count byte -> count + units t.encoding byte) 0
 
 let position t offset =
@@ -27,7 +27,7 @@ let position t offset =
   let { Lines.line; column } = Lines.position t.lines offset in
   let line_start = Offset.add offset (-(column - 1)) in
   Types.Position.create ~line:(line - 1)
-    ~character:(character t ~line_start offset)
+    ~character:(length t (Source.Span.make line_start offset))
 
 (* Where a line ends, before the end-of-line itself. *)
 let line_stop t line =

@@ -197,6 +197,11 @@ class server ~sw ~background =
         documentHighlightProvider = Some (`Bool true);
         referencesProvider = Some (`Bool true);
         documentFormattingProvider = Some (`Bool true);
+        semanticTokensProvider =
+          Some
+            (`SemanticTokensOptions
+               (Types.SemanticTokensOptions.create ~full:(`Bool true)
+                  ~legend:Semantic_tokens.legend ()));
         renameProvider =
           Some
             (if client_prepares_rename then
@@ -247,6 +252,8 @@ class server ~sw ~background =
         | TextDocumentHighlight { textDocument; position; _ } ->
             self#query textDocument.uri (fun workspace document ->
                 Highlight.at workspace document position)
+        | SemanticTokensFull { textDocument; _ } ->
+            self#query textDocument.uri Semantic_tokens.of_file
         | TextDocumentFormatting { textDocument; options; _ } ->
             self#format textDocument.uri options
         | TextDocumentPrepareRename { textDocument; position; _ } ->

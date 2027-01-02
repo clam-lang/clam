@@ -257,3 +257,45 @@ let check_completion text =
                      { inserted = text; kind = word_of_kind kind })
                    items;
              }))
+
+(* {1 The kinds of names} *)
+
+let word_of_name_kind : Semantic.Name_kinds.kind -> string = function
+  | Module -> "module"
+  | Functor -> "functor"
+  | Module_type -> "module type"
+  | Type -> "type"
+  | Function -> "function"
+  | Parameter -> "parameter"
+  | Variable -> "variable"
+  | Constant -> "constant"
+  | Enumerator -> "enumerator"
+  | Member -> "member"
+
+(* Print the files with the kind of each name and each diagnostic as a mark
+   under it. *)
+let print_name_kinds text =
+  with_workspace text @@ fun ({ fixture; directory; workspace } as context) ->
+  let marks_of_names ({ path; _ } : Fixture.file) =
+    Semantic.Name_kinds.in_file workspace (Path.join directory path)
+    |> List.map
+         (fun ({ span; kind; site } : Semantic.Name_kinds.t) : Fixture.mark ->
+           let site =
+             match site with Declares_here _ -> " declared" | Uses_here -> ""
+           in
+           { path; span; label = word_of_name_kind kind ^ site })
+  in
+  let mark_of_diagnostic ({ place; message; _ } : Marks.diagnostic) :
+      Fixture.mark =
+    { path = place.path; span = place.span; label = "diagnostic: " ^ message }
+  in
+  let clam_files =
+    List.filter (fun ({ path; _ } : Fixture.file) -> is_clam path) fixture.files
+  in
+  {
+    fixture with
+    marks =
+      List.concat_map marks_of_names clam_files
+      @ List.map mark_of_diagnostic (diagnostics context);
+  }
+  |> Fixture.render |> print_string
