@@ -216,7 +216,7 @@ let with_reading configuration ~root imports entities
   in
   Header_parse.with_unit configuration
     ~others:[ (probes, text) ]
-    ~path:(Path.join root file_name) ~warnings:[ "-w" ]
+    ~path:(Path.join root file_name) ~macros:Left_out ~warnings:[ "-w" ]
     (C_include.include_all ~root imports ^ "#include \"clam-probes.c\"\n")
     (fun unit_ ->
       use

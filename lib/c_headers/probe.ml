@@ -90,7 +90,8 @@ let valid_functions ~path unit_ =
   Clang.declarations unit_
   |> List.filter (fun cursor ->
       Clang.kind cursor = Clang.Function
-      && (Clang.place cursor).file = Some path
-      && not (Lines.mem (Clang.place cursor).line wrong_lines))
+      &&
+      let { Clang.file; line; offset = _ } = Clang.place cursor in
+      file = Some path && not (Lines.mem line wrong_lines))
   |> List.map (fun cursor -> (Clang.name cursor, cursor))
   |> List.to_seq |> String.Map.of_seq

@@ -1519,7 +1519,7 @@ let with_probes configuration ~path headers { readable; unreadable }
     ^ Probe.text_macros ^ String.concat "" probes
   in
   match
-    Header_parse.with_unit configuration ~path text
+    Header_parse.with_unit configuration ~path text ~macros:Left_out
       ~warnings:
         [
           "-Wno-everything";
@@ -1665,7 +1665,7 @@ let read shared configuration (headers : C_include.t) :
     (read_unit shared configuration ~path headers unit_, files)
   in
   let imported, files =
-    Header_parse.with_unit configuration ~path ~warnings:[ "-w" ]
+    Header_parse.with_unit configuration ~path ~macros:Listed ~warnings:[ "-w" ]
       (C_include.include_lines headers)
       of_unit
     |> Option.value

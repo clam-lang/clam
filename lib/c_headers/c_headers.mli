@@ -128,12 +128,13 @@ type configuration = {
 val with_unit :
   ?others:(Path.t * string) list ->
   configuration ->
+  macros:Clang.macros ->
   warnings:string list ->
   path:Path.t ->
   string ->
   ('unit. 'unit Clang.unit_ -> 'a) ->
   'a option
-(** [with_unit ?others configuration ~warnings ~path text read] is
+(** [with_unit ?others configuration ~macros ~warnings ~path text read] is
     {!Clang.with_unit} with the options that let [text] include the headers.
     [warnings] are more options, which say what clang warns about, such as
     [-Wformat].

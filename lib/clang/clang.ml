@@ -27,9 +27,16 @@ let unsaved name contents =
     (Unsigned.ULong.of_int (CArray.length contents - 1));
   file
 
-let with_unit ?(others = []) ~args ~path text (read : 'unit. 'unit unit_ -> 'a)
-    =
+type macros = Listed | Left_out
+
+let with_unit ?(others = []) ~macros ~args ~path text
+    (read : 'unit. 'unit unit_ -> 'a) =
   let files = (path, text) :: others in
+  let options =
+    match macros with
+    | Listed -> T.detailed_record lor T.attributed_types
+    | Left_out -> T.attributed_types
+  in
   let args = List.map CArray.of_string args in
   let starts = CArray.of_list (ptr char) (List.map CArray.start args) in
   let names =
@@ -41,7 +48,7 @@ let with_unit ?(others = []) ~args ~path text (read : 'unit. 'unit unit_ -> 'a)
     F.parse (Lazy.force index) (Path.to_string path) (CArray.start starts)
       (CArray.length starts) (CArray.start unsaved)
       (Unsigned.UInt.of_int (CArray.length unsaved))
-      (Unsigned.UInt.of_int (T.detailed_record lor T.attributed_types))
+      (Unsigned.UInt.of_int options)
   in
   (* C has only had the addresses of these. This use of them after the call
      keeps the garbage collector from freeing them during it. *)
