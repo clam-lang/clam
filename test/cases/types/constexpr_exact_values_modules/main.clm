@@ -1,0 +1,26 @@
+module own = #include "own.h";
+
+module type Good {
+    constexpr unsigned MOST = (unsigned)-1;
+    constexpr double WIDE = 0.1;
+}
+
+module limits {
+    constexpr unsigned MOST = (unsigned)-1;
+    constexpr double WIDE = 0.1;
+}
+
+module holds(elem : Good) {
+    constexpr float NARROW = elem::WIDE; // error
+    constexpr int SIGNED = elem::MOST; // error
+    constexpr long FINE = elem::MOST; // fine
+}
+
+// The errors in `holds` are reported once.
+module a = holds(limits);
+module b = holds(limits);
+
+constexpr float OF_MACRO = own::TENTH; // error
+constexpr unsigned OF_NEGATIVE_MACRO = own::NEG; // error
+
+int main() { return 0; }

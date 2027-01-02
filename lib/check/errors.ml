@@ -546,13 +546,13 @@ let constexpr_rounded span ~becomes ~literal ty =
     ~notes:[ exactly_as_written; help ]
     (Format.asprintf "constant cannot be represented exactly in `%a`" Ty.pp ty)
 
-type integer_help = Write_integer of Z.t | Write_cast | No_integer
+type integer_help = Write_integer of string | Write_cast | No_integer
 
 let constexpr_from_floating span ~help ~(expected : Ty.t) ~(found : Ty.t) =
   let help : Diagnostic.note list =
     match help with
     | Write_integer integer ->
-        [ Help (Format.asprintf "write the integer: `%a`" Z.pp_print integer) ]
+        [ Help (Format.asprintf "write the integer: `%s`" integer) ]
     | Write_cast -> [ written_as expected ]
     | No_integer -> []
   in

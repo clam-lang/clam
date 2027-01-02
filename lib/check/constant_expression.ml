@@ -90,6 +90,16 @@ let literal_as st e (ty : Ty.t) =
   | Error ->
       None
 
+(* [value], which is not negative, as a literal. C gives one with no suffix only
+   a signed type, so one from 2 to the power 63 on needs a `u`. *)
+let integer_literal value =
+  let digits = Z.to_string value in
+  match Literal.integer digits with
+  | Number (Whole whole) when Option.is_none (Literal.integer_type whole) ->
+      digits ^ "u"
+  | Number (Whole _ | Real _) | Not_implemented _ | Wrong _ | Malformed ->
+      digits
+
 (* `2` for `2.0` and an `int`. A `bool` has no literal that is a number. *)
 let integer_as st e (ty : Ty.t) =
   match ty with
@@ -97,6 +107,7 @@ let integer_as st e (ty : Ty.t) =
       floating_literal st e
       |> Option.and_then (fun ({ digits; ty = floating } : Literal.real) ->
           Floating.to_integer ty (Floating.of_literal floating digits))
+      |> Option.map integer_literal
   | Bool | Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
   | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
   | Error ->

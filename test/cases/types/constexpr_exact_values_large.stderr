@@ -1,0 +1,48 @@
+error: mismatched types
+    ┌─ constexpr_exact_values_large.clm:2:33
+  2 │  constexpr unsigned long LARGE = 1e19;
+    │                                  ^^^^ expected `unsigned long`, found `double`
+    = note: a `constexpr` constant of type `unsigned long` needs the value of an integer
+    = help: write the integer: `10000000000000000000u`
+error: mismatched types
+    ┌─ constexpr_exact_values_large.clm:3:33
+  3 │  constexpr unsigned long POWER = 9223372036854775808.0;
+    │                                  ^^^^^^^^^^^^^^^^^^^^^ expected `unsigned long`, found `double`
+    = note: a `constexpr` constant of type `unsigned long` needs the value of an integer
+    = help: write the integer: `9223372036854775808u`
+error: mismatched types
+    ┌─ constexpr_exact_values_large.clm:4:33
+  4 │  constexpr unsigned long BELOW = 4611686018427387904.0; // needs no `u`
+    │                                  ^^^^^^^^^^^^^^^^^^^^^ expected `unsigned long`, found `double`
+    = note: a `constexpr` constant of type `unsigned long` needs the value of an integer
+    = help: write the integer: `4611686018427387904`
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values_large.clm:12:26
+ 12 │  constexpr float OF_INT = 2147483647;
+    │                           ^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values_large.clm:13:31
+ 13 │  constexpr float OF_UNSIGNED = 0xffffffff;
+    │                                ^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `double`
+    ┌─ constexpr_exact_values_large.clm:14:37
+ 14 │  constexpr double OF_UNSIGNED_LONG = 18446744073709551615u;
+    │                                      ^^^^^^^^^^^^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(double)(...)` to convert it anyway
+error: mismatched types
+    ┌─ constexpr_exact_values_large.clm:18:37
+ 18 │      constexpr unsigned long large = 1e19;
+    │                                      ^^^^ expected `unsigned long`, found `double`
+    = note: a `constexpr` constant of type `unsigned long` needs the value of an integer
+    = help: write the integer: `10000000000000000000u`
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values_large.clm:19:30
+ 19 │      constexpr float of_int = 2147483647;
+    │                               ^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
