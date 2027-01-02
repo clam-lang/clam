@@ -195,7 +195,14 @@ let exists st path = Option.is_some (open_text st path) || Fs.exists path
 let read st path =
   match open_text st path with Some text -> text | None -> Fs.read path
 
+(* [span name path f] is [f ()], as a step on the file at [path] in the trace. *)
+let span name path f =
+  Trace_core.with_span ~__FILE__ ~__LINE__ name
+    ~data:(fun () -> [ ("file", `String (Path.to_string path)) ])
+    (fun _ -> f ())
+
 let parse_text path text =
+  span "parse" path @@ fun () ->
   let lexed = Lexer.run text in
   let tree, diagnostics = Parser.parse_file lexed.tokens in
   match Ast.file (Cst.Node.root tree) with
@@ -817,6 +824,7 @@ let require_implementation path =
    functions are not read. *)
 let read_implementation st id path ~(interface : interface option) ~resolve :
     declared =
+  span "read implementation" path @@ fun () ->
   let parsed = parse_file st path in
   (* What it includes can include its interface, which was read before. If it has
      none, that would be this file, and a cycle. *)
@@ -934,6 +942,7 @@ let check_module st path =
   let module_ = resolve_module st path in
   let { Artifact.uses; checked = constexpr } = module_.constexpr in
   let checked =
+    span "check functions" path @@ fun () ->
     Check.run target ~loaded:st.loaded module_.names ~resolved:uses
       ~interface:module_.types ~real:module_.real ~constexpr
       ~of_modules:(of_modules st) (source_of module_.parsed) module_.parsed.file
@@ -1394,6 +1403,7 @@ let with_functors_between ({ application_id; applied_by; _ } : Mono.made)
   { diagnostic with notes = diagnostic.notes @ steps }
 
 let check_core subject core =
+  Trace_core.with_span ~__FILE__ ~__LINE__ "verify Core" @@ fun _ ->
   match Core_check.run subject core with
   | Ok () -> ()
   | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
@@ -1922,7 +1932,8 @@ let generate st goal path =
         (Modules.id names)
     in
     let core =
-      Lower.run ~symbols ~interface:types ~file:path ~text ~inherited typed
+      span "lower" path (fun () ->
+          Lower.run ~symbols ~interface:types ~file:path ~text ~inherited typed)
       |> checked_core st Module
     in
     let instance_ids =
@@ -1942,6 +1953,7 @@ let generate st goal path =
         ignore (bodies_in application_id.functor_.module_id))
       applications;
     match
+      span "mono" path @@ fun () ->
       Mono.run (Lower.realized types) ~hidden_types:(hidden_types st goal)
         ~implementation:(realized_by_implementation st)
         ~own:(Modules.id names) ~body_of ~applications:instance_ids core
@@ -2108,10 +2120,12 @@ let emit ?entry_point st core =
     if st.options.line_directives then Some (source_lines st core) else None
   in
   let { C_backend.text; source_map } =
+    Trace_core.with_span ~__FILE__ ~__LINE__ "write C" @@ fun _ ->
     C_backend.emit ?source_lines ?entry_point ~root
       ~header_names:(header_names st) core
   in
   let { C_warnings.diagnostics; lines_with_noescape } =
+    Trace_core.with_span ~__FILE__ ~__LINE__ "warnings about the C" @@ fun _ ->
     C_warnings.in_c
       (configuration_for st core.headers)
       ~root ~header:C_backend.header

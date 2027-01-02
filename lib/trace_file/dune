@@ -1,0 +1,5 @@
+(library
+ (name trace_file)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx unix fs trace-tef))

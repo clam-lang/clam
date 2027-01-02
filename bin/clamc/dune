@@ -16,4 +16,5 @@
   core_text
   source
   errors_file
-  warnings_file))
+  warnings_file
+  trace_file))

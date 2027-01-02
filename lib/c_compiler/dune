@@ -2,4 +2,4 @@
  (name c_compiler)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs process))
+ (libraries stdx fs process trace.core))

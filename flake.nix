@@ -45,6 +45,8 @@
             pkgs.ocamlPackages.cmdliner
             pkgs.ocamlPackages.grace
             pkgs.ocamlPackages.zarith
+            pkgs.ocamlPackages.trace
+            pkgs.ocamlPackages.trace-tef
             pkgs.ocamlPackages.otoml
             pkgs.ocamlPackages.linol
             pkgs.ocamlPackages.dune-glob

@@ -47,6 +47,7 @@ let find t =
 
    It is in English, whatever the user's language. *)
 let verbose_output t =
+  Trace_core.with_span ~__FILE__ ~__LINE__ "find header directories" @@ fun _ ->
   match
     Process.read_errors (program t)
       [ "-E"; "-v"; "-xc"; "/dev/null" ]

@@ -188,7 +188,10 @@ let build goal tools { options; build_dir; jobs; detail } ~project_root ~output
     | Executable -> []
   in
   Build_plan.errors plan |> List.filter Fs.exists |> List.iter Fs.remove;
-  let result = run_ninja tools.ninja ~manifest ~targets ~jobs ~detail in
+  let result =
+    Trace_core.with_span ~__FILE__ ~__LINE__ "ninja" @@ fun _ ->
+    run_ninja tools.ninja ~manifest ~targets ~jobs ~detail
+  in
   let result =
     Result.map_error
       (fun shown -> print_errors_in_other_files shown plan)
@@ -551,8 +554,10 @@ let init_cmd =
       $ no_program_arguments $ name $ directory)
 
 let () =
+  exit
+  @@ Trace_file.with_file_if_asked ~program:"clam"
+  @@ fun () ->
   Cmd.group
     (Cmd.info "clam" ~doc:"Create, build and run Clam programs.")
     [ new_cmd; init_cmd; check_cmd; build_cmd; run_cmd ]
   |> Cmd.eval' ~argv:(Array.of_list (Sys.executable_name :: own_arguments))
-  |> exit

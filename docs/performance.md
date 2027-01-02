@@ -32,6 +32,16 @@ clamc --emit-core main.clm > /dev/null
 
 The first does not print Core, and the second makes no C.
 
+## Which step takes the time
+
+Every build of `clamc` and `clam` can write a timeline of its steps, such as `read headers`, `check functions` and `mono`:
+
+```
+CLAM_TRACE=spans clam run main.clm
+```
+
+Each process writes a file in the directory `spans`, as `clam run` starts a `clamc` for each module. Open one in [Perfetto](https://ui.perfetto.dev). A step is marked with `Trace_core.with_span`, and [Trace_file](../lib/trace_file/trace_file.mli) writes the file.
+
 ## Benchmarks
 
 `bench/` measures time and allocation with [bechamel](https://github.com/mirage/bechamel):

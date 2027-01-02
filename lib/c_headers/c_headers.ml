@@ -1518,6 +1518,7 @@ let macro import declared i (name, cursor) =
    function, as to a compound literal, and `__func__` outside of one. *)
 let with_probes configuration ~path headers { readable; unreadable }
     (read : 'probes. 'probes Clang.cursor String.Map.t -> 'a) =
+  Trace_core.with_span ~__FILE__ ~__LINE__ "ask about macros" @@ fun _ ->
   let names = List.map (fun (name, _) -> name) readable in
   let unreadable = List.map (fun (name, _) -> name) unreadable in
   let probes =
@@ -1536,7 +1537,12 @@ let with_probes configuration ~path headers { readable; unreadable }
           "-Wno-everything";
           "-Werror=return-stack-address";
           "-Werror=predefined-identifier-outside-function";
-        ] (fun unit_ -> read (Probe.valid_functions ~path unit_))
+        ] (fun unit_ ->
+        let valid =
+          Trace_core.with_span ~__FILE__ ~__LINE__ "find valid probes"
+          @@ fun _ -> Probe.valid_functions ~path unit_
+        in
+        read valid)
   with
   | Some result -> result
   | None -> read String.Map.empty
@@ -1599,7 +1605,10 @@ let module_of shared configuration ~path headers ~included unit_ =
       alignments = alignments_of_typedefs declarations;
     }
   in
-  let entries = declare import declarations macros.readable in
+  let entries =
+    Trace_core.with_span ~__FILE__ ~__LINE__ "declare entries" @@ fun _ ->
+    declare import declarations macros.readable
+  in
   let tags = List.concat_map (tags import) declarations in
   match List.rev import.conflicts with
   | [] ->
@@ -1701,7 +1710,11 @@ let imported shared configuration headers =
   | None ->
       let readings, position =
         Header_cache.read shared.position { configuration; headers }
-          ~keep:read_well (fun () -> read shared configuration headers)
+          ~keep:read_well (fun () ->
+            Trace_core.with_span ~__FILE__ ~__LINE__ "read headers"
+              ~data:(fun () ->
+                [ ("headers", `String (C_include.include_lines headers)) ])
+            @@ fun _ -> read shared configuration headers)
       in
       shared.readings <- readings;
       shared.position <- position;

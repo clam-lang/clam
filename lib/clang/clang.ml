@@ -45,6 +45,9 @@ let with_unit ?(others = []) ~macros ~args ~path text
   let contents = List.map (fun (_, text) -> CArray.of_string text) files in
   let unsaved = CArray.of_list T.unsaved (List.map2 unsaved names contents) in
   let unit_ =
+    Trace_core.with_span ~__FILE__ ~__LINE__ "clang parse" ~data:(fun () ->
+        [ ("file", `String (Path.to_string path)) ])
+    @@ fun _ ->
     F.parse (Lazy.force index) (Path.to_string path) (CArray.start starts)
       (CArray.length starts) (CArray.start unsaved)
       (Unsigned.UInt.of_int (CArray.length unsaved))
