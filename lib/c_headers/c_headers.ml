@@ -819,6 +819,14 @@ let rec with_promises_of which (earlier : Ty.signature) (later : Ty.signature) =
     result = result earlier.result later.result;
   }
 
+(* C wants the first declaration to be `noreturn` if any is, and clang takes any
+   of them. *)
+let with_noreturn_of (a : Interface.returns) (b : Interface.returns) :
+    Interface.returns =
+  match (a, b) with
+  | Returns, Returns -> Returns
+  | Never_returns, _ | _, Never_returns -> Never_returns
+
 (* What [earlier] and [later], two declarations of one value, declare together,
    or [None] if they disagree. It is as [earlier] has it, with the promises of
    a function that [which] gives. *)
@@ -837,6 +845,7 @@ let combine which (earlier : Interface.kind) (later : Interface.kind) :
              {
                a with
                signature = with_promises_of which a.signature b.signature;
+               returns = with_noreturn_of a.returns b.returns;
              })
       else None
   | Variable a, Variable b -> if_ (Ty.slots_agree a b)
@@ -977,6 +986,14 @@ let declared_signature import cursor : Ty.signature =
     is_variadic;
   }
 
+let returns cursor : Interface.returns =
+  let by_its_type =
+    Clang.function_attribute (Clang.type_ cursor) = Some Never_returns
+  in
+  if by_its_type || Attributes.is_noreturn (Clang.head cursor) then
+    Never_returns
+  else Returns
+
 let function_to_call import cursor name ~call_warning : entry =
   let ty = Clang.type_ cursor in
   match
@@ -996,6 +1013,7 @@ let function_to_call import cursor name ~call_warning : entry =
           signature = declared_signature import cursor;
           constexpr = Not_constexpr;
           params = Declared_in_c;
+          returns = returns cursor;
         }
       |> from_header import cursor name ~static ~only_called ~call_warning
       |> known Function

@@ -241,9 +241,8 @@ let not_implemented name span =
 (* Those whose meaning is not there yet. *)
 let not_yet name span =
   match name with
-  | Deprecated | Nodiscard | Noreturn ->
-      [ not_implemented (spelling name) span ]
-  | Maybe_unused | Unsequenced | Reproducible | Fallthrough -> []
+  | Deprecated | Nodiscard -> [ not_implemented (spelling name) span ]
+  | Noreturn | Maybe_unused | Unsequenced | Reproducible | Fallthrough -> []
 
 (* The attributes of one declaration *)
 
@@ -292,6 +291,15 @@ let check file =
   go ~in_function:false [] (syntax file) |> List.rev |> List.concat
 
 (* What a phase asks for *)
+
+let has name specs =
+  attrs_of specs
+  |> List.exists (fun attr ->
+      match found attr with
+      | Some (Standard other) -> other = name
+      | Some (Export | Unknown _) | None -> false)
+
+let is_noreturn = has Noreturn
 
 type statement = Fallthrough of Source.Span.t | Nothing
 

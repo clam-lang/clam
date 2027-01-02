@@ -1,0 +1,10 @@
+error: `noreturn` function `stop` can return
+    ┌─ main.clm:1:14
+  1 │  void stop() {}
+    │               ^ the end of the function can be reached
+error: `reset` redeclared with a new `noreturn` attribute
+    ┌─ main.clm:3:19
+  3 │  [[noreturn]] void reset() {
+    │                    ^^^^^ the first declaration is not `noreturn`
+    = note: the first declaration is in the `.clmi`
+    = help: write it on the first declaration

@@ -544,7 +544,7 @@ let%expect_test "a function that is used as one of another type" =
   let behind ty = pointer_to (unqualified ty) in
   let used_as used declared =
     let core = lowered "void run() {}" in
-    let f : global = C_symbol "f" in
+    let f : global = C_symbol { name = "f"; never_returns = false } in
     let use =
       computed (Function_pointer used) (Use (function_constant f used))
     in

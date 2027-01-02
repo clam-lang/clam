@@ -1874,7 +1874,7 @@ let check_sizes_of_program st parsed ~known_abstract_types program =
 let with_two_types imports =
   let add found import =
     match Core_type.imported import with
-    | C_symbol name ->
+    | C_symbol { name; _ } ->
         String.Map.update name
           (fun others -> Some (import :: Option.value others ~default:[]))
           found

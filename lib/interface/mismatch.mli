@@ -66,6 +66,12 @@ type t =
       (** [module type In { int f(); }], where the module has
           [module type In { extern int f(); }]. Two module types have to be the
           same. *)
+  | Not_noreturn
+      (** `[[noreturn]] void stop();`, where `stop` can return in the module *)
+  | Only_noreturn_in_module
+      (** [module type In { void stop(); }], where the module has
+          [module type In { [[noreturn]] void stop(); }], as for
+          [Only_extern_in_module] *)
   | Param_name of Function_declarations.name_difference
       (** `int f(int y)`, where the module type has `int f(int x);`, as
           {!Function_declarations} compares the names. The module type is the

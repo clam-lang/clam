@@ -1,0 +1,59 @@
+module type Stops { [[noreturn]] void stop(); }
+
+module type Plain { void stop(); }
+
+module returns {
+    void stop() {}
+}
+
+module never {
+    [[noreturn]] void stop() {
+        loop {}
+    }
+}
+
+module a : Stops = never;
+module b : Plain = never;
+module c : Stops = returns;
+
+int from_stops(int n) {
+    if (n > 0) {
+        return n;
+    }
+    a::stop();
+}
+
+// What a caller knows is what the module type says.
+int from_plain(int n) {
+    if (n > 0) {
+        return n;
+    }
+    b::stop();
+}
+
+module wrapper(elem : Stops) {
+    int pick(int n) {
+        if (n > 0) {
+            return n;
+        }
+        elem::stop();
+    }
+}
+
+module d = wrapper(never);
+module e = wrapper(returns);
+
+module type Outer { module type Inner { void stop(); } }
+
+module type Outer_stops { module type Inner { [[noreturn]] void stop(); } }
+
+module outer {
+    module type Inner { [[noreturn]] void stop(); }
+}
+
+module outer_plain {
+    module type Inner { void stop(); }
+}
+
+module f : Outer = outer;
+module g : Outer_stops = outer_plain;

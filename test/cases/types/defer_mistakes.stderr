@@ -34,10 +34,6 @@ error: this operation will fail at run time
     ┌─ defer_mistakes.clm:37:17
  37 │      defer n = n / 0;
     │                  ^ this divides by zero
-error: the attribute `noreturn` is not implemented yet
-    ┌─ defer_mistakes.clm:47:3
- 47 │  [[noreturn]] void stop();
-    │    ^^^^^^^^ 
 error: `stop` is declared but not defined
     ┌─ defer_mistakes.clm:47:19
  47 │  [[noreturn]] void stop();

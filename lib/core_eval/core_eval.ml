@@ -907,6 +907,8 @@ and stmt run frame ~declare (kind : Core.stmt_kind) =
   | Fail { failure = No_enumerator; _ } -> undefined No_enumerator
   | Fail { failure = No_case; _ } ->
       failwith "an enum with a value that it does not have"
+  | Fail { failure = Returned; _ } ->
+      failwith "a `noreturn` function that returned"
   | Block list -> stmts run frame list
   | Return value -> Returning (operand run frame value)
 

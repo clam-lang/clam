@@ -9,3 +9,11 @@ val in_head : string -> string list
 
     it is `cold)) int f(int *a ` and `gnu::nonnull]])`. The attributes of the
     parameters are there too. *)
+
+val is_noreturn : string -> bool
+(** [is_noreturn head] is whether the declaration [head] is one of a function
+    that does not return: `[[noreturn]] void f()`, `[[_Noreturn]] void f()` or
+    `_Noreturn void f()`. Clang writes that keyword before everything else.
+
+    `__attribute__((noreturn))` is not seen. Clang makes it a part of the type
+    of the function ([Clang.function_attribute]). *)

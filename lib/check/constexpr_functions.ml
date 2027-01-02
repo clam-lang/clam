@@ -211,7 +211,7 @@ let runnable ctx st symbol ~call =
 
 let name_of_global : Core.global -> string = function
   | Native symbol -> Symbol.name symbol
-  | C_symbol name
+  | C_symbol { name; _ }
   | Header_function name
   | Header_variable { name; _ }
   | Header_macro name ->

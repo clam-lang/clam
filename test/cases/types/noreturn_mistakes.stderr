@@ -1,0 +1,40 @@
+error: `noreturn` function `stop` can return
+    ┌─ noreturn_mistakes.clm:7:1
+  7 │  }
+    │  ^ the end of the function can be reached
+error: `return` in the `noreturn` function `leave`
+    ┌─ noreturn_mistakes.clm:9:36
+  9 │  [[noreturn]] int leave(int code) { return code; }
+    │                                     ^^^^^^^^^^^^ this returns
+error: `return` in the `noreturn` function `after`
+    ┌─ noreturn_mistakes.clm:13:5
+ 13 │      return;
+    │      ^^^^^^^ this returns
+error: `noreturn` function `breaks` can return
+    ┌─ noreturn_mistakes.clm:22:1
+ 22 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `deferred` can return
+    ┌─ noreturn_mistakes.clm:30:1
+ 30 │  }
+    │  ^ the end of the function can be reached
+error: `noreturn` function `empty` can return
+    ┌─ noreturn_mistakes.clm:32:28
+ 32 │  [[noreturn]] void empty() {}
+    │                             ^ the end of the function can be reached
+error: `noreturn` function `through_a_pointer` can return
+    ┌─ noreturn_mistakes.clm:38:1
+ 38 │  }
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_mistakes.clm:46:1
+ 46 │  }
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_mistakes.clm:50:46
+ 50 │  int may_go_on(int n) { n > 0 && fails() > 0; }
+    │                                               ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ noreturn_mistakes.clm:52:46
+ 52 │  int one_branch(int n) { n > 0 ? fails() : 1; }
+    │                                               ^ the end of the function can be reached

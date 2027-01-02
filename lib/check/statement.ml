@@ -319,6 +319,7 @@ let returned st s ~(result : Ty.t) : Typed.expr option =
      break;          leaves the switch, and runs done(2)
      break outer;    leaves the loop, and runs done(2), then done(1) *)
 
+type function_ = { name : string; result : Ty.t; returns : Interface.returns }
 type kind = Loop of { next : Flow.point } | Switch_
 
 type enclosing = {
@@ -336,7 +337,7 @@ type within =
 type next = Next_case | Another_statement
 
 type context = {
-  result : Ty.t;
+  function_ : function_;
   within : within;
   enclosing : enclosing list;
   deferred : Deferred.t list;
@@ -473,7 +474,13 @@ let return (st : State.t) context s : Typed.stmt list =
   match context.within with
   | Deferred_statement _ -> rejected_jump st s (Errors.leaves_deferred "return")
   | Function_body ->
-      let value = returned st s ~result:context.result in
+      let { name; result; returns } = context.function_ in
+      (match returns with
+      | Never_returns ->
+          report_at st (span s) (fun span ->
+              Errors.return_in_noreturn span name)
+      | Returns -> ());
+      let value = returned st s ~result in
       let deferred = Deferred.run st ~at:(span s) context.deferred in
       Flow.stop st.flow;
       of_node s [ Typed.Return { value; deferred } ]
@@ -830,11 +837,11 @@ let report_repeated_labels st block =
   |> List.fold ~init:String.Map.empty check
   |> ignore
 
-let body st ~result written =
+let body st function_ written =
   report_repeated_labels st written;
   block st
     {
-      result;
+      function_;
       within = Function_body;
       enclosing = [];
       deferred = [];

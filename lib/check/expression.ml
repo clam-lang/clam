@@ -662,6 +662,19 @@ let declared_by (st : State.t) (callee : Typed.expr) : Errors.asked_by =
       | Some { linkage = Native | C_symbol; _ } | None -> Clam)
   | _ -> Clam
 
+(* `noreturn` is no part of the type of a function, so a call through a pointer
+   returns, for all that is known. *)
+let never_returns (st : State.t) (callee : Typed.expr) =
+  match callee.kind with
+  | Function symbol -> (
+      match st.declarations.value symbol ~used_at:callee.span with
+      | Some { kind = Function { returns = Never_returns; _ }; _ } -> true
+      | Some { kind = Function { returns = Returns; _ }; _ }
+      | Some { kind = Variable _ | Constant _ | Expression _; _ }
+      | None ->
+          false)
+  | _ -> false
+
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
   | Function_at { kind = Function symbol; _ } ->
@@ -2269,4 +2282,5 @@ and call_function st c callee signature =
   else
     let asked_by = declared_by st callee in
     let args = arguments st signature.params args ~asked_by in
+    if never_returns st callee then Flow.stop st.flow;
     typed (node_span c) (Call { callee; args }) signature.result

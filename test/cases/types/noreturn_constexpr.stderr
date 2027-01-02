@@ -1,0 +1,10 @@
+error: evaluation of a constant failed
+    ┌─ noreturn_constexpr.clm:15:23
+ 15 │  constexpr int LOOPS = pick(0);
+    │                        ^^^^^^^ it takes more than 1048576 steps
+    = help: raise the limit with `-fconstexpr-steps=N`
+error: evaluation of a constant failed
+    ┌─ noreturn_constexpr.clm:16:23
+ 16 │  constexpr int CALLS = again(1);
+    │                        ^^^^^^^^ it nests more than 512 calls
+    = help: raise the limit with `-fconstexpr-depth=N`

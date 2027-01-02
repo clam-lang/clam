@@ -1,0 +1,2 @@
+[[noreturn]] void stop();
+void reset();

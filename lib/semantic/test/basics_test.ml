@@ -902,6 +902,22 @@ int count(Buf* buf) { return buf.used; }
     buf: Buf* buf
     |}]
 
+let%expect_test "a function that does not return" =
+  check [ Hover; Definition ]
+    {|//- /main.clm
+[[noreturn]] void stop(int code);
+void stop(int code) {
+//   ^^^^ stop def
+    loop {
+    }
+}
+int main() {
+    stop(1);
+//  ^^^^ stop
+}
+|};
+  [%expect {| stop: [[noreturn]] void stop(int) |}]
+
 let%expect_test "the constexpr constants of functions" =
   check
     [ Hover; Declaration; Definition; Highlight ]

@@ -1425,6 +1425,29 @@ val end_without_return : Source.Span.t -> Ty.t -> Diagnostic.t
     error: missing `return` in a function that returns `int`
     v} *)
 
+val noreturn_can_return : Source.Span.t -> string -> Diagnostic.t
+(** [noreturn_can_return span name] is for the body of the `noreturn` function
+    [name] whose end can be reached. [span] is that of its closing brace:
+
+    {v
+    [[noreturn]] void example() {
+    }
+
+    error: `noreturn` function `example` can return
+    v} *)
+
+val return_in_noreturn : Source.Span.t -> string -> Diagnostic.t
+(** [return_in_noreturn span name] is for a `return` at [span] in the `noreturn`
+    function [name], also where control cannot get:
+
+    {v
+    [[noreturn]] void example() {
+        return;
+    }
+
+    error: `return` in the `noreturn` function `example`
+    v} *)
+
 val initializer_not_constant :
   Source.Span.t -> Constant.error -> Diagnostic.t option
 (** [initializer_not_constant span error] is for a variable of a module whose

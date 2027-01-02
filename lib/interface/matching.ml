@@ -275,8 +275,13 @@ let match_constant st (wanted : constant) (found : constant) : Mismatch.t option
          void copy(char* to, const char* from) { *to = *from; }     fine: matches `Copier`
      }
 
+   In the same way a function that is `noreturn` can stand for a member that is
+   not, and not the other way round: what follows a call of the member is not
+   reachable.
+
    Two module types that must be the same, as one inside each of the two
-   compared ([Exactly]), have the same types. *)
+   compared ([Exactly]), have the same types and are both `noreturn` or
+   neither. *)
 let match_function st (wanted : function_) (found : function_) :
     Mismatch.t option =
   let same_body = same_body st
@@ -292,8 +297,14 @@ let match_function st (wanted : function_) (found : function_) :
         Ty.signatures_agree_with ~same_body wanted_signature found_signature
   in
   if matches then
-    Function_declarations.first_name_difference ~earlier:wanted ~later:found
-    |> Option.map (fun difference -> Mismatch.Param_name difference)
+    match (wanted.returns, found.returns, st.strictness) with
+    | Never_returns, Returns, (At_least | Exactly) -> Some Not_noreturn
+    | Returns, Never_returns, Exactly -> Some Only_noreturn_in_module
+    | Returns, Never_returns, At_least
+    | Returns, Returns, _
+    | Never_returns, Never_returns, _ ->
+        Function_declarations.first_name_difference ~earlier:wanted ~later:found
+        |> Option.map (fun difference -> Mismatch.Param_name difference)
   else Some (Signature { wanted = wanted.signature; found = found.signature })
 
 let match_value st wanted found : Mismatch.t option =

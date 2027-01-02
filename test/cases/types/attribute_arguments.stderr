@@ -50,10 +50,10 @@ error: `noreturn` takes no arguments
     ┌─ attribute_arguments.clm:7:3
   7 │  [[noreturn()]] void none() {}
     │    ^^^^^^^^^^ unexpected arguments
-error: the attribute `noreturn` is not implemented yet
-    ┌─ attribute_arguments.clm:7:3
+error: `noreturn` function `none` can return
+    ┌─ attribute_arguments.clm:7:29
   7 │  [[noreturn()]] void none() {}
-    │    ^^^^^^^^^^ 
+    │                              ^ the end of the function can be reached
 error: `unsequenced` takes no arguments
     ┌─ attribute_arguments.clm:8:19
   8 │  int pure(int n) [[unsequenced("x")]] { return n; }

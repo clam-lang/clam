@@ -1838,6 +1838,10 @@
       "required": true,
       "types": [
         {
+          "type": "attr_spec",
+          "named": true
+        },
+        {
           "type": "param_list",
           "named": true
         },

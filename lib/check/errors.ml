@@ -723,6 +723,14 @@ let end_without_return span result =
     (Format.asprintf "missing `return` in a function that returns `%a`" Ty.pp
        result)
 
+let noreturn_can_return span name =
+  Diagnostic.error span ~label:"the end of the function can be reached"
+    (Format.asprintf "`noreturn` function `%s` can return" name)
+
+let return_in_noreturn span name =
+  Diagnostic.error span ~label:"this returns"
+    (Format.asprintf "`return` in the `noreturn` function `%s`" name)
+
 let undefined_label : Constant.undefined -> string = function
   | Overflow -> "this overflows"
   | Division_by_zero -> "this divides by zero"

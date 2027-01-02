@@ -1164,7 +1164,7 @@ let first_declared st symbol : Function_declarations.first =
   | None -> In_the_interface
 
 (* As in C++, every declaration of a function is `constexpr`, or none is. The
-   parameters agree as [Function_declarations] says. *)
+   parameters and the attributes agree as [Function_declarations] says. *)
 let declarations_agree st symbol span ~earlier ~later ~params_at =
   match (earlier, later) with
   | Function earlier, Function later ->
@@ -1370,10 +1370,15 @@ let function_ st decl =
   let constexpr =
     if Fn_decl.is_constexpr decl then Constexpr else Not_constexpr
   in
+  let returns =
+    if Attributes.is_noreturn (Fn_decl.attributes decl) then Never_returns
+    else Returns
+  in
   add st (Fn_decl.name decl) Function
     {
       kind =
-        Function { signature; constexpr; params = Declared_in_clam declared };
+        Function
+          { signature; constexpr; params = Declared_in_clam declared; returns };
       linkage;
     }
     ~params_at:(List.map Function_declarations.param_span written_params)

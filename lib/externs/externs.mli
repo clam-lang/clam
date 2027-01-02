@@ -21,6 +21,9 @@
         = note: `a` declares it as `int(int)`
     v}
 
+    A function that is `noreturn` in one declaration and not in the other is an
+    error too: "`abort` is declared `extern` with and without `noreturn`".
+
     Neither `a.clm` nor `b.clm` can have this error, as neither sees the other.
     `main.clm` is where they meet. It has the error also if it uses neither.
 

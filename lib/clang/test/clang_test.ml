@@ -123,3 +123,44 @@ typedef void takes_borrowing(borrows *);|}
     borrows_and_leaves: never returns
     takes_borrowing: none
     |}]
+
+let%expect_test "the head of a function that does not return" =
+  let text =
+    {|
+[[noreturn]] void a(void);
+_Noreturn void b(void);
+extern _Noreturn void c(int x);
+__attribute__((deprecated("_Noreturn"))) void d(void);
+[[deprecated("noreturn]]")]] void e(void);
+__attribute__((cold)) _Noreturn void f(void);
+static _Noreturn inline void g(void) { for (;;) {} }
+[[_Noreturn]] void h(void);
+[[noreturn, deprecated]] void i(void);
+void j(void (*p)(void) __attribute__((noreturn)));
+[[gnu::noreturn]] void k(void);
+[[deprecated]] _Noreturn void l(void);
+[[deprecated]] __attribute__((cold)) _Noreturn void m(void);
+[[gnu::cold]] extern _Noreturn void n(void);
+|}
+  in
+  with_unit text @@ fun unit_ ->
+  Clang.declarations unit_
+  |> List.filter (fun cursor -> Option.is_some (Clang.place cursor).file)
+  |> List.iter (fun cursor -> print_endline (Clang.head cursor));
+  [%expect
+    {|
+    [[noreturn]] void a(void)
+    _Noreturn void b(void)
+    _Noreturn extern void c(int x)
+    __attribute__((deprecated("_Noreturn"))) void d(void)
+    [[deprecated("noreturn]]")]] void e(void)
+    _Noreturn __attribute__((cold)) void f(void)
+    _Noreturn static inline void g(void)
+    [[_Noreturn]] void h(void)
+    [[noreturn]] [[deprecated("")]] void i(void)
+    void j(void (*p)(void) __attribute__((noreturn)))
+    void k(void)
+    _Noreturn [[deprecated("")]] void l(void)
+    _Noreturn [[deprecated("")]] __attribute__((cold)) void m(void)
+    _Noreturn [[gnu::cold]] extern void n(void)
+    |}]

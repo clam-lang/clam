@@ -1,0 +1,5 @@
+error: `quit` is declared `extern` with and without `noreturn`
+    ┌─ main.clm:3:13
+  3 │  extern void quit();
+    │              ^^^^ `main` declares it as `void()`
+    = note: `a` declares it as `[[noreturn]] void()`

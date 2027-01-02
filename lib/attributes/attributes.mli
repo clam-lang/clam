@@ -25,6 +25,10 @@ val statement : Ast.attr_decl -> statement
 (** [statement decl] is what [decl] says. Whether the next case of a `switch`
     follows it is for the caller to find out. *)
 
+val is_noreturn : Ast.attr_spec list -> bool
+(** [is_noreturn specs] is whether [specs], the attributes of a function, have
+    `noreturn`. *)
+
 val check : Ast.file -> Source.Diagnostic.t list
 (** [check file] is what is wrong with the attributes in [file]: a name that C23
     does not have, a place where one means nothing, wrong arguments, and a

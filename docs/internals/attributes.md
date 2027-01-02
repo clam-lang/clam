@@ -42,6 +42,53 @@ If each phase reported what is wrong in the places that it reads, an attribute i
 
 The price is a second walk through the tree, which costs as much as its size.
 
+## A `noreturn` function has it in its `Interface.function_`
+
+```c
+// stops.clmi
+[[noreturn]] void stop(int code);
+```
+
+```c
+// main.clm
+module stops = #include "stops";
+
+int pick(int n) {
+    if (n > 0) {
+        return n;
+    }
+    stops::stop(1);
+}                                  // fine: nothing gets here
+```
+
+The mark goes from the declaration to what it changes:
+
+1. `Interface` gives `stop` the kind `Function { returns = Never_returns; ... }`. It is not in the signature, as `noreturn` is no part of a type: a pointer to `stop` is a `void(int)*`. The kind goes along with the value into module types, functors and the `.clmi`'s users, so nothing else has to carry it.
+2. `Expression.call_function` stops the flow after a call whose callee is the name of such a function (`Flow.stop`), as a `return` does. So the end of `pick` is not reachable, and the missing `return` is not reported.
+3. `Lower` puts a `#fail "returned";` after the call. Core is checked on its own (`Core_check`), and the type of a function does not say that it stays away, so Core has to say that it does not go on. The C has the same call of `clam_fail`, which clang knows does not return, so it does not warn that `pick` ends without a value.
+
+Three places compare it, each where the parameters' names or the types are compared too: `Function_declarations` for a later declaration, `Matching` for a module against its module type, and `Externs` for two modules that declare one function of C.
+
+### The C says it only of a function of C
+
+`[[noreturn]] extern void quit(int code);` is a `C_symbol` with `never_returns`, and its declaration in the C has `[[noreturn]]`. C23 wants every file that declares a function to agree on it, and the behavior is undefined if they do not (6.7.13.7). The C file that defines `quit` is not ours, so what the program says of it is passed on.
+
+A function of Clam has no `[[noreturn]]` in the C. A module type can hide that it does not return:
+
+```c
+module type Plain {
+    void stop(int code);
+}
+
+module plain : Plain = #include "stops"; // `stop` is not `noreturn` here
+```
+
+The C of this module declares the `stop` of `stops`, and knows it only as `Plain` has it. With the attribute, `stops.c` and this file would differ, which is undefined. Without it nothing is lost: the check has made sure that `stop` does not return, and `clam_fail` tells clang.
+
+### The functions of a header
+
+`__attribute__((noreturn))` is a part of the type of a function for clang, and `[[noreturn]]` and `_Noreturn` are not. So `C_headers.returns` asks for the type and reads the declaration as clang writes it (`Attributes.is_noreturn` in `lib/c_headers`). One declaration of several is enough, as it is for clang.
+
 ## The errors do not stop `constexpr`
 
 An error in a name or a type stops the evaluation of `constexpr` functions, as a wrong program cannot be run. A wrong attribute changes nothing that is evaluated. So the driver adds what `check` finds to the final diagnostics of a file, and not to those that it asks before it evaluates anything.
@@ -50,4 +97,5 @@ An error in a name or a type stops the evaluation of `constexpr` functions, as a
 
 1. `lib/attributes/attributes.ml`: `check` is the walk, `place_of` says what a node is, and `check_arguments` is about what is in the parentheses.
 2. `Attrs` in `lib/parser` reads them, and `attributes_after_name` in `lib/parser/types.ml` has the error for those after a name.
-3. `Statement.attribute_declaration` in `lib/check/statement.ml` is for `[[fallthrough]];`. [check.md](check.md) says how a `switch` uses it.
+3. `Expression.never_returns` in `lib/check` is where a call stops the flow, and `Function.check_end` has the error for a `noreturn` function that can return.
+4. `Statement.attribute_declaration` in `lib/check/statement.ml` is for `[[fallthrough]];`. [check.md](check.md) says how a `switch` uses it.

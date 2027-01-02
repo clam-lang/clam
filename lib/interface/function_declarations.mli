@@ -74,7 +74,24 @@ val disagreements :
     int scale(int* restrict dst, int n);    error: `scale` redeclared with a different name for a parameter
     v}
 
-    Nothing is compared if either is declared by a C header. *)
+    No name is compared if either is declared by a C header.
+
+    An attribute is on the first one, and the others can leave it out:
+
+    {v
+    [[noreturn]] void stop();
+    void reset();
+
+    void stop() {                     fine, and it is `noreturn`
+        loop {
+        }
+    }
+
+    [[noreturn]] void reset() {       error: `reset` redeclared with a new `noreturn` attribute
+        loop {
+        }
+    }
+    v} *)
 
 (** {1 A module against its module type} *)
 

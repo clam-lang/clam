@@ -50,6 +50,18 @@ let name_differs name span ~(earlier : string option) ~first_at =
     (Format.asprintf "`%s` redeclared with a different name for a parameter"
        name)
 
+let new_attribute name span ~attribute ~first =
+  let notes =
+    match first with
+    | In_this_file _ -> []
+    | In_the_interface ->
+        [ Diagnostic.Note "the first declaration is in the `.clmi`" ]
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "the first declaration is not `%s`" attribute)
+    ~notes:(notes @ [ Help "write it on the first declaration" ])
+    (Format.asprintf "`%s` redeclared with a new `%s` attribute" name attribute)
+
 (* Declarations agree *)
 
 let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
@@ -57,6 +69,13 @@ let constexpr_agrees name span ~(earlier : constexpr) ~(later : constexpr) =
   | Constexpr, Not_constexpr | Not_constexpr, Constexpr ->
       [ constexpr_differs name span ~later ]
   | Constexpr, Constexpr | Not_constexpr, Not_constexpr -> []
+
+(* A later declaration can leave the attribute out, and the first one counts. *)
+let noreturn_agrees name span ~(earlier : returns) ~(later : returns) ~first =
+  match (earlier, later) with
+  | Returns, Never_returns ->
+      [ new_attribute name span ~attribute:"noreturn" ~first ]
+  | Returns, Returns | Never_returns, (Returns | Never_returns) -> []
 
 type name_difference = {
   position : int;
@@ -104,6 +123,8 @@ let disagreements name span ~(earlier : function_) ~first ~(later : function_)
     | Declared_in_c, _ | _, Declared_in_c -> []
   in
   constexpr_agrees name span ~earlier:earlier.constexpr ~later:later.constexpr
+  @ noreturn_agrees name span ~earlier:earlier.returns ~later:later.returns
+      ~first
   @ params
 
 let first_name_difference ~(earlier : function_) ~(later : function_) =

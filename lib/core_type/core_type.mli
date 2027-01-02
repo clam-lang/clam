@@ -69,7 +69,9 @@ val compare_globals : Core.global -> Core.global -> int
 
 val equal_globals : Core.global -> Core.global -> bool
 (** [equal_globals a b] is whether [a] and [b] are one function, variable or
-    macro. A variable of a C header also has to have the same type in both. *)
+    macro. A variable of a C header also has to have the same type in both, and
+    a function that is declared `extern` has to be `noreturn` in both or in
+    neither. *)
 
 val drop_outer_restrict : Core.ty -> Core.ty
 (** [drop_outer_restrict ty] is the type of what is read from a place that holds

@@ -1,0 +1,23 @@
+error: `stop` is `noreturn` in the module type
+    ┌─ main.clm:17:20
+ 17 │  module c : Stops = returns;
+    │                     ^^^^^^^ `stop` can return in the module
+    = note: what follows a call of `stop` in the module type is never reached
+error: missing `return` in a function that returns `int`
+    ┌─ main.clm:32:1
+ 32 │  }
+    │  ^ the end of the function can be reached
+error: `stop` is `noreturn` in the module type
+    ┌─ main.clm:44:20
+ 44 │  module e = wrapper(returns);
+    │                     ^^^^^^^ `stop` can return in the module
+    = note: what follows a call of `stop` in the module type is never reached
+error: `Inner::stop` is `noreturn` in the module
+    ┌─ main.clm:58:20
+ 58 │  module f : Outer = outer;
+    │                     ^^^^^ `Inner::stop` is not `noreturn` in the module type
+error: `Inner::stop` is `noreturn` in the module type
+    ┌─ main.clm:59:26
+ 59 │  module g : Outer_stops = outer_plain;
+    │                           ^^^^^^^^^^^ `Inner::stop` can return in the module
+    = note: what follows a call of `Inner::stop` in the module type is never reached

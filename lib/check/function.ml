@@ -22,19 +22,22 @@ let param (st : State.t) module_ p ty : Typed.param =
   { symbol = bind st (Param.name p) slot; slot }
 
 (* For a body whose end can be reached. *)
-let check_end st ~(result : Ty.t) body =
-  match result with
-  | Void | Error -> ()
-  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
-  | Array _ | Slice _ ->
-      report_at st (closing_brace body) (fun span ->
-          Errors.end_without_return span result)
+let check_end st ({ name; result; returns } : Statement.function_) body =
+  let report = report_at st (closing_brace body) in
+  match (returns, result) with
+  | Never_returns, _ ->
+      report (fun span -> Errors.noreturn_can_return span name)
+  | Returns, (Void | Error) -> ()
+  | ( Returns,
+      ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ ) ) ->
+      report (fun span -> Errors.end_without_return span result)
 
-let body (st : State.t) ~result block =
+let body (st : State.t) function_ block =
   Flow.start st.flow;
-  let body = Statement.body st ~result block in
-  if Flow.is_reachable st.flow then check_end st ~result block;
+  let body = Statement.body st function_ block in
+  if Flow.is_reachable st.flow then check_end st function_ block;
   body
 
 (* What a body takes and returns must have a size. *)
@@ -50,7 +53,8 @@ let check st module_ decl : Typed.fn option =
   match (Fn_decl.body decl, name, State.top_level st module_ name) with
   | ( Some block,
       Some { span; _ },
-      Some (symbol, Function { signature = { params; result; _ }; _ }) )
+      Some (symbol, Function { signature = { params; result; _ }; returns; _ })
+    )
     when List.compare_length_with (Fn_decl.params decl) (Iarray.length params)
          = 0 ->
       let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
@@ -65,7 +69,7 @@ let check st module_ decl : Typed.fn option =
           symbol;
           params;
           result;
-          body = body st ~result block;
+          body = body st { name = Symbol.name symbol; result; returns } block;
           span;
           closing_brace;
         }

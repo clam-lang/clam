@@ -81,10 +81,18 @@ module Types = struct
         (** by a C header, where C's rules hold: the names of the parameters do
             not count *)
 
+  (** Whether a call of a function comes back, as its first declaration says. *)
+  type returns =
+    | Returns
+    | Never_returns
+        (** `[[noreturn]] void stop();`, and `exit` of `<stdlib.h>`. What
+            follows a call is not reachable. *)
+
   type function_ = {
     signature : Ty.signature;
     constexpr : constexpr;
     params : params;
+    returns : returns;
   }
 
   (** What a name that is not a type is. *)

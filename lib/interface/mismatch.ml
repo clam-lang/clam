@@ -24,6 +24,8 @@ type t =
   | Only_a_value
   | Only_called of { type_in_c : string }
   | Only_extern_in_module
+  | Not_noreturn
+  | Only_noreturn_in_module
   | Param_name of Function_declarations.name_difference
 
 type functor_declared_in = Interface | Module_type
@@ -188,6 +190,22 @@ let not_extern { wanted_in; _ } ~name ~at =
       ]
     (Format.asprintf "`%s` is `extern` in %s" name wanted_in)
 
+let not_noreturn { wanted_in; found_in; _ } ~name ~at =
+  Diagnostic.error at
+    ~label:(Format.asprintf "`%s` can return in %s" name found_in)
+    ~notes:
+      [
+        Note
+          (Format.asprintf "what follows a call of `%s` in %s is never reached"
+             name wanted_in);
+      ]
+    (Format.asprintf "`%s` is `noreturn` in %s" name wanted_in)
+
+let only_noreturn_in_module { wanted_in; found_in; _ } ~name ~at =
+  Diagnostic.error at
+    ~label:(Format.asprintf "`%s` is not `noreturn` in %s" name wanted_in)
+    (Format.asprintf "`%s` is `noreturn` in %s" name found_in)
+
 let only_a_value { wanted_in; _ } ~name ~at =
   Diagnostic.error at
     ~label:(Format.asprintf "`%s` is a macro that is only a value here" name)
@@ -249,4 +267,6 @@ let diagnostic ~name ~compared_with ~counterparts ~enums ~at mismatch =
         (Format.asprintf "giving a module `%s` with the C type `%s` is" name
            type_in_c)
   | Only_extern_in_module -> only_extern_in_module sides ~name ~at
+  | Not_noreturn -> not_noreturn sides ~name ~at
+  | Only_noreturn_in_module -> only_noreturn_in_module sides ~name ~at
   | Param_name difference -> param_name_differs sides ~name ~at difference

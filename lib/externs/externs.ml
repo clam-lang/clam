@@ -33,16 +33,24 @@ let same_body a b =
 
 let equal (a : Interface.kind) (b : Interface.kind) =
   match (a, b) with
-  | Function a, Function b -> Ty.equal_signatures a.signature b.signature
+  | Function a, Function b ->
+      a.returns = b.returns && Ty.equal_signatures a.signature b.signature
   | Variable a, Variable b -> Ty.equal_slots a b
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> false
 
-let can_agree (a : Interface.kind) (b : Interface.kind) =
+let types_can_agree (a : Interface.kind) (b : Interface.kind) =
   match (a, b) with
   | Function a, Function b ->
       Ty.signatures_can_agree ~same_body a.signature b.signature
   | Variable a, Variable b -> Ty.slots_can_agree ~same_body a b
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> false
+
+let same_returns (a : Interface.kind) (b : Interface.kind) =
+  match (a, b) with
+  | Function a, Function b -> a.returns = b.returns
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> true
+
+let can_agree a b = types_can_agree a b && same_returns a b
 
 let kind (interface : Interface.t) symbol =
   Symbol.Map.find_opt symbol interface.values
@@ -56,23 +64,34 @@ let differ interface a b =
 
 (* Errors *)
 
+(* The text of a function has its attribute only if the other has none. *)
 let kind_texts a b =
+  let attribute ~(other : Interface.kind) (kind : Interface.kind) =
+    match (kind, other) with
+    | Function { returns = Never_returns; _ }, Function { returns = Returns; _ }
+      ->
+        "[[noreturn]] "
+    | (Function _ | Variable _ | Constant _ | Expression _), _ -> ""
+  in
   let slot : Interface.kind -> Ty.slot = function
     | Function { signature; _ } -> Ty.mutable_ (Function signature)
     | Variable slot | Expression { slot; _ } -> slot
     | Constant _ -> failwith "a constant is not declared `extern`"
   in
-  Ty.distinguishing_texts (slot a) (slot b)
+  let first, second = Ty.distinguishing_texts (slot a) (slot b) in
+  (attribute a ~other:b ^ first, attribute b ~other:a ^ second)
 
 let declares module_ ty = Format.asprintf "`%s` declares it as `%s`" module_ ty
 
 let different_types ?note known ~earlier ~at symbol =
-  let message =
-    Format.asprintf "`%s` is declared `extern` with different types"
-      (Symbol.name symbol)
-  in
   match (kind known earlier, kind known symbol) with
   | Some first, Some second -> (
+      let message =
+        Format.asprintf "`%s` is declared `extern` %s" (Symbol.name symbol)
+          (if types_can_agree first second && not (same_returns first second)
+           then "with and without `noreturn`"
+           else "with different types")
+      in
       let first, second = kind_texts first second in
       let file symbol = Symbol.Named_file.Module (Symbol.module_id symbol) in
       let file_name =

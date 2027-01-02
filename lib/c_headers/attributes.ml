@@ -47,3 +47,10 @@ let in_head written =
   match next_start ~from:0 with
   | Some (_, inside, closing) -> from_attribute ~inside ~closing ~from:inside
   | None -> []
+
+let is_noreturn head =
+  String.starts_with ~prefix:"_Noreturn " head
+  || in_head head
+     |> List.exists (fun attribute ->
+         String.starts_with ~prefix:"noreturn]]" attribute
+         || String.starts_with ~prefix:"_Noreturn]]" attribute)

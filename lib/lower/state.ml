@@ -59,6 +59,13 @@ let bind_declared_const st symbol slot =
 
 let declared_const { declared_const; _ } = declared_const
 
+let never_returns (value : Interface.value) =
+  match value.kind with
+  | Function { returns = Never_returns; _ } -> true
+  | Function { returns = Returns; _ } | Variable _ | Constant _ | Expression _
+    ->
+      false
+
 (* What is in a module that was given a module type is not known before [Mono],
    even if it is C's:
 
@@ -77,7 +84,8 @@ let global_of symbol (value : Interface.value) : Core.global =
       ( In_file _ | Module_type
       | Functor { declared = By_body; _ }
       | Application _ ) ) ->
-      C_symbol (Symbol.name symbol)
+      C_symbol
+        { name = Symbol.name symbol; never_returns = never_returns value }
   | C_header { use = Type _; _ }, _ -> failwith "a value that is a type of C"
   | C_header { use = Value name; _ }, _ -> (
       match value.kind with

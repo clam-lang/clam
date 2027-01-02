@@ -172,7 +172,7 @@ let pp_symbol naming ppf symbol =
 
 let pp_global naming ppf = function
   | Native symbol -> pp_symbol naming ppf symbol
-  | C_symbol name -> Format.fprintf ppf "extern::%s" name
+  | C_symbol { name; never_returns = _ } -> Format.fprintf ppf "extern::%s" name
   | Header_function name | Header_variable { name; _ } | Header_macro name ->
       Format.fprintf ppf "header::%s" name
 
@@ -406,6 +406,7 @@ let pp_result naming =
 let failure_text = function
   | No_enumerator -> "no enumerator"
   | No_case -> "no case"
+  | Returned -> "returned"
 
 let has_body ({ kind; _ } : stmt) =
   match kind with
@@ -521,10 +522,17 @@ let global_names imports =
   |> List.filter_map (fun import -> native (Core_type.imported import))
   |> List.map symbol_name
 
+let pp_noreturn ppf = function
+  | C_symbol { never_returns = true; _ } ->
+      Format.pp_print_string ppf "[[noreturn]] "
+  | C_symbol { never_returns = false; _ }
+  | Native _ | Header_function _ | Header_variable _ | Header_macro _ ->
+      ()
+
 let pp_import naming ppf = function
   | Import_function (global, signature) ->
-      Format.fprintf ppf "import %a %a%a;" (pp_ty naming) signature.result
-        (pp_global naming) global (pp_params naming) signature
+      Format.fprintf ppf "import %a%a %a%a;" pp_noreturn global (pp_ty naming)
+        signature.result (pp_global naming) global (pp_params naming) signature
   | Import_variable (global, slot) ->
       Format.fprintf ppf "import %a %a;" (pp_slot naming) slot
         (pp_global naming) global

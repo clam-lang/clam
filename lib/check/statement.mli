@@ -20,11 +20,20 @@
     In the result a jump names its loop by a [Typed.label], also where the
     program leaves the name out. *)
 
-val body : State.t -> result:Ty.t -> Ast.block -> Typed.stmt list
-(** [body st ~result block] checks [block], the body of a function that returns
-    [result]. Its parameters must have been given to [State.bind], and [st.flow]
-    must be at the start of the function.
+type function_ = {
+  name : string;
+  result : Ty.t;  (** what its `return`s give *)
+  returns : Interface.returns;
+      (** whether it can return at all. `[[noreturn]] void stop()` cannot, so
+          each `return` in it is an error. *)
+}
+(** What a body has to know of its function. *)
+
+val body : State.t -> function_ -> Ast.block -> Typed.stmt list
+(** [body st function_ block] checks [block], the body of [function_]. Its
+    parameters must have been given to [State.bind], and [st.flow] must be at
+    the start of the function.
 
     [st.flow] is left at the end of [block]. If control can get there, a
-    function that returns something is missing a `return`, which the caller
-    reports. *)
+    function that returns something is missing a `return`, and one that is
+    `noreturn` returns. The caller reports both. *)
