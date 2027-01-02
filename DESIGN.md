@@ -10,7 +10,14 @@ Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
-- Where this document is silent, the default is C23 for the core language and OCaml for the module system.
+- Where this document is silent, the default is C23 for the core language and OCaml for the module system. Where C23 is unclear or leaves a choice, it is what clang does.
+- On C code, Clam may be stricter than C23 and clang, and never more lenient. What either of them rejects is an error, unless this document decides otherwise:
+
+  ```c
+  constexpr int N = (int)(1.5 + 2);   // fine: C23 leaves it open, and clang accepts it
+  constexpr float A = 2147483647;     // error: a `float` rounds it, which C23 forbids, though clang accepts it
+  constexpr double NAN = 0.0 / 0.0;   // error: clang rejects it
+  ```
 - Separate, modular compilation: a module is compiled on its own, against the interfaces of the modules it includes.
 
 ## Non-goals

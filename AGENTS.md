@@ -1,6 +1,6 @@
 # Notes for agents
 
-Clam is a successor to C23 with an OCaml-style module system. The compiler is written in OCaml. `DESIGN.md` holds the decisions and their rationale and is the source of truth. `SPEC.md` is the language as a delta against C23; where the two disagree, `SPEC.md` has a bug. Where both are silent, the default is C23 for the core language and OCaml for the module system. `examples/` holds sample programs, which can lag behind the documents.
+Clam is a successor to C23 with an OCaml-style module system. The compiler is written in OCaml. `DESIGN.md` holds the decisions and their rationale and is the source of truth. `SPEC.md` is the language as a delta against C23; where the two disagree, `SPEC.md` has a bug. Where both are silent, the default is C23 for the core language and OCaml for the module system, and where C23 is unclear or leaves a choice, what clang does. On C code, Clam may be stricter than C23 and clang, and never more lenient. `examples/` holds sample programs, which can lag behind the documents.
 
 ## Language decisions
 
@@ -36,7 +36,7 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 - A point marked **Unspecified** in `SPEC.md` is undecided. Never fill one in by guessing. In the compiler, reject the construct with a diagnostic that says it is not decided.
 - C text keeps its C meaning or is rejected. It never silently means something else.
 - Code that is legitimate but pointless is a warning, not an error (`DESIGN.md`, "Errors and warnings"). A new check on such code follows this without asking.
-- Don't ask what C23 or OCaml already answers. Apply it, record it, and say that you did.
+- Don't ask what C23, OCaml or clang already answers. Apply it, record it, and say that you did.
 
 ## Build and test
 
