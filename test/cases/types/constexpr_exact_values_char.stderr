@@ -1,0 +1,12 @@
+error: constant does not fit in `char`
+    ┌─ constexpr_exact_values_char.clm:3:27
+  3 │  constexpr char NEGATIVE = -1;
+    │                            ^^ would become `255`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(char)(...)` to convert it anyway
+error: constant does not fit in `char`
+    ┌─ constexpr_exact_values_char.clm:7:31
+  7 │      constexpr char negative = -1;
+    │                                ^^ would become `255`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(char)(...)` to convert it anyway

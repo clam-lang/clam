@@ -1,0 +1,3 @@
+module limits = #include "limits";
+
+int main() { return limits::ALL > 0 ? limits::N : 0; }

@@ -96,16 +96,18 @@ val expr : State.t -> expected:Ty.t -> Ast.expr -> Typed.expr
     With an [expected] of [Error] every type is accepted. That is for checking
     what is in [e] where the type it needs is not known. *)
 
-type converted = {
-  found : Typed.expr;  (** as it is written *)
-  value : Typed.expr;  (** as the type that is required *)
-}
+(** An expression where a type is required. *)
+type unconverted =
+  | As_required of Typed.expr  (** of the type that is required *)
+  | Number of Typed.expr
+      (** a number of another type, which is not converted: the `double` of
+          `float f = 0.1;` *)
 
-val converted_expr : State.t -> expected:Ty.t -> Ast.expr -> converted
-(** [converted_expr st ~expected e] is [e] as [expr] gives it, and as it was
-    before it was converted to [expected]: for `float f = 0.1;` a `double` and a
-    `float`. The two are the same if [e] takes its type from [expected], as
-    braces do. *)
+val unconverted_expr : State.t -> expected:Ty.t -> Ast.expr -> unconverted
+(** [unconverted_expr st ~expected e] is [e] as [expr] gives it, but a number
+    that [expr] would convert to the type [expected] is left as it is written.
+    So nothing is said about a number that does not fit, as the 300 of `unsigned
+    char c = 300;`. *)
 
 val literal_of : Source.Span.t -> Interface.constant -> Typed.expr
 (** [literal_of span constant] is [constant] as the literal that a use of its

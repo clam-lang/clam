@@ -1,0 +1,266 @@
+error: constant does not fit in `unsigned int`
+    ┌─ constexpr_exact_values.clm:5:28
+  5 │  constexpr unsigned m_all = -1;
+    │                             ^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
+error: constant does not fit in `unsigned int`
+    ┌─ constexpr_exact_values.clm:6:29
+  6 │  constexpr unsigned m_mask = ~0;
+    │                              ^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
+error: constant does not fit in `bool`
+    ┌─ constexpr_exact_values.clm:7:24
+  7 │  constexpr bool m_two = 2;
+    │                         ^ would become `true`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(bool)(...)` to convert it anyway
+error: constant does not fit in `bool`
+    ┌─ constexpr_exact_values.clm:8:29
+  8 │  constexpr bool m_negative = -1;
+    │                              ^^ would become `true`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(bool)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:9:27
+  9 │  constexpr float m_tenth = 0.1;
+    │                            ^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `float` literal: `0.1f`
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:10:31
+ 10 │  constexpr float m_in_parens = (0.1);
+    │                                ^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `float` literal: `0.1f`
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:11:32
+ 11 │  constexpr float m_below_zero = -0.1;
+    │                                 ^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:12:27
+ 12 │  constexpr float m_third = 1.0 / 3;
+    │                            ^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:13:39
+ 13 │  constexpr float m_too_close_to_zero = 1e-60;
+    │                                        ^^^^^ would become zero
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:14:25
+ 14 │  constexpr float m_odd = 16777217;
+    │                          ^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant does not fit in `float`
+    ┌─ constexpr_exact_values.clm:15:26
+ 15 │  constexpr float m_huge = 1e60;
+    │                           ^^^^ too large
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant does not fit in `unsigned char`
+    ┌─ constexpr_exact_values.clm:16:33
+ 16 │  constexpr unsigned char m_big = 300;
+    │                                  ^^^ would become `44`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: constant cannot be represented exactly in `double`
+    ┌─ constexpr_exact_values.clm:17:33
+ 17 │  constexpr double m_odd_double = 9007199254740993;
+    │                                  ^^^^^^^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(double)(...)` to convert it anyway
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:18:25
+ 18 │  constexpr int m_whole = 2.0;
+    │                          ^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the integer: `2`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:19:23
+ 19 │  constexpr int m_cut = 2.5;
+    │                        ^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:20:30
+ 20 │  constexpr int m_no_integer = 1e30;
+    │                               ^^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:21:30
+ 21 │  constexpr int m_minus_zero = -0.0;
+    │                               ^^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:22:31
+ 22 │  constexpr int m_of_branches = true ? 2 : 2.0;
+    │                                ^^^^^^^^^^^^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:23:28
+ 23 │  constexpr int m_of_float = HALF;
+    │                             ^^^^ expected `int`, found `float`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:24:32
+ 24 │  constexpr bool m_from_double = 1.0;
+    │                                 ^^^ expected `bool`, found `double`
+    = note: a `constexpr` constant of type `bool` needs the value of an integer
+    = help: write the conversion: `(bool)(...)`
+error: constant does not fit in `unsigned int`
+    ┌─ constexpr_exact_values.clm:27:30
+ 27 │      constexpr unsigned all = -1;
+    │                               ^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
+error: constant does not fit in `unsigned int`
+    ┌─ constexpr_exact_values.clm:28:31
+ 28 │      constexpr unsigned mask = ~0;
+    │                                ^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
+error: constant does not fit in `bool`
+    ┌─ constexpr_exact_values.clm:29:26
+ 29 │      constexpr bool two = 2;
+    │                           ^ would become `true`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(bool)(...)` to convert it anyway
+error: constant does not fit in `bool`
+    ┌─ constexpr_exact_values.clm:30:31
+ 30 │      constexpr bool negative = -1;
+    │                                ^^ would become `true`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(bool)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:31:29
+ 31 │      constexpr float tenth = 0.1;
+    │                              ^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `float` literal: `0.1f`
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:32:33
+ 32 │      constexpr float in_parens = (0.1);
+    │                                  ^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `float` literal: `0.1f`
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:33:34
+ 33 │      constexpr float below_zero = -0.1;
+    │                                   ^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:34:29
+ 34 │      constexpr float third = 1.0 / 3;
+    │                              ^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:35:41
+ 35 │      constexpr float too_close_to_zero = 1e-60;
+    │                                          ^^^^^ would become zero
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:36:27
+ 36 │      constexpr float odd = 16777217;
+    │                            ^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant does not fit in `float`
+    ┌─ constexpr_exact_values.clm:37:28
+ 37 │      constexpr float huge = 1e60;
+    │                             ^^^^ too large
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(float)(...)` to convert it anyway
+error: constant does not fit in `unsigned char`
+    ┌─ constexpr_exact_values.clm:38:35
+ 38 │      constexpr unsigned char big = 300;
+    │                                    ^^^ would become `44`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: constant cannot be represented exactly in `double`
+    ┌─ constexpr_exact_values.clm:39:35
+ 39 │      constexpr double odd_double = 9007199254740993;
+    │                                    ^^^^^^^^^^^^^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(double)(...)` to convert it anyway
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:40:27
+ 40 │      constexpr int whole = 2.0;
+    │                            ^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the integer: `2`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:41:25
+ 41 │      constexpr int cut = 2.5;
+    │                          ^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:42:32
+ 42 │      constexpr int no_integer = 1e30;
+    │                                 ^^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:43:32
+ 43 │      constexpr int minus_zero = -0.0;
+    │                                 ^^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:44:33
+ 44 │      constexpr int of_branches = true ? 2 : 2.0;
+    │                                  ^^^^^^^^^^^^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:45:30
+ 45 │      constexpr int of_float = HALF;
+    │                               ^^^^ expected `int`, found `float`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:46:34
+ 46 │      constexpr bool from_double = 1.0;
+    │                                   ^^^ expected `bool`, found `double`
+    = note: a `constexpr` constant of type `bool` needs the value of an integer
+    = help: write the conversion: `(bool)(...)`
+error: constant does not fit in `unsigned char`
+    ┌─ constexpr_exact_values.clm:53:30
+ 53 │  unsigned char big_variable = 300;
+    │                               ^^^ would become `44`
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: constant does not fit in `int`
+    ┌─ constexpr_exact_values.clm:54:20
+ 54 │  int cut_variable = 2.5;
+    │                     ^^^ would become `2`
+    = help: use `(int)(...)` to convert it anyway
+error: constant does not fit in `unsigned int`
+    ┌─ constexpr_exact_values.clm:56:48
+ 56 │  module type Limits { constexpr unsigned MOST = -1; }
+    │                                                 ^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ constexpr_exact_values.clm:59:29
+ 59 │      constexpr float TENTH = 0.1;
+    │                              ^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `float` literal: `0.1f`
+error: mismatched types
+    ┌─ constexpr_exact_values.clm:62:29
+ 62 │          constexpr int TWO = 2.0;
+    │                              ^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the integer: `2`

@@ -65,10 +65,12 @@ val local :
         constexpr int M = N * 2;    8
         constexpr int K = n;        error: attempt to use a non-constant value in a constant
         constexpr int L = L + 1;    error: cycle detected when evaluating `L`
+        constexpr unsigned A = -1;  error: constant does not fit in `unsigned int`
     }
     v}
 
-    As in C23, a constant that is `volatile` or `restrict` is an error.
+    As in C23, a value that the type does not have exactly is an error
+    ({!Constant.exactness}), and so is a `volatile` or a `restrict` constant.
 
     It is [None] when it has no value, which is reported here. A use of it says
     nothing more. *)
@@ -86,4 +88,4 @@ val at_module_level : Target.t -> around -> Interface.constant_in_type
 val initializer_ : Target.t -> around -> Interface.eval_const
 (** [initializer_ target around scope ~named ~name ~declared e] is the value of
     [e], the initializer of the `constexpr` constant that is declared at [name]
-    with the type [declared]. *)
+    with the type [declared]. Its rules are those of {!local}. *)

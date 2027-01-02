@@ -190,17 +190,30 @@ let conversion value ~into =
     | Ok becomes -> Becomes becomes
     | Error _ -> Has_no_value
 
-let keeps_value value ~(into : Ty.t) =
+type exactness = Exact | Another_number | Rounded | Not_an_integer
+
+let exactness value ~(into : Ty.t) =
+  let exact_or_else other ~exact = if exact then Exact else other in
   match (into, value) with
-  | (Integer _ | Bool), Floating_value _ -> false
-  | Integer ty, (Int_value _ | Bool_value _) -> Integer.fits ty (int_of value)
+  | (Integer _ | Bool), Floating_value _ -> Not_an_integer
+  | Integer ty, (Int_value _ | Bool_value _) ->
+      exact_or_else Another_number ~exact:(Integer.fits ty (int_of value))
   | Bool, (Int_value _ | Bool_value _) ->
-      Z.equal (int_of value) Z.zero || Z.equal (int_of value) Z.one
+      let number = int_of value in
+      exact_or_else Another_number
+        ~exact:(Z.equal number Z.zero || Z.equal number Z.one)
   | Floating ty, Floating_value { value; _ } ->
       (* A NaN is not equal to itself, and stays one. *)
-      Floating.compare Ne value value
-      || Floating.compare Eq (Floating.round ty value) value
-  | Floating ty, (Int_value _ | Bool_value _) -> Floating.has ty (int_of value)
+      let rounded = Floating.round ty value in
+      if Floating.is_finite value && not (Floating.is_finite rounded) then
+        Another_number
+      else
+        exact_or_else Rounded
+          ~exact:
+            (Floating.compare Ne value value
+            || Floating.compare Eq rounded value)
+  | Floating ty, (Int_value _ | Bool_value _) ->
+      exact_or_else Rounded ~exact:(Floating.has ty (int_of value))
   | ( (Integer _ | Floating _ | Bool),
       ( Null_value _ | Function_address _ | Address _ | Text_value _
       | Struct_value _ | Union_value _ | Case_value _ | Array_value _
@@ -210,7 +223,7 @@ let keeps_value value ~(into : Ty.t) =
       | Enum_union _ | Abstract _ | Array _ | Slice _ | Function _ | Enum _
       | Error ),
       _ ) ->
-      true
+      Exact
 
 let is_enumerator (enumerators : Ty.enumerator list) value =
   let value = int_of value in

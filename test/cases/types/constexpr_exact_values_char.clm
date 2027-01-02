@@ -1,0 +1,10 @@
+// A `char` is unsigned here.
+constexpr char LARGE = 200; // fine
+constexpr char NEGATIVE = -1;
+constexpr signed char SIGNED = -1; // fine
+
+int main() {
+    constexpr char negative = -1;
+    constexpr int ff = '\xff'; // fine: 255
+    return 0;
+}

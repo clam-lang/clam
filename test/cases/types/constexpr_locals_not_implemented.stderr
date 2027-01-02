@@ -1,66 +1,42 @@
-error: a `constexpr` constant in a function whose value changes in the conversion to `unsigned int` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:9:30
-  9 │      constexpr unsigned all = -1;
-    │                               ^^ 
-error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:10:29
- 10 │      constexpr float tenth = 0.1;
-    │                              ^^^ 
-error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:11:27
- 11 │      constexpr float odd = 16777217;
-    │                            ^^^^^^^^ 
-error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:12:25
- 12 │      constexpr int two = 2.0;
-    │                          ^^^ 
-error: a `constexpr` constant in a function whose value changes in the conversion to `bool` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:13:26
- 13 │      constexpr bool yes = 3;
-    │                           ^ 
-error: a `constexpr` constant of type `bool` in a function with a value of type `double` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:14:34
- 14 │      constexpr bool from_double = 1.0;
-    │                                   ^^^ 
 error: a `constexpr` constant of type `int*` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:21:30
- 21 │      constexpr int* pointer = nullptr;
+    ┌─ constexpr_locals_not_implemented.clm:4:30
+  4 │      constexpr int* pointer = nullptr;
     │                               ^^^^^^^ 
 error: a `constexpr` constant of type `int*?` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:22:32
- 22 │      constexpr int*? optional = nullptr;
+    ┌─ constexpr_locals_not_implemented.clm:5:32
+  5 │      constexpr int*? optional = nullptr;
     │                                 ^^^^^^^ 
 error: a `constexpr` constant of type `Point` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:23:29
- 23 │      constexpr Point point = { 1 };
+    ┌─ constexpr_locals_not_implemented.clm:6:29
+  6 │      constexpr Point point = { 1 };
     │                              ^^^^^ 
 error: a `constexpr` constant of type `int[2]` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:24:30
- 24 │      constexpr int[2] array = { 1, 2 };
+    ┌─ constexpr_locals_not_implemented.clm:7:30
+  7 │      constexpr int[2] array = { 1, 2 };
     │                               ^^^^^^^^ 
 error: a `constexpr` constant of type `const char[]` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:25:36
- 25 │      constexpr const char[] slice = "ab";
+    ┌─ constexpr_locals_not_implemented.clm:8:36
+  8 │      constexpr const char[] slice = "ab";
     │                                     ^^^^ 
 error: a `constexpr` constant of type `const char*` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:26:34
- 26 │      constexpr const char* text = c"ab";
+    ┌─ constexpr_locals_not_implemented.clm:9:34
+  9 │      constexpr const char* text = c"ab";
     │                                   ^^^^^ 
 error: a `constexpr` constant of type `const char[]` is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:27:31
- 27 │      constexpr auto inferred = "ab";
+    ┌─ constexpr_locals_not_implemented.clm:10:31
+ 10 │      constexpr auto inferred = "ab";
     │                                ^^^^ 
 error: `static` in a function is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:28:5
- 28 │      static constexpr int kept = 1; // one error, for `static`
+    ┌─ constexpr_locals_not_implemented.clm:11:5
+ 11 │      static constexpr int kept = 1; // one error, for `static`
     │      ^^^^^^ 
 error: cannot combine `constexpr` with `extern`
-    ┌─ constexpr_locals_not_implemented.clm:29:12
- 29 │      extern constexpr int elsewhere = 1;
+    ┌─ constexpr_locals_not_implemented.clm:12:12
+ 12 │      extern constexpr int elsewhere = 1;
     │      ------ ^^^^^^^^^ not allowed with `extern`
     │      │
     │      `extern` here
 error: a type name in the value of a constant is not implemented yet
-    ┌─ constexpr_locals_not_implemented.clm:30:37
- 30 │      constexpr int cast_from_name = (Point)1;
+    ┌─ constexpr_locals_not_implemented.clm:13:37
+ 13 │      constexpr int cast_from_name = (Point)1;
     │                                      ^^^^^ 

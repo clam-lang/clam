@@ -1,0 +1,67 @@
+// A `constexpr` constant has exactly the value that is written, at module level
+// and in a function alike.
+constexpr float HALF = 0.5;
+
+constexpr unsigned m_all = -1;
+constexpr unsigned m_mask = ~0;
+constexpr bool m_two = 2;
+constexpr bool m_negative = -1;
+constexpr float m_tenth = 0.1;
+constexpr float m_in_parens = (0.1);
+constexpr float m_below_zero = -0.1;
+constexpr float m_third = 1.0 / 3;
+constexpr float m_too_close_to_zero = 1e-60;
+constexpr float m_odd = 16777217;
+constexpr float m_huge = 1e60;
+constexpr unsigned char m_big = 300;
+constexpr double m_odd_double = 9007199254740993;
+constexpr int m_whole = 2.0;
+constexpr int m_cut = 2.5;
+constexpr int m_no_integer = 1e30;
+constexpr int m_minus_zero = -0.0;
+constexpr int m_of_branches = true ? 2 : 2.0;
+constexpr int m_of_float = HALF;
+constexpr bool m_from_double = 1.0;
+
+void f() {
+    constexpr unsigned all = -1;
+    constexpr unsigned mask = ~0;
+    constexpr bool two = 2;
+    constexpr bool negative = -1;
+    constexpr float tenth = 0.1;
+    constexpr float in_parens = (0.1);
+    constexpr float below_zero = -0.1;
+    constexpr float third = 1.0 / 3;
+    constexpr float too_close_to_zero = 1e-60;
+    constexpr float odd = 16777217;
+    constexpr float huge = 1e60;
+    constexpr unsigned char big = 300;
+    constexpr double odd_double = 9007199254740993;
+    constexpr int whole = 2.0;
+    constexpr int cut = 2.5;
+    constexpr int no_integer = 1e30;
+    constexpr int minus_zero = -0.0;
+    constexpr int of_branches = true ? 2 : 2.0;
+    constexpr int of_float = HALF;
+    constexpr bool from_double = 1.0;
+}
+
+// An error is reported once, where the constant is declared.
+unsigned use() { return m_all; }
+
+// A variable converts, and its messages say nothing of constants.
+unsigned char big_variable = 300;
+int cut_variable = 2.5;
+
+module type Limits { constexpr unsigned MOST = -1; }
+
+module holds(elem : Limits) {
+    constexpr float TENTH = 0.1;
+
+    float tenth() {
+        constexpr int TWO = 2.0;
+        return TENTH * TWO;
+    }
+}
+
+int main() { return 0; }

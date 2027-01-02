@@ -1,0 +1,22 @@
+module stdio = #include "<stdio.h>";
+
+// The argument, the result and the variables of a `constexpr` function convert
+// as in any other function. Only a constant has exactly the value written.
+constexpr unsigned same(unsigned n) { return n; }
+
+constexpr float tenth() { return 0.1; }
+
+constexpr int whole() {
+    int n = 2.0;
+    return n;
+}
+
+constexpr unsigned ALL = same(-1);
+constexpr float TENTH = tenth();
+constexpr int TWO = whole();
+
+int main() {
+    constexpr unsigned all = same(-1);
+    stdio::printf(c"%u %u %d %d\n", ALL, all, TENTH == 0.1f, TWO);
+    return 0;
+}

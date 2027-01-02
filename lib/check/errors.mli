@@ -628,6 +628,69 @@ val constant_does_not_fit :
     The label is ``would become `44` ``, and the help is the cast that does it.
 *)
 
+val constexpr_does_not_fit :
+  Source.Span.t -> becomes:Typed.constant -> Ty.t -> Diagnostic.t
+(** [constexpr_does_not_fit span ~becomes ty] is for the value of a `constexpr`
+    constant that would convert to another integer, to another `bool`, or to an
+    infinity. [becomes] is what it would be:
+
+    {v
+    constexpr unsigned all = -1;
+
+    error: constant does not fit in `unsigned int`
+    v}
+
+    The label is ``would become `4294967295` ``, and `too large` for a floating
+    type. A note says that a constant has the value that is written, and the
+    help is the cast. *)
+
+val constexpr_rounded :
+  Source.Span.t ->
+  becomes:Typed.constant ->
+  literal:string option ->
+  Ty.t ->
+  Diagnostic.t
+(** [constexpr_rounded span ~becomes ~literal ty] is for the value of a
+    `constexpr` constant that the floating type [ty] does not have, and that it
+    rounds to [becomes]:
+
+    {v
+    constexpr float tenth = 0.1;
+
+    error: constant cannot be represented exactly in `float`
+    v}
+
+    The label is `would be rounded`, or `would become zero` for `1e-60`. The
+    help is to write [literal], which is `0.1f` here. If it is [None], the help
+    is the cast: for a value that is not written as one floating literal, as
+    `1.0 / 3`, and for `1e-60`, as `1e-60f` is zero too. *)
+
+(** What to write instead of a floating value, where an integer is needed. *)
+type integer_help =
+  | Write_integer of Z.t  (** the 2 for the literal `2.0` *)
+  | Write_cast  (** `(int)(...)`, for `2.5` and for what is not a literal *)
+  | No_integer
+      (** nothing, as the type does not have the value: `1e30` as an `int` *)
+
+val constexpr_from_floating :
+  Source.Span.t ->
+  help:integer_help ->
+  expected:Ty.t ->
+  found:Ty.t ->
+  Diagnostic.t
+(** [constexpr_from_floating span ~help ~expected ~found] is for a `constexpr`
+    constant of the type [expected], which is an integer type or `bool`, whose
+    value is of the floating type [found]:
+
+    {v
+    constexpr int two = 2.0;
+
+    error: mismatched types
+    v}
+
+    The label is ``expected `int`, found `double` ``. The [help] here is
+    [Write_integer 2]. *)
+
 val constant_has_no_value : Source.Span.t -> Ty.t -> Diagnostic.t
 (** [constant_has_no_value span ty] is for a constant that not even a cast could
     convert to [ty]:
@@ -989,23 +1052,6 @@ val always_fails : Source.Span.t -> Constant.undefined -> Diagnostic.t
     v}
 
     See {!Failures} for how these are found. *)
-
-val constexpr_local_changes :
-  Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
-(** [constexpr_local_changes span ~from ~into] is for a `constexpr` constant in
-    a function that has a value C23 does not allow ({!Constant.keeps_value}). A
-    constant of a module is converted there, and the language has not settled
-    which of the two holds.
-
-    {v
-    constexpr float tenth = 0.1;
-
-    error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
-
-    constexpr int two = 2.0;
-
-    error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
-    v} *)
 
 val qualified_constexpr :
   Source.Span.t -> [ `Volatile | `Restrict ] -> Diagnostic.t

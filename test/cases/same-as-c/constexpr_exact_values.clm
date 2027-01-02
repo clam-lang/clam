@@ -1,0 +1,77 @@
+extern int putchar(int c);
+
+constexpr unsigned ALL = (unsigned)-1;
+constexpr float TENTH = 0.1f;
+constexpr float CAST_TENTH = (float)0.1;
+constexpr int TWO = (int)2.0;
+constexpr bool YES = (bool)2;
+constexpr unsigned char LARGE = 200;
+constexpr float HALF = 0.5;
+constexpr float EVEN = 16777216;
+constexpr double WIDER = 0.1f;
+constexpr float OF_FLOAT = TENTH;
+constexpr float MINUS_ZERO = -0.0;
+constexpr float INFINITE = 1e300 * 1e300;
+constexpr int OF_BOOL = true;
+
+bool check_module_level() {
+    return ALL == 4294967295u
+        && TENTH == CAST_TENTH
+        && TWO == 2
+        && YES
+        && LARGE == 200
+        && HALF == 0.5
+        && EVEN == 16777216.0
+        && WIDER == TENTH
+        && WIDER != 0.1
+        && OF_FLOAT == TENTH
+        && 1 / MINUS_ZERO < 0
+        && INFINITE > 1e300
+        && OF_BOOL == 1;
+}
+bool check_in_function() {
+    constexpr unsigned all = (unsigned)-1;
+    constexpr float tenth = 0.1f;
+    constexpr float cast_tenth = (float)0.1;
+    constexpr int two = (int)2.0;
+    constexpr bool yes = (bool)2;
+    constexpr bool one = 1;
+    constexpr double wider = 0.1f;
+    constexpr float minus_zero = -0.0;
+    constexpr float infinite = 1e300 * 1e300;
+    return all == ALL
+        && tenth == TENTH
+        && cast_tenth == TENTH
+        && two == TWO
+        && yes
+        && one
+        && wider == WIDER
+        && 1 / minus_zero < 0
+        && infinite == INFINITE;
+}
+
+// Only a constant has to have the value exactly.
+unsigned all_of_variable = -1;
+float tenth_of_variable = 0.1;
+int two_of_variable = 2.0;
+bool yes_of_variable = 3;
+
+bool check_variables() {
+    unsigned all = -1;
+    float tenth = 0.1;
+    int two = 2.0;
+    bool yes = 3;
+    return all == all_of_variable
+        && tenth == tenth_of_variable
+        && two == two_of_variable
+        && yes == yes_of_variable
+        && two == TWO;
+}
+
+int main() {
+    putchar(check_module_level() ? 'y' : 'n');
+    putchar(check_in_function() ? 'y' : 'n');
+    putchar(check_variables() ? 'y' : 'n');
+    putchar('\n');
+    return 0;
+}

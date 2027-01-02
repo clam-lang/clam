@@ -5465,6 +5465,47 @@ void f(int n) {
 }
 ```
 
+#### It has exactly the value that is written
+
+The type of a constant must have its value exactly, and an integer constant or a `bool` needs a value of an integer type. This holds at module level, in a function, in a module type and in a functor alike.
+
+```c
+constexpr unsigned ALL = -1;              // error: constant does not fit in `unsigned int`, it would become 4294967295
+constexpr bool YES = 2;                   // error: constant does not fit in `bool`, it would become `true`
+constexpr float TENTH = 0.1;              // error: constant cannot be represented exactly in `float`
+constexpr float ODD = 16777217;           // error: the same, as a `float` has 16777216 and 16777218
+constexpr int TWO = 2.0;                  // error: mismatched types, expected `int`, found `double`
+constexpr int CUT = 2.5;                  // error: the same
+
+constexpr unsigned CAST = (unsigned)-1;   // fine: the cast says that the value changes
+constexpr float LITERAL = 0.1f;           // fine: the literal is a `float`, and so is its value
+constexpr float HALF = 0.5;               // fine: a `float` has it exactly
+constexpr unsigned char LARGE = 200;      // fine: an `unsigned char` has it
+constexpr float INFINITE = 1e300 * 1e300; // fine: every floating type has the infinities, and NaN
+
+void f() {
+    constexpr unsigned all = -1;          // error: the same as at module level
+    constexpr int two = (int)2.0;         // fine
+}
+```
+
+Each help is what to write instead: `0.1f` for `0.1`, `2` for `2.0`, and the cast where no literal has the value: for `-1` as an `unsigned`, for `2.5` as an `int`, and for `1e-60` as a `float`, as `1e-60f` is zero.
+
+Only a constant follows this rule. A variable, an argument and a result convert as before, also in a `constexpr` function:
+
+```c
+unsigned all = -1;                                   // fine: 4294967295
+float tenth = 0.1;                                   // fine: rounded
+
+constexpr unsigned same(unsigned n) { return n; }
+
+constexpr unsigned ALL = same(-1);                   // fine: the argument converts, and the result is an `unsigned`
+```
+
+- This is C23's rule (6.7.2), and it is a safe default: the value that a reader sees is the value that the constant has.
+- The alternative was to convert the value as that of a variable. A constant at module level did that before. It would break the standard, and `constexpr unsigned ALL = -1;` is not worth that, as a cast says the same.
+- An expression of an integer type can have floating operands, as in `constexpr int N = (int)(1.5 + 2);` and `constexpr bool LESS = 1.5 < 2.5;`. C23 leaves it to the implementation whether that is an integer constant expression (6.6): clang accepts it, and gcc rejects it with `-pedantic-errors`. Clam accepts it, as it does in the length of an array.
+
 #### It is not `volatile` or `restrict`
 
 A `volatile` variable is read from memory each time, and a constant is not in memory. C23 forbids the qualifier (6.7.2), and `restrict` too. `_Atomic`, the third one that it names, is not supported yet on any variable.
@@ -5537,24 +5578,6 @@ int[area(2)] cells = {};             // an `int[18]`
 #### What is not implemented
 
 As at module level, each of these says that it is not implemented yet: a constant of a pointer, a slice, an array, a struct or a union, `&N`, and a name of a type in the value. So does `static` on a constant, as on any variable in a function.
-
-C23 and the constants of a module disagree on these, so they are not decided, and are not implemented in a function:
-
-```c
-constexpr unsigned ALL = -1;         // fine: 4294967295
-constexpr float TENTH = 0.1;         // fine: rounded to a `float`
-constexpr int TWO = 2.0;             // fine: 2
-
-void f() {
-    constexpr unsigned all = -1;     // error: a `constexpr` constant in a function whose value changes in the conversion to `unsigned int` is not implemented yet
-    constexpr float tenth = 0.1;     // error: a `constexpr` constant in a function whose value changes in the conversion to `float` is not implemented yet
-    constexpr int two = 2.0;         // error: a `constexpr` constant of type `int` in a function with a value of type `double` is not implemented yet
-    constexpr unsigned some = 1;     // fine: the value stays the same
-    constexpr float half = 0.5;      // fine: a `float` has it exactly
-}
-```
-
-C23 rejects all three. It wants a value that the type has exactly, and an integer constant expression for an integer, so that the constant is what is written.
 
 ### Conditional compilation
 

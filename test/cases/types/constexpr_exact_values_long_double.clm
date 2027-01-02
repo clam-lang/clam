@@ -1,0 +1,11 @@
+// A `long double` has more digits than a `double` here.
+constexpr double TENTH = 0.1L;
+constexpr double TINY = 1e-400L;
+constexpr double HUGE = 1e400L;
+constexpr double HALF = 0.5L; // fine
+constexpr long double MORE = 0.1; // fine
+
+int main() {
+    constexpr double tenth = 0.1L;
+    return 0;
+}
