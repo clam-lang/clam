@@ -1,0 +1,44 @@
+error: `call` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:64:26
+ 64 │  module sealed : Strict = wrong; // error: each of the five breaks a promise of `Strict`
+    │                           ^^^^^ expected `int(int(int*)*)`, found `int(int(int*?)*)`
+error: `give` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:64:26
+ 64 │  module sealed : Strict = wrong; // error: each of the five breaks a promise of `Strict`
+    │                           ^^^^^ expected `int*()`, found `int*?()`
+error: `held` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:64:26
+ 64 │  module sealed : Strict = wrong; // error: each of the five breaks a promise of `Strict`
+    │                           ^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: `read` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:64:26
+ 64 │  module sealed : Strict = wrong; // error: each of the five breaks a promise of `Strict`
+    │                           ^^^^^ expected `int(int*?)`, found `int(int*)`
+error: `slot` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:64:26
+ 64 │  module sealed : Strict = wrong; // error: each of the five breaks a promise of `Strict`
+    │                           ^^^^^ expected `int*`, found `int*?`
+error: `call` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:65:23
+ 65 │  module applied = user(wrong); // error: the same for an argument
+    │                        ^^^^^ expected `int(int(int*)*)`, found `int(int(int*?)*)`
+error: `give` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:65:23
+ 65 │  module applied = user(wrong); // error: the same for an argument
+    │                        ^^^^^ expected `int*()`, found `int*?()`
+error: `held` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:65:23
+ 65 │  module applied = user(wrong); // error: the same for an argument
+    │                        ^^^^^ expected `int(int*?)*`, found `int(int*)*`
+error: `read` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:65:23
+ 65 │  module applied = user(wrong); // error: the same for an argument
+    │                        ^^^^^ expected `int(int*?)`, found `int(int*)`
+error: `slot` does not have the type that the module type gives it
+    ┌─ function_null_modules.clm:65:23
+ 65 │  module applied = user(wrong); // error: the same for an argument
+    │                        ^^^^^ expected `int*`, found `int*?`
+error: module does not have everything that its module type declares
+    ┌─ function_null_modules.clm:70:24
+ 70 │  module back : Strict = as_loose; // error: `as_loose` shows only what `Loose` has
+    │                         ^^^^^^^^ missing `held`, `slot`

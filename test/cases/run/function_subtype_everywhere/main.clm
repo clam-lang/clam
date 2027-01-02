@@ -1,0 +1,88 @@
+// Each way to use a pointer to a function as one of a supertype, and calls of it
+module h = #include "own.h";
+module io = #include "<stdio.h>";
+
+type Desc = struct h::desc;
+
+int may_be_null(int*? p) { return 0; }
+int never_null(int* p) { return 0; }
+int own(Desc* p) { return 0; }
+int less(h::less_t* p) { return 0; }
+
+// Parameters go the other way round: a caller can be asked for more
+int(int*)* p1 = may_be_null; // fine: no null is given
+int(int* restrict)* p3 = never_null; // fine: the caller promises it for nothing
+int(h::more_t*)* p5 = own; // fine: a multiple of 16 is one of 8
+int(Desc*)* p7 = less; // fine
+int(int* restrict)* p9 = may_be_null; // fine: two promises at once
+
+int* gives() { return &one; }
+h::more_t* gives_more() { return &aligned; }
+
+int one = 1;
+Desc plain = { 1, 2, 3 };
+h::more_t aligned = { 1, 2, 3 };
+
+// Results go the same way: a function can promise more
+int*?()* r1 = gives; // fine
+Desc*()* r3 = gives_more; // fine
+Desc*?()* r5 = gives_more; // fine: both
+
+// A function in a function: twice around is the same way again
+int call_never_null(int(int*)* f) { return 0; }
+int call_own(int(Desc*)* f) { return 0; }
+int call_strict(int(int* restrict)* f) { return 0; }
+int call_or_not(int(int*)*? f) { return 0; }
+
+int(int(int*?)*)* n1 = call_never_null; // fine: it gives no null to a function that takes one
+int(int(h::less_t*)*)* n3 = call_own; // fine
+int(int(int*)*)* n5 = call_strict; // fine: it calls with a promise that is not needed
+int(int(int*)*)* n8 = call_or_not; // fine: the pointer to a function is not null either
+
+int(int*?)* gives_function() { return may_be_null; }
+
+int(int*)*()* f1 = gives_function; // fine: in a result, as for the pointer itself
+int(int*)*?()* f2 = gives_function; // fine
+
+// Three deep
+int deep(int(int(int*?)*)* f) { return 0; }
+
+int(int(int(int*)*)*)* d1 = deep; // fine: around three times
+int(int(int(int* restrict)*)*)* d2 = deep; // fine
+
+int real(int*? p) { return p == nullptr ? 7 : *p; }
+int real_desc(Desc* p) { return (int)p.len; }
+int real_less(h::less_t* p) { return (int)p.len; }
+int calls(int(int*)* f) { return f(&one); }
+int calls_desc(int(Desc*)* f) { return f(&plain); }
+int calls_calls(int(int(int*?)*)* f) { return f(real); }
+
+int main() {
+    int(int*)* a = real; // a function that takes a null, as one that is given none
+    int(int* restrict)* b = real;
+    int(h::more_t*)* c = real_desc;
+    int(Desc*)* d = real_less;
+    int(int(int*?)*)* e = calls; // `calls` gives its argument no null
+    int(int(h::less_t*)*)* f = calls_desc;
+    int(int(int(int*)*)*)* g = calls_calls;
+    int(int*)*? maybe = real;
+    io::printf(
+        c"%d %d %d %d %d %d %d %d\n",
+        a(&one),
+        b(&one),
+        c(&aligned),
+        d(&plain),
+        e(real),
+        f(real_less),
+        g(calls),
+        maybe!(&one)
+    );
+    io::printf(
+        c"%d %d %d %d\n",
+        *r1()!,
+        (int)r3().len,
+        (int)r5()!.len,
+        f1()(&one) + f2()!(&one) + d1(n8) + p9(&one) + n8(real)
+    );
+    return 0;
+}

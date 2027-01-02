@@ -1,0 +1,12 @@
+int takes_null(int*? p); // error: the `.clm` takes no null
+int* gives(); // error: the `.clm` gives one that may be null
+int(int*?)* held; // error: a variable, which can be written: the `.clm` has an `int(int*)*`
+int(int*)* held_strict; // error: the other way round, a variable too
+int* slot; // error: the `.clm` has an `int*?`
+int*? slot_null; // error: the `.clm` has an `int*`
+int fine(int* p); // fine: the `.clm` takes a null too
+int*? fine_result(); // fine: the `.clm` never gives a null
+int apply(int(int*?)* f); // fine: the `.clm` asks less of `f`
+int apply_wrong(int(int*)* f); // error: the `.clm` gives `f` a null
+int aliased(int* p, int* q); // error: the `.clm` has `restrict` on both
+int plain(int* restrict p); // fine

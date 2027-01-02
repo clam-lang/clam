@@ -1,0 +1,74 @@
+// Modules that promise more than their module type asks for, called through it
+module io = #include "<stdio.h>";
+
+module type Strict {
+    int read(int*? p); // callers may give a null
+    int* give(); // callers take the result for never null
+    int(int*?)* held; // a variable
+    int* slot; // a variable
+    int call(int(int*)* f); // callers give a function that takes no null
+}
+
+module type Loose {
+    int read(int* p);
+    int*? give();
+    int call(int(int*?)* f);
+}
+
+int one = 1;
+
+int never_null(int* p) { return *p; }
+
+int may_be_null(int*? p) { return p == nullptr ? 0 : *p; }
+
+module modest {
+    int read(int* p) { return *p; }
+
+    int*? give() { return nullptr; }
+
+    int(int*)* held = never_null;
+    int*? slot = nullptr;
+
+    int call(int(int*?)* f) { return f(nullptr); }
+}
+
+module right {
+    int read(int*? p) { return p == nullptr ? 0 : *p; }
+
+    int* give() { return &one; }
+
+    int(int*?)* held = may_be_null;
+    int* slot = &one;
+
+    int call(int(int*)* f) { return f(&one); }
+}
+
+module user(s : Strict) {
+    int all() {
+        s::held = may_be_null; // fine by `Strict`
+        return s::read(nullptr)
+            + *s::give()
+            + s::held(nullptr)
+            + *s::slot
+            + s::call(never_null);
+    }
+}
+
+module loose_user(l : Loose) {
+    int all() {
+        int*? got = l::give();
+        return l::read(&one)
+            + (got == nullptr ? 0 : *got)
+            + l::call(may_be_null);
+    }
+}
+
+module ok = user(right); // fine
+module loose = loose_user(right); // fine: `right` promises more than `Loose` asks
+module loose_modest = loose_user(modest); // fine: `modest` is a `Loose`, and no `Strict`
+module as_loose : Loose = right; // fine
+
+int main() {
+    io::printf(c"%d %d %d\n", ok::all(), loose::all(), loose_modest::all());
+    return 0;
+}

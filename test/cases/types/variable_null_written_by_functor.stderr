@@ -1,0 +1,24 @@
+error: `held` does not have the type that the module type gives it
+    ┌─ variable_null_written_by_functor.clm:31:28
+ 31 │  module sealed : Writable = strict; // error: three variables with a promise that `Writable` does not keep
+    │                             ^^^^^^ expected `int(int*)*`, found `int(int*?)*`
+error: `place` does not have the type that the module type gives it
+    ┌─ variable_null_written_by_functor.clm:31:28
+ 31 │  module sealed : Writable = strict; // error: three variables with a promise that `Writable` does not keep
+    │                             ^^^^^^ expected `int*?*`, found `int**`
+error: `slot` does not have the type that the module type gives it
+    ┌─ variable_null_written_by_functor.clm:31:28
+ 31 │  module sealed : Writable = strict; // error: three variables with a promise that `Writable` does not keep
+    │                             ^^^^^^ expected `int*?`, found `int*`
+error: `held` does not have the type that the module type gives it
+    ┌─ variable_null_written_by_functor.clm:32:26
+ 32 │  module applied = through(strict); // error: the same
+    │                           ^^^^^^ expected `int(int*)*`, found `int(int*?)*`
+error: `place` does not have the type that the module type gives it
+    ┌─ variable_null_written_by_functor.clm:32:26
+ 32 │  module applied = through(strict); // error: the same
+    │                           ^^^^^^ expected `int*?*`, found `int**`
+error: `slot` does not have the type that the module type gives it
+    ┌─ variable_null_written_by_functor.clm:32:26
+ 32 │  module applied = through(strict); // error: the same
+    │                           ^^^^^^ expected `int*?`, found `int*`

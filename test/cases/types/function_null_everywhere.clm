@@ -1,0 +1,76 @@
+// A function that takes no null, in each place that has a type for it. C has one
+// type for both, so nothing but this check finds them.
+type Table = struct {
+    int(int*?)* takes_null;
+    int*()* gives;
+    int(int*)*? maybe;
+};
+
+int may_be_null(int*? p) { return 0; }
+
+int never_null(int* p) { return *p; }
+
+int*? gives_null() { return nullptr; }
+
+int one = 1;
+
+int* gives() { return &one; }
+
+int(int*)* held = never_null;
+int(int*?)* held_null = may_be_null;
+
+int(int*?)* chosen(bool c) {
+    return c ? may_be_null : never_null; // error: this branch takes no null
+}
+
+int(int*?)* chosen_back(bool c) {
+    return c ? never_null : may_be_null; // error: in the other order too
+}
+
+int*()* chosen_result(bool c) {
+    return c ? gives : gives_null; // error: this branch gives a null
+}
+
+int through_auto(bool c) {
+    auto f = c ? may_be_null : never_null;
+    return f(nullptr); // error: `f` is an `int(int*)*`
+}
+
+Table table = { never_null, gives, never_null }; // error: the first member
+Table table2 = { may_be_null, gives_null, nullptr }; // error: the second member
+
+int(int*?)*[2] both = { may_be_null, never_null }; // error: the second element
+
+int(int*?)* returned() {
+    return held; // error
+}
+
+int call(int(int*?)* f) { return f(nullptr); }
+
+int given() {
+    return call(never_null) + call(held); // error: both
+}
+
+int assigned() {
+    held_null = never_null; // error
+    held_null = held; // error
+    return 0;
+}
+
+int literal() {
+    auto t = (Table){ never_null, gives, nullptr }; // error: the first member
+    return 0;
+}
+
+int(int*?)*? optional = held; // error: also as a pointer that may be null
+int(int*?)*? optional2 = (int(int*)*?)nullptr; // error: also if it is a null
+
+int deref() {
+    int(int*?)* f = *&held; // error
+    return (&held_null == &held) ? 1 : 0; // error: neither is a subtype of the other
+}
+
+int in_slice(int(int*)*[] fs) {
+    int(int*?)*[] nulls = fs; // error: a slice, through which one could be stored
+    return 0;
+}

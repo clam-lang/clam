@@ -1,0 +1,37 @@
+// A variable of a module has the type of its member exactly, as a functor can
+// store in it
+int one = 1;
+
+int never_null(int* p) { return *p; }
+
+int may_be_null(int*? p) { return p == nullptr ? 0 : *p; }
+
+module type Writable {
+    int*? slot; // can be set to null through the module type
+    int(int*)* held; // can be set to a function that takes no null
+    int*?* place; // a pointer to a pointer
+}
+
+module strict {
+    int* slot = &one;
+    int(int*?)* held = may_be_null;
+    int* kept = &one;
+    int** place = &kept;
+}
+
+module through(w : Writable) {
+    int break_it() {
+        w::slot = nullptr;
+        w::held = never_null;
+        *w::place = nullptr;
+        return 0;
+    }
+}
+
+module sealed : Writable = strict; // error: three variables with a promise that `Writable` does not keep
+module applied = through(strict); // error: the same
+
+int main() {
+    applied::break_it();
+    return *strict::slot + strict::held(nullptr) + *strict::kept; // each would be a null, or be given one
+}
