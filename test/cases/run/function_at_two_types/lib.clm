@@ -1,0 +1,6 @@
+module impl {
+    int next(int* p) { return *p + 1; }
+}
+
+module a = impl;
+module b = impl;

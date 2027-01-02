@@ -1,0 +1,6 @@
+module type Strict { int next(int* restrict p); }
+
+module type Plain { int next(int* p); }
+
+module a : Strict;
+module b : Plain;

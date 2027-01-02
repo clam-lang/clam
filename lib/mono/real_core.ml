@@ -7,25 +7,34 @@ type names = {
   definition : Symbol.t -> Symbol.t;
 }
 
-(* A C symbol is here once for each type that it is declared with. More than one
-   is an error, which the driver reports. *)
+(* One is here once for each type that it is used with: a function can stand for
+   members of two module types, which promise different things. For a C symbol,
+   two types can also be an error, which the driver reports. *)
 let once imports =
+  let add_to others import =
+    if List.exists (Core_type.equal_imports import) others then None
+    else Some (import :: others)
+  in
   let add ((symbols, c), imports) import =
     match Core_type.imported import with
-    | Native symbol when Symbol.Set.mem symbol symbols -> ((symbols, c), imports)
-    | Native symbol -> ((Symbol.Set.add symbol symbols, c), import :: imports)
-    | C_symbol name ->
+    | Native symbol -> (
+        let others =
+          Symbol.Map.find_opt symbol symbols |> Option.value ~default:[]
+        in
+        match add_to others import with
+        | None -> ((symbols, c), imports)
+        | Some all -> ((Symbol.Map.add symbol all symbols, c), import :: imports)
+        )
+    | C_symbol name -> (
         let others = String.Map.find_opt name c |> Option.value ~default:[] in
-        if List.exists (Core_type.equal_imports import) others then
-          ((symbols, c), imports)
-        else
-          ( (symbols, String.Map.add name (import :: others) c),
-            import :: imports )
+        match add_to others import with
+        | None -> ((symbols, c), imports)
+        | Some all -> ((symbols, String.Map.add name all c), import :: imports))
     | Header_function _ | Header_variable _ | Header_macro _ ->
         ((symbols, c), imports)
   in
   let _, imports =
-    List.fold ~init:((Symbol.Set.empty, String.Map.empty), []) add imports
+    List.fold ~init:((Symbol.Map.empty, String.Map.empty), []) add imports
   in
   List.rev imports
 
