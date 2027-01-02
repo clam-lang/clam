@@ -102,7 +102,7 @@ Error save(int n) {
 
 int main() {
     save(1);                       // warning: unused `Error` that must be used
-    (void)save(1);                 // fine: the cast uses it
+    (void)save(1);                 // fine: the cast says that it is meant
     return 0;
 }
 ```
@@ -117,7 +117,7 @@ The table has the body of a struct, a union, an enum or an enum union, or the sy
 | the `Error` that a `.clm` defines | the `type Error;` of its `.clmi` | `mark_nodiscard` |
 | `a::Both`, for a `module a = twice(disk);` | the `Both` in the body of `twice` | nobody: `Nodiscard_types.find` looks for the type in the functor |
 
-`Statement` checks the two places that throw a value away, a statement that is an expression and the lists of a `for`, with `Expression.ignored`. That is `infer`, and then a look at what came out. It follows the tree and the checked value side by side: the tree has the parentheses and the `(void)` that were written, and the value has the function and the type. In `a ? next() : 0` it goes into both branches.
+`Statement` checks the two places that throw a value away, a statement that is an expression and the lists of a `for`, with `Expression.ignored`. That is `infer`, and then a look at what came out. It follows the tree and the checked value side by side: the tree has the parentheses and the `(void)` that were written, and the value has the function and the type. In `a ? next() : 0` it goes into both branches, and in `(long)next()` into what is cast.
 
 ### What a header says is read from the text of clang
 

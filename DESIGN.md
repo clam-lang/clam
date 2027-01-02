@@ -5404,6 +5404,8 @@ int main() {
     save(1);                       // warning: unused `Error` that must be used
     Error e = save(2);             // fine, also if nothing reads `e`
     next() > 1 ? next() : 0;       // warning for the second call: the first one is used
+    (long)next();                  // warning: the cast only hands the result on
+    (void)next();                  // fine: this one says that it is meant
     for (next(); e.code < 2; next()) { // warning for the first and the last one
         e.code++;
     }
@@ -5416,6 +5418,8 @@ int main() {
 ```
 
 The mark of a type goes where the type goes, and that of a function belongs to the name, as in C23. So a call through a pointer is only warned of for its type.
+
+Clang warns of a cast too, as of `(long)next();`. Only one to `void` says that the result is not wanted.
 
 #### A `noreturn` function does not return
 

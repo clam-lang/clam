@@ -391,7 +391,7 @@ The declarations of a function in Clam agree on all that a caller can see. This 
 
 ### Attributes
 
-Attribute syntax is C23's (6.7.13). Clam has the attributes of C23, and `[[export("name")]]` (section 9). A name with `__` around it is the same attribute, and `_Noreturn` is `noreturn`. Any other attribute, with or without a prefix, is an error, where C23 ignores it: ``cannot find attribute `nodiscrad` ``. Attributes in a C header are not concerned.
+Attribute syntax is C23's (6.7.13). Clam has the attributes of C23, and `[[export("name")]]` (section 9). A name with `__` around it is the same attribute, and `[[_Noreturn]]` is `[[noreturn]]`. The keyword `_Noreturn` is not implemented yet. Any other attribute, with or without a prefix, is an error, where C23 ignores it: ``cannot find attribute `nodiscrad` ``. Attributes in a C header are not concerned.
 
 | Attribute | Argument | Where |
 |---|---|---|
@@ -408,7 +408,7 @@ Attribute syntax is C23's (6.7.13). Clam has the attributes of C23, and `[[expor
 
 **`deprecated`.** Each use of the name is a warning, ``use of deprecated function `f` ``, with the text. A use in a declaration that is `deprecated` itself is none. A second name, as in `module b = a;` or `type B = A;`, is a use of the first, and is not deprecated by it. A name that a `using` brings in is not used there, and a module in the path of the `using`, or after `using module`, is.
 
-**`nodiscard`.** A call is a *nodiscard call* if it names a function with the attribute, or if the type of its result is one with it. A warning is given if its result is ignored: where the call is an expression statement, an expression in the first or the last part of a `for`, or an operand after the `?` of a conditional expression in such a place, with or without parentheses. A cast to `void` is no such place. On a function that returns `void` the attribute has no effect, which is a warning. There is no comma operator, so these are all the places. A function, a struct, a union or an enum of a C header that has `nodiscard` or `warn_unused_result` has the attribute.
+**`nodiscard`.** A call is a *nodiscard call* if it names a function with the attribute, or if the type of its result is one with it. A warning is given if its result is ignored: where the call is an expression statement, an expression in the first or the last part of a `for`, an operand after the `?` of a conditional expression in such a place, or what a cast in such a place converts, with or without parentheses. The operand of a cast to `void` is no such place. On a function that returns `void` the attribute has no effect, which is a warning. There is no comma operator, so these are all the places. A function, a struct, a union or an enum of a C header that has `nodiscard` or `warn_unused_result` has the attribute.
 
 **`noreturn`.** What follows a call that names a function with the attribute cannot be reached, if the call is evaluated whenever control reaches it. In such a function a `return`, and an end of the body that can be reached, are errors. A call through a pointer can return. A function that a C header declares as `noreturn`, `_Noreturn` or `__attribute__((noreturn))` has the attribute.
 

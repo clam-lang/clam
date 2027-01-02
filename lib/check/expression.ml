@@ -678,51 +678,6 @@ let never_returns st callee =
   | Some (_, { returns = Never_returns; _ }) -> true
   | Some (_, { returns = Returns; _ }) | None -> false
 
-(* The call that is all of [e], without what converts its result for a `?:`. In
-   `(int)f()` the call is only a part of [e], and the cast uses the result. *)
-let rec call_that_is e (value : Typed.expr) =
-  match value.kind with
-  | Call { callee; _ } when Source.Span.equal value.span (expr_span e) ->
-      Some (callee, value.ty)
-  | Convert { value; _ } | Coerce value -> call_that_is e value
-  | _ -> None
-
-let rec without_conversions (value : Typed.expr) =
-  match value.kind with
-  | Convert { value; _ } | Coerce value -> without_conversions value
-  | _ -> value
-
-let warn_of_unused_result st e callee ty =
-  match named_callee st callee with
-  | Some (symbol, { nodiscard = Some mark; _ }) ->
-      report_expr st e (fun span ->
-          Errors.unused_result_of_function span (Symbol.name symbol) mark)
-  | Some (_, { nodiscard = None; _ }) | None ->
-      Interface.Nodiscard_types.find ty
-        (Interface.Elaborate.nodiscard (State.bodies st))
-      |> Option.iter (fun mark ->
-          report_expr st e (fun span ->
-              Errors.unused_result_of_type span ty mark))
-
-(* Nothing uses the result of a call that is a whole statement, or a branch of a
-   `?:` that is one. *)
-let rec warn_of_ignored st e (value : Typed.expr) =
-  match without_parens e with
-  | Expr_call _ as call ->
-      call_that_is call value
-      |> Option.iter (fun (callee, ty) ->
-          warn_of_unused_result st call callee ty)
-  | Expr_cond c -> (
-      match (without_conversions value).kind with
-      | Conditional { then_; else_; condition = _ } ->
-          warn_of_ignored_branch st (Expr_cond.then_ c) then_;
-          warn_of_ignored_branch st (Expr_cond.else_ c) else_
-      | _ -> ())
-  | _ -> ()
-
-and warn_of_ignored_branch st branch value =
-  Option.iter (fun e -> warn_of_ignored st e value) branch
-
 (* Reports a function that can only be called where [e] is not what is called. *)
 let report_only_called (st : State.t) e = function
   | Function_at { kind = Function symbol; _ } ->
@@ -2332,6 +2287,53 @@ and call_function st c callee signature =
     let args = arguments st signature.params args ~asked_by in
     if never_returns st callee then Flow.stop st.flow;
     typed (node_span c) (Call { callee; args }) signature.result
+
+(* The call that is all of [e], without what converts its result. *)
+let rec call_that_is e (value : Typed.expr) =
+  match value.kind with
+  | Call { callee; _ } when Source.Span.equal value.span (expr_span e) ->
+      Some (callee, value.ty)
+  | Convert { value; _ } | Coerce value -> call_that_is e value
+  | _ -> None
+
+let rec without_conversions (value : Typed.expr) =
+  match value.kind with
+  | Convert { value; _ } | Coerce value -> without_conversions value
+  | _ -> value
+
+let warn_of_unused_result st e callee ty =
+  match named_callee st callee with
+  | Some (symbol, { nodiscard = Some mark; _ }) ->
+      report_expr st e (fun span ->
+          Errors.unused_result_of_function span (Symbol.name symbol) mark)
+  | Some (_, { nodiscard = None; _ }) | None ->
+      Interface.Nodiscard_types.find ty
+        (Interface.Elaborate.nodiscard (State.bodies st))
+      |> Option.iter (fun mark ->
+          report_expr st e (fun span ->
+              Errors.unused_result_of_type span ty mark))
+
+(* Nothing uses the result of a call that is a whole statement, or a part of one
+   that only hands it on: what a cast converts, or a branch of a `?:`. A cast to
+   `void` says that this is meant. *)
+let rec warn_of_ignored st e (value : Typed.expr) =
+  match (without_parens e, cast_written st (without_parens e)) with
+  | _, Some { into = Void; _ } -> ()
+  | _, Some { operand; _ } -> warn_of_ignored st operand value
+  | (Expr_call _ as call), None ->
+      call_that_is call value
+      |> Option.iter (fun (callee, ty) ->
+          warn_of_unused_result st call callee ty)
+  | Expr_cond c, None -> (
+      match (without_conversions value).kind with
+      | Conditional { then_; else_; condition = _ } ->
+          warn_of_ignored_branch st (Expr_cond.then_ c) then_;
+          warn_of_ignored_branch st (Expr_cond.else_ c) else_
+      | _ -> ())
+  | _, None -> ()
+
+and warn_of_ignored_branch st branch value =
+  Option.iter (fun e -> warn_of_ignored st e value) branch
 
 let ignored st e =
   let value = infer st e in

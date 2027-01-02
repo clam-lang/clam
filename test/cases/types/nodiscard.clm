@@ -13,6 +13,7 @@
 };
 
 type Failure = Error;
+type Number = long;
 
 Error save(int n) { return { n }; }
 
@@ -57,8 +58,18 @@ int main() {
     e.code > 1 ? next() : plain();
     (e.code > 1 ? (next()) : e.code > 2 ? 2.5 : next());
     next() > 1 ? nothing() : (void)next();
-    (long)next(); // the cast uses it
     next() + 1;
+
+    // Another cast only hands the result on.
+    (long)next();
+    (long)(e.code > 1 ? next() : 2);
+    e.code > 1 ? (long)next() : 2;
+    (Number)((next()));
+    (bool)(long)next();
+    (int)kind();
+    (Failure)save(1);
+    (void)(long)next();
+
     for (next(), save(3); e.code < 2; next(), n += 1) {
         e.code++;
     }
