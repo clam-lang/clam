@@ -1,6 +1,7 @@
 (library
  (name semantic_test)
- (inline_tests)
+ (inline_tests
+  (deps ../../../test/clang_in_use/clang.txt))
  (flags
   (:standard -open Stdx))
  (libraries

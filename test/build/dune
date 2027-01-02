@@ -11,6 +11,7 @@
   %{bin:clam}
   %{bin:clamc}
   %{bin:clam-fmt}
+  ../clang_in_use/clang.txt
   (env_var CFLAGS)))
 
 (cram

@@ -5,6 +5,10 @@ let is_expected path =
   && ((Unix.stat path).st_size > 0
      || failwith (path ^ " is empty: remove it, or the case expects nothing"))
 
+(* Changes with the `clang` on the `PATH`, which `clamc` asks where the headers of C
+   are. The rules are included in `test/cases/check`. *)
+let clang_in_use = " ../../clang_in_use/clang.txt"
+
 (* [input] is the file given to clamc or clam, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
    What a compiled case writes to stdout is C or Core, and is expected in a `.c`
@@ -27,11 +31,11 @@ let rule ~command ~id ~base ~input ~deps =
       Format.fprintf ppf " %s" ext
   in
   Format.printf
-    "(rule (alias runtest) (deps %%{bin:clamc} %%{bin:clam}%s%s) (action \
+    "(rule (alias runtest) (deps %%{bin:clamc} %%{bin:clam}%s%s%s) (action \
      (progn (run %%{exe:../../gen/run_case.exe} %%{bin:clamc} %%{bin:clam} %s \
      %%{dep:../%s} %s%a%a) (diff? ../%s%s %s.stdout.actual) (diff? \
      ../%s.stderr %s.stderr.actual))))\n"
-    compiles deps
+    clang_in_use compiles deps
     (Command.to_string command)
     input id pp_keep (stdout, ".stdout") pp_keep (".stderr", ".stderr") base
     stdout id base id
@@ -39,11 +43,11 @@ let rule ~command ~id ~base ~input ~deps =
 (* [input] is a C program, which must print the same as the case. *)
 let rule_as_c ~id ~base ~input =
   Format.printf
-    "(rule (alias runtest) (deps (env_var CFLAGS)) (action (progn \
+    "(rule (alias runtest) (deps%s (env_var CFLAGS)) (action (progn \
      (with-stdout-to %s.as_c.actual (system \"clang -x c -std=c23 -w \
      -ffp-contract=off $CFLAGS -o %s.as_c %%{dep:../%s} && ./%s.as_c\")) (diff \
      ../%s.stdout %s.as_c.actual))))\n"
-    id id input id base id
+    clang_in_use id id input id base id
 
 (* What a case's files have in common, without an extension. *)
 let base dir f =

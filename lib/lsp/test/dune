@@ -1,6 +1,7 @@
 (library
  (name clam_lsp_test)
- (inline_tests)
+ (inline_tests
+  (deps ../../../test/clang_in_use/clang.txt))
  (flags
   (:standard -open Stdx))
  (libraries stdx fs source clam_lsp test_fixture yojson unix threads.posix)

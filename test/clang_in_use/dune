@@ -1,0 +1,14 @@
+; What the `clang` on the `PATH` says of its version, and of where it is and looks
+; for headers. Dune does not see which programs a test runs. So each test that runs
+; `clang` depends on this file, and runs again when another `clang` comes first on
+; the `PATH`, or after an update of it.
+;
+; `clang` is asked each time. It runs in `/`, as it also prints the directory that it
+; is started in, and the same test in another worktree is then taken from the cache.
+
+(rule
+ (deps (universe))
+ (action
+  (with-outputs-to
+   clang.txt
+   (system "cd / && clang -E -v -x c /dev/null"))))

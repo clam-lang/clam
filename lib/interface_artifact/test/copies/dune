@@ -15,15 +15,19 @@
 (rule
  (alias runtest)
  (deps
-  (glob_files_rec ../../../../test/cases/types/*.{clm,clmi})
-  (glob_files_rec ../../../../test/cases/types/*.h))
+  ../../../../test/clang_in_use/clang.txt
+  (:files
+   (glob_files_rec ../../../../test/cases/types/*.{clm,clmi})
+   (glob_files_rec ../../../../test/cases/types/*.h)))
  (action
-  (run ./check_with_copies.exe %{deps})))
+  (run ./check_with_copies.exe %{files})))
 
 (rule
  (alias runtest)
  (deps
-  (glob_files_rec ../../../../test/cases/run/*.{clm,clmi})
-  (glob_files_rec ../../../../test/cases/run/*.h))
+  ../../../../test/clang_in_use/clang.txt
+  (:files
+   (glob_files_rec ../../../../test/cases/run/*.{clm,clmi})
+   (glob_files_rec ../../../../test/cases/run/*.h)))
  (action
-  (run ./check_with_copies.exe %{deps})))
+  (run ./check_with_copies.exe %{files})))
