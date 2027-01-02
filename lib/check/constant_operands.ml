@@ -34,17 +34,6 @@ let is_floating : Interface.constant -> bool = function
   | C_string _ | Null ->
       false
 
-(* A macro that C has no constant for, also in the argument of a call. *)
-let no_constant { named; _ } e : Constant.forbidden option =
-  find_all expr (expr_syntax e)
-  |> List.find_map (fun e ->
-      match (e, named e) with
-      | ( Expr_path _,
-          Constant (Floating_constant { origin = C_macro Not_in_constant; _ }) )
-        ->
-          Some { Constant.at = State.expr_span e; operand = Not_a_constant }
-      | _ -> None)
-
 (* What an expression is for. An [Argument] of a `constexpr` function, and the
    operand of an operator that only Clam has, can have any type. So there a
    floating number, a pointer and a struct are values. *)
@@ -76,6 +65,9 @@ let rec forbidden names context e : Constant.forbidden option =
       | Integer -> None)
   | Expr_path _ -> (
       match names.named e with
+      (* A macro that C has no constant for, as `(0.0 / 0.0)`. *)
+      | Constant (Floating_constant { origin = C_macro Not_in_constant; _ }) ->
+          found Not_a_constant
       | Constant constant when is_floating constant -> floating ()
       | Function _ -> only_in_argument Not_a_constant
       | Variable -> found Not_a_constant
@@ -166,14 +158,9 @@ and in_macro names m =
    for that one is a `constexpr` constant of the whole, which cannot have a
    variable in it either. *)
 let check names ~whole e =
-  let find_first finds = List.find_map (fun find -> find e) finds in
   match
-    find_first
-      [
-        no_constant names;
-        forbidden names Argument;
-        forbidden names (Integer_constant { whole });
-      ]
+    [ Argument; Integer_constant { whole } ]
+    |> List.find_map (fun context -> forbidden names context e)
   with
   | None -> Ok ()
   | Some forbidden -> Error (Constant.Forbidden forbidden)

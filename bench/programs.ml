@@ -341,6 +341,18 @@ let functor_with_nested_arguments i =
 }|}
       i (i - 1)
 
+let long_constant_expression n =
+  let sum = String.concat " + " (List.init n (fun _ -> "twice(ONE)")) in
+  Format.asprintf
+    {|constexpr int ONE = 1;
+
+constexpr int twice(int n) {
+    return 2 * n;
+}
+
+int[%s] cells = {};|}
+    sum
+
 let nested_arguments n =
   String.concat "\n\n"
     [
@@ -491,6 +503,11 @@ let constructs =
       name = "constexpr-struct-pointers";
       sizes = [ 250; 500; 1000 ];
       program = (fun n -> compiles (main (constexpr_struct_pointers n)));
+    };
+    {
+      name = "long-constant-expression";
+      sizes = [ 500; 1000; 2000 ];
+      program = (fun n -> compiles (main (long_constant_expression n)));
     };
     {
       name = "nested-struct-uses";

@@ -16,15 +16,18 @@ type found = { at : Source.Span.t; part : part }
 
 let typed at ty = { at; part = Has_type ty }
 
-let rec expr (e : expr) = typed e.span e.ty :: parts_of e
+(* Each of these gives the parts of what it is called with, and then [rest]. So
+   no list is joined to another, which would copy the parts of `a + b` again for
+   each `+` in `a + b + c + d`. *)
+let rec expr (e : expr) rest = typed e.span e.ty :: parts_of e rest
 
-and parts_of e =
+and parts_of e rest =
   match e.kind with
-  | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes -> []
-  | Invalid -> [ { at = e.span; part = Reported } ]
+  | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes -> rest
+  | Invalid -> { at = e.span; part = Reported } :: rest
   | Load { place = p; _ } | Address_of p | Step { target = { place = p; _ }; _ }
     ->
-      place e.span p
+      place e.span p rest
   | Member_of { value = operand; _ }
   | Coerce operand
   | Bit_not operand
@@ -36,37 +39,39 @@ and parts_of e =
   | To_enum { value = operand; _ }
   | Negate { operand; _ }
   | Assert_present { pointer = operand; _ } ->
-      expr operand
-  | Members { values; _ } | Slice_literal { values; _ } ->
-      List.concat_map expr values
-  | Case_of { payload; _ } -> option payload
+      expr operand rest
+  | Members { values; _ } | Slice_literal { values; _ } -> exprs values rest
+  | Case_of { payload; _ } -> option payload rest
   | Call { callee = { kind = Function symbol; span; _ }; args } ->
-      { at = span; part = Called symbol } :: List.concat_map expr args
-  | Call { callee; args } -> List.concat_map expr (callee :: args)
+      { at = span; part = Called symbol } :: exprs args rest
+  | Call { callee; args } -> exprs (callee :: args) rest
   | Compare { lhs; rhs; _ }
   | Arith { lhs; rhs; _ }
   | Logical_and (lhs, rhs)
   | Logical_or (lhs, rhs)
   | Null_coalesce { value = lhs; default = rhs } ->
-      expr lhs @ expr rhs
+      exprs [ lhs; rhs ] rest
   | Conditional { condition; then_; else_ } ->
-      expr condition @ expr then_ @ expr else_
-  | Element_of { array; index; _ } -> expr array @ expr index
+      exprs [ condition; then_; else_ ] rest
+  | Element_of { array; index; _ } -> exprs [ array; index ] rest
   | Part { base; low; high; _ } ->
-      sequence e.span base @ option low @ option high
+      option high rest |> option low |> sequence e.span base
 
-and option e = Option.fold ~none:[] ~some:expr e
+and exprs values rest = List.fold_right expr values rest
+and option e rest = Option.fold ~none:rest ~some:(fun e -> expr e rest) e
 
 (* [at] is the span of the expression that the place is in. *)
-and place at = function
-  | Variable symbol -> [ { at; part = Named symbol } ]
-  | Deref pointer -> pointee pointer :: expr pointer
-  | Member (inner, _) -> place at inner
-  | Element { base; index; _ } -> sequence at base @ expr index
+and place at p rest =
+  match p with
+  | Variable symbol -> { at; part = Named symbol } :: rest
+  | Deref pointer -> pointee pointer :: expr pointer rest
+  | Member (inner, _) -> place at inner rest
+  | Element { base; index; _ } -> expr index rest |> sequence at base
 
-and sequence at = function
-  | In_array { place = p; _ } -> place at p
-  | In_slice e | At_pointer e -> pointee e :: expr e
+and sequence at base rest =
+  match base with
+  | In_array { place = p; _ } -> place at p rest
+  | In_slice e | At_pointer e -> pointee e :: expr e rest
 
 (* Of a pointer or a slice, whose own type says nothing of the members of what it
    leads to. *)
@@ -81,33 +86,34 @@ let has_invalid e =
       match part with
       | Reported -> true
       | Called _ | Named _ | Has_type _ -> false)
-    (parts_of e)
+    (parts_of e [])
 
-let local ({ initializer_; slot; span; _ } : local) =
-  typed span slot.ty :: option initializer_
+let local ({ initializer_; slot; span; _ } : local) rest =
+  typed span slot.ty :: option initializer_ rest
 
-let header { declared; condition } =
-  List.concat_map local declared @ expr condition
+let header { declared; condition } rest =
+  List.fold_right local declared (expr condition rest)
 
-let rec stmt ({ kind; span } : stmt) =
+let rec stmt ({ kind; span } : stmt) rest =
   match kind with
-  | Local l -> local l
-  | Assign { target; value; _ } -> place span target.place @ expr value
-  | Expr e -> expr e
-  | Return { value; deferred } -> option value @ stmts deferred
-  | Block body | Loop { body; _ } -> stmts body
-  | If { header = h; then_; else_ } -> header h @ stmts then_ @ stmts else_
-  | While { header = h; body; _ } -> header h @ stmts body
-  | Do { body; condition; _ } -> stmts body @ expr condition
+  | Local l -> local l rest
+  | Assign { target; value; _ } -> expr value rest |> place span target.place
+  | Expr e -> expr e rest
+  | Return { value; deferred } -> stmts deferred rest |> option value
+  | Block body | Loop { body; _ } -> stmts body rest
+  | If { header = h; then_; else_ } ->
+      stmts else_ rest |> stmts then_ |> header h
+  | While { header = h; body; _ } -> stmts body rest |> header h
+  | Do { body; condition; _ } -> expr condition rest |> stmts body
   | For { init; condition; step; body; _ } ->
-      stmts init @ option condition @ stmts body @ stmts step
+      stmts step rest |> stmts body |> option condition |> stmts init
   | Switch { header = h; clauses; _ } ->
-      header h
-      @ List.concat_map (fun ({ body; _ } : clause) -> stmts body) clauses
-  | Invalid_stmt -> [ { at = span; part = Reported } ]
-  | Break _ | Continue _ -> []
+      List.fold_right (fun ({ body; _ } : clause) -> stmts body) clauses rest
+      |> header h
+  | Invalid_stmt -> { at = span; part = Reported } :: rest
+  | Break _ | Continue _ -> rest
 
-and stmts body = List.concat_map stmt body
+and stmts body rest = List.fold_right stmt body rest
 
 type name_use = { used_at : Source.Span.t; is_called : bool; symbol : Symbol.t }
 
@@ -140,11 +146,11 @@ let error ~value { used_at; is_called; symbol } =
       | Function _ | Constant _ | Expression _ | Variable _ -> None)
 
 let check ~value ~has_reported_part ({ params; result; body; span; _ } : fn) =
-  let header =
+  let signature =
     result :: List.map (fun ({ slot; _ } : param) -> slot.ty) params
     |> List.map (typed span)
   in
-  let found = header @ stmts body in
+  let found = signature @ stmts body [] in
   let is_reported { part; _ } =
     match part with
     | Reported -> true
