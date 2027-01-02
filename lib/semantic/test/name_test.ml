@@ -201,7 +201,8 @@ using shape::Ord;
 
 int twice() { return limit + inner::depth; }
 |};
-  [%expect {|
+  [%expect
+    {|
     limit: symbol limit#0
     inner: module inner
     Ord: module type Ord

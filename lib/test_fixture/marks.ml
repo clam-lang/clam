@@ -221,10 +221,12 @@ let marks_of names diagnostics =
   in
   name_marks @ diagnostic_marks
 
-let fail_with_answers (fixture : Fixture.t) names diagnostics =
+let fail_with_answers ?(other_marks = []) (fixture : Fixture.t) names
+    diagnostics =
   Format.printf "The fixture as written:@.%s@.and as the answers have it:@.%s@."
     (Fixture.render fixture)
-    (Fixture.render { fixture with marks = marks_of names diagnostics });
+    (Fixture.render
+       { fixture with marks = marks_of names diagnostics @ other_marks });
   failwith "the answers are not those of the fixture"
 
 (* {1 Summaries} *)

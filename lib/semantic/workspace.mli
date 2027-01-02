@@ -75,6 +75,26 @@ val module_files : t -> open_file list
     The folders are read the first time that this is asked for, and a change on
     disk after that is not seen in [t]. *)
 
+(** {1 Modules and the files that include them}
+
+    A module is known by the canonical path of its files without the extension:
+    [/src/shape] for `shape.clmi` and `shape.clm` in [/src]. *)
+
+val module_of : t -> Path.t -> Path.t
+(** [module_of t path] is the module of the file at [path]. *)
+
+val files_of_module : t -> Path.t -> open_file list
+(** [files_of_module t module_] is the [.clmi] and the [.clm] of [module_] that
+    {!module_files} has, in the order of their paths. It is empty for a module
+    that is in none of the folders and open in no editor. *)
+
+val including : t -> Path.t -> open_file list
+(** [including t module_] is each of {!module_files} that has an `#include` of
+    [module_] itself, as [module shape = #include "shape";] in `main.clm` for
+    [/src/shape], in the order of their paths. Those that include a file that
+    includes [module_] are not there. The first time that this is asked for,
+    each file of {!module_files} is parsed, once. *)
+
 (** {1 For the queries of [Semantic]}
 
     A client does not need these: they are how the queries read the workspace,

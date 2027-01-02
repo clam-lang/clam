@@ -29,6 +29,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | `Identity.of_referent workspace analysis referent` | what a referent is, in a form that `Identity.same` compares, also with a name of another file |
 | `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
 | `Occurrences.in_file workspace path` | every name in the file, with what it stands for, its role and its moniker |
+| `Rename.at workspace path offset` | the names that a rename of the name at the offset changes, in every file, or why it is refused |
 
 With the three files of the next section open (`shape_interface`, `shape` and `main` are their texts), this goes to the definition of `sum` in `shape::sum`, at the offset 100 of `main.clm`:
 
@@ -755,6 +756,104 @@ A file can only use `sum` if its text has `sum` in it, so the others are not che
 
 A client can ask for the references without the declaration (`~include_declaration:false`). Then a name that declares what it stands for is left out: both `sum` of `shape.clmi` and `shape.clm` above. `Identity.role` says which a name is, from the table of the file (see "A role is what the table says a name does").
 
+## A rename follows what is matched by name
+
+`Rename.at` finds the names that a rename changes. That is more than the references: a name that two modules have because one is matched against the other is renamed in both, or the program would no longer compile. ROTOR does this for OCaml, and calls the set the "value extension" (Rowe et al., PLDI 2019). These are three files:
+
+```c
+// ord.clmi
+module type Ord {
+    type Key;
+    int compare(Key a, Key b); // the name that is renamed
+}
+```
+
+```c
+// sorted.clm
+module ord = #include "ord";
+
+module sorted(elem : ord::Ord) {
+    int first(elem::Key* keys) { return elem::compare(keys[0], keys[1]); } // renamed
+}
+```
+
+```c
+// main.clm
+module ord = #include "ord";
+module sorted = #include "sorted";
+
+module ints {
+    type Key = int;
+
+    int compare(int a, int b) { return a - b; } // renamed: `ints` is given for `elem`
+}
+
+module words {
+    type Key = long;
+
+    int compare(long a, long b) { return (int)(a - b); } // not renamed: matched against nothing
+}
+
+module a = sorted::sorted(ints);
+
+int total(int* keys) {
+    return a::first(keys) + ints::compare(1, 2) + words::compare(1, 2); // `ints::compare` is renamed
+}
+```
+
+From any of the four names that are renamed, the answer is the same four. The references of `compare` of `Ord` are only itself: `elem::compare` and `ints::compare` have other definitions. So a rename is a relation of its own, and `References` is left as it is. The test "a module type, a parameter and an argument, in three files" in `lib/semantic/test/rename_test.ml` has this program.
+
+### What is renamed is a set that grows by links
+
+A rename starts with what the name at the offset stands for, and adds each thing that is linked to one that it has, until there is none left. A thing here is a node: a symbol, a member, or a name of a module, a functor or a module type where it is bound (see below). Two nodes are linked when two modules are matched by the names in them, and both have the name (`Instances.matched_by_name`):
+
+| two modules | from | the `compare` of the first is linked with that of the second |
+|---|---|---|
+| a module type and an instance of it | `module s : Ord = ints;`, `elem : Ord`, `Ord<Key = int>` | `Ord` and `s`, or `elem` |
+| an instance and its code | `module s : Ord = ints;`, a body with a module type | `s` and `ints` |
+| a parameter and its argument | `sorted(ints)` | `elem` and `ints` |
+| a module of a `.clmi` and what the `.clm` defines it as | `module s : Shape;` and `module s = shape;` | `lib::s` and `shape` |
+| a functor of a `.clmi` and the one that the `.clm` defines it as | `module max = impl::max;` | what the two make |
+| a name in an instance and the one it is another name for | `module again = order;` in `Holds`, with `e : Holds` | `e::again` and `e::order` |
+
+And the same for the modules and functors in each two, and for the module types in them. The names of the two themselves are not linked: `s` is not `Ord`. Neither are two parameters that are paired by their place, as `elem` of `sorted` in a module type with `e` of the one that has it. What an application makes is an instance too, so a rename goes on through it: after `module b = cell(ints); module sized : Sized = b;`, the `size` of `CellOf` is renamed with that of `Sized`, and of every other module with `Sized`.
+
+A module can be matched against two module types that are not related. The rename then changes both, and all that is matched against either (user's decision; "a module matched against two module types" in the test). Renaming only one would leave a module that no longer has what the other asks for.
+
+### A name of a module is one where it is bound
+
+Two aliases of one module stand for the same module. Were they compared by that, renaming `t` in `module t = s;` would rename another `t` of `s` in another file, though the program compiles without that. So a name of a module, a functor or a module type is a node by the module that has it among its names, and its spelling ([modules.md](modules.md), "A name of a module is known by the module that binds it"):
+
+| the name | the node |
+|---|---|
+| `t` in `module t = s;` of `one.clm`, and in `t::Key` there | `t` in `one` |
+| `t` in `module t = one::s;` of `two.clm` | `t` in `two` |
+| `s` in both | `s` in `one` |
+| `again` in `module again = cell;` | `again` in `one`, and not `cell` |
+
+A `.clmi` and its `.clm` are one module, so `s` of `module s : Shape;` in `lib.clmi` and of `module s = shape;` in `lib.clm` are one node. The uses of `s` in `lib.clm` stand for `shape`, but are bound in `lib` as `s`, so they are renamed with it, and `shape` is not.
+
+The nodes are kept in maps whose keys are the same in each check of the files: a symbol and a member by their ids, and the module of a binding by its file or its instance (`Modules.Module_map`). So a node that one check finds is found again in the names of another file.
+
+### The files are those that can name what is renamed
+
+A file can only name what its module declares, or what a module that it includes declares, directly or through others. So when a node is added, the files of its module are checked, and each file that includes that module, and so on (`Workspace.including`). A file that matches `ints` against `Ord` includes the module of `Ord`, so it is checked before the set is known to need it, also if it has no `compare` in its text. A name that a function declares is named only in its file, so a rename of it checks only that.
+
+Each file is checked once, and gives its links once. A link between a node in the set and one outside adds the second at once, with those that it is linked to. So the cost is that of checking the files, and of going through each link once. The files that include a module are found by parsing each module file of the workspace once, the first time that a rename asks.
+
+### A rename is refused where it could be wrong
+
+| refused | because |
+|---|---|
+| a file that it checks has errors | a module that a mistake leaves unknown can hide a link (user's decision) |
+| no name at the offset | |
+| a name of a C header, or of the compiler, as `size_t` | those files are not the user's |
+| a declaration in a module outside the workspace | the rename would change a file that the editor does not have |
+| a member of a struct in a module type | it is not decided yet what renames it |
+| a new name that is no identifier, or a keyword | `Rename.check_new_name` asks the lexer |
+
+Each is a `Rename.refusal`, with its message in `Rename.refusal_message`.
+
 ## Every name of a file
 
 `Occurrences.in_file` lists each name of a file, in the order of the text, with what it stands for, what it does with that (its role), and a moniker: a key that is the same for every name of one thing. An indexer writes one occurrence of SCIP for each, with the moniker as its symbol and the role as its role, a relationship for each name that has a `defined_by`, and the summary of each thing that the file defines as its documentation (`Summary.of_referent`).
@@ -1024,6 +1123,21 @@ module cell(elem : Ord) {
 
 `elem::Key` is a local of the file, defined by the `Key` of `Ord`, and `elem` is global: its moniker is the place of the parameter, whose name defines it. The offsets of a moniker are in one test, "the example of occurrences.mli", which prints them as the table above.
 
+### A rename is checked by its sets
+
+`rename_test.ml` asks `Rename.at` at each name with a tag, with `Rename_checks` ([rename_checks.mli](../../lib/test_fixture/rename_checks.mli)). A tag is a set: a rename at any name of it changes exactly the names of that tag, in every file. `refused: MESSAGE` says that a rename there is refused. This is the test "what a rename refuses", shortened:
+
+```
+//- /main.clm
+module c = #include "<stdlib.h>";
+
+int positive(int n) {
+    return c::abs(n);
+//  ^^^^^^ refused: there is no name here to rename
+//            ^^^ refused: cannot rename `abs`, which a C header declares
+}
+```
+
 ## What is missing
 
 - What a functor of a `.clmi` makes, where the `.clm` defines the functor by an alias, is defined in the `.clmi`: `b::Key` after `module b = coll::again(ints);` goes to the `Key` of `Any`, and not to that of the body of `cell`.
@@ -1033,6 +1147,8 @@ module cell(elem : Ord) {
 - Options such as `-I` and `-D`.
 - References from another file to a module that only a module type defines. Such names are compared by what they are, and `Modules.same_module` compares some modules by the value itself, which two checks make twice. No test covers this yet.
 - The index has no `external_symbols` for what the C headers declare, so a viewer has no summary of `abs` in `c::abs(n)`.
+- A rename of a member of a struct that a module type declares.
+- A rename that would give a name to two things in one scope is not refused.
 
 ## Where to look
 
@@ -1044,5 +1160,6 @@ module cell(elem : Ord) {
 6. `lib/semantic/occurrences.mli`: every name of a file, with its role and its moniker, found once for each referent. `moniker.mli` says what a moniker is.
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
-9. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-10. `lib/semantic/test`: `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
+9. `lib/semantic/rename.mli`: the names that a rename changes, with `Instances.matched_by_name` for the links and `Workspace.including` for the files.
+10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
+11. `lib/semantic/test`: `rename_test.ml` checks `Rename.at` with `Rename_checks`, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

@@ -21,4 +21,5 @@
   interface
   resolve
   driver
+  lexer
   logs))

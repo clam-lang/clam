@@ -302,3 +302,33 @@ val functor_given_for :
   Symbol.Application.functor_ step option
 (** [functor_given_for binding functor_] is `tools::make` above for `m::make`.
 *)
+
+(** {1 What a rename follows} *)
+
+val matched_by_name : Driver.file -> Modules.paired list
+(** [matched_by_name file] is each two modules that [file] matches by the names
+    in them, so that a name of one and the same name of the other are renamed
+    together:
+
+    {v
+    module type Ord {
+        type Key;
+        int compare(Key a, Key b);         Ord         with s, and with elem
+    }
+    module ints {
+        type Key = int;
+        int compare(int a, int b) { ... }
+    }
+    module s : Ord = ints;                 s           with ints
+    module sorted(elem : Ord) { }
+    module a = sorted(ints);               elem        with ints
+    v}
+
+    These are a module type or a module with each instance of it, an instance
+    with its code, a module that an instance has as another name with the one
+    that it names, a parameter with each argument, a module of the interface
+    with what the [.clm] defines it as, and each of these pairs of the modules
+    and the functors in them. Then come the module types that they declare,
+    paired as [Modules.pair_module_types] pairs them. The names of the pairs
+    themselves are not matched: `s` is not `Ord`, and the parameter `elem` of
+    two functors is matched by its place and not by its name. *)

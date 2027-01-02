@@ -345,9 +345,12 @@ let included_headers :
   | Error errors -> Headers_failed errors
 
 (* What those that include a module read, if it is there: its [.clmi], or its
-   [.clm] when it has none. *)
+   [.clm] when it has none. [exists] says whether a file is there. *)
+let interface_file_in ~exists implementation =
+  List.find_opt exists [ interface_of implementation; implementation ]
+
 let interface_file st implementation =
-  List.find_opt (exists st) [ interface_of implementation; implementation ]
+  interface_file_in ~exists:(exists st) implementation
 
 (* The [.clm] of the module that [name] stands for in the file [from], which
    may not be there when the module has only a [.clmi]. [None] if there is
@@ -355,15 +358,28 @@ let interface_file st implementation =
 
      #include "geo"         geo.clm beside [from]
      #include "<geo>"       lib/geo.clm, or std/geo.clm if lib has neither file *)
-let included_module st ~from (name : Modules.module_name) =
+let module_of_include ~include_paths ~exists ~from (name : Modules.module_name)
+    =
   let in_directory name directory =
     let implementation = Path.(directory / Format.asprintf "%s.clm" name) in
-    Option.map (fun _ -> implementation) (interface_file st implementation)
+    Option.map
+      (fun _ -> implementation)
+      (interface_file_in ~exists implementation)
   in
   match name with
   | Beside name -> in_directory name (directory_of from)
-  | In_include_paths name ->
-      List.find_map (in_directory name) st.options.include_paths
+  | In_include_paths name -> List.find_map (in_directory name) include_paths
+
+let included_module st ~from name =
+  module_of_include ~include_paths:st.options.include_paths ~exists:(exists st)
+    ~from name
+
+let included_files ~include_paths ~exists path text =
+  Ast.File.decls (parse_text path text).file
+  |> List.concat_map Modules.included_modules
+  |> List.filter_map (fun ({ name; _ } : Modules.included_module) ->
+      module_of_include ~include_paths ~exists ~from:path name
+      |> Option.and_then (interface_file_in ~exists))
 
 type include_ = { at : Source.Span.t; module_id : Module_id.t }
 
