@@ -237,9 +237,9 @@ A client may be told that the server prepares renames only if it says that it ca
 
 Each range is counted in the text that the rename read the file at. For an open file that is its text in the editor, saved or not, as `Document.workspace` gives the open files to `Semantic`. A file that is not open is read from disk. The edits are in `changes`, by URI, which every client takes. `documentChanges` would add the version of each open file, so that the editor refuses an edit of a file that changed since the rename read it. It was not taken, as the workspace of a request has no versions yet, and a client may not take it (`workspaceEdit.documentChanges`).
 
-## A completion is asked at each `:`
+## A completion is asked at each `:`, `.` and `>`
 
-An editor asks for a completion (`textDocument/completion`) when the user writes the start of a word, or one of the trigger characters that the server names. Those are single characters, so the server names `:`, and `Semantic.Completion` gives nothing unless there is a `::` before the word ([semantic.md](semantic.md), "A completion asks the compiler with a name that nothing has"). An answer with nothing in it is an empty list and no error.
+An editor asks for a completion (`textDocument/completion`) when the user writes the start of a word, or one of the trigger characters that the server names. Those are single characters, so the server names `:`, `.` and `>`, and `Semantic.Completion` gives nothing unless there is a `::`, a `.` or a `->` before the word, as tokens: not for `a > ` or the `.` of `1.5` ([semantic.md](semantic.md), "A completion asks the compiler with a name that nothing has"). An answer with nothing in it is an empty list and no error.
 
 Here `lib.clm` is open, and the user has just written `lib::`:
 
@@ -280,6 +280,44 @@ The answer, as the server sent it:
 - The protocol has no kind for a type, a functor or a module type. They get the closest one: `Struct`, `Module` and `Interface`.
 
 As for any request, the answer is about the text that the editor has at that moment, so the request waits for the check of that change. Then the file is checked once more, with a name at the cursor. In a file of 4,000 functions that uses a module with 4,000 names, the second check and the answer take about 95 ms, of which 80 are the check. In a small file that uses the same module it is 0.5 ms.
+
+### The edit of a member has the operator in it if that changes
+
+```c
+type Person = struct { int id; int age; };
+int first(Person*? p) { return p.ag; }   // the cursor: after `ag`
+```
+
+`p` can be null, so `age` has to give `p!.age`, and the edit has to reach before the word. This is the item for `age`:
+
+```
+{
+  "filterText": ".age",
+  "kind": 5,
+  "label": "age",
+  "sortText": "000001",
+  "textEdit": {
+    "newText": "!.age",
+    "range": {
+      "end": { "character": 35, "line": 1 },
+      "start": { "character": 32, "line": 1 }
+    }
+  }
+}
+```
+
+- The range is `.ag`. An editor compares what is in the range with the `filterText`, or with the `label` if there is none. `.ag` does not fit `age`, so the `filterText` is `.age`.
+- What is between the operator and the word is in both texts as it is: `p -> /* years */ ag` becomes `p!. /* years */ age`.
+- `sortText` keeps the members in the order of their declaration. An editor sorts by the label without it.
+
+The protocol also has `additionalTextEdits`, which change the text in other places. It says that these are for "text unrelated to the current cursor position", as an import at the top of the file. So they are used only where the main edit can't do it. It has to be on one line, and the operator can be on another one than the word:
+
+```c
+    return p-> // years
+        ag;
+```
+
+Here the main edit replaces `ag`, and an additional one the `->`. If the operator stays as it is, as for a `Person*`, the range is the word alone, as after a `::`.
 
 ## The semantic tokens are the names of a file
 

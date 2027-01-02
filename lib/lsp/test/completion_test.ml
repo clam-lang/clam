@@ -82,6 +82,134 @@ int f() { return %s; }
     }
     |}]
 
-let%expect_test "the server asks for a request at a `:`" =
+let%expect_test "the server asks for a request at a `:`, a `.` and a `>`" =
   capability "completionProvider";
-  [%expect {| {"triggerCharacters":[":"]} |}]
+  [%expect {| {"triggerCharacters":[":",".",">"]} |}]
+
+let%expect_test "a member, where the operator before it stays" =
+  check_completion
+    {|//- /main.clm
+type Point = struct { int x; int y; };
+int first(Point* p) { /* é𝑥 */ return p.x; }
+//                                      | offers: x member, y member
+//                                       | offers for x: x member, y member
+|}
+
+let%expect_test "a member of an optional: one edit has the operator too" =
+  print_completed
+    {|//- /main.clm
+type Person = struct { int id; int age; };
+int first(Person*? p) { return p.ag; }
+//                                 | age
+|};
+  [%expect
+    {|
+    {
+      "filterText": ".age",
+      "kind": 5,
+      "label": "age",
+      "sortText": "000001",
+      "textEdit": {
+        "newText": "!.age",
+        "range": {
+          "end": { "character": 35, "line": 1 },
+          "start": { "character": 32, "line": 1 }
+        }
+      }
+    }
+    type Person = struct { int id; int age; };
+    int first(Person*? p) { return p!.age; }
+    |}]
+
+let%expect_test "a member that is a keyword, after bytes that are not ASCII" =
+  print_completed
+    {|//- /main.clm
+type Person = struct { int id; int `type`; };
+int first(Person*? p) { /* é𝑥 */ return p.ty; }
+//                                          | type
+|};
+  [%expect
+    {|
+    {
+      "filterText": ".type",
+      "kind": 5,
+      "label": "type",
+      "sortText": "000001",
+      "textEdit": {
+        "newText": "!.`type`",
+        "range": {
+          "end": { "character": 45, "line": 1 },
+          "start": { "character": 42, "line": 1 }
+        }
+      }
+    }
+    type Person = struct { int id; int `type`; };
+    int first(Person*? p) { /* é𝑥 */ return p!.`type`; }
+    |}]
+
+let%expect_test "an arrow, with a comment before the member" =
+  print_completed
+    {|//- /main.clm
+type Person = struct { int id; int age; };
+int first(Person* p) { return p -> /* years */ ; }
+//                                             | age
+|};
+  [%expect
+    {|
+    {
+      "filterText": "-> /* years */ age",
+      "kind": 5,
+      "label": "age",
+      "sortText": "000001",
+      "textEdit": {
+        "newText": ". /* years */ age",
+        "range": {
+          "end": { "character": 47, "line": 1 },
+          "start": { "character": 32, "line": 1 }
+        }
+      }
+    }
+    type Person = struct { int id; int age; };
+    int first(Person* p) { return p . /* years */ age; }
+    |}]
+
+let%expect_test "an operator on another line than the member" =
+  (* The main edit can only be on the line of the cursor. *)
+  print_completed
+    {|//- /main.clm
+type Person = struct { int id; int age; };
+int first(Person*? p) {
+    return p-> // years
+        ag;
+//        | age
+}
+|};
+  [%expect
+    {|
+    {
+      "additionalTextEdits": [
+        {
+          "newText": "!.",
+          "range": {
+            "end": { "character": 14, "line": 2 },
+            "start": { "character": 12, "line": 2 }
+          }
+        }
+      ],
+      "kind": 5,
+      "label": "age",
+      "sortText": "000001",
+      "textEdit": {
+        "newText": "age",
+        "range": {
+          "end": { "character": 10, "line": 3 },
+          "start": { "character": 8, "line": 3 }
+        }
+      }
+    }
+    type Person = struct { int id; int age; };
+    int first(Person*? p) {
+        return p!. // years
+            age;
+    }
+    |}]

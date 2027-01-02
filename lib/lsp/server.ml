@@ -184,10 +184,11 @@ class server ~sw ~background =
     method! config_hover = Some (`Bool true)
     method! config_definition = Some (`Bool true)
 
-    (* A `:` asks too, as the protocol has only single characters here. The
-       answer is empty unless it is the second of a `::`. *)
+    (* These ask too, as the protocol has only single characters here. The
+       answer is empty unless the cursor is after a `::`, a `.` or a `->`. *)
     method! config_completion =
-      Some (Types.CompletionOptions.create ~triggerCharacters:[ ":" ] ())
+      Some
+        (Types.CompletionOptions.create ~triggerCharacters:[ ":"; "."; ">" ] ())
 
     method! config_modify_capabilities capabilities =
       {

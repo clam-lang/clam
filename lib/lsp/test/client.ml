@@ -693,6 +693,7 @@ let check_rename ?(encoding = Utf_16) ?folders ?(new_name = "renamed") text =
 (* The words of [Test_fixture.Completion_checks] for a kind of the protocol. *)
 let word_of_completion_kind = function
   | 3 -> "function"
+  | 5 -> "member"
   | 6 -> "variable"
   | 8 -> "module type"
   | 9 -> "module"
@@ -725,10 +726,13 @@ let check_completion ?(encoding = Utf_16) text =
                    (fun item -> Json.equal (range item) (range first))
                    items)
             then failwith "edits of several ranges";
+            if Get.member "filterText" first <> `Null then
+              failwith "the operator changes too: use [print_completed]";
             Some
               {
                 replaces =
                   span_of_range ~encoding (text_of point.path) (range first);
+                operator_edit = None;
                 items =
                   List.map
                     (fun item : Completion_checks.item ->
@@ -804,3 +808,42 @@ let print_semantic_tokens ?(encoding = Utf_16) text =
       @ List.map mark_of_diagnostic diagnostics;
   }
   |> Fixture.render |> print_string
+
+(* Take the item that the label of each mark names, with the cursor at the mark,
+   as an editor does: print the item, and the line with its edits. Each edit must
+   be one that the protocol allows. *)
+let print_completed ?(encoding = Utf_16) text =
+  let open Test_fixture in
+  with_fixture ~encoding text @@ fun fixture { text_of; ask; _ } ->
+  let complete ({ path; span = { start = cursor; _ }; label } : Fixture.mark) =
+    let text = text_of path in
+    let edit json =
+      ( span_of_range ~encoding text (Get.member "range" json),
+        Get.to_string (Get.member "newText" json) )
+    in
+    let is_named item =
+      String.equal (Get.to_string (Get.member "label" item)) (String.trim label)
+    in
+    match ask "textDocument/completion" { path; offset = cursor } with
+    | Error error -> failwith (Json.to_string error)
+    | Ok list ->
+        let item =
+          Get.to_list (Get.member "items" list) |> List.find is_named
+        in
+        let ((main, _) as main_edit) = edit (Get.member "textEdit" item) in
+        let replaced = Source.Span.text text main in
+        if
+          String.contains replaced '\n'
+          || not
+               (Source.Offset.compare main.start cursor <= 0
+               && Source.Offset.compare cursor main.stop <= 0)
+        then failwith "an edit that is not around the cursor, on its line";
+        let additional =
+          match Get.member "additionalTextEdits" item with
+          | `Null -> []
+          | edits -> List.map edit (Get.to_list edits)
+        in
+        print_endline (Json.pretty_to_string item);
+        Completion_checks.edited text (main_edit :: additional) |> print_string
+  in
+  List.iter complete fixture.marks

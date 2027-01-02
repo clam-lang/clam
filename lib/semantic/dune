@@ -20,6 +20,7 @@
   c_headers
   interface_artifact
   interface
+  check
   resolve
   driver
   lexer

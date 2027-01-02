@@ -30,7 +30,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
 | `Occurrences.in_file workspace path` | every name in the file, with what it stands for, its role and its moniker |
 | `Name_kinds.in_file workspace path` | every name in the file whose kind is known, with the kind: a function, a parameter, a module, and so on |
-| `Completion.at workspace path offset` | the names that can be written at the offset, after the `::` of a path, and the word that they replace |
+| `Completion.at workspace path offset` | the names that can be written at the offset, after the `::` of a path or the `.` or `->` of a value, and the word that they replace |
 | `Rename.prepare workspace path offset` | the span of the name at the offset, or why a rename of it is refused, as far as that name and its file show |
 | `Rename.at workspace path offset ~new_name` | the names that a rename of the name at the offset to `new_name` changes, in every file, or why it is refused |
 
@@ -999,7 +999,7 @@ To refuse the first at once, `prepare` would have to check each file that includ
 
 ## A completion asks the compiler with a name that nothing has
 
-`Completion.at` lists the names that can be written at the cursor. Today that is after the `::` of a path. These are the files, with the cursor after the `shape::` of a line that is not finished:
+`Completion.at` lists the names that can be written at the cursor: after the `::` of a path, and after a `.` or a `->` ("A member is offered from the type that the checker looked in"). These are the files, with the cursor after the `shape::` of a line that is not finished:
 
 ```c
 // shape.clmi
@@ -1052,7 +1052,7 @@ Point, a type                   sum, a function
 
 No phase knows of a cursor, and no rule for names is written twice. What a module shows, through an alias, a `using`, a parameter or an applied functor, and that a name of two opened modules is ambiguous, is what the lookup of the compiler says. The alternative is to walk the scopes from the cursor in the tree of the unfinished text, which is a second copy of those rules.
 
-It costs one check of the file, as `clam-lsp` has the check of the text without the name already. Nothing is checked if the token before the word is no `::`.
+It costs one check of the file, as `clam-lsp` has the check of the text without the name already. Nothing is checked if the token before the word is no `::`, `.` or `->`.
 
 ### The word at the cursor is replaced, and filters nothing
 
@@ -1130,6 +1130,49 @@ module cell(elem : Any) {
 The lookup finds `counter` in all three. To use it is an error in the last two, as the code there is in another C file than that copy of `counter` ([c_headers.md](c_headers.md), "A `static` variable or function has a copy in each C file"). `usable_entities` asks the rule of the compiler, `Static_of_header.other_copy`, for each name.
 
 `using lib::h::` offers `counter`, as only its use is an error.
+
+### A member is offered from the type that the checker looked in
+
+```c
+type Node = struct { int value; Node*? next; };
+
+int first(Node* p, Node*? q) {
+    int a = p.;     // the cursor: offers `value` and `next`
+    int b = q.;     // the cursor: the same, and the `.` becomes `!.`
+    return a + b;
+}
+```
+
+The text is checked with a name at the cursor here too. The checker finds no member `completion_0`, and notes the name with the type of what is before the `.` (`Driver.analysis.unknown_members`, and [check.md](check.md), "A name that no member has is noted with the type that it was looked for in"):
+
+```
+the text that is checked      p.completion_0             q.completion_0
+what the checker notes        completion_0: Node*        completion_0: Node*?
+        |
+        |  an optional at the start needs a `!`; then through each pointer
+        v
+the struct                    Node                       Node, with a `!`
+        |
+        |  Ty.member_names, in the walk that the checker finds a member with
+        v
+what is offered               value, next                value, next
+what `value` makes of it      p.value                    q!.value
+```
+
+So calls, elements, chains, narrowing and the types of a functor's parameter are what the checker finds them to be, and what is offered is what `.` would find, with the members of an anonymous struct in its place.
+
+`q.value` is an error, as `q` can be null. So the answer also has an edit of the operator, which goes with each item:
+
+| before the cursor | with `p` a `Node*` | with `p` a `Node*?` |
+|---|---|---|
+| `p.` | `p.value` | `p!.value` |
+| `p->` | `p.value` | `p!.value` |
+
+After `if (q == nullptr) return 0;`, `q` is a `Node*`, and there is no `!`. A deferred statement is checked where it is written and at each exit that runs it, so there can be a note for each. If `q` can be null at one of them, there is a `!`.
+
+One `!` is enough for a `Node**?`, as `.` goes through the two pointers. It isn't for a `Node*?* pp`, which would have to become `(*pp)!.value`. Nothing is offered there, as is the case for a member after one that is an error itself: `q.next.`, until it is `q!.next.`.
+
+`Node n; n.` offers the members too, though `n` has no value yet and its use is an error. An abstract type, and a C struct with a part that is not implemented, have no members that are known.
 
 ### Nothing is offered where the compiler looks nothing up
 
@@ -1437,12 +1480,17 @@ int count = 1;
 //      | offers: nothing
 ```
 
+`offers for na with -> as !.: name member` says that the operator changes too. `print_completed` takes an item at each mark, prints the text with its edits, and checks that.
+
 ## What is missing
 
-- A completion of anything but a name after `::`: a plain name, a member after `.`, a designator, the name of a file in `#include`, and a keyword.
+- A completion of anything but a name after `::` and a member: a plain name, a designator, the name of a file in `#include`, and a keyword.
 - A completion after `struct c::`, as the tags of a C header are not listed, and in the braces of `using shape::{Point};`.
-- A completion in code that is not implemented yet, as its paths are not looked up: `sizeof`, `typeof`, `static_assert`, type arguments, the arguments of a macro, and a `switch` between modules.
+- A completion in code that is not implemented yet, as its paths and members are not looked up: `sizeof`, `typeof`, `static_assert`, type arguments, the arguments of a macro, and a `switch` between modules.
 - A completion after `using shape::` offers a name that the file has already, which is an error to bring in.
+- A completion of a member outside of functions, as in `int copy = origin.x;`: a `constexpr` struct is not implemented, and nothing else there has members that can be read.
+- A completion of a member on a line that is not finished, if the next line is an assignment that starts with a `*` or a `(`, as `int k = p.` before `*r = 1;`. The two are read as one: `p.completion_0 * r = 1`, a product that is assigned to, or a call for a `(`. An assignment is an error inside an expression, and the parser puts all of it in an `ErrorTree` (`misplaced_assignment` in `lib/parser/expr.ml`), which the checker does not look into. After a `p.` that is a statement of its own there is an answer, as an assignment can be there.
+- A completion of a member through an optional that is not the first thing: `pp.` for a `Node*?* pp`, and the second `.` of `q.next.` for a `Node*? q`.
 - A completion after the second `::` of `return shape:: + shape::;`. The parser skips what follows the first path that is not finished.
 - What a functor of a `.clmi` makes, where the `.clm` defines the functor by an alias, is defined in the `.clmi`: `b::Key` after `module b = coll::again(ints);` goes to the `Key` of `Any`, and not to that of the body of `cell`.
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
@@ -1463,6 +1511,6 @@ int count = 1;
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam. `name_kinds.mli`: what kind of thing each name of a file stands for.
 8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
 9. `lib/semantic/rename.mli`: the names that a rename changes, and what `prepare` refuses before the new name is known, with `Instances.matched_by_name` for the links and `Workspace.including` for the files. `clash.mli` compares the names before and after it, whose places `replaced.mli` has.
-10. `lib/semantic/completion.mli`: the names that can be written at a cursor. In `completion.ml`, `at` finds the word, `items_at` checks the text with the new name, `unfinished_path` finds the module before it, and `usable_entities` leaves out what is an error to use there.
+10. `lib/semantic/completion.mli`: the names that can be written at a cursor. In `completion.ml`, `at` finds the word, `offered_at` checks the text with the new name, `unfinished_path` finds the module before it, and `usable_entities` leaves out what is an error to use there. `member_names_at` finds the type before a `.`, and `operator_edit` what the operator becomes.
 11. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
 12. `lib/semantic/test`: `completion_test.ml` checks `Completion.at` with `Completion_checks`, `rename_test.ml` checks `Rename.at` with `Rename_checks`, `rename_clash_test.ml` what it does with a new name that is there already, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, `occurrences_test.ml` checks the names of whole files, and `name_kinds_test.ml` prints the kind of each name under it. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
