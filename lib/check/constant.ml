@@ -37,8 +37,16 @@ type call_failure =
   | Variable_argument
   | Slice_argument
 
+type forbidden_operand =
+  | Floating_operand of { whole : Ty.t }
+  | Does_not_fit
+  | Not_a_constant
+
+type forbidden = { at : Source.Span.t; operand : forbidden_operand }
+
 type error =
   | Not_constant
+  | Forbidden of forbidden
   | Undefined of undefined
   | Already_reported
   | Call_failed of { call : Source.Span.t; failure : call_failure }
@@ -478,4 +486,4 @@ let is_true condition =
   match eval condition with
   | Ok value -> truth value
   | Error Already_reported -> true
-  | Error (Not_constant | Undefined _ | Call_failed _) -> false
+  | Error (Not_constant | Forbidden _ | Undefined _ | Call_failed _) -> false

@@ -1,0 +1,6 @@
+#define MASK (-1 << 4)
+#define ALL (~0 << 4)
+#define WRAPS (2147483647 + 1)
+#define CUT ((int)(1.5 + 2))
+#define LESS (0.0 / 0.0 < 1)
+#define RATIO (1.0 + 1.5)

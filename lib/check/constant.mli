@@ -100,8 +100,25 @@ type call_failure =
       (** an argument is a slice that is not of a string literal, as [{ 1, 2 }],
           which is not implemented yet *)
 
+(** An operand that cannot be in an integer constant expression, as
+    {!Constant_operands} says. *)
+type forbidden_operand =
+  | Floating_operand of { whole : Ty.t }
+      (** `0.5` in `int[0.5 > 0]`. [whole] is the type of all of the expression,
+          `bool` here: a `constexpr` constant of it can have the value. *)
+  | Does_not_fit
+      (** `(int)1e300`, in a part that is not evaluated. What is evaluated is
+          [Undefined Does_not_fit]. *)
+  | Not_a_constant  (** a variable or a `nullptr` that is not evaluated *)
+
+type forbidden = {
+  at : Source.Span.t;  (** of the operand *)
+  operand : forbidden_operand;
+}
+
 type error =
   | Not_constant  (** It depends on what the program does. *)
+  | Forbidden of forbidden  (** It has a value, and C does not allow it. *)
   | Undefined of undefined
   | Already_reported
       (** It has a [Typed.Invalid] in it, or calls a function with an error, so

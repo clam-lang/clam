@@ -1,0 +1,30 @@
+// What an integer constant expression can have of floating numbers.
+type Word = int;
+
+int[(int)2.5] of_literal = {};
+int[(long)((2.5f)) + 1] in_parentheses = {};
+int[-(int)2.5 + 4] negated_after = {};
+
+type Kind = enum { KIND = (int)2.5L };
+
+// The value of a `constexpr` constant is no integer constant expression, and the
+// constant can then be used in one.
+constexpr int SIDE = (int)(1.5 + 2);
+constexpr bool IS_LARGE = 1e300 * 1e300 > 1.0;
+int[SIDE + IS_LARGE] of_constants = {};
+
+// C has no `constexpr` functions, so a call is a value.
+constexpr int rounded(double x) { return (int)(x + 0.5); }
+
+int[rounded(2.5 + 1)] of_call = {};
+
+int f(int n) {
+    switch (n) {
+        case (int)2.5: return 1;
+        case (Word)(3.5): return 2;
+        case SIDE + 5: return 3;
+        default: return 0;
+    }
+}
+
+int main() { return 0; }

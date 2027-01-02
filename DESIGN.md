@@ -18,6 +18,8 @@ Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with
   constexpr float A = 2147483647;     // error: a `float` rounds it, which C23 forbids, though clang accepts it
   constexpr double NAN = 0.0 / 0.0;   // error: clang rejects it
   ```
+
+  An integer macro of a C header is an exception: it counts as its value, as nobody can edit the headers of the system ("An integer constant expression computes with integers").
 - Separate, modular compilation: a module is compiled on its own, against the interfaces of the modules it includes.
 
 ## Non-goals
@@ -5740,7 +5742,7 @@ constexpr unsigned ALL = same(-1);                   // fine: the argument conve
 
 - This is C23's rule (6.7.2), and it is a safe default: the value that a reader sees is the value that the constant has.
 - The alternative was to convert the value as that of a variable. A constant at module level did that before. It would break the standard, and `constexpr unsigned ALL = -1;` is not worth that, as a cast says the same.
-- An expression of an integer type can have floating operands, as in `constexpr int N = (int)(1.5 + 2);` and `constexpr bool LESS = 1.5 < 2.5;`. C23 leaves it to the implementation whether that is an integer constant expression (6.6), and clang accepts it. So does Clam, also in the length of an array.
+- An expression of an integer type can have floating operands, as in `constexpr int N = (int)(1.5 + 2);` and `constexpr bool LESS = 1.5 < 2.5;`. C23 leaves that open, and clang accepts it. The length of an array is stricter: see "An integer constant expression computes with integers".
 
 #### No floating operation in it divides by zero or gives a NaN
 
@@ -5769,6 +5771,60 @@ double at_run_time(double a) {
 - It holds wherever a constant is needed, so also for the length of an array, an enumerator and a `case` label. The initializer of a variable is none of these: clang accepts `0.0 / 0.0` there, and a call in it follows the same rule as the initializer.
 - A constant can still be a NaN or an infinity from a C header, as `NAN` and `INFINITY` of `<math.h>`, which clang accepts too. But `NAN + 1` is an error, as the result is a NaN again. A macro that clang rejects in a `constexpr` constant, as `#define NOTHING (0.0 / 0.0)`, is not a constant for one in Clam, and can be used everywhere else.
 - The alternative was the arithmetic of IEC 60559 at compile time too, which gives every operation a value. Then a mistake in a constant would become a NaN in silence.
+
+#### An integer constant expression computes with integers
+
+The length of an array, an enumerator, the width of a bit-field, the index of a designator and the label of a `case` are integer constant expressions. A floating literal can be in one only as the operand of a cast to an integer type.
+
+```c
+constexpr double HALF = 0.5;
+
+int[(int)2.5] literal = {};              // fine: a literal, and a cast right before it
+int[(int)(1.5 + 2)] sum = {};            // error: cannot use a floating operand in the length of an array
+int[(int)HALF + 1] named = {};           // error: the same, as a constant is no literal
+int[1 || 0.5 > 0] unevaluated = {};      // error: the same, though nobody needs the 0.5
+
+type Kind = enum { LARGE = 2.5 > 1.0 };  // error: cannot use a floating operand in an enumerator
+
+constexpr int SIDE = (int)(1.5 + 2);     // fine: the value of a constant is another rule
+int[SIDE] cells = {};                    // fine: `SIDE` is an integer
+
+int f(int n) {
+    switch (n) {
+        case (int)(1.5 + 2): return 1;   // error: cannot use a floating operand in a `case` label
+        case SIDE: return 2;             // fine
+        default: return 0;
+    }
+}
+```
+
+- This is C23's rule (6.6). It lets an implementation accept more, and clang does so as an extension, with an error under `-pedantic-errors`. Clam is never more lenient than that ("Goals").
+- The help is to name the value: a `constexpr int` of it can be used in each of these places.
+- A cast to `bool` is no cast to an integer type here, so `(bool)0.5` is an error too. Clang accepts that one and rejects `(bool)2.5`.
+- A call of a `constexpr` function is a value, whatever its arguments are: `int[rounded(2.5)] xs = {};` is fine. C has no such functions, so clang has no rule for them.
+- The alternative was to accept what has a value, as Clam did before. Then C that clang rejects would compile, for nothing that a constant with a name does not give.
+
+A macro of a C header is an exception on purpose. It counts as its value, whatever is in it:
+
+```c
+// flags.h
+#define MASK (-1 << 4)
+#define CUT ((int)(1.5 + 2))
+```
+
+```c
+module flags = #include "flags.h";
+
+int[flags::MASK + 20] xs = {};      // fine: an `int[4]`, and clang rejects `int xs[MASK + 20];`
+int[flags::CUT] ys = {};            // fine: an `int[3]`, and clang rejects `int ys[CUT];`
+
+constexpr int MASK = flags::MASK;   // fine: -16, and clang rejects it
+constexpr int SAME = -1 << 4;       // error: evaluation of a constant failed, this shifts a negative number left
+```
+
+- Clang knows the value of each, and has an error only for how it is written. Who uses a header of the system cannot edit it. `-1 << 4` in Clam can be written as `-16`.
+- Nothing fails later, as the C that Clam generates has only the value.
+- The alternative was to ask clang for each integer macro if it can be a `constexpr` constant, as it is asked for the floating ones. A mask of a system header could then no longer be used.
 
 #### It is not `volatile` or `restrict`
 

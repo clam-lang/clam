@@ -1,0 +1,31 @@
+// A macro counts as its value, also where clang does not allow what is in it.
+module own = #include "own.h";
+
+constexpr int MASK = own::MASK;
+constexpr int WRAPS = own::WRAPS;
+constexpr int CUT = own::CUT;
+
+int[own::MASK + 20] of_mask = {};
+int[own::CUT] of_cut = {};
+int[(int)own::RATIO] of_ratio = {};
+int[own::RATIO > 1] of_comparison = {};
+
+type Kind = enum { OF_ALL = own::ALL, OF_CUT = own::CUT, OF_LESS = own::LESS };
+
+type Bits = struct { unsigned int low : own::CUT; };
+
+int[1] by_index = { [own::MASK + 16] = 1 };
+
+int f(int n) {
+    int[own::MASK + 20] local = {};
+    switch (n) {
+        case own::MASK: return 1;
+        case own::WRAPS: return 2;
+        case own::CUT: return 3;
+        case own::LESS: return 4;
+        case (int)own::RATIO: return 5;
+        default: return 0;
+    }
+}
+
+int main() { return 0; }

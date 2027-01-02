@@ -35,7 +35,7 @@ module Types = struct
     | Floating_constant of {
         ty : Floating.t;
         value : Floating.value;
-        usable : usable;
+        origin : floating_origin;
       }  (** `#define SCALE 2.5`, or `constexpr double SCALE = 2.5;` *)
     | Bool_constant of bool  (** `constexpr bool VERBOSE = true;` *)
     | Enumerator of { enum : Ty.enum; value : Z.t }
@@ -47,7 +47,14 @@ module Types = struct
             of [units] *)
     | Null  (** a null pointer, as `NULL` *)
 
-  (** Where the value of a floating constant can be used. *)
+  (** Who gives a floating constant its value, which decides where a constant
+      can use it. In the length of an array `(int)HALF` is an error for a
+      [Clam_constant], as in C. A [C_macro] counts as its value there. *)
+  and floating_origin =
+    | Clam_constant  (** `constexpr double HALF = 0.5;` *)
+    | C_macro of usable  (** `#define HALF 0.5` *)
+
+  (** Where the value of a floating macro can be used. *)
   and usable = Symbol.C_key.usable = Everywhere | Not_in_constant
 
   (** What evaluating a C expression gives: a place that can be assigned to, as

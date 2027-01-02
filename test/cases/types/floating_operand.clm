@@ -1,0 +1,46 @@
+// An integer constant expression computes with integers only, as in C.
+constexpr double HALF = 0.5;
+int counter = 0;
+
+int[(int)(1.5 + 2)] of_sum = {};
+int[(int)-2.5 + 4] of_negated = {};
+int[(int)(float)2.5] of_two_casts = {};
+int[(int)(double)3] of_integer = {};
+int[(int)HALF + 1] of_constant = {};
+int[HALF > 0] of_comparison = {};
+int[(int)(true ? 2.0 : 3.0)] of_choice = {};
+int[!0.5 + 1] of_not = {};
+int[(bool)2.5] of_bool = {};
+
+// Also if it is not evaluated.
+int[1 || 0.5 > 0] of_or = {};
+int[true ? 2 : (int)(1.5 + 1)] of_unchosen = {};
+int[1 || (int)1e300] of_too_large = {};
+int[1 || !nullptr] of_pointer = {};
+
+type Kind = enum { KIND = 1e300 * 1e300 > 1.0 };
+
+type Bits = struct { unsigned int low : (int)(1.5 + 2); };
+
+int[1] by_index = { [(int)(0.5 + 0)] = 1 };
+int[*] counted = { [(int)(1.5 + 2)] = 1 };
+
+int f(int n) {
+    int[(int)(1.5 + 2)] local = {};
+    int[1] by_local_index = { [(int)HALF] = 1 };
+    switch (n) {
+        case (int)(1.5 + 2): return 1;
+        case 7 + (HALF != HALF): return 2;
+        case 1 || counter: return 3;
+        default: return 0;
+    }
+}
+
+int of_unsigned(unsigned int n) {
+    switch (n) {
+        case (int)(0.5 - 2): return 1;
+        default: return 0;
+    }
+}
+
+int main() { return 0; }
