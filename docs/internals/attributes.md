@@ -87,7 +87,7 @@ The C of this module declares the `stop` of `stops`, and knows it only as `Plain
 
 ### The functions of a header
 
-`__attribute__((noreturn))` is a part of the type of a function for clang, and `[[noreturn]]` and `_Noreturn` are not. So `C_headers.returns` asks for the type and reads the declaration as clang writes it (`Attributes.is_noreturn` in `lib/c_headers`). One declaration of several is enough, as it is for clang.
+`__attribute__((noreturn))` is a part of the type of a function for clang, and `[[noreturn]]` and `_Noreturn` are not. So `C_headers.returns` asks for the type and reads the declaration as clang writes it (`Header_attributes.is_noreturn` in `lib/c_headers`). One declaration of several is enough, as it is for clang.
 
 ## `nodiscard` is asked for where a value is thrown away
 
@@ -118,6 +118,14 @@ The table has the body of a struct, a union, an enum or an enum union, or the sy
 | `a::Both`, for a `module a = twice(disk);` | the `Both` in the body of `twice` | nobody: `Nodiscard_types.find` looks for the type in the functor |
 
 `Statement` checks the two places that throw a value away, a statement that is an expression and the lists of a `for`, with `Expression.ignored`. That is `infer`, and then a look at what came out. It follows the tree and the checked value side by side: the tree has the parentheses and the `(void)` that were written, and the value has the function and the type. In `a ? next() : 0` it goes into both branches.
+
+### What a header says is read from the text of clang
+
+`__attribute__((warn_unused_result))` of a header is the same as `[[nodiscard]]`. Libclang has a node for both below a function, a struct, a union or an enum (`Clang.Must_be_used`), but not the text, so `Header_attributes.nodiscard` takes that from the declaration as clang writes it.
+
+An enum of a header is an integer in Clam. What it says is put with each function that returns one, so a call through a pointer is not warned of. A typedef can have `warn_unused_result` too, which only clang and GCC know. It is not read.
+
+`clamc` warns of what the headers say without `_FORTIFY_SOURCE`, as it does not define that. With it, glibc marks many more functions, such as `read` and `system`. A `clang` that defines it, as that of nix does, sees these in the C, but warnings of `-Wunused-result` are off there. So the warnings are the same wherever a module is compiled.
 
 ## The errors do not stop `constexpr`
 

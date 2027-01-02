@@ -160,6 +160,10 @@ type kind =
   | Asm_label
       (** the name that the linker knows a declaration by, as `asm("g")` after
           `int f(void)` *)
+  | Must_be_used
+      (** `[[nodiscard]]`, `[[gnu::warn_unused_result]]` or
+          `__attribute__((warn_unused_result))`, right below the function,
+          struct, union or enum that has it *)
   | String_literal
       (** Its name is its text, in quotes and with the escapes of C. Literals
           side by side are one: `"ab" "c"` has the name ["\"abc\""]. *)

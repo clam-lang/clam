@@ -10,23 +10,13 @@ let forms =
     ({|gnu::error("|}, {|")]]|}, fun text -> Error text);
   ]
 
-let rec last_start ?found ~from part text =
-  match String.find ~from part text with
-  | Some at -> last_start ~found:at ~from:(at + 1) part text
-  | None -> found
-
-(* The text ends with the last end that there is, as it can have one in it. *)
 let mark_of attribute =
   List.find_map
-    (fun (prefix, ending, mark) ->
-      if String.starts_with ~prefix attribute then
-        let start = String.length prefix in
-        last_start ~from:start ending attribute
-        |> Option.map (fun stop -> String.slice ~start ~stop attribute |> mark)
-      else None)
+    (fun (after, before, mark) ->
+      Header_attributes.text attribute ~after ~before |> Option.map mark)
     forms
 
-let mark_in head = Attributes.in_head head |> List.find_map mark_of
+let mark_in head = Header_attributes.in_head head |> List.find_map mark_of
 
 let create declarations =
   declarations

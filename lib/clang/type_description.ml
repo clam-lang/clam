@@ -130,6 +130,7 @@ module Types (F : Ctypes.TYPE) = struct
   let reference = int_constant "CXCursor_DeclRefExpr"
   let type_reference = int_constant "CXCursor_TypeRef"
   let asm_label = int_constant "CXCursor_AsmLabelAttr"
+  let must_be_used = int_constant "CXCursor_WarnUnusedResultAttr"
   let unexposed_expr = int_constant "CXCursor_UnexposedExpr"
   let paren_expr = int_constant "CXCursor_ParenExpr"
   let string_literal = int_constant "CXCursor_StringLiteral"

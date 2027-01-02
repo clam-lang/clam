@@ -540,6 +540,10 @@ let give_new import change =
 let with_body id body (interface : Interface.t) =
   { interface with structs = Structs.add id body interface.structs }
 
+let with_nodiscard ty mark (interface : Interface.t) =
+  let nodiscard = Interface.Nodiscard_types.add ty mark interface.nodiscard in
+  { interface with nodiscard }
+
 let qualifiers ty : Ty.qualifiers =
   {
     access =
@@ -641,6 +645,9 @@ and record import cursor : Ty.t =
   let name = Written_types.own_name definition in
   let header = naming_header import definition in
   let id = Body_id.of_c ?header (record_key import definition) ~name in
+  let ty : Ty.t =
+    match Clang.kind definition with Union -> Union id | _ -> Struct id
+  in
   record_in_c import id definition;
   (if not (Body_id.Set.mem id import.structs) then
      match
@@ -650,9 +657,11 @@ and record import cursor : Ty.t =
      | Some members ->
          import.structs <- Body_id.Set.add id import.structs;
          record_header import id definition;
+         Header_attributes.nodiscard definition
+         |> Option.iter (fun mark -> give_new import (with_nodiscard ty mark));
          define import id (Clang.kind definition) members
      | None -> import.without_body <- Body_id.Set.add id import.without_body);
-  match Clang.kind definition with Union -> Union id | _ -> Struct id
+  ty
 
 (* Adds the body of a struct. Its [id] is known before its members are read, as
    they can point to it: `struct node { struct node* next; };`. *)
@@ -846,6 +855,10 @@ let combine which (earlier : Interface.kind) (later : Interface.kind) :
                a with
                signature = with_promises_of which a.signature b.signature;
                returns = with_noreturn_of a.returns b.returns;
+               nodiscard =
+                 (match a.nodiscard with
+                 | Some _ as mark -> mark
+                 | None -> b.nodiscard);
              })
       else None
   | Variable a, Variable b -> if_ (Ty.slots_agree a b)
@@ -990,9 +1003,22 @@ let returns cursor : Interface.returns =
   let by_its_type =
     Clang.function_attribute (Clang.type_ cursor) = Some Never_returns
   in
-  if by_its_type || Attributes.is_noreturn (Clang.head cursor) then
+  if by_its_type || Header_attributes.is_noreturn (Clang.head cursor) then
     Never_returns
   else Returns
+
+(* An enum of a header is an integer, so what its attribute says is with each
+   function that returns one. *)
+let nodiscard_of function_ =
+  match Header_attributes.nodiscard function_ with
+  | Some _ as mark -> mark
+  | None -> (
+      match Clang.shape (Clang.signature (Clang.type_ function_)).result with
+      | Enumeration enum ->
+          Clang.definition enum |> Option.and_then Header_attributes.nodiscard
+      | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Array _
+      | Unsized_array _ | Function_type | Invalid | Unknown_shape ->
+          None)
 
 let function_to_call import cursor name ~call_warning : entry =
   let ty = Clang.type_ cursor in
@@ -1014,7 +1040,7 @@ let function_to_call import cursor name ~call_warning : entry =
           constexpr = Not_constexpr;
           params = Declared_in_c;
           returns = returns cursor;
-          nodiscard = None;
+          nodiscard = nodiscard_of cursor;
         }
       |> from_header import cursor name ~static ~only_called ~call_warning
       |> known Function
@@ -1148,7 +1174,8 @@ let rec declaration import cursor =
   | Struct | Union ->
       Clang.children cursor |> List.concat_map (declaration import)
   | Enumerator | Field | Macro | Reference | Type_reference | Wrapper
-  | Asm_label | String_literal | Compound_literal | Size | Other ->
+  | Asm_label | Must_be_used | String_literal | Compound_literal | Size | Other
+    ->
       []
 
 (* Tags. The name of the entry is as C writes it, so that it is not a
@@ -1171,8 +1198,8 @@ let rec tags import cursor =
   | Union -> named Tag_union @ inside ()
   | Enum -> named Tag_enum
   | Function | Variable | Typedef | Enumerator | Field | Macro | Reference
-  | Type_reference | Wrapper | Asm_label | String_literal | Compound_literal
-  | Size | Other ->
+  | Type_reference | Wrapper | Asm_label | Must_be_used | String_literal
+  | Compound_literal | Size | Other ->
       []
 
 (* Macros

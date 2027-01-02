@@ -1,0 +1,71 @@
+warning: unused `struct status` that must be used
+    ┌─ main.clm:11:5
+ 11 │      queue::push(1);
+    │      ^^^^^^^^^^^^^^ the result is ignored
+    = note: it says "no"
+    = help: write `(void)` before the call if this is intended
+warning: unused `struct old_status` that must be used
+    ┌─ main.clm:12:5
+ 12 │      queue::old_push(1);
+    │      ^^^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `named` that must be used
+    ┌─ main.clm:13:5
+ 13 │      queue::named_push(1);
+    │      ^^^^^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `union word` that must be used
+    ┌─ main.clm:14:5
+ 14 │      queue::word_push(1);
+    │      ^^^^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `kind_push` that must be used
+    ┌─ main.clm:15:5
+ 15 │      queue::kind_push(1);
+    │      ^^^^^^^^^^^^^^^^^^^ the result is ignored
+    = note: an enum
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `kind_t_push` that must be used
+    ┌─ main.clm:16:5
+ 16 │      queue::kind_t_push(1);
+    │      ^^^^^^^^^^^^^^^^^^^^^ the result is ignored
+    = note: an enum
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `pop` that must be used
+    ┌─ main.clm:18:5
+ 18 │      queue::pop();
+    │      ^^^^^^^^^^^^ the result is ignored
+    = note: use it
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `old_pop` that must be used
+    ┌─ main.clm:19:5
+ 19 │      queue::old_pop();
+    │      ^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `gnu_pop` that must be used
+    ┌─ main.clm:20:5
+ 20 │      queue::gnu_pop();
+    │      ^^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `later` that must be used
+    ┌─ main.clm:21:5
+ 21 │      queue::later();
+    │      ^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `before` that must be used
+    ┌─ main.clm:22:5
+ 22 │      queue::before();
+    │      ^^^^^^^^^^^^^^^ the result is ignored
+    = help: write `(void)` before the call if this is intended
+warning: unused `struct status` that must be used
+    ┌─ main.clm:32:5
+ 32 │      (push!)(1);
+    │      ^^^^^^^^^^ the result is ignored
+    = note: it says "no"
+    = help: write `(void)` before the call if this is intended
+warning: unused return value of `plain` that must be used
+    ┌─ main.clm:34:5
+ 34 │      through::plain();
+    │      ^^^^^^^^^^^^^^^^ the result is ignored
+    = note: the module type says it
+    = help: write `(void)` before the call if this is intended

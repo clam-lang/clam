@@ -54,3 +54,30 @@ let is_noreturn head =
      |> List.exists (fun attribute ->
          String.starts_with ~prefix:"noreturn]]" attribute
          || String.starts_with ~prefix:"_Noreturn]]" attribute)
+
+let rec last_start ?found ~from part text =
+  match String.find ~from part text with
+  | Some at -> last_start ~found:at ~from:(at + 1) part text
+  | None -> found
+
+let text attribute ~after ~before =
+  if String.starts_with ~prefix:after attribute then
+    let start = String.length after in
+    last_start ~from:start before attribute
+    |> Option.map (fun stop -> String.slice ~start ~stop attribute)
+  else None
+
+let has_nodiscard cursor =
+  Clang.children cursor
+  |> List.exists (fun child -> Clang.kind child = Must_be_used)
+
+(* Clang writes `nodiscard("")` if there is no text. *)
+let nodiscard cursor : Attributes.mark option =
+  if has_nodiscard cursor then
+    let text =
+      in_head (Clang.head cursor)
+      |> List.find_map (text ~after:{|nodiscard("|} ~before:{|")]]|})
+      |> Option.and_then (function "" -> None | text -> Some text)
+    in
+    Some { text }
+  else None

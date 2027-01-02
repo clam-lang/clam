@@ -34,7 +34,8 @@ let nonnull_of attribute =
           |> fun numbers -> Some (Numbered numbers)
       | _, _ -> None)
 
-let nonnull_in head = Attributes.in_head head |> List.filter_map nonnull_of
+let nonnull_in head =
+  Header_attributes.in_head head |> List.filter_map nonnull_of
 
 (* `int a[static 2]`. Clang does not write what is in the brackets of a parameter
    of a parameter, as in `int ( *f)(int a[static 2])`. *)
@@ -80,7 +81,7 @@ let marks_in head function_ =
     parameters
 
 let is_result_in head =
-  Attributes.in_head head
+  Header_attributes.in_head head
   |> List.exists (fun attribute ->
       Option.is_some (after "returns_nonnull" (without_gnu attribute)))
 

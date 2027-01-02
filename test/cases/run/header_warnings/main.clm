@@ -1,5 +1,5 @@
-// The warnings that a C compiler has for `own.h`, and for a result that `own.h`
-// wants used, do not stop the build.
+// The warnings that a C compiler has for `own.h` do not stop the build. Clam has
+// one for a result that `own.h` wants used.
 module own = #include "own.h";
 extern int putchar(int c);
 

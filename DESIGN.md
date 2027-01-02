@@ -5542,6 +5542,30 @@ int main() {
   ```
 - OCaml also warns at `plain`, where the mark gets lost. We do the same for `deprecated`: otherwise a second name for a module silences the warning for everyone. There is no such warning for `nodiscard`, as a general module type such as `Plain` cannot say it for all its modules.
 
+#### What a C header says counts too
+
+```c
+// queue.h
+struct [[nodiscard]] status { int code; };
+struct status push(int n);
+__attribute__((warn_unused_result)) int pop(void);
+```
+
+```c
+// main.clm
+module queue = #include "queue.h";
+
+int main() {
+    queue::push(1);                // warning: unused `struct status` that must be used
+    queue::pop();                  // warning: unused return value of `pop` that must be used
+    (void)queue::pop();            // fine
+    return 0;
+}
+```
+
+- `warn_unused_result` is what `nodiscard` was called before C23, and clang treats the two as one.
+- glibc marks `read`, `write`, `system` and many others only if `_FORTIFY_SOURCE` is defined. Clam does not define it, so a program gets no warning for these. Of the common functions only `realloc` has the mark without it.
+
 Alternatives for all of this:
 
 - To pass the attributes through to the C and show what clang says. It finds no ignored result, as above, and there is no C with `-fsyntax-only`.
