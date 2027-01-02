@@ -49,12 +49,14 @@ error: constant does not fit in `unsigned char`
     ┌─ constexpr_locals_not_constant.clm:20:39
  20 │      constexpr unsigned char TOO_BIG = 300;
     │                                        ^^^ would become `44`
+    = note: a `constexpr` constant has exactly the value that is written
     = help: use `(unsigned char)(...)` to convert it anyway
-error: constant does not fit in `int`
+error: mismatched types
     ┌─ constexpr_locals_not_constant.clm:21:25
  21 │      constexpr int CUT = 2.5;
-    │                          ^^^ would become `2`
-    = help: use `(int)(...)` to convert it anyway
+    │                          ^^^ expected `int`, found `double`
+    = note: a `constexpr` constant of type `int` needs the value of an integer
+    = help: write the conversion: `(int)(...)`
 error: mismatched types
     ┌─ constexpr_locals_not_constant.clm:22:31
  22 │      constexpr Colour NUMBER = 1;

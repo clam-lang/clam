@@ -1,0 +1,24 @@
+error: constant cannot be represented exactly in `double`
+    ┌─ constexpr_exact_values_long_double.clm:2:26
+  2 │  constexpr double TENTH = 0.1L;
+    │                           ^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `double` literal: `0.1`
+error: constant cannot be represented exactly in `double`
+    ┌─ constexpr_exact_values_long_double.clm:3:25
+  3 │  constexpr double TINY = 1e-400L;
+    │                          ^^^^^^^ would become zero
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(double)(...)` to convert it anyway
+error: constant does not fit in `double`
+    ┌─ constexpr_exact_values_long_double.clm:4:25
+  4 │  constexpr double HUGE = 1e400L;
+    │                          ^^^^^^ too large
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(double)(...)` to convert it anyway
+error: constant cannot be represented exactly in `double`
+    ┌─ constexpr_exact_values_long_double.clm:9:30
+  9 │      constexpr double tenth = 0.1L;
+    │                               ^^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `double` literal: `0.1`

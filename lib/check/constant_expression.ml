@@ -60,30 +60,84 @@ let constant_type_not_implemented span ty =
 let type_in_constant span =
   Diagnostic.not_implemented span "a type name in the value of a constant is"
 
-type evaluated = {
-  constant : Interface.constant;
-  written : Typed.constant;  (** before it was converted to the declared type *)
-  written_as : Ty.t;
-}
+(* A number that is written as one floating literal, as the `0.1` of `(0.1)`. *)
+let floating_literal (st : State.t) e =
+  match Uses.without_parens e with
+  | Expr_lit literal -> (
+      match Expr_lit.tokens literal with
+      | [ { kind = Float_const text; _ } ] -> (
+          match Literal.floating text ~long_double:st.target.long_double with
+          | Number (Real real) -> Some real
+          | Number (Whole _) | Not_implemented _ | Wrong _ | Malformed -> None)
+      | _ -> None)
+  | _ -> None
+
+(* `0.1f` for `0.1` and a `float`. There is none for `1e-60`, as `1e-60f` is
+   zero. *)
+let literal_as st e (ty : Ty.t) =
+  match ty with
+  | Floating ty ->
+      let suffix =
+        match ty with Float -> "f" | Double -> "" | Long_double _ -> "L"
+      in
+      floating_literal st e
+      |> Option.and_then (fun ({ digits; _ } : Literal.real) ->
+          if Floating.compare Eq (Floating.of_literal ty digits) Floating.zero
+          then None
+          else Some (digits ^ suffix))
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
+      None
+
+(* `2` for `2.0` and an `int`. A `bool` has no literal that is a number. *)
+let integer_as st e (ty : Ty.t) =
+  match ty with
+  | Integer ty ->
+      floating_literal st e
+      |> Option.and_then (fun ({ digits; ty = floating } : Literal.real) ->
+          Floating.to_integer ty (Floating.of_literal floating digits))
+  | Bool | Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
+      None
 
 let ( let* ) = Result.bind
 
-(* [value] is converted here, so that a call in [found] runs once. *)
-let evaluate (st : State.t) ~declared ({ found; value } : Expression.converted)
-    =
-  let* written, value =
-    match value.kind with
-    | Invalid -> Error Constant.Already_reported
-    | _ when Ty.is_arithmetic found.ty && Ty.is_arithmetic value.ty ->
-        let* written = Constant.required ~call:st.call found in
-        let* value = Constant.convert value.ty written in
-        Ok (written, value)
-    | _ ->
-        let* value = Constant.required ~call:st.call value in
-        Ok (value, value)
+(* The number [found], the value of [e], as the constant of the type [declared]
+   that it must be exactly. *)
+let exact_number (st : State.t) ~(declared : Ty.t) e (found : Typed.expr) =
+  let* written = Constant.required ~call:st.call found in
+  let converted = Constant.convert declared written in
+  let changes error =
+    report_expr st e error;
+    Error Constant.Already_reported
   in
-  let constant = constant_of_value ~declared value in
-  Ok { constant; written; written_as = found.ty }
+  match (Constant.exactness written ~into:declared, converted) with
+  | Exact, _ -> Result.map (constant_of_value ~declared) converted
+  | Not_an_integer, _ ->
+      let help : Errors.integer_help =
+        match (integer_as st e declared, converted) with
+        | Some integer, _ -> Write_integer integer
+        | None, Ok _ -> Write_cast
+        | None, Error _ -> No_integer
+      in
+      changes (fun span ->
+          Errors.constexpr_from_floating span ~help ~expected:declared
+            ~found:found.ty)
+  | Another_number, Ok becomes ->
+      changes (fun span -> Errors.constexpr_does_not_fit span ~becomes declared)
+  | Rounded, Ok becomes ->
+      changes (fun span ->
+          Errors.constexpr_rounded span ~becomes
+            ~literal:(literal_as st e declared) declared)
+  | (Another_number | Rounded), Error error -> Error error
+
+let evaluate (st : State.t) ~declared e : Expression.unconverted -> _ = function
+  | Number found -> exact_number st ~declared e found
+  | As_required value ->
+      Constant.required ~call:st.call value
+      |> Result.map (constant_of_value ~declared)
 
 (* The qualifier that [slot] has and a constant must not have, as C23 says
    (6.7.2). It is `restrict` only on the constant itself: a pointer to a
@@ -95,10 +149,11 @@ let forbidden_qualifier ({ ty; access; _ } : Ty.slot) =
   | Stable, May_alias -> None
 
 (* The value of [e] as the constant that is declared as [declared] at [name],
-   where [converted] is [e] as that type. A type that a constant cannot have is
+   where [checked] gives [e] as it is checked for
+   that type. A type that a constant cannot have is
    reported before the initializer is checked, which could need the members of a
    struct. *)
-let constant_value st ~name ~(declared : Ty.slot) e converted =
+let constant_value st ~name ~(declared : Ty.slot) e checked =
   let reject diagnostic =
     report st diagnostic;
     Error Constant.Already_reported
@@ -108,18 +163,18 @@ let constant_value st ~name ~(declared : Ty.slot) e converted =
   | Some qualifier -> reject (Errors.qualified_constexpr name qualifier)
   | None when not (has_constant_type declared.ty) ->
       reject (constant_type_not_implemented (expr_span e) declared.ty)
-  | None -> evaluate st ~declared:declared.ty (converted ())
+  | None -> evaluate st ~declared:declared.ty e (checked ())
 
 let value_as st ~name ~(declared : Ty.slot) e =
   constant_value st ~name ~declared e (fun () ->
-      Expression.converted_expr st ~expected:declared.ty e)
+      Expression.unconverted_expr st ~expected:declared.ty e)
 
 let report_not_constant st e error =
   Errors.constant_not_constant (expr_span e) error |> Option.iter (report st)
 
 let initializer_value st ~name ~declared e : Interface.evaluation =
   match value_as st ~name ~declared e with
-  | Ok { constant; _ } -> Evaluates_to constant
+  | Ok constant -> Evaluates_to constant
   | Error (Call_failed { failure = Being_checked _; _ }) ->
       Needs_function_being_checked
   | Error
@@ -263,11 +318,11 @@ and in_type st purpose e : Interface.Elaborate.evaluated =
 
 type type_of_local = Declared of Ty.slot | Inferred_by of Ast.var_decl
 
-(* The type of the local constant and its value, where [inner] has only what [e]
+(* The value of the local constant at [name], where [inner] has only what [e]
    names. An inferred type is that of [e], so nothing is converted. *)
 let local_value (outer : State.t) (inner : State.t) ~name type_ e =
   match type_ with
-  | Declared declared -> (declared, value_as inner ~name ~declared e)
+  | Declared declared -> value_as inner ~name ~declared e
   | Inferred_by decl ->
       let found =
         Expression.infer_non_void inner ~within:(expr_span e) (Some e)
@@ -275,9 +330,7 @@ let local_value (outer : State.t) (inner : State.t) ~name type_ e =
       let declared =
         Interface.Elaborate.inferred outer.elaborate decl ~from:e found.ty
       in
-      ( declared,
-        constant_value inner ~name ~declared e (fun () ->
-            { found; value = found }) )
+      constant_value inner ~name ~declared e (fun () -> As_required found)
 
 let local (st : State.t) symbol ~(name : Token.t) type_ e =
   set_constant st symbol (Being_evaluated { name = name.span });
@@ -287,14 +340,8 @@ let local (st : State.t) symbol ~(name : Token.t) type_ e =
       e
       (fun inner ->
         match local_value st inner ~name:name.span type_ e with
-        | { ty = into; _ }, Ok { constant; written; written_as } ->
-            if Constant.keeps_value written ~into then Some constant
-            else (
-              report inner
-                (Errors.constexpr_local_changes (expr_span e) ~from:written_as
-                   ~into);
-              None)
-        | _, Error error ->
+        | Ok constant -> Some constant
+        | Error error ->
             report_not_constant inner e error;
             None)
   in

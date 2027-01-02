@@ -1,0 +1,16 @@
+error: constant does not fit in `unsigned int`
+    ┌─ limits.clmi:1:26
+  1 │  constexpr unsigned ALL = -1;
+    │                           ^^ would become `4294967295`
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: use `(unsigned int)(...)` to convert it anyway
+error: constant cannot be represented exactly in `float`
+    ┌─ limits.clmi:2:25
+  2 │  constexpr float TENTH = 0.1;
+    │                          ^^^ would be rounded
+    = note: a `constexpr` constant has exactly the value that is written
+    = help: write a `float` literal: `0.1f`
+error: a `constexpr` constant cannot be `volatile`
+    ┌─ limits.clmi:3:24
+  3 │  constexpr volatile int N = 1;
+    │                         ^ this is `volatile`

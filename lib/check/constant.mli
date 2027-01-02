@@ -127,18 +127,32 @@ val convert : Ty.t -> Typed.constant -> (Typed.constant, error) result
 (** [convert into value] is the number [value] as an [into], as in a [Convert].
 *)
 
-val keeps_value : Typed.constant -> into:Ty.t -> bool
-(** [keeps_value value ~into] is whether C23 lets [value] be that of a
-    `constexpr` constant of the type [into] (6.7.2): a number that [into] has
-    exactly, and no floating one for an integer type or `bool`. It is `true` for
-    a type that is not arithmetic, which has the value as it is.
+(** Whether a type has exactly the value of a constant. *)
+type exactness =
+  | Exact
+  | Another_number
+      (** It converts to another integer, as -1 does to an `unsigned`, to a
+          `bool` that is not the same number, as 2 does, or to an infinity, as
+          1e60 does to a `float`. *)
+  | Rounded
+      (** It is between two numbers of a floating type, as 0.1 in a `float`. *)
+  | Not_an_integer
+      (** It is of a floating type, and an integer type or `bool` is asked for,
+          whether the value is whole, as 2.0 is, or not, as 2.5 is. *)
+
+val exactness : Typed.constant -> into:Ty.t -> exactness
+(** [exactness value ~into] is whether C23 lets [value] be that of a `constexpr`
+    constant of the type [into] (6.7.2), and if not, why. A type that is not
+    arithmetic has the value as it is.
 
     {v
-    constexpr unsigned char small = 200;    true
-    constexpr unsigned all = -1;            false: it becomes 4294967295
-    constexpr float tenth = 0.1;            false: it is rounded
-    constexpr int two = 2.0;                false, though it becomes 2
-    v} *)
+    constexpr unsigned char small = 200;    Exact
+    constexpr unsigned all = -1;            Another_number: 4294967295
+    constexpr float tenth = 0.1;            Rounded
+    constexpr int two = 2.0;                Not_an_integer
+    v}
+
+    {!conversion} is the rule for all else, such as a variable. *)
 
 val required : call:call -> Typed.expr -> (Typed.constant, error) result
 (** [required ~call e] is the value of [e], which must be a constant, as the

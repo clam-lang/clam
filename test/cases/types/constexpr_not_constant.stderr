@@ -19,4 +19,5 @@ error: constant does not fit in `unsigned char`
     ┌─ constexpr_not_constant.clm:10:31
  10 │  constexpr unsigned char BIG = 256;
     │                                ^^^ would become `0`
+    = note: a `constexpr` constant has exactly the value that is written
     = help: use `(unsigned char)(...)` to convert it anyway

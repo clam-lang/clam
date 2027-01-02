@@ -306,20 +306,6 @@ let no_address span =
   Diagnostic.error span ~label:"has no address"
     "cannot take the address of this expression"
 
-let constexpr_local_changes span ~(from : Ty.t) ~(into : Ty.t) =
-  Diagnostic.not_implemented span
-    (match (from, into) with
-    | Floating _, (Integer _ | Bool) ->
-        Format.asprintf
-          "a `constexpr` constant of type `%a` in a function with a value of \
-           type `%a` is"
-          Ty.pp into Ty.pp from
-    | _ ->
-        Format.asprintf
-          "a `constexpr` constant in a function whose value changes in the \
-           conversion to `%a` is"
-          Ty.pp into)
-
 let qualified_constexpr span qualifier =
   let qualifier =
     match qualifier with `Volatile -> "volatile" | `Restrict -> "restrict"
@@ -523,17 +509,63 @@ let several_members span ty =
 
 let does_not_fit ty = Format.asprintf "constant does not fit in `%a`" Ty.pp ty
 
-let constant_does_not_fit span ~(becomes : Typed.constant) ty =
+let convert_anyway ty : Diagnostic.note =
+  Help (Format.asprintf "use `(%a)(...)` to convert it anyway" Ty.pp ty)
+
+let would_become (becomes : Typed.constant) =
+  match becomes with
+  | Int_value { value; _ } ->
+      Format.asprintf "would become `%a`" Z.pp_print value
+  | Bool_value value -> Format.asprintf "would become `%b`" value
+  | _ -> "too large"
+
+let constant_does_not_fit span ~becomes ty =
+  Diagnostic.error span ~label:(would_become becomes)
+    ~notes:[ convert_anyway ty ]
+    (does_not_fit ty)
+
+let exactly_as_written : Diagnostic.note =
+  Note "a `constexpr` constant has exactly the value that is written"
+
+let constexpr_does_not_fit span ~becomes ty =
+  Diagnostic.error span ~label:(would_become becomes)
+    ~notes:[ exactly_as_written; convert_anyway ty ]
+    (does_not_fit ty)
+
+let constexpr_rounded span ~becomes ~literal ty =
+  let help : Diagnostic.note =
+    match literal with
+    | Some literal ->
+        Help (Format.asprintf "write a `%a` literal: `%s`" Ty.pp ty literal)
+    | None -> convert_anyway ty
+  in
   let label =
-    match becomes with
-    | Int_value { value; _ } ->
-        Format.asprintf "would become `%a`" Z.pp_print value
-    | _ -> "too large"
+    if Constant.truth becomes then "would be rounded" else "would become zero"
   in
   Diagnostic.error span ~label
+    ~notes:[ exactly_as_written; help ]
+    (Format.asprintf "constant cannot be represented exactly in `%a`" Ty.pp ty)
+
+type integer_help = Write_integer of Z.t | Write_cast | No_integer
+
+let constexpr_from_floating span ~help ~(expected : Ty.t) ~(found : Ty.t) =
+  let help : Diagnostic.note list =
+    match help with
+    | Write_integer integer ->
+        [ Help (Format.asprintf "write the integer: `%a`" Z.pp_print integer) ]
+    | Write_cast -> [ written_as expected ]
+    | No_integer -> []
+  in
+  Diagnostic.error span
+    ~label:
+      (Format.asprintf "expected `%a`, found `%a`" Ty.pp expected Ty.pp found)
     ~notes:
-      [ Help (Format.asprintf "use `(%a)(...)` to convert it anyway" Ty.pp ty) ]
-    (does_not_fit ty)
+      (Note
+         (Format.asprintf
+            "a `constexpr` constant of type `%a` needs the value of an integer"
+            Ty.pp expected)
+      :: help)
+    "mismatched types"
 
 let constant_has_no_value span ty =
   Diagnostic.error span

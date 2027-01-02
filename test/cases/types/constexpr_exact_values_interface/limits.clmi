@@ -1,0 +1,3 @@
+constexpr unsigned ALL = -1;
+constexpr float TENTH = 0.1;
+constexpr volatile int N = 1;

@@ -479,9 +479,15 @@ let converted_implicitly st e (found : Typed.expr) into =
       reject st e (fun span -> Errors.constant_has_no_value span into)
   | Ok Fits | Error _ -> converted_at e found into
 
+(* Whether [found] is a number of another type than [into], which is one of
+   numbers too. *)
+let converts_as_number (found : Typed.expr) ~into =
+  (not (Ty.agrees into found.ty))
+  && Ty.is_arithmetic into && Ty.is_arithmetic found.ty
+
 let require st e ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found
-  else if Ty.is_arithmetic expected && Ty.is_arithmetic found.ty then
+  else if converts_as_number found ~into:expected then
     converted_implicitly st e found expected
   else if Ty.coerces ~from:(source st found) ~into:expected then
     coerce st e found ~into:expected
@@ -957,7 +963,7 @@ let misread_type st e =
       Some (base, Errors.cast_before_postfix)
   | None, _ -> None
 
-type converted = { found : Typed.expr; value : Typed.expr }
+type unconverted = As_required of Typed.expr | Number of Typed.expr
 
 (* An expression where a type is required. The required type is passed down only
    where it can matter:
@@ -965,24 +971,27 @@ type converted = { found : Typed.expr; value : Typed.expr }
      Point p = b ? { 1, 2 } : q;    to each branch, as braces need it
      double d = b ? 1 : 2.5;        not to the branches of a number, which first
                                     convert to one type *)
-let rec expr st ~expected e = (converted_expr st ~expected e).value
+let rec expr st ~expected e =
+  match unconverted_expr st ~expected e with
+  | As_required value -> value
+  | Number found -> converted_implicitly st e found expected
 
-and converted_expr st ~(expected : Ty.t) e =
-  let as_required value = { found = value; value } in
+and unconverted_expr st ~(expected : Ty.t) e =
   match e with
-  | Expr_braced b -> as_required (braced st b ~expected)
+  | Expr_braced b -> As_required (braced st b ~expected)
   | Expr_paren _ when is_conditional e ->
-      converted_expr st ~expected (without_parens e)
+      unconverted_expr st ~expected (without_parens e)
   (* The branches of one that is a number convert to one type first. *)
   | Expr_cond c when not (Ty.is_arithmetic expected) ->
       let condition, then_, else_ =
         each_branch st c ~check:(expr_opt st ~within:(expr_span e) ~expected)
       in
-      as_required
+      As_required
         (typed (expr_span e) (Conditional { condition; then_; else_ }) expected)
   | _ ->
       let found = infer st e in
-      { found; value = require st e ~expected found }
+      if converts_as_number found ~into:expected then Number found
+      else As_required (require st e ~expected found)
 
 (* One that is missing has been reported, and has the span of what it is missing
    from. *)

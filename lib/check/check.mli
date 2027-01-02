@@ -158,7 +158,9 @@ val constexpr :
     v}
 
     A constant of another type than an integer type that is not an enum, a
-    floating type, `bool` and `nullptr_t` is reported as not implemented.
+    floating type, `bool` and `nullptr_t` is reported as not implemented. As in
+    a function ({!Constant_expression.local}), its value must be one that the
+    type has exactly, so `constexpr unsigned ALL = -1;` is an error.
 
     {1 The functions that they call}
 
