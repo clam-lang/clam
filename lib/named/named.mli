@@ -166,8 +166,19 @@ type site =
       (** the `x` of `copy.x`, and the `c` of `module c = b;`, an alias that
           names the module of `b` again *)
 
-type name = { span : Source.Span.t; referent : referent; site : site }
-(** A name in the text, what it stands for, and whether it declares that. *)
+type name = {
+  span : Source.Span.t;
+  referent : referent;
+  site : site;
+  bound_in : Modules.t option;
+      (** For a name of a module, a functor or a module type, the module that
+          has it among its names, which is where the name is bound: the file for
+          both `t` in [module t = s; t::Key k;], and `s` for `Key`. It is [None]
+          for any other name, and where that module is not known. *)
+}
+(** A name in the text, what it stands for, whether it declares that, and where
+    it is bound. Two aliases of one module, `t` of [module t = s;] in two files,
+    stand for one module, but are bound in two. *)
 
 type path_looked_up = Modules.entity Modules.looked_up
 (** A path that a phase looked up, as `shape::sum` in `shape::sum(p)`, as
@@ -202,6 +213,8 @@ val add_noted_by_modules : Modules.noted_name -> name list -> name list
     module type Ord { type Key; }    Ord declares the module type
     module s : Ord<Key = int>;       Ord uses the module type, and Key the
                                      type of Ord
+    using shape::{Point};            shape uses the module, and Point the
+                                     type of shape
     v}
 
     A name that declares a symbol is written in a module type if the symbol's
@@ -210,7 +223,8 @@ val add_noted_by_modules : Modules.noted_name -> name list -> name list
     written where the owner that `Modules` noted with it says, by the same rule.
     An alias, as `c` in `module c = b;`, uses the module of `b`: it declares
     nothing new. As in {!add_path}, a name of a path that was not found adds
-    nothing. *)
+    nothing. Each name of a module, a functor or a module type has the module
+    that binds it ([bound_in]). *)
 
 type t
 (** The names of one file that the phases noted. *)

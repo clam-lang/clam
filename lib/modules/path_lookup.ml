@@ -6,6 +6,7 @@ type 'found looked_up = {
   found : ('found option, Source.Diagnostic.t) result;
   last : Token.t option;
   modules : (Token.t * module_) list;
+  first_found_in : t option;
 }
 
 (* What to say of a name that is in none of these modules. *)
@@ -37,40 +38,57 @@ let entry_or_missing token missing = function
 
    [last] is what differs between a path to an entity, to a tag, to a module and
    to a module type. *)
-let rec member module_ ~module_name ~last ~along (token : Token.t) rest =
+let rec member module_ ~module_name ~last ~along ~first_found_in
+    (token : Token.t) rest =
   match (Token.name token, rest) with
-  | None, _ -> { found = Ok None; last = None; modules = along }
+  | None, _ -> { found = Ok None; last = None; modules = along; first_found_in }
   | Some name, [] ->
       {
         found = last module_ ~module_name token name;
         last = Some token;
         modules = along;
+        first_found_in;
       }
   | Some name, next :: rest ->
       find_module name module_
-      |> through name token ~last ~along next rest
+      |> through name token ~last ~along ~first_found_in next rest
            ~missing:(no_module_in name token.span ~module_name)
 
-and through module_name (token : Token.t) ~last ~along next rest ~missing =
-  function
+and through module_name (token : Token.t) ~last ~along ~first_found_in next rest
+    ~missing = function
   | Some (Known (Plain inside as found)) ->
-      member inside ~module_name ~last ~along:((token, found) :: along) next
-        rest
+      member inside ~module_name ~last ~along:((token, found) :: along)
+        ~first_found_in next rest
   | Some (Known (Functor _ as found)) ->
       {
         found = Error (functor_not_applied module_name token.span);
         last = None;
         modules = (token, found) :: along;
+        first_found_in;
       }
-  | Some Unknown -> { found = Ok None; last = None; modules = along }
+  | Some Unknown ->
+      { found = Ok None; last = None; modules = along; first_found_in }
   | Some (Unusable reason) ->
       {
         found = Error (unusable reason token.span);
         last = None;
         modules = along;
+        first_found_in;
       }
-  | None -> { found = Error missing; last = None; modules = along }
+  | None ->
+      { found = Error missing; last = None; modules = along; first_found_in }
 
+(* What a name is found as at the top of a module, and the module that has it
+   among its names: the module itself, or the one that a `using` takes it from.
+   That is [None] where the name is ambiguous, or the module of the `using` was
+   reported. *)
+type 'entry at_top = {
+  entry : ('entry entry, Source.Diagnostic.t) result;
+  found_in : t option;
+}
+
+(* The first module that is opened whole and has the name gives the module that
+   has it, as the others have the same thing. *)
 let in_opened find ~same ~either (token : Token.t) name used =
   let candidates =
     used.opened
@@ -78,21 +96,29 @@ let in_opened find ~same ~either (token : Token.t) name used =
         source.contents
         |> Option.map (fun m -> { m with other_names = Not_declared })
         |> Option.and_then (find name)
-        |> Option.map (fun entry -> (path, entry)))
+        |> Option.map (fun entry -> (path, entry, source.contents)))
   in
   match candidates with
   | [] -> None
-  | (path, entry) :: rest -> (
-      match List.find_opt (fun (_, other) -> not (same entry other)) rest with
+  | (path, entry, found_in) :: rest -> (
+      match
+        List.find_opt (fun (_, other, _) -> not (same entry other)) rest
+      with
       | None ->
-          let either entry (_, other) = either entry other in
-          Some (Ok (List.fold ~init:entry either rest))
-      | Some (other, _) -> Some (Error (ambiguous name token.span path other)))
+          let either entry (_, other, _) = either entry other in
+          Some { entry = Ok (List.fold ~init:entry either rest); found_in }
+      | Some (other, _, _) ->
+          Some
+            {
+              entry = Error (ambiguous name token.span path other);
+              found_in = None;
+            })
 
 (* A name that a `using` gives hides those of a whole module. *)
 let used_entry named find ~same ~either token name used =
   match Names.find_opt name (named used) with
-  | Some { entry; _ } -> Some (Ok entry)
+  | Some { entry; source; _ } ->
+      Some { entry = Ok entry; found_in = source.contents }
   | None -> in_opened find ~same ~either token name used
 
 let used_entity module_id token =
@@ -146,16 +172,17 @@ let missing module_ diagnostic =
    `using`s bring in. They are for an entity, a module or a module type. *)
 let rec at_top ~own ~in_used module_ =
   match own module_ with
-  | Some entry -> Some (Ok entry)
+  | Some entry -> Some { entry = Ok entry; found_in = Some module_ }
   | None -> (
       match in_used module_.used with
       | Some found -> Some found
       | None -> Option.and_then (at_top ~own ~in_used) module_.around)
 
+(* What [at_top] found, with the module that has it, or the error. *)
 let known_at_top token module_ ~otherwise = function
-  | Some (Ok entry) -> of_entry token entry
-  | Some (Error diagnostic) -> Error diagnostic
-  | None -> missing module_ otherwise
+  | Some { entry = Ok entry; found_in } -> (of_entry token entry, found_in)
+  | Some { entry = Error diagnostic; found_in } -> (Error diagnostic, found_in)
+  | None -> (missing module_ otherwise, None)
 
 let module_at_top module_ (token : Token.t) name =
   at_top module_ ~own:(find_module name)
@@ -171,39 +198,47 @@ let entity_at_top module_ (token : Token.t) name =
   let found =
     at_top module_ ~own:(find name) ~in_used:(used_entity module_.id token name)
   in
-  match (found, Prelude.find name) with
-  | Some (Ok entry), _ -> of_entry token entry
-  | Some (Error diagnostic), _ -> Error diagnostic
-  | None, Some symbol ->
-      Ok
-        (Some
-           {
-             symbol;
-             kind = Type;
-             completeness = Defined;
-             sameness = Same_symbol;
-           })
-  | None, None ->
-      List.filter_map
-        (fun { source = { contents; _ }; _ } -> contents)
-        (opened module_)
-      |> explained name token ~otherwise:(not_declared name token.span)
-      |> missing module_
+  let entry =
+    match (found, Prelude.find name) with
+    | Some { entry = Ok entry; _ }, _ -> of_entry token entry
+    | Some { entry = Error diagnostic; _ }, _ -> Error diagnostic
+    | None, Some symbol ->
+        Ok
+          (Some
+             {
+               symbol;
+               kind = Type;
+               completeness = Defined;
+               sameness = Same_symbol;
+             })
+    | None, None ->
+        List.filter_map
+          (fun { source = { contents; _ }; _ } -> contents)
+          (opened module_)
+        |> explained name token ~otherwise:(not_declared name token.span)
+        |> missing module_
+  in
+  (entry, None)
 
-let nothing = { found = Ok None; last = None; modules = [] }
+let nothing =
+  { found = Ok None; last = None; modules = []; first_found_in = None }
 
 let from_top module_ (first : Token.t) name ~last next rest =
   match module_at_top module_ first name with
-  | Ok (Some (Functor _ as found)) ->
+  | Ok (Some (Functor _ as found)), first_found_in ->
       {
         found = Error (functor_not_applied name first.span);
         last = None;
         modules = [ (first, found) ];
+        first_found_in;
       }
-  | Ok (Some (Plain m as found)) ->
-      member m ~module_name:name ~last ~along:[ (first, found) ] next rest
-  | Ok None -> nothing
-  | Error diagnostic -> { found = Error diagnostic; last = None; modules = [] }
+  | Ok (Some (Plain m as found)), first_found_in ->
+      member m ~module_name:name ~last
+        ~along:[ (first, found) ]
+        ~first_found_in next rest
+  | Ok None, _ -> nothing
+  | Error diagnostic, first_found_in ->
+      { found = Error diagnostic; last = None; modules = []; first_found_in }
 
 let entity module_ ~module_name (token : Token.t) name =
   find name module_
@@ -221,7 +256,8 @@ let along segments module_ ~alone ~last =
       match (Token.name first, rest) with
       | None, _ -> nothing
       | Some name, [] ->
-          { found = alone module_ first name; last = Some first; modules = [] }
+          let found, first_found_in = alone module_ first name in
+          { found; last = Some first; modules = []; first_found_in }
       | Some name, next :: rest -> from_top module_ first name ~last next rest)
 
 let lookup path module_ =
@@ -303,7 +339,7 @@ let tag written module_ ~module_name (token : Token.t) name =
 (* The parser reports one with no module. *)
 let lookup_tag node module_ =
   let segments = Ty_tag.path node |> Option.fold ~none:[] ~some:Path.segments in
-  let alone _ _ _ = Ok None in
+  let alone _ _ _ = (Ok None, None) in
   match Ty_tag.kind node with
   | Some written -> along segments module_ ~alone ~last:(tag written)
   | None -> nothing
@@ -395,7 +431,13 @@ let module_type_below = below module_types
 
 let unless_below below lookup =
   match below with
-  | Some diagnostic -> { found = Error diagnostic; last = None; modules = [] }
+  | Some diagnostic ->
+      {
+        found = Error diagnostic;
+        last = None;
+        modules = [];
+        first_found_in = None;
+      }
   | None -> lookup ()
 
 (* The module or functor a path stands for, with what has been read of the file so

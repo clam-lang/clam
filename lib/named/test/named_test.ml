@@ -25,6 +25,7 @@ let x_declared =
     Named.span = span 26 27;
     referent = member 0;
     site = Declares_here In_module;
+    bound_in = None;
   }
 
 let y_declared =
@@ -32,14 +33,27 @@ let y_declared =
     Named.span = span 33 34;
     referent = member 1;
     site = Declares_here In_module;
+    bound_in = None;
   }
 
-let x_used = { Named.span = span 69 70; referent = member 0; site = Uses_here }
+let x_used =
+  {
+    Named.span = span 69 70;
+    referent = member 0;
+    site = Uses_here;
+    bound_in = None;
+  }
 
 let p_declared =
-  { Named.span = span 55 56; referent = p; site = Declares_here In_function }
+  {
+    Named.span = span 55 56;
+    referent = p;
+    site = Declares_here In_function;
+    bound_in = None;
+  }
 
-let p_used = { Named.span = span 67 68; referent = p; site = Uses_here }
+let p_used =
+  { Named.span = span 67 68; referent = p; site = Uses_here; bound_in = None }
 
 let site_name : Named.site -> string = function
   | Declares_here In_function -> "declared in a function"
@@ -50,10 +64,10 @@ let site_name : Named.site -> string = function
 let print_at named offset =
   match Named.at named (Source.Offset.of_int offset) with
   | None -> Format.printf "%d: nothing@." offset
-  | Some { span; referent = Member { index; _ }; site } ->
+  | Some { span; referent = Member { index; _ }; site; _ } ->
       Format.printf "%d: %a, the member %d, %s@." offset Source.Span.pp span
         index (site_name site)
-  | Some { span; referent = Symbol symbol; site } ->
+  | Some { span; referent = Symbol symbol; site; _ } ->
       Format.printf "%d: %a, %a, %s@." offset Source.Span.pp span Symbol.pp
         symbol (site_name site)
   | Some { referent = Module _ | Functor _ | Module_type _; _ } ->
@@ -127,6 +141,7 @@ let%expect_test "a function that is declared and then defined has two places" =
       Named.span = span start (start + 5);
       referent = twice;
       site = Declares_here In_module;
+      bound_in = None;
     }
   in
   print_declaration (Named.of_names [ declares 22; declares 4 ]) "twice" twice;

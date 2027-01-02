@@ -1287,7 +1287,12 @@ let note_member_declarations t body_id members =
       match (member.name, name_span) with
       | Some _, Some span ->
           let declaration : Named.name =
-            { span; referent = Member { body_id; index }; site }
+            {
+              span;
+              referent = Member { body_id; index };
+              site;
+              bound_in = None;
+            }
           in
           t.store.member_declarations <-
             declaration :: t.store.member_declarations

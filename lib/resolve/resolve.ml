@@ -617,9 +617,14 @@ let definition (token : Token.t) t =
 let names (t : t) =
   let name : noted -> Named.name = function
     | Declares (span, symbol) ->
-        { span; referent = Symbol symbol; site = Declares_here In_function }
+        {
+          span;
+          referent = Symbol symbol;
+          site = Declares_here In_function;
+          bound_in = None;
+        }
     | Uses (span, symbol) ->
-        { span; referent = Symbol symbol; site = Uses_here }
+        { span; referent = Symbol symbol; site = Uses_here; bound_in = None }
   in
   List.fold_left
     (fun names path -> Named.add_path path names)

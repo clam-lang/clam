@@ -396,7 +396,9 @@ A path that is not looked up has no names that answer. These were answered from 
 
 A name in the path of a module that is not found used to stand for the module that the declaration declares, as `missing` did for `a` in `module a = missing;`. Now a name in a path stands for what `Modules` noted, or for nothing. The first byte of such a name still gets `m`, from the `(` or the `=` just before it, as every word of the declaration but its paths stands for `m` (see "The kind of name decides where its referent is found").
 
-A name that answers now, and did not before, is the module of a `using module shape;` and of `using shape::{Point};`.
+A name that answers now, and did not before, is the module of a `using module shape;` and of `using shape::{Point};`, and each name that a `using` gives one by one, as `Point` there, which uses the `Point` of `shape` ([modules.md](modules.md), "A `using` is only for its own file").
+
+Each name of a module, a functor or a module type also says where it is bound: the module that has it among its names (`Named.name.bound_in`, and [modules.md](modules.md), "A name of a module is known by the module that binds it"). Only a rename asks this (see "A rename follows what is matched by name").
 
 ## Two referents are compared only within one check
 

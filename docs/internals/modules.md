@@ -357,6 +357,34 @@ An alias binds its name to the `Modules.t` that the path leads to. Nothing after
 
 A name for a parameter of a functor is no alias: see "A name for a parameter is a module of its own" below.
 
+## A name of a module is known by the module that binds it
+
+Two aliases of one module stand for one `Modules.t`, so what a name stands for does not say which alias it went through. A rename needs that ([semantic.md](semantic.md), "A rename follows what is matched by name"). So the phase notes, with each name of a module, a functor or a module type, the module that has the name among its names:
+
+```c
+// one.clm
+module type Any { type Key; }
+
+module s : Any<Key = int> { type Key = int; }
+
+module t = s; // `t` is bound in `one`, and `s` is bound in `one`
+
+t::Key first = 1; // `t` is bound in `one`, as the `t` above
+```
+
+```c
+// two.clm
+module one = #include "one";
+
+module t = one::s; // `t` is bound in `two`, and `s` in `one`
+
+t::Key second = 2; // `t` is bound in `two`: another name than the `t` of `one.clm`
+```
+
+Both `t` stand for the module `s`, but one is bound in `one` and the other in `two`. A declaration notes the module that it adds the name to (`bound_in` of `Declares_module` and `Declares_module_type`). A path notes the module that its first name was found in (`first_found_in` of `looked_up`): the module itself, one around it, or the one that a `using` takes the name from. Each other name of a path is found in the module before it, so it needs nothing more. A path of one name to an entity notes none, as a symbol is known by its id.
+
+The module is the value itself, so a declaration pays a field, and a path a field and the block of an option. The note keeps the module alive: for the name of a declaration, the file as it was read so far. `Module_map` knows a module by its file, or by its instance, and so it is the same in every check of the file: the `.clmi` and the `.clm` of a module are one file, and an instance has the same id each time it is made.
+
 ## A `using` is only for its own file
 
 It is kept in the `Modules.t` (`used`), in two forms: the names that were given one by one, and the modules that were opened whole. `find`, which looks at what a module declares, does not see either. So a path from another module does not see them.
@@ -368,6 +396,8 @@ It is kept in the `Modules.t` (`used`), in two forms: the names that were given 
 3. the modules opened whole, which are searched only when a name is looked up
 4. inside a module type or a functor, 1 to 3 again for what is around it
 5. the prelude, which has names such as `size_t`
+
+Each name that a `using` gives one by one is noted as a path of one name in the module that the `using` takes it from (`Using_names.name_named`): `Point` in `using shape::{Point};` uses the `Point` of `shape`, and is bound there. A name can stand for an entity, a module and a module type at once, and is noted as the first of these that it is, as a name has one referent.
 
 Two opened modules can both have a name. That is an error only where the name is used. With an `other.clmi` that also declares an `area`:
 

@@ -97,7 +97,14 @@ let body_written_in body_id =
 
 type site = Declares_here of written_in | Uses_here
 type place = { span : Source.Span.t; written_in : written_in }
-type name = { span : Source.Span.t; referent : referent; site : site }
+
+type name = {
+  span : Source.Span.t;
+  referent : referent;
+  site : site;
+  bound_in : Modules.t option;
+}
+
 type path_looked_up = Modules.entity Modules.looked_up
 
 let note_path (looked_up : path_looked_up) paths =
@@ -107,22 +114,40 @@ let note_path (looked_up : path_looked_up) paths =
   | { found = Ok None | Error _; modules = _ :: _; _ } ->
       looked_up :: paths
 
-let add_module names ((token : Token.t), module_) =
-  match Token.name token with
-  | Some name ->
-      {
-        span = token.span;
-        referent = referent_of_module name module_;
-        site = Uses_here;
-      }
-      :: names
-  | None -> names
+(* The module that has the name of the next module of a path among its names,
+   after [module_], which a name of the path stands for. A functor has no
+   names. *)
+let names_of : Modules.module_ -> Modules.t option = function
+  | Plain module_ -> Some module_
+  | Functor _ -> None
+
+(* The names of the modules of a path, from the first, where [bound_in] has the
+   first among its names. It gives the module that has the name after them. *)
+let add_modules modules ~bound_in names =
+  List.fold_left
+    (fun (names, bound_in) ((token : Token.t), module_) ->
+      let names =
+        match Token.name token with
+        | Some name ->
+            {
+              span = token.span;
+              referent = referent_of_module name module_;
+              site = Uses_here;
+              bound_in;
+            }
+            :: names
+        | None -> names
+      in
+      (names, names_of module_))
+    (names, bound_in) (List.rev modules)
 
 (* The names of a path, where [referent_of_last name found] is what its last
-   name [name] stands for when the lookup found [found]. *)
-let add_looked_up referent_of_last
-    ({ found; last; modules } : _ Modules.looked_up) names =
-  let names = List.fold_left add_module names modules in
+   name [name] stands for when the lookup found [found], and [bound_in_of_last]
+   says whether that name has a binding: one of a module or a module type has,
+   and one of an entity has none. *)
+let add_looked_up referent_of_last ~bound_in_of_last
+    ({ found; last; modules; first_found_in } : _ Modules.looked_up) names =
+  let names, bound_in = add_modules modules ~bound_in:first_found_in names in
   match (found, last) with
   | Ok (Some found), Some (last : Token.t) -> (
       match Token.name last with
@@ -131,13 +156,16 @@ let add_looked_up referent_of_last
             span = last.span;
             referent = referent_of_last name found;
             site = Uses_here;
+            bound_in = bound_in_of_last bound_in;
           }
           :: names
       | None -> names)
   | (Ok _ | Error _), _ -> names
 
 let add_path =
-  add_looked_up (fun _ ({ symbol; _ } : Modules.entity) -> Symbol symbol)
+  add_looked_up
+    (fun _ ({ symbol; _ } : Modules.entity) -> Symbol symbol)
+    ~bound_in_of_last:(fun (_ : Modules.t option) -> None)
 
 (* What the name of a module or a module type does where [Modules] noted it
    with [naming] and [owner]. An alias declares nothing new: it names again what
@@ -155,29 +183,35 @@ let add_noted_by_modules (noted : Modules.noted_name) names =
         span;
         referent = Symbol symbol;
         site = Declares_here (written_in_by_owner (Symbol.owner symbol));
+        bound_in = None;
       }
       :: names
-  | Declares_module { span; name; module_; owner; naming } ->
+  | Declares_module { span; name; module_; owner; naming; bound_in } ->
       {
         span;
         referent = referent_of_module name module_;
         site = site naming owner;
+        bound_in = Some bound_in;
       }
       :: names
-  | Declares_module_type { span; name; declares; owner; naming } ->
+  | Declares_module_type { span; name; declares; owner; naming; bound_in } ->
       {
         span;
         referent = Module_type { name; declares };
         site = site naming owner;
+        bound_in = Some bound_in;
       }
       :: names
   | Refines { span; symbol } ->
-      { span; referent = Symbol symbol; site = Uses_here } :: names
-  | Module_path looked_up -> add_looked_up referent_of_module looked_up names
+      { span; referent = Symbol symbol; site = Uses_here; bound_in = None }
+      :: names
+  | Module_path looked_up ->
+      add_looked_up referent_of_module ~bound_in_of_last:Fun.id looked_up names
   | Module_type_path looked_up ->
       add_looked_up
         (fun name declares -> Module_type { name; declares })
-        looked_up names
+        ~bound_in_of_last:Fun.id looked_up names
+  | Entity_path looked_up -> add_path looked_up names
 
 type t = { by_start : name array; declarations : place list Referent_map.t }
 
@@ -203,7 +237,7 @@ let sort_without_repeats names =
 
 (* Goes from the last name to the first, so that the places of each are in the
    order of the text. *)
-let add_declaration { span; referent; site } declarations =
+let add_declaration { span; referent; site; bound_in = _ } declarations =
   match site with
   | Uses_here -> declarations
   | Declares_here written_in ->

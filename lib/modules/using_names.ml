@@ -40,6 +40,34 @@ type brought = {
 }
 (** What a name is in the module a [using] takes it from. *)
 
+type name_named =
+  | Entity_named of entity Path_lookup.looked_up
+  | Module_named of module_ Path_lookup.looked_up
+  | Module_type_named of t Path_lookup.looked_up
+
+(* The name [token] of a `using`, as a path of one name that is found in [from],
+   for what it brings in: an entity if it brings one in, and else a module, or
+   else a module type. *)
+let name_named (token : Token.t) ~from { as_entity; as_module; as_module_type }
+    =
+  let looked_up found : _ Path_lookup.looked_up =
+    {
+      found = Ok (Some found);
+      last = Some token;
+      modules = [];
+      first_found_in = from;
+    }
+  in
+  match (as_entity, as_module, as_module_type) with
+  | Some (Known entity), _, _ -> Some (Entity_named (looked_up entity))
+  | _, Some (Known module_), _ -> Some (Module_named (looked_up module_))
+  | _, _, Some (Known module_type) ->
+      Some (Module_type_named (looked_up module_type))
+  | ( (Some (Unknown | Unusable _) | None),
+      (Some (Unknown | Unusable _) | None),
+      (Some (Unknown | Unusable _) | None) ) ->
+      None
+
 let brought source ~module_name (token : Token.t) name =
   let unknown =
     {
@@ -71,9 +99,9 @@ let brought source ~module_name (token : Token.t) name =
    module type and a function or the like, all at once, and all are brought
    in. *)
 let use_name module_id ~(taken : taken) (source : source) ~module_name
-    (used, diagnostics) (token : Token.t) =
+    (used, diagnostics, named) (token : Token.t) =
   match Token.name token with
-  | None -> (used, diagnostics)
+  | None -> (used, diagnostics, named)
   | Some name ->
       let { as_entity; as_module; as_module_type }, missing =
         brought source.contents ~module_name token name
@@ -105,8 +133,10 @@ let use_name module_id ~(taken : taken) (source : source) ~module_name
           as_module_type used.named_module_types
       in
       ( { used with named_entities; named_modules; named_module_types },
-        diagnostics @ missing @ entity_clash @ module_clash @ module_type_clash
-      )
+        diagnostics @ missing @ entity_clash @ module_clash @ module_type_clash,
+        name_named token ~from:source.contents
+          { as_entity; as_module; as_module_type }
+        :: named )
 
 let rec all_but_last = function
   | [] | [ _ ] -> []
@@ -116,6 +146,7 @@ type brought_in = {
   used : used;
   diagnostics : Diagnostic.t list;
   module_path : module_ Path_lookup.looked_up option;
+  names_named : name_named list;
 }
 
 (* The module that a `using` reads names from, what is wrong with its path, and
@@ -151,15 +182,20 @@ let bring_in ~taken ~first_named decl (module_ : t) =
   let names segments tokens =
     let module_name = Format.asprintf "%a" pp_segments segments in
     let { from; wrong; looked_up } = read_from segments in
-    let used, diagnostics =
+    let used, diagnostics, names_named =
       tokens
-      |> List.fold ~init:(used, wrong)
+      |> List.fold ~init:(used, wrong, [])
            (use_name module_.id ~taken from ~module_name)
     in
-    { used; diagnostics; module_path = looked_up }
+    {
+      used;
+      diagnostics;
+      module_path = looked_up;
+      names_named = List.filter_map Fun.id names_named;
+    }
   in
   match Using_decl.form decl with
-  | None -> { used; diagnostics = []; module_path = None }
+  | None -> { used; diagnostics = []; module_path = None; names_named = [] }
   | Some (Using_module path) ->
       let segments = Path.segments path in
       let { from; wrong; looked_up } = read_from segments in
@@ -168,11 +204,13 @@ let bring_in ~taken ~first_named decl (module_ : t) =
         used = { used with opened = used.opened @ [ { path; source = from } ] };
         diagnostics = wrong;
         module_path = looked_up;
+        names_named = [];
       }
   | Some (Using_names { path; names = tokens }) ->
       names (Path.segments path) tokens
   | Some (Using_name path) -> (
       let segments = Path.segments path in
       match (all_but_last segments, List.rev segments) with
-      | [], _ | _, [] -> { used; diagnostics = []; module_path = None }
+      | [], _ | _, [] ->
+          { used; diagnostics = []; module_path = None; names_named = [] }
       | (_ :: _ as segments), last :: _ -> names segments [ last ])

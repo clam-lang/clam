@@ -194,6 +194,11 @@ module type S = sig
             (** of what the declarations beside it declare: [Module_type] in the
                 braces of a module type *)
         naming : naming;
+        bound_in : t;
+            (** the module that has the name among its names: the file, the body
+                of a module or a functor, the parameters of a functor, or the
+                braces of a module type. A path that finds the name finds it
+                there ({!looked_up}), so the two are one binding. *)
       }
         (** a name that declares a module or a functor, and what the name stands
             for from there on: the `a` of `module a = coll::cell(ints);`, of
@@ -211,6 +216,7 @@ module type S = sig
         owner : Symbol.Owner.t;
             (** of what the declarations beside it declare, as for a module *)
         naming : naming;
+        bound_in : t;  (** as for a module *)
       }
         (** a name that declares a module type, with what it declares: the `Ord`
             of `module type Ord { type Key; }`, and the `Ints` of
@@ -221,12 +227,17 @@ module type S = sig
             names, as the function of `Ord<compare = int>` *)
     | Module_path of module_ looked_up
         (** the path of a module or a functor: `coll::cell` and `ints` in
-            `module a = coll::cell(ints);`, `b` in `module c = b;`, and `shape`
-            in `using module shape;` and in `using shape::Point;` *)
+            `module a = coll::cell(ints);`, `b` in `module c = b;`, `shape` in
+            `using module shape;` and in `using shape::Point;`, and a module
+            that a `using` names, as `inner` in `using shape::inner;` *)
     | Module_type_path of t looked_up
         (** the path of a module type, with what it declares: `Ord` in `module s
             : Ord;`, in [module cell(elem : Ord) { }] and in `module type Ints =
-            Ord<Key = int>;` *)
+            Ord<Key = int>;`, and a module type that a `using` names, as `Ord`
+            in `using shape::Ord;` *)
+    | Entity_path of entity looked_up
+        (** a name of a `using` that brings in an entity, as a path of one name
+            in the module of the `using`: `Point` in `using shape::{Point};` *)
 
   (** Whether a declaration makes what its name stands for, gives another name
       to what is made elsewhere, or defines what the interface declares by
