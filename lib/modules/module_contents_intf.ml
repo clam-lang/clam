@@ -1023,9 +1023,16 @@ module type Reading = sig
       name, as `module m = #include "missing";` that the interface declares. So
       are {!find_module} and {!find_module_type}. *)
 
+  val known_entities : t -> (string * entity) list
+  (** [known_entities m] is each function, variable, type and constant of [m]
+      with the name that it has there, in the order of the names, without those
+      that have been reported. The name is not always that of the symbol: after
+      `#define COUNTER counter` in a C header, `COUNTER` and `counter` are two
+      names of the one symbol `counter`. *)
+
   val entities : t -> entity list
-  (** [entities m] is the functions, variables, types and constants of [m], in
-      the order of their names, without those that have been reported. *)
+  (** [entities m] is the entities of {!known_entities}, without their names.
+      One with two names is there twice. *)
 
   val find_module : loaded:Loaded.t -> string -> t -> module_ entry option
   (** [find_module ~loaded name m] is the module or functor [name] in [m], as

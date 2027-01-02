@@ -29,6 +29,7 @@ A client makes a `Workspace` and asks it about the name at an offset of a file:
 | `Identity.of_referent workspace analysis referent` | what a referent is, in a form that `Identity.same` compares, also with a name of another file |
 | `Name.at analysis offset` | the name at the offset, and what it stands for (below) |
 | `Occurrences.in_file workspace path` | every name in the file, with what it stands for, its role and its moniker |
+| `Completion.at workspace path offset` | the names that can be written at the offset, after the `::` of a path, and the word that they replace |
 | `Rename.prepare workspace path offset` | the span of the name at the offset, or why a rename of it is refused, as far as that name and its file show |
 | `Rename.at workspace path offset ~new_name` | the names that a rename of the name at the offset to `new_name` changes, in every file, or why it is refused |
 
@@ -995,6 +996,144 @@ int twice() { return lib::limit * missing; } // prepare at `limit`: cannot renam
 
 To refuse the first at once, `prepare` would have to check each file that includes `lib`, which is the cost of the rename itself. The test "what prepare refuses, from the name and its file" has this program.
 
+## A completion asks the compiler with a name that nothing has
+
+`Completion.at` lists the names that can be written at the cursor. Today that is after the `::` of a path. These are the files, with the cursor after the `shape::` of a line that is not finished:
+
+```c
+// shape.clmi
+type Point = struct { int x; int y; };
+int sum(Point* p);
+```
+
+```c
+// shape.clm
+int hidden() {
+    return 1;
+}
+
+int sum(Point* p) {
+    return p.x + p.y + hidden();
+}
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+int twice(shape::Point* p) {
+    int total = 0;
+    shape::                       // the cursor: offers `Point` and `sum`
+    total = 2 * shape::sum(p);
+    return total;
+}
+```
+
+A path with no name after its last `::` is not one that the parser reads, or the name is taken from the next line, as `shape::total` here. So the text is checked once more in memory, with a name at the cursor that the file has nowhere else (`Workspace.check_edited`):
+
+```
+the text that is checked        shape::completion_0
+                                total = 2 * shape::sum(p);
+        |
+        |  the lookup of `shape::completion_0` finds `shape` and no last name,
+        |  and the phase notes `shape` ("A path is noted by the phase that
+        |  looks it up")
+        v
+Named.at, at `shape`            the module of shape.clmi
+        |
+        |  Modules.known_entities, module_names and known_module_types: each name
+        |  that the lookup of the last name finds there
+        v
+Point, a type                   sum, a function
+```
+
+`hidden` is not there, as what other files see of `shape` is its `.clmi`.
+
+No phase knows of a cursor, and no rule for names is written twice. What a module shows, through an alias, a `using`, a parameter or an applied functor, and that a name of two opened modules is ambiguous, is what the lookup of the compiler says. The alternative is to walk the scopes from the cursor in the tree of the unfinished text, which is a second copy of those rules.
+
+It costs one check of the file, as `clam-lsp` has the check of the text without the name already. Nothing is checked if the token before the word is no `::`.
+
+### The word at the cursor is replaced, and filters nothing
+
+With the cursor in `su` or at its end, as in `shape::su`, the new name takes the place of the whole word, and so does the name that the user picks (`replaces`). A keyword is a word too, as `if` can be the start of `iffy`.
+
+A word that starts at the cursor stays. With `|` for the cursor, the `p` of `int f(shape:: |p)` is the name of the parameter, and not one that is being written. So the text that is checked has `shape:: completion_0 p`, with a space after the new name, as the two would be one word in `shape::|p`.
+
+All names of the module are in the answer, and not only those with `su` in them: an editor asks once, and filters as the user goes on writing.
+
+A name that is spelled as a keyword has to be in backticks, so `text` is what to write and `name` is what to show: `` `type` `` and `type`.
+
+### What is offered depends on what is before the path, and not after it
+
+An unfinished line can be read as another thing than it will be. `shape::completion_0` and then `total = 2;` is the declaration of a `total`, though the user may want to write a call. So a path in an expression or a type is offered both the values and the types.
+
+The other places are known from the words before the path, and there only what can stand is offered (`ending` in `completion.ml`, from the tree of the text that is checked). With this module,
+
+```c
+// coll.clm
+module type Any { type Key; }
+
+module ints { type Key = int; }
+
+module cell(elem : Any) { int calls = 0; }
+
+int size = 0;
+```
+
+these are offered in a file that has `module coll = #include "coll";`:
+
+| after the `::` of | offered |
+|---|---|
+| `int n = coll::` | `size`, `ints` |
+| `module a = coll::` | `cell`, `ints` |
+| `module a : coll::` | `Any`, `ints` |
+| `using coll::` | `Any`, `cell`, `ints`, `size` |
+| `using module coll::`, and `coll::cell(coll::` | `ints` |
+
+A module is offered in each, as the path can go on from it. In the middle of a path, as at the `ints` of `coll::ints::Key`, only modules are.
+
+### What is `static` in a C header is offered where its copy is
+
+```c
+// counter.h
+static int counter = 5;
+int plain(void);
+```
+
+```c
+// lib.clm
+module h = #include "counter.h";
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+module h = #include "counter.h";
+module type Any { type Key; }
+
+int first() {
+    return h::;         // the cursor: offers `counter` and `plain`
+}
+
+int second() {
+    return lib::h::;    // the cursor: offers `plain`
+}
+
+module cell(elem : Any) {
+    int third() {
+        return h::;     // the cursor: offers `plain`
+    }
+}
+```
+
+The lookup finds `counter` in all three. To use it is an error in the last two, as the code there is in another C file than that copy of `counter` ([c_headers.md](c_headers.md), "A `static` variable or function has a copy in each C file"). `usable_entities` asks the rule of the compiler, `Static_of_header.other_copy`, for each name.
+
+`using lib::h::` offers `counter`, as only its use is an error.
+
+### Nothing is offered where the compiler looks nothing up
+
+A name that no phase looks up is not noted, so there is no answer in a comment or a string, after a functor or a type, or in code that is rejected before its paths are looked up, as the arguments of a functor that is not found. "What is missing" has the code that is not implemented yet.
+
 ## Every name of a file
 
 `Occurrences.in_file` lists each name of a file, in the order of the text, with what it stands for, what it does with that (its role), and a moniker: a key that is the same for every name of one thing. An indexer writes one occurrence of SCIP for each, with the moniker as its symbol and the role as its role, a relationship for each name that has a `defined_by`, and the summary of each thing that the file defines as its documentation (`Summary.of_referent`).
@@ -1279,8 +1418,31 @@ int positive(int n) {
 }
 ```
 
+### A completion is checked by what is offered
+
+`completion_test.ml` asks `Completion.at` at each `|` with an `offers`, with `Completion_checks` ([completion_checks.mli](../../lib/test_fixture/completion_checks.mli)). The label has all that is offered, each with its kind. `offers for WORD` says that the word is replaced, and `offers: nothing` that there is no answer:
+
+```
+//- /shape.clmi
+type Point = struct { int x; int y; };
+int sum(Point* p);
+//- /main.clm
+module shape = #include "shape";
+int f(shape::Point* p) { return shape::su; }
+//             | offers for Point: Point type, sum function
+//                                     ^^ error: cannot find `su` in module `shape`
+//                                       | offers for su: Point type, sum function
+int count = 1;
+//      | offers: nothing
+```
+
 ## What is missing
 
+- A completion of anything but a name after `::`: a plain name, a member after `.`, a designator, the name of a file in `#include`, and a keyword.
+- A completion after `struct c::`, as the tags of a C header are not listed, and in the braces of `using shape::{Point};`.
+- A completion in code that is not implemented yet, as its paths are not looked up: `sizeof`, `typeof`, `static_assert`, type arguments, the arguments of a macro, and a `switch` between modules.
+- A completion after `using shape::` offers a name that the file has already, which is an error to bring in.
+- A completion after the second `::` of `return shape:: + shape::;`. The parser skips what follows the first path that is not finished.
 - What a functor of a `.clmi` makes, where the `.clm` defines the functor by an alias, is defined in the `.clmi`: `b::Key` after `module b = coll::again(ints);` goes to the `Key` of `Any`, and not to that of the body of `cell`.
 - Going to a member of a body in a module type, as `first` of `p::Pair` after `module p : Pairs = q;`.
 - A summary of a type that is declared in a function.
@@ -1301,5 +1463,6 @@ int positive(int n) {
 7. `lib/semantic/summary.mli`: what a name or a referent stands for, as Clam.
 8. `lib/semantic/instances.mli` finds what the modules of instances are made from.
 9. `lib/semantic/rename.mli`: the names that a rename changes, and what `prepare` refuses before the new name is known, with `Instances.matched_by_name` for the links and `Workspace.including` for the files. `clash.mli` compares the names before and after it, whose places `replaced.mli` has.
-10. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
-11. `lib/semantic/test`: `rename_test.ml` checks `Rename.at` with `Rename_checks`, `rename_clash_test.ml` what it does with a new name that is there already, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.
+10. `lib/semantic/completion.mli`: the names that can be written at a cursor. In `completion.ml`, `at` finds the word, `items_at` checks the text with the new name, `unfinished_path` finds the module before it, and `usable_entities` leaves out what is an error to use there.
+11. `lib/scip_index/scip_index.mli`: the index of SCIP, and `bin/clam-scip/main.ml`, the command.
+12. `lib/semantic/test`: `completion_test.ml` checks `Completion.at` with `Completion_checks`, `rename_test.ml` checks `Rename.at` with `Rename_checks`, `rename_clash_test.ml` what it does with a new name that is there already, `name_test.ml` asks `Name.at`, `queries_test.ml` the queries through a workspace, and `occurrences_test.ml` checks the names of whole files. `basics_test.ml`, `functors_test.ml`, `modules_test.ml`, `interfaces_test.ml` and `c_headers_test.ml` ask hover, declaration, definition, highlight and references at the names of fixtures, as an editor does, and check the answers against the marks under them (`fixture_queries.ml`, and "A test writes its answers under the code"). A new case about what a name stands for, where it goes, or which names are the same thing goes here. `lib/lsp/test` tests only the protocol.

@@ -324,11 +324,13 @@ let written_functors decls m = functors_in ~seen:m decls m
 let bodies_of_functor ({ body; _ } : functor_) m =
   Option.fold body ~none:[] ~some:(with_modules_inside m)
 
-let entities m =
+let known_entities m =
   Names.bindings m.entities
   |> List.filter_map (function
-    | _, Known entity -> Some entity
+    | name, Known entity -> Some (name, entity)
     | _, (Unknown | Unusable _) -> None)
+
+let entities m = List.map (fun (_, entity) -> entity) (known_entities m)
 
 let module_names (m : t) =
   Names.bindings m.modules
