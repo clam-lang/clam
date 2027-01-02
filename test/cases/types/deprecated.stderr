@@ -25,82 +25,148 @@ warning: use of deprecated variable `a`
     ┌─ deprecated.clm:30:14
  30 │  int* to_a = &a;
     │               ^ this is deprecated
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:36:18
+ 36 │  Pair pair = { 1, 2 };
+    │                   ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:38:43
+ 38 │  constexpr Pair twice(int n) { return { n, n }; }
+    │                                            ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:41:32
+ 41 │      Pair after = { .first = 1, 2 };
+    │                                 ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated variable `a`
+    ┌─ deprecated.clm:42:26
+ 42 │      Pair with_two = { 1, a };
+    │                           ^ this is deprecated
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:42:26
+ 42 │      Pair with_two = { 1, a };
+    │                           ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:43:24
+ 43 │      Both both = { { 1, 2 }, { { 1, 2 }, { .first = 1, 2 } } };
+    │                         ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `more`
+    ┌─ deprecated.clm:43:29
+ 43 │      Both both = { { 1, 2 }, { { 1, 2 }, { .first = 1, 2 } } };
+    │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is deprecated
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:43:36
+ 43 │      Both both = { { 1, 2 }, { { 1, 2 }, { .first = 1, 2 } } };
+    │                                     ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:43:55
+ 43 │      Both both = { { 1, 2 }, { { 1, 2 }, { .first = 1, 2 } } };
+    │                                                        ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `whole`
+    ┌─ deprecated.clm:44:23
+ 44 │      Number number = { 1 };
+    │                        ^ this is deprecated
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:45:27
+ 45 │      Pair[] pairs = { { 1, 2 }, { 3, 4 } };
+    │                            ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:45:37
+ 45 │      Pair[] pairs = { { 1, 2 }, { 3, 4 } };
+    │                                      ^ this is deprecated
+    = note: use `first`
+warning: use of deprecated member `second`
+    ┌─ deprecated.clm:51:23
+ 51 │          + ((Pair){ 1, 2 }).first;
+    │                        ^ this is deprecated
+    = note: use `first`
 warning: use of deprecated module `old`
-    ┌─ deprecated.clm:48:16
- 48 │  module again = old; // a use of `old`, and `again` is another name
+    ┌─ deprecated.clm:70:16
+ 70 │  module again = old; // a use of `old`, and `again` is another name
     │                 ^^^ this is deprecated
 warning: use of deprecated functor `holds`
-    ┌─ deprecated.clm:49:15
- 49 │  module held = holds(old::inner);
+    ┌─ deprecated.clm:71:15
+ 71 │  module held = holds(old::inner);
     │                ^^^^^ this is deprecated
 warning: use of deprecated module `old`
-    ┌─ deprecated.clm:49:21
- 49 │  module held = holds(old::inner);
+    ┌─ deprecated.clm:71:21
+ 71 │  module held = holds(old::inner);
     │                      ^^^ this is deprecated
 warning: use of deprecated module type `Every`
-    ┌─ deprecated.clm:50:20
- 50 │  module type Each = Every;
+    ┌─ deprecated.clm:72:20
+ 72 │  module type Each = Every;
     │                     ^^^^^ this is deprecated
     = note: use `Any`
 warning: use of deprecated module `old`
-    ┌─ deprecated.clm:51:23
- 51 │  module given : Each = old::inner;
+    ┌─ deprecated.clm:73:23
+ 73 │  module given : Each = old::inner;
     │                        ^^^ this is deprecated
 warning: use of deprecated constant `GREEN`
-    ┌─ deprecated.clm:56:14
- 56 │          case GREEN: return 2;
+    ┌─ deprecated.clm:78:14
+ 78 │          case GREEN: return 2;
     │               ^^^^^ this is deprecated
     = note: use `RED`
 warning: use of deprecated member `square`
-    ┌─ deprecated.clm:63:15
- 63 │          case .square(side): return side;
+    ┌─ deprecated.clm:85:15
+ 85 │          case .square(side): return side;
     │                ^^^^^^ this is deprecated
 warning: use of deprecated type `Local`
-    ┌─ deprecated.clm:70:5
- 70 │      Local value = { local };
+    ┌─ deprecated.clm:92:5
+ 92 │      Local value = { local };
     │      ^^^^^ this is deprecated
 warning: use of deprecated variable `local`
-    ┌─ deprecated.clm:70:21
- 70 │      Local value = { local };
+    ┌─ deprecated.clm:92:21
+ 92 │      Local value = { local };
     │                      ^^^^^ this is deprecated
     = note: a local
+warning: use of deprecated member `x`
+    ┌─ deprecated.clm:92:21
+ 92 │      Local value = { local };
+    │                      ^^^^^ this is deprecated
 warning: use of deprecated function `before`
-    ┌─ deprecated.clm:71:19
- 71 │      int(int)* f = before;
+    ┌─ deprecated.clm:93:19
+ 93 │      int(int)* f = before;
     │                    ^^^^^^ this is deprecated
     = note: use `next`
 warning: use of deprecated function `before`
-    ┌─ deprecated.clm:72:5
- 72 │      before(before(1));
+    ┌─ deprecated.clm:94:5
+ 94 │      before(before(1));
     │      ^^^^^^ this is deprecated
     = note: use `next`
 warning: use of deprecated function `before`
-    ┌─ deprecated.clm:72:12
- 72 │      before(before(1));
+    ┌─ deprecated.clm:94:12
+ 94 │      before(before(1));
     │             ^^^^^^ this is deprecated
     = note: use `next`
 warning: use of deprecated member `left`
-    ┌─ deprecated.clm:73:9
- 73 │      row.left += b;
+    ┌─ deprecated.clm:95:9
+ 95 │      row.left += b;
     │          ^^^^ this is deprecated
     = note: use `x`
 warning: use of deprecated variable `b`
-    ┌─ deprecated.clm:73:17
- 73 │      row.left += b;
+    ┌─ deprecated.clm:95:17
+ 95 │      row.left += b;
     │                  ^ this is deprecated
 warning: use of deprecated member `inner`
-    ┌─ deprecated.clm:74:9
- 74 │      row.inner = 1;
+    ┌─ deprecated.clm:96:9
+ 96 │      row.inner = 1;
     │          ^^^^^ this is deprecated
 warning: use of deprecated module `old`
-    ┌─ deprecated.clm:76:5
- 76 │      old::inner::Key key = OLD_ONE == OLD_ONE ? 1 : 2;
+    ┌─ deprecated.clm:98:5
+ 98 │      old::inner::Key key = OLD_ONE == OLD_ONE ? 1 : 2;
     │      ^^^ this is deprecated
 warning: use of deprecated member `x`
-    ┌─ deprecated.clm:77:18
- 77 │      return value.x + argc + key + held::get();
+    ┌─ deprecated.clm:99:18
+ 99 │      return value.x + argc + key + held::get();
     │                   ^ this is deprecated
 warning: use of deprecated variable `argc`
-    ┌─ deprecated.clm:77:22
- 77 │      return value.x + argc + key + held::get();
+    ┌─ deprecated.clm:99:22
+ 99 │      return value.x + argc + key + held::get();
     │                       ^^^^ this is deprecated

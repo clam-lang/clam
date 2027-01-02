@@ -111,6 +111,8 @@ type deprecated = {
   says : Attributes.mark;
 }
 
+type deprecated_member_filled = { value : Source.Span.t; member : deprecated }
+
 type name = {
   span : Source.Span.t;
   referent : referent;

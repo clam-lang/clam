@@ -718,6 +718,23 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
       _ ) ->
       false
 
+(* Notes the use of a member that an item without a designator is for. [ty] is
+   what the braces are for, and the path leads to the member from there. *)
+let fill_by_place st (ty : Ty.t) item path =
+  let rec last (ty : Ty.t) = function
+    | [] -> None
+    | [ { which = Named { index; name; _ }; ty = _ } ] -> (
+        match ty with
+        | Struct body_id | Union body_id ->
+            Option.map (fun name -> (name, { Named.body_id; index })) name
+        | _ -> None)
+    | [ { which = Numbered _; ty = _ } ] -> None
+    | (part : part) :: inside -> last part.ty inside
+  in
+  match (last ty path, Ast.span item) with
+  | Some (name, member), Some value -> fill_member st ~value ~name member
+  | Some _, None | None, _ -> ()
+
 let without_zero st id =
   Ty.member_without_zero (structs st) ~has_zero:(has_zero st) id
 
@@ -1734,7 +1751,10 @@ and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
     =
   let position =
     match Init_item.designators item with
-    | [] -> positional st item filled ~shown
+    | [] ->
+        let position = positional st item filled ~shown in
+        Option.iter (fun { path; _ } -> fill_by_place st ty item path) position;
+        position
     | first :: inside ->
         Option.bind
           (designated st ty first ~shown)

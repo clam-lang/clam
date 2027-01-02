@@ -157,6 +157,10 @@ A module or a module type has the mark by its name, and not in itself, as the na
 
 What a module has from a module type is a copy of what the module type declares, with the same mark. So `plain::next()` is as `Plain` says, and not as the function behind it. `Modules.hidden_deprecations` compares the two where a module gets a module type, for the warning that one is hidden.
 
+### A value in braces can be for a member without its name
+
+In `Pair pair = { 1, 2 };` the `2` is a use of the second member of `Pair`, and no name is there. When the check finds the place of a value without a designator, it notes the value if the member has a mark (`State.fill_member`). These are a list of their own, `Typed.t.deprecated_filled`, and `Deprecated_uses` warns of them too. They are not among the names, as an editor would take the `2` for the name of the member.
+
 ### A declaration that is deprecated is left out
 
 `Deprecated_uses` looks for these declarations only if there is a use to report. It finds them in the tree: a node with the attribute, or one that declares a deprecated name. The second is for a `.clm`, where `int before(int n) { ... }` has no attribute if its `.clmi` has it.

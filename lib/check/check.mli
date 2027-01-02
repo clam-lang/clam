@@ -83,6 +83,11 @@ val names : constexpr_functions -> Named.name list
 (** [names functions] is what the check of [functions] noted of the names in
     them, as [Typed.t.names] has it for a whole file. *)
 
+val deprecated_filled :
+  constexpr_functions -> Named.deprecated_member_filled list
+(** [deprecated_filled functions] is the same for [Typed.t.deprecated_filled].
+*)
+
 val locals : constexpr_functions -> Ty.slot Symbol.Map.t
 (** [locals functions] is the type of each parameter and variable of
     [functions], and of each name that a `case` in them binds. *)

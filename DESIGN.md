@@ -5367,6 +5367,23 @@ int main() {
 
 Otherwise each use of `thrice` would be reported twice, as the `using` is only there for them.
 
+#### A value for a deprecated member is a use of it
+
+```c
+type Pair = struct {
+    int first;
+    [[deprecated]] int second;
+};
+
+int main() {
+    Pair named = { .first = 1, .second = 2 }; // warning: use of deprecated member `second`
+    Pair by_place = { 1, 2 };      // warning: the same one, at the `2`
+    return named.first - by_place.first;
+}
+```
+
+Clang warns of both. If only the first were a use, leaving out the names would be a way to get rid of the warning.
+
 #### What is deprecated can use what is deprecated
 
 ```c

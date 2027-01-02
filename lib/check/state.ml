@@ -13,6 +13,7 @@ type kept = {
   locals : Ty.slot Symbols.t;
   constants : local_constant Symbols.t;
   names : Named.name list;
+  deprecated_filled : Named.deprecated_member_filled list;
   next_label : int;
 }
 
@@ -30,6 +31,7 @@ type t = {
   mutable being_read : (unit -> Integer.typed_value option) Symbols.t;
   mutable next_label : int;
   mutable names : Named.name list;
+  mutable deprecated_filled : Named.deprecated_member_filled list;
   mutable casts : Ty.t Source.Span.Map.t;
   flow : Flow.t;
   addressed : Symbol.Set.t Lazy.t;
@@ -109,16 +111,19 @@ let nothing_kept : kept =
     locals = Symbols.empty;
     constants = Symbols.empty;
     names = [];
+    deprecated_filled = [];
     next_label = 0;
   }
 
-let kept ({ locals; constants; names; next_label; _ } : t) : kept =
-  { locals; constants; names; next_label }
+let kept ({ locals; constants; names; deprecated_filled; next_label; _ } : t) :
+    kept =
+  { locals; constants; names; deprecated_filled; next_label }
 
 (* The state has an [Elaborate.t], which calls back to look up a name, and that
    needs the state. So the state is lazy, and is forced once it is there. *)
 let create target module_id ~loaded ~resolved ~declarations ~bodies ~constant
-    ~call ~addressed ~kept:({ locals; constants; names; next_label } : kept) =
+    ~call ~addressed
+    ~kept:({ locals; constants; names; deprecated_filled; next_label } : kept) =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
@@ -144,6 +149,7 @@ let create target module_id ~loaded ~resolved ~declarations ~bodies ~constant
         being_read = Symbols.empty;
         next_label;
         names;
+        deprecated_filled;
         casts = Source.Span.Map.empty;
         flow = Flow.create ();
         addressed;
@@ -265,14 +271,15 @@ let reject st e diagnostic =
   report_expr st e diagnostic;
   invalid (expr_span e)
 
-let deprecated_member st (name : Token.t) member =
-  let deprecated =
-    Interface.Elaborate.deprecated_members (bodies st)
-    |> Interface.Deprecated_members.find member
-  in
-  match (Token.name name, deprecated) with
-  | Some name, Some says -> Some { Named.name; kind = Member; says }
-  | (Some _ | None), _ -> None
+let deprecated_member st name member : Named.deprecated option =
+  Interface.Elaborate.deprecated_members (bodies st)
+  |> Interface.Deprecated_members.find member
+  |> Option.map (fun says -> { Named.name; kind = Member; says })
+
+let fill_member st ~value ~name member =
+  deprecated_member st name member
+  |> Option.iter (fun member ->
+      st.deprecated_filled <- { Named.value; member } :: st.deprecated_filled)
 
 let name_member st (name : Token.t) member =
   let use : Named.name =
@@ -281,7 +288,9 @@ let name_member st (name : Token.t) member =
       referent = Member member;
       site = Uses_here;
       bound_in = None;
-      deprecated = deprecated_member st name member;
+      deprecated =
+        Token.name name
+        |> Option.and_then (fun name -> deprecated_member st name member);
     }
   in
   st.names <- use :: st.names
@@ -299,6 +308,7 @@ type found = {
   locals : Ty.slot Symbols.t;
   constants : Interface.constant Symbols.t;
   names : Named.name list;
+  deprecated_filled : Named.deprecated_member_filled list;
 }
 
 let values constants =
@@ -315,4 +325,5 @@ let finish (st : t) =
     constants = values st.constants;
     names =
       List.rev_append (Elaborate.member_declarations st.elaborate) st.names;
+    deprecated_filled = st.deprecated_filled;
   }

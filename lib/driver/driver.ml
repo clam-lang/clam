@@ -568,8 +568,9 @@ let record_attributes st ({ diagnostics; has_deprecated } : Attributes.checked)
   diagnostics
 
 (* A compile makes the [names] of a file only if one of them can be deprecated. *)
-let deprecated_uses st file names =
-  if st.has_deprecated then Deprecated_uses.warnings file (Lazy.force names)
+let deprecated_uses st file names ~filled =
+  if st.has_deprecated then
+    Deprecated_uses.warnings file (Lazy.force names) ~filled
   else []
 
 (* Notes a file that was read for an `#include`, with its diagnostics, the
@@ -803,7 +804,7 @@ and make_artifact st ~including ~earlier id path ~text =
       @ deprecated_uses st parsed.file
           (lazy
             (names_in_constexpr constexpr @ Lazy.force names_outside_functions))
-      )
+          ~filled:(Check.deprecated_filled constexpr.checked))
   in
   record_file st file ~diagnostics ~applications;
   record_reached_error st id ~reaches_error:(reaches_error diagnostics);
@@ -988,7 +989,8 @@ let check_module st path =
   in
   record_diagnostics st parsed
     (module_.diagnostics @ checked.diagnostics
-    @ deprecated_uses st parsed.file names);
+    @ deprecated_uses st parsed.file names
+        ~filled:checked.typed.deprecated_filled);
   { module_; checked }
 
 let has_errors st = Sources.have_errors st.read

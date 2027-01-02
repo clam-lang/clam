@@ -180,6 +180,11 @@ type deprecated = {
   says : Attributes.mark;  (** the text of the attribute *)
 }
 
+type deprecated_member_filled = { value : Source.Span.t; member : deprecated }
+(** A [value] for a deprecated [member] that it does not name: the `2` of
+    `Pair pair = { 1, 2 };`, if the second member of `Pair` is deprecated. No
+    name is there for an editor, so it is not a {!name}. *)
+
 type name = {
   span : Source.Span.t;
   referent : referent;

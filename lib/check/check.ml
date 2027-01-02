@@ -13,6 +13,10 @@ type lowered_functions = Lowered_functions.t
 type of_modules = Constexpr_functions.of_modules
 
 let names functions = (Constexpr_functions.kept functions).names
+
+let deprecated_filled functions =
+  (Constexpr_functions.kept functions).deprecated_filled
+
 let locals functions = (Constexpr_functions.kept functions).locals
 
 let constants functions =
@@ -152,7 +156,9 @@ let check_with ~definitions target ~loaded module_ ~resolved
   in
   let variables, functions = definitions constexpr st bodies in
   let functors = functors constexpr st module_ decls in
-  let { structs; diagnostics; locals; constants; names } = finish st in
+  let { structs; diagnostics; locals; constants; names; deprecated_filled } =
+    finish st
+  in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
@@ -163,6 +169,7 @@ let check_with ~definitions target ~loaded module_ ~resolved
       structs;
       locals;
       names;
+      deprecated_filled;
     }
   in
   { typed; constants; diagnostics }

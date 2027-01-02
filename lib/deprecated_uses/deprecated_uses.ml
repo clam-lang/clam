@@ -62,12 +62,24 @@ let is_in spans (span : Span.t) =
   |> Option.exists (fun (_, (around : Span.t)) ->
       Source.Offset.compare span.start around.stop < 0)
 
-let warnings file names =
+let by_value filled =
+  filled
+  |> List.fold_left
+       (fun by_start ({ value; member } : Named.deprecated_member_filled) ->
+         Offsets.add value.start (value, member) by_start)
+       Offsets.empty
+
+let warnings file names ~filled =
   let uses = deprecated_by_start names is_use in
-  if Offsets.is_empty uses then []
+  let filled = by_value filled in
+  if Offsets.is_empty uses && Offsets.is_empty filled then []
   else
     let declared = deprecated_by_start names (fun site -> not (is_use site)) in
     let declarations = deprecated_declarations file ~declared in
-    Offsets.bindings uses
-    |> List.filter_map (fun (_, (span, deprecated)) ->
-        if is_in declarations span then None else Some (warning span deprecated))
+    let warnings_of found =
+      Offsets.bindings found
+      |> List.filter_map (fun (_, (span, deprecated)) ->
+          if is_in declarations span then None
+          else Some (warning span deprecated))
+    in
+    warnings_of uses @ warnings_of filled

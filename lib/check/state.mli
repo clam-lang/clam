@@ -33,6 +33,7 @@ type kept = {
   locals : Ty.slot Symbols.t;
   constants : local_constant Symbols.t;
   names : Named.name list;
+  deprecated_filled : Named.deprecated_member_filled list;
   next_label : int;
 }
 (** What the check of some functions of a module leaves for that of the others:
@@ -66,6 +67,9 @@ type t = {
   mutable names : Named.name list;
       (** what each name of a member or a case in a function stands for, the
           last that the check met first. Only {!name_member} changes it. *)
+  mutable deprecated_filled : Named.deprecated_member_filled list;
+      (** the values in braces that are for a deprecated member without its
+          name. Only {!fill_member} changes it. *)
   mutable casts : Ty.t Source.Span.Map.t;
       (** the type of each cast checked so far, by the place of its `(`. Only
           {!note_cast} changes it. *)
@@ -280,6 +284,13 @@ val name_member : t -> Token.t -> Named.member -> unit
 (** [name_member st name member] notes that [name], as the `x` of `copy.x`, of
     [{ .x = 1 }] or of `case .x(n):`, stands for [member], for {!found}. *)
 
+val fill_member :
+  t -> value:Source.Span.t -> name:string -> Named.member -> unit
+(** [fill_member st ~value ~name member] notes that the value at [value] is for
+    [member], which is called [name], by its place and not by its name, as the
+    `2` of `Pair pair = { 1, 2 };`. That is a use of the member, so it counts if
+    the member is deprecated. *)
+
 val note_cast : t -> at:Source.Span.t -> Ty.t -> unit
 (** [note_cast st ~at into] notes that the cast whose first `(` is at [at] is
     one to the type [into]: the `int` of `(int)2.5`. The typed tree does not
@@ -312,6 +323,8 @@ type found = {
       (** each name that {!name_member} noted, and the name of each member of a
           body that is written in a function, where it is declared. They are in
           no order: {!Named.of_names} sorts them. *)
+  deprecated_filled : Named.deprecated_member_filled list;
+      (** what {!fill_member} noted, in no order *)
 }
 (** What the check leaves in [st], beside what its steps return. Both grow with
     each step, so they are read once, when all the steps are done. *)

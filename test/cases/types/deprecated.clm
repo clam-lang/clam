@@ -29,6 +29,28 @@ Cell* cells(Cell[LIMIT]* all) { return &(*all)[0]; }
 Row row = { .left = 1, .x = 2, .inner = 3 };
 int* to_a = &a;
 
+// A value for a member without its name is a use too.
+type Pair = struct { int first; [[deprecated("use `first`")]] int second; };
+type Both = struct { Pair pair; [[deprecated]] Pair[2] more; };
+type Number = union { [[deprecated]] int whole; float real; };
+Pair pair = { 1, 2 };
+[[deprecated]] Pair old_pair = { 1, 2 };
+constexpr Pair twice(int n) { return { n, n }; }
+
+int by_place() {
+    Pair after = { .first = 1, 2 };
+    Pair with_two = { 1, a };
+    Both both = { { 1, 2 }, { { 1, 2 }, { .first = 1, 2 } } };
+    Number number = { 1 };
+    Pair[] pairs = { { 1, 2 }, { 3, 4 } };
+    return after.first
+        + with_two.first
+        + both.pair.first
+        + (int)number.real
+        + pairs[0].first
+        + ((Pair){ 1, 2 }).first;
+}
+
 [[deprecated]] module old {
     int get() { return before(1); }
 
