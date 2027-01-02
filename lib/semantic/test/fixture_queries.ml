@@ -272,7 +272,7 @@ let word_of_name_kind : Semantic.Name_kinds.kind -> string = function
   | Enumerator -> "enumerator"
   | Member -> "member"
 
-let word_of_trait : Semantic.Name_kinds.trait -> string = function
+let word_of_modifier : Semantic.Name_kinds.modifier -> string = function
   | Readonly -> "readonly"
   | Abstract -> "abstract"
   | In_system_header -> "system"
@@ -285,7 +285,7 @@ let print_name_kinds text =
     Semantic.Name_kinds.in_file workspace (Path.join directory path)
     |> List.map
          (fun
-           ({ span; kind; traits; site } : Semantic.Name_kinds.t)
+           ({ span; kind; modifiers; site } : Semantic.Name_kinds.t)
            :
            Fixture.mark
          ->
@@ -300,7 +300,7 @@ let print_name_kinds text =
              label =
                String.concat " "
                  ((word_of_name_kind kind :: site)
-                 @ List.map word_of_trait traits);
+                 @ List.map word_of_modifier modifiers);
            })
   in
   let mark_of_diagnostic ({ place; message; _ } : Marks.diagnostic) :

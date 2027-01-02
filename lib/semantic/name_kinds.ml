@@ -12,17 +12,17 @@ type kind =
   | Enumerator
   | Member
 
-type trait = Readonly | Abstract | In_system_header
+type modifier = Readonly | Abstract | In_system_header
 
 type t = {
   span : Source.Span.t;
   kind : kind;
-  traits : trait list;
+  modifiers : modifier list;
   site : Named.site;
 }
 
 (* What a referent is, which is the same for each of its names. *)
-type description = { kind : kind; traits : trait list }
+type description = { kind : kind; modifiers : modifier list }
 
 (* What the syntax says of a name that the root declares. *)
 type declaration = Parameter_name | Type_name
@@ -48,13 +48,13 @@ let declared_in_syntax (analysis : Driver.analysis) =
   Ast.find_all decl (Ast.syntax analysis.root.tree)
   |> List.fold_left add_names Source.Offset.Map.empty
 
-let plain kind = { kind; traits = [] }
+let plain kind = { kind; modifiers = [] }
 
 (* A variable, a parameter or a member, which is read-only if its own place is
    `const`: `int* const p`, and not `const int* p`. *)
 let of_place kind ({ access; _ } : Ty.slot) =
   match access.constness with
-  | Const -> { kind; traits = [ Readonly ] }
+  | Const -> { kind; modifiers = [ Readonly ] }
   | Mutable -> plain kind
 
 let of_constant (constant : Interface.constant) =
@@ -65,7 +65,7 @@ let of_constant (constant : Interface.constant) =
     | Enum_constant _ | C_string _ | Null ->
         Constant
   in
-  { kind; traits = [ Readonly ] }
+  { kind; modifiers = [ Readonly ] }
 
 let of_value ({ kind; _ } : Interface.value) =
   match kind with
@@ -78,7 +78,7 @@ let of_value ({ kind; _ } : Interface.value) =
 let of_type symbol ({ ty; _ } : Ty.slot) =
   match ty with
   | Abstract abstract when Symbol.equal abstract symbol ->
-      { kind = Type; traits = [ Abstract ] }
+      { kind = Type; modifiers = [ Abstract ] }
   | Abstract _ | Struct _ | Union _ | Enum_union _ | Enum _ | Integer _
   | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Array _
   | Slice _ | Function _ | Error ->
@@ -119,10 +119,10 @@ let of_symbol workspace (analysis : Driver.analysis) declared symbol =
     | None, None -> of_symbol_in_root analysis declared symbol
   in
   Option.map
-    (fun { kind; traits } ->
+    (fun { kind; modifiers } ->
       if in_system_header workspace analysis symbol then
-        { kind; traits = In_system_header :: traits }
-      else { kind; traits })
+        { kind; modifiers = In_system_header :: modifiers }
+      else { kind; modifiers })
     description
 
 let of_member (analysis : Driver.analysis) ({ body_id; index } : Named.member) =
@@ -180,5 +180,5 @@ let in_file workspace path =
       Name.all analysis |> List.map describe |> join_same_span
       |> List.filter_map (fun { span; description; site } ->
           Option.map
-            (fun { kind; traits } : t -> { span; kind; traits; site })
+            (fun { kind; modifiers } : t -> { span; kind; modifiers; site })
             description)
