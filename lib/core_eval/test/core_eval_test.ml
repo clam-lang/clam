@@ -1,8 +1,8 @@
 open Core_eval
 
 let rec pp_value ppf = function
-  | Integer { value; _ } -> Z.pp_print ppf value
-  | Floating { value; _ } -> Floating.pp_value ppf value
+  | Integer value -> Z.pp_print ppf value
+  | Floating value -> Floating.pp_value ppf value
   | Bool b -> Format.pp_print_bool ppf b
   | Null -> Format.pp_print_string ppf "null"
   | Function _ -> Format.pp_print_string ppf "a function"
@@ -102,7 +102,7 @@ let run ?(steps = 10000) ?(depth = 64) src name args =
       print_endline "stack full"
   | Error (Stopped ()) -> print_endline "stopped"
 
-let int n = Integer { ty = Integer.int; value = Z.of_int n }
+let int n = Integer (Z.of_int n)
 
 let%expect_test "a loop runs until its condition is false" =
   run

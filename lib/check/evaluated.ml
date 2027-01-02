@@ -32,8 +32,8 @@ let member_ty (member : Ty.member) = Ty.drop_outer_restrict member.slot.ty
 
 let rec argument structs (ty : Ty.t) (value : Typed.constant) =
   match (value, ty) with
-  | Int_value { ty; value }, _ -> Ok (Integer { ty; value })
-  | Floating_value { ty; value }, _ -> Ok (Floating { ty; value })
+  | Int_value { value; _ }, _ -> Ok (Integer value)
+  | Floating_value { value; _ }, _ -> Ok (Floating value)
   | Bool_value b, _ -> Ok (Bool b)
   | Null_value _, _ -> Ok Null
   | Function_address { symbol; _ }, _ -> Ok (Function (Native symbol))
@@ -70,7 +70,7 @@ let rec argument structs (ty : Ty.t) (value : Typed.constant) =
           parts
             [
               (0, Ok (text_pointer element units ~index:0));
-              (1, Ok (Integer { ty = Integer.size; value = Z.of_int length }));
+              (1, Ok (Integer (Z.of_int length)));
             ]
       | _ -> failwith "text of what is not a character")
   | Slice_value { elements = Unnamed _ | Starting_at _; _ }, _ ->
@@ -99,9 +99,9 @@ let rec result structs (ty : Ty.t) (value : value) : (Typed.constant, _) result
   match (value, ty) with
   | Filled Zero, _ -> Ok (zero_of ty)
   | Filled Unset, _ -> failwith "a result with a part that was never set"
-  | Integer { value; _ }, (Integer ty | Enum { underlying = ty; _ }) ->
+  | Integer value, (Integer ty | Enum { underlying = ty; _ }) ->
       Ok (Typed.Int_value { ty; value })
-  | Floating { ty; value }, _ -> Ok (Typed.Floating_value { ty; value })
+  | Floating value, Floating ty -> Ok (Typed.Floating_value { ty; value })
   | Bool b, _ -> Ok (Typed.Bool_value b)
   | Null, _ -> Ok (Typed.Null_value ty)
   | Function (Native symbol), _ -> Ok (Typed.Function_address { symbol; ty })
@@ -152,7 +152,7 @@ let rec result structs (ty : Ty.t) (value : value) : (Typed.constant, _) result
       Ok
         (Typed.Case_value
            { union = id; case = Expression.typed_member case found; payload })
-  | (Integer _ | Parts _ | Union _ | Case _), _ ->
+  | (Integer _ | Floating _ | Parts _ | Union _ | Case _), _ ->
       failwith "a value of another type"
 
 and part set rest i =
@@ -167,11 +167,11 @@ and text_index = function
 and slice_result slice ~set ~rest =
   let element = Ty.element slice in
   match (part set rest 1, part set rest 0) with
-  | Integer { value; _ }, _ when Z.equal value Z.zero ->
+  | Integer value, _ when Z.equal value Z.zero ->
       Ok
         (Typed.Slice_value
            { element; elements = Unnamed (Iarray.of_list []); length = 0 })
-  | Integer { value; _ }, Pointer { target = Text { units; _ }; path; _ } ->
+  | Integer value, Pointer { target = Text { units; _ }; path; _ } ->
       let length = Z.to_int value in
       let units = Iarray.sub units ~pos:(text_index path) ~len:length in
       Ok (Typed.Slice_value { element; elements = Text_units units; length })

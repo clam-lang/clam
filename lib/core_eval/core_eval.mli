@@ -78,8 +78,8 @@ type block
 (** A value of a type of Core. Its type is not in it: it is known from the place
     or the step that the value is of. *)
 type value =
-  | Integer of Integer.typed_value  (** also an enum, and a `size_t` *)
-  | Floating of { ty : Floating.t; value : Floating.value }
+  | Integer of Z.t  (** also an enum, and a `size_t` *)
+  | Floating of Floating.value
   | Bool of bool
   | Null  (** a pointer or a pointer to a function *)
   | Function of Core.global  (** a pointer to this function: `&f` *)
